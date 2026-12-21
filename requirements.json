@@ -3444,18 +3444,18 @@
             {
               "id": "R462",
               "request": "Restore synced WhatsApp contact names on iPhone, including chats that loaded before names, and combine duplicated histories for the same verified account identity.",
-              "progress": 88,
+              "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "Offline WebKit and Chrome restored a synthetic OPFS link with two mapped threads and a late Hebrew name. Go tests verify account scoping, search, group senders, retention of restrictions, replies and drafts. Keep conflicts separate when safe reconciliation is not possible. Verify the updated inbox on a linked phone."
+              "note": "Chrome and WebKit restored a synthetic OPFS link, combined mapped threads and showed a late Hebrew name. Go tests cover saved names under linked IDs in New chat, recipient checks, search, group senders, drafts, replies and account isolation. Conflicts such as two drafts stay separate. Verify on a linked iPhone."
             },
             {
               "id": "R463",
               "request": "Notify immediately about new WhatsApp messages on iPhone, including an opt-in route while Genie is closed, without a connected computer.",
-              "progress": 74,
+              "progress": 77,
               "quality": "test",
               "priority": 0,
-              "note": "Local notifications use the linked worker and opaque tap tickets. Dedicated Web Push uses an isolated browser subscription and the authenticated provider key. Synthetic checks cover permission prompts, muted chats, old events, denial, disconnect and failed registration. Live registration and Apple delivery with the app suspended remain unverified."
+              "note": "Local alerts use the linked worker and opaque tap tickets. Dedicated Web Push uses a separate subscription and authenticated provider key. Offline checks cover permissions, muted and old events, cold starts, disconnect, failed renewal, retry and revocation. Confirm registration and background delivery on a physical iPhone."
             },
             {
               "id": "R455",
@@ -3476,18 +3476,18 @@
             {
               "id": "R457",
               "request": "Match phone-based Google account access on iPhone for Gmail, Calendar and Drive.",
-              "progress": 22,
-              "quality": "issue",
+              "progress": 66,
+              "quality": "test",
               "priority": 1,
-              "note": "The scoped Gmail computer invitation was checked in both browsers. A web OAuth client for the published origin, browser consent and an on-device adapter for the approved scopes are still needed. Android identity cannot authorize the web app."
+              "note": "On-device read-only Google Identity Services code covers Gmail Inbox and search, primary calendar events and Drive file metadata. Separate temporary grants, dismissal, revocation, Hebrew and English, and the existing Gmail computer option were checked with simulated services. Live consent requires an authorized Web client ID and enabled Google APIs. Verify on physical iPhone."
             },
             {
               "id": "R458",
               "request": "Offer agent and AI provider connections on iPhone with the same local capabilities as Android.",
-              "progress": 38,
+              "progress": 45,
               "quality": "issue",
               "priority": 1,
-              "note": "The WebAssembly peer transport and setup screens for an agent and provider host passed browser tests. A paired host must still execute the provider. The Android runtime and device bridge are unavailable in a browser. Verify live provider workflows before claiming parity."
+              "note": "A separate network-isolated Linux WebAssembly probe initialized the unmodified Codex app-server over stdio on Chromium. The tested WebKit build lacked JSPI and Antigravity exited during initialization. Sign-in, execution and provider access on iPhone still require a paired host. Keep the guest out of the standard download."
             },
             {
               "id": "R459",

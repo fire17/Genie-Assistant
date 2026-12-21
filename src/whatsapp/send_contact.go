@@ -37,11 +37,11 @@ func (s *session) contactChoice(ctx context.Context, to, person types.JID) (cont
 		!supported(to) || !forwardJID.MatchString(to.String()) || to.ToNonAD() != to {
 		return entry, invalid
 	}
-	contact, err := contacts.GetContact(ctx, person)
+	name, err := s.savedPhoneName(ctx, person)
 	if err != nil {
 		return entry, invalid
 	}
-	entry.name = savedName(contact)
+	entry.name = name
 	if entry.name == "" || cardText(entry.name) != entry.name {
 		return entry, invalid
 	}

@@ -1,0 +1,33 @@
+/* Agenda and Drive share the chat details shell, including safe-area insets. */
+#glass #chatInfo:has(>.gwBody){bottom:var(--keyboard,0px)}
+#chatInfo .gwBar{flex:none;gap:4px}
+#chatInfo .gwBar h2{min-width:0;line-height:1.2}
+#glass #chatInfo .gwDisconnect{margin-inline-start:auto;padding-inline:8px;color:var(--ice);font-weight:560;font-size:14px;min-height:44px;border-radius:18px}
+#glass #chatInfo .gwBody{flex:1;min-height:0;width:100%;max-width:660px;align-self:center;padding:6px 15px max(64px,env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
+.gwControls{display:flex;align-items:center;gap:3px;padding:3px 4px;border-radius:24px;background:#0c193657;box-shadow:inset 0 0 0 1px #edfcff26}
+.gwControls:focus-within{box-shadow:inset 0 0 0 1px var(--ice)}
+#glass #chatInfo .gwControls .icon{width:44px;height:44px;flex:none}
+#glass #chatInfo .gwControls :is(.gwClear,.gwPrev,.gwNext) svg{height:18px;width:18px}
+#chatInfo .gwNext{transform:scaleX(-1)}
+.gwRange{flex:auto;min-width:0;text-align:center;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.22;text-wrap:balance}
+.gwControls input{min-width:0;flex:1;padding:8px 0;padding-inline-start:12px;color:white;caret-color:var(--ice);background:transparent;border:none;outline:none;font:inherit}
+.gwControls input::placeholder{color:var(--dim)}
+.gwControls input::-webkit-search-cancel-button{display:none}
+#glass #chatInfo :is(.gwSearch,.gwToday){background:var(--silica);color:#172640;box-shadow:inset 0 1px 1px #fff9}
+#glass #chatInfo :is(.gwToday,.gwMore){padding:0 13px;border-radius:24px;min-height:44px;font-size:14px;font-weight:590}
+.gwIntro,.gwState{margin:12px 6px;color:var(--quiet);font-size:14px;line-height:1.4}
+.gwState{text-align:center}
+.gwState:empty{display:none}
+.gwResults{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.gwResults .gwDay{margin:12px 5px 2px;color:var(--ice);font-size:15px;font-weight:550}
+.gwResults .gwDay:first-child{margin-top:3px}
+#glass #chatInfo .gwRow{display:flex;align-items:center;gap:11px;text-align:start;padding:12px;background:#edf7ff0e;box-shadow:inset 0 0 0 1px #f5fbff16;border-radius:18px;min-width:0}
+#glass #chatInfo button.gwRow:is(:hover,:focus-visible),#glass #chatInfo .gwDisconnect:hover{background:#d0faff1a}
+.gwContent{display:flex;flex-direction:column;min-width:0;gap:3px}
+.gwContent bdi{overflow-wrap:anywhere;font-size:16px;font-weight:570;line-height:1.32}
+.gwContent small{align-self:flex-start;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+.gwDate,.gwFile{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:12px;font-size:17px;font-weight:660;background:#9affed1c;color:var(--ice)}
+.gwFile{background:#c1b5ff24;color:#d8ceff}
+.gwArrow{margin-inline-start:auto;color:#c5d8ed;font-size:19px}
+.gwAction{text-align:center;margin:16px 0}
+#glass #chatInfo .gwMore{color:var(--ice);background:#daedff0e;box-shadow:inset 0 0 0 1px #bcfff531;padding-inline:22px}

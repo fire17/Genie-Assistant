@@ -52,6 +52,20 @@ const {webcrypto}=require('node:crypto');
  assert.equal(await service.status(),'enabled');
  assert.deepEqual([...prefs.values()],['fixture']);
  service.offline();assert.equal(await service.status(),'enabled');
+ // A rejected renewal cannot silently look registered. Keep the old
+ // subscription available for explicit revocation, even after permission loss.
+ confirmed=false;service.linked('fixture',post);
+ await new Promise(r=>setImmediate(r));
+ assert.equal(await service.status(),'unconfirmed');assert(sub);
+ confirmed=true;await service.enable();
+ assert.equal(await service.status(),'enabled');
+ assert.equal(calls.filter(x=>x==='subscribe').length,1);
+ env.Notification.permission='denied';assert.equal(await service.status(),'paused');
+ env.Notification.permission='granted';
+ service.offline();sub=null;assert.equal(await service.status(),'paused');
+ service.linked('fixture',post);await new Promise(r=>setImmediate(r));
+ assert.equal(await service.status(),'enabled');assert(sub);
+ service.offline();
  await service.disable();
  assert.equal(await service.status(),'offline');assert.equal(sub,null);
  confirmed=false;service.linked('fixture',post);

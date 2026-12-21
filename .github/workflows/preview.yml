@@ -35,6 +35,9 @@ jobs:
           node scripts/test-iphone-wa-push.cjs
           node scripts/test-iphone-direct.cjs
           node scripts/test-iphone-connectors.cjs
+          node --test src/iphone/google/test-gmail.cjs
+          node src/iphone/workspace/test.cjs
+          node scripts/test-iphone-google.cjs
           node scripts/test-github-pm.cjs
           node scripts/test-iphone-meta.cjs
           node scripts/test-iphone-telegram.cjs

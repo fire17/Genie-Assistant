@@ -17,8 +17,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    window.GenieWhatsApp={request(id,raw){
     const r=JSON.parse(raw);requests.push(r);let v={};
     switch(r.op){
-     case 'state':v={phase:'online',linked:true,rev:1};break;
-     case 'list':v.chats=r.text?[]:[{...alice,at:Date.now()}];break;
+     case 'state':v={phase:'online',linked:true,rev:window.namesReady?2:1,contactRev:window.namesReady?1:0};break;
+     case 'list':v.chats=r.text?[]:[{...alice,at:Date.now()},{...ben,at:Date.now(),identityPhone:'+15550100129'}];break;
      case 'thread':
       v.messages=[];
       if(window.holdReopen&&r.phase==='recent'){
@@ -29,7 +29,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      case 'addressBook':if(window.cards){
       v={contacts:[{jid:'15550100123@s.whatsapp.net',name:'Sam'},ben,team,{name:'אור',jid:'15550100124@s.whatsapp.net'},{jid:'15550100125@s.whatsapp.net',name:'self'}],self:'15550100125@s.whatsapp.net'};break
      }
-     v={contacts:[alice,{name:'חדש',jid:'15550100123@s.whatsapp.net'}],self:'123@s.whatsapp.net'};break;
+     v={contacts:[alice,{name:'כפול',jid:'15550100129@s.whatsapp.net'},...(window.namesReady?[{name:'חדש',jid:'15550100123@s.whatsapp.net'}]:[])],self:'123@s.whatsapp.net'};break;
      case 'startContact':v={jid:r.jid||'15550100124@s.whatsapp.net',name:r.phone||'חדש'};break
     }
     setTimeout(()=>waReply(id,JSON.stringify(v)),15)
@@ -48,6 +48,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.locator('#chatRows .contact').first().waitFor();
   await p.locator('#compose').tap();
   await p.getByText('הודעות לעצמי',{exact:true}).waitFor();
+  assert.equal(await p.getByText('כפול',{exact:true}).count(),0);
+  assert.equal(await p.getByText('חדש',{exact:true}).count(),0);
+  await p.evaluate(()=>window.namesReady=true);
+  await p.getByText('חדש',{exact:true}).waitFor();
+  assert.equal(await p.getByText('כפול',{exact:true}).count(),0);
   await p.getByText('חדש',{exact:true}).click();
   await opened('חדש');await draft.fill('טיוטה');
   await p.locator('#leaveRoom').click();await p.locator('#compose').click();

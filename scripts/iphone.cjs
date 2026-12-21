@@ -58,6 +58,8 @@ ${meta}
  const client=require('./wa-client.cjs');
  let app=require('./web-pairing.cjs')(client.media(require('./iphone-chat.cjs')(slim)));
  app=require('./iphone-meta.cjs')(app);
+ app=require('./iphone-google.cjs')(app);
+ for(const name of ['google-auth.html','google-auth.js'])put(name,src('google/'+name));
  function patch(from,to){
   if(app.split(from).length!==2)throw Error('Expected one iPhone hook: '+from.slice(0,80));
   app=app.replace(from,()=>to)
@@ -75,10 +77,10 @@ ${meta}
  patch('default-src \'none\';',"default-src 'none'; worker-src 'self'; manifest-src 'self';");
  // Limit the Telegram SDK to its five production data centers.
  const telegramSockets=['pluto','venus','aurora','vesta','flora'].map(dc=>'wss://'+dc+'.web.telegram.org').join(' ');
- patch("connect-src https://api.open-meteo.com","connect-src blob: wss://web.whatsapp.com "+telegramSockets+" https://api.open-meteo.com");
+ patch("connect-src https://api.open-meteo.com","connect-src blob: wss://web.whatsapp.com "+telegramSockets+" https://gmail.googleapis.com https://www.googleapis.com https://api.open-meteo.com");
  patch('<meta name="theme-color" content="#0d0d17">','<meta name="theme-color" content="#15233a">');
  app=app.replace(/<title>.*?<\/title>/,()=>meta).replace('<link rel="icon" href="data:,">','');
- patch('</style>',[src('chats.css'),src('permissions.css'),src('wa-push.css'),src('direct.css'),src('mobile.css'),src('desktop.css'),src('welcome.css'),src('install.css'),'</style>'].join('\n'));
+ patch('</style>',[src('chats.css'),src('permissions.css'),src('wa-push.css'),src('workspace/workspace.css'),src('google/access.css'),src('direct.css'),src('mobile.css'),src('desktop.css'),src('welcome.css'),src('install.css'),'</style>'].join('\n'));
  // Keep the complete head well inside WhatsApp's first 300 KB, even
  // after the shared interface and embedded fonts grow.
  const sheet=app.match(/<style>([\s\S]*?)<\/style>/);

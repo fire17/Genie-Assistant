@@ -55,6 +55,7 @@ func (s *session) contactChange() {
 		}
 		s.pendingNames.Store(false)
 		_ = s.repairConversations()
+		s.contactRev.Add(1)
 		s.rev.Add(1)
 	}()
 }

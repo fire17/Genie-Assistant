@@ -935,7 +935,7 @@ Rank 2 · P1 · 5/5 done · 100% complete · 5/5 good or verified
 
 ## Standalone Composer and shared editing
 
-Rank 5 · P0 · 7/29 done · 80% complete · 14/28 good or verified
+Rank 5 · P0 · 7/29 done · 82% complete · 14/28 good or verified
 
 ### One editor, multiple hosts
 
@@ -974,7 +974,7 @@ Rank 4 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ### Web app and iPhone Home Screen beta
 
-Rank 2 · P0 · 1/19 done · 76% complete · 7/19 good or verified
+Rank 2 · P0 · 1/19 done · 79% complete · 7/19 good or verified
 
 - [ ] **R443 · P0 · #9 · 97% · Verified** — Offer an installable Genie Chat beta on iPhone with Safari instructions for Share, Add to Home Screen and launching the installed app, without the App Store.
   - The live root showed installation guidance and the installed welcome. Chrome and WebKit reopened both entry points with the test server off. Persistent WebKit needed an IndexedDB fallback for public files when the cache returned empty. Verify the Home Screen launch on a physical phone.
@@ -1000,19 +1000,19 @@ Rank 2 · P0 · 1/19 done · 76% complete · 7/19 good or verified
   - Phone-code approval and entry into a linked inbox confirmed on iPhone. WebKit checked retries, clipboard and cached upgrades. Verify repeat installs, app switching and cancellation on more devices.
 - [ ] **R454 · P0 · #5 · 85% · Needs testing** — Link WhatsApp directly in the installed browser app and keep the session and synced history locally without a computer or hosted companion.
   - Direct WebAssembly and OPFS SQLite reached a linked inbox on iPhone. Offline tests cover restoring an existing link, delayed names and overlapping history. Verify live message delivery and storage recovery on the phone. Background alerts are tracked separately.
-- [ ] **R462 · P0 · #6 · 88% · Needs testing** — Restore synced WhatsApp contact names on iPhone, including chats that loaded before names, and combine duplicated histories for the same verified account identity.
-  - Offline WebKit and Chrome restored a synthetic OPFS link with two mapped threads and a late Hebrew name. Go tests verify account scoping, search, group senders, retention of restrictions, replies and drafts. Keep conflicts separate when safe reconciliation is not possible. Verify the updated inbox on a linked phone.
-- [ ] **R463 · P0 · #7 · 74% · Needs testing** — Notify immediately about new WhatsApp messages on iPhone, including an opt-in route while Genie is closed, without a connected computer.
-  - Local notifications use the linked worker and opaque tap tickets. Dedicated Web Push uses an isolated browser subscription and the authenticated provider key. Synthetic checks cover permission prompts, muted chats, old events, denial, disconnect and failed registration. Live registration and Apple delivery with the app suspended remain unverified.
+- [ ] **R462 · P0 · #6 · 90% · Needs testing** — Restore synced WhatsApp contact names on iPhone, including chats that loaded before names, and combine duplicated histories for the same verified account identity.
+  - Chrome and WebKit restored a synthetic OPFS link, combined mapped threads and showed a late Hebrew name. Go tests cover saved names under linked IDs in New chat, recipient checks, search, group senders, drafts, replies and account isolation. Conflicts such as two drafts stay separate. Verify on a linked iPhone.
+- [ ] **R463 · P0 · #7 · 77% · Needs testing** — Notify immediately about new WhatsApp messages on iPhone, including an opt-in route while Genie is closed, without a connected computer.
+  - Local alerts use the linked worker and opaque tap tickets. Dedicated Web Push uses a separate subscription and authenticated provider key. Offline checks cover permissions, muted and old events, cold starts, disconnect, failed renewal, retry and revocation. Confirm registration and background delivery on a physical iPhone.
 - [ ] **R455 · P0 · #8 · 84% · Needs testing** — Connect Telegram directly on iPhone using WebAssembly with the same account, inbox and chat controls as Android.
   - The optional Telegram client uses the Android SDK and feed, with an encrypted local session and exclusive browser lock. WebKit and Chrome ran the real module and simulated phone, QR, two-step login, reload, history, incognito, send and logout. A data-center WebSocket opened without authentication. Check actual delivery, media and recovery on a signed-in phone.
 - [ ] **R456 · P1 · #11 · 10% · Needs a fix** — Support the same personal Instagram and Messenger inboxes on iPhone as on Android, without a computer.
   - The web UI distinguishes explicit external links from synced accounts. Both languages and trusted taps passed. The current native sign-in and transport depend on facilities missing in browsers. External inboxes do not supply Genie history, notifications or replies.
-- [ ] **R457 · P1 · #12 · 22% · Needs a fix** — Match phone-based Google account access on iPhone for Gmail, Calendar and Drive.
-  - The scoped Gmail computer invitation was checked in both browsers. A web OAuth client for the published origin, browser consent and an on-device adapter for the approved scopes are still needed. Android identity cannot authorize the web app.
-- [ ] **R458 · P1 · #13 · 38% · Needs a fix** — Offer agent and AI provider connections on iPhone with the same local capabilities as Android.
-  - The WebAssembly peer transport and setup screens for an agent and provider host passed browser tests. A paired host must still execute the provider. The Android runtime and device bridge are unavailable in a browser. Verify live provider workflows before claiming parity.
-- [ ] **R459 · P1 · #14 · 35% · Needs a fix** — Identify which native phone connections and device controls are usable from an installed iPhone web app.
+- [ ] **R457 · P1 · #14 · 66% · Needs testing** — Match phone-based Google account access on iPhone for Gmail, Calendar and Drive.
+  - On-device read-only Google Identity Services code covers Gmail Inbox and search, primary calendar events and Drive file metadata. Separate temporary grants, dismissal, revocation, Hebrew and English, and the existing Gmail computer option were checked with simulated services. Live consent requires an authorized Web client ID and enabled Google APIs. Verify on physical iPhone.
+- [ ] **R458 · P1 · #12 · 45% · Needs a fix** — Offer agent and AI provider connections on iPhone with the same local capabilities as Android.
+  - A separate network-isolated Linux WebAssembly probe initialized the unmodified Codex app-server over stdio on Chromium. The tested WebKit build lacked JSPI and Antigravity exited during initialization. Sign-in, execution and provider access on iPhone still require a paired host. Keep the guest out of the standard download.
+- [ ] **R459 · P1 · #13 · 35% · Needs a fix** — Identify which native phone connections and device controls are usable from an installed iPhone web app.
   - The browser identifies Android-only SMS and does not offer a false connection. Device control, native calling and access to the phone message store have no equivalent web adapter here. Keep those limits visible in the connection inventory.
 
 ## Android and remote device testing

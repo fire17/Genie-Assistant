@@ -105,6 +105,7 @@ type session struct {
 	linked                bool
 	pairChanged           chan struct{}
 	pendingNames          atomic.Bool
+	contactRev            atomic.Uint64
 	rev                   atomic.Uint64
 	privacyRev            atomic.Uint64
 	pictures              avatarCache
@@ -666,6 +667,7 @@ func (s *session) state() object {
 			}
 		}
 		out["privacyRev"] = s.privacyRev.Load()
+		out["contactRev"] = s.contactRev.Load()
 		out["visualOnce"] = true
 		out["statusRev"] = s.broadcasts.rev.Load()
 		rev := s.pictures.revision.Load()

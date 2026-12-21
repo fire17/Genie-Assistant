@@ -1,5 +1,5 @@
 // Only the linked account's New Chat screen holds the synced address book.
- let book=null;
+ let book=null,contactRev=0;
  const drafts=new Map(),draftTimes=new Map();
  // Keep a submitted draft privately recoverable while the editor is free.
  // Distinct revisions stay distinct even when their text is identical.
@@ -123,10 +123,15 @@
  }
  function populateContacts(){
   if(mode!=='new'||!live||chatKind==='agents'){book=null;return}
-  if(!book){
-   const slot=book={entries:[],limit:50};
+  // Retain the list, search and in-flight recipient while a late sync
+  // replaces the names. A message by itself never reloads the full book.
+  const slot=book??={entries:[],limit:50};
+  if(!slot.loading&&slot.rev!==contactRev){
+   slot.loading=true;slot.rev=contactRev;
    ask('addressBook').then(r=>{
     if(!live||slot!==book||mode!=='new')return;
+    slot.loading=false;
+    if(slot.rev!==contactRev){makeList();return}
     slot.entries=r.contacts||[];slot.dir=null;
     slot.self=r.self;slot.error=r.error;
     const y=box.scrollTop;makeList();box.scrollTop=y
@@ -139,7 +144,13 @@
   const q=search.value.trim(),fold=s=>s.toLocaleLowerCase().replace(/[׳’']/g,'');
   if(q!==book.query){book.query=q;book.limit=50}
   const digits=q.replace(/[\s().\-]/g,''),match=fold(q);
-  const people=new Set([...chatRows.children].map(b=>b.chatPerson?.jid));
+  const people=new Set();
+  for(const {chatPerson:t} of chatRows.children){
+   if(!t?.jid)continue;
+   people.add(t.jid);
+   if(t.wa&&/^\d+@lid$/.test(t.jid)&&/^\+[1-9]\d{6,14}$/.test(t.identityPhone))
+    people.add(t.identityPhone.slice(1)+'@s.whatsapp.net')
+  }
   const newItems=document.createDocumentFragment();
   // The inbox can refresh during either the lookup or the history read.
   // Keep the busy button with its original cancellation and release hooks.
@@ -159,7 +170,8 @@
    if(book.self)entry(inboxLabel('הודעות לעצמי','Message yourself'),inboxLabel('שמירה ב־WhatsApp','Save in WhatsApp'),'write',{jid:book.self})
   }else if(/^\+?[1-9]\d{6,14}$/.test(digits)){
    const phone='+'+digits.replace(/^\+/,'');
-   if(!people.has(phone.slice(1)+'@s.whatsapp.net'))entry(phone,inboxLabel('פתיחת שיחה ב־WhatsApp','Chat on WhatsApp'),'bubble',{phone})
+   const jid=phone.slice(1)+'@s.whatsapp.net';
+   if(!people.has(jid)&&!book.entries.some(c=>c.jid===jid))entry(phone,inboxLabel('פתיחת שיחה ב־WhatsApp','Chat on WhatsApp'),'bubble',{phone})
   }
   const matches=book.entries.filter(c=>!people.has(c.jid)&&(!q||fold(c.name).includes(match)||/^\+?\d+$/.test(digits)&&('+'+c.jid.split('@')[0]).includes(digits)));
   for(const c of matches.slice(0,book.limit))entry(c.name,'+'+c.jid.split('@')[0],null,{jid:c.jid});

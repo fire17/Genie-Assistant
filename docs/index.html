@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl" data-iphone="root">
 <head>
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; worker-src 'self'; manifest-src 'self'; script-src 'unsafe-inline' 'wasm-unsafe-eval' 'self'; style-src 'self' 'unsafe-inline'; font-src data:; frame-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src blob: wss://web.whatsapp.com wss://pluto.web.telegram.org wss://venus.web.telegram.org wss://aurora.web.telegram.org wss://vesta.web.telegram.org wss://flora.web.telegram.org https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.github.com/users/ 'self' https://dns.iroh.link/pkarr/ https://*.relay.n0.iroh.link. wss://*.relay.n0.iroh.link. https://*.relay.n0.iroh.link wss://*.relay.n0.iroh.link; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; worker-src 'self'; manifest-src 'self'; script-src 'unsafe-inline' 'wasm-unsafe-eval' 'self'; style-src 'self' 'unsafe-inline'; font-src data:; frame-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src blob: wss://web.whatsapp.com wss://pluto.web.telegram.org wss://venus.web.telegram.org wss://aurora.web.telegram.org wss://vesta.web.telegram.org wss://flora.web.telegram.org https://gmail.googleapis.com https://www.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.github.com/users/ 'self' https://dns.iroh.link/pkarr/ https://*.relay.n0.iroh.link. wss://*.relay.n0.iroh.link. https://*.relay.n0.iroh.link wss://*.relay.n0.iroh.link; base-uri 'none'; form-action 'none'">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#15233a">
 <title>Genie Chat — One inbox for people and AI</title>
@@ -438,7 +438,7 @@ window.geniePush=(()=>{
 // own subscription after explicit opt-in using its authenticated server key.
 window.genieWaPush=(()=>{
  const scope='/iphone/wa-alerts/',worker='/iphone/wa-push-sw.js',pref='genie.iphone.wa.remote.v1';
- let session=null,queue=Promise.resolve(),generation=0;
+ let session=null,queue=Promise.resolve(),generation=0,unconfirmed=false;
  const supported=()=>isSecureContext&&navigator.serviceWorker?.getRegistration&&
   'PushManager' in window&&typeof window.Notification?.requestPermission==='function';
  const serial=task=>{const next=queue.then(task,task);queue=next.catch(()=>{});return next};
@@ -457,13 +457,18 @@ window.genieWaPush=(()=>{
    await reg.unregister()
   }
   localStorage.removeItem(pref);
-  update()
+  unconfirmed=false;update()
  }
  async function status(){
   if(!supported())return 'unavailable';
   const linked=saved();
-  if(linked&&await (await own())?.pushManager.getSubscription())return 'enabled';
-  if(Notification.permission==='denied')return 'denied';
+  if(Notification.permission==='denied')return linked?'paused':'denied';
+  if(linked){
+   if(Notification.permission!=='granted')return 'paused';
+   const sub=await (await own())?.pushManager.getSubscription();
+   if(sub&&!unconfirmed&&(!session||session.account===linked))return 'enabled';
+   return session?'unconfirmed':'paused'
+  }
   return session?'off':'offline'
  }
  async function activate(){
@@ -499,11 +504,20 @@ window.genieWaPush=(()=>{
    const result=await target.post({op:'browserPushRegister',key,value:sub.toJSON()});
    if(!valid()||result?.ok!==true)throw Error('unconfirmed');
    localStorage.setItem(pref,target.account);
-   update();return true
+   unconfirmed=false;update();return true
   }catch(error){
    if(fresh&&sub)await sub.unsubscribe().catch(()=>{});
    throw error
   }
+ }
+ function register(target,epoch){
+  return serial(()=>subscribe(target,epoch)).catch(error=>{
+   // Keep a previous subscription removable, even if a renewal fails.
+   if(epoch===generation&&session===target&&saved()===target.account){
+    unconfirmed=true;update()
+   }
+   throw error
+  })
  }
  async function enable(){
   const target=session,epoch=++generation;
@@ -511,7 +525,7 @@ window.genieWaPush=(()=>{
   // Must be the first await in the trusted tap handler on iOS.
   if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')throw Error('permission');
   window.geniePush?.wa?.refresh();
-  return serial(()=>subscribe(target,epoch))
+  return register(target,epoch)
  }
  function disable(){generation++;return serial(remove)}
  function offer(){
@@ -545,7 +559,7 @@ window.genieWaPush=(()=>{
   if(!supported()||!saved())return;
   if(saved()!==account){disable().catch(()=>{});return}
   // Renew only a previously approved grant. Do not prompt on reconnect.
-  if(Notification.permission==='granted')serial(()=>subscribe(target,epoch)).catch(()=>{})
+  if(Notification.permission==='granted')register(target,epoch).catch(()=>{})
  }
  function offline(){if(session){session=null;generation++;update()}}
  return Object.freeze({status,enable,disable,linked,offline})
@@ -593,6 +607,7 @@ window.genieWaPush=(()=>{
   const channel=notificationChannel(name);
   if(channel){
    const state=await channel.status();
+   if(name==='waClosed'&&['unconfirmed','paused'].includes(state))return state;
    return ['enabled','denied','off','pair','offline','unavailable'].includes(state)?state:'unavailable'
   }
   // Safari versions differ on which permission descriptors can be queried.
@@ -663,12 +678,17 @@ window.genieWaPush=(()=>{
     const enabled=state==='enabled',push=!!notificationChannel(name),closed=name==='waClosed';
     row.dataset.state=state;
     const denied=state==='denied',unavailable=state==='unavailable';
-    const subscribed=push&&(enabled||state==='offline'&&!closed);
+    const retry=closed&&state==='unconfirmed';
+    const subscribed=push&&(enabled||state==='offline'&&!closed||retry||state==='paused');
     const prompts=state==='off'||subscribed;
     const action=state==='error'?l('Retry','שוב'):push?(subscribed?l('Turn off','כיבוי'):l('Turn on','הפעלה')):l('Allow','אישור');
     primary.textContent=action;
     primary.setAttribute('aria-label',action+' · '+label);
-    primary.hidden=!prompts&&state!=='error';test.hidden=!(enabled&&push&&!closed);
+    primary.hidden=!prompts&&state!=='error';test.hidden=!(enabled&&push&&!closed||retry);
+    if(closed&&retry){
+     test.textContent=l('Retry','ניסיון חוזר');
+     test.setAttribute('aria-label',test.textContent+' · '+label)
+    }
     status.hidden=prompts||state==='pair'||state==='error'||closed&&state==='offline';
     status.replaceChildren();
     if(!status.hidden){
@@ -686,6 +706,10 @@ window.genieWaPush=(()=>{
     else if(state==='offline')detail=closed?
      l('Open connected WhatsApp and try again.','פתחו את חיבור WhatsApp ונסו שוב.'):
      l('Alerts are on. The agent is offline.','ההתראות פעילות. הסוכן לא מחובר כרגע.');
+    else if(retry)detail=l('WhatsApp didn’t confirm renewal. Retry or turn off background alerts.',
+     'WhatsApp לא אישרה את חידוש הרישום. אפשר לנסות שוב או לכבות את ההתראות ברקע.');
+    else if(state==='paused')detail=l('Registration paused. Check device permissions and the WhatsApp connection.',
+     'הרישום מושהה. בדקו את ההרשאות במכשיר ואת החיבור ל־WhatsApp.');
     else if(enabled&&closed)detail=l('This device is registered with WhatsApp.','המכשיר הזה רשום לקבלת התראות מ־WhatsApp.');
     else if(enabled&&name==='push')detail=l('Alerts are on.','ההתראות פעילות.');
     hint.textContent=message||detail;
@@ -701,7 +725,7 @@ window.genieWaPush=(()=>{
     if(!e.isTrusted||pending||!panel.open||e.currentTarget.hidden||e.currentTarget.disabled)return;
     const state=row.dataset.state,isTest=e.currentTarget===test;
     if(state==='error'){render('checking');refresh();return}
-    const fn=isTest?'test':state==='off'?'enable':'disable';
+    const fn=isTest?(state==='unconfirmed'?'enable':'test'):state==='off'?'enable':'disable';
     pending=true;generation++;
     panel.setAttribute('aria-busy','true');
     for(const button of list.querySelectorAll('button'))button.disabled=true;
@@ -713,7 +737,7 @@ window.genieWaPush=(()=>{
      if(channel){
       const result=await channel[fn]();
       if(result===false)throw Error();
-      if(isTest)message=l('Test requested. Check your notifications.','נשלחה בקשת בדיקה. כדאי לבדוק את ההתראות.');
+      if(fn==='test')message=l('Test requested. Check your notifications.','נשלחה בקשת בדיקה. כדאי לבדוק את ההתראות.');
       else next=await probe(name)
      }else{
       await request(name);next='enabled'
@@ -18838,6 +18862,7 @@ function githubSettings(){
  const driver=id=>id==='github'?github:id==='sms'?sms:isMeta(id)?meta?.drivers[id]:window.genieProviders?.[id];
  async function ask(id,op,data={}){
   try{
+   if(id==='gmail')return await browserGoogle.request(op,data);
    if(id==='telegram'&&webTelegramRequest)return await webTelegramRequest(op,data);
    if(id!=='sms')return await driver(id).request(op,data)||{error:'missing'};
    return await new Promise(resolve=>{
@@ -20476,6 +20501,10 @@ function mountMeshPlanner(root,he,standalone=false){
   }
   for(const id of ids.slice(1)){
    const adapter=driver(id);
+   if(id==='gmail'){
+    option(body,id,labels[id],browserGoogle.detail(),()=>browserGoogle.manage(panel,option,()=>sources('gmail'),gmailSearch));
+    continue
+   }
    if(id==='github'){
     githubRow(body);
     continue
@@ -20505,8 +20534,9 @@ function mountMeshPlanner(root,he,standalone=false){
     closeChatInfo();adapter.open()
    }))
   }
-  const gmail=window.geniePhoneGmail;
-  if(gmail?.searchable())option(body,null,l('חיפוש בדואר הנכנס של Gmail','Search Gmail Inbox'),
+  function gmailSearch(body){
+  const gmail=browserGoogle;
+  if(gmail.searchable())option(body,null,l('חיפוש בדואר הנכנס של Gmail','Search Gmail Inbox'),
    l('חיפוש לפי שולח, נושא או תוכן','Find mail by sender, subject or content'),()=>{
     gmail.find(panel('Gmail',sources),option,c=>{
      const state=providers.get('gmail'),t=normalize('gmail',c);
@@ -20515,7 +20545,19 @@ function mountMeshPlanner(root,he,standalone=false){
      state.rows=state.rows.filter(r=>r.sourceID!==t.sourceID).concat(t);
      closeChatInfo();openRoom(t)
     })
-   });
+   }).dataset.gmailAction='search';
+  }
+  gmailSearch(body);
+  lineArt.googleCalendar='M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16m-12 4h1m3 0h1m3 0h1m-9 3h1m3 0h1';
+  lineArt.googleDrive='M9 3h6l7 12-3 6H5l-3-6ZM9 3l7 12m-10 6 9-18M9 15h13';
+  for(const type of ['calendar','drive']){
+   const calendar=type==='calendar';
+   const item=option(body,null,calendar?l('יומן Google','Google Calendar'):'Google Drive',
+    calendar?l('היומן הראשי · קריאה בלבד','Primary calendar · Read only'):l('שמות ופרטי קבצים · קריאה בלבד','File names and details · Read only'),
+    ()=>browserGoogle.openWorkspace(type,()=>sources()));
+   item.dataset.workspace=type;
+   item.prepend(iconEl(calendar?'googleCalendar':'googleDrive','feedMark'))
+  }
   option(body,'agents',l('סוכנים וספקי AI','Agents and AI providers'),
    l('ניהול ספקים דרך מחשב','Manage via computer'),window.agentPeer?.providers&&(()=>{
     closeChatInfo();window.agentPeer.providers()
@@ -25981,77 +26023,669 @@ window.agentPeer=(()=>{
  }}
 })();
 
-// Android signs in through its account chooser. Desktop and the static preview
-// retain their original adapters. Never forward a phone ID or draft to a peer.
-(()=>{
- const bridge=window.GenieGmail;
- if(typeof bridge?.request!=='function')return;
- const providers=window.genieProviders??={},peer=providers.gmail,pending=new Map();
- const text=(he,en)=>stage.dir==='ltr'?en:he;
- const paired=()=>!!peer?.paired?.();
- let serial=0,linked=false,mode=null;
- window.gmailReply=(ticket,json)=>{
-  const resolve=pending.get(ticket);
-  if(!resolve)return;
-  pending.delete(ticket);
-  try{resolve(JSON.parse(json))}catch{resolve({error:'connection'})}
- };
- function native(op,data={}){
-  return new Promise(resolve=>{
-   const ticket=++serial;
-   pending.set(ticket,resolve);
-   try{bridge.request(ticket,JSON.stringify({...data,op}))}
-   catch{pending.delete(ticket);resolve({error:'connection'})}
+// The PWA shares the phone's Gmail search and room UI. Keep the Google
+// adapter and any paired-computer adapter private and strictly separate.
+const browserGoogle=(()=>{
+// One consent flow per service. The caller receives a short-lived token and
+// must release its adapter when the signal aborts. Only the client ID is saved.
+function createBrowserGoogleAccess(){
+ const saved='genie.iphone.google.webClient.v1',grants=new Map();
+ const publicID=value=>typeof value==='string'&&/^[a-zA-Z0-9_-]{1,160}\.apps\.googleusercontent\.com$/.test(value);
+ const scopes=new Map([
+  ['https://www.googleapis.com/auth/gmail.readonly',['Gmail',
+   'הרשאת קריאה לתיבת הדואר. ג׳יני יציג שיחות מתיבת הדואר הנכנס ויאפשר לחפש בה.',
+   'Google grants read access to your mailbox. Genie displays and searches your Inbox.']],
+  ['https://www.googleapis.com/auth/calendar.events.readonly',['Google Calendar',
+   'הרשאת קריאה לאירועים ביומני Google שלך.',
+   'Read events on your Google calendars.']],
+  ['https://www.googleapis.com/auth/drive.metadata.readonly',['Google Drive',
+   'הרשאת קריאה לשמות ולפרטים של קובצי Google Drive. תוכן הקבצים נשאר פרטי.',
+   'Read file names and details in Google Drive. File contents stay private.']]
+ ]);
+ let pending;
+ function end(scope){
+  const active=grants.get(scope);
+  if(!active)return;
+  grants.delete(scope);
+  clearTimeout(active.timer);
+  document.removeEventListener('visibilitychange',active.check);
+  window.removeEventListener('pagehide',active.release);
+  active.controller.abort()
+ }
+ function session(scope,seconds){
+  end(scope);
+  const controller=new AbortController();
+  const lifetime=Math.min(3600,seconds)*1000;
+  const delay=lifetime-Math.min(30000,lifetime/10),until=Date.now()+delay;
+  function release(){if(grants.get(scope)?.controller===controller)end(scope)}
+  function check(){if(Date.now()>=until)release()}
+  grants.set(scope,{controller,release,check,timer:setTimeout(release,delay)});
+  document.addEventListener('visibilitychange',check);
+  window.addEventListener('pagehide',release);
+  return controller.signal
+ }
+ function add(parent,tag,id,text){
+  const element=document.createElement(tag);
+  if(id)element.id=id;
+  if(text)element.textContent=text;
+  parent.append(element);
+  return element
+ }
+ function authorize(scope){
+  if(!scopes.has(scope)||window.top!==window||!window.isSecureContext||
+    !window.HTMLDialogElement?.prototype.showModal)return Promise.reject(new Error('unsupported'));
+  if(pending)return Promise.reject(new Error('cancelled'));
+  return new Promise((resolve,reject)=>{
+   const [service,he,en]=scopes.get(scope),l=inboxLabel;
+   const dialog=add(document.body,'dialog','browserGoogleAccess');
+   dialog.dir=l('rtl','ltr');dialog.lang=l('he','en');
+   dialog.setAttribute('aria-labelledby','browserGoogleTitle');
+   dialog.setAttribute('aria-describedby','browserGoogleExplain');
+   const main=add(dialog,'section');
+   add(main,'span','browserGoogleMode',l('קריאה בלבד','Read only'));
+   const title=add(main,'h2','browserGoogleTitle',l('חיבור ל־','Connect ')+service);
+   title.tabIndex=-1;title.autofocus=true;
+   add(main,'p','browserGoogleExplain',l(he,en));
+   add(main,'p','browserGooglePrivacy',l(
+    'הגישה זמנית. רק מזהה הלקוח הציבורי יישמר במכשיר לאחר החיבור.',
+    'Access is temporary. Only the public client ID is saved on this device after connection.'));
+   const setup=add(main,'details');
+   add(setup,'summary','',l('הגדרת החיבור','Web app setup'));
+   add(setup,'p','',l('ב־Google Cloud יש להפעיל את '+service+' API ולהוסיף את הכתובת הזו ל־Authorized JavaScript origins של לקוח מסוג Web application.',
+    'Enable '+service+' API in Google Cloud. Add this address to Authorized JavaScript origins for your Web application client.'));
+   add(setup,'code','browserGoogleOrigin',location.origin).dir='ltr';
+   add(setup,'label','',l('מזהה לקוח ציבורי','Public Client ID')).htmlFor='browserGoogleClient';
+   const input=add(setup,'input','browserGoogleClient');
+   input.dir='ltr';input.autocomplete='off';input.autocapitalize='none';input.spellcheck=false;
+   input.setAttribute('autocorrect','off');input.maxLength=200;
+   input.placeholder='…apps.googleusercontent.com';
+   add(setup,'small','browserGoogleHint',l('יש להזין רק את ה־Client ID של האפליקציה שלך. לעולם אין להזין סיסמה או סוד לקוח.',
+    'Use your own app’s client ID. Never enter a password or client secret.'));
+   input.setAttribute('aria-describedby','browserGoogleHint browserGoogleStatus');
+   try{
+    const value=localStorage.getItem(saved);
+    if(publicID(value))input.value=value
+   }catch{}
+   setup.open=!input.value;
+   const status=add(dialog,'p','browserGoogleStatus');
+   status.setAttribute('role','status');
+   const actions=add(dialog,'footer');
+   const cancel=add(actions,'button','browserGoogleCancel',l('ביטול','Cancel'));
+   const connect=add(actions,'button','browserGoogleConnect',l('המשך עם Google','Continue with Google'));
+   let frame,ready=false,timer,clientID;
+   const viewport=window.visualViewport;
+   function fit(){
+    if(!viewport||viewport.scale!==1)return;
+    const top=Math.max(0,viewport.offsetTop);
+    const bottom=Math.max(0,window.innerHeight-viewport.height-top);
+    dialog.style.setProperty('--gaTop',top+'px');
+    dialog.style.setProperty('--gaBottom',bottom+'px');
+    if(document.activeElement===input)input.scrollIntoView({block:'nearest'})
+   }
+   function finish(error,accessToken,seconds){
+    if(pending?.dialog!==dialog)return;
+    pending=null;
+    clearTimeout(timer);
+    window.removeEventListener('pagehide',dismiss);
+    viewport?.removeEventListener('resize',fit);
+    viewport?.removeEventListener('scroll',fit);
+    frame?.remove();
+    dialog.close();dialog.remove();
+    if(error)return reject(new Error(error));
+    if(typeof accessToken!=='string'||!accessToken||accessToken.length>8192||/[\x00-\x20\x7f]/.test(accessToken)||
+      !Number.isFinite(seconds)||seconds<=0)return reject(new Error('auth'));
+    try{localStorage.setItem(saved,clientID)}catch{}
+    resolve({accessToken,signal:session(scope,seconds)})
+   }
+   function dismiss(){finish('cancelled')}
+   function update(){
+    const id=input.value.trim(),valid=publicID(id);
+    input.setAttribute('aria-invalid',String(!!id&&!valid));
+    connect.disabled=!ready||!valid;
+    status.textContent=!valid?(id?l('בדקו את מזהה הלקוח.','Check your client ID.'):''):
+     ready?'':l('מתחבר ל־Google…','Connecting to Google…');
+    if(!valid||frame)return;
+    frame=document.createElement('iframe');
+    frame.id='browserGoogleFrame';frame.hidden=true;frame.tabIndex=-1;
+    frame.title=l('הרשאת Google','Google authorization');
+    frame.referrerPolicy='no-referrer';
+    frame.onload=()=>{
+     if(pending?.dialog!==dialog)return;
+     clearTimeout(timer);
+     try{ready=typeof frame.contentWindow.beginGoogleGrant==='function'}catch{}
+     if(!ready)return finish('connection');
+     update()
+    };
+    frame.onerror=()=>finish('connection');
+    timer=setTimeout(()=>finish('connection'),20000);
+    frame.src='/iphone/google-auth.html';
+    dialog.append(frame)
+   }
+   pending={dialog,scope,dismiss};
+   cancel.onclick=dismiss;
+   dialog.oncancel=e=>{e.preventDefault();dismiss()};
+   dialog.onclose=dismiss;
+   input.oninput=update;
+   connect.onclick=event=>{
+    const id=input.value.trim();
+    if(!event.isTrusted||!ready||connect.disabled||!publicID(id))return;
+    clientID=id;
+    connect.disabled=true;input.disabled=true;
+    status.textContent=l('להשלמת החיבור יש לבחור חשבון בחלון של Google.','Choose your account in the Google window.');
+    timer=setTimeout(()=>finish('connection'),180000);
+    // The synchronous call is required for Safari's popup activation.
+    try{frame.contentWindow.beginGoogleGrant(event,id,scope,finish)}
+    catch{finish('connection')}
+   };
+   window.addEventListener('pagehide',dismiss);
+   viewport?.addEventListener('resize',fit);
+   viewport?.addEventListener('scroll',fit);
+   try{dialog.showModal();fit();update()}catch{finish('unsupported')}
   })
  }
- window.gmailChanged=enabled=>{
-  if(enabled===false){
-   linked=false;
-   if(mode==='phone')window.chatFeeds.drop('gmail')
-  }else if(!paired())window.chatFeeds.changed('gmail')
+ authorize.disconnect=scope=>{
+  if(pending?.scope===scope)pending.dismiss();
+  end(scope)
  };
- async function state(){
-  const status=await native('state');
-  if(!status.error)linked=!!status.enabled;
-  return status
- }
- async function open(){
-  if(paired())return peer.open();
-  const release=window.holdGmailChooser?.();
-  let response;
-  try{response=await native('open')}finally{release?.()}
-  if(response.error){
-   if(response.error==='cancelled')return;
-   notice(['auth','permission'].includes(response.error)?
-    text('Google לא אישרה גישה ל־Gmail. יש לבדוק את הרשאות החשבון ואת רישום האפליקציה.','Google did not authorize Gmail. Check account access and app registration.'):
-    text('לא ניתן להתחבר ל־Gmail כרגע. נסו שוב.','Could not connect to Gmail. Try again.'));
-   return
+ return authorize
+}
+// Read-only Gmail adapter for the web shell. The caller owns the grant and
+// aborts it on expiry, account switch or disconnect. No storage or HTML views.
+async function openBrowserGmail(token,signal){
+ const maxBytes=6*1024*1024;
+ const control=/[\x00-\x1f\x7f-\x9f]/;
+ const key=value=>typeof value==='string'&&/^[a-f0-9]{1,32}$/.test(value);
+ const valid=(v,max)=>typeof v==='string'&&v.length<=max&&!control.test(v);
+ const limit=(s,n)=>s.length<=n?s:s.slice(0,n-1).replace(/[\uD800-\uDBFF]$/,'')+'…';
+ const fail=code=>{throw new Error(code)};
+ const check=()=>{if(signal?.aborted)fail('cancelled')};
+ const category=e=>signal?.aborted?'cancelled':
+  ['auth','permission','limited','invalid'].includes(e?.message)?e.message:'connection';
+
+ // Enforce the same response ceiling as Android, including chunked or
+ // compressed responses. Stop reading before collecting oversized content.
+ async function read(response){
+  if(Number(response.headers.get('Content-Length'))>maxBytes)fail('limited');
+  const reader=response.body.getReader(),decoder=new TextDecoder();
+  let json='',size=0;
+  for(;;){
+   const {done,value}=await reader.read();
+   if(done)break;
+   size+=value.byteLength;
+   if(size>maxBytes)fail('limited');
+   json+=decoder.decode(value,{stream:true})
   }
-  linked=!!response.enabled;
-  if(linked){
-   notice(text('Gmail מחובר · טוען שיחות…','Gmail connected · Loading conversations…'));
-   window.chatFeeds.changed('gmail')
-  }else window.gmailChanged(false)
+  return JSON.parse(json+decoder.decode())
+ }
+ async function get(path,params){
+  check();
+  const url=new URL('https://gmail.googleapis.com/gmail/v1/users/me/'+path);
+  for(const [k,v] of Object.entries(params)){
+   for(const part of [].concat(v))url.searchParams.append(k,part)
+  }
+  const controller=new AbortController(),stop=()=>controller.abort();
+  signal?.addEventListener('abort',stop,{once:true});
+  const timer=setTimeout(stop,20000);
+  try{
+   const response=await fetch(url.href,{method:'GET',signal:controller.signal,credentials:'omit',
+    redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',headers:{Authorization:'Bearer '+token}});
+   check();
+   if(response.status===401)fail('auth');
+   if(response.status===403)fail('permission');
+   if(response.status===429)fail('limited');
+   if(response.status===404&&path.startsWith('threads/'))return null;
+   if(!response.ok)fail('connection');
+   const result=await read(response);
+   check();
+   if(!result||typeof result!=='object'||Array.isArray(result))fail('connection');
+   return result
+  }catch(e){fail(category(e))}
+  finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);stop()}
+ }
+
+ // Bind public feed IDs to this one connection. Even a previously listed
+ // thread cannot be opened with another grant. No thread registry is retained.
+ let grant;
+ async function jid(id){
+  const mac=await crypto.subtle.sign('HMAC',grant,new TextEncoder().encode(id));
+  return 'gm.'+id+'.'+btoa(String.fromCharCode(...new Uint8Array(mac)))
+   .replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+ }
+ function header(part,name){
+  if(!Array.isArray(part?.headers))return '';
+  const matches=part.headers.filter(h=>typeof h?.name==='string'&&h.name.toLowerCase()===name);
+  const value=matches[0]?.value;
+  return matches.length===1&&valid(value,1024)?value.trim():''
+ }
+ function address(s){
+  return valid(s,254)&&/^[A-Za-z0-9_+%.-]+@[A-Za-z0-9.-]+$/.test(s)&&!/(?:^\.)|(?:\.$)|\.\.|\.@|@\./.test(s)
+ }
+ function sender(m){
+  const from=header(m?.payload,'from');
+  const email=/^[^@<>,:;()]*<([^<>]+)>$/.exec(from)?.[1]||from;
+  return address(email)?email:''
+ }
+ function snippet(m,fallback){
+  const entities={amp:'&',gt:'>',lt:'<',quot:'"',apos:"'",nbsp:' '};
+  const s=typeof m.snippet==='string'?m.snippet.trim():'';
+  return limit(s,1024).replace(/&(amp|gt|lt|quot|apos|nbsp|#\d{1,7}|#x[\da-fA-F]{1,6});/g,(full,value)=>{
+   if(value[0]!=='#')return entities[value];
+   const n=Number(value[1]==='x'?'0'+value.slice(1):value.slice(1));
+   return n>=32&&n<=0x10ffff&&!(n>=0xd800&&n<=0xdfff)?String.fromCodePoint(n):full
+  })||fallback
+ }
+ // Select one plain body and visible filenames. Never treat attached messages,
+ // text attachments, or HTML as the mail body, even inside nested multipart.
+ function body(m,prefix){
+  let plain='';
+  const files=[];
+  function visit(part,depth){
+   if(!part||depth>10)return;
+   if(part.filename){
+    const name=limit(String(part.filename),120).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}/\\]/gu,' ').trim();
+    const size=part.body?.size;
+    if(name&&files.length<=8)files.push('📎 \u2068'+name+'\u2069'+(Number.isSafeInteger(size)&&size>=0?' · '+size+' B':''));
+    return
+   }
+   if(/^attachment\b/i.test(header(part,'content-disposition')))return;
+   const mime=typeof part.mimeType==='string'?part.mimeType.toLowerCase():'';
+   if(mime.startsWith('multipart/')&&Array.isArray(part.parts)){
+    for(const child of part.parts)visit(child,depth+1)
+   }else if(!plain&&mime==='text/plain'&&!part.body?.attachmentId){
+    const data=part.body?.data;
+    if(typeof data==='string'&&data.length<524288)try{
+     const bytes=atob(data.replaceAll('-','+').replaceAll('_','/'));
+     plain=new TextDecoder().decode(Uint8Array.from(bytes,c=>c.charCodeAt(0))).trim()
+    }catch{}
+   }
+  }
+  visit(m.payload,0);
+  const labels=files.length?'\n\n'+files.slice(0,8).join('\n')+(files.length>8?'\n…':''):'';
+  return limit(prefix+(plain||snippet(m,'[…]')),8192-labels.length)+labels
+ }
+ const has=(m,label)=>m.labelIds.includes(label);
+ const mine=m=>has(m,'SENT');
+ // Gmail metadata may contain only IDs, labels and the requested headers.
+ // Prefer the provider timestamp over the Date header whenever available.
+ const date=m=>m.internalDate==null?Date.parse(header(m.payload,'date')):Number(m.internalDate);
+ async function messages(id,full){
+  const result=await get('threads/'+id,full?{format:'full'}:{format:'metadata',metadataHeaders:['From','Subject','Date']});
+  if(!result)return [];
+  if(result.id!==id||!Array.isArray(result.messages))fail('connection');
+  const rows=result.messages.filter(m=>Array.isArray(m?.labelIds)&&!['DRAFT','TRASH','SPAM'].some(l=>has(m,l)));
+  if(!rows.some(m=>has(m,'INBOX')))return [];
+  for(const m of rows){
+   if(!key(m.id)||m.threadId!=null&&m.threadId!==id||!Number.isSafeInteger(date(m))||date(m)<=0||date(m)>8640000000000000)fail('connection')
+  }
+  return rows.sort((a,b)=>date(a)-date(b))
+ }
+ async function preview(id){
+  const rows=await messages(id,false);
+  if(!rows.length)return null;
+  const last=rows.at(-1),source=rows.filter(m=>!mine(m)).at(-1),from=sender(source);
+  return {jid:await jid(id),address:from,name:limit(header(last.payload,'subject')||from||'Gmail',250),
+   text:limit(snippet(last,from),250),at:date(last),mine:mine(last),unread:rows.filter(m=>has(m,'UNREAD')).length,
+   lastInbound:source?date(source):0,canSend:false}
+ }
+ async function list(query,before){
+  const result=await get('threads',{labelIds:'INBOX',maxResults:10,fields:'threads(id),nextPageToken',
+   ...(query?{q:query}:{}),...(before?{pageToken:before}:{})});
+  const entries=result.threads??[],next=result.nextPageToken??'';
+  if(!Array.isArray(entries)||!valid(next,2048))fail('connection');
+  const ids=entries.slice(0,10).map(t=>t?.id);
+  if(!ids.every(key))fail('connection');
+  // Gmail's list endpoint yields IDs only. Bound simultaneous metadata
+  // downloads on mobile and keep Gmail's result order.
+  const chats=[];
+  for(let i=0;i<ids.length;i+=3){
+   chats.push(...await Promise.all(ids.slice(i,i+3).map(preview)))
+  }
+  return {chats:chats.filter(Boolean),before:next}
+ }
+ async function thread(value,before){
+  const id=valid(value,80)&&value.split('.')[1];
+  if(!key(id)||value!==await jid(id)||before&&!key(before))fail('invalid');
+  const rows=await messages(id,true);
+  const end=before?rows.findIndex(m=>m.id===before):rows.length;
+  if(!rows.length||end<0)fail('invalid');
+  const people=new Set(rows.filter(m=>!mine(m)).map(sender));
+  const page=rows.slice(Math.max(0,end-30),end).map(m=>({
+   id:m.id,mine:mine(m),at:date(m),text:body(m,!mine(m)&&people.size>1?(sender(m)||'[?]')+'\n':'')
+  }));
+  return {messages:page,...(end>30?{before:page[0].id}:{})}
  }
  async function request(op,data={}){
-  const route=paired()?'peer':'phone';
-  if(op==='state')mode=route;
-  if(mode!==route)return {error:'cancelled'};
-  if(op==='search'){
-   if(route!=='phone'||!linked)return {error:'cancelled'};
-   if(typeof data.query!=='string'||!data.query.trim()||data.query.length>512||/[\x00-\x1f\x7f-\x9f]/.test(data.query))return {error:'invalid'};
-   return native(op,{query:data.query.trim(),before:data.before||''})
-  }
-  if(!['list','thread','send','state'].includes(op))return {error:'invalid'};
-  if(op==='thread'||op==='send'){
-   if(typeof data.jid!=='string'||data.jid.startsWith('gm.')!==(route==='phone'))return {error:'cancelled'};
-   if(op==='send'&&data.confirmed!==true)return {error:'confirmation'}
-  }
-  if(route==='peer')return peer.request(op,data);
-  if(op==='state')return state();
-  return native(op,data)
+  try{
+   check();
+   if(op==='state')return {enabled:true,account};
+   if(op==='send')return {error:'readonly'};
+   if(!['list','search','thread'].includes(op)||!data)fail('invalid');
+   const before=data.before??'';
+   if(!valid(before,2048))fail('invalid');
+   if(op==='search'&&(!valid(data.query,512)||!data.query.trim()))fail('invalid');
+   const result=op==='thread'?await thread(data.jid,before):await list(op==='search'?data.query.trim():'',before);
+   check();
+   return result
+  }catch(e){return {error:category(e)}}
  }
- const searchable=()=>linked&&!paired()&&mode==='phone';
+ check();
+ if(!valid(token,8192)||!token.trim())fail('auth');
+ const {emailAddress:email}=await get('profile',{fields:'emailAddress'});
+ if(!address(email))fail('auth');
+ const account=crypto.randomUUID();
+ grant=await crypto.subtle.generateKey({name:'HMAC',hash:'SHA-256'},false,['sign']);
+ check();
+ return {email,account,request}
+}
+// Lives inside the chat closure. Only the active panel owns its results.
+function createWebWorkspace({authorize}){
+ const scopes=new Map([
+  ['calendar','https://www.googleapis.com/auth/calendar.events.readonly'],
+  ['drive','https://www.googleapis.com/auth/drive.metadata.readonly']
+ ]);
+ const l=inboxLabel;
+ const locationOf=(item,calendar)=>{
+  // Use canonical Google routes. Never follow an arbitrary URL in an event or file.
+  if(calendar){
+   try{
+    const u=new URL(item.htmlLink),eid=u.searchParams.get('eid');
+    if(['https://www.google.com','https://calendar.google.com'].includes(u.origin)&&
+     /^\/calendar\/(?:u\/\d+\/)?event\/?$/.test(u.pathname)&&/^[a-zA-Z0-9_+/-]+=*$/.test(eid||''))
+     return 'https://calendar.google.com/calendar/event?eid='+encodeURIComponent(eid)
+   }catch{}
+   return null
+  }
+  if(typeof item.id!=='string'||!/^[\w-]+$/.test(item.id))return null;
+  const u=new URL('https://drive.google.com/open');
+  u.searchParams.set('id',item.id);
+  if(typeof item.resourceKey==='string'&&/^[\w-]+$/.test(item.resourceKey))u.searchParams.set('resourcekey',item.resourceKey);
+  return u.href
+ };
+ function endpoint(calendar,week,query,token){
+  const u=new URL(calendar?'https://www.googleapis.com/calendar/v3/calendars/primary/events':'https://www.googleapis.com/drive/v3/files');
+  if(calendar){
+   const end=new Date(week);end.setDate(end.getDate()+7);
+   u.search=new URLSearchParams({timeMin:week.toISOString(),timeMax:end.toISOString(),
+    singleEvents:'true',orderBy:'startTime',maxResults:'35',
+    fields:'nextPageToken,items(id,status,summary,start(date,dateTime),end(date,dateTime),htmlLink)'})
+  }else{
+   const escaped=query.replace(/['\\]/g,"\\$&");
+   u.search=new URLSearchParams({spaces:'drive',q:'trashed = false'+(query?" and name contains '"+escaped+"'":''),
+    orderBy:'modifiedTime desc',pageSize:'30',supportsAllDrives:'true',includeItemsFromAllDrives:'true',
+    fields:'nextPageToken,incompleteSearch,files(id,name,mimeType,modifiedTime,resourceKey)'})
+  }
+  if(token)u.searchParams.set('pageToken',token);
+  return u.href
+ }
+ let opening=false;
+ async function open(type,back=closeChatInfo){
+  const scope=scopes.get(type);
+  if(!scope||opening||document.hidden)return;
+  const prior=chatInfo.firstElementChild;
+  opening=true;
+  let grant;
+  try{grant=await authorize(scope)}
+  catch(err){
+   if(err.message!=='cancelled')notice(err.message==='connection'?l('אין חיבור ל־Google','Couldn’t reach Google'):
+    err.message==='unsupported'?l('חיבור Google לא זמין כאן','Google sign-in isn’t available here'):l('יש לאשר גישה ב־Google','Google access required'));
+   return
+  }finally{opening=false}
+  if(!grant?.accessToken||grant.signal.aborted||chatInfo.firstElementChild!==prior)return;
+  render(type==='calendar',scope,grant,back)
+ }
+ function render(calendar,scope,grant,back){
+  const {signal}=grant;
+  const title=calendar?l('יומן Google','Google Calendar'):'Google Drive';
+  const locale=stage.dir==='rtl'?'he-IL':'en-US';
+  const fmt=options=>new Intl.DateTimeFormat(locale,options).format;
+  const day=fmt({weekday:'long',month:'short',day:'numeric'}),short=fmt({month:'short',day:'numeric'}),
+   stamp=fmt({dateStyle:'medium'}),time=fmt({hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const week=new Date();week.setHours(0,0,0,0);
+  const bar=node('div','infoBar gwBar'),body=node('div','infoBody scroll gwBody');
+  const controls=node('div','gwControls'),results=node('div','gwResults');
+  const state=node('p','gwState'),action=node('div','gwAction');
+  state.setAttribute('role','status');
+  const seen=new Set();
+  let pending,query='',lastDay='',closed=false,partial=false;
+  const current=()=>!closed&&!chatInfo.hidden&&body.parentNode===chatInfo;
+  const watch=new MutationObserver(()=>{if(!current())cleanup()});
+  function cleanup(){
+   if(closed)return;
+   closed=true;
+   watch.disconnect();
+   signal.removeEventListener('abort',expire);
+   window.removeEventListener('pagehide',leave);
+   pending?.abort();
+   body.replaceChildren();seen.clear();grant=null
+  }
+  function leave(){
+   const active=current();
+   cleanup();
+   if(active)back()
+  }
+  function expire(){
+   if(current())notice(l('החיבור הסתיים. יש להתחבר שוב.','Session ended. Connect again to continue.'));
+   leave()
+  }
+  function trusted(fn){return event=>{if(event.isTrusted&&current()&&!signal.aborted&&!document.hidden)fn()}}
+  const close=dockBtn('next',l('חזרה','Back'),leave,'next');
+  const disconnect=btn(l('ניתוק','Disconnect'),'gwDisconnect',trusted(()=>{
+   leave();authorize.disconnect(scope)
+  }));
+  bar.append(close,node('h2','',title),disconnect);
+  const intro=node('p','gwIntro',calendar?l('היומן הראשי · צפייה בלבד','Primary calendar · View only'):
+   l('לפי עדכון אחרון · צפייה בלבד','Recently modified · View only'));
+  body.append(controls,intro,results,state,action);
+  let updateRange;
+  if(calendar){
+   const range=node('strong','gwRange');
+   const shift=n=>()=>{week.setDate(week.getDate()+n);load()};
+   const prev=dockBtn('next',l('שבוע קודם','Previous week'),trusted(shift(-7)),'next gwPrev');
+   const next=dockBtn('next',l('שבוע הבא','Next week'),trusted(shift(7)),'next gwNext');
+   const today=btn(l('היום','Today'),'gwToday',trusted(()=>{week.setTime(Date.now());week.setHours(0,0,0,0);load()}));
+   controls.append(prev,range,next,today);
+   updateRange=()=>{
+    const end=new Date(week);end.setDate(end.getDate()+6);
+    range.textContent=short(week)+' – '+short(end);
+    range.title=stamp(week)+' – '+stamp(end)
+   }
+  }else{
+   const input=node('input');
+   input.type='search';input.enterKeyHint='search';input.autocomplete='off';input.spellcheck=false;input.maxLength=240;
+   input.placeholder=l('חיפוש לפי שם קובץ','Search by file name');
+   input.setAttribute('aria-label',input.placeholder);
+   const search=()=>{query=input.value.trim();input.blur();load()};
+   const clear=dockBtn('x',l('ניקוי חיפוש','Clear search'),trusted(()=>{input.value='';clear.hidden=true;search()}),'gwClear');
+   clear.hidden=true;
+   input.oninput=()=>{clear.hidden=!input.value&&!query};
+   input.onkeydown=event=>{
+    if(!event.isComposing&&event.key==='Enter'){event.preventDefault();trusted(search)(event)}
+   };
+   controls.append(input,clear,dockBtn('search',l('חיפוש','Search'),trusted(search),'gwSearch'))
+  }
+  function append(item){
+   if(!item?.id||seen.has(item.id)||item.status==='cancelled')return;
+   let label,detail,icon,clockOnly=false;
+   if(calendar){
+    // Parse date-only events in local time. Calendar's all-day end is exclusive.
+    const allDay=!!item.start?.date;
+    const start=new Date(allDay?item.start.date+'T00:00:00':item.start?.dateTime);
+    const end=new Date(allDay?item.end?.date+'T00:00:00':item.end?.dateTime);
+    if(!Number.isFinite(+start)||!Number.isFinite(+end))return;
+    if(allDay)end.setDate(end.getDate()-1);
+    const group=day(start<week?week:start);
+    if(group!==lastDay){lastDay=group;results.append(node('h3','gwDay',group))}
+    const cross=start.toDateString()!==end.toDateString();
+    clockOnly=!allDay&&!cross;
+    label=item.summary||l('ללא כותרת','Untitled event');
+    detail=allDay?l('כל היום','All day')+(cross?' · '+short(start)+' – '+short(end):''):
+     (cross?short(start)+' ':'')+time(start)+' – '+(cross?short(end)+' ':'')+time(end);
+    icon=node('span','gwDate',start.getDate())
+   }else{
+    label=item.name||l('ללא שם','Untitled');
+    const when=new Date(item.modifiedTime),mime=item.mimeType||'';
+    detail=mime==='application/vnd.google-apps.folder'?l('תיקייה','Folder'):l('קובץ','File');
+    if(Number.isFinite(+when))detail+=' · '+stamp(when);
+    icon=iconEl(mime.startsWith('image/')?'previewPhoto':mime.startsWith('video/')?'previewVideo':
+     mime.startsWith('audio/')?'previewMusic':mime.endsWith('.folder')?'archive':'previewFile','gwFile')
+   }
+   seen.add(item.id);
+   const url=locationOf(item,calendar);
+   const row=url?btn(null,'gwRow',trusted(()=>window.open(url,'_blank','noopener,noreferrer'))):node('div','gwRow');
+   const content=node('span','gwContent'),name=node('bdi','',label),sub=node('small','',detail);
+   if(clockOnly)sub.dir='ltr';
+   content.append(name,sub);row.append(icon,content);
+   if(url){
+    const arrow=node('span','gwArrow','↗');arrow.setAttribute('aria-hidden','true');
+    row.title=l('פתיחה ב־','Open in ')+title;
+    row.append(arrow)
+   }
+   results.append(row)
+  }
+  async function load(token=''){
+   pending?.abort();
+   const request=pending=new AbortController();
+   const timer=setTimeout(()=>request.abort(),15000);
+   if(!token){
+    seen.clear();lastDay='';partial=false;results.replaceChildren();body.scrollTop=0;updateRange?.()
+   }
+   results.setAttribute('aria-busy','true');
+   action.replaceChildren();
+   state.textContent=l('בטעינה…','Loading…');
+   try{
+    const response=await fetch(endpoint(calendar,week,query,token),{
+     headers:{Authorization:'Bearer '+grant.accessToken},signal:request.signal,
+     credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'
+    });
+    if(!response.ok)throw Object.assign(new Error(),{status:response.status});
+    const data=await response.json();
+    if(!current()||request!==pending||signal.aborted)return;
+    if(request.signal.aborted)throw new Error();
+    for(const item of (calendar?data.items:data.files)||[])append(item);
+    partial||=!!data.incompleteSearch;
+    const next=data.nextPageToken;
+    state.textContent=partial?l('ייתכן שחלק מהקבצים חסרים','Some files may be missing'):
+     seen.size||next?'':calendar?l('אין אירועים השבוע','No events this week'):
+      query?l('לא נמצאו קבצים תואמים','No matching files'):l('אין קבצים להצגה','No files to show');
+    if(next&&next!==token)action.append(btn(l('הצגת עוד','Show more'),'gwMore',trusted(()=>load(next))));
+    else action.append(btn(l('רענון','Refresh'),'gwMore',trusted(()=>load())))
+   }catch(err){
+    if(!current()||request!==pending||signal.aborted)return;
+    if(err.status===401){leave();authorize.disconnect(scope);notice(l('יש להתחבר מחדש','Please reconnect'));return}
+    state.textContent=err.status===403?l('אין גישה לשירות בחשבון הזה','Access unavailable for this account'):
+     err.status===429?l('נא לנסות שוב בעוד רגע','Please try again shortly'):l('לא ניתן לטעון. בדקו את החיבור.','Couldn’t load. Check your connection.');
+    action.append(btn(l('ניסיון נוסף','Retry'),'gwMore',trusted(()=>load(err.status===400?'':token))))
+   }finally{
+    clearTimeout(timer);
+    if(pending===request){results.removeAttribute('aria-busy');pending=null}
+   }
+  }
+  hideMenu();hideEmojis();document.activeElement?.blur();
+  chatInfo.back=leave;chatInfo.setAttribute('aria-label',title);
+  by('room').inert=by('inbox').inert=true;
+  chatInfo.replaceChildren(bar,body);chatInfo.hidden=false;
+  signal.addEventListener('abort',expire,{once:true});
+  window.addEventListener('pagehide',leave,{once:true});
+  watch.observe(chatInfo,{childList:true,attributes:true,attributeFilter:['hidden']});
+  close.focus({preventScroll:true});
+  load()
+ }
+ return {open}
+}
+ const text=inboxLabel,scope='https://www.googleapis.com/auth/gmail.readonly';
+ const authorize=createBrowserGoogleAccess(),workspace=createWebWorkspace({authorize});
+ const providers=window.genieProviders??={},peer=providers.gmail;
+ let local=null,opening=false,device=false;
+ const searchable=()=>!!local;
+ const paired=()=>!!local||(!device&&!!peer?.paired?.());
+ const detail=()=>local?text('במכשיר הזה · קריאה בלבד','On this device · Read only'):
+  paired()?text('חיבור דרך מחשב','Connected via computer'):
+  text('חיבור במכשיר הזה או דרך מחשב','Connect here or via computer');
+ function explain(code){
+  if(code==='cancelled')return;
+  if(code==='auth'||code==='permission')notice(text('יש לאשר גישה לקריאת Gmail בחשבון Google.','Allow Gmail read access in your Google account.'));
+  else if(code==='unsupported')notice(text('כדי להתחבר ל־Google, אפשרו חלונות קופצים בדפדפן.','Allow pop-ups in this browser to connect to Google.'));
+  else if(code==='limited')notice(text('נסו שוב בעוד רגע.','Please try again shortly.'));
+  else notice(text('לא ניתן להתחבר ל־Gmail כרגע. בדקו את החיבור.','Couldn’t reach Gmail. Check your connection.'))
+ }
+ async function request(op,data={}){
+  const session=local;
+  if(!session){
+   if(device||!peer)return op==='state'?{enabled:false}:{error:'cancelled'};
+   if(op==='search'||data.jid?.startsWith('gm.'))return {error:'cancelled'};
+   const result=await peer.request(op,data);
+   return device?{error:'cancelled'}:result
+  }
+  if(op==='send')return {error:'readonly'};
+  const result=await session.request(op,data);
+  if(session!==local)return {error:'cancelled'};
+  if(['auth','permission'].includes(result.error)){
+   authorize.disconnect(scope);
+   explain(result.error);
+   return {error:'cancelled'}
+  }
+  return result
+ }
+ async function connect(body,button){
+  if(local||opening||document.hidden)return;
+  opening=true;
+  let grant;
+  const current=()=>!chatInfo.hidden&&body.parentNode===chatInfo;
+  try{
+   grant=await authorize(scope);
+   if(!current()||grant.signal.aborted)return;
+   button.disabled=true;button.setAttribute('aria-busy','true');
+   const session=await openBrowserGmail(grant.accessToken,grant.signal);
+   if(!current()||grant.signal.aborted)return;
+   // Drop all older rows, selections and drafts before any new feed read.
+   device=true;
+   window.chatFeeds.drop('gmail');
+   local=session;
+   grant.signal.addEventListener('abort',()=>{
+    if(session!==local)return;
+    local=null;window.chatFeeds.drop('gmail');
+    if(!chatInfo.hidden&&chatInfo.querySelector('[data-gmail-options],[data-source-list]'))window.chatFeeds.sources('gmail')
+   },{once:true});
+   closeChatInfo();
+   notice(text('Gmail מחובר · טוען שיחות…','Gmail connected · Loading conversations…'));
+   window.chatFeeds.changed('gmail')
+  }catch(error){if(current())explain(error.message)}
+  finally{
+   if(grant&&!local)authorize.disconnect(scope);
+   opening=false;button.disabled=false;button.removeAttribute('aria-busy')
+  }
+ }
+ function manage(panel,option,back,search){
+  const body=panel('Gmail',back);
+  body.dataset.gmailOptions='';
+  function choice(action,title,subtitle,fn){
+   const button=option(body,null,title,subtitle,fn);
+   button.dataset.gmailAction=action;
+   return button
+  }
+  if(local){
+   const session=local;
+   choice('refresh',text('רענון הדואר הנכנס','Refresh Inbox'),session.email,()=>{
+    if(local!==session)return;
+    closeChatInfo();window.chatFeeds.changed('gmail')
+   });
+   search(body);
+   choice('disconnect',text('ניתוק Gmail מהמכשיר','Disconnect Gmail on this device'),
+    text('הסרת השיחות מהתצוגה וסיום ההפעלה המקומית','Clear this view and end the local session'),()=>{
+     if(local===session)authorize.disconnect(scope)
+    });
+   return
+  }
+  choice('connect',text('חיבור במכשיר הזה','Connect on this device'),
+   text('קריאה וחיפוש בדואר הנכנס דרך Google','Read and search your Inbox with Google'),button=>connect(body,button));
+  if(peer?.open)choice('computer',text('חיבור דרך מחשב','Connect via computer'),
+   peer.paired?.()?text('ניהול החיבור הקיים','Manage existing connection'):text('קישור למחשב באמצעות הזמנה','Pair using an invitation'),()=>{
+    if(local||opening)return;
+    closeChatInfo();
+    if(device){device=false;window.chatFeeds.changed('gmail')}
+    peer.open()
+   })
+ }
  function find(body,option,select){
   body.dataset.gmailSearch='';
   const box=node('div','ngSearch'),input=node('input'),results=node('div'),status=node('p');
@@ -26092,9 +26726,10 @@ window.agentPeer=(()=>{
    if(more)option(results,null,text('תוצאות נוספות','More results'),'Gmail',button=>{button.remove();run(data.before)})
   }
  }
- window.geniePhoneGmail=providers.gmail={open,paired:()=>paired()||linked,request,
-  searchable,find,
-  hasSaved:async()=>!!(await state()).enabled};
+ // No public API for reading a connected mailbox or invoking its search.
+ providers.gmail={paired,open:()=>window.chatFeeds.sources('gmail'),
+  request:async op=>op==='state'?{enabled:paired()}:{error:'scope'}};
+ return {request,detail,manage,searchable,find,openWorkspace:workspace.open}
 })();
 
 // The linked inbox is a separate source. Demo snapshots, agents, lab tools
@@ -27904,6 +28539,7 @@ window.genieFriends=(()=>{
      if(id!==attempt||!live)return
     }
     observedRevision=state.rev;
+    contactRev=state.contactRev??0;
     if(version!==state.rev){
      // A list refresh can page through hundreds of unrelated chats. Issue
      // the visible read first, after the privacy check, and let each paint
@@ -30675,7 +31311,7 @@ function renderQuickReplies(post,bubble){
  }
 
  // Only the linked account's New Chat screen holds the synced address book.
- let book=null;
+ let book=null,contactRev=0;
  const drafts=new Map(),draftTimes=new Map();
  // Keep a submitted draft privately recoverable while the editor is free.
  // Distinct revisions stay distinct even when their text is identical.
@@ -30799,10 +31435,15 @@ function renderQuickReplies(post,bubble){
  }
  function populateContacts(){
   if(mode!=='new'||!live||chatKind==='agents'){book=null;return}
-  if(!book){
-   const slot=book={entries:[],limit:50};
+  // Retain the list, search and in-flight recipient while a late sync
+  // replaces the names. A message by itself never reloads the full book.
+  const slot=book??={entries:[],limit:50};
+  if(!slot.loading&&slot.rev!==contactRev){
+   slot.loading=true;slot.rev=contactRev;
    ask('addressBook').then(r=>{
     if(!live||slot!==book||mode!=='new')return;
+    slot.loading=false;
+    if(slot.rev!==contactRev){makeList();return}
     slot.entries=r.contacts||[];slot.dir=null;
     slot.self=r.self;slot.error=r.error;
     const y=box.scrollTop;makeList();box.scrollTop=y
@@ -30815,7 +31456,13 @@ function renderQuickReplies(post,bubble){
   const q=search.value.trim(),fold=s=>s.toLocaleLowerCase().replace(/[׳’']/g,'');
   if(q!==book.query){book.query=q;book.limit=50}
   const digits=q.replace(/[\s().\-]/g,''),match=fold(q);
-  const people=new Set([...chatRows.children].map(b=>b.chatPerson?.jid));
+  const people=new Set();
+  for(const {chatPerson:t} of chatRows.children){
+   if(!t?.jid)continue;
+   people.add(t.jid);
+   if(t.wa&&/^\d+@lid$/.test(t.jid)&&/^\+[1-9]\d{6,14}$/.test(t.identityPhone))
+    people.add(t.identityPhone.slice(1)+'@s.whatsapp.net')
+  }
   const newItems=document.createDocumentFragment();
   // The inbox can refresh during either the lookup or the history read.
   // Keep the busy button with its original cancellation and release hooks.
@@ -30835,7 +31482,8 @@ function renderQuickReplies(post,bubble){
    if(book.self)entry(inboxLabel('הודעות לעצמי','Message yourself'),inboxLabel('שמירה ב־WhatsApp','Save in WhatsApp'),'write',{jid:book.self})
   }else if(/^\+?[1-9]\d{6,14}$/.test(digits)){
    const phone='+'+digits.replace(/^\+/,'');
-   if(!people.has(phone.slice(1)+'@s.whatsapp.net'))entry(phone,inboxLabel('פתיחת שיחה ב־WhatsApp','Chat on WhatsApp'),'bubble',{phone})
+   const jid=phone.slice(1)+'@s.whatsapp.net';
+   if(!people.has(jid)&&!book.entries.some(c=>c.jid===jid))entry(phone,inboxLabel('פתיחת שיחה ב־WhatsApp','Chat on WhatsApp'),'bubble',{phone})
   }
   const matches=book.entries.filter(c=>!people.has(c.jid)&&(!q||fold(c.name).includes(match)||/^\+?\d+$/.test(digits)&&('+'+c.jid.split('@')[0]).includes(digits)));
   for(const c of matches.slice(0,book.limit))entry(c.name,'+'+c.jid.split('@')[0],null,{jid:c.jid});

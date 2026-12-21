@@ -39,6 +39,7 @@
   const channel=notificationChannel(name);
   if(channel){
    const state=await channel.status();
+   if(name==='waClosed'&&['unconfirmed','paused'].includes(state))return state;
    return ['enabled','denied','off','pair','offline','unavailable'].includes(state)?state:'unavailable'
   }
   // Safari versions differ on which permission descriptors can be queried.
@@ -109,12 +110,17 @@
     const enabled=state==='enabled',push=!!notificationChannel(name),closed=name==='waClosed';
     row.dataset.state=state;
     const denied=state==='denied',unavailable=state==='unavailable';
-    const subscribed=push&&(enabled||state==='offline'&&!closed);
+    const retry=closed&&state==='unconfirmed';
+    const subscribed=push&&(enabled||state==='offline'&&!closed||retry||state==='paused');
     const prompts=state==='off'||subscribed;
     const action=state==='error'?l('Retry','שוב'):push?(subscribed?l('Turn off','כיבוי'):l('Turn on','הפעלה')):l('Allow','אישור');
     primary.textContent=action;
     primary.setAttribute('aria-label',action+' · '+label);
-    primary.hidden=!prompts&&state!=='error';test.hidden=!(enabled&&push&&!closed);
+    primary.hidden=!prompts&&state!=='error';test.hidden=!(enabled&&push&&!closed||retry);
+    if(closed&&retry){
+     test.textContent=l('Retry','ניסיון חוזר');
+     test.setAttribute('aria-label',test.textContent+' · '+label)
+    }
     status.hidden=prompts||state==='pair'||state==='error'||closed&&state==='offline';
     status.replaceChildren();
     if(!status.hidden){
@@ -132,6 +138,10 @@
     else if(state==='offline')detail=closed?
      l('Open connected WhatsApp and try again.','פתחו את חיבור WhatsApp ונסו שוב.'):
      l('Alerts are on. The agent is offline.','ההתראות פעילות. הסוכן לא מחובר כרגע.');
+    else if(retry)detail=l('WhatsApp didn’t confirm renewal. Retry or turn off background alerts.',
+     'WhatsApp לא אישרה את חידוש הרישום. אפשר לנסות שוב או לכבות את ההתראות ברקע.');
+    else if(state==='paused')detail=l('Registration paused. Check device permissions and the WhatsApp connection.',
+     'הרישום מושהה. בדקו את ההרשאות במכשיר ואת החיבור ל־WhatsApp.');
     else if(enabled&&closed)detail=l('This device is registered with WhatsApp.','המכשיר הזה רשום לקבלת התראות מ־WhatsApp.');
     else if(enabled&&name==='push')detail=l('Alerts are on.','ההתראות פעילות.');
     hint.textContent=message||detail;
@@ -147,7 +157,7 @@
     if(!e.isTrusted||pending||!panel.open||e.currentTarget.hidden||e.currentTarget.disabled)return;
     const state=row.dataset.state,isTest=e.currentTarget===test;
     if(state==='error'){render('checking');refresh();return}
-    const fn=isTest?'test':state==='off'?'enable':'disable';
+    const fn=isTest?(state==='unconfirmed'?'enable':'test'):state==='off'?'enable':'disable';
     pending=true;generation++;
     panel.setAttribute('aria-busy','true');
     for(const button of list.querySelectorAll('button'))button.disabled=true;
@@ -159,7 +169,7 @@
      if(channel){
       const result=await channel[fn]();
       if(result===false)throw Error();
-      if(isTest)message=l('Test requested. Check your notifications.','נשלחה בקשת בדיקה. כדאי לבדוק את ההתראות.');
+      if(fn==='test')message=l('Test requested. Check your notifications.','נשלחה בקשת בדיקה. כדאי לבדוק את ההתראות.');
       else next=await probe(name)
      }else{
       await request(name);next='enabled'

@@ -99,6 +99,8 @@ async function check(browser,entry){
   await p.locator('#agentPanel .gcBack').tap();
   await wait(peers,2,2);
   await channels();await source('gmail').tap();
+  await p.locator('[data-gmail-action=connect]').waitFor({state:'visible'});
+  await p.locator('[data-gmail-action=computer]').tap();
   await p.waitForSelector('#agentPanel .gcPrimary:enabled');
   await wait(peers,3,2);
   assert.match(await p.locator('#agentPanel .gcCmd').innerText(),/--scope gmail$/);

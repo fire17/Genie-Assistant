@@ -1,6 +1,7 @@
 package whatsapp
 
 import (
+	"github.com/polymorfa/hypermeow/store/sqlstore"
 	"github.com/polymorfa/hypermeow/types"
 	"testing"
 )
@@ -52,6 +53,28 @@ func TestLateDeviceContact(t *testing.T) {
 	}
 	s.client.Store.ID = nil
 	check("7001")
+	s.client.Store.ID = &owner
+	container := sqlstore.NewWithDB(s.db, "sqlite3", nil)
+	s.client.Store.Contacts = sqlstore.NewSQLStore(container, owner)
+	s.client.Store.LIDs = container.LIDMap
+	run("UPDATE whatsmeow_contacts SET their_jid='7001@lid'")
+	book, err := s.addressBook(s.ctx)
+	if err != nil || len(book["contacts"].([]groupContact)) != 1 {
+		t.Fatal(err, book)
+	}
+	contact := book["contacts"].([]groupContact)[0]
+	if contact.JID != "15550100001@s.whatsapp.net" || contact.Name != "בדיקה" {
+		t.Fatal(contact)
+	}
+	item, err := s.startContact(s.ctx, request{JID: contact.JID}, nil)
+	if err != nil || item["name"] != "בדיקה" || item["jid"] != "7001@lid" {
+		t.Fatal(err, item)
+	}
+	run("INSERT INTO whatsmeow_contacts(our_jid,their_jid,full_name) VALUES(?,'15550100001@s.whatsapp.net','Preferred')", owner.String())
+	book, err = s.addressBook(s.ctx)
+	if err != nil || len(book["contacts"].([]groupContact)) != 1 || book["contacts"].([]groupContact)[0].Name != "Preferred" {
+		t.Fatal(err, book)
+	}
 }
 
 func TestJoinMappedContact(t *testing.T) {

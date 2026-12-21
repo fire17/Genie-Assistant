@@ -96,6 +96,24 @@ async function test(browser,width,height,lang){
   await open();await state('push','unavailable');await state('microphone','unavailable');
   await state('geolocation','unavailable');await fit();await p.keyboard.press('Escape');
   await panel.waitFor({state:'detached'});
+  // A previous opt-in survives a failed renewal. Let the user retry
+  // without toggling local alerts, or cancel even with revoked permission.
+  await p.evaluate(()=>{
+   states.waClosed='unconfirmed';
+   window.genieWaPush={
+    status:async()=>states.waClosed,
+    enable:async()=>{calls.push('renew');states.waClosed='enabled'},
+    disable:async()=>{calls.push('cancel');states.waClosed='off'}
+   }
+  });
+  await open();await state('waClosed','unconfirmed');await fit();
+  const retry=row('waClosed').locator('.gpTest');
+  await press(retry);await state('waClosed','enabled');
+  assert(await retry.isHidden());
+  await p.evaluate(()=>states.waClosed='paused');await refresh();await state('waClosed','paused');
+  await press(allow('waClosed'));await state('waClosed','off');
+  assert.deepEqual((await requests()).slice(-2),['renew','cancel']);
+  await close();
   assert.deepEqual(errors,[]);
   console.log(lang,width,height,'Permission actions, failure states, sender identification and layout passed')
  }finally{await p.close()}

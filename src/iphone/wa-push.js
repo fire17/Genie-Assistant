@@ -2,7 +2,7 @@
 // own subscription after explicit opt-in using its authenticated server key.
 window.genieWaPush=(()=>{
  const scope='/iphone/wa-alerts/',worker='/iphone/wa-push-sw.js',pref='genie.iphone.wa.remote.v1';
- let session=null,queue=Promise.resolve(),generation=0;
+ let session=null,queue=Promise.resolve(),generation=0,unconfirmed=false;
  const supported=()=>isSecureContext&&navigator.serviceWorker?.getRegistration&&
   'PushManager' in window&&typeof window.Notification?.requestPermission==='function';
  const serial=task=>{const next=queue.then(task,task);queue=next.catch(()=>{});return next};
@@ -21,13 +21,18 @@ window.genieWaPush=(()=>{
    await reg.unregister()
   }
   localStorage.removeItem(pref);
-  update()
+  unconfirmed=false;update()
  }
  async function status(){
   if(!supported())return 'unavailable';
   const linked=saved();
-  if(linked&&await (await own())?.pushManager.getSubscription())return 'enabled';
-  if(Notification.permission==='denied')return 'denied';
+  if(Notification.permission==='denied')return linked?'paused':'denied';
+  if(linked){
+   if(Notification.permission!=='granted')return 'paused';
+   const sub=await (await own())?.pushManager.getSubscription();
+   if(sub&&!unconfirmed&&(!session||session.account===linked))return 'enabled';
+   return session?'unconfirmed':'paused'
+  }
   return session?'off':'offline'
  }
  async function activate(){
@@ -63,11 +68,20 @@ window.genieWaPush=(()=>{
    const result=await target.post({op:'browserPushRegister',key,value:sub.toJSON()});
    if(!valid()||result?.ok!==true)throw Error('unconfirmed');
    localStorage.setItem(pref,target.account);
-   update();return true
+   unconfirmed=false;update();return true
   }catch(error){
    if(fresh&&sub)await sub.unsubscribe().catch(()=>{});
    throw error
   }
+ }
+ function register(target,epoch){
+  return serial(()=>subscribe(target,epoch)).catch(error=>{
+   // Keep a previous subscription removable, even if a renewal fails.
+   if(epoch===generation&&session===target&&saved()===target.account){
+    unconfirmed=true;update()
+   }
+   throw error
+  })
  }
  async function enable(){
   const target=session,epoch=++generation;
@@ -75,7 +89,7 @@ window.genieWaPush=(()=>{
   // Must be the first await in the trusted tap handler on iOS.
   if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')throw Error('permission');
   window.geniePush?.wa?.refresh();
-  return serial(()=>subscribe(target,epoch))
+  return register(target,epoch)
  }
  function disable(){generation++;return serial(remove)}
  function offer(){
@@ -109,7 +123,7 @@ window.genieWaPush=(()=>{
   if(!supported()||!saved())return;
   if(saved()!==account){disable().catch(()=>{});return}
   // Renew only a previously approved grant. Do not prompt on reconnect.
-  if(Notification.permission==='granted')serial(()=>subscribe(target,epoch)).catch(()=>{})
+  if(Notification.permission==='granted')register(target,epoch).catch(()=>{})
  }
  function offline(){if(session){session=null;generation++;update()}}
  return Object.freeze({status,enable,disable,linked,offline})

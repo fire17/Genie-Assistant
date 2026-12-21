@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	waStore "github.com/polymorfa/hypermeow/store"
 	"github.com/polymorfa/hypermeow/types"
 )
 
@@ -15,6 +16,31 @@ func savedName(c types.ContactInfo) string {
 func phoneJID(j types.JID) bool {
 	return j.Server == types.DefaultUserServer && j.ToNonAD() == j && groupIdentity.MatchString(j.User)
 }
+
+// A saved contact may be synced only under its linked ID. Revalidate
+// the phone mapping and saved name when the user selects a result.
+func (s *session) savedPhoneName(ctx context.Context, phone types.JID) (string, error) {
+	book := s.client.Store.Contacts
+	if book == nil || !phoneJID(phone) {
+		return "", invalid
+	}
+	c, err := book.GetContact(ctx, phone)
+	if err != nil {
+		return "", err
+	}
+	name := savedName(c)
+	links := s.client.Store.LIDs
+	if name != "" || links == nil {
+		return name, nil
+	}
+	lid, err := links.GetLIDForPN(ctx, phone)
+	if err != nil || lid.Server != types.HiddenUserServer || lid.ToNonAD() != lid || !groupIdentity.MatchString(lid.User) {
+		return "", err
+	}
+	c, err = book.GetContact(ctx, lid)
+	return savedName(c), err
+}
+
 func (s *session) addressBook(ctx context.Context) (object, error) {
 	store := s.client.Store
 	if store.Contacts == nil {
@@ -25,11 +51,37 @@ func (s *session) addressBook(ctx context.Context) (object, error) {
 		return nil, err
 	}
 	self := store.GetJID().ToNonAD()
-	out := make([]groupContact, 0, len(contacts))
+	names := make(map[types.JID]string, len(contacts))
+	var lids []types.JID
 	for j, c := range contacts {
-		if name := savedName(c); name != "" && phoneJID(j) && j != self {
-			out = append(out, groupContact{JID: j.String(), Name: name})
+		if name := savedName(c); name != "" {
+			if phoneJID(j) && j != self {
+				names[j] = name
+			}
+			if j.Server == types.HiddenUserServer && j.ToNonAD() == j && groupIdentity.MatchString(j.User) {
+				lids = append(lids, j)
+			}
 		}
+	}
+	if batch, ok := store.LIDs.(waStore.LIDBatchReverseStore); ok {
+		for len(lids) > 0 {
+			n := min(400, len(lids))
+			phones, err := batch.GetManyPNsForLIDs(ctx, lids[:n])
+			if err != nil {
+				return nil, err
+			}
+			for _, lid := range lids[:n] {
+				j := phones[lid]
+				if phoneJID(j) && j != self && names[j] == "" {
+					names[j] = savedName(contacts[lid])
+				}
+			}
+			lids = lids[n:]
+		}
+	}
+	out := make([]groupContact, 0, len(names))
+	for j, name := range names {
+		out = append(out, groupContact{JID: j.String(), Name: name})
 	}
 	result := object{"contacts": out}
 	if phoneJID(self) {
@@ -76,15 +128,10 @@ func (s *session) startContact(ctx context.Context, r request, client numberReso
 		if j == s.client.Store.GetJID().ToNonAD() {
 			name = "הודעות לעצמי"
 		} else {
-			contacts := s.client.Store.Contacts
-			if contacts == nil {
-				return nil, invalid
-			}
-			c, err := contacts.GetContact(ctx, j)
+			name, err = s.savedPhoneName(ctx, j)
 			if err != nil {
 				return nil, err
 			}
-			name = savedName(c)
 			if name == "" {
 				return object{"error": "changed"}, nil
 			}
@@ -99,6 +146,9 @@ func (s *session) startContact(ctx context.Context, r request, client numberReso
 	var jid, existing string
 	// Prefer an existing thread even when the first history sync used its LID.
 	if err := s.db.QueryRowContext(ctx, "SELECT jid,name FROM conversations WHERE jid IN (?,?) ORDER BY ts DESC LIMIT 1", j.String(), alias).Scan(&jid, &existing); err == nil {
+		if r.Phone == "" {
+			existing = name
+		}
 		return object{"jid": jid, "name": first(existing, name)}, nil
 	}
 	if err := s.upsert(j, name, 0, 0, false); err != nil {

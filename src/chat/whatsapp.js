@@ -621,6 +621,7 @@ window.waChat=(()=>{
      if(id!==attempt||!live)return
     }
     observedRevision=state.rev;
+    contactRev=state.contactRev??0;
     if(version!==state.rev){
      // A list refresh can page through hundreds of unrelated chats. Issue
      // the visible read first, after the privacy check, and let each paint
