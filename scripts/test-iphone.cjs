@@ -16,7 +16,7 @@ const server=require('node:http').createServer((req,res)=>{
  if(!f.startsWith(docs+path.sep)){res.writeHead(403);return res.end()}
  if(f.endsWith('/iphone'))f+='/index.html';
  if(!fs.statSync(f,{throwIfNoEntry:false})?.isFile()){res.writeHead(404);return res.end()}
- res.setHeader('Content-Type',({'.html':'text/html; charset=UTF-8','.js':'text/javascript','.png':'image/png','.wasm':'application/wasm','.webmanifest':'application/manifest+json'})[path.extname(f)]||'text/plain');
+ res.setHeader('Content-Type',({'.html':'text/html; charset=UTF-8','.css':'text/css','.js':'text/javascript','.png':'image/png','.wasm':'application/wasm','.webmanifest':'application/manifest+json'})[path.extname(f)]||'text/plain');
  fs.createReadStream(f).pipe(res)
 });
 async function lifecycle(){
@@ -85,7 +85,7 @@ async function browserTest(){
    const keys=await caches.keys();
    return (await (await caches.open(keys.find(k=>k.startsWith('genie-iphone-')))).keys()).map(r=>new URL(r.url).pathname)
   });
-  for(const f of ['index.html','app.html','app.webmanifest','irohman_web.js'])assert(cached.includes('/iphone/'+f),f);
+  for(const f of ['index.html','app.html','app.css','app.webmanifest','irohman_web.js'])assert(cached.includes('/iphone/'+f),f);
   assert(cached.includes('/device/irohman_web_bg.wasm'));
   // Take the entire server down, then launch a new standalone window.
   server.close();server.closeAllConnections();

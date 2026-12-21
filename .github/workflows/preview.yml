@@ -19,6 +19,8 @@ jobs:
           node scripts/composer.cjs
           node scripts/library.cjs
           git diff --exit-code --stat docs
+      - name: Verify public link previews and image dimensions
+        run: node scripts/test-link-preview.cjs
       - name: Check the iPhone beta with isolated browsers and a simulated push service
         run: |
           npm install --prefix "$RUNNER_TEMP/iphone" --no-fund --no-audit --ignore-scripts playwright-core@1.58.2

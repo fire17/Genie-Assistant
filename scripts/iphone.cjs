@@ -5,13 +5,37 @@ const src=name=>fs.readFileSync(path.join(__dirname,'../src/iphone',name),'utf8'
 const dir=path.join(__dirname,'../docs/iphone');
 const put=(name,data)=>fs.writeFileSync(path.join(dir,name),data);
 const hash=data=>crypto.createHash('sha256').update(data).digest('hex');
-const meta=`<meta name="apple-mobile-web-app-capable" content="yes">
+// Both the installation link and the address copied after launch share the
+// same public card. Keep it static and separate from personal chat state.
+const canonical='https://assistant.akeyo.io/iphone/';
+const title='Genie Chat — One inbox for people and AI';
+const description='Message friends, connect your AI agents and keep notes on your phone or PC.';
+const image=canonical+'genie-chat-v1.jpg';
+const alt='Genie Chat’s mint and lilac speech bubble encircled by light';
+const meta=`<title>${title}</title>
+<link rel="canonical" href="${canonical}">
+<meta name="description" content="${description}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Genie Chat">
+<meta property="og:url" content="${canonical}">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${description}">
+<meta property="og:image" content="${image}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${alt}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${title}">
+<meta name="twitter:description" content="${description}">
+<meta name="twitter:image" content="${image}">
+<meta name="twitter:image:alt" content="${alt}">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Genie">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="./app.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
-<link rel="icon" href="./icon-192.png">
-<title>Genie</title>`;
+<link rel="icon" href="./icon-192.png">`;
 function build(page){
  fs.mkdirSync(dir,{recursive:true});
  const index=`<!doctype html>
@@ -42,6 +66,13 @@ ${meta}
  patch('<meta name="theme-color" content="#0d0d17">','<meta name="theme-color" content="#15233a">');
  app=app.replace(/<title>.*?<\/title>/,()=>meta).replace('<link rel="icon" href="data:,">','');
  patch('</style>',[src('chats.css'),src('permissions.css'),src('direct.css'),src('mobile.css'),src('desktop.css'),'</style>'].join('\n'));
+ // Keep the complete head well inside WhatsApp's first 300 KB, even
+ // after the shared interface and embedded fonts grow.
+ const sheet=app.match(/<style>([\s\S]*?)<\/style>/);
+ if(!sheet)throw Error('Missing Genie stylesheet');
+ put('app.css',sheet[1].trim()+'\n');
+ patch(sheet[0],'<link rel="stylesheet" href="./app.css">');
+ patch("style-src 'unsafe-inline';","style-src 'self' 'unsafe-inline';");
  patch('</head>',`<script>${['install.js','boot.js','push.js','permissions.js','direct.js'].map(src).join('\n;\n')}</script></head>`);
  patch('<script>\n(()=>{\nconst genieCore=',"<script>\n(()=>{\nif(window.genieInstall.shouldShow())return;\nconst genieCore=");
  patch("platform?'./irohman_web.js':'./device/irohman_web.js'","'./irohman_web.js'");
@@ -58,7 +89,7 @@ ${meta}
            'new $1(relayUrl(getStringFromWasm0(arg0, arg1))');
  if(glue.split('relayUrl(').length!==4||!glue.includes('../device/irohman_web_bg.wasm'))throw Error('Check WebKit transport hooks');
  put('irohman_web.js','/*\n'+fs.readFileSync(path.join(dir,'../device/LICENSE.txt'),'utf8')+'\n*/\n'+src('relay.js')+'\n'+glue);
- const assets=['index.html','app.html','app.webmanifest','icon-180.png','icon-192.png','icon-512.png','irohman_web.js','../device/irohman_web_bg.wasm'];
+ const assets=['index.html','app.html','app.css','app.webmanifest','icon-180.png','icon-192.png','icon-512.png','irohman_web.js','../device/irohman_web_bg.wasm'];
  const files=Object.fromEntries(assets.map(name=>[name,hash(fs.readFileSync(path.join(dir,name)))]));
  const worker=src('sw.js').replace('/*FILES*/{}',JSON.stringify(files,null,2));
  put('sw.js',worker.replace('/*VERSION*/',hash(worker).slice(0,20)));

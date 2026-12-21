@@ -4,8 +4,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {chromium,webkit}=require('playwright-core');
 const read=n=>fs.readFileSync(path.join(__dirname,'..',n),'utf8');
-const app=read('docs/iphone/app.html');
-assert(app.includes(read('src/iphone/mobile.css')),'Rebuild the installed app first');
+const {routeApp}=require('./test-iphone-chats.cjs');
+assert(read('docs/iphone/app.css').includes(read('src/iphone/mobile.css')),'Rebuild the installed app first');
 const phones=[
  [320,480],[320,568],[375,667],[390,844,47,34],[430,932,59,34],
  [768,1024,24,20],[899,1100],[480,300],[568,320],[667,375],[844,390,0,21,47],[932,430,0,21,59]
@@ -17,8 +17,7 @@ async function exercise(browser,locale){
  p.on('pageerror',error=>errors.push(error.message));
  p.setDefaultTimeout(5000);
  await p.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
- await p.route(/^https?:/,route=>route.request().url()==='https://test.invalid/iphone/app.html'
-  ?route.fulfill({body:app,contentType:'text/html'}):route.abort());
+ await routeApp(p);
  await p.goto('https://test.invalid/iphone/app.html');
  await p.locator('.iphoneWelcome').waitFor();
  const rtl=locale==='he-IL';

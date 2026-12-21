@@ -13,6 +13,7 @@ const routes={'/iphone/app.html':live?asset('docs/iphone/app.html'):fixture,'/ip
    nodeId:()=> 'f'.repeat(64),homeRelay:()=>true,isPublishing:()=>true,
    accept:()=>new Promise(()=>{}),close:()=>{}
   })};`};
+if(live)routes['/iphone/app.css']=asset('docs/iphone/app.css');
 if(live)routes['/device/irohman_web_bg.wasm']=asset('docs/device/irohman_web_bg.wasm');
 const server=http.createServer((req,res)=>{
  if(!Object.hasOwn(routes,req.url)){res.writeHead(404);res.end();return}

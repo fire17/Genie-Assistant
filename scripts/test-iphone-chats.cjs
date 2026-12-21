@@ -5,6 +5,17 @@ const {webkit,chromium}=require('playwright-core');
 const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
 const html=read('docs/iphone/app.html'),storage=read('src/iphone/peer-storage.js');
 
+// Serve the app and its packaged stylesheet, blocking all external requests.
+async function routeApp(p){
+ await p.route(/^https?:\/\//,r=>{
+  const url=new URL(r.request().url());
+  if(url.origin==='https://test.invalid'){
+   if(url.pathname==='/iphone/app.html')return r.fulfill({contentType:'text/html',body:html});
+   if(url.pathname==='/iphone/app.css')return r.fulfill({contentType:'text/css',body:read('docs/iphone/app.css')})
+  }
+  return r.abort()
+ })
+}
 async function seed(p){
  await p.evaluate(async()=>{
   const now=Date.now(),post={id:'abc',text:'Offline test message',at:now,mine:false};
@@ -65,8 +76,7 @@ async function test(b){
   localStorage.setItem('genie.inbox','"agents"');
   sessionStorage.setItem('genie.wa.preview','1')
  });
- await p.route(/^https?:\/\//,r=>r.request().url().startsWith('https://test.invalid/iphone/app.html')?
-  r.fulfill({contentType:'text/html',body:html}):r.abort());
+ await routeApp(p);
  const click=sel=>p.locator(sel).first().tap();
  const fit=async sel=>assert(await p.locator(sel).first().evaluate(el=>{
   const r=el.getBoundingClientRect();
@@ -142,7 +152,7 @@ async function test(b){
  assert.deepEqual(errors,[]);
  await p.close()
 }
-module.exports={seed};
+module.exports={seed,routeApp};
 if(require.main===module)(async()=>{
  const b=process.env.GENIE_TEST_WEBKIT==='1'?await webkit.launch():await chromium.launch({channel:'chrome'});
  try{await test(b);console.log('Installed iPhone inbox, notes, voice storage and peer navigation passed')}

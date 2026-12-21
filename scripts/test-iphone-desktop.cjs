@@ -2,15 +2,15 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {chromium,webkit}=require('playwright-core');
-const {seed}=require('./test-iphone-chats.cjs');
+const {seed,routeApp}=require('./test-iphone-chats.cjs');
 const read=n=>fs.readFileSync(path.join(__dirname,'..',n),'utf8');
-const html=read('docs/iphone/app.html');
-for(const file of ['desktop.css','desktop.js'])assert(html.includes(read('src/iphone/'+file)),'Rebuild web app first');
+for(const [target,file] of [['app.css','desktop.css'],['app.html','desktop.js']])
+ assert(read('docs/iphone/'+target).includes(read('src/iphone/'+file)),'Rebuild web app first');
 async function run(browser,locale){
  const rtl=locale==='he-IL',url='https://test.invalid/iphone/app.html';
  const p=await browser.newPage({locale,viewport:{width:1366,height:768}});
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(6500);
- await p.route('**/*',r=>r.request().url()===url?r.fulfill({body:html,contentType:'text/html'}):r.abort());
+ await routeApp(p);
  const click=s=>p.locator(s).first().click();
  async function rect(s){
   const target=p.locator(s).first();

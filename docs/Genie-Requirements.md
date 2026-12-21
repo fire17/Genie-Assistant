@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 170/453 done · 90% complete · 253/448 good or verified
+**Current work** · 170/454 done · 90% complete · 254/449 good or verified
 
 **Future scope** · 20 requests
 
@@ -929,7 +929,7 @@ Rank 2 · P1 · 5/5 done · 100% complete · 5/5 good or verified
 
 ## Standalone Composer and shared editing
 
-Rank 5 · P0 · 6/17 done · 86% complete · 12/16 good or verified
+Rank 5 · P0 · 6/18 done · 86% complete · 13/17 good or verified
 
 ### One editor, multiple hosts
 
@@ -968,7 +968,7 @@ Rank 4 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ### Web app and iPhone Home Screen beta
 
-Rank 2 · P0 · 0/7 done · 85% complete · 5/7 good or verified
+Rank 2 · P0 · 0/8 done · 86% complete · 6/8 good or verified
 
 - [ ] **R443 · P0 · #3 · 97% · Verified** — Offer an installable Genie Chat beta on iPhone with Safari instructions for Share, Add to Home Screen and launching the installed app, without the App Store.
   - Published /iphone/ on the public site and compared all installed assets with the build. WebKit and Chromium verified bilingual installation guidance, embedded browser handoff, rotation and a cold offline launch after an online first run. Confirm Home Screen installation on a physical iPhone.
@@ -984,6 +984,8 @@ Rank 2 · P0 · 0/7 done · 85% complete · 5/7 good or verified
   - Chromium and WebKit checked English and Hebrew windows from 900 to 1920 pixels wide, keyboard search, direct messaging, navigation, draft retention across resizes and side-by-side notes and agents. Direct chats open in a responsive dialog. Check hardware and browser zoom settings on more PCs.
 - [ ] **R449 · P1 · #7 · 95% · Verified** — Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens.
   - WebKit and Chromium checked touch layouts, simulated safe areas and keyboard changes in both languages, including compact landscape views, Wishes, Projects, direct messages and permissions. Confirm keyboard and cutout behavior on physical phones.
+- [ ] **R450 · P2 · #8 · 95% · Verified** — Show a branded link preview with a clear image, title and short description when sharing the Genie web app on WhatsApp.
+  - Both the installation link and the open app provide the same static Open Graph card. Verified the 1200 × 630 JPEG, wide and square crops, page metadata size and cache-independent delivery. Confirm the final preview in WhatsApp on a phone.
 
 ## Android and remote device testing
 
