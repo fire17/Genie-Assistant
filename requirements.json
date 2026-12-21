@@ -559,10 +559,10 @@
             {
               "id": "R406",
               "request": "Use the shared Genie dialog style for app-owned decisions and normal conversation components for any optional message, file or voice review.",
-              "progress": 96,
-              "quality": "test",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "The dialog guard checks Android and browser code. Native alerts share one factory. Optional media review uses the chat voice player, including playback and seeking. Verify native styling at large text sizes and on older Android devices."
+              "note": "The guard verifies all 22 remaining native alert sites use the shared factory and checks for stock browser prompts. An isolated Android 15 sample of the shared dialog fit English portrait, Hebrew landscape at 140% and Hebrew portrait at 165% text. Optional review uses the working chat waveform. Check older devices."
             }
           ]
         },
@@ -741,10 +741,10 @@
             {
               "id": "R405",
               "request": "Start calls and send messages, voice notes and attachments with one explicit action. Skip duplicate reviews by default across chat types, preserving permissions and the chosen destination.",
-              "progress": 97,
+              "progress": 98,
               "quality": "test",
               "priority": 1,
-              "note": "Tests cover explicit release and Send, locked and interrupted recordings, contact sharing, optional review, one-use transfer IDs, retries, view-once media and changed destinations. Verify real device sends, incoming notification actions and video consent on a live call."
+              "note": "Build 203 passed Android Checks. Its offline Android 15 demo accepted two successive sends without refocusing and rotated to landscape. Fixtures cover delayed Telegram encoding, upload grants, interrupted recordings, changed recipients and 18 desktop operations. Live phone calls and delivery still need verification."
             },
             {
               "id": "R407",
@@ -752,7 +752,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "The confirmation inventory distinguishes shared Android alert sites, chat review paths and desktop prompts from original Send actions, OS permissions and destructive decisions."
+              "note": "android/CHAT-ACTIONS.md lists 30 repeat prompt locations across 11 Android, 6 shared chat and 13 desktop sites. It separates the initial decision, account and device permissions, external handoffs and destructive actions."
             }
           ]
         },
@@ -1989,7 +1989,7 @@
               "progress": 94,
               "quality": "test",
               "priority": 1,
-              "note": "Packaged call tests cover both directions, compact and landscape windows, avatar fallback, minimize, return, video requests and call controls. Add participant and screen sharing are disabled until supported. Test live audio route changes and focus on Android."
+              "note": "Packaged tests cover portrait, compact landscape, Hebrew and English, avatar fallback, keyboard dismissal, minimize, return and call controls. Stale taps cannot control a replacement call. Add participant and screen sharing remain disabled. Verify real audio routes and live video."
             }
           ]
         },
