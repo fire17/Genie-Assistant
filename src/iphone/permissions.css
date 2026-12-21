@@ -1,0 +1,80 @@
+/* Native dialog keeps focus in the sheet and makes the rest of Chat inert. */
+html:has(#geniePermissions[open]){overflow:hidden}
+#geniePermissions{
+ --gpTint:linear-gradient(115deg,#96f7eb,#b9ddff 39%,#d8c9fc 70%,#ffdfcb);
+ position:fixed;inset:0;margin:auto;width:min(445px,calc(100% - 24px));max-width:calc(100vw - 24px);
+ max-height:calc(100svh - 24px);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ padding:0 0 14px;overflow:hidden;border-radius:30px;border:1px solid #e2f1ff27;
+ background:radial-gradient(ellipse 90% 60% at 0 0,#3fabb939,transparent),
+  radial-gradient(ellipse 70% 80% at 100% 12%,#8970ef2e,transparent),linear-gradient(140deg,#1e304b,#191f36 80%);
+ color:#f9fbff;box-shadow:0 26px 68px #02081770;
+ text-align:start;font:400 16px/1.38 Heebo,-apple-system,system-ui,sans-serif;color-scheme:dark
+}
+#geniePermissions[open]{display:flex;flex-direction:column}
+#geniePermissions::backdrop{background:#050c1c9e;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#geniePermissions *{box-sizing:border-box}
+#geniePermissions [hidden]{display:none!important}
+#geniePermissions :is(h2,p){margin:0;line-height:1.35}
+#geniePermissions .gpBody{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:21px 15px 5px;margin-bottom:9px;scroll-padding-block:10px}
+#geniePermissions .gpHeading{display:flex;gap:12px;align-items:center;padding-inline:5px}
+#geniePermissions h2{font-size:1.42em;font-weight:650;letter-spacing:-.02em;text-wrap:balance}
+#geniePermissions .gpIntro{padding:12px 5px 18px;color:#dae5f7;font-size:.96em;text-wrap:pretty}
+#geniePermissions svg{flex:none;width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#geniePermissions :is(.gpBadge,.gpIcon){display:grid;place-items:center;flex:none}
+#geniePermissions .gpBadge{background:var(--gpTint);width:42px;height:42px;border-radius:15px;color:#13283d;box-shadow:inset 0 1px 1px #fff7}
+#geniePermissions .gpBadge svg{width:26px;height:26px}
+#geniePermissions .gpList{background:#0b14273d;box-shadow:inset 0 0 0 1px #dceaff21;border-radius:21px}
+#geniePermissions .gpRow{
+ --gpColor:#95f9e9;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+ gap:10px;padding:14px 12px;min-height:80px
+}
+#geniePermissions .gpRow+.gpRow{border-top:1px solid #deebff1c}
+#geniePermissions .gpRow[data-permission=microphone]{--gpColor:#b8cdff}
+#geniePermissions .gpRow[data-permission=camera]{--gpColor:#ddc6ff}
+#geniePermissions .gpRow[data-permission=geolocation]{--gpColor:#ffcfbc}
+#geniePermissions .gpIcon{width:35px;height:35px;color:var(--gpColor);border-radius:12px;background:#ffffff0c;background:color-mix(in srgb,var(--gpColor) 10%,transparent)}
+#geniePermissions strong{font-size:1em;font-weight:600}
+#geniePermissions .gpHint{font-size:.83em;color:#c1cee3;padding-top:3px;overflow-wrap:anywhere;text-wrap:pretty}
+#geniePermissions .gpInfo{min-width:0;overflow-wrap:anywhere}
+#geniePermissions .gpSender{font-weight:580;color:#eef7ff}
+#geniePermissions .gpRow[data-state=pair] .gpInfo{grid-column:2/-1}
+#geniePermissions .gpRow[data-state=pair] .gpActions{display:none}
+#geniePermissions .gpActions{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+#geniePermissions button{
+ appearance:none;border:0;padding:0 12px;min-width:72px;min-height:44px;cursor:pointer;touch-action:manipulation;
+ font:590 .91em/1.25 Heebo,-apple-system,system-ui,sans-serif;letter-spacing:normal;
+ background:#90f9e91a;color:#a3fff0;border-radius:17px;box-shadow:inset 0 0 0 1px #99fff628
+}
+#geniePermissions button:active{opacity:.8}
+#geniePermissions button:focus-visible{outline:2px solid #9ff8fe;outline-offset:2px}
+#geniePermissions .gpRow:is([data-state=enabled],[data-state=offline]) .gpAllow{background:#d3d7ff0b;color:#dce5fb;box-shadow:inset 0 0 0 1px #d3d8ff29}
+#geniePermissions .gpState{display:flex;align-items:center;justify-content:center;gap:3px;font-size:.83em;color:#cedbf5;text-align:center;font-weight:580}
+#geniePermissions .gpState svg{width:16px;height:16px;stroke-width:2.4}
+#geniePermissions [data-state=enabled] .gpState{color:#a6f7e5}
+#geniePermissions [data-state=denied] .gpState{color:#ffd7b6}
+#geniePermissions .gpDone{flex:none;margin:0 15px;min-height:48px;font-size:1em;color:#17233a;background:var(--gpTint);border-radius:20px}
+#geniePermissions button:disabled{cursor:default;opacity:.55}
+#geniePermissions [data-pending] .gpActions{opacity:.9}
+@media(max-width:360px){
+ #geniePermissions .gpBody{padding:14px 10px 5px}
+ #geniePermissions .gpRow{padding:10px;gap:4px 8px;min-height:70px}
+ #geniePermissions .gpIcon{width:27px;height:27px;border-radius:10px}
+ #geniePermissions .gpIcon svg{width:19px;height:19px}
+ #geniePermissions .gpActions button{min-width:60px;padding:0 7px}
+ #geniePermissions .gpActions .gpState{max-width:74px}
+ #geniePermissions .gpDone{margin:0 10px}
+ #geniePermissions .gpIntro{padding-block:9px 13px}
+}
+@media(max-height:500px) and (min-width:560px){
+ #geniePermissions{width:min(720px,calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)))}
+ #geniePermissions .gpBody{padding-block:12px 4px}
+ #geniePermissions .gpIntro{padding-block:6px 10px}
+ #geniePermissions .gpList{display:grid;grid-template-columns:1fr 1fr}
+ #geniePermissions .gpRow{padding:10px;gap:8px}
+ #geniePermissions .gpRow:nth-child(2){border-top:0}
+ #geniePermissions .gpRow:nth-child(2n){border-inline-start:1px solid #deebff1c}
+}
+@media(prefers-reduced-motion:no-preference){
+ #geniePermissions[open]{animation:gpReveal .24s cubic-bezier(.22,.75,.28,1)}
+ @keyframes gpReveal{from{opacity:0;transform:translateY(12px)}}
+}

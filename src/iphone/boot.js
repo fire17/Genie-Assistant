@@ -1,0 +1,27 @@
+// Both a Safari shortcut and a manifest-based launch open the installed app.
+;(()=>{
+ const html=document.documentElement;
+ let locale;
+ try{locale=localStorage.getItem('genie.iphone.locale')}catch{}
+ const he=locale?locale==='he':/^(he|iw)\b/i.test(navigator.language);
+ html.lang=he?'he':'en';html.dir=he?'rtl':'ltr';
+ const gate=window.genieInstall.shouldShow();
+ if(gate){
+  if(html.dataset.iphone==='app')location.replace('./');
+  else window.genieInstall.show();
+  return
+ }
+ if(html.dataset.iphone!=='app'){location.replace('./app.html');return}
+ if(location.search||location.hash)history.replaceState(null,'','./app.html');
+ if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(reg=>{
+   let last=Date.now();
+   const refresh=()=>{
+    if(document.hidden)return;
+    navigator.clearAppBadge?.().catch(()=>{});
+    if(Date.now()-last>60000){last=Date.now();reg.update().catch(()=>{})}
+   };
+   document.addEventListener('visibilitychange',refresh);refresh()
+  }).catch(()=>{})
+ }
+})();

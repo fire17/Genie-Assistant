@@ -1,0 +1,102 @@
+// The built PWA, a loopback static origin, a disposable browser profile.
+// No real agent, Apple device, permission dialog or push delivery.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {webkit,chromium}=require('playwright-core'),vm=require('node:vm');
+const docs=path.join(__dirname,'../docs'),get=name=>fs.readFileSync(path.join(docs,'iphone',name),'utf8');
+assert.equal(get('app.html').match(/import\('\.\/irohman_web\.js'\)/g)?.length,2);
+const manifest=JSON.parse(get('app.webmanifest'));
+assert.equal(manifest.display,'standalone');assert.equal(manifest.start_url,'./app.html');assert.equal(manifest.scope,'./');
+for(const icon of manifest.icons){
+ const bytes=fs.readFileSync(path.join(docs,'iphone',icon.src));
+ assert.equal(bytes.readUInt32BE(16)+'x'+bytes.readUInt32BE(20),icon.sizes)
+}
+const server=require('node:http').createServer((req,res)=>{
+ const url=new URL(req.url,'http://example.org');
+ let f=path.resolve(docs,'.'+url.pathname);
+ if(!f.startsWith(docs+path.sep)){res.writeHead(403);return res.end()}
+ if(f.endsWith('/iphone'))f+='/index.html';
+ if(!fs.statSync(f,{throwIfNoEntry:false})?.isFile()){res.writeHead(404);return res.end()}
+ res.setHeader('Content-Type',({'.html':'text/html; charset=UTF-8','.js':'text/javascript','.png':'image/png','.wasm':'application/wasm','.webmanifest':'application/manifest+json'})[path.extname(f)]||'text/plain');
+ fs.createReadStream(f).pipe(res)
+});
+async function lifecycle(){
+ const listeners={},notices=[],opened=[],target='https://example.org/iphone/';
+ const fake={navigator:{language:'he-IL'},addEventListener:(k,v)=>listeners[k]=v,
+  registration:{scope:target,showNotification:(...p)=>{notices.push(p);return Promise.resolve()}},
+  clients:{matchAll:async()=>[],openWindow:async u=>opened.push(u)}};
+ vm.runInNewContext(get('sw.js'),{self:fake,URL});
+ let work;
+ const event={waitUntil(task){work=task},data:{json:()=>({title:'secret',body:'private',url:'https://example.net'})}};
+ listeners.push(event);await work;
+ assert.equal(notices[0][0],'Genie');assert.equal(notices[0][1].lang,'he');
+ assert(!JSON.stringify(notices).match(/secret|private|example.net/));
+ listeners.notificationclick({...event,notification:{close(){}}});await work;
+ assert.deepEqual(opened,[target+'app.html']);
+ for(const [url,method] of [['./agent.txt','GET'],['./app.html?invitation=fake','GET'],['./app.html','POST'],['https://example.net/','GET']]){
+  listeners.fetch({request:{method,url:new URL(url,target).href,headers:new Headers()},respondWith(){assert.fail('non-shell fetch intercepted')}})
+ }
+}
+async function push(){
+ const handlers={},store=new Map(),session=[],agentKey='B'+('A'.repeat(86));
+ let sub=null,requests=0;
+ const pm={getSubscription:async()=>sub,subscribe:async options=>{
+  sub={options,unsubscribe:async()=>{sub=null;return true},toJSON:()=>({endpoint:'synthetic'})};return sub
+ }};
+ const api={crypto:require('node:crypto').webcrypto,document:{addEventListener:(n,f)=>handlers[n]=f},Event,
+  window:{PushManager:{},dispatchEvent(){}},isSecureContext:true,navigator:{serviceWorker:{ready:Promise.resolve({pushManager:pm})}},
+  localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},atob,setTimeout,clearTimeout};
+ api.Notification=api.window.Notification={permission:'default',requestPermission:async()=>{requests++;return api.Notification.permission='granted'}};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/iphone/push.js'),'utf8'),api);
+ const push=api.window.geniePush,peer={scope:'agent',key:'one',name:'Guide'};
+ const conn={write:async m=>{
+  session.push(m);
+  if(m.id)queueMicrotask(()=>push.frame(peer,conn,{kind:'webPushResult',id:m.id,ok:true}))
+ }};
+ assert.equal(await push.status(),'pair');
+ push.frame({...peer,scope:'gmail'},conn,{kind:'webPushKey',key:agentKey});
+ assert.equal(await push.status(),'pair');
+ push.frame(peer,conn,{kind:'webPushKey',key:agentKey});
+ assert.equal(await push.status(),'off');assert.equal(requests,0);
+ handlers.visibilitychange();assert.equal(session.length,0);
+ const enabled=push.enable();assert.equal(requests,1);await enabled;
+ assert.equal(await push.status(),'enabled');
+ assert(!JSON.stringify([...store.values()]).includes('synthetic'));
+ await push.test();assert.deepEqual(session.map(m=>m.op),['subscribe','visibility','test']);
+ push.disconnect(peer,conn);assert.equal(await push.status(),'offline');
+ await push.disable();assert.equal(sub,null);assert.equal(await push.status(),'pair')
+}
+async function browserTest(){
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const url='http://127.0.0.1:'+server.address().port+'/iphone/';
+ const engine=process.env.WEBKIT?webkit:chromium;
+ const b=await engine.launch(engine===webkit?{}:{channel:'chrome'});
+ try{
+  const c=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'en-US',
+   userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1'});
+  const errors=[];c.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));
+  const p=await c.newPage();p.setDefaultTimeout(12000);
+  await p.goto(url);await p.locator('#genie-install').waitFor();
+  assert.equal(await p.locator('#stage').count(),0);
+  await p.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
+  await p.goto(url+manifest.start_url);
+  await p.locator('.iphoneWelcome').waitFor();
+  await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  const cached=await p.evaluate(async()=>{
+   const keys=await caches.keys();
+   return (await (await caches.open(keys.find(k=>k.startsWith('genie-iphone-')))).keys()).map(r=>new URL(r.url).pathname)
+  });
+  for(const f of ['index.html','app.html','app.webmanifest','irohman_web.js'])assert(cached.includes('/iphone/'+f),f);
+  assert(cached.includes('/device/irohman_web_bg.wasm'));
+  // Take the entire server down, then launch a new standalone window.
+  server.close();server.closeAllConnections();
+  await p.close();
+  const again=await c.newPage();
+  await again.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
+  await again.goto(url+manifest.start_url,{timeout:12000});
+  await again.locator('.iphoneWelcome').waitFor({timeout:9000});
+  assert(await again.evaluate(async()=>{const mod=await import('./irohman_web.js');await mod.default();return !!mod.IrohLink}));
+  assert.deepEqual(errors,[]);
+  console.log('Install gate, scoped shell, offline restart and offline transport module passed',engine.name())
+ }finally{await b.close()}
+}
+(async()=>{await lifecycle();await push();await browserTest()})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{if(server.listening)server.close()});

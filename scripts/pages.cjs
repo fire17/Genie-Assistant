@@ -47,6 +47,7 @@ module.exports=function pages(html) {
  if(/new WebSocket|127\.0\.0\.1|localhost|fetch\(['"]\//.test(html))throw Error('Unexpected service endpoint in public preview');
  new Function(html.split('<script>')[1].split('</script>')[0]);
  fs.writeFileSync(path.join(__dirname,'../docs/index.html'),html)
+ require('./iphone.cjs')(html);
  // Keep the field guide usable offline and in sync with the phone.
  const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8');
  const guide=read('mesh.html').replace('/* MESH_CSS */',()=>read('../src/chat/mesh-planner.css'))

@@ -1,0 +1,34 @@
+/* App-only viewport. Use the same unscaled coordinates as the handset. */
+html,body,body main{display:block!important;margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden;background:#15233a;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+#studio,#editor,#home>.appTarget,#home>#upper,#home>#lower,#stage .system,#gesture,#stage:after{display:none!important}
+body main #stage{display:block!important;border-radius:0!important;box-shadow:none!important;max-width:none!important;max-height:none!important;width:100%!important;height:100%!important;aspect-ratio:auto;position:fixed;left:0;top:var(--iphone-y,0px);transform:none;background:#535b74}
+.iphoneInsets{position:fixed;visibility:hidden;pointer-events:none;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#stage.in-chat #glass{clip-path:none;transition:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#stage.in-chat .glass-content{opacity:1;transition:none}
+#stage :is(.glass-content,#floatLayer,#clockAlert,#gcLayer,#appDock .dockTabs){left:var(--device-left)}
+#stage :is(.glass-content,#gcLayer,#agentPanel,#appDock .dockTabs){width:var(--view-width)}
+#stage #glass.thread[data-page=chat] .glass-content,#stage #gcLayer{height:var(--view-height)}
+#stage #glass :is(.sheet,#inbox,#room,#chatInfo){padding-top:var(--content-top)}
+#stage #glass.thread #chatInfo{bottom:var(--safe-end)}
+#stage #glass:not(.thread) .glass-content:has(#chatInfo:not([hidden])){height:calc(var(--view-height) - var(--dock-space))}
+#stage #glass #picture img{max-height:calc(var(--usable) - 80px)}
+#stage #glass :is(input,textarea,[contenteditable="true"]){-webkit-user-select:text;user-select:text;touch-action:auto;font-size:16px}
+#stage :is(#stripe,#voiceStrip){pointer-events:none}
+#stage[data-ime] :is(#voiceStrip,#stripe){transition:none!important}
+#stage #menu{top:calc(var(--content-top) + 52px);max-height:calc(100% - var(--content-top) - 66px);width:min(290px,90%)}
+#glass #contacts .iphoneWelcome{display:flex;flex-direction:column;gap:5px;align-items:center;text-align:center;padding:clamp(16px,9vh,96px) 12px 24px}
+#glass .iphoneWelcome .iphoneMark{display:grid;place-items:center;width:68px;height:68px;color:var(--ice);background:linear-gradient(145deg,#7efff829,#b992ff30);border-radius:23px;border:1px solid #bafeff24}
+#glass .iphoneMark svg{height:35px;width:35px}
+#glass .iphoneWelcome strong{font-size:21px;line-height:1.3;margin:8px 0 15px}
+#glass .iphoneWelcome button{display:block;width:min(250px,100%);min-height:44px;padding:9px 16px;border-radius:30px;color:var(--ice);font:500 16px/1.4 Heebo,system-ui,sans-serif}
+#glass .iphoneWelcome button:active{background-color:#aafff018}
+#glass .iphoneWelcome button.iphonePrimary{color:#18263c;background:linear-gradient(112deg,#85f8ee,#bbd8ff 60%,#e2d4ff);font-weight:700;box-shadow:0 6px 22px #0002}
+#glass .iphoneWelcome button.iphonePrimary:active{filter:brightness(.95)}
+#stage.landscape #glass #contacts .iphoneWelcome{padding-top:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:560px;margin:auto}
+#stage.landscape #glass .iphoneWelcome .iphoneMark{display:none}
+#stage.landscape #glass .iphoneWelcome strong{grid-column:1/-1;margin:0 0 8px}
+#stage.landscape #glass .iphoneWelcome button{justify-self:center}
+#stage[data-ime] #glass .iphoneWelcome .iphoneMark{display:none}
+#stage[data-ime] #glass #contacts .iphoneWelcome{padding-top:8px}
+#stage:not([data-ime]) #glass[data-standalone]:not(.thread) #appDock{display:block}
+#stage #glass .wishSwitch{grid-template-columns:repeat(2,minmax(0,1fr))}

@@ -1,0 +1,143 @@
+// Run after node scripts/iphone.cjs. No agents, accounts or devices are contacted.
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const {webkit,chromium}=require('playwright-core');
+const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
+const html=read('docs/iphone/app.html'),storage=read('src/iphone/peer-storage.js');
+
+async function seed(p){
+ await p.evaluate(async()=>{
+  const now=Date.now(),post={id:'abc',text:'Offline test message',at:now,mine:false};
+  async function write(name,store,batch){
+   const db=await new Promise((resolve,reject)=>{
+    const req=indexedDB.open(name,1);
+    req.onupgradeneeded=()=>req.result.createObjectStore(store);
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=reject
+   });
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction(store,'readwrite'),o=tx.objectStore(store);
+    tx.oncomplete=resolve;tx.onabort=reject;
+    for(const [id,value] of batch)o.put(value,id)
+   });db.close()
+  }
+  const key='b'.repeat(64),directKey='f'.repeat(64);
+  const agent={key,scope:'agent',name:'QA agent',created:now,unread:1,posts:[post]};
+  await write('genie-iphone-private-peers-v1','items',[['contacts',[key]],['p:'+key,agent]]);
+  await write('genie-direct-text-v1','records',[[directKey,{id:'direct-qa',key:directKey,name:'QA person',unread:1,posts:[post]}]]);
+  localStorage.setItem('genie.iphone.genie.chat.hasPeers','1')
+ })
+}
+
+async function audio(p){
+ assert(html.includes(storage),'Rebuild docs/iphone before testing the audio store');
+ await p.addScriptTag({content:`window.audioTest=(async()=>{
+  const conn=await new Promise((resolve,reject)=>{
+   const req=indexedDB.open('test-voices',1);
+   req.onupgradeneeded=()=>req.result.createObjectStore('items');
+   req.onsuccess=()=>resolve(req.result);req.onerror=reject
+  });
+  const db=()=>conn;
+  ${storage}
+  const note={id:'one',audio:new File(['voice test'],'voice.m4a',{type:'audio/mp4'})};
+  await item('p:one',{posts:[note]});
+  const peer=await item('p:one'),file=peer.posts[0].audio;
+  await item('p:one',peer);
+  await Promise.all([item('p:two',{posts:[note]}),item('p:two',null)]);
+  await item('p:one',{posts:[]});
+  const keys=await new Promise(resolve=>{
+   const r=conn.transaction('items').objectStore('items').getAllKeys();
+   r.onsuccess=()=>resolve(r.result)
+  });
+  conn.close();
+  return [await file.text(),file.type,keys]
+ })()`});
+ assert.deepEqual(await p.evaluate(()=>window.audioTest),['voice test','audio/mp4',['p:one']])
+}
+
+async function test(b){
+ const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'en-US',serviceWorkers:'block'});
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));
+ p.setDefaultTimeout(5000);
+ await p.addInitScript(()=>{
+  Object.defineProperty(navigator,'standalone',{value:true});
+  // Deliberately incompatible preview preferences must not leak into the app.
+  localStorage.setItem('genie.inbox','"agents"');
+  sessionStorage.setItem('genie.wa.preview','1')
+ });
+ await p.route(/^https?:\/\//,r=>r.request().url().startsWith('https://test.invalid/iphone/app.html')?
+  r.fulfill({contentType:'text/html',body:html}):r.abort());
+ const click=sel=>p.locator(sel).first().tap();
+ const fit=async sel=>assert(await p.locator(sel).first().evaluate(el=>{
+  const r=el.getBoundingClientRect();
+  return r.width>0&&r.height>0&&r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1
+ }),sel+' must fit the viewport');
+ await p.goto('https://test.invalid/iphone/app.html?messages=maya&view=whatsapp');
+ await p.locator('.iphoneWelcome').waitFor();
+ assert.equal(await p.locator('#chatRows .contact').count(),0);
+ assert.equal(await p.locator('[data-inbox-source=whatsapp]').count(),0);
+ await fit('.iphonePrimary');await fit('#appDock [data-dock=chat]');
+ await click('.iphonePrimary');await p.locator('#genieDirect[open]').waitFor();
+ await p.locator('#genieDirect').evaluate(d=>d.close());
+ await click('#inboxMore');await click('#menu :text("Permissions and notifications")');
+ await click('#geniePermissions .gpDone');
+ await click('[data-dock=projects]');await p.fill('#dockPage .newEntry input','Offline project');
+ await click('#dockPage .newEntry .pearl');
+ await click('[data-dock=wishes]');await click('#dockPage .pearl');
+ await p.fill('#dockPage .workForm input','Offline wish');await click('#dockPage .workForm button[type=submit]');
+ await click('[data-dock=calls]');await p.locator('#dockPage :text("Voice calls are unavailable")').first().waitFor();
+ await click('[data-dock=chat]');
+ await click('.iphoneWelcome :text("Personal notes")');
+ await p.fill('#draft','Offline note');
+ await p.evaluate(()=>{
+  Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>480});
+  Object.defineProperty(visualViewport,'offsetTop',{configurable:true,get:()=>70});
+  visualViewport.dispatchEvent(new Event('resize'))
+ });
+ await p.locator('#stage[data-ime]').waitFor();
+ const composer=await p.locator('#sendForm').boundingBox();
+ assert(composer.y+composer.height<=550,'The keyboard must not cover the composer');
+ await p.evaluate(()=>{
+  delete visualViewport.height;delete visualViewport.offsetTop;
+  visualViewport.dispatchEvent(new Event('resize'))
+ });
+ await p.locator('#stage:not([data-ime])').waitFor();
+ await click('#send');
+ await p.locator('#history :text("Offline note")').first().waitFor();
+ await p.locator('#attach').setInputFiles(path.join(__dirname,'../docs/iphone/icon-180.png'));
+ await click('#send');await p.fill('#draft','Unsent draft');await click('#leaveRoom');
+ await p.locator('#chatRows :text("Unsent draft")').first().waitFor();
+ await p.locator('#chatRows .contact').first().evaluate(row=>{
+  row.chatPerson.posts[0].text='Changed note';window.genieIphone.saveNotes()
+ });
+ await p.reload();await click('#chatRows .contact');
+ assert.equal(await p.locator('#draft').inputValue(),'Unsent draft');
+ await p.waitForFunction(()=>document.querySelector('#history img')?.naturalWidth===180);
+ await p.locator('#history :text("Changed note")').first().waitFor();
+ await click('#leaveRoom');
+ await click('[data-dock=projects]');await p.locator('#dockPage :text("Offline project")').first().waitFor();
+ await click('[data-dock=wishes]');await p.locator('#dockPage :text("Offline wish")').first().waitFor();
+ await click('[data-dock=chat]');
+ await click('#inboxMore');await click('#menu :text("עברית")');
+ await p.setViewportSize({width:844,height:390});
+ await p.locator('#stage.landscape[dir=rtl]').waitFor();await fit('#appDock [data-dock=calls]');
+ await p.setViewportSize({width:320,height:568});await p.reload();
+ await p.locator('#stage[dir=rtl] .contact').first().waitFor();
+ await fit('#appDock [data-dock=projects]');
+ await click('#inboxMore');await click('#menu :text("English")');
+ await audio(p);
+ await seed(p);await p.reload();
+ await click('#chatRows :text("QA agent")');
+ await p.locator('#agentPanel .gcStream :text("Offline test message")').first().waitFor();
+ await fit('#agentPanel textarea');
+ await click('#agentPanel .gcBack');
+ await click('#chatRows :text("QA person")');
+ await p.locator('#genieDirect .gdStream :text("Offline test message")').first().waitFor();
+ assert.deepEqual(errors,[]);
+ await p.close()
+}
+(async()=>{
+ const b=process.env.GENIE_TEST_WEBKIT==='1'?await webkit.launch():await chromium.launch({channel:'chrome'});
+ try{await test(b);console.log('Installed iPhone inbox, notes, voice storage and peer navigation passed')}
+ finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

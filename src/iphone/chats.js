@@ -1,0 +1,219 @@
+// Runs in the shared Genie Chat closure in the installed web edition.
+window.genieIphone=(()=>{
+ const l=inboxLabel,deskKey='genie.iphone.desk.v1';
+ const notes={id:'iphone-notes',personal:true,name:'',posts:[],unread:0};
+ const pending=new Map();
+ let started=false,db,ready,draftTimer,photo,priorMedia=new Set();
+ const failed=()=>notice(l('לא ניתן לשמור במכשיר הזה','Couldn’t save on this device'));
+ function saveDesk(){
+  try{localStorage.setItem(deskKey,JSON.stringify(desk))}catch{failed()}
+ }
+ // WebKit can stall an IndexedDB transaction on temporary picker Files.
+ // Resolve the bytes before starting the transaction and keep the media
+ // and its timeline entry in the same commit.
+ function keepFile(id,file){
+  pending.set(id,null);
+  file.arrayBuffer().then(bytes=>{
+   pending.set(id,{bytes,type:file.type});saveNotes()
+  }).catch(()=>{pending.delete(id);failed()})
+ }
+ function saveNotes(draftOnly=false){
+  clearTimeout(draftTimer);
+  if(!db||!chats.includes(notes))return;
+  const {posts,draft,draftAt,draftSentAt,fav,archived,unread}=notes;
+  if([...pending.values()].some(item=>!item))return;
+  try{
+   const tx=db.transaction('journal','readwrite'),store=tx.objectStore('journal');
+   tx.onabort=failed;
+   store.put({draft,draftAt,draftSentAt,fav,archived,unread},'state');
+   if(draftOnly)return;
+   // Edits, reactions and listen-once playback can all change the same
+   // post in place. Only a draft-only write can omit the timeline.
+   store.put(posts,'posts');
+   const sent=new Set(pending.keys());
+   const media=new Set(posts.filter(p=>!(p.played&&p.once)).map(post=>post.upload||post.note).filter(Boolean));
+   for(const id of sent)if(media.has(id))store.put(pending.get(id),id);
+   for(const id of priorMedia)if(!media.has(id))store.delete(id);
+   tx.oncomplete=()=>{
+    for(const id of sent)pending.delete(id);
+    for(const id of priorMedia)if(!media.has(id)){
+     const cache=recordings.has(id)?recordings:localPhotos;
+     if(cache.has(id)){URL.revokeObjectURL(cache.get(id));cache.delete(id)}
+    }
+    priorMedia=media
+   }
+  }catch{failed()}
+ }
+ function draftChanged(flush){
+  clearTimeout(draftTimer);
+  if(flush)saveNotes(true);else draftTimer=setTimeout(()=>saveNotes(true),240)
+ }
+ function journal(){
+  return new Promise((resolve,reject)=>{
+   const req=indexedDB.open('genie-iphone-notes-v1',1);
+   req.onupgradeneeded=()=>req.result.createObjectStore('journal');
+   req.onerror=req.onblocked=reject;
+   req.onsuccess=()=>{
+    const database=req.result;
+    database.onversionchange=()=>{database.close();db=null};
+    const tx=database.transaction('journal'),store=tx.objectStore('journal');
+    const state=store.get('state'),history=store.get('posts');
+    tx.onabort=reject;
+    history.onsuccess=()=>{
+     for(const post of history.result||[]){
+      const id=post.upload||post.note;
+      if(!id||post.once&&post.played)continue;
+      priorMedia.add(id);
+      const file=store.get(id);
+      file.onsuccess=()=>{
+       const data=file.result;
+       if(data?.bytes instanceof ArrayBuffer){
+        const blob=new Blob([data.bytes],{type:data.type});
+        (post.note?recordings:localPhotos).set(id,URL.createObjectURL(blob))
+       }
+      }
+     }
+    };
+    tx.oncomplete=()=>{
+     db=database;
+     if(state.result){
+      Object.assign(notes,state.result,{posts:history.result||[]});
+      chats.push(notes);if(!active)makeList()
+     }
+     resolve()
+    }
+   }
+  })
+ }
+ async function openNotes(){
+  await ready;
+  if(!db)return failed();
+  if(!chats.includes(notes))chats.push(notes);
+  openRoom(notes)
+ }
+ function syncDirect(){
+  const old=new Map(chats.filter(t=>t.direct).map(t=>[t.id,t]));
+  const next=(window.genieDirect?.rows?.()||[]).map(row=>Object.assign(old.get(row.id)||{},row,{direct:true}));
+  chats=[...chats.filter(t=>!t.direct),...next];
+  if(!active)makeList()
+ }
+ function direct(){return window.genieDirect?.open}
+ const connect=()=>window.agentPeer.connect();
+ const channels=()=>window.chatFeeds.sources();
+ function decorate(){
+  if(!started||active||search.value.trim())return;
+  const empty=chatRows.querySelector('.empty');
+  if(mode==='new'){
+   const add=(icon,title,handler)=>{
+    const entry=btn(null,'contact feedConnect',handler);
+    entry.append(iconEl(icon,'face'),node('strong','',title),iconEl('next','gcForward'));
+    chatRows.append(entry)
+   };
+   empty?.remove();
+   if(direct())add('bubble',l('מג׳יני לג׳יני','Genie to Genie'),()=>window.genieDirect.open());
+   if(![...chatRows.children].some(row=>row.chatPerson===notes))add('write',notes.name,openNotes);
+   add('sourceGear',l('ערוצים וחיבורים','Channels and connections'),channels);
+   return
+  }
+  if(!empty||mode!=='inbox'||filter!=='all'||!['main','agents','genie'].includes(inboxMain.active))return;
+  const agents=chatKind==='agents',people=chatKind==='people'||inboxMain.active==='genie';
+  const welcome=node('div','iphoneWelcome');
+  welcome.append(iconEl('bubble','iphoneMark'),node('strong','',l('השיחות שלך בג׳יני','Your chats in Genie')));
+  if(direct()&&!agents)welcome.append(btn(l('מג׳יני לג׳יני','Genie to Genie'),'iphonePrimary',()=>window.genieDirect.open()));
+  if(!people)welcome.append(btn(l('חיבור לסוכן שלי','Connect an agent'),agents||!direct()?'iphonePrimary':'',connect));
+  if(!agents)welcome.append(btn(notes.name,'',openNotes));
+  welcome.append(btn(l('התראות והרשאות','Notifications and permissions'),'',()=>window.geniePermissions.open()));
+  empty.replaceWith(welcome)
+ }
+ function calls(){
+  pageTitle(l('שיחות','Calls'));
+  const empty=node('div','empty');
+  empty.append(iconEl('phone'),node('div','',l('שיחות קוליות אינן זמינות בגרסת הדפדפן','Voice calls are unavailable in the web edition')));
+  pageList().append(empty)
+ }
+ function language(lang){
+  const html=document.documentElement;
+  html.lang=lang;
+  stage.dir=html.dir=lang==='he'?'rtl':'ltr';
+  Object.assign(wishTabs,{wishes:l('למעקב','Tracked'),tasks:l('משימות','Tasks')});
+  Object.assign(families,{booking:l('הזמנות','Booking'),art:l('יצירה','Creative'),plan:l('תכנון','Plans'),personal:l('אישי','Personal')});
+  notes.name=l('הפתקים שלי','Personal notes');
+  by('inboxMore').setAttribute('aria-label',l('אפשרויות נוספות','More options'));
+  by('leaveRoom').setAttribute('aria-label',l('חזרה','Back'));
+  by('roomMore').setAttribute('aria-label',l('אפשרויות נוספות','More options'))
+ }
+ function switchLanguage(){
+  const lang=l('en','he');
+  try{localStorage.setItem('genie.iphone.locale',lang)}catch{failed()}
+  language(lang);setMode('inbox')
+ }
+ function options(){
+  popMenu(by('inboxMore'),[
+   ['settings',l('הרשאות והתראות','Permissions and notifications'),()=>window.geniePermissions.open()],
+   ['bubble',l('ערוצים וחיבורים','Channels and connections'),channels],
+   ...(direct()?[['bubble',l('מג׳יני לג׳יני','Genie to Genie'),()=>window.genieDirect.open()]]:[]),
+   ['agents',l('חיבור לסוכן שלי','Connect an agent'),connect],
+   ['write',notes.name,openNotes],
+   ['sourceGear',l('English','עברית'),switchLanguage],
+   unifiedSwitch(),
+   ...(superLists.canOpen()?[['layer','SuperLists',()=>superLists.open(by('inboxMore'))]]:[]),
+   ...receiptPrivacy.controls(),...markReadItem(),
+   ['archive',l('ארכיון','Archive'),()=>setMode('archive')]
+  ])
+ }
+ function viewport(){
+  const probe=node('div','iphoneInsets');document.body.append(probe);
+  const v=window.visualViewport;
+  let raf=0,last='';
+  function fit(){
+   raf=0;
+   const s=getComputedStyle(probe),inset=side=>parseFloat(s['padding'+side])||0;
+   const left=inset('Left'),right=inset('Right'),top=inset('Top'),bottom=inset('Bottom');
+   const width=innerWidth-left-right,landscape=innerWidth>innerHeight;
+   const ratio=landscape?Math.min(1,width/W):Math.min(1.18,width/W);
+   if(ratio<=0)return;
+   const typing=!!v&&v.scale===1&&innerHeight-v.height>Math.max(55,bottom);
+   const y=typing?Math.max(0,v.offsetTop):0,edge=typing?v.height:innerHeight-bottom;
+   const signature=[innerWidth,innerHeight,top,bottom,left,right,y,edge,typing].join('/');
+   if(signature===last)return;
+   last=signature;
+   const pinHistory=stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
+   const height=innerHeight/ratio,head=top/ratio,foot=(innerHeight-edge)/ratio;
+   const dock=typing?edge/ratio:edge/ratio-(landscape?60:80);
+   const values={
+    '--view-width':width/ratio,'--device-left':left,'--device-right':right,'--device-width':width,
+    '--view-height':height,'--content-top':head+(landscape?3:7),'--safe-head':head,
+    '--safe-end':foot,'--usable':height-foot-head,'--dock-space':height-dock,'--dock-y':dock*ratio,
+    '--inbox-height':Math.max(0,dock-(landscape?9:threadGap)),'--iphone-y':y,'--center-y':(head+height-foot)/2
+   };
+   for(const [key,value] of Object.entries(values))stage.style.setProperty(key,value+'px');
+   stage.style.setProperty('--ratio',ratio);
+   stage.deviceLayout={height,head,foot,typing,dock,ratio,landscape,width:width/ratio};
+   stage.classList.toggle('landscape',landscape);stage.toggleAttribute('data-ime',typing);
+   stage.dispatchEvent(new CustomEvent('deviceviewport',{detail:{pinHistory}}))
+  }
+  const schedule=()=>{if(!raf)raf=requestAnimationFrame(fit)};
+  for(const target of [window,v])target?.addEventListener('resize',schedule);
+  v?.addEventListener('scroll',schedule);
+  window.addEventListener('pageshow',schedule);
+  fit()
+ }
+ function start(){
+  if(started)return;
+  started=true;
+  language(document.documentElement.lang);
+  const stored=localRead(deskKey,null);
+  if(Array.isArray(stored?.projects)&&Array.isArray(stored?.wishes))desk=stored;
+  by('inboxMore').onclick=options;
+  by('stripe').inert=true;
+  viewport();openMessages();window.chatFeeds.start();defaultChatKind('both');setMode('inbox');
+  window.addEventListener('geniedirectchange',syncDirect);
+  syncDirect();
+  ready=journal().catch(failed);
+  window.agentPeer.resume()
+ }
+ return {start,decorate,calls,saveDesk,saveNotes,draftChanged,
+  keepFile,pickPhoto:(url,file)=>{photo=file?{url,file}:null},
+  keepPhoto(id,url){if(photo?.url===url)keepFile(id,photo.file);photo=null}
+ }
+})();

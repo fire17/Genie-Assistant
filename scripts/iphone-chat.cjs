@@ -1,0 +1,89 @@
+// Derive the installed app from the public build. Keep the shared inbox,
+// composer and peer protocol intact, and omit preview-only conversations.
+module.exports=function iphoneChat(html){
+ const patch=(marker,value)=>{
+  if((typeof marker==='string'?html.split(marker).length-1:[...html.matchAll(new RegExp(marker.source,marker.flags+'g'))].length)!==1)
+   throw Error('Expected one iPhone chat hook for '+marker)
+  html=html.replace(marker,()=>value)
+ }
+ // Keep preferences and pairing independent of the preview on the same
+ // origin. Do not change wire protocol identifiers or the origin itself.
+ patch('const W=390,',`const iphoneStorage=kind=>{
+  const key=k=>k.startsWith('genie.iphone.')?k:'genie.iphone.'+k;
+  return {
+   getItem:k=>window[kind].getItem(key(k)),
+   setItem:(k,v)=>window[kind].setItem(key(k),v),
+   removeItem:k=>window[kind].removeItem(key(k))
+  }
+ };
+ const localStorage=iphoneStorage('localStorage'),sessionStorage=iphoneStorage('sessionStorage');
+ const W=390,`);
+ patch("'genie-private-peers-v1'","'genie-iphone-private-peers-v1'");
+ patch("'genie-local-alarms'","'genie-iphone-local-alarms'");
+ patch(/^ async function item\(key,value\)\{[\s\S]*?^ \}/m,
+  require('node:fs').readFileSync(require('node:path').join(__dirname,'../src/iphone/peer-storage.js'),'utf8'));
+ patch(/^const photos=\{.*$/m,'const photos={};');
+ patch(/^const seed=\[[\s\S]*?^const localPhotos=new Map\(\);/m,
+  "const agentProfiles={},nowDate=Date.now(),localPhotos=new Map();\nlet chats=[];");
+ patch(/^function saveChat\(\)\{[\s\S]*?^\}/m,'function saveChat(){window.genieIphone?.saveNotes()}');
+ patch(/^const demoState=\{[\s\S]*?^function rememberDesk\(\).*$/m,
+  "let desk={projects:[],wishes:[]},tab='chat',detail=null,missedOnly=false;\n"+
+  "const scrollPlaces={},partialInputs=new Map();\nfunction rememberDesk(){window.genieIphone?.saveDesk()}");
+ patch(/^const wishMedia=\{.*$/m,'const wishMedia={};');
+ patch(/^const creations=\[[\s\S]*?^let wishTab=/m,'const creations=[];\nlet wishTab=');
+ patch(/^const callEpoch=\(\(\)=>\{[\s\S]*?^const callLabels=/m,'const callLabels=');
+ patch(/^const callHistory=\[[\s\S]*?^const callTime=/m,'const callHistory=[];\nconst callTime=');
+ patch('if(tab===\'calls\')renderCalls()', "if(tab==='calls')window.genieIphone?.calls()");
+ patch("const request=new URLSearchParams(location.search);","const request=new URLSearchParams();");
+ patch("preview=new URLSearchParams(location.search).get('view')==='whatsapp'","preview=false");
+ patch("if(!live)return [['waPhone','Continue with WhatsApp',()=>{enabled=true;intro()}]];","if(!live)return [];");
+ patch("const source=t=>t.wa?'whatsapp':t.agent?'agents':t.feed||'whatsapp';",
+  "const source=t=>t.personal||t.direct?'genie':t.wa?'whatsapp':t.agent?'agents':t.feed||'whatsapp';");
+ patch('const local=chats.filter(t=>(t.agent||!wa?.live&&!feeds?.standalone)&&scope.includes(t));',
+  'const local=chats.filter(t=>(t.personal||t.direct)&&scope.includes(t));');
+ patch("const subtitle=t.feed?t.feedLabels:t.wa?", "const subtitle=t.direct?inboxLabel('מג׳יני לג׳יני','Genie to Genie'):t.personal?inboxLabel('רק במכשיר הזה','Only on this device'):t.feed?t.feedLabels:t.wa?");
+ patch("if(t.lab)return window.genieLab.open();",
+  "if(t.direct)return window.genieDirect.open(t.id);if(t.lab)return window.genieLab.open();");
+ patch("recordings.set(msg.note,URL.createObjectURL(blob));",
+  "window.genieIphone.keepFile(msg.note,blob);recordings.set(msg.note,URL.createObjectURL(blob));");
+ patch('localPhotos.set(msg.upload,previewURL);','window.genieIphone.keepPhoto(msg.upload,previewURL);localPhotos.set(msg.upload,previewURL);');
+ patch('function clearAttachment(){','function clearAttachment(){window.genieIphone?.pickPhoto();');
+ patch('previewURL=URL.createObjectURL(img);setReply(quote)','previewURL=URL.createObjectURL(img);window.genieIphone.pickPhoto(previewURL,img);setReply(quote)');
+ patch('active.draft=draft.value;window.waChat?.rememberDraft(active,flush)',
+  'active.draft=draft.value;window.waChat?.rememberDraft(active,flush);if(active.personal)window.genieIphone?.draftChanged(flush)');
+ patch("function closeMessages(){","function closeMessages(){if(window.genieIphone)return;");
+ patch('wa?.decorate();feeds?.decorate();wa?.activity?.rows(prior,keep);',
+  "wa?.decorate();feeds?.decorate();wa?.activity?.rows(prior,keep);window.genieIphone?.decorate();");
+ // Expose only browser-backed sources in the rail. Leave native-only
+ // providers visible with their availability text in Connections.
+ patch("const ids=['whatsapp','sms','telegram','instagram','messenger','gmail','genie','agents'];",
+  "const ids=['genie','agents','telegram','gmail'];");
+ patch("const id=button.dataset.provider,name=button.querySelector('bdi').textContent;",
+  "const id=button.dataset.provider,name=button.querySelector('bdi').textContent;if(!inboxMain.ids.includes(id))continue;");
+ patch(/option\(body,'genie',l\('ג׳יני ישיר','Genie Direct'\),driver\('genie'\)\?[\s\S]*?:missing\);/,
+  "option(body,'genie',l('ג׳יני','Genie'),l('שיחות ישירות ופתקים אישיים','Direct chats and personal notes'),()=>{closeChatInfo();window.genieDirect?.open()});");
+ patch("const wishTabs={wishes:'למעקב',tasks:'משימות',apps:'אפליקציות',library:'ספרייה'};",
+  "const wishTabs={wishes:'למעקב',tasks:'משימות'};");
+ patch(/^ form\.append\(kinds,help,label\('בקשה'.*$/m,
+  " form.append(kinds,help,label('בקשה',title),label('סוג',group),add,node('p','taskNote',inboxLabel('נשמר רק במכשיר הזה','Saved only on this device')));");
+ // Resolve the existing dock labels at render time, including when the
+ // user switches languages without reloading an ongoing peer session.
+ const labels=new Map(Object.entries({
+  'חזרה לרשימה':'Back to list','חזרה לצ׳אט':'Back to chats','פרויקטים':'Projects','שם הפרויקט החדש':'New project name',
+  'הוספת משימה':'Add a task','עדיין אין משימות':'No tasks yet',' מתוך ':' of ','לצ׳אט עם ':'Chat with ',
+  'משאלות':'Wishes','הוספה למשאלות או למשימות':'New wish or task','תצוגת משאלות':'Wishes view',
+  'בוצעה':'Done','הושלמה':'Completed','לביצוע':'To do','במעקב':'Tracked','סומן כהושלם':'Marked complete',
+  'חזרה לביצוע':'Back to tasks','חזרה למעקב':'Back to tracked wishes','ביטול סימון':'Mark incomplete',
+  'סימון כהושלם':'Mark complete','הכול':'All','סוג המשאלה':'Wish type','היסטוריית משימות':'Past tasks',
+  'הושלמו':'Completed','אין משאלות מהסוג הזה':'No wishes here yet','הוספת משאלה':'Add a wish',
+  'משימה שדורשת אישור אפשר להעביר למעקב דרך פרטי המשימה.':'Open task details to move a task to tracked wishes.',
+  'העברה למעקב':'Track as a wish','העברה למשימות':'Move to tasks','פרטי המשימה':'Task details','פרטי המשאלה':'Wish details',
+  'הועבר למשימות':'Moved to tasks','נוסף למעקב':'Tracking wish','הוספה':'Add','מה לעשות בשבילך?':'What would you like to do?',
+  'פעולה קצרה שתישמר ברשימת המשימות.':'A quick item for your to-do list.','נשארת במעקב עד לסימון ההשלמה.':'Keep track of a wish until it’s completed.',
+  'משאלה למעקב':'Tracked wish','משימה מהירה':'Quick task','אופן המעקב':'How to track','שמירה':'Save',
+  'בקשה':'Request','סוג':'Type','המשימה נוספה':'Task added','המשאלה נוספה למעקב':'Wish added'
+ }));
+ html=html.replace(/^function pageTitle\(title\)[\s\S]*?^function renderDock\(\)/m,section=>
+  section.replace(/'([א-ת׳ .?]+)'/g,(literal,text)=>labels.has(text)?'inboxLabel('+literal+','+JSON.stringify(labels.get(text))+')':literal));
+ return html
+}

@@ -1,0 +1,451 @@
+// Private text is a separate Iroh protocol and identity. No agent, provider,
+// command or inbox capability is registered on this endpoint.
+;(()=>{
+ if(window.genieInstall?.shouldShow())return;
+ const ALPN='genie/private-text/1',MAX_PEERS=16,MAX_MESSAGES=100,MAX_TEXT=2000;
+ const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
+ const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
+ const random=(n=16)=>hex(crypto.getRandomValues(new Uint8Array(n)));
+ const validKey=k=>typeof k==='string'&&/^[a-f0-9]{64}$/.test(k);
+ const fingerprint=k=>k.slice(0,6)+' · '+k.slice(-6);
+ const l=(en,he)=>/^he\b/i.test(document.documentElement.lang)?he:en;
+ const sleep=ms=>new Promise(done=>setTimeout(done,ms));
+ async function deadline(task,ms,lateClose=false){
+  let timer;
+  try{return await Promise.race([task,new Promise((_,fail)=>timer=setTimeout(()=>fail(Error('timeout')),ms))])}
+  catch(error){if(lateClose)task.then(x=>x.close()).catch(()=>{});throw error}
+  finally{clearTimeout(timer)}
+ }
+ const contacts=new Map(),sessions=new Map(),attempts=new Set(),queues=new Map();
+ let db,loaded,endpoint,binding,epoch=0,opening=0,invitation,joining,dialog,view,active,renderChat,reconnect;
+ function transaction(run,mode='readwrite'){
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('records',mode),store=tx.objectStore('records');
+   tx.onabort=()=>reject(tx.error);
+   const request=run(store);tx.oncomplete=()=>resolve(request?.result)
+  })
+ }
+ async function initialize(){
+  db=await new Promise((resolve,reject)=>{
+   const open=indexedDB.open('genie-direct-text-v1',1);
+   open.onupgradeneeded=()=>open.result.createObjectStore('records');
+   open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error)
+  });
+  const all=await transaction(store=>store.getAll(),'readonly');
+  for(const c of all){
+   if(!validKey(c?.key)||!Array.isArray(c.posts)||contacts.size>=MAX_PEERS)continue;
+   contacts.set(c.key,c)
+  }
+  if(contacts.size)changed()
+ }
+ const rows=()=>Array.from(contacts.values(),c=>{
+  const last=c.posts.at(-1);
+  return {id:c.id,name:c.name,unread:c.unread,posts:last?[{text:last.text,at:last.at,mine:last.mine}]:[]}
+ });
+ function changed(){
+  if(contacts.size&&!reconnect)reconnect=setInterval(resume,15000);
+  if(!contacts.size){clearInterval(reconnect);reconnect=null}
+  window.dispatchEvent(new Event('geniedirectchange'));
+  if(view==='list')showList()
+ }
+ // A receipt means the other installation committed this text to IndexedDB.
+ // Keep at most 100 messages per person. Never report delivery on socket send.
+ function edit(c,mutate){
+  const task=(queues.get(c)||Promise.resolve()).catch(()=>{}).then(async()=>{
+   if(contacts.get(c.key)!==c)throw Error('removed');
+   const next={...c,posts:c.posts.slice()};
+   if(!mutate(next))return;
+   if(next.posts.length>MAX_MESSAGES)next.posts=next.posts.slice(-MAX_MESSAGES);
+   await transaction(store=>store.put(next,c.key));
+   Object.assign(c,next);
+   if(active===c)renderChat();
+   changed()
+  });
+  queues.set(c,task);
+  return task
+ }
+ async function remember(key,label){
+  if(contacts.has(key)||contacts.size>=MAX_PEERS)throw Error('limit');
+  const c={key,id:'direct-'+random(),name:label.trim().slice(0,48)||'Genie · '+key.slice(0,6),posts:[],unread:0};
+  await transaction(store=>store.add(c,key));
+  contacts.set(key,c);changed();
+  return c
+ }
+ async function write(io,m){
+  const bytes=enc.encode(JSON.stringify(m));
+  if(bytes.length>16384)throw Error('size');
+  const data=new Uint8Array(bytes.length+4);
+  new DataView(data.buffer).setUint32(0,bytes.length);
+  data.set(bytes,4);await deadline(io.write(data),12000)
+ }
+ async function read(io){
+  const head=await io.readExact(4),size=new DataView(head.buffer,head.byteOffset,4).getUint32(0);
+  if(!size||size>16384)throw Error('size');
+  return JSON.parse(dec.decode(await io.readExact(size)))
+ }
+ function close(c){
+  const s=sessions.get(c);
+  if(!s)return;
+  sessions.delete(c);clearInterval(s.timer);s.io.close();
+  if(active===c)renderChat()
+ }
+ async function pump(c,io){
+  if(contacts.get(c.key)!==c||io.remoteId()!==c.key||sessions.has(c))throw Error('untrusted');
+  const s={io,tail:Promise.resolve(),send(m){
+   return this.tail=this.tail.then(()=>{
+    if(sessions.get(c)!==this)throw Error('closed');
+    return write(io,m)
+   })
+  }};
+  sessions.set(c,s);
+  s.timer=setInterval(()=>s.send({type:'ping'}).catch(()=>io.close()),20000);
+  if(active===c)renderChat();
+  try{
+   while(sessions.get(c)===s){
+    const m=await deadline(read(io),55000);
+    if(sessions.get(c)!==s)return;
+    if(m?.type==='ping')continue;
+    if(typeof m?.id!=='string'||!/^[a-f0-9]{32}$/.test(m.id))throw Error('id');
+    if(m.type==='ack'){
+     await edit(c,next=>{
+      const i=next.posts.findIndex(p=>p.mine&&p.id===m.id&&!p.delivered);
+      if(i<0)return false;
+      next.posts[i]={...next.posts[i],delivered:true};return true
+     })
+    }else if(m.type==='text'&&typeof m.text==='string'&&m.text.trim()&&m.text.length<=MAX_TEXT){
+     await edit(c,next=>{
+      if(next.posts.some(p=>p.id===m.id))return false;
+      next.posts.push({id:m.id,text:m.text,at:Date.now(),mine:false});
+      if(active!==c||document.hidden)next.unread=Math.min(MAX_MESSAGES,next.unread+1);
+      return true
+     });
+     await s.send({type:'ack',id:m.id})
+    }else throw Error('format')
+   }
+  }finally{if(sessions.get(c)===s)close(c)}
+ }
+ async function receive(io,ep){
+  const key=io.remoteId();
+  if(!validKey(key)||key===ep.nodeId())return;
+  const known=contacts.get(key);
+  if(!known&&!invitation||!known&&opening>=4+sessions.size)return;
+  const hello=await deadline(read(io),9000);
+  if(ep!==endpoint)return;
+  let c=known;
+  if(known){
+   if(hello?.type!=='resume'||sessions.has(known)||ep.nodeId()<key)return
+  }else{
+   const ticket=invitation;
+   if(!ticket||hello?.type!=='join'||hello.token!==ticket.token||Date.now()>=ticket.until)return;
+   // Consume before presenting the request. Local approval is bound to this
+   // exact authenticated remote endpoint, never a name provided by a peer.
+   invitation=null;clearTimeout(ticket.timer);
+   const label=await approve(key);
+   if(label===null||ep!==endpoint)return;
+   try{c=await remember(key,label)}catch{if(view==='approve')failure();return}
+   if(view==='approve')room(c)
+  }
+  if(contacts.get(key)!==c||ep!==endpoint)return;
+  await write(io,{type:'ready'});
+  await pump(c,io)
+ }
+ async function listen(ep){
+  while(ep===endpoint){
+   let io;
+   try{io=await ep.accept()}catch{await sleep(500);continue}
+   if(!io){if(ep===endpoint)stop();return}
+   if(ep!==endpoint||opening>=4+MAX_PEERS){io.close();continue}
+   opening++;
+   receive(io,ep).catch(()=>{}).finally(()=>{opening--;io.close()})
+  }
+ }
+ async function bind(){
+  if(endpoint)return endpoint;
+  if(binding)return binding;
+  const serial=++epoch;
+  return binding=(async()=>{
+   const mod=await import('./irohman_web.js');
+   await mod.default();
+   const key=await transaction(store=>{
+    const get=store.get('identity');
+    get.onsuccess=()=>{if(!get.result)store.put(random(32),'identity')};
+    return get
+   })||await transaction(store=>store.get('identity'),'readonly');
+   const ep=await deadline(mod.IrohLink.bind(key,JSON.stringify({alpns:[ALPN],publish:true})),25000,true);
+   if(serial!==epoch){ep.close();throw Error('closed')}
+   endpoint=ep;listen(ep);
+   return ep
+  })().finally(()=>{if(serial===epoch)binding=null})
+ }
+ function stop(){
+  epoch++;binding=null;
+  const ep=endpoint;endpoint=null;
+  for(const c of sessions.keys())close(c);
+  ep?.close()
+ }
+ async function dial(ep,c,ticket){
+  const key=c?.key||ticket.key;
+  if(key===ep.nodeId()||attempts.has(key))throw Error('duplicate');
+  attempts.add(key);
+  let io;
+  try{
+   io=await deadline(ep.connect(key,ALPN),18000,true);
+   if(ep!==endpoint||io.remoteId()!==key||ticket&&joining!==ticket)return;
+   if(ticket)ticket.io=io;
+   await write(io,ticket?{type:'join',token:ticket.token}:{type:'resume'});
+   const result=await deadline(read(io),ticket?65000:10000);
+   if(result?.type!=='ready'||ep!==endpoint)throw Error('not ready');
+   if(ticket){
+    if(joining!==ticket)return;
+    c=await remember(key,ticket.name);joining=null;
+    if(view==='waiting')room(c)
+   }
+   await pump(c,io)
+  }finally{attempts.delete(key);io?.close()}
+ }
+ async function resume(){
+  if(document.hidden||!contacts.size||!navigator.onLine)return;
+  try{
+   const ep=await bind();
+   for(const c of contacts.values()){
+    // One side dials on reconnect. Avoid racing two simultaneous streams.
+    if(ep.nodeId()<c.key&&!sessions.has(c)&&!attempts.has(c.key))dial(ep,c).catch(()=>{})
+   }
+  }catch{}
+ }
+ function clearUnread(c){
+  if(!document.hidden&&c?.unread)edit(c,next=>{next.unread=0;return true}).catch(()=>{})
+ }
+ loaded=initialize().then(()=>{resume();return true},()=>false);
+ window.addEventListener('online',resume);
+ window.addEventListener('pageshow',resume);
+ window.addEventListener('offline',stop);
+ window.addEventListener('pagehide',stop);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearUnread(active);resume()}});
+
+ // The invitation is a short-lived bearer secret. It never goes in a URL,
+ // notification, navigation state or local contact record.
+ let approval,inviteVersion=0;
+ function cancel(){
+  inviteVersion++;
+  if(invitation)clearTimeout(invitation.timer);
+  invitation=null;
+  if(approval)approval(null);
+  joining?.io?.close();joining=null;
+  if(!contacts.size)stop()
+ }
+ function add(parent,element,text,cls){
+  const node=document.createElement(element);
+  if(text!==null)node.textContent=text;
+  if(cls)node.className=cls;
+  parent.append(node);return node
+ }
+ function button(parent,text,click,cls=''){
+  const b=add(parent,'button',text,cls);
+  b.type='button';b.addEventListener('click',click);
+  return b
+ }
+ function screen(name,title){
+  view=name;active=null;renderChat=null;
+  dialog.replaceChildren();
+  const top=add(dialog,'div',null,'gdHead');
+  if(name!=='list'){
+   const back=button(top,dialog.dir==='rtl'?'›':'‹',()=>{cancel();showList()},'gdRound');
+   back.setAttribute('aria-label',l('Back','חזרה'))
+  }
+  add(top,'h2',title).id='gdHeading';
+  const done=button(top,'×',()=>dialog.close(),'gdRound');
+  done.setAttribute('aria-label',l('Close','סגירה'));
+  dialog.dataset.view=name;
+  const content=add(dialog,'div',null,'gdContent');
+  if(dialog.open)done.focus({preventScroll:true});
+  return content
+ }
+ function note(parent,text){
+  const p=add(parent,'p',text);p.setAttribute('role','status');return p
+ }
+ function field(parent,title,max){
+  const label=add(parent,'label',title,'gdLabel'),input=add(label,'input');
+  input.dir='auto';input.autocapitalize='off';input.spellcheck=false;input.maxLength=max;input.autocomplete='off';
+  return input
+ }
+ function showList(){
+  const body=screen('list',l('Genie to Genie','מג׳יני לג׳יני'));
+  note(body,l('Private text while both apps are open. Messages travel through Iroh relays. Only the latest 100 per chat stay on this device.',
+   'צ׳אט פרטי בטקסט כששתי האפליקציות פתוחות. ההודעות עוברות דרך שרתי ממסר של Iroh. במכשיר נשמרות עד 100 הודעות אחרונות לשיחה.'));
+  if(contacts.size<MAX_PEERS){
+   button(body,l('Create invitation','יצירת הזמנה'),startInvite,'gdPrimary');
+   button(body,l('Enter a code','הזנת קוד'),joinForm,'gdSecondary')
+  }
+  for(const c of contacts.values()){
+   const line=button(body,'',()=>room(c),'gdPerson');
+   add(line,'bdi',c.name);
+   if(c.unread)add(line,'span',String(c.unread))
+  }
+ }
+ function failure(){
+  cancel();showList();
+  note(dialog.querySelector('.gdContent'),l('Connection failed. Keep both apps open and try a new invitation.','החיבור נכשל. יש להשאיר את שתי האפליקציות פתוחות ולנסות הזמנה חדשה.'))
+ }
+ async function startInvite(){
+  const n=++inviteVersion;
+  const body=screen('invite',l('Invite a person','הזמנה לשיחה'));
+  const status=note(body,l('Preparing a private code…','מכינים קוד פרטי…'));
+  try{
+   const ep=await bind();
+   for(let i=0;i<100&&ep===endpoint&&n===inviteVersion&&(!ep.homeRelay()||!ep.isPublishing());i++)await sleep(180);
+   if(n!==inviteVersion)return;
+   if(ep!==endpoint||!ep.homeRelay()||!ep.isPublishing())throw Error();
+   const token=random(),span=300000;
+   const bytes=(ep.nodeId()+token).match(/../g).map(x=>parseInt(x,16));
+   const code='GD1-'+btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_');
+   status.textContent=l('Share this one-time code privately. Return here to approve the connection within five minutes.',
+    'את הקוד החד־פעמי יש לשתף בפרטיות ולחזור לכאן כדי לאשר את החיבור תוך חמש דקות.');
+   const box=add(body,'code',code,'gdCode');box.dir='ltr';
+   const copy=button(body,l('Copy code','העתקת הקוד'),async()=>{
+    try{await navigator.clipboard.writeText(code);copy.textContent=l('Copied','הועתק')}
+    catch{status.textContent=l('Touch and hold the code to copy it.','לחיצה ממושכת על הקוד מאפשרת להעתיק אותו.')}
+   },'gdPrimary');
+   invitation={token,until:Date.now()+span,timer:setTimeout(()=>{
+    if(n!==inviteVersion)return;
+    cancel();body.replaceChildren();note(body,l('This code expired.','תוקף הקוד פג.'));
+    button(body,l('New invitation','הזמנה חדשה'),startInvite,'gdPrimary')
+   },span)}
+  }catch{if(n===inviteVersion)failure()}
+ }
+ const nameTitle=()=>l('Local nickname (optional)','כינוי במכשיר הזה (לא חובה)');
+ function approve(key){
+  const body=screen('approve',l('Check the connection','בדיקת החיבור'));
+  note(body,l('Compare this ID with the other person. Approve only if it matches.','השוו את המזהה עם הצד השני. יש לאשר רק אם הוא זהה.'));
+  add(body,'code',fingerprint(key),'gdCode').dir='ltr';
+  const name=field(body,nameTitle(),48);
+  return new Promise(resolve=>{
+   const timer=setTimeout(()=>{cancel();showList()},50000);
+   approval=label=>{approval=null;clearTimeout(timer);resolve(label)};
+   button(body,l('Approve chat','אישור שיחה'),()=>{approval?.(name.value)},'gdPrimary');
+   button(body,l('Decline','דחייה'),()=>{cancel();showList()},'gdSecondary')
+  })
+ }
+ function joinForm(){
+  const body=screen('join',l('Enter invitation','הזנת הזמנה'));
+  const code=field(body,l('Private code','קוד פרטי'),90);code.dir='ltr';
+  const name=field(body,nameTitle(),48);
+  const status=note(body,l('Accept codes only from people you trust.','יש לקבל קודים רק מאנשים שסומכים עליהם.'));
+  button(body,l('Connect','חיבור'),async()=>{
+   const match=/^GD1-([a-zA-Z0-9_-]{64})$/.exec(code.value.trim());
+   if(!match){status.textContent=l('Check the invitation code.','יש לבדוק את קוד ההזמנה.');return}
+   const raw=hex(Uint8Array.from(atob(match[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));
+   const key=raw.slice(0,64);
+   if(contacts.has(key)){room(contacts.get(key));return}
+   const ticket=joining={key,token:raw.slice(64),name:name.value};
+   const wait=screen('waiting',l('Waiting for approval','בהמתנה לאישור'));
+   note(wait,l('Keep the app open. Ask the other person to verify this ID before approving.','יש להשאיר את האפליקציה פתוחה ולבקש מהצד השני להשוות את המזהה לפני האישור.'));
+   try{
+    const ep=await bind();if(joining!==ticket)return;
+    add(wait,'code',fingerprint(ep.nodeId()),'gdCode').dir='ltr';
+    await dial(ep,null,ticket)
+   }catch{if(joining===ticket)failure()}
+  },'gdPrimary')
+ }
+ function room(c){
+  const body=screen('room',c.name);
+  active=c;
+  const status=note(body,'');
+  const stream=add(body,'div',null,'gdStream');stream.setAttribute('role','log');
+  const compose=add(body,'div',null,'gdCompose');
+  const input=add(compose,'textarea');
+  input.dir='auto';input.rows=1;input.maxLength=MAX_TEXT;
+  input.placeholder=l('Message','הודעה');input.setAttribute('aria-label',input.placeholder);
+  const send=button(compose,l('Send','שליחה'),async()=>{
+   const text=input.value.trim(),s=sessions.get(c);
+   if(!s||!text||send.disabled)return;
+   const message={id:random(),mine:true,at:Date.now(),text};
+   input.value='';send.disabled=true;
+   try{
+    await edit(c,next=>{next.posts.push(message);return true})
+   }catch{
+    if(!input.value)input.value=text;
+    status.textContent=l('Couldn’t save the message.','שמירת ההודעה נכשלה.');updateSend();return
+   }
+   s.send({type:'text',text,id:message.id}).catch(()=>s.io.close())
+  },'gdPrimary');
+  // Tapping Send on iOS should not dismiss an already-open keyboard.
+  send.addEventListener('pointerdown',event=>{if(document.activeElement===input)event.preventDefault()});
+  const updateSend=()=>{send.disabled=!sessions.has(c)||!input.value.trim()};
+  input.addEventListener('input',updateSend);
+  const options=add(body,'details',null,'gdOptions');
+  add(options,'summary',l('Chat details','פרטי השיחה'));
+  add(options,'code',fingerprint(c.key),'gdCode').dir='ltr';
+  note(options,l('Disconnecting clears this conversation on this device.','ניתוק ימחק את השיחה במכשיר הזה.'));
+  button(options,l('Disconnect and clear','ניתוק ומחיקה'),async e=>{
+   const button=e.currentTarget;button.disabled=true;
+   close(c);contacts.delete(c.key);
+   try{
+    await queues.get(c)?.catch(()=>{});
+    await transaction(store=>store.delete(c.key));
+    queues.delete(c);
+    if(!contacts.size)stop();
+    if(active===c)showList();
+    changed()
+   }catch{
+    contacts.set(c.key,c);button.disabled=false;
+    status.textContent=l('Couldn’t clear this chat.','מחיקת השיחה נכשלה.')
+   }
+  },'gdSecondary');
+  let previous=[];
+  renderChat=()=>{
+   const online=sessions.has(c);
+   status.className=online?'gdOnline':'gdAway';
+   status.textContent=online?l('Connected · Text only','מחובר · טקסט בלבד'):l('Waiting for both apps to be open…','ממתינים לפתיחת האפליקציה בשני המכשירים…');
+   updateSend();
+   if(c.posts===previous)return;
+   const last=c.posts.at(-1),follow=stream.scrollHeight-stream.scrollTop-stream.clientHeight<45||last?.mine&&last.id!==previous.at(-1)?.id;
+   previous=c.posts;stream.replaceChildren();
+   for(const post of c.posts){
+    const line=add(stream,'div',null,post.mine?'gdMine':'gdTheirs');
+    add(line,'span',post.text).dir='auto';
+    const time=new Date(post.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    add(line,'small',time+(post.mine?' · '+(post.delivered?l('Delivered','נמסר'):l('Unconfirmed','ללא אישור מסירה')):''))
+   }
+   if(follow)stream.scrollTop=stream.scrollHeight
+  };
+  renderChat();clearUnread(c);resume()
+ }
+ async function open(id){
+  if(dialog?.open)return dialog;
+  dialog=add(document.body,'dialog');
+  dialog.id='genieDirect';dialog.dir=l('ltr','rtl');dialog.setAttribute('aria-labelledby','gdHeading');
+  dialog.addEventListener('keydown',e=>e.stopPropagation());
+  dialog.addEventListener('close',e=>{
+   e.target.remove();
+   if(e.target===dialog){cancel();view=active=renderChat=dialog=null}
+  },{once:true});
+  // Keep the composer above Safari’s visual keyboard, including when
+  // focusing an input pans the visual viewport instead of resizing layout.
+  const current=dialog,viewport=window.visualViewport;
+  if(viewport){
+   const fit=()=>{
+    const typing=viewport.scale===1&&innerHeight-viewport.height>65;
+    current.toggleAttribute('data-ime',typing);
+    current.style.setProperty('--gdY',viewport.offsetTop+'px');
+    current.style.setProperty('--gdH',viewport.height+'px')
+   };
+   viewport.addEventListener('resize',fit);
+   viewport.addEventListener('scroll',fit);
+   current.addEventListener('close',()=>{
+    viewport.removeEventListener('resize',fit);viewport.removeEventListener('scroll',fit)
+   },{once:true});
+   fit()
+  }
+  screen('loading',l('Genie to Genie','מג׳יני לג׳יני'));dialog.showModal();
+  const ready=await loaded;
+  if(dialog!==current||!dialog.open)return;
+  if(ready===false)note(dialog.querySelector('.gdContent'),l('Allow device storage and try again.','יש לאפשר אחסון במכשיר ולנסות שוב.'));
+  else{
+   const c=Array.from(contacts.values()).find(c=>c.id===id);
+   if(c)room(c);else showList()
+  }
+  return current
+ }
+ window.genieDirect={open,rows}
+})();

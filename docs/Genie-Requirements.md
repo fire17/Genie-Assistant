@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 170/446 done · 90% complete · 248/441 good or verified
+**Current work** · 170/451 done · 90% complete · 251/446 good or verified
 
 **Future scope** · 20 requests
 
@@ -929,11 +929,11 @@ Rank 2 · P1 · 5/5 done · 100% complete · 5/5 good or verified
 
 ## Standalone Composer and shared editing
 
-Rank 5 · P0 · 6/10 done · 86% complete · 7/9 good or verified
+Rank 5 · P0 · 6/15 done · 83% complete · 10/14 good or verified
 
 ### One editor, multiple hosts
 
-Rank 2 · P0 · 2/4 done · 71% complete · 2/3 good or verified
+Rank 3 · P0 · 2/4 done · 71% complete · 2/3 good or verified
 
 - [x] **R114 · P0 · #1 · 100% · Verified** — Maintain writing behavior in one place. Support improvements made from either the assistant or a standalone app without diverging copies.
   - A build check matches the shared editor in the phone, connected browser, installable web app and Mac bundle. Rebuild installed clients after a source update.
@@ -957,7 +957,7 @@ Rank 1 · P0 · 1/3 done · 92% complete · 2/3 good or verified
 
 ### Ongoing delivery
 
-Rank 3 · P1 · 3/3 done · 100% complete · 3/3 good or verified
+Rank 4 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 - [x] **R121 · P1 · #1 · 100% · Looks good** — Push completed Genie changes after every task without requiring another reminder.
   - Recorded in workspace and repository instructions. Verify public assets, exclude private data and confirm the remote revision each time.
@@ -965,6 +965,21 @@ Rank 3 · P1 · 3/3 done · 100% complete · 3/3 good or verified
   - The phone received build 37 before the universal download finished. A simulated CI response and signed APK verified early handoff, version checks and proof dispatch ordering.
 - [x] **R191 · P1 · #2 · 100% · Looks good** — Use parallel agents for medium and large requests, including substantial parts of mixed requests.
   - The workspace instructions record this workflow. Packaging and device identity were independently reviewed in parallel with delivery.
+
+### iPhone Home Screen beta
+
+Rank 2 · P0 · 0/5 done · 77% complete · 3/5 good or verified
+
+- [ ] **R443 · P0 · #3 · 95% · Verified** — Offer an installable Genie Chat beta on iPhone with Safari instructions for Share, Add to Home Screen and launching the installed app, without the App Store.
+  - The dedicated iPhone URL separates the install guide and standalone app. English, Hebrew, embedded browsers and landscape tested. With the server stopped, WebKit and Chromium relaunched the installed shell and loaded its transport module offline. Check Home Screen installation on an iPhone.
+- [ ] **R444 · P0 · #1 · 48% · Needs testing** — Use the shared Genie inbox and conversation controls in the iPhone browser app, with real chats, notes and provider connections wherever supported.
+  - No preview accounts. A disposable WebKit session paired over the relay with an isolated Genie agent, exchanged text and received a delivery acknowledgement. Notes use device storage. Telegram and Gmail require separate connectors. Direct WhatsApp and Meta account linking, native call and SMS functions and full Android parity remain open.
+- [ ] **R445 · P1 · #4 · 88% · Verified** — Let iPhone testers grant only the permissions they need from the installed app, with useful guidance for unavailable or blocked access.
+  - Individual user actions for microphone, camera, location and notifications. Synthetic permission tests cover denial, missing APIs, offline unsubscribe and closing during a media prompt. Verify the system prompts and captures on an iPhone.
+- [ ] **R446 · P0 · #2 · 68% · Needs testing** — Receive opt-in Web Push alerts for new messages on installed iPhones and return to Genie from the notification.
+  - The approved agent can register a subscription and send a generic alert. Offline tests exercise the Web Push library, endpoint checks, stale subscriptions, foreground suppression, revocation and notification routing. Verify actual Apple delivery on iPhone. Direct browser chats and other sources still need a background sender.
+- [ ] **R447 · P1 · #5 · 85% · Verified** — Allow iPhone testers to start a private Genie text conversation with one another using only the installed web app.
+  - Disposable browser identities tested mutual approval, text, acknowledgements, reload and revocation. Uses a separate identity with no agent or device privileges. Both apps need to be active for live exchange. Check two physical phones.
 
 ## Android and remote device testing
 

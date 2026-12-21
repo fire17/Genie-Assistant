@@ -1,10 +1,20 @@
 # Genie Assistant
 
-[Open the phone](https://assistant.akeyo.io/) · [More](https://assistant.akeyo.io/#more) · [Compose Replay](https://assistant.akeyo.io/compose.html) · [Requirements](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
+[iPhone beta](https://assistant.akeyo.io/iphone/) · [Open the phone preview](https://assistant.akeyo.io/) · [More](https://assistant.akeyo.io/#more) · [Compose Replay](https://assistant.akeyo.io/compose.html) · [Requirements](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
 Tap the glowing line to play or stop a sample conversation. Explore messages, projects, wishes and calls. Try an [alarm](https://assistant.akeyo.io/?view=alarm), [calendar](https://assistant.akeyo.io/?view=agenda), [timer](https://assistant.akeyo.io/?view=timer) or [settings](https://assistant.akeyo.io/?view=settings). Pull up from a compact card for more controls.
 
-The public Pages build is a static preview of the Hebrew-first phone interface. Its chat data and Compose Replay example are for demonstration. Demo messages stay in the browser. Voice notes use the browser microphone only on request. Weather searches contact Open-Meteo. The local Realtime service, hotword listener, personal recordings, private traces, credentials and owner inbox are outside this release. No remote computer connection is enabled.
+The root page is a static preview of the Hebrew-first phone interface. Its chat data and Compose Replay example are for demonstration. Demo messages stay in the browser. Voice notes use the browser microphone only on request. Weather searches contact Open-Meteo. The local Realtime service, hotword listener, personal recordings, private traces, credentials and owner inbox are outside this release. No remote computer connection is enabled.
+
+## iPhone beta
+
+Open [Genie Chat](https://assistant.akeyo.io/iphone/) in Safari. Tap **Share**, scroll to **Add to Home Screen**, keep **Open as Web App** on if shown, then tap **Add**. Launch Genie from its new icon. Keep it online for the first launch. The app caches its public files and can reopen offline. Your notes, wishes, projects and conversation history are stored locally. Clearing site data or deleting the app can remove them.
+
+- **Genie to Genie** pairs two active web apps for text chat. Share the five-minute code privately, compare the displayed IDs and approve only a match. Both people must keep Genie open for live messaging. The beta retains up to 16 contacts and the latest 100 messages per contact.
+- **Connect an agent** pairs a supported Genie connector. Keep each invitation private. A paired host must be online to answer. Native WhatsApp linking, cellular calls and SMS are unavailable in this edition.
+- **More → Permissions and notifications** lets you check microphone, camera and location individually. On iOS 16.4 or later, connect a Web Push capable agent, enable alerts for the named sender and send a test. This shares a browser push subscription and app visibility with that agent. Alerts contain no conversation text. Direct browser chats have no background sender yet.
+
+The sender needs the current [peer helper](docs/genie-peer.py) with `pywebpush==2.1.2` in its Python environment. The helper’s inline script dependencies include it for uv. For an existing installation, update the helper and its environment before reconnecting. To check delivery on a physical phone, put Genie in the background, send a new message from the approved agent, tap the alert, then disable notifications and confirm that subsequent messages stay silent.
 
 ## Genie for Business
 

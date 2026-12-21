@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["iroh==1.1.0","websockets==13.1"]
+# dependencies = ["iroh==1.1.0","websockets==13.1","pywebpush==2.1.2"]
 # ///
 """Genie Chat peer. The only remote authority is one paired chat or one separately authorized feed."""
 import argparse, asyncio, base64, contextlib, hashlib, hmac, json, os, re, secrets
@@ -562,6 +562,113 @@ def login_service(ref,action,*,unload=True):
         return dict(channel=ref,supported=True,enabled=enabled,loaded=loaded,label=label)
     finally:os.close(fd)
 
+# A single explicitly paired agent is the PWA's push sender. Only a
+# content-free signal is sent. Full messages stay on the authenticated link.
+def subscription(data):
+    if not isinstance(data,dict) or type(data.get("keys")) is not dict:raise ValueError()
+    url=data.get("endpoint")
+    if not isinstance(url,str) or not re.fullmatch(
+            r"https://(?:web\.push\.apple\.com/|fcm\.googleapis\.com/fcm/send/|updates\.push\.services\.mozilla\.com/wpush/v2/)[A-Za-z0-9_:=.+/-]{16,2048}",url):
+        raise ValueError()
+    if "/." in url or "//" in url[8:]:raise ValueError()
+    keys={}
+    for name,length in (("p256dh",65),("auth",16)):
+        s=data["keys"].get(name)
+        if not isinstance(s,str) or not re.fullmatch(r"[A-Za-z0-9_-]{20,90}",s):raise ValueError()
+        decoded=base64.urlsafe_b64decode(s+"==")
+        if len(decoded)!=length or (name=="p256dh" and decoded[0]!=4):raise ValueError()
+        keys[name]=s
+    return dict(endpoint=url,keys=keys)
+
+
+class WebAlerts:
+    def __init__(self,peer):
+        self.peer=peer
+        self.file=peer.dir/"notifications.json"
+        self.keyfile=peer.dir/"notification-key.pem"
+        self.key=None;self.pending=asyncio.Event();self.last=0
+        self.hidden=False
+    def public(self):
+        from py_vapid import Vapid
+        from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
+        if self.key is None:
+            if self.keyfile.exists():
+                self.key=Vapid.from_pem(self.keyfile.read_bytes())
+            else:
+                key=Vapid();key.generate_keys()
+                with self.keyfile.open("xb") as fp:
+                    os.fchmod(fp.fileno(),0o600)
+                    fp.write(key.private_pem())
+                self.key=key
+        raw=self.key.public_key.public_bytes(Encoding.X962,PublicFormat.UncompressedPoint)
+        return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+    def active(self):
+        c=self.peer.cfg
+        return c["scope"]=="agent" and "claim" not in c and not c.get("revoked")
+    def clear(self):
+        self.file.unlink(missing_ok=True)
+        self.pending.clear()
+    def send(self,sub,test):
+        from pywebpush import webpush,WebPushException
+        import requests
+        class Direct(requests.Session):
+            def post(self,*args,**kw):
+                kw["allow_redirects"]=False
+                return super().post(*args,**kw)
+        with Direct() as http:
+            http.trust_env=False
+            try:
+                r=webpush(subscription_info=subscription(sub),data='{"type":"test"}' if test else '{"type":"new"}',
+                          vapid_private_key=self.key,vapid_claims={"sub":"https://assistant.akeyo.io"},
+                          requests_session=http,ttl=120,timeout=8,headers={"Topic":"genie-check" if test else "genie-message"})
+                return r.status_code
+            except WebPushException as exc:
+                return getattr(exc.response,"status_code",0)
+    async def notify(self,test=False):
+        if not self.active() or not self.file.exists():return False
+        try:
+            sub=subscription(load(self.file))
+            self.public()
+            code=await asyncio.to_thread(self.send,sub,test)
+            if code in (404,410) and self.file.exists() and load(self.file)==sub:self.clear()
+            return 200<=code<300
+        except Exception:
+            # A transport error may embed the private endpoint.
+            return False
+    async def request(self,m):
+        if not self.active():raise ValueError()
+        op=m.get("op")
+        if op=="visibility":
+            self.hidden=m.get("hidden") is True
+            return
+        if not re.fullmatch("[0-9a-f]{32}",str(m.get("id",""))):raise ValueError()
+        ok=False
+        try:
+            if op=="subscribe" and self.public()==m.get("key"):
+                sub=subscription(m.get("value"))
+                if not self.file.exists() or load(self.file)!=sub:
+                    store(self.file,sub)
+                    os.chmod(self.file,0o600)
+                ok=True
+            elif op=="unsubscribe":
+                self.clear();ok=True
+            elif op=="test" and time.monotonic()-self.last>=5:
+                self.last=time.monotonic()
+                ok=await self.notify(True)
+        except (ValueError,OSError,TypeError):pass
+        await self.peer.write(dict(kind="webPushResult",id=m["id"],ok=ok))
+    async def run(self):
+        while True:
+            await self.pending.wait()
+            await asyncio.sleep(1.5)
+            self.pending.clear()
+            if not self.file.exists():continue
+            # Suppress the extra alert if the open app already received it.
+            if self.peer.online and not self.hidden:
+                queued=self.peer.db.execute("SELECT 1 FROM outgoing UNION ALL SELECT 1 FROM voice_notes WHERE delivered=0 LIMIT 1").fetchone()
+                if not queued:continue
+            await self.notify()
+
 class Peer:
     def __init__(self,ref):
         self.ref=ref;self.dir=folder(ref);self.cfg=load(self.dir/"peer.json")
@@ -576,6 +683,7 @@ class Peer:
         self.route=asyncio.Event();self.relay=False;self.route_state="idle";self.receipts=False
         self.handoff=None;self.handoff_timeout=None;self.rearm=None
         self.voice=False
+        self.alerts=WebAlerts(self)
         self.phase="starting"
         self.stop=asyncio.Event();self.changed=asyncio.Event();self.online=False
         self.key=secrets.token_hex(32);self.reader=None;self.sender=None;self.upload=None
@@ -752,12 +860,14 @@ class Peer:
                 if m.get("id") and m["id"]==getattr(self,"last",None):self.ack.set()
             elif kind=="unlink":
                 self.cfg["revoked"]=True;store(self.dir/"peer.json",self.cfg)
+                self.alerts.clear()
                 with contextlib.suppress(Exception):login_service(self.ref,"disable",unload=False)
                 self.stop.set();return
             elif self.cfg["scope"]=="agent":
                 if kind=="foreground" and getattr(self,"tree_enabled",False):
                     await self.stop_watching()
                     if m.get("enabled") is True:self.watch_task=asyncio.create_task(SubagentWatch(self).run())
+                elif kind=="webPush" and self.web_push:await self.alerts.request(m)
                 elif kind=="inbox":self.set_inbox(m["address"])
                 elif kind in ("begin","part","finish"):await self.upload_part(m)
                 elif kind in ("text","reaction"):
@@ -877,7 +987,9 @@ class Peer:
             stream=existing[1] if existing else await conn.open_bi()
             self.reader=stream.recv();self.sender=stream.send()
             offers_tree=c["scope"]=="agent" and c["via"]=="codex"
-            await self.write(dict(kind="hello",v=1,subagents=offers_tree,voice=c["scope"]=="agent",inbox=c["scope"]=="agent",receipts=c["scope"]=="agent",watch=c["scope"]!="agent",presence=c["via"]=="monitor",listening=self.monitor,claim=c.get("claim",""),profile=profile(c),greeting=c["greeting"],id=c["helloId"]))
+            import importlib.util
+            can_push=c["scope"]=="agent" and importlib.util.find_spec("pywebpush") is not None
+            await self.write(dict(kind="hello",v=1,webPush=can_push,subagents=offers_tree,voice=c["scope"]=="agent",inbox=c["scope"]=="agent",receipts=c["scope"]=="agent",watch=c["scope"]!="agent",presence=c["via"]=="monitor",listening=self.monitor,claim=c.get("claim",""),profile=profile(c),greeting=c["greeting"],id=c["helloId"]))
             reply=await asyncio.wait_for(receive(self.reader.read_exact),20)
             if reply.get("kind")!="welcome":raise ValueError("Not paired")
             if c.pop("claim",None):
@@ -893,6 +1005,11 @@ class Peer:
             self.presence=c['via']=='monitor' and reply.get('presence') is True
             self.receipts=c["scope"]=="agent" and reply.get("receipts") is True
             self.voice=c["scope"]=="agent" and reply.get("voice") is True
+            self.web_push=can_push and reply.get("webPush") is True
+            if self.web_push:
+                try:public_key=self.alerts.public()
+                except Exception:self.web_push=False
+                else:await self.write(dict(kind="webPushKey",key=public_key))
             self.phase="connected"
             self.online=True;self.reached=True
             self.transport.set()
@@ -998,7 +1115,7 @@ class Peer:
                     if not opus_head(audio.read(36)):raise ValueError()
                 with self.db:
                     self.db.execute("INSERT OR IGNORE INTO voice_notes(id,title) VALUES(?,?)",(mid,clean(m.get("title",""),160) or "Voice note"))
-                self.changed.set()
+                self.changed.set();self.alerts.pending.set()
                 await respond(dict(id=mid,queued=True,voice=self.online and self.voice))
             elif op=="watch":
                 if self.monitor or self.handoff:return
@@ -1056,6 +1173,7 @@ class Peer:
                     store(self.dir/"peer.json",self.cfg);msg.update(kind="profile",profile=profile(self.cfg))
                 with self.db:self.db.execute("INSERT INTO outgoing(body) VALUES(?)",(encode(msg).decode(),))
                 self.changed.set()
+                if msg["kind"] in ("text","reaction"):self.alerts.pending.set()
                 await respond(dict(queued=True,id=msg["id"],online=self.online or self.background))
         except (TimeoutError,OSError,ValueError,KeyError,TypeError,asyncio.IncompleteReadError):pass
         finally:
@@ -1071,6 +1189,7 @@ class Peer:
             ctl=self.dir/"control.json"
             store(ctl,dict(port=server.sockets[0].getsockname()[1],key=self.key))
             jobs=[asyncio.create_task(self.network()),asyncio.create_task(self.stop.wait())]
+            if self.cfg["scope"]=="agent":jobs.append(asyncio.create_task(self.alerts.run()))
             if self.cfg["via"]=="codex":jobs.append(asyncio.create_task(CodexRoute(self).run()))
             try:
                 done,_=await asyncio.wait(jobs,return_when=asyncio.FIRST_COMPLETED)

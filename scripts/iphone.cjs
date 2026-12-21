@@ -1,0 +1,67 @@
+// Publish a separate Home Screen app without changing the native package,
+// local hosts, editor PWA or the existing demo's storage and service worker.
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const src=name=>fs.readFileSync(path.join(__dirname,'../src/iphone',name),'utf8');
+const dir=path.join(__dirname,'../docs/iphone');
+const put=(name,data)=>fs.writeFileSync(path.join(dir,name),data);
+const hash=data=>crypto.createHash('sha256').update(data).digest('hex');
+const meta=`<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Genie">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./app.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+<link rel="icon" href="./icon-192.png">
+<title>Genie</title>`;
+function build(page){
+ fs.mkdirSync(dir,{recursive:true});
+ const index=`<!doctype html>
+<html lang="en" data-iphone="install"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#15233a"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+${meta}
+<style>body{margin:0;background:#15233a;color:white}${src('install.css')}</style></head>
+<body><noscript>Enable JavaScript to start Genie.</noscript>
+<script>${src('install.js')}\n${src('boot.js')}</script>
+</body></html>`;
+ put('index.html',index);put('app.webmanifest',src('app.webmanifest'));
+ // Use Apple's installed color emoji font and leave the preview-only
+ // wallpaper and sound clips out of the first download on cellular.
+ const slim=page.replace(/@font-face\{\s*font-family:GenieEmoji;[^}]*\}/,'')
+  .replace(/(<img id="(?:upper|lower)" alt="") src="data:image\/webp;base64,[^"]+"/g,'$1')
+  .replace(/^const clips=\[.*\];$/m,'const clips=[];')
+  .replace(/^[ \t]+$/gm,'');
+ let app=require('./iphone-chat.cjs')(slim);
+ function patch(from,to){
+  if(app.split(from).length!==2)throw Error('Expected one iPhone hook: '+from.slice(0,80));
+  app=app.replace(from,()=>to)
+ }
+ patch('<html lang="he" dir="rtl">','<html lang="he" dir="rtl" data-iphone="app">');
+ patch('default-src \'none\';',"default-src 'none'; worker-src 'self'; manifest-src 'self';");
+ patch("connect-src https://api.open-meteo.com","connect-src blob: https://api.open-meteo.com");
+ patch('<meta name="theme-color" content="#0d0d17">','<meta name="theme-color" content="#15233a">');
+ app=app.replace(/<title>.*?<\/title>/,()=>meta).replace('<link rel="icon" href="data:,">','');
+ patch('</style>',[src('chats.css'),src('permissions.css'),src('direct.css'),'</style>'].join('\n'));
+ patch('</head>',`<script>${['install.js','boot.js','push.js','permissions.js','direct.js'].map(src).join('\n;\n')}</script></head>`);
+ patch('<script>\n(()=>{\nconst genieCore=',"<script>\n(()=>{\nif(window.genieInstall.shouldShow())return;\nconst genieCore=");
+ patch("platform?'./irohman_web.js':'./device/irohman_web.js'","'./irohman_web.js'");
+ patch("await conn.write({kind:'welcome',v:1,", "await conn.write({kind:'welcome',v:1,...(peer.scope==='agent'&&greeting.webPush===true&&window.geniePush.supported()?{webPush:true}:{}),");
+ patch("if(m.kind==='pong')continue;","if(window.geniePush.frame(peer,conn,m))continue;\n    if(m.kind==='pong')continue;");
+ patch("function release(peer,conn){","function release(peer,conn){\n  window.geniePush.disconnect(peer,conn);");
+ patch('peers.delete(p.key);','window.geniePush.unlink(p);peers.delete(p.key);');
+ patch('})();\n</script>\n</body>',`\n;${src('chats.js')}\n;window.genieIphone.start();\n})();\n</script>\n</body>`);
+ for(const match of app.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(match[1]);
+ put('app.html',app);
+ const glue=fs.readFileSync(path.join(dir,'../device/irohman_web.js'),'utf8')
+  .replace("new URL('irohman_web_bg.wasm'", "new URL('../device/irohman_web_bg.wasm'")
+  .replace(/new (Request|WebSocket)\(getStringFromWasm0\(arg0, arg1\)/g,
+           'new $1(relayUrl(getStringFromWasm0(arg0, arg1))');
+ if(glue.split('relayUrl(').length!==4||!glue.includes('../device/irohman_web_bg.wasm'))throw Error('Check WebKit transport hooks');
+ put('irohman_web.js','/*\n'+fs.readFileSync(path.join(dir,'../device/LICENSE.txt'),'utf8')+'\n*/\n'+src('relay.js')+'\n'+glue);
+ const assets=['index.html','app.html','app.webmanifest','icon-180.png','icon-192.png','icon-512.png','irohman_web.js','../device/irohman_web_bg.wasm'];
+ const files=Object.fromEntries(assets.map(name=>[name,hash(fs.readFileSync(path.join(dir,name)))]));
+ const worker=src('sw.js').replace('/*FILES*/{}',JSON.stringify(files,null,2));
+ put('sw.js',worker.replace('/*VERSION*/',hash(worker).slice(0,20)));
+}
+module.exports=build;
+if(require.main===module)build(fs.readFileSync(path.join(dir,'../index.html'),'utf8'));

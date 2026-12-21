@@ -3316,6 +3316,52 @@
               "priority": 1
             }
           ]
+        },
+        {
+          "id": "G11-4",
+          "name": "iPhone Home Screen beta",
+          "items": [
+            {
+              "id": "R443",
+              "request": "Offer an installable Genie Chat beta on iPhone with Safari instructions for Share, Add to Home Screen and launching the installed app, without the App Store.",
+              "progress": 95,
+              "quality": "verified",
+              "priority": 0,
+              "note": "The dedicated iPhone URL separates the install guide and standalone app. English, Hebrew, embedded browsers and landscape tested. With the server stopped, WebKit and Chromium relaunched the installed shell and loaded its transport module offline. Check Home Screen installation on an iPhone."
+            },
+            {
+              "id": "R444",
+              "request": "Use the shared Genie inbox and conversation controls in the iPhone browser app, with real chats, notes and provider connections wherever supported.",
+              "progress": 48,
+              "quality": "test",
+              "priority": 0,
+              "note": "No preview accounts. A disposable WebKit session paired over the relay with an isolated Genie agent, exchanged text and received a delivery acknowledgement. Notes use device storage. Telegram and Gmail require separate connectors. Direct WhatsApp and Meta account linking, native call and SMS functions and full Android parity remain open."
+            },
+            {
+              "id": "R445",
+              "request": "Let iPhone testers grant only the permissions they need from the installed app, with useful guidance for unavailable or blocked access.",
+              "progress": 88,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Individual user actions for microphone, camera, location and notifications. Synthetic permission tests cover denial, missing APIs, offline unsubscribe and closing during a media prompt. Verify the system prompts and captures on an iPhone."
+            },
+            {
+              "id": "R446",
+              "request": "Receive opt-in Web Push alerts for new messages on installed iPhones and return to Genie from the notification.",
+              "progress": 68,
+              "quality": "test",
+              "priority": 0,
+              "note": "The approved agent can register a subscription and send a generic alert. Offline tests exercise the Web Push library, endpoint checks, stale subscriptions, foreground suppression, revocation and notification routing. Verify actual Apple delivery on iPhone. Direct browser chats and other sources still need a background sender."
+            },
+            {
+              "id": "R447",
+              "request": "Allow iPhone testers to start a private Genie text conversation with one another using only the installed web app.",
+              "progress": 85,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Disposable browser identities tested mutual approval, text, acknowledgements, reload and revocation. Uses a separate identity with no agent or device privileges. Both apps need to be active for live exchange. Check two physical phones."
+            }
+          ]
         }
       ]
     },

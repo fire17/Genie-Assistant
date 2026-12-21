@@ -19,3 +19,15 @@ jobs:
           node scripts/composer.cjs
           node scripts/library.cjs
           git diff --exit-code --stat docs
+      - name: Check the iPhone beta with isolated browsers and a simulated push service
+        run: |
+          npm install --prefix "$RUNNER_TEMP/iphone" --no-fund --no-audit --ignore-scripts playwright-core@1.58.2
+          export NODE_PATH="$RUNNER_TEMP/iphone/node_modules"
+          node scripts/test-iphone.cjs
+          node scripts/test-iphone-install.cjs
+          node scripts/test-iphone-permissions.cjs
+          node scripts/test-iphone-direct.cjs
+          node scripts/test-iphone-chats.cjs
+          python3 -m venv "$RUNNER_TEMP/iphone-venv"
+          "$RUNNER_TEMP/iphone-venv/bin/python" -m pip install --quiet pywebpush==2.1.2
+          "$RUNNER_TEMP/iphone-venv/bin/python" -B scripts/tests/test_iphone_push.py
