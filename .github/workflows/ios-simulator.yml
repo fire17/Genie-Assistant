@@ -33,4 +33,4 @@ jobs:
       - name: Test the shipped PWA in a fresh simulated iPhone
         run: |
           python3 -B scripts/ios-simulator/check.py
-          echo 'Mobile Safari passed the installation guide, simulated standalone launch, inbox controls and signed-out WhatsApp WebAssembly boot. Actual Home Screen installation, accounts and push delivery remain device checks.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Mobile Safari passed the installation guide, simulated standalone launch, inbox controls signed-out WhatsApp WebAssembly boot, a loopback socket request and service worker access to the same local database. Actual Home Screen installation, accounts and push delivery remain device checks.' >> "$GITHUB_STEP_SUMMARY"

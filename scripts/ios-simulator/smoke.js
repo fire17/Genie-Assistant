@@ -34,6 +34,31 @@
     }
   }
 
+  // Release the normal dedicated worker before waking the real push module.
+  // Only the loopback server adds this one-shot message handler.
+  async function wakeState() {
+    await navigator.locks.request('genie-wa-v1', () => {});
+    const reg = await navigator.serviceWorker.register('/iphone/wa-push-sw.js', {
+      type:'module', scope:'/iphone/wa-alerts/'
+    });
+    try {
+      await until(() => reg.active?.state === 'activated');
+      const result = await new Promise((resolve, reject) => {
+        const channel = new MessageChannel();
+        const timer = setTimeout(() => reject(new Error()), 20000);
+        channel.port1.onmessage = ({data}) => {
+          clearTimeout(timer);
+          channel.port1.close();
+          resolve(data);
+        };
+        reg.active.postMessage('probe-wake', [channel.port2]);
+      });
+      await status(result);
+    } finally {
+      await reg.unregister();
+    }
+  }
+
   async function run() {
     if (!/iPhone/.test(navigator.userAgent) || !isSecureContext) throw new Error();
     const standalone = sessionStorage.getItem('smoke') === 'standalone';
@@ -62,6 +87,7 @@
     await status('inbox');
     await workerState();
     await status('worker');
+    await wakeState();
   }
   run().catch(fail);
 })();

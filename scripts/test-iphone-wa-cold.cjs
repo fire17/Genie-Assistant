@@ -4,7 +4,8 @@
 const assert = require('node:assert/strict')
 const {createServer} = require('node:http')
 const {once} = require('node:events')
-const {readFileSync} = require('node:fs')
+const {tmpdir} = require('node:os')
+const {mkdtempSync, rmSync, readFileSync} = require('node:fs')
 const {join} = require('node:path')
 const {chromium, webkit} = require('playwright-core')
 
@@ -62,6 +63,8 @@ self.addEventListener('message', e => {
         await new Promise(resolve => setTimeout(resolve, 30))
       }
       fixtureStalled = mode === 'timeout'
+      fixtureDownloads = 0
+      response.cold = !engineModule && !pool && !sqlite
       const start = fixtureDials
       const started = Date.now()
       await display({isTrusted:true,data:mode === 'timeout' ? {json:()=>({notification:{title:'WhatsApp',body:'New message'}})} : null})
@@ -98,6 +101,7 @@ const server = createServer(async (req, res) => {
     return res.writeHead(404).end()
   }
   res.writeHead(200, {
+    'Cache-Control':'no-store',
     'Content-Type':req.url.endsWith('js') ? 'text/javascript' :
       req.url.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream',
     'Content-Security-Policy':"connect-src 'self'"
@@ -122,10 +126,13 @@ async function state(page) {
 
 // Never send a real push. The test tab only starts an event on the
 // installed worker. The result returns via loopback after all tabs close.
-async function wake(page, mode, account) {
+async function wake(page, mode, account, {reboot, downloads = 0} = {}) {
   const result = once(server, 'result', {signal:AbortSignal.timeout(20000)})
   const ack = await page.evaluate(async ({url, account, mode}) => {
-    const reg = await navigator.serviceWorker.register(url, {type:'module', scope:'/iphone/wa-alerts/'})
+    const reg = mode === 'busy'
+      ? await navigator.serviceWorker.register(url, {type:'module', scope:'/iphone/wa-alerts/'})
+      : await navigator.serviceWorker.getRegistration('/iphone/wa-alerts/')
+    if (!reg) throw Error('Stored registration missing')
     const sw = reg.installing || reg.waiting || reg.active
     return new Promise((resolve, reject) => {
       const ports = new MessageChannel()
@@ -144,7 +151,8 @@ async function wake(page, mode, account) {
   const [reply] = await result
   assert.equal(reply.error, undefined)
   if (mode !== 'busy') assert.equal(reply.windows, 0)
-  assert.equal(reply.downloads, 0, 'The push must reuse the installed public modules')
+  if (reboot) assert.equal(reply.cold, true, 'Start without loaded modules')
+  assert.equal(reply.downloads, downloads, 'Fetch public modules only after eviction')
   assert.equal(reply.cards.length, 1)
   const [{title, options}] = reply.cards
   assert.equal(title, 'Genie')
@@ -163,9 +171,11 @@ async function wake(page, mode, account) {
 }
 
 async function run() {
-  const context = await (apple ? webkit : chromium).launchPersistentContext('', {
+  const profile = mkdtempSync(join(tmpdir(), 'genie-cold-'))
+  const launch = () => (apple ? webkit : chromium).launchPersistentContext(profile, {
     ...(!apple && {channel:'chrome'}), isMobile:true, hasTouch:true, locale:'en-US'
   })
+  let context
   const origin = 'http://127.0.0.1:' + server.address().port
   const open = async () => {
     const page = await context.newPage()
@@ -173,6 +183,7 @@ async function run() {
     return page
   }
   try {
+    context = await launch()
     const page = await open()
     assert.equal((await state(page)).phase, 'idle')
     // Nonfunctional synthetic credentials and a pre-existing unread alert
@@ -219,7 +230,20 @@ async function run() {
     await wake(page, 'busy', account)
     let current = page
     for (const body of ['Old body', 'Edited while open']) {
-      await wake(current, 'offline')
+      // Preserve the registration, consent, binding and SQLite profile through
+      // a full WebKit restart. On the second restart only public assets are gone.
+      const evict = apple && body === 'Edited while open'
+      if (evict) await current.evaluate(() => new Promise((resolve, reject) => {
+        const req = indexedDB.deleteDatabase('genie-root-offline-shell')
+        req.onsuccess = () => resolve()
+        req.onerror = req.onblocked = () => reject(Error('Public cache eviction failed'))
+      }))
+      if (apple) {
+        await context.close()
+        context = await launch()
+        current = await open()
+      }
+      await wake(current, 'offline', undefined, {reboot:apple, downloads:evict ? 2 : 0})
       current = await open()
       const reopened = await state(current)
       assert.equal(reopened.account, account)
@@ -242,8 +266,11 @@ async function run() {
     }
     await wake(current, 'unlinked', 'a'.repeat(64))
     await wake(await open(), 'private', account)
-    console.log(apple ? 'WebKit' : 'Chrome', 'closed-window wake, offline privacy, account, lock and database handoff passed')
-  } finally { await context.close() }
+    console.log(apple ? 'WebKit with restart and cache eviction' : 'Chrome', 'closed-window wake, offline privacy, account, lock and database handoff passed')
+  } finally {
+    await context?.close()
+    rmSync(profile, {recursive:true, force:true})
+  }
 }
 
 ;(async () => {

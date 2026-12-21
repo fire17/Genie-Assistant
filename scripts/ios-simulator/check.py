@@ -11,7 +11,9 @@ from uuid import UUID, uuid4
 
 HERE = Path(__file__).resolve().parent
 DOCS = HERE.parents[1] / "docs"
-STEPS = ("install", "welcome", "inbox", "worker")
+STEPS = ("install", "welcome", "inbox", "worker", "socket", "wake")
+FAILURES = ("failed", "preflight", "binding", "runtime", "unsupported", "assets",
+            "storage", "busy", "offline", "timeout", "empty", "unlinked")
 TYPES = {".js": "text/javascript", ".mjs": "text/javascript", ".html": "text/html",
          ".css": "text/css", ".webmanifest": "application/manifest+json", ".png": "image/png",
          ".wasm": "application/wasm", ".gz": "application/gzip", ".json": "application/json"}
@@ -27,7 +29,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         # Preserve the shipped document CSP and further restrict the page AND workers.
-        self.send_header("Content-Security-Policy", "connect-src 'self' blob:")
+        self.send_header("Content-Security-Policy",
+                         f"connect-src 'self' blob: ws://127.0.0.1:{self.server.server_port}")
         self.end_headers()
         self.wfile.write(body)
 
@@ -39,6 +42,14 @@ class Handler(BaseHTTPRequestHandler):
             body = (DOCS / "index.html").read_bytes().replace(
                 b"<script>", b'<script src="/__smoke.js"></script><script>', 1)
             return self.reply(200, body, "text/html")
+        if path == "/__wake_socket":
+            if (self.headers.get("Upgrade", "").lower() == "websocket"
+                    and self.headers.get("Origin") == f"http://127.0.0.1:{self.server.server_port}"):
+                self.server.results.put("socket")
+            return self.reply(403)
+        if path == "/iphone/wa-push-sw.js":
+            body = (DOCS / path[1:]).read_bytes() + b"\n" + (HERE / "wake.js").read_bytes()
+            return self.reply(200, body, "text/javascript")
         if path == "/__smoke.js":
             print("Safari requested the harness", flush=True)
             return self.reply(200, (HERE / "smoke.js").read_bytes(), "text/javascript")
@@ -56,7 +67,7 @@ class Handler(BaseHTTPRequestHandler):
                 or not size.isdigit() or len(size) > 2 or int(size) > 12):
             return self.reply(403)
         step = self.rfile.read(int(size)).decode("ascii", errors="replace")
-        if step not in (*STEPS, "failed"):
+        if step not in (*STEPS, *FAILURES) or step == "socket":
             return self.reply(400)
         self.reply(204)
         self.server.results.put(step)
@@ -113,7 +124,9 @@ def check(device):
                     time.sleep(6)
             for expected in STEPS:
                 print("Checking", expected, flush=True)
-                if server.results.get(timeout=120 if expected == "worker" else 45) != expected:
+                result = server.results.get(timeout=120 if expected == "worker" else 45)
+                if result != expected:
+                    print("Unexpected stage", result, flush=True)
                     raise RuntimeError()
                 print("Passed", expected, flush=True)
         finally:

@@ -3468,10 +3468,10 @@
             {
               "id": "R465",
               "request": "Show the WhatsApp sender and message while the iPhone is locked and Genie is fully closed, without a linked computer. Include group senders, media labels and a choice to hide Lock Screen details.",
-              "progress": 93,
+              "progress": 94,
               "quality": "test",
               "priority": 0,
-              "note": "Web 9 adds on-device sync for wake-only pushes. An isolated WebKit build with no windows showed two synthetic arrivals and retained their unread state. Go tests cover group senders, stale, muted, archived, withdrawn and private messages. The permissions panel reports the last outcome. A real WhatsApp preview on a locked iPhone still needs verification."
+              "note": "Web 9 syncs wake-only pushes locally. A fresh WebKit process reused the saved registration and account with zero windows, including after cache eviction. Two synthetic arrivals in an isolated build showed the sender and body and stayed unread. Go tests cover group, stale, muted, archived, revoked and private cases. Verify real delivery on a locked iPhone."
             },
             {
               "id": "R455",
