@@ -57,6 +57,7 @@ ${meta}
   .replace(/^[ \t]+$/gm,'');
  const client=require('./wa-client.cjs');
  let app=require('./web-pairing.cjs')(client.media(require('./iphone-chat.cjs')(slim)));
+ app=require('./iphone-meta.cjs')(app);
  function patch(from,to){
   if(app.split(from).length!==2)throw Error('Expected one iPhone hook: '+from.slice(0,80));
   app=app.replace(from,()=>to)
@@ -72,7 +73,9 @@ ${meta}
  patch("window.waChat=(()=>{",src('phone-link.js')+"\nwindow.waChat=(()=>{");
  patch('<html lang="he" dir="rtl">','<html lang="he" dir="rtl" data-iphone="app">');
  patch('default-src \'none\';',"default-src 'none'; worker-src 'self'; manifest-src 'self';");
- patch("connect-src https://api.open-meteo.com","connect-src blob: wss://web.whatsapp.com https://api.open-meteo.com");
+ // Limit the Telegram SDK to its five production data centers.
+ const telegramSockets=['pluto','venus','aurora','vesta','flora'].map(dc=>'wss://'+dc+'.web.telegram.org').join(' ');
+ patch("connect-src https://api.open-meteo.com","connect-src blob: wss://web.whatsapp.com "+telegramSockets+" https://api.open-meteo.com");
  patch('<meta name="theme-color" content="#0d0d17">','<meta name="theme-color" content="#15233a">');
  app=app.replace(/<title>.*?<\/title>/,()=>meta).replace('<link rel="icon" href="data:,">','');
  patch('</style>',[src('chats.css'),src('permissions.css'),src('direct.css'),src('mobile.css'),src('desktop.css'),src('welcome.css'),src('install.css'),'</style>'].join('\n'));
@@ -92,6 +95,7 @@ ${meta}
  patch('peers.delete(p.key);','window.geniePush.unlink(p);peers.delete(p.key);');
  patch('})();\n</script>\n</body>',`\n;${src('chats.js')}\n;${src('desktop.js')}\n;${src('welcome.js')}\n;window.genieIphone.start();\nif(window.GenieWhatsApp?.hasSession())window.waChat.start();else window.genieWelcome.start();\n})();\n</script>\n</body>`);
  app=app.replace(/^[ \t]+$/gm,'');
+ app=require('./iphone-telegram.cjs')(app);
  for(const match of app.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(match[1]);
  put('app.html',app);
  // Serve the real inbox in place. Keep the previous installed package
@@ -117,6 +121,7 @@ ${meta}
   const companion=['worker.js','wasm_exec.js','engine.wasm.gz','sqlite3.mjs','sqlite3.wasm'];
   const optional=Object.fromEntries(companion.map(file=>[(base?'iphone/':'')+'wa/'+file,
    hash(fs.readFileSync(path.join(dir,'wa',file)))]));
+  optional[(base?'iphone/':'')+'telegram.js']=hash(fs.readFileSync(path.join(dir,'telegram.js')));
   const worker=source.replace('/*FILES*/{}',JSON.stringify(files,null,2)).replace('/*WA*/{}',JSON.stringify(optional,null,2));
   put(base+'sw.js',worker.replace('/*VERSION*/',hash(worker).slice(0,20)))
  }

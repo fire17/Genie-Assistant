@@ -94,6 +94,12 @@ function measureThread(){
   "const id=button.dataset.provider,name=button.querySelector('bdi').textContent;if(!inboxMain.ids.includes(id))continue;");
  patch(/option\(body,'genie',l\('ג׳יני ישיר','Genie Direct'\),driver\('genie'\)\?[\s\S]*?:missing\);/,
   "option(body,'genie',l('ג׳יני','Genie'),l('שיחות ישירות ופתקים אישיים','Direct chats and personal notes'),()=>{closeChatInfo();window.genieDirect?.open()});");
+ // Keep a paired computer distinct from an on-device connection.
+ patch("const setup=id==='gmail'&&window.geniePhoneGmail?l('בחירת חשבון Google · קריאה בלבד','Choose Google account · Read only'):l('חיבור חשבון','Connect account');",
+  `const setup=id==='telegram'&&adapter?.direct?l('חיבור במכשיר הזה','Connect on this device'):l('חיבור דרך מחשב','Connect via computer');`);
+ patch("l('ניהול ספקים','Manage providers'),window.agentPeer?.providers",
+  "l('ניהול ספקים דרך מחשב','Manage via computer'),window.agentPeer?.providers");
+ patch("option(body,'sms','SMS',missing,sms&&", "option(body,'sms','SMS',l('נדרשת אפליקציית Android','Requires the Android app'),sms&&");
  patch("const wishTabs={wishes:'למעקב',tasks:'משימות',apps:'אפליקציות',library:'ספרייה'};",
   "const wishTabs={wishes:'למעקב',tasks:'משימות'};");
  patch(/^ form\.append\(kinds,help,label\('בקשה'.*$/m,

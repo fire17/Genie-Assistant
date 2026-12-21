@@ -44,9 +44,12 @@
   const last=c.posts.at(-1);
   return {id:c.id,name:c.name,unread:c.unread,posts:last?[{text:last.text,at:last.at,mine:last.mine}]:[]}
  });
+ function monitor(){
+  if(contacts.size||invitation)reconnect??=setInterval(resume,15000);
+  else{clearInterval(reconnect);reconnect=null}
+ }
  function changed(){
-  if(contacts.size&&!reconnect)reconnect=setInterval(resume,15000);
-  if(!contacts.size){clearInterval(reconnect);reconnect=null}
+  monitor();
   window.dispatchEvent(new Event('geniedirectchange'));
   if(view==='list')showList()
  }
@@ -160,7 +163,7 @@
    if(!ticket||hello?.type!=='join'||hello.token!==ticket.token||Date.now()>=ticket.until)return;
    // Consume before presenting the request. Local approval is bound to this
    // exact authenticated remote endpoint, never a name provided by a peer.
-   invitation=null;clearTimeout(ticket.timer);
+   invitation=null;clearTimeout(ticket.timer);monitor();
    const label=await approve(key);
    if(label===null||ep!==endpoint)return;
    try{c=await remember(key,label)}catch{if(view==='approve')failure();return}
@@ -225,7 +228,11 @@
   }finally{attempts.delete(key);io?.close()}
  }
  async function resume(){
-  if(document.hidden||!contacts.size||!navigator.onLine)return;
+  // The first invitation has no contacts yet. Returning from sharing
+  // its code must resume that same short-lived listener after a page
+  // freeze or network loss. Never renew the invitation on resume.
+  if(document.hidden||!navigator.onLine)return;
+  if(!contacts.size&&(!invitation||Date.now()>=invitation.until))return;
   try{
    const ep=await bind();
    for(const c of contacts.values()){
@@ -250,7 +257,7 @@
  function cancel(){
   inviteVersion++;
   if(invitation)clearTimeout(invitation.timer);
-  invitation=null;
+  invitation=null;monitor();
   if(approval)approval(null);
   joining?.io?.close();joining=null;
   if(!contacts.size)stop()
@@ -417,7 +424,8 @@
     if(n!==inviteVersion)return;
     cancel();body.replaceChildren();note(body,l('This code expired.','תוקף הקוד פג.'));
     button(body,l('New invitation','הזמנה חדשה'),startInvite,'gdPrimary')
-   },span)}
+   },span)};
+   monitor()
   }catch{if(n===inviteVersion)failure()}
  }
  const nameTitle=()=>l('Local nickname (optional)','כינוי במכשיר הזה (לא חובה)');

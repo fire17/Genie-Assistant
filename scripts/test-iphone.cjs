@@ -10,8 +10,12 @@ for(const icon of manifest.icons){
  const bytes=fs.readFileSync(path.join(docs,'iphone',icon.src));
  assert.equal(bytes.readUInt32BE(16)+'x'+bytes.readUInt32BE(20),icon.sizes)
 }
+let telegramRequests=0,workerRequests=0;
 const server=require('node:http').createServer((req,res)=>{
  const url=new URL(req.url,'http://example.org');
+ // Simulate an interrupted first download and an outdated CDN asset.
+ if(url.pathname==='/iphone/wa/worker.js'&&++workerRequests===1){res.writeHead(503);res.end();return}
+ if(url.pathname==='/iphone/telegram.js'&&++telegramRequests===1){res.end('incomplete');return}
  let f=path.resolve(docs,'.'+url.pathname);
  if(f===docs||f===path.join(docs,'demo'))f+='/index.html';
  if(!f.startsWith(docs+path.sep)){res.writeHead(403);return res.end()}
@@ -107,11 +111,16 @@ async function browserTest(root=false){
   for(const f of ['app.css','irohman_web.js'])assert(cached.includes('/iphone/'+f),f);
   assert(!cached.some(url=>url.includes('/wa/')),'Companion should be lazy');
   for(const f of root?['/index.html','/app.webmanifest']:['/iphone/index.html','/iphone/app.html','/iphone/app.webmanifest'])assert(cached.includes(f),f);
+  assert.equal(telegramRequests+workerRequests,0,'optional modules must wait for first use');
   if(root){
    const data=await p.evaluate(async()=>await (await fetch('./app.webmanifest')).json());
    assert.equal(data.start_url,'./');assert.equal(data.scope,'./');
    const runtime=await p.evaluate(async()=>await (await fetch('/iphone/wa/worker.js')).text());
-   assert.equal(runtime,get('wa/worker.js'))
+   assert.equal(runtime,get('wa/worker.js'));
+   assert.equal(workerRequests,2);
+   const size=await p.evaluate(async()=>(await (await fetch('/iphone/telegram.js')).arrayBuffer()).byteLength);
+   assert.equal(size,Buffer.byteLength(get('telegram.js')));
+   assert.equal(telegramRequests,2)
   }
   assert(cached.includes('/device/irohman_web_bg.wasm'));
   // Take the entire server down, then launch a new standalone window.
@@ -121,7 +130,7 @@ async function browserTest(root=false){
   await again.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
   await again.goto(url+start,{timeout:12000});
   await again.locator('.iphoneWelcome').waitFor({timeout:9000});
-  if(root)assert(await again.evaluate(async()=>(await fetch('/iphone/wa/worker.js')).ok));
+  if(root)assert(await again.evaluate(async()=> (await fetch('/iphone/wa/worker.js')).ok&&(await fetch('/iphone/telegram.js')).ok));
   assert(await again.evaluate(async()=>{const mod=await import('/iphone/irohman_web.js');await mod.default();return !!mod.IrohLink}));
   assert.deepEqual(errors,[]);
   console.log('Install gate, scoped shell, offline restart and offline transport module passed',engine.name())

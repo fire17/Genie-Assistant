@@ -82,7 +82,16 @@ self.addEventListener('fetch',event=>{
   const path=allow.get(key);
   // The companion is an optional download. Cached bytes are public code.
   // In particular no message history or media URLs reach this cache.
-  const file=await verified(key,optional[path]||shell[path]);
+  let file;
+  try{file=await verified(key,optional[path]||shell[path])}
+  catch(error){
+   // Only a fixed, public connector asset can get one more network read.
+   // Never replay an API call, message, sign-in or WebSocket handshake.
+   if(!optional[path]||self.navigator.onLine===false)throw error;
+   await new Promise(resolve=>setTimeout(resolve,400));
+   try{file=await verified(key,optional[path])}
+   catch{return Response.error()}
+  }
   try{await save(cache,key,file)}catch{}
   return restore(file)
  })())

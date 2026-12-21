@@ -1,7 +1,7 @@
 // Only versioned public files. Never cache chat requests, invitations or recordings.
 const shell={
   "index.html": "e1ceaeff72be564aafbc688f894e5fa4c8eff64600e0601539372b65f8a70346",
-  "app.html": "12052f88aaa0885b1db37a522a1f5f60b0f75b0315152347d82a8be8952ac75d",
+  "app.html": "9ec3625d984bda4e53b06c15e5f928151557d53a5d28a3e757b59be3d967ff68",
   "app.css": "b9bf4c1f5f0b8f198d461a900792057dc7d0458fdbf7d912a607f6c5362abea3",
   "app.webmanifest": "e17aa4a4ea63d4d2fdc39fe8d1d824fdf59a393a435ca81434cc44079ba4cf2e",
   "icon-180.png": "f0e1943df7f368cd6b4fe8eec05fda03acd8e2dbe846f44833a5fce053f0a131",
@@ -14,9 +14,10 @@ const shell={
   "wa/wasm_exec.js": "0c949f4996f9a89698e4b5c586de32249c3b69b7baadb64d220073cc04acba14",
   "wa/engine.wasm.gz": "cc9e618ad0be2876b675626e1b1778f05703fd7fec383ecf341912f4308f785f",
   "wa/sqlite3.mjs": "6cf04fec46934442d7d66bb12ee964d8e92bf8213e87325d76b24a732ba55d5b",
-  "wa/sqlite3.wasm": "179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5"
+  "wa/sqlite3.wasm": "179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5",
+  "telegram.js": "130ac374fbcd596111dcedd29e68f104ee370779579d9a8d5f5c55ece21804f7"
 };
-const prefix='genie-iphone-',cacheName=prefix+'e7587f45a86f4d32a5f7';
+const prefix='genie-iphone-',cacheName=prefix+'a8673239c1812b17773e';
 const here=path=>new URL(path,self.registration.scope).href;
 const allow=new Map([...Object.keys(shell),...Object.keys(optional)].map(path=>[here(path),path]));
 // Some persistent WebKit profiles accept Cache.put and subsequently
@@ -98,7 +99,16 @@ self.addEventListener('fetch',event=>{
   const path=allow.get(key);
   // The companion is an optional download. Cached bytes are public code.
   // In particular no message history or media URLs reach this cache.
-  const file=await verified(key,optional[path]||shell[path]);
+  let file;
+  try{file=await verified(key,optional[path]||shell[path])}
+  catch(error){
+   // Only a fixed, public connector asset can get one more network read.
+   // Never replay an API call, message, sign-in or WebSocket handshake.
+   if(!optional[path]||self.navigator.onLine===false)throw error;
+   await new Promise(resolve=>setTimeout(resolve,400));
+   try{file=await verified(key,optional[path])}
+   catch{return Response.error()}
+  }
   try{await save(cache,key,file)}catch{}
   return restore(file)
  })())

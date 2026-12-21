@@ -3332,10 +3332,10 @@
             {
               "id": "R444",
               "request": "Use the shared Genie inbox and conversation controls in the iPhone browser app, with real chats, notes and provider connections wherever supported.",
-              "progress": 71,
+              "progress": 77,
               "quality": "test",
               "priority": 0,
-              "note": "Agent conversations, local notes, voice storage, projects and drafts were checked in browsers. The local WhatsApp worker reached both live linking methods. Verify account sync on a phone. Telegram and Gmail need connectors. Meta linking, native calls and SMS remain open."
+              "note": "The web inbox uses local WhatsApp and Telegram clients and a local WebAssembly transport for Direct and peer conversations. Browser tests checked the channel controls and handoffs in both entry points. A failed first fetch of a public connector module can recover without replaying any account request. Verify on physical devices. Gmail, AI runtimes, Meta sync, device access and calls remain partial."
             },
             {
               "id": "R445",
@@ -3356,10 +3356,10 @@
             {
               "id": "R447",
               "request": "Allow iPhone testers to start a private Genie text conversation with one another using only the installed web app.",
-              "progress": 90,
+              "progress": 92,
               "quality": "verified",
               "priority": 1,
-              "note": "Two WebKit sessions and two Chromium sessions tested invitation approval, two-way text over the relay, reload, offline queue, reconnect, delivery acknowledgement and unlink. Up to 20 sends wait locally until both apps are open. Test two physical phones. Web chat uses a separate identity from native Android Direct."
+              "note": "First invitations retain their original identity and expiry after offline recovery or switching apps. WebKit and Chrome tested both entry points with the real transport module and simulated endpoint binding. Earlier browser tests covered two-way text, reload, offline queue, delivery acknowledgement and unlink. Verify on two phones. Android Direct uses a separate identity."
             },
             {
               "id": "R448",
@@ -3404,10 +3404,10 @@
             {
               "id": "R453",
               "request": "Match Android WhatsApp onboarding on iPhone, from the welcome and phone number through code handoff, cancel, retry, approval and return to the inbox.",
-              "progress": 86,
+              "progress": 88,
               "quality": "test",
               "priority": 0,
-              "note": "Fixed the phone-code rejection in WebKit. Simulated approval, clipboard handoff, directional marks, timeout recovery without another request, retry and local restart passed. Check the app switch, paste and inbox on a physical iPhone. iOS may require a tap to open WhatsApp."
+              "note": "Corrected a reproducible phone-code rejection in WebKit. Simulated approval, copy, timeout recovery without another request, retry and restart passed. WebKit also upgraded from the previous cached release and reached the live QR on the iPhone layout. Check switching apps, paste, approval and inbox on a physical iPhone."
             },
             {
               "id": "R454",
@@ -3416,6 +3416,46 @@
               "quality": "test",
               "priority": 0,
               "note": "Use direct WebAssembly with local SQLite when functional. Keep an in-browser Linux runtime as a fallback to evaluate if necessary. A live WebKit comparison with a reserved test number and notifications disabled reproduced rejection with the old browser label and reached an eight-character code with the corrected one. QR, local restart, rollback, isolation and synthetic delivery were checked. Verify real account approval, history and delivery on iPhone. Browser calls and background delivery remain open."
+            },
+            {
+              "id": "R455",
+              "request": "Connect Telegram directly on iPhone using WebAssembly with the same account, inbox and chat controls as Android.",
+              "progress": 84,
+              "quality": "test",
+              "priority": 0,
+              "note": "The optional Telegram client uses the Android SDK and feed, with an encrypted local session and exclusive browser lock. WebKit and Chrome ran the real module and simulated phone, QR, two-step login, reload, history, incognito, send and logout. A data-center WebSocket opened without authentication. Check actual delivery, media and recovery on a signed-in phone."
+            },
+            {
+              "id": "R456",
+              "request": "Support the same personal Instagram and Messenger inboxes on iPhone as on Android, without a computer.",
+              "progress": 10,
+              "quality": "issue",
+              "priority": 1,
+              "note": "The web UI distinguishes explicit external links from synced accounts. Both languages and trusted taps passed. The current native sign-in and transport depend on facilities missing in browsers. External inboxes do not supply Genie history, notifications or replies."
+            },
+            {
+              "id": "R457",
+              "request": "Match phone-based Google account access on iPhone for Gmail, Calendar and Drive.",
+              "progress": 22,
+              "quality": "issue",
+              "priority": 1,
+              "note": "The scoped Gmail computer invitation was checked in both browsers. A web OAuth client for the published origin, browser consent and an on-device adapter for the approved scopes are still needed. Android identity cannot authorize the web app."
+            },
+            {
+              "id": "R458",
+              "request": "Offer agent and AI provider connections on iPhone with the same local capabilities as Android.",
+              "progress": 38,
+              "quality": "issue",
+              "priority": 1,
+              "note": "The WebAssembly peer transport and setup screens for an agent and provider host passed browser tests. A paired host must still execute the provider. The Android runtime and device bridge are unavailable in a browser. Verify live provider workflows before claiming parity."
+            },
+            {
+              "id": "R459",
+              "request": "Identify which native phone connections and device controls are usable from an installed iPhone web app.",
+              "progress": 35,
+              "quality": "issue",
+              "priority": 1,
+              "note": "The browser identifies Android-only SMS and does not offer a false connection. Device control, native calling and access to the phone message store have no equivalent web adapter here. Keep those limits visible in the connection inventory."
             }
           ]
         }
