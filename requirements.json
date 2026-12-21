@@ -2319,10 +2319,10 @@
             {
               "id": "R420",
               "request": "Research how Genie could combine mobile data and LoRa mesh for short messages. Make the routes easy to demonstrate and deliver the preview through the signed UI update channel.",
-              "progress": 95,
+              "progress": 100,
               "quality": "verified",
               "priority": 3,
-              "note": "The field study, interactive guide and bilingual Message sources planner cover reachable peers, partial coverage, offline radios, a trusted gateway and waiting. The packed phone test covers English, Hebrew, landscape, UTF-8 boundaries and explicit handoff. Signed channel verification remains open. Native radio pairing and field trials are future work."
+              "note": "The field study and bilingual Message sources planner simulate IP, local radio, an authorized bridge and no path. Build 216 passed Android checks and device lab publication. Verified the live UI signature, APK match, browser tests, Hebrew, landscape and handoff. Build 203 needs a native upgrade. Installation on individual phones, pairing and radio trials remain unverified."
             }
           ]
         }

@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 163/430 done · 91% complete · 233/425 good or verified
+**Current work** · 164/430 done · 91% complete · 233/425 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 62/257 done · 90% complete · 119/255 good or verified
+Rank 10 · P0 · 63/257 done · 90% complete · 119/255 good or verified
 
 ### Navigation and lists
 
@@ -629,12 +629,12 @@ Rank 2 · P0 · 5/24 done · 91% complete · 16/23 good or verified
 
 ### Messaging and discovery
 
-Rank 7 · P2 · 0/2 done · 62% complete · 1/2 good or verified
+Rank 7 · P2 · 1/2 done · 65% complete · 1/2 good or verified
 
 - [ ] **V004 · P2 · #1 · 30% · Needs testing** — Ladder of abstraction and a Peter-Pen timeline for chats, both WhatsApp and agent conversations. A one-time permission pill for a wider search or a search within a chat.
   - Navigation now connects local dates, search hits and the original reading position. The calendar highlights loaded WhatsApp days and jumps directly to the previous or next loaded day, including across years. Only the open thread supplies these dates. Linked and phone agent chats can jump to a loaded day or match without loading other conversations. Tested at narrow widths in English and Hebrew. Wider access, the permission control, summaries and higher levels of abstraction remain deferred.
-- [ ] **R420 · P3 · #2 · 95% · Verified** — Research how Genie could combine mobile data and LoRa mesh for short messages. Make the routes easy to demonstrate and deliver the preview through the signed UI update channel.
-  - The field study, interactive guide and bilingual Message sources planner cover reachable peers, partial coverage, offline radios, a trusted gateway and waiting. The packed phone test covers English, Hebrew, landscape, UTF-8 boundaries and explicit handoff. Signed channel verification remains open. Native radio pairing and field trials are future work.
+- [x] **R420 · P3 · #2 · 100% · Verified** — Research how Genie could combine mobile data and LoRa mesh for short messages. Make the routes easy to demonstrate and deliver the preview through the signed UI update channel.
+  - The field study and bilingual Message sources planner simulate IP, local radio, an authorized bridge and no path. Build 216 passed Android checks and device lab publication. Verified the live UI signature, APK match, browser tests, Hebrew, landscape and handoff. Build 203 needs a native upgrade. Installation on individual phones, pairing and radio trials remain unverified.
 
 ## Floating actions and phone utilities
 

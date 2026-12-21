@@ -90,6 +90,12 @@ A bridge forwards only addressed opaque envelopes and receipts under a short-liv
 
 These are proposed acceptance tests. Hardware results remain open. Advance to a bridge only after local delivery and privacy pass. If local range or power disappoints, try a better relay position or a nearby phone-only adapter before widening scope.
 
+## Release evidence
+
+On 21 December 2026 the [Android checks](https://github.com/fire17/Genie-Assistant/actions/runs/50799128492) and [device lab and QA publisher](https://github.com/fire17/Genie-Assistant/actions/runs/50799603793) passed for [build 216](https://github.com/fire17/Genie-Assistant/actions/runs/50799128427). The [QA channel](https://github.com/fire17/Genie-Assistant/releases/tag/genie-qa) served both the UI update and ARM64 APK. The downloaded UI passed signature verification against the pinned APK signer. Its embedded HTML and native host fingerprint matched the APK. The browser tests below also passed against the HTML extracted from that signed UI. The interactive guide matched the deployed website byte for byte.
+
+The tested UI file was 1,000,226 bytes with SHA-256 `c22652c4848cc2c5b636e5db1e41c33a641beef6e204c373bf8573fd297ba84a`. Release 203 has a different native host from 216. Devices on 203 need a native upgrade to use the new UI. Publication alone does not establish installation on a particular phone, a cellular-only upgrade or a radio field result.
+
 ## Reproduce the software checks
 
 From the repository root with Node, Playwright Core and Chrome available, run the following commands.
