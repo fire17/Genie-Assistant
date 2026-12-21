@@ -129,18 +129,21 @@ function channelCenter(body,focus){
  function highlight(id){
   const toggle=controls.get(id)?.toggle;
   if(!toggle||!body.isConnected)return;
+  expand(null);
   const row=toggle.parentElement;
   row.scrollIntoView({block:'nearest',behavior:'instant'});
   toggle.focus({preventScroll:true});
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
    row.animate?.([{backgroundColor:'#97ffed46'},{backgroundColor:'transparent'}],{duration:850})
  }
- function side(id){
-  const page=btn(null,'mainSide',()=>highlight(id));
-  page.setAttribute('aria-label',labels[id]);page.append(icon(id));
+ // Keep the preview mounted so moving a shortcut never replays its entrance.
+ function side(index){
+  const page=btn(null,'mainSide',()=>highlight(inboxMain.ids[index]));
   for(let i=0;i<3;i++)page.append(node('i'));
   return page
  }
+ const sides=[side(0),side(1)];
+ preview.append(sides[0],main,sides[1]);
  const info=node('p','mainHint',l('ארבעת הערוצים הראשונים יופיעו לצד ״ראשי״. לשינוי הסדר גררו את הנקודות או לחצו עליהן להצגת חצים.',
   'The first four channels appear beside Main. Drag the dots to reorder, or tap them for arrows.'));
  const hint=node('p','mainHint',l('לחיצה ארוכה על שיחה מאפשרת לבחור בנפרד. השינוי לא משפיע על החיבור או על הארכיון.',
@@ -152,7 +155,12 @@ function channelCenter(body,focus){
   const enabled=[],order=inboxMain.ids;
   if(displayed!==order.join()){
    finish(false);displayed=order.join();
-   preview.replaceChildren(side(order[0]),main,side(order[1]));
+   sides.forEach((page,i)=>{
+    const id=order[i],mark=page.querySelector('.feedMark');
+    if(mark?.dataset.source===id)return;
+    page.setAttribute('aria-label',controls.get(id)?.name||labels[id]);
+    if(mark)mark.replaceWith(icon(id));else page.prepend(icon(id))
+   });
    for(const [i,id] of order.entries()){
     const c=controls.get(id);
     if(!c)continue;

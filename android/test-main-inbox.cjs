@@ -118,6 +118,7 @@ async function exercise(browser,dir,smsOnly=false){
    const touch=(type,pt)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pt?[pt]:[]});
    await el('#sourceSettings').tap();
    assert.deepEqual(await order(),original);
+   const preview=await el('.mainSide').first().elementHandle();
    const before=await settings();
    for(const cancel of [true,false]){
     await touch('touchStart',await point('telegram'));
@@ -160,6 +161,13 @@ async function exercise(browser,dir,smsOnly=false){
    await handle('agents').press('ArrowDown');
    const custom=['telegram','agents','whatsapp','sms','messenger','instagram','gmail','genie'];
    assert.deepEqual(await order(),custom);
+   assert(await preview.evaluate(page=>page.isConnected&&page.querySelector('.feedMark').dataset.source==='telegram'));
+   await handle('telegram').press('Enter');
+   assert(await toggle('telegram').isHidden());
+   await preview.tap();
+   assert(await toggle('telegram').evaluate(t=>t===document.activeElement));
+   assert.equal(await toggle('telegram').getAttribute('aria-checked'),'false');
+   await preview.dispose();
    assert.deepEqual(await el('.mainIcons .feedMark').evaluateAll(a=>a.map(i=>i.dataset.source)),
     custom.filter(id=>!['sms','telegram'].includes(id)));
    await el('#chatInfo .infoBar button').tap();

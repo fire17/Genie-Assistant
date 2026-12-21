@@ -1,5 +1,13 @@
 [
   {
+    "version": 218,
+    "title": {"he": "תצוגה מקדימה של סדר הערוצים", "en": "Preview your channel order"},
+    "changes": {
+      "he": ["גררו את הנקודות במסך ״ערוצים וחיבורים״ או לחצו עליהן להצגת חצים. ארבעת הערוצים הראשונים יופיעו לצד ״ראשי״.", "התצוגה המקדימה נשארת יציבה בזמן הסידור. הקשה על כרטיס צדדי מעבירה למתג של הערוץ גם כשהחצים פתוחים."],
+      "en": ["Drag the dots in Channels and connections or tap them for arrows. Your first four channels appear beside Main.", "The preview stays still as you reorder. Tap a side card to reach its channel switch, even with the arrows open."]
+    }
+  },
+  {
     "version": 217,
     "title": {"he": "חזרה נקייה לחייגן", "en": "Reopen Phone in one tap"},
     "changes": {
