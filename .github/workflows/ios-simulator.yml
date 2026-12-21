@@ -1,0 +1,29 @@
+name: iPhone Simulator · Safari smoke
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: ios-simulator
+jobs:
+  safari:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/ios-simulator/
+            /docs/index.html
+            /docs/sw.js
+            /docs/app.webmanifest
+            /docs/device/irohman_web_bg.wasm
+            /docs/iphone/
+      - name: Test the shipped PWA in a fresh simulated iPhone
+        run: |
+          python3 -B scripts/ios-simulator/check.py
+          echo 'Mobile Safari passed the installation guide, simulated standalone launch, inbox controls and signed-out WhatsApp WebAssembly boot. Actual Home Screen installation, accounts and push delivery remain device checks.' >> "$GITHUB_STEP_SUMMARY"
