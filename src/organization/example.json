@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "network": "studio",
+  "mode": "managed",
+  "revision": 1,
+  "expires": 2000000000,
+  "owner": "owner",
+  "members": {
+    "admin": {
+      "devices": [
+        "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      ]
+    },
+    "analyst": {
+      "devices": [
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      ]
+    },
+    "guest": {
+      "devices": [
+        "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      ]
+    },
+    "owner": {
+      "devices": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
+    }
+  },
+  "spaces": {
+    "design": {
+      "parent": "root",
+      "providers": [
+        "onsite",
+        "vendor"
+      ]
+    },
+    "research": {
+      "parent": "root",
+      "providers": [
+        "onsite",
+        "vendor"
+      ],
+      "local_only": true,
+      "deny": [
+        "data.export"
+      ]
+    },
+    "root": {
+      "providers": [
+        "onsite",
+        "vendor"
+      ],
+      "local_only": true
+    }
+  },
+  "groups": {
+    "designers": {
+      "members": [
+        "analyst"
+      ]
+    },
+    "staff": {
+      "includes": [
+        "designers"
+      ]
+    }
+  },
+  "roles": {
+    "contributor": {
+      "allow": [
+        "content.read",
+        "model.local",
+        "model.external",
+        "data.export",
+        "workflow.run"
+      ],
+      "classes": [
+        "internal"
+      ]
+    },
+    "manager": {
+      "allow": [
+        "members.manage"
+      ]
+    },
+    "reader": {
+      "allow": [
+        "content.read"
+      ],
+      "classes": [
+        "internal"
+      ]
+    }
+  },
+  "grants": [
+    {
+      "group": "staff",
+      "space": "root",
+      "role": "contributor",
+      "subtree": true
+    },
+    {
+      "member": "guest",
+      "space": "design",
+      "role": "reader"
+    },
+    {
+      "member": "admin",
+      "space": "design",
+      "role": "manager"
+    }
+  ],
+  "providers": {
+    "onsite": {
+      "kind": "local",
+      "model": "studio",
+      "socket": "/run/studio/inference.sock"
+    },
+    "vendor": {
+      "kind": "external",
+      "model": "approved",
+      "socket": "/run/studio/vendor.sock"
+    }
+  },
+  "resources": {
+    "brief": {
+      "space": "design",
+      "class": "internal"
+    }
+  }
+}

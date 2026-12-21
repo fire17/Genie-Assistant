@@ -20,6 +20,8 @@
 - Manage personal versions of Genie alongside the official release in the app.
 - Let each person request new features or change their own experience from inside Genie.
 - Use voluntary feedback about how people use personal changes to improve the shared release after testing and owner approval.
+- Build Genie 4School for schools with assignment-based access and student privacy controls.
+- Build Genie Medical for hospitals and healthcare organizations with care-team access and clinical privacy safeguards.
 
 Thoughts for the near-future:
 

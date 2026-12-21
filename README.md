@@ -6,6 +6,12 @@ Tap the glowing line to play or stop a sample conversation. Explore messages, pr
 
 The public Pages build is a static preview of the Hebrew-first phone interface. Its chat data and Compose Replay example are for demonstration. Demo messages stay in the browser. Voice notes use the browser microphone only on request. Weather searches contact Open-Meteo. The local Realtime service, hotword listener, personal recordings, private traces, credentials and owner inbox are outside this release. No remote computer connection is enabled.
 
+## Genie for Business
+
+[Explore 144 access decisions](https://assistant.akeyo.io/business/) · [Deployment plan](docs/business/README.md) · [Run the pilot](src/organization/README.md)
+
+Try a role, space and model policy against sample data. The standalone gateway supports independent ownership and separately operated managed networks. Existing phone accounts remain personal. Managed phone enrollment and sector deployments are future work.
+
 ## Android assistant
 
 [Set up Genie on your phone](android/README.md#set-up-your-phone). Choose Genie under **Default digital assistant app** and keep your existing launcher. Pair with **Settings → Genie Link** to enable direct Realtime voice. Copy or share the code from your phone. Approve the matching fingerprint on the local computer under **More → Genie Link · Android**. The trusted pair reconnects automatically. Tap the line to speak over your launcher. In **Settings → Magic line**, choose **Android assistant** (default) or **Direct overlay**. Both use the same floating widgets.

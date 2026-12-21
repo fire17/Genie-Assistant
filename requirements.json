@@ -3761,9 +3761,100 @@
       ]
     },
     {
+      "id": "G13",
+      "name": "Independent Genie and managed organizations",
+      "rank": 12,
+      "short": "Genie for Business",
+      "scope": "current",
+      "branches": [
+        {
+          "id": "G13-1",
+          "name": "Independent operation and customer custody",
+          "items": [
+            {
+              "id": "R427",
+              "request": "Keep personal Genie usable if the original operator stops providing services.",
+              "progress": 25,
+              "quality": "issue",
+              "priority": 0,
+              "note": "The single-owner gateway reopens and reads locally without operator discovery or policy renewal. The phone still needs independent installation, peer discovery, replacement-device restore and provider outage drills."
+            },
+            {
+              "id": "R428",
+              "request": "Offer the same Genie product as a company-operated internal deployment with independent administration and recovery.",
+              "progress": 30,
+              "quality": "test",
+              "priority": 1,
+              "note": "The pilot builds offline and bootstraps operator-owned roots. Customer distribution, directory integration, support handover and independent recovery remain open."
+            }
+          ]
+        },
+        {
+          "id": "G13-2",
+          "name": "Network ownership, scope and delegation",
+          "items": [
+            {
+              "id": "R429",
+              "request": "Run separate customer networks with nested organizational units and permission groups spanning a hierarchy.",
+              "progress": 60,
+              "quality": "verified",
+              "priority": 0,
+              "note": "Two mutually authenticated test roots with colliding IDs reject foreign devices. Tree and graph tests cover cycles, overlapping paths, scope and denials. One process per root. Mobile profile and storage isolation remain open."
+            },
+            {
+              "id": "R430",
+              "request": "Manage feature and data permissions by role, group and scope with explicit restrictions, expiry and revocation.",
+              "progress": 55,
+              "quality": "verified",
+              "priority": 0,
+              "note": "The gateway enforces six actions and two data classes. Exact-space holds, stale changes, revocation in flight and restart were tested. The 144-case explorer is a simulation. Live role editing, delegated grants and broader action coverage remain open."
+            },
+            {
+              "id": "R431",
+              "request": "Give the beta program its own superadmin without implicit access to private profiles or unrelated networks.",
+              "progress": 30,
+              "quality": "test",
+              "priority": 0,
+              "note": "Managed setup binds an owner device. Local tests require an explicit content grant even for the owner. Enroll the actual owner, reviewers and testers only after Lab is isolated."
+            }
+          ]
+        },
+        {
+          "id": "G13-3",
+          "name": "Model access, events and remote use",
+          "items": [
+            {
+              "id": "R432",
+              "request": "Let organizations permit only on-premises models or approve specific external providers by scope.",
+              "progress": 45,
+              "quality": "verified",
+              "priority": 0,
+              "note": "Tests cover inherited model restrictions, route substitution, unavailable sockets and no automatic fallback. Verify the actual worker egress policy, phone, tools, speech and attachments before deployment."
+            },
+            {
+              "id": "R433",
+              "request": "Enforce tenant permissions across data handling, content and event-driven work, including retries.",
+              "progress": 35,
+              "quality": "verified",
+              "priority": 0,
+              "note": "A synthetic summary workflow checks read, workflow and model grants. Concurrent retries and restart produced one dispatch. General queues, audit custody, downstream authorization and reconciliation remain open."
+            },
+            {
+              "id": "R434",
+              "request": "Provide secure remote access to a company network and its internal models from outside its premises.",
+              "progress": 25,
+              "quality": "test",
+              "priority": 0,
+              "note": "Loopback mutual TLS checks cover untrusted and unenrolled devices, policy replacement and access withdrawal. Private routing, user sign-in, rotation, wide-area trials and failover remain open."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "G10",
       "name": "Future ideas and connections",
-      "rank": 12,
+      "rank": 13,
       "short": "Future ideas",
       "scope": "future",
       "branches": [
@@ -3876,28 +3967,28 @@
             {
               "id": "V015",
               "request": "Beta server game plan.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 35,
+              "quality": "good",
               "priority": 1,
-              "note": "Saved in VISION.md for a later design pass. The estimate covers the requested future capability.",
+              "note": "The business plan defines a beta owner, separate reviewer grants and Lab acceptance gates. Real enrollment, operations and recovery remain open.",
               "vision": 15
             },
             {
               "id": "V016",
               "request": "Scale-up game plan. Aim for world-class performance, low cost, low overhead and a self-sustaining system.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 20,
+              "quality": "test",
               "priority": 2,
-              "note": "Saved in VISION.md for a later design pass. The estimate covers the requested future capability.",
+              "note": "The pilot bounds work and isolates each root. Verify capacity, failover, cost and continuity at scale before consolidating any infrastructure.",
               "vision": 16
             },
             {
               "id": "V017",
               "request": "Reproducibility. Run from anywhere and connect from anywhere.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 25,
+              "quality": "test",
               "priority": 1,
-              "note": "Saved in VISION.md for a later design pass. The estimate covers the requested future capability.",
+              "note": "The portable gateway builds without external Go modules. The continuity plan specifies independent installation, local pairing and remote access drills. Full phone recovery remains open.",
               "vision": 17
             }
           ]
@@ -3960,6 +4051,30 @@
               "priority": 2,
               "note": "Future design. The existing local feedback pilot separates review from release. No new usage collection, public submission or automatic publishing is enabled.",
               "vision": 20
+            }
+          ]
+        },
+        {
+          "id": "G10-8",
+          "name": "School and medical editions",
+          "items": [
+            {
+              "id": "V023",
+              "request": "Build Genie 4School for schools with assignment-based access and student privacy controls.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 2,
+              "note": "Future edition. Validate class changes, guardian boundaries and shared-device privacy with synthetic fixtures before institutional review.",
+              "vision": 21
+            },
+            {
+              "id": "V024",
+              "request": "Build Genie Medical for hospitals and healthcare organizations with care-team access and clinical privacy safeguards.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 2,
+              "note": "Future edition. Test assignment changes, purpose limits, downtime and emergency review using synthetic data. No handling of clinical records in this pilot.",
+              "vision": 22
             }
           ]
         }

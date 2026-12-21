@@ -1,0 +1,37 @@
+name: Genie network isolation
+on:
+  push:
+    branches: [main]
+    paths: ['src/organization/**', 'docs/business/**', '.github/workflows/organization.yml']
+  pull_request:
+    paths: ['src/organization/**', 'docs/business/**', '.github/workflows/organization.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gateway:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    defaults:
+      run:
+        working-directory: src/organization
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Exercise independent and managed authorities
+        env:
+          GOTOOLCHAIN: local
+          GOPROXY: 'off'
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -race -timeout=90s -count=1 ./...
+          go run ./cmd/genie-network check -policy example.json
+          go run ./cmd/explorer -example | cmp - example.json
+          go run ./cmd/explorer | cmp - ../../docs/business/cases.js
+          node --check ../../docs/business/explorer.js

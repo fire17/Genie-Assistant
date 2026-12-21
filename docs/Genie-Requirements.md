@@ -2,9 +2,9 @@
 
 Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 164/430 done · 91% complete · 234/425 good or verified
+**Current work** · 164/438 done · 90% complete · 238/433 good or verified
 
-**Future scope** · 18 requests
+**Future scope** · 20 requests
 
 Checks reflect implementation in the prototype. Progress and priority are estimates. The percentage averages individual requests equally. Quality counts verified and reviewed items among those started. A verified check applies only to the scope in its note. Rank is relative to siblings. P0 is critical, P1 core, P2 usability and P3 exploratory.
 
@@ -1092,9 +1092,44 @@ Rank 1 · P0 · 22/42 done · 91% complete · 26/41 good or verified
 - [ ] **R300 · P0 · #14 · 98% · Looks good** — Prevent a white band or the wrong page appearing during the first frames of Chat startup.
   - The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 lab 50341109627 opened the Chat welcome with no white band in 10 cold-start samples. Sampling can miss one frame. Confirm on the affected handset. Build 170 also passed 11 cold startup samples without a white band. The revised lab separates helper installation from launch. Build 183 showed no white band in 12 cold launch samples in lab 50575198282. The first two cold launches in Android 14 lab 50581577517 showed no white band across 15 and 14 samples. Both runs were later interrupted by emulator failures. The third run completed with all 12 new launch samples clear. These samples cannot rule out a single missed frame.
 
+## Independent Genie and managed organizations
+
+Rank 12 · P0 · 0/8 done · 38% complete · 4/8 good or verified
+
+### Independent operation and customer custody
+
+Rank 1 · P0 · 0/2 done · 28% complete · 0/2 good or verified
+
+- [ ] **R427 · P0 · #1 · 25% · Needs a fix** — Keep personal Genie usable if the original operator stops providing services.
+  - The single-owner gateway reopens and reads locally without operator discovery or policy renewal. The phone still needs independent installation, peer discovery, replacement-device restore and provider outage drills.
+- [ ] **R428 · P1 · #2 · 30% · Needs testing** — Offer the same Genie product as a company-operated internal deployment with independent administration and recovery.
+  - The pilot builds offline and bootstraps operator-owned roots. Customer distribution, directory integration, support handover and independent recovery remain open.
+
+### Network ownership, scope and delegation
+
+Rank 2 · P0 · 0/3 done · 48% complete · 2/3 good or verified
+
+- [ ] **R429 · P0 · #2 · 60% · Verified** — Run separate customer networks with nested organizational units and permission groups spanning a hierarchy.
+  - Two mutually authenticated test roots with colliding IDs reject foreign devices. Tree and graph tests cover cycles, overlapping paths, scope and denials. One process per root. Mobile profile and storage isolation remain open.
+- [ ] **R430 · P0 · #3 · 55% · Verified** — Manage feature and data permissions by role, group and scope with explicit restrictions, expiry and revocation.
+  - The gateway enforces six actions and two data classes. Exact-space holds, stale changes, revocation in flight and restart were tested. The 144-case explorer is a simulation. Live role editing, delegated grants and broader action coverage remain open.
+- [ ] **R431 · P0 · #1 · 30% · Needs testing** — Give the beta program its own superadmin without implicit access to private profiles or unrelated networks.
+  - Managed setup binds an owner device. Local tests require an explicit content grant even for the owner. Enroll the actual owner, reviewers and testers only after Lab is isolated.
+
+### Model access, events and remote use
+
+Rank 3 · P0 · 0/3 done · 35% complete · 2/3 good or verified
+
+- [ ] **R432 · P0 · #2 · 45% · Verified** — Let organizations permit only on-premises models or approve specific external providers by scope.
+  - Tests cover inherited model restrictions, route substitution, unavailable sockets and no automatic fallback. Verify the actual worker egress policy, phone, tools, speech and attachments before deployment.
+- [ ] **R433 · P0 · #3 · 35% · Verified** — Enforce tenant permissions across data handling, content and event-driven work, including retries.
+  - A synthetic summary workflow checks read, workflow and model grants. Concurrent retries and restart produced one dispatch. General queues, audit custody, downstream authorization and reconciliation remain open.
+- [ ] **R434 · P0 · #1 · 25% · Needs testing** — Provide secure remote access to a company network and its internal models from outside its premises.
+  - Loopback mutual TLS checks cover untrusted and unenrolled devices, policy replacement and access withdrawal. Private routing, user sign-in, rotation, wide-area trials and failover remain open.
+
 ## Future ideas and connections
 
-Rank 12 · P1 · 0/18 done · 0% complete · Unrated
+Rank 13 · P1 · 0/20 done · 4% complete · 1/3 good or verified
 
 ### Wishes and apps
 
@@ -1109,7 +1144,7 @@ Rank 3 · P2 · 0/3 done · 0% complete · Unrated
 
 ### Friends and circles
 
-Rank 6 · P3 · 0/5 done · 0% complete · Unrated
+Rank 7 · P3 · 0/5 done · 0% complete · Unrated
 
 - [ ] **V008 · P3 · #1 · 0% · Unrated** — Contacts start as acquaintances. Automatically elevate them to friends after a long enough chat.
   - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
@@ -1124,18 +1159,18 @@ Rank 6 · P3 · 0/5 done · 0% complete · Unrated
 
 ### Web, access and operations
 
-Rank 1 · P1 · 0/5 done · 0% complete · Unrated
+Rank 1 · P1 · 0/5 done · 16% complete · 1/3 good or verified
 
 - [ ] **V013 · P3 · #5 · 0% · Unrated** — Genie Web?
   - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
-- [ ] **V014 · P2 · #3 · 0% · Unrated** — BYOT (bring your own tokens) with sign-in.
+- [ ] **V014 · P2 · #4 · 0% · Unrated** — BYOT (bring your own tokens) with sign-in.
   - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
-- [ ] **V015 · P1 · #1 · 0% · Unrated** — Beta server game plan.
-  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
-- [ ] **V016 · P2 · #4 · 0% · Unrated** — Scale-up game plan. Aim for world-class performance, low cost, low overhead and a self-sustaining system.
-  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
-- [ ] **V017 · P1 · #2 · 0% · Unrated** — Reproducibility. Run from anywhere and connect from anywhere.
-  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+- [ ] **V015 · P1 · #2 · 35% · Looks good** — Beta server game plan.
+  - The business plan defines a beta owner, separate reviewer grants and Lab acceptance gates. Real enrollment, operations and recovery remain open.
+- [ ] **V016 · P2 · #3 · 20% · Needs testing** — Scale-up game plan. Aim for world-class performance, low cost, low overhead and a self-sustaining system.
+  - The pilot bounds work and isolates each root. Verify capacity, failover, cost and continuity at scale before consolidating any infrastructure.
+- [ ] **V017 · P1 · #1 · 25% · Needs testing** — Reproducibility. Run from anywhere and connect from anywhere.
+  - The portable gateway builds without external Go modules. The continuity plan specifies independent installation, local pairing and remote access drills. Full phone recovery remains open.
 
 ### Remote connections
 
@@ -1161,3 +1196,12 @@ Rank 5 · P2 · 0/3 done · 0% complete · Unrated
   - Future design. Wishes and settings review exist separately. They do not yet turn a request into a personal change. An offline demo keeps a new request separate from a saved draft. Returning to edit retained a 1,200-character input. Storage lasts only for the demo session.
 - [ ] **V022 · P2 · #3 · 0% · Unrated** — Use voluntary feedback about how people use personal changes to improve the shared release after testing and owner approval.
   - Future design. The existing local feedback pilot separates review from release. No new usage collection, public submission or automatic publishing is enabled.
+
+### School and medical editions
+
+Rank 6 · P2 · 0/2 done · 0% complete · Unrated
+
+- [ ] **V023 · P2 · #1 · 0% · Unrated** — Build Genie 4School for schools with assignment-based access and student privacy controls.
+  - Future edition. Validate class changes, guardian boundaries and shared-device privacy with synthetic fixtures before institutional review.
+- [ ] **V024 · P2 · #2 · 0% · Unrated** — Build Genie Medical for hospitals and healthcare organizations with care-team access and clinical privacy safeguards.
+  - Future edition. Test assignment changes, purpose limits, downtime and emergency review using synthetic data. No handling of clinical records in this pilot.
