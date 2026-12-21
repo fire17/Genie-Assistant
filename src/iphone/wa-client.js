@@ -17,14 +17,14 @@
  const reads=new Set(['state','watchPair','qrImage','list','thread','addressBook','group','calls','channels',
   'channelPosts','findPosts','quoteWindow','around','mentionRoster','pickGroupPeople','reactionPeople',
   'receiptPeople','stickers','avatar','preview','pollAudio','pollDocument','documentText','noteBytes',
-  'statusUpdates','friendSignals','browserPushKey']);
+  'statusUpdates','friendSignals','browserPushKey','browserAlertPreview']);
  function readyToUpdate(){
   if(upload&&upload.expires>Date.now())return false;
   for(const job of pending.values())if(!job.read)return false;
   return true
  }
  const unsupported=new Set(['dial','dialGroup','reviewConference','describeConference','cancelConference',
-  'answer','reject','mute','speaker','hangup','noteBytes','browserAlert','browserPushKey','browserPushRegister']);
+  'answer','reject','mute','speaker','hangup','noteBytes','browserAlert','browserAlertPreview','browserPushKey','browserPushRegister']);
  const ticketPattern=/^[a-f0-9]{32}$/;
  let alertTap=null,lastAlertDelivery=0;
  function clearTap(){
@@ -36,7 +36,8 @@
   const {kind,waTicket,delivery}=event.data||{};
   if(!event.isTrusted||!event.source||kind!=='genie-wa-open'||typeof waTicket!=='string'||!ticketPattern.test(waTicket))return;
   const sw=navigator.serviceWorker;
-  if(event.source!==sw.controller&&event.source!==(await sw.ready).active)return;
+  if(event.source!==sw.controller&&event.source!==(await sw.ready).active&&
+     !await window.genieWaPreview?.owns?.(event.source))return;
   event.ports[0]?.postMessage('received');
   if(alertTap?.ticket===waTicket||delivery&&delivery===lastAlertDelivery)return;
   lastAlertDelivery=delivery;
@@ -89,6 +90,13 @@
     const read=async phase=>worker===owner&&['start','watch','disable'].includes(phase)?
      post({op:'browserAlert',phase}):{unlinked:true};
     read.isOpen=jid=>window.waChat?.reading?.(jid);
+    // Only the local alert stream can resolve one exact, still-unread revision.
+    read.preview=async(ticket,version)=>{
+     if(worker!==owner||!activeLink||window.genieWaPreview?.enabled?.()!==true||
+        typeof ticket!=='string'||typeof version!=='string'||!ticketPattern.test(ticket)||!ticketPattern.test(version))return {};
+     const detail=await post({op:'browserAlertPreview',ticket,version});
+     return worker===owner&&activeLink&&window.genieWaPreview?.enabled?.()===true?detail:{}
+    };
     window.geniePush?.whatsapp?.(read)
    }
    if(result.phase!=='online'||!result.account||globalThis.navigator?.onLine===false)return offline();
@@ -162,7 +170,7 @@
   }
   return new Promise(resolve=>{
    const id=++serial;
-   const limit=op==='watchPair'?18000:op==='typing'?3500:
+   const limit=op==='browserAlertPreview'?2500:op==='watchPair'?18000:op==='typing'?3500:
     ['upload','uploadVisualOnce','forwardMedia'].includes(op)?900000:85000;
    const timer=setTimeout(()=>{
     if(!pending.has(id))return;

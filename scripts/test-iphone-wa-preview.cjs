@@ -1,0 +1,134 @@
+// Two real worker registrations, local synthetic push and display. No
+// permission prompt, actual subscription, account or external connection.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {createServer}=require('node:http');
+const {chromium,webkit}=require('playwright-core');
+const docs=path.resolve(__dirname,'../docs');
+const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.png':'image/png',
+ '.webmanifest':'application/manifest+json','.wasm':'application/wasm','.json':'application/json'};
+const script=fs.readFileSync(path.join(docs,'iphone/wa-push-sw.js'),'utf8');
+assert(script.includes(fs.readFileSync(path.join(docs,'../src/iphone/wa-push-sw.js'),'utf8')));
+const fixture=script.replaceAll('self.registration.','registrationFixture.')+String.raw`
+let result,number=1;
+const registrationFixture={
+ scope:self.registration.scope,
+ pushManager:{getSubscription:async()=>({options:{applicationServerKey:new Uint8Array(65).fill(number)}})},
+ async showNotification(title,options){result={title,options}}
+};
+self.addEventListener('message',event=>{
+ number=event.data.key;
+ const task=display({isTrusted:event.data.trust,data:{json:()=>event.data.payload}})
+   .then(()=>event.ports[0].postMessage(result));
+ event.waitUntil(task)
+});
+`;
+const server=createServer((req,res)=>{
+ const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
+ const file=path.resolve(docs,name);
+ if(!file.startsWith(docs+path.sep)||!fs.statSync(file,{throwIfNoEntry:false})?.isFile()){
+  res.writeHead(404);return res.end()
+ }
+ res.setHeader('Content-Type',mime[path.extname(name)]||'application/octet-stream');
+ res.setHeader('Cache-Control','no-store');
+ if(name==='iphone/wa-push-sw.js')return res.end(fixture);
+ fs.createReadStream(file).pipe(res)
+});
+const useWebKit=process.env.GENIE_TEST_WEBKIT==='1';
+async function check(entry,he){
+ const c=await (useWebKit?webkit:chromium).launchPersistentContext('',{
+  ...(useWebKit?{}:{channel:'chrome'}),isMobile:true,hasTouch:true,viewport:{width:he?390:320,height:he?844:568},
+  locale:he?'he-IL':'en-US',userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'
+ });
+ try{
+  const origin='http://127.0.0.1:'+server.address().port;
+  const p=await c.newPage(),errors=[];
+  p.setDefaultTimeout(16000);
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
+  await p.goto(origin+entry);await p.locator('.webWelcomeSkip').tap();
+  await p.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated');
+  await p.locator('#inboxMore').tap();
+  await p.getByText(he?'גרסאות ועדכונים':'Releases',{exact:true}).first().click();
+  const feature=JSON.parse(fs.readFileSync(path.resolve(docs,'../src/iphone/releases.json')))[0].previewSetting;
+  if(!feature){
+   await p.locator('#releaseBack').tap();
+   await p.evaluate(()=>window.geniePermissions.open())
+  }
+  const toggle=p.locator((feature?'#releaseSheet':'#geniePermissions')+' .waPreviewToggle');
+  const enabled=on=>p.waitForFunction(on=>window.genieWaPreview.enabled()===on,on);
+  assert.equal(await toggle.getAttribute('aria-checked'),'false');
+  await toggle.evaluate(el=>el.click());await enabled(false);
+  await toggle.tap();await enabled(true);
+  await p.locator(feature?'#releaseBack':'#geniePermissions .gpDone').tap();
+  await p.reload();await enabled(true);
+  await p.evaluate(async()=>{
+   const reg=await navigator.serviceWorker.register('/iphone/wa-push-sw.js',{scope:'/iphone/wa-alerts/'});
+   const worker=reg.installing||reg.waiting||reg.active;
+   if(worker.state!=='activated')await new Promise(resolve=>{
+    worker.onstatechange=()=>worker.state==='activated'&&resolve()
+   });
+   localStorage.setItem('genie.iphone.wa.remote.v1','fixture');
+   await genieWaReceipt('arm');
+   await genieWaPreview.bind({options:{applicationServerKey:new Uint8Array(65).fill(1)}});
+   window.geniePush.wa.previewForPush=async()=>window.card||null
+  });
+  const send=async(payload={},key=1,trust=true)=>p.evaluate(async data=>{
+   const reg=await navigator.serviceWorker.getRegistration('/iphone/wa-alerts/');
+   return new Promise((resolve,reject)=>{
+    const channel=new MessageChannel();
+    const timer=setTimeout(()=>reject(Error('Timed out')),5000);
+    channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data)};
+    reg.active.postMessage(data,[channel.port2])
+   })
+  },{payload,key,trust});
+  const fixture={notification:{title:'Travel group',body:'Noa: Tuesday at ten',icon:'https://example.invalid/',data:{waTicket:'b'.repeat(32)}}};
+  const ticket='a'.repeat(32);
+  await p.evaluate(ticket=>{
+   window.card={title:'Ari',options:{body:'Monday at nine',tag:'genie-wa-'+ticket,data:{waTicket:ticket}}}
+  },ticket);
+  const live=await send();
+  assert.equal(live.title,'Ari');assert.equal(live.options.body,'Monday at nine');
+  assert.deepEqual(live.options.data,{waTicket:ticket});
+  // Move to a separate test URL outside the live inbox. No eligible app
+  // window exists when the subscription-only worker receives this push.
+  await p.goto(origin+'/web-release.json');
+  const cold=await send(fixture);
+  assert.equal(cold.title,'Travel group');assert.equal(cold.options.body,'Noa: Tuesday at ten');
+  const last=()=>p.evaluate(async()=>{
+   const req=indexedDB.open('genie.iphone.wa.receipt.v1',1);
+   const db=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+   try{
+    const tx=db.transaction('flags','readonly'),values=tx.objectStore('flags').getAll(),flag=tx.objectStore('flags').get('lastAlert');
+    return await new Promise((resolve,reject)=>{
+     tx.oncomplete=()=>resolve({kind:flag.result,values:values.result});tx.onabort=()=>reject(tx.error)
+    })
+   }finally{db.close()}
+  });
+  const recorded=await last();
+  assert.equal(recorded.kind,'preview');
+  assert.doesNotMatch(JSON.stringify(recorded.values),/Noa|Travel group|Tuesday|Monday|Ari|genie-wa|example.invalid/);
+  assert.equal(cold.options.data,undefined);assert.equal(cold.options.icon,'/iphone/icon-192.png');
+  const privateAlert=card=>{
+   assert.equal(card.title,'Genie');
+   assert.equal(card.options.body,he?'הודעה חדשה ב־WhatsApp':'New WhatsApp message')
+  };
+  privateAlert(await send(fixture,2));privateAlert(await send(fixture,1,false));
+  privateAlert(await send({text:'Missing name'}));privateAlert(await send());
+  assert.equal((await last()).kind,'unavailable');
+  await p.goto(origin+entry);await enabled(true);
+  await p.evaluate(()=>{window.geniePermissions.open()});
+  const setting=p.locator('#geniePermissions .waPreviewToggle');
+  assert.equal(await setting.getAttribute('aria-checked'),'true');
+  assert(await p.locator('#geniePermissions .gpBody').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await setting.tap();await enabled(false);
+  privateAlert(await send(fixture));await p.reload();await enabled(false);
+  privateAlert(await send(fixture));assert.deepEqual(errors,[]);
+  console.log(useWebKit?'WebKit':'Chrome',entry,'real worker handoff, provider isolation, private fallback and persistent choice passed')
+ }finally{await c.close()}
+}
+(async()=>{
+ try{
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  await check('/',true);await check('/iphone/app.html',false)
+ }finally{server.close();server.closeAllConnections()}
+})().catch(e=>{console.error(e);process.exitCode=1})

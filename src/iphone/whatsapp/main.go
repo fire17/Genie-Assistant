@@ -41,6 +41,8 @@ func dispatch(input string) string {
 	switch req.Op {
 	case "browserPushKey", "browserPushRegister":
 		return string(engine.BrowserPush(data))
+	case "browserAlertPreview":
+		return string(engine.BrowserAlertPreview(data))
 	case "browserAlert":
 		// Never expose the native notification action protocol to the browser.
 		if req.Phase == "start" || req.Phase == "watch" || req.Phase == "disable" || alertTicket.MatchString(req.Phase) {

@@ -1,7 +1,7 @@
 // Only versioned public files. Never cache chat requests, invitations or recordings.
 const shell={
-  "index.html": "3ac058e9bc1213debe5c43f06cb5b6488189db5a63da874389b330df180f2f06",
-  "iphone/app.css": "782709753f1588f7b5b0c710b13dbd85bb1b2f47ccbb8c60fff71e581fd6bfd5",
+  "index.html": "438a6bb407c6a5d0820a6e717d791a453a9d7a2690f6aa68f218262b364b61fd",
+  "iphone/app.css": "be649cdd01c7748717dfe11c99ba17887a9075bc12588f3e819324fbddf4db8f",
   "app.webmanifest": "b1b86c2e30eca090c988b95a517c05a80eacab11f5be9aae4f2d4a1c4af08930",
   "iphone/icon-180.png": "f0e1943df7f368cd6b4fe8eec05fda03acd8e2dbe846f44833a5fce053f0a131",
   "iphone/icon-192.png": "e4255c7d4edeb2acdd2c6346a130d53a8104b1ca24a461881a71dc86575eed2f",
@@ -11,14 +11,14 @@ const shell={
 },optional={
   "iphone/wa/worker.js": "49617a27b50633688a52f32d1a9bbef6ac37aefbac549d8fec78ef5b6924b83f",
   "iphone/wa/wasm_exec.js": "0c949f4996f9a89698e4b5c586de32249c3b69b7baadb64d220073cc04acba14",
-  "iphone/wa/engine.wasm.gz": "75a3016d0fe9618bb20f9d3171496637833513209c7e1473089f170e3d05a77b",
+  "iphone/wa/engine.wasm.gz": "d77c22a1a3a3287a5a0d4e37c2ad79dc96df2dd61062ef955abfca449f4e78be",
   "iphone/wa/sqlite3.mjs": "6cf04fec46934442d7d66bb12ee964d8e92bf8213e87325d76b24a732ba55d5b",
   "iphone/wa/sqlite3.wasm": "179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5",
   "iphone/telegram.js": "130ac374fbcd596111dcedd29e68f104ee370779579d9a8d5f5c55ece21804f7"
 };
-const prefix='genie-root-',cacheName=prefix+'05fb32fa2009ec8cafcf';
-const release=6;
-const page='4b49512d5837f9d819e2';
+const prefix='genie-root-',cacheName=prefix+'d1d1e1dcdad02675a3d5';
+const release=7;
+const page='398d374c1fc99bd05cc7';
 const here=path=>new URL(path,self.registration.scope).href;
 const allow=new Map([...Object.keys(shell),...Object.keys(optional)].map(path=>[here(path),path]));
 // Keep large public connectors in their own content-addressed caches. A

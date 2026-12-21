@@ -272,7 +272,12 @@ window.genieIphone=(()=>{
   window.chatSelection?.close();openMessages();switchDock('chat',true);setMode('inbox');
   openRoom(target);return true
  }
- return {start,decorate,calls,saveDesk,saveNotes,draftChanged,openAlert,
+ // Reuse the inbox parser. Detached text only, no links or remote images.
+ function plainPreview(text){
+  const el=node('span');
+  return formatLinkedPreview(el,text)?el.textContent:text
+ }
+ return {start,decorate,calls,saveDesk,saveNotes,draftChanged,openAlert,plainPreview,
   readyToUpdate:()=>!pending.size&&!writes&&window.GenieWhatsApp?.readyToUpdate?.()!==false,
   keepFile,pickPhoto:(url,file)=>{photo=file?{url,file}:null},
   keepPhoto(id,url){if(photo?.url===url)keepFile(id,photo.file);photo=null}

@@ -79,7 +79,7 @@ const {webcrypto}=require('node:crypto');
    registration:{showNotification:async(title,opts)=>shown.push([title,opts])},
    clients:{matchAll:async()=>[],openWindow:async url=>open.push(url)}};
  const receipts=[];
- vm.runInNewContext(load('wa-push-sw.js'),{self,genieWaReceipt:async op=>receipts.push(op)});
+ vm.runInNewContext(load('wa-push-sw.js'),{self,setTimeout,clearTimeout,genieWaReceipt:async op=>receipts.push(op)});
  let pending;
  const event={waitUntil:task=>pending=task,notification:{close(){}},data:{json:()=>({text:'PRIVATE',url:'https://attacker.invalid'})}};
  events.push(event);await pending;

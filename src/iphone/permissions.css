@@ -102,3 +102,24 @@ html:has(#geniePermissions[open]){overflow:hidden}
  #geniePermissions[open]{animation:gpReveal .24s cubic-bezier(.22,.75,.28,1)}
  @keyframes gpReveal{from{opacity:0;transform:translateY(12px)}}
 }
+/* The release sheet and the permissions screen share one device setting. */
+:is(#geniePermissions,#releaseSheet) .waPreviewControl{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;align-items:center;
+ padding:12px 13px;background:#0a14263b;border:1px solid #c3ebff1a;border-radius:17px;text-align:start
+}
+#geniePermissions .waPreviewControl{grid-column:1/-1}
+#releaseSheet .waPreviewControl{margin:12px 0 16px}
+:is(#geniePermissions,#releaseSheet) .waPreviewControl strong{font:600 15px/1.36 Heebo,system-ui,sans-serif;color:#f1f9ff}
+:is(#geniePermissions,#releaseSheet) .waPreviewControl span{grid-column:1;font:400 13px/1.4 Heebo,system-ui,sans-serif;color:#cbd9ed;text-wrap:pretty}
+:is(#geniePermissions,#releaseSheet) .waPreviewToggle{
+ display:grid;grid-column:2;grid-row:1/3;place-items:center;position:relative;cursor:pointer;
+ width:50px;min-width:50px;min-height:44px;appearance:none;padding:0;border:0;background:none;box-shadow:none;touch-action:manipulation
+}
+.waPreviewToggle::before,.waPreviewToggle::after{content:'';border-radius:30px}
+.waPreviewToggle::before{width:47px;height:28px;background:#596780}
+.waPreviewToggle::after{position:absolute;inset-inline-start:5px;width:21px;height:21px;background:white;box-shadow:0 2px 5px #07132640}
+.waPreviewToggle[aria-checked=true]::before{background:#89f4e5}
+.waPreviewToggle[aria-checked=true]::after{inset-inline-start:24px;background:#11273a}
+@media(prefers-reduced-motion:no-preference){
+ .waPreviewToggle::before,.waPreviewToggle::after{transition:inset-inline-start .16s ease,background .18s ease}
+}

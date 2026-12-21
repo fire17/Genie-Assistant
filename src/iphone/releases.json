@@ -1,5 +1,14 @@
 [
   {
+    "version": 7,
+    "previewSetting": true,
+    "title": {"he": "מי כתב ומה נשלח", "en": "See who messaged you"},
+    "changes": {
+      "he": ["אפשר להציג שם ותוכן בהתראות WhatsApp, כולל שם השולח בקבוצה. אפשר לשנות את הבחירה גם בהרשאות והתראות.", "כשהאייפון מקבל רק איתות בלי פרטי הודעה, ההתראה נשארת כללית."],
+      "en": ["Show WhatsApp names, messages and group senders in alerts. You can change this in Permissions and notifications.", "If the iPhone receives only a wake signal without message details, the alert stays private."]
+    }
+  },
+  {
     "version": 6,
     "title": {"he": "הקלדה נוחה יותר באייפון", "en": "Typing on iPhone"},
     "changes": {

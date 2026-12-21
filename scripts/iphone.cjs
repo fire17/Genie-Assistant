@@ -74,6 +74,7 @@ ${meta}
  patch('window.readGenieRelease(read)','window.genieWebRelease.read()');
  patch("typeof window.GenieHost?.checkUpdates==='function'","!!window.genieWebRelease");
  patch('window.GenieHost.checkUpdates()','window.genieWebRelease.check()');
+ patch("if(state.current>state.installed){", "if(note?.previewSetting)window.genieWaPreview?.control(hero);if(state.current>state.installed){");
  patch("button.setAttribute('aria-busy',String(busy))\n }\n function checkControl", "button.setAttribute('aria-busy',String(busy));window.genieWebRelease?.render(control)\n }\n function checkControl");
  patch("const welcome=stage.dataset.waScreen==='welcome';\n  if(gateBack", "const welcome=['welcome','webRecovery'].includes(stage.dataset.waScreen);\n  if(gateBack");
  patch("if(stage.dataset.waScreen!=='welcome')leave()", "if(!['welcome','webRecovery'].includes(stage.dataset.waScreen))leave()");
@@ -102,7 +103,7 @@ ${meta}
  put('app.css',sheet[1].trim()+'\n');
  patch(sheet[0],'<link rel="stylesheet" href="./app.css">');
  patch("style-src 'unsafe-inline';","style-src 'self' 'unsafe-inline';");
- patch('</head>',`<script>${['install.js','boot.js','push.js','wa-receipt.js','wa-push.js','permissions.js','direct.js'].map(src).concat(client()).join('\n;\n')}</script></head>`);
+ patch('</head>',`<script>${['install.js','boot.js','push.js','wa-receipt.js','wa-preview.js','wa-push.js','permissions.js','direct.js'].map(src).concat(client()).join('\n;\n')}</script></head>`);
  patch('<script>\n(()=>{\nconst genieCore=',"<script>\n(()=>{\nif(window.genieInstall.shouldShow())return;\nconst genieCore=");
  patch("platform?'./irohman_web.js':location.pathname.startsWith('/demo/')?'../device/irohman_web.js':'./device/irohman_web.js'","'./irohman_web.js'");
  patch("await conn.write({kind:'welcome',v:1,", "await conn.write({kind:'welcome',v:1,...(peer.scope==='agent'&&greeting.webPush===true&&window.geniePush.supported()?{webPush:true}:{}),");

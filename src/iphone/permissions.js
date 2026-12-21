@@ -68,8 +68,8 @@
   const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const options={
    ...(window.geniePush?.wa?{wa:[l('WhatsApp alerts','התראות WhatsApp'),
-    l('Private alerts while Genie runs. iPhone can pause them in the background.',
-     'התראות ללא תוכן כשהאפליקציה פועלת. ברקע, האייפון עשוי להשהות אותן.')]}:{}),
+    l('Alerts for new messages while Genie runs. iPhone may pause them in the background.',
+     'התראות על הודעות חדשות כשהאפליקציה פועלת. ברקע, האייפון עשוי להשהות אותן.')]}:{}),
    ...(window.genieWaPush?{waClosed:[l('WhatsApp when closed','WhatsApp כשהאפליקציה סגורה'),
     l('Send this device’s push subscription directly to WhatsApp. No computer required.',
      'שליחת פרטי המינוי להתראות מהמכשיר הזה ישירות ל־WhatsApp. אין צורך במחשב.')]}:{}),
@@ -151,9 +151,13 @@
      detail=l('Registered. To check delivery, lock the phone and wait for a new WhatsApp message.',
       'המכשיר נרשם. לבדיקת הקבלה, נעלו את המסך וחכו להודעת WhatsApp חדשה.');
      const rev=++generation;
-     window.genieWaPush?.received?.().then(seen=>{
+     Promise.all([window.genieWaPush?.received?.(),window.genieWaPush?.lastAlert?.()]).then(([seen,last])=>{
       if(seen&&rev===generation&&panel.open&&row.dataset.state==='enabled'&&!row.dataset.pending&&!message){
-       hint.textContent=l('This device has received WhatsApp push while Genie was in the background.',
+       hint.textContent=last==='preview'?l('The last background alert included a preview.',
+        'ההתראה האחרונה ברקע כללה תצוגה מקדימה.'):
+        last==='unavailable'?l('The last alert arrived without a usable preview. Open Genie to sync the message.',
+         'להתראה האחרונה לא הייתה תצוגה מקדימה זמינה. פתחו את ג׳יני לסנכרון ההודעה.'):
+        l('This device has received WhatsApp push while Genie was in the background.',
         'המכשיר קיבל התראת WhatsApp כשג׳יני הייתה ברקע.')
       }
      }).catch(()=>{})
@@ -221,6 +225,10 @@
     probe(name).then(state=>update(state),()=>update('error',l('Couldn’t check. Try again.','הבדיקה נכשלה. נסו שוב.')))
    });
    render('checking')
+  }
+  if(window.genieWaPreview){
+   const row=list.querySelector('[data-permission=wa]');
+   if(row)window.genieWaPreview.control(row)
   }
   function refresh(){
    if(pending||document.hidden||!panel.open)return;

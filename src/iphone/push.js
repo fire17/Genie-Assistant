@@ -139,17 +139,97 @@ window.geniePush=(()=>{
    return {body,lang:he?'he':'en',dir:he?'rtl':'ltr',icon:'/iphone/icon-192.png',
     tag:ticket?'genie-wa-'+ticket:'genie-wa-test',...(ticket?{data:{waTicket:ticket}}:{})}
   }
-  async function dismiss(job){
+  const previews=()=>window.genieWaPreview?.enabled?.()===true;
+  async function background(){
+   try{return await window.genieWaPreview?.registration?.()}catch{return null}
+  }
+  function line(value,limit){
+   if(typeof value!=='string'||/@(?:s\.whatsapp\.net|g\.us|lid|broadcast|newsletter|hosted|c\.us)\b|GENIE-ASSISTANT|GCF1\./i.test(value))return '';
+   const clean=value.replace(/[\u0000-\u001f\u007f-\u009f\u200b\u2028-\u202e\u2066-\u2069\ufeff]/g,' ')
+    .replace(/\s+/g,' ').trim();
+   if(clean.length<=limit)return clean;
+   const chars=Array.from(clean);
+   return chars.length<=limit?clean:chars.slice(0,limit-1).join('').trimEnd()+'…'
+  }
+  function label(value){
+   const name=line(value,64);
+   return /^[\d\s()+.-]+$/.test(name)?'':name
+  }
+  // The only source of display text is a local read of this exact revision.
+  // Never interpolate push payloads, raw addresses, media URLs or alert metadata.
+  async function preview(job,row){
+   if(!previews()||!job.read.preview||typeof row.version!=='string'||!opaque.test(row.version))return;
+   const detail=await job.read.preview(row.ticket,row.version);
+   if(!previews()||detail?.error)return;
+   // The engine returns {} for a stale, deleted, hidden or muted message.
+   if(!detail||typeof detail.kind!=='string'||typeof detail.group!=='boolean')return null;
+   const opts=options(row.ticket),he=opts.lang==='he';
+   const text=typeof detail.text==='string'?detail.text.slice(0,1280):'';
+   const caption=line(window.genieIphone?.plainPreview?.(text)??text,200);
+   let body;
+   switch(detail.kind){
+    case 'text':body=caption;break;
+    case 'photo':body='📷 '+(caption||(he?'תמונה':'Photo'));break;
+    case 'video':body='🎥 '+(caption||(he?'סרטון':'Video'));break;
+    case 'file':body='📎 '+(caption||(he?'מסמך':'Document'));break;
+    case 'poll':body='📊 '+(caption||(he?'סקר':'Poll'));break;
+    case 'contact':body=he?'👤 איש קשר':'👤 Contact';break;
+    case 'location':body=he?'📍 מיקום':'📍 Location';break;
+    case 'sticker':body=he?'מדבקה':'Sticker';break;
+    case 'audio':body=text==='🎵 Audio'?(he?'🎵 שמע':'🎵 Audio'):(he?'🎙 הודעה קולית':'🎙 Voice message');break;
+    default:return null
+   }
+   const sender=label(detail.sender),name=label(detail.name);
+   const title=name||(!detail.group&&sender)||(detail.group?(he?'קבוצה ב־WhatsApp':'WhatsApp group'):'WhatsApp');
+   opts.body=(detail.group&&sender?sender+': ':'')+(body||opts.body);
+   opts.dir='auto';
+   if(Number.isSafeInteger(detail.time)&&detail.time>0)opts.timestamp=detail.time;
+   return {title,options:opts}
+  }
+  // A background wake can race live sync. Keep only one short-lived ticket,
+  // never the message text. Resolve again before handing it to the push worker.
+  function forget(job){
+   clearTimeout(job.expiry);job.recent=null
+  }
+  function remember(job,row){
+   const recent={row,until:Date.now()+5000};
+   forget(job);job.recent=recent;
+   job.expiry=setTimeout(()=>forget(job),5000);
+   job.waiting?.(recent)
+  }
+  async function previewForPush(){
+   const job=session;
+   if(!job||!current(job)||!previews()||job.waiting||!job.started)return null;
+   const recent=job.recent||await new Promise(resolve=>{
+    const timer=setTimeout(()=>job.waiting?.(null),1200);
+    job.waiting=value=>{clearTimeout(timer);job.waiting=null;resolve(value)}
+   });
+   if(!recent||job.recent!==recent)return null;
+   forget(job);
+   const {row,until}=recent;
+   const valid=()=>current(job)&&previews()&&Date.now()<until&&!reading(job,row.jid)&&
+    job.active.get(row.ticket)?.version===row.version;
+   if(!valid())return null;
+   const result=await preview(job,row).catch(()=>null);
+   return result&&valid()?result:null
+  }
+  function dismiss(job,edited){
+   // A stalled Home Screen registration must not delay clearing a read
+   // message from the separate WhatsApp notification registration.
+   const close=reg=>dismissFrom(reg,job,edited);
+   return Promise.all([ready().then(close).catch(()=>{}),background().then(close)])
+  }
+  async function dismissFrom(registration,job,edited){
    try{
-    const registration=await ready();
-    if(!registration.getNotifications)return;
+    if(!registration?.getNotifications)return;
     const all=await registration.getNotifications();
     if(job!==session)return;
     for(const n of all){
      const ticket=n.data?.waTicket;
      if(!ticket||n.tag!=='genie-wa-'+ticket)continue;
-     const jid=job?.active.get(ticket);
-     if(!jid||reading(job,jid))n.close()
+     const row=job?.active.get(ticket);
+     const rich=n.title&&(n.title!=='Genie'||n.body!==options(ticket).body);
+     if(!row||reading(job,row.jid)||rich&&(!previews()||edited?.get(ticket)===row))n.close()
     }
    }catch{}
   }
@@ -157,15 +237,26 @@ window.geniePush=(()=>{
    const old=session;
    session=null;
    if(old){
+    forget(old);old.waiting?.(null);
     clearTimeout(old.timer);
     if(disable)old.read('disable').catch(()=>{})
    }
   }
-  async function display(job,row){
-   const registration=await ready();
+  async function display(job,row,share){
+   const remote=previews()&&await background();
+   const registration=remote||await ready();
    if(!current(job)||reading(job,row.jid))return;
-   await registration.showNotification('Genie',options(row.ticket));
-   if(!current(job)||reading(job,row.jid))dismiss(session);
+   const rich=await preview(job,row);
+   if(rich===null||!current(job)||reading(job,row.jid))return;
+   if(rich&&previews()){
+    if(share)remember(job,row);
+    await registration.showNotification(rich.title,rich.options)
+   }else{
+    const local=remote?await ready():registration;
+    if(!current(job)||reading(job,row.jid))return;
+    await local.showNotification('Genie',options(row.ticket))
+   }
+   if(!current(job)||reading(job,row.jid)||rich&&!previews())dismiss(session);
    else if(document.hidden)navigator.setAppBadge?.().catch(()=>{})
   }
   // Each watch blocks for a committed change (or a 25 s heartbeat).
@@ -177,23 +268,35 @@ window.geniePush=(()=>{
     if(!current(job))return;
     if(result?.unlinked){stop(false);dismiss(null);return}
     if(!Array.isArray(result?.alerts))throw Error('connection');
-    const active=new Map(),fresh=[];
-    for(const row of result.alerts){
-     if(typeof row?.ticket!=='string'||typeof row.event!=='string'||!opaque.test(row.ticket)||!opaque.test(row.event)||
-        !(row.count>0)||typeof row.jid!=='string'||!row.jid)continue;
-     active.set(row.ticket,row.jid);
+    const active=new Map(),fresh=[],edited=new Map();
+    let arrivals=0;
+    for(const entry of result.alerts){
+     const {ticket,event,jid,version,count}=entry||{};
+     if(typeof ticket!=='string'||typeof event!=='string'||!opaque.test(ticket)||!opaque.test(event)||
+        !(count>0)||typeof jid!=='string'||!jid)continue;
+     const row={ticket,event,jid,version};
+     active.set(ticket,row);
+     const prior=job.active.get(ticket);
+     if(prior?.event===event&&prior.version!==version)edited.set(ticket,row);
      if(job.seen.has(row.event))continue;
      job.seen.add(row.event);
      if(job.seen.size>256)job.seen.delete(job.seen.values().next().value);
-     if(job.started&&!reading(job,row.jid))fresh.push(row)
+     if(job.started){
+      arrivals++;
+      if(!reading(job,row.jid))fresh.push(row)
+     }
     }
     const changed=!job.started||[...job.active.keys()].some(t=>!active.has(t));
     job.active=active;
-    if(changed)dismiss(job);
+    if(changed||edited.size)dismiss(job,edited);
+    const last=job.recent?.row;
+    if(last&&(arrivals||active.get(last.ticket)?.version!==last.version))forget(job);
+    // A push has no trusted chat ID. Never pick between simultaneous arrivals.
+    if(arrivals>1||arrivals&&last&&last.jid!==fresh[0]?.jid)job.ambiguousUntil=Date.now()+5000;
     job.started=true;job.retry=0;
     for(const row of fresh){
      if(!current(job))return;
-     try{await display(job,row)}catch{job.seen.delete(row.event)}
+     try{await display(job,row,!(job.ambiguousUntil>Date.now()))}catch{job.seen.delete(row.event)}
     }
    }catch{job.retry=Math.min(30000,(job.retry||750)*2)}
    if(current(job))job.timer=setTimeout(()=>watch(job),job.retry||20)
@@ -204,7 +307,10 @@ window.geniePush=(()=>{
    }else if(!session){
     session={read:source,active:new Map(),seen:new Set(),started:false};
     watch(session)
-   }else if(!document.hidden)dismiss(session)
+   }else{
+    if(!previews()){forget(session);session.waiting?.(null)}
+    if(!document.hidden||!previews())dismiss(session)
+   }
   }
   function connect(fn,clear=true){
    if(fn!==source){stop(false);source=fn}
@@ -224,10 +330,15 @@ window.geniePush=(()=>{
   async function test(){
    const registration=await ready();
    if(status()!=='enabled')throw Error('permission');
-   await registration.showNotification('Genie',options(null));return true
+   const sample=options(null);
+   if(previews()){
+    sample.body=sample.lang==='he'?'כך תיראה תצוגה מקדימה של הודעה.':'This is a sample message preview.';
+    await registration.showNotification(sample.lang==='he'?'בדיקה · WhatsApp':'Test · WhatsApp',sample)
+   }else await registration.showNotification('Genie',sample);
+   return true
   }
   window.addEventListener?.('storage',e=>{if(e.key===pref){off=e.newValue==='0';refresh()}});
-  return {connect,refresh,status,enable,disable,test}
+  return {connect,refresh,status,enable,disable,test,previewForPush}
  })();
  // Telegram and Genie Direct have a live client, not a remote push sender.
  // Use a separate opt-in. The opaque tags never reveal a chat or contact.

@@ -32,7 +32,7 @@ async function bridge(){
   localStorage:{getItem:()=>'1',setItem(){},removeItem(){}}});
  const host=window.GenieWhatsApp;
  const send=async op=>{await host.request(1,JSON.stringify({op}));return reply};
- for(const op of ['browserAlert','browserPushKey','browserPushRegister'])assert.equal((await send(op)).error,'unsupported');
+ for(const op of ['browserAlert','browserAlertPreview','browserPushKey','browserPushRegister'])assert.equal((await send(op)).error,'unsupported');
  assert.equal(operations.length,0);
  const scope='https://genie.invalid/iphone/';
  const self={registration:{scope},clients,addEventListener(type,fn){swListeners[type]=fn}};
@@ -56,6 +56,15 @@ async function bridge(){
  await send('state');assert(local.isOpen('test'));assert.equal(linked,null);
  assert.equal((await local('invalid')).unlinked,true);
  await local('start');assert.deepEqual(operations.at(-1),{op:'browserAlert',phase:'start'});
+ const background={},version='b'.repeat(32),reader=local;
+ const before=operations.length;
+ await reader.preview(ticket,version);
+ window.genieWaPreview={enabled:()=>true,owns:async source=>source===background};
+ await reader.preview(ticket,'bad');
+ await reader.preview([ticket],version);
+ assert.equal(operations.length,before);
+ await reader.preview(ticket,version);
+ assert.deepEqual(operations.at(-1),{op:'browserAlertPreview',ticket,version});
  document.hidden=true;assert.equal(await host.takeAlert(),null);document.hidden=false;
  assert.equal((await host.takeAlert()).jid,'test');assert.equal(await host.takeAlert(),null);
  const forged={kind:'genie-wa-open',waTicket:ticket};
@@ -63,6 +72,8 @@ async function bridge(){
  await listeners.message({data:forged,ports:[],isTrusted:false,source:controller});
  await listeners.message({data:messages[0],ports:[],isTrusted:true,source:controller});
  assert.equal(await host.takeAlert(),null);
+ await listeners.message({data:forged,ports:[],isTrusted:true,source:background});
+ assert.equal((await host.takeAlert()).jid,'test');
  phase='online';await send('state');await send('state');
  assert.deepEqual(records,['synthetic']);
  assert.equal((await linked({op:'send'})).error,'invalid');
@@ -84,6 +95,7 @@ async function bridge(){
  assert.equal((await linked({op:'browserPushKey'})).ok,true);
  await send('logout');
  assert.equal(local,null);assert.equal(linked,null);
+ await reader.preview(ticket,version);assert.equal(operations.at(-1).op,'logout');
  console.log('Cold and warm notification clicks, source checks, private worker scope and unlink passed')
 }
 async function test(browser,lang){
@@ -109,7 +121,7 @@ async function test(browser,lang){
      showNotification:async(title,options)=>{
       if(window.failNext){window.failNext=false;throw Error('transient')}
       shown.push({title,options});
-      const item={...options,close(){active=active.filter(n=>n!==item)}};
+      const item={title,...options,close(){active=active.filter(n=>n!==item)}};
       active=active.filter(n=>n.tag!==item.tag);active.push(item)
      },
      getNotifications:async()=>active.slice(),
@@ -224,6 +236,80 @@ async function test(browser,lang){
   await p.evaluate(()=>{Notification.permission='denied';visibility(false);deliver({alerts:[entry('8')]})});
   await state('denied');
   assert.equal(await count(),1);
+  // Only the trusted worker lookup can populate a preview. Ignore fields on
+  // the event itself and render with the same compact parser as the inbox.
+  await boot('granted');await waiting();
+  await p.evaluate(()=>{
+   window.inboxLabel=(he,en)=>en;
+   window.node=(tag,cls,text)=>{
+    const el=document.createElement(tag);if(text)el.textContent=text;return el
+   };
+   window.reveal=true;window.remoteScope=false;
+   window.lookups=[];window.remoteShown=[];window.remoteActive=[];
+   window.genieWaPreview={enabled:()=>reveal,registration:async()=>remoteScope?{
+    showNotification:async(title,options)=>{
+     remoteShown.push({title,options});
+     const item={title,...options,close(){remoteActive=remoteActive.filter(n=>n!==item)}};
+     remoteActive=remoteActive.filter(n=>n.tag!==item.tag);remoteActive.push(item)
+    },
+    getNotifications:async()=>remoteActive.slice()
+   }:null};
+   const old=window.entry;
+   window.entry=id=>({...old(id),version:id.repeat(32)});
+   window.detail={kind:'text',group:false,name:'Example\nContact',text:'*Morning*\n _team_ 👋',time:1000};
+   window.source.preview=async(ticket,version)=>{lookups.push({ticket,version});return detail}
+  });
+  for(const file of ['../chat/format.js','chats.js'])await p.addScriptTag({path:src(file)});
+  await incoming('1');
+  const first=await p.evaluate(()=>shown[0]);
+  assert.equal(first.title,'Example Contact');
+  assert.equal(first.options.body,'Morning team 👋');
+  assert.equal(first.options.timestamp,1000);
+  assert.deepEqual(first.options.data,{waTicket:'a'.repeat(32)});
+  assert.deepEqual(await p.evaluate(()=>lookups),[{ticket:'a'.repeat(32),version:'1'.repeat(32)}]);
+  assert.deepEqual(await p.evaluate(()=>geniePush.wa.previewForPush()),first);
+  await p.evaluate(()=>{
+   window.remoteScope=true;
+   window.detail={kind:'photo',name:'Test group',sender:'בדיקה',text:'*Sunrise*',group:true};
+   window.pendingPreview=geniePush.wa.previewForPush()
+  });
+  await incoming('2');
+  const group=await p.evaluate(()=>remoteShown[0]);
+  assert.equal(group.title,'Test group');
+  assert.equal(group.options.body,'בדיקה: 📷 Sunrise');
+  assert.deepEqual(await p.evaluate(()=>pendingPreview),group);
+  await p.evaluate(()=>deliver({alerts:[]}));await waiting();
+  await p.waitForFunction(()=>!remoteActive.length&&!active.length);
+  await p.evaluate(()=>{window.detail={kind:'audio',group:false,name:'Example',text:'🎙 Voice message'}});
+  await incoming('3');
+  assert.equal(await p.evaluate(()=>remoteShown[1].options.body),lang==='he'?'🎙 הודעה קולית':'🎙 Voice message');
+  // An edit cannot leave obsolete preview text on the lock screen or
+  // wake a second time. Deleted or otherwise ineligible messages vanish.
+  await p.evaluate(()=>deliver({alerts:[{...entry('3'),version:'4'.repeat(32)}]}));await waiting();
+  await p.waitForFunction(()=>!remoteActive.length);
+  await p.evaluate(()=>{window.detail={}});
+  await incoming('4');
+  assert.deepEqual(await p.evaluate(()=>[shown.length,remoteShown.length]),[1,2]);
+  // A permission change during resolution cannot leak content.
+  await p.evaluate(()=>{
+   window.source.preview=async()=>{window.reveal=false;return {kind:'text',group:false,name:'Secret',text:'Secret'}};
+  });
+  await incoming('5');
+  assert.equal(await p.evaluate(()=>shown[1].title),'Genie');
+  assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(shown[1])),/secret|private/i);
+  assert.equal(await p.evaluate(()=>geniePush.wa.previewForPush()),null);
+  // Do not guess a push target when distinct chats arrive in one batch.
+  await p.evaluate(()=>{
+   window.reveal=true;
+   window.source.preview=async()=>({kind:'text',group:false,name:'Example',text:'Hi'});
+   deliver({alerts:[entry('6'),{...entry('7'),jid:'second-test',ticket:'b'.repeat(32)}]})
+  });
+  await waiting();
+  assert.equal(await p.evaluate(()=>remoteShown.length),4);
+  assert.equal(await p.evaluate(()=>geniePush.wa.previewForPush()),null);
+  await p.evaluate(()=>{window.reveal=false;geniePush.wa.refresh()});
+  await p.waitForFunction(()=>!remoteActive.length);
+  assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/Example|Morning|Sunrise|Secret|private/);
   assert.deepEqual(errors,[]);
   console.log(lang,'WhatsApp local notifications, permissions, session and privacy checks passed')
  }finally{await p.close()}

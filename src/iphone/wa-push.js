@@ -69,6 +69,7 @@ window.genieWaPush=(()=>{
    const result=await target.post({op:'browserPushRegister',key,value:sub.toJSON()});
    if(!valid()||result?.ok!==true)throw Error('unconfirmed');
    await genieWaReceipt(fresh?'arm':'resume');
+   await window.genieWaPreview?.bind?.(sub);
    if(!valid())throw Error('changed');
    localStorage.setItem(pref,target.account);
    unconfirmed=false;update();return true
@@ -115,6 +116,7 @@ window.genieWaPush=(()=>{
  }
  function linked(account,post){
   if(!account){
+   if(saved()||session)window.genieWaPreview?.reset?.();
    session=null;document.getElementById('waAlertOffer')?.remove();
    if(supported())disable().catch(()=>{});
    return
@@ -124,10 +126,10 @@ window.genieWaPush=(()=>{
   update();
   if(supported()&&Notification.permission==='default')offer();
   if(!supported()||!saved())return;
-  if(saved()!==account){disable().catch(()=>{});return}
+  if(saved()!==account){window.genieWaPreview?.reset?.();disable().catch(()=>{});return}
   // Renew only a previously approved grant. Do not prompt on reconnect.
   if(Notification.permission==='granted')register(target,epoch).catch(()=>{})
  }
  function offline(){if(session){session=null;generation++;update()}}
- return Object.freeze({status,enable,disable,linked,offline,received:()=>genieWaReceipt('read')})
+ return Object.freeze({status,enable,disable,linked,offline,received:()=>genieWaReceipt('read'),lastAlert:()=>genieWaReceipt('lastAlert')})
 })();

@@ -3460,10 +3460,18 @@
             {
               "id": "R463",
               "request": "Notify immediately about new WhatsApp messages on iPhone, including an opt-in route while Genie is closed, without a connected computer.",
-              "progress": 84,
+              "progress": 91,
               "quality": "test",
               "priority": 0,
-              "note": "A private background push now sets a local flag only after the OS accepts display with no visible Genie window. The panel distinguishes this from subscription and local tests. Chrome exercised both workers with simulated push, reset and privacy checks. WebKit and Chrome covered tap routing, muting, opt-out and retry. Verify real provider registration and locked iPhone delivery."
+              "note": "Background WhatsApp delivery was confirmed on iPhone. The device records whether the last alert included a preview, separate from registration or a test. Chrome and WebKit exercised the two registrations, fallback and revocation. Verify the new preview path with a real push on a locked iPhone."
+            },
+            {
+              "id": "R465",
+              "request": "Show the WhatsApp sender and message in iPhone alerts, including group senders and media previews, with a choice to hide Lock Screen details.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 0,
+              "note": "Web 7 adds a preview switch. Synthetic Go, Chrome and WebKit checks covered exact unread messages, group names, captions, stale alerts, privacy and provider notification payloads. A wake signal without a supplied preview or running linked client stays generic. Verify the actual provider payload on a locked iPhone."
             },
             {
               "id": "R455",
