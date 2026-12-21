@@ -39,6 +39,7 @@ jobs:
           node scripts/test-iphone-wa-notify.cjs
           node scripts/test-iphone-wa-push.cjs
           node scripts/test-iphone-wa-preview.cjs
+          node scripts/test-iphone-wa-cold.cjs
           node scripts/test-iphone-direct.cjs
           node scripts/test-iphone-connectors.cjs
           node --test src/iphone/google/test-gmail.cjs

@@ -37,8 +37,8 @@ window.genieWaPush=(()=>{
   return session?'off':'offline'
  }
  async function activate(){
-  const reg=await navigator.serviceWorker.register(worker,{scope,updateViaCache:'none'});
-  const sw=reg.active||reg.installing||reg.waiting;
+  const reg=await navigator.serviceWorker.register(worker,{scope,type:'module',updateViaCache:'none'});
+  const sw=reg.installing||reg.waiting||reg.active;
   if(!sw||sw.scriptURL!==location.origin+worker||reg.scope!==location.origin+scope)throw Error('worker');
   if(sw.state!=='activated')await new Promise((resolve,reject)=>{
    const finish=ok=>{clearTimeout(timer);sw.removeEventListener('statechange',check);ok?resolve():reject(Error('worker'))};
@@ -69,7 +69,7 @@ window.genieWaPush=(()=>{
    const result=await target.post({op:'browserPushRegister',key,value:sub.toJSON()});
    if(!valid()||result?.ok!==true)throw Error('unconfirmed');
    await genieWaReceipt(fresh?'arm':'resume');
-   await window.genieWaPreview?.bind?.(sub);
+   await window.genieWaPreview?.bind?.(sub,target.account);
    if(!valid())throw Error('changed');
    localStorage.setItem(pref,target.account);
    unconfirmed=false;update();return true
@@ -131,5 +131,5 @@ window.genieWaPush=(()=>{
   if(Notification.permission==='granted')register(target,epoch).catch(()=>{})
  }
  function offline(){if(session){session=null;generation++;update()}}
- return Object.freeze({status,enable,disable,linked,offline,received:()=>genieWaReceipt('read'),lastAlert:()=>genieWaReceipt('lastAlert')})
+ return Object.freeze({status,enable,disable,linked,offline,received:()=>genieWaReceipt('read'),lastAlert:()=>genieWaReceipt('lastAlert'),wake:()=>genieWaReceipt('wake')})
 })();

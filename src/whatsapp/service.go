@@ -116,9 +116,10 @@ type session struct {
 	muteDue   atomic.Int64
 }
 type Engine struct {
-	dir     string
-	mu      sync.Mutex
-	current atomic.Pointer[session]
+	dir            string
+	mu             sync.Mutex
+	current        atomic.Pointer[session]
+	recoverBrowser func(*session)
 }
 
 func Open(dir string) *Engine { return &Engine{dir: dir} }
@@ -156,6 +157,9 @@ func (e *Engine) start() (*session, error) {
 		return nil, err
 	}
 	s.client = wa.NewClient(device, pairFailureSink{waLog.Noop, s})
+	if device.ID != nil && e.recoverBrowser != nil {
+		e.recoverBrowser(s)
+	}
 	// A delivered message gets its normal grey ticks even when Genie
 	// hasn't published online presence. Reading is signalled separately.
 	s.client.SetForceActiveDeliveryReceipts(true)

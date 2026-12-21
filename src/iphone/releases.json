@@ -1,5 +1,14 @@
 [
   {
+    "version": 9,
+    "previewSetting": true,
+    "title": {"he": "מי כתב גם כשג׳יני סגורה", "en": "WhatsApp previews while Genie is closed"},
+    "changes": {
+      "he": ["כשתצוגות מקדימות פעילות, האייפון יכול להתחבר ישירות ל־WhatsApp לזמן קצר כדי להציג מי כתב ומה נשלח. אין צורך במחשב.", "אם הסנכרון לא מסתיים בזמן, תתקבל התראה כללית. אפשר לבדוק מה קרה בהרשאות והתראות."],
+      "en": ["With previews on, your iPhone can briefly sync directly with WhatsApp to show who wrote and what they sent. No computer needed.", "If sync can’t finish in time, the alert stays generic. Check Permissions and notifications for the last result."]
+    }
+  },
+  {
     "version": 8,
     "title": {"he": "יומן שיחות וצ׳אט ישיר", "en": "Call history and Direct chats"},
     "changes": {

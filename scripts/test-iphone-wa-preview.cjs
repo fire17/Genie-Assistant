@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {createServer}=require('node:http');
 const {chromium,webkit}=require('playwright-core');
 const docs=path.resolve(__dirname,'../docs');
-const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.png':'image/png',
+const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.png':'image/png',
  '.webmanifest':'application/manifest+json','.wasm':'application/wasm','.json':'application/json'};
 const script=fs.readFileSync(path.join(docs,'iphone/wa-push-sw.js'),'utf8');
 assert(script.includes(fs.readFileSync(path.join(docs,'../src/iphone/wa-push-sw.js'),'utf8')));
@@ -22,6 +22,7 @@ self.addEventListener('message',event=>{
  event.waitUntil(task)
 });
 `;
+let legacy=false;
 const server=createServer((req,res)=>{
  const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
  const file=path.resolve(docs,name);
@@ -30,7 +31,7 @@ const server=createServer((req,res)=>{
  }
  res.setHeader('Content-Type',mime[path.extname(name)]||'application/octet-stream');
  res.setHeader('Cache-Control','no-store');
- if(name==='iphone/wa-push-sw.js')return res.end(fixture);
+ if(name==='iphone/wa-push-sw.js')return res.end(legacy?'// synthetic classic push worker from an earlier release':fixture);
  fs.createReadStream(file).pipe(res)
 });
 const useWebKit=process.env.GENIE_TEST_WEBKIT==='1';
@@ -61,8 +62,20 @@ async function check(entry,he){
   await toggle.tap();await enabled(true);
   await p.locator(feature?'#releaseBack':'#geniePermissions .gpDone').tap();
   await p.reload();await enabled(true);
+  // A returning user already has a classic worker and must keep the
+  // same registration and subscription through the module upgrade.
+  if(he){
+   legacy=true;
+   await p.evaluate(async()=>{
+    const reg=window.beforeUpdate=await navigator.serviceWorker.register('/iphone/wa-push-sw.js',{scope:'/iphone/wa-alerts/',updateViaCache:'none'});
+    const sw=reg.installing||reg.waiting||reg.active;
+    if(sw.state!=='activated')await new Promise(resolve=>sw.onstatechange=()=>sw.state==='activated'&&resolve())
+   });
+   legacy=false
+  }
   await p.evaluate(async()=>{
-   const reg=await navigator.serviceWorker.register('/iphone/wa-push-sw.js',{scope:'/iphone/wa-alerts/'});
+   const reg=await navigator.serviceWorker.register('/iphone/wa-push-sw.js',{type:'module',scope:'/iphone/wa-alerts/'});
+   if(window.beforeUpdate&&window.beforeUpdate!==reg)throw Error('Lost existing subscription scope');
    const worker=reg.installing||reg.waiting||reg.active;
    if(worker.state!=='activated')await new Promise(resolve=>{
     worker.onstatechange=()=>worker.state==='activated'&&resolve()

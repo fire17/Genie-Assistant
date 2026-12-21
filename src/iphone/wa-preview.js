@@ -29,10 +29,10 @@ window.genieWaPreview=(()=>{
  async function owns(worker){
   return !!worker&&worker.scriptURL===location.origin+script&&(await registration())?.active===worker
  }
- async function bind(sub){
+ async function bind(sub,account){
   try{
    const key=await genieWaProvider(sub);
-   if(key)await genieWaReceipt('bind',{key,locale:document.documentElement.lang})
+   if(key)await genieWaReceipt('bind',{key,locale:document.documentElement.lang,account:await genieWaAccount(account)})
   }catch{}
  }
  async function clear(){
@@ -68,7 +68,7 @@ window.genieWaPreview=(()=>{
   box.className='waPreviewControl';
   const title=he?'תצוגה מקדימה ב־WhatsApp':'WhatsApp previews';
   label.textContent=title;
-  hint.textContent=he?'הצגת שם השולח ותוכן ההודעה כשהם זמינים, גם במסך הנעילה.':'Show the sender and message when available, including on the Lock Screen.';
+  hint.textContent=he?'הצגת השם וההודעה גם במסך הנעילה. כשג׳יני סגורה המכשיר ינסה לסנכרן ישירות מול WhatsApp.':'Show names and messages on the Lock Screen. When Genie is closed, this device will try to sync directly with WhatsApp.';
   const toggle=document.createElement('button');
   toggle.type='button';toggle.className='waPreviewToggle';
   toggle.setAttribute('role','switch');toggle.setAttribute('aria-label',title);

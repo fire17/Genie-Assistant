@@ -205,6 +205,50 @@ window.genieInstall = (() => {
 })();
 
 ;
+// BEGIN genieWaCard
+// Shared by the page and the push worker. Only pass the engine's response
+// for an exact eligible unread revision. Never format the raw push here.
+function genieWaCard(detail,he,plainPreview){
+ if(!detail||detail.error||typeof detail.group!=='boolean')return null;
+ function line(value,limit){
+  if(typeof value!=='string'||value.length>4096)return '';
+  const clean=value.replace(/[\u0000-\u001f\u007f-\u009f\u200b\u2028-\u202e\u2066-\u2069\ufeff]/g,' ')
+   .replace(/\s+/g,' ').trim();
+  if(/@(?:s\.whatsapp\.net|g\.us|lid|broadcast|newsletter|hosted|c\.us)\b|GENIE-ASSISTANT|GCF1\./i.test(clean))return '';
+  if(clean.length<=limit)return clean;
+  const chars=Array.from(clean);
+  return chars.length<=limit?clean:chars.slice(0,limit-1).join('').trimEnd()+'…'
+ }
+ function label(value){
+  const name=line(value,64);
+  return /^[\d\s()+.\-…]+$/.test(name)?'':name
+ }
+ const text=typeof detail.text==='string'?detail.text.slice(0,1280):'';
+ function caption(){
+  // The worker has no DOM. Strip only simple, paired markup at word
+  // boundaries, preserving URL paths, file_names and literal punctuation.
+  const readable=plainPreview?.(text)??text.replace(/(^|\s)([*_~`])([^\s*_~`](?:[^*_~`\r\n]*?[^\s*_~`])?)\2(?=$|[\s.!?,:;…])/gu,'$1$3');
+  return line(readable,200)
+ }
+ let body;
+ switch(detail.kind){
+  case 'text':body=caption()||(he?'הודעה חדשה ב־WhatsApp':'New WhatsApp message');break;
+  case 'photo':body='📷 '+(caption()||(he?'תמונה':'Photo'));break;
+  case 'video':body='🎥 '+(caption()||(he?'סרטון':'Video'));break;
+  case 'file':body='📎 '+(caption()||(he?'מסמך':'Document'));break;
+  case 'poll':body='📊 '+(caption()||(he?'סקר':'Poll'));break;
+  case 'contact':body=he?'👤 איש קשר':'👤 Contact';break;
+  case 'location':body=he?'📍 מיקום':'📍 Location';break;
+  case 'sticker':body=he?'מדבקה':'Sticker';break;
+  case 'audio':body=text==='🎵 Audio'?(he?'🎵 שמע':'🎵 Audio'):(he?'🎙 הודעה קולית':'🎙 Voice message');break;
+  default:return null
+ }
+ const sender=label(detail.sender),name=label(detail.name);
+ const title=name||(!detail.group&&sender)||(detail.group?(he?'קבוצה ב־WhatsApp':'WhatsApp group'):'WhatsApp');
+ return {title,body:(detail.group&&sender?sender+': ':'')+body}
+}
+// END genieWaCard
+
 // One explicit sender per installation. Only the approved Iroh peer gets the
 // subscription. The service worker never receives the agent's identity.
 window.geniePush=(()=>{
@@ -350,18 +394,6 @@ window.geniePush=(()=>{
   async function background(){
    try{return await window.genieWaPreview?.registration?.()}catch{return null}
   }
-  function line(value,limit){
-   if(typeof value!=='string'||/@(?:s\.whatsapp\.net|g\.us|lid|broadcast|newsletter|hosted|c\.us)\b|GENIE-ASSISTANT|GCF1\./i.test(value))return '';
-   const clean=value.replace(/[\u0000-\u001f\u007f-\u009f\u200b\u2028-\u202e\u2066-\u2069\ufeff]/g,' ')
-    .replace(/\s+/g,' ').trim();
-   if(clean.length<=limit)return clean;
-   const chars=Array.from(clean);
-   return chars.length<=limit?clean:chars.slice(0,limit-1).join('').trimEnd()+'…'
-  }
-  function label(value){
-   const name=line(value,64);
-   return /^[\d\s()+.-]+$/.test(name)?'':name
-  }
   // The only source of display text is a local read of this exact revision.
   // Never interpolate push payloads, raw addresses, media URLs or alert metadata.
   async function preview(job,row){
@@ -369,29 +401,13 @@ window.geniePush=(()=>{
    const detail=await job.read.preview(row.ticket,row.version);
    if(!previews()||detail?.error)return;
    // The engine returns {} for a stale, deleted, hidden or muted message.
-   if(!detail||typeof detail.kind!=='string'||typeof detail.group!=='boolean')return null;
-   const opts=options(row.ticket),he=opts.lang==='he';
-   const text=typeof detail.text==='string'?detail.text.slice(0,1280):'';
-   const caption=line(window.genieIphone?.plainPreview?.(text)??text,200);
-   let body;
-   switch(detail.kind){
-    case 'text':body=caption;break;
-    case 'photo':body='📷 '+(caption||(he?'תמונה':'Photo'));break;
-    case 'video':body='🎥 '+(caption||(he?'סרטון':'Video'));break;
-    case 'file':body='📎 '+(caption||(he?'מסמך':'Document'));break;
-    case 'poll':body='📊 '+(caption||(he?'סקר':'Poll'));break;
-    case 'contact':body=he?'👤 איש קשר':'👤 Contact';break;
-    case 'location':body=he?'📍 מיקום':'📍 Location';break;
-    case 'sticker':body=he?'מדבקה':'Sticker';break;
-    case 'audio':body=text==='🎵 Audio'?(he?'🎵 שמע':'🎵 Audio'):(he?'🎙 הודעה קולית':'🎙 Voice message');break;
-    default:return null
-   }
-   const sender=label(detail.sender),name=label(detail.name);
-   const title=name||(!detail.group&&sender)||(detail.group?(he?'קבוצה ב־WhatsApp':'WhatsApp group'):'WhatsApp');
-   opts.body=(detail.group&&sender?sender+': ':'')+(body||opts.body);
+   const opts=options(row.ticket);
+   const card=genieWaCard(detail,opts.lang==='he',window.genieIphone?.plainPreview);
+   if(!card)return null;
+   opts.body=card.body;
    opts.dir='auto';
    if(Number.isSafeInteger(detail.time)&&detail.time>0)opts.timestamp=detail.time;
-   return {title,options:opts}
+   return {title:card.title,options:opts}
   }
   // A background wake can race live sync. Keep only one short-lived ticket,
   // never the message text. Resolve again before handing it to the push worker.
@@ -648,7 +664,8 @@ window.geniePush=(()=>{
 ;
 // Shared by the dedicated WhatsApp push worker and the permissions panel.
 // Local display choices and language, receipt flag and a fingerprint of the public
-// application server key. No endpoint, sender, time or message.
+// application server key and a digest of the opaque linked account.
+// No endpoint, pairing secrets, sender, time or message.
 // Missing storage must never delay presentation or fail a registration.
 async function genieWaReceipt(op,value){
  if(typeof indexedDB==='undefined')return false;
@@ -663,26 +680,32 @@ async function genieWaReceipt(op,value){
    const db=open.result;
    if(done){db.close();return}
    try{
-    const read=['read','previews','bound','locale','lastAlert'].includes(op);
+    const read=['read','previews','bound','locale','lastAlert','account','wake'].includes(op);
     const tx=db.transaction('flags',read?'readonly':'readwrite');
     const store=tx.objectStore('flags');
-    const key=op==='lastAlert'?'lastAlert':op==='locale'?'language':op==='bound'?'provider':
+    const key=op==='account'?'account':op==='wake'?'wake':op==='lastAlert'?'lastAlert':op==='locale'?'language':op==='bound'?'provider':
      ['previews','allow','hide'].includes(op)?'previews':'background';
     const get=store.get(key);
     get.onsuccess=()=>{
-     if(op==='forget'){store.delete(key);store.delete('provider');store.delete('language')}
-     if(['forget','arm','allow','hide'].includes(op))store.delete('lastAlert');
+     if(op==='forget'){store.delete(key);store.delete('provider');store.delete('language');store.delete('account')}
+     if(['forget','arm','allow','hide'].includes(op)){store.delete('lastAlert');store.delete('wake')}
      if(op==='bind'&&/^[a-f0-9]{64}$/.test(value?.key)){
+      if(/^[a-f0-9]{64}$/.test(value.account))store.put(value.account,'account');
+      else store.delete('account');
       store.put(value.key,'provider');store.put(value.locale==='he'?'he':'en','language')
      }
      if(op==='allow'||op==='hide')store.put(op==='allow',key);
      if(op==='arm'||op==='resume'&&get.result===undefined)store.put(false,key);
      if(op==='received'&&get.result!==undefined){
       if(get.result===false)store.put(true,key);
-      if(['private','preview','unavailable'].includes(value))store.put(value,'lastAlert')
+      const kind=value?.kind||value;
+      if(['private','preview','unavailable'].includes(kind))store.put(kind,'lastAlert');
+      if(genieWakeStates.includes(value?.wake))store.put(value.wake,'wake');else store.delete('wake')
      }
     };
     tx.oncomplete=()=>{
+     if(op==='account')return finish(/^[a-f0-9]{64}$/.test(get.result)?get.result:null);
+     if(op==='wake')return finish(genieWakeStates.includes(get.result)?get.result:null);
      if(op==='lastAlert')return finish(['private','preview','unavailable'].includes(get.result)?get.result:null);
      if(op==='locale')return finish(['he','en'].includes(get.result)?get.result:null);
      finish(!read||(op==='bound'?!!value&&get.result===value:get.result===true))
@@ -692,6 +715,13 @@ async function genieWaReceipt(op,value){
    finally{db.close()}
   }
  }).catch(()=>false)
+}
+
+const genieWakeStates=['synced','busy','unsupported','storage','assets','timeout','empty','offline','unlinked'];
+async function genieWaAccount(account){
+ if(typeof account!=='string'||!/^[a-f0-9]{64}$/.test(account))return null;
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(account));
+ return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
 }
 
 // Only use provider text on a subscription acknowledged by the linked
@@ -736,10 +766,10 @@ window.genieWaPreview=(()=>{
  async function owns(worker){
   return !!worker&&worker.scriptURL===location.origin+script&&(await registration())?.active===worker
  }
- async function bind(sub){
+ async function bind(sub,account){
   try{
    const key=await genieWaProvider(sub);
-   if(key)await genieWaReceipt('bind',{key,locale:document.documentElement.lang})
+   if(key)await genieWaReceipt('bind',{key,locale:document.documentElement.lang,account:await genieWaAccount(account)})
   }catch{}
  }
  async function clear(){
@@ -775,7 +805,7 @@ window.genieWaPreview=(()=>{
   box.className='waPreviewControl';
   const title=he?'תצוגה מקדימה ב־WhatsApp':'WhatsApp previews';
   label.textContent=title;
-  hint.textContent=he?'הצגת שם השולח ותוכן ההודעה כשהם זמינים, גם במסך הנעילה.':'Show the sender and message when available, including on the Lock Screen.';
+  hint.textContent=he?'הצגת השם וההודעה גם במסך הנעילה. כשג׳יני סגורה המכשיר ינסה לסנכרן ישירות מול WhatsApp.':'Show names and messages on the Lock Screen. When Genie is closed, this device will try to sync directly with WhatsApp.';
   const toggle=document.createElement('button');
   toggle.type='button';toggle.className='waPreviewToggle';
   toggle.setAttribute('role','switch');toggle.setAttribute('aria-label',title);
@@ -844,8 +874,8 @@ window.genieWaPush=(()=>{
   return session?'off':'offline'
  }
  async function activate(){
-  const reg=await navigator.serviceWorker.register(worker,{scope,updateViaCache:'none'});
-  const sw=reg.active||reg.installing||reg.waiting;
+  const reg=await navigator.serviceWorker.register(worker,{scope,type:'module',updateViaCache:'none'});
+  const sw=reg.installing||reg.waiting||reg.active;
   if(!sw||sw.scriptURL!==location.origin+worker||reg.scope!==location.origin+scope)throw Error('worker');
   if(sw.state!=='activated')await new Promise((resolve,reject)=>{
    const finish=ok=>{clearTimeout(timer);sw.removeEventListener('statechange',check);ok?resolve():reject(Error('worker'))};
@@ -876,7 +906,7 @@ window.genieWaPush=(()=>{
    const result=await target.post({op:'browserPushRegister',key,value:sub.toJSON()});
    if(!valid()||result?.ok!==true)throw Error('unconfirmed');
    await genieWaReceipt(fresh?'arm':'resume');
-   await window.genieWaPreview?.bind?.(sub);
+   await window.genieWaPreview?.bind?.(sub,target.account);
    if(!valid())throw Error('changed');
    localStorage.setItem(pref,target.account);
    unconfirmed=false;update();return true
@@ -938,7 +968,7 @@ window.genieWaPush=(()=>{
   if(Notification.permission==='granted')register(target,epoch).catch(()=>{})
  }
  function offline(){if(session){session=null;generation++;update()}}
- return Object.freeze({status,enable,disable,linked,offline,received:()=>genieWaReceipt('read'),lastAlert:()=>genieWaReceipt('lastAlert')})
+ return Object.freeze({status,enable,disable,linked,offline,received:()=>genieWaReceipt('read'),lastAlert:()=>genieWaReceipt('lastAlert'),wake:()=>genieWaReceipt('wake')})
 })();
 
 ;
@@ -1095,14 +1125,35 @@ window.genieWaPush=(()=>{
      detail=l('Registered. To check delivery, lock the phone and wait for a new WhatsApp message.',
       'המכשיר נרשם. לבדיקת הקבלה, נעלו את המסך וחכו להודעת WhatsApp חדשה.');
      const rev=++generation;
-     Promise.all([window.genieWaPush?.received?.(),window.genieWaPush?.lastAlert?.()]).then(([seen,last])=>{
+     Promise.all([window.genieWaPush?.received?.(),window.genieWaPush?.lastAlert?.(),window.genieWaPush?.wake?.()]).then(([seen,last,wake])=>{
       if(seen&&rev===generation&&panel.open&&row.dataset.state==='enabled'&&!row.dataset.pending&&!message){
-       hint.textContent=last==='preview'?l('The last background alert included a preview.',
+       // Keep only a local outcome, never a sender, address or message.
+       const result={
+        synced:l('This device synced the last preview while Genie was in the background.',
+         'המכשיר סנכרן את התצוגה המקדימה האחרונה כשג׳יני הייתה ברקע.'),
+        offline:l('The last alert arrived, but this device couldn’t reach WhatsApp in time.',
+         'ההתראה האחרונה התקבלה, אבל המכשיר לא הצליח להתחבר ל־WhatsApp בזמן.'),
+        timeout:l('The last sync took too long. The alert stayed private.',
+         'הסנכרון האחרון ארך יותר מדי זמן. ההתראה נשארה פרטית.'),
+        busy:l('Another Genie window was using WhatsApp when the last alert arrived.',
+         'חלון אחר של ג׳יני השתמש ב־WhatsApp כשההתראה האחרונה הגיעה.'),
+        empty:l('No new message was available to preview during the last sync.',
+         'בסנכרון האחרון לא נמצאה הודעה חדשה שאפשר להציג.'),
+        unlinked:l('Open WhatsApp in Genie to refresh the connection for previews.',
+         'פתחו את WhatsApp בג׳יני כדי לרענן את החיבור לתצוגות מקדימות.'),
+        storage:l('This device couldn’t open the local chat database in the background.',
+         'המכשיר לא הצליח לפתוח את מסד ההודעות המקומי ברקע.'),
+        assets:l('Open Genie with internet access to finish loading WhatsApp.',
+         'פתחו את ג׳יני עם חיבור לאינטרנט כדי לסיים את טעינת WhatsApp.'),
+        unsupported:l('This browser needs an open Genie window for local previews.',
+         'בדפדפן זה נדרש חלון פתוח של ג׳יני לתצוגה מקדימה מקומית.')
+       }[wake];
+       hint.textContent=result||(last==='preview'?l('The last background alert included a preview.',
         'ההתראה האחרונה ברקע כללה תצוגה מקדימה.'):
         last==='unavailable'?l('The last alert arrived without a usable preview. Open Genie to sync the message.',
          'להתראה האחרונה לא הייתה תצוגה מקדימה זמינה. פתחו את ג׳יני לסנכרון ההודעה.'):
         l('This device has received WhatsApp push while Genie was in the background.',
-        'המכשיר קיבל התראת WhatsApp כשג׳יני הייתה ברקע.')
+        'המכשיר קיבל התראת WhatsApp כשג׳יני הייתה ברקע.'))
       }
      }).catch(()=>{})
     }
@@ -12737,7 +12788,7 @@ if(request.has('messages'))requestAnimationFrame(()=>requestAnimationFrame(()=>{
  openMessages();const id=request.get('messages');if(id)jumpChat(id)
 }));
 
-const releaseNotes=[{"version":8,"title":{"he":"יומן שיחות וצ׳אט ישיר","en":"Call history and Direct chats"},"changes":{"he":["בלשונית השיחות אפשר לדפדף ביומן שסונכרן מ־WhatsApp, לסנן שיחות שלא נענו ולעבור לצ׳אט. חיוג אינו זמין בדפדפן.","שיחות ישירות בין משתמשי ג׳יני נפתחות במסך מלא בטלפון. אפשר לראות עיצוב טקסט, שעה וסימוני מסירה."],"en":["Browse synced WhatsApp calls, filter missed calls and open the related chat. Calling remains unavailable in the browser.","Direct conversations now fill the phone screen, with formatted text, inline timestamps and delivery indicators."]}},{"version":7,"previewSetting":true,"title":{"he":"מי כתב ומה נשלח","en":"See who messaged you"},"changes":{"he":["אפשר להציג שם ותוכן בהתראות WhatsApp, כולל שם השולח בקבוצה. אפשר לשנות את הבחירה גם בהרשאות והתראות.","כשהאייפון מקבל רק איתות בלי פרטי הודעה, ההתראה נשארת כללית."],"en":["Show WhatsApp names, messages and group senders in alerts. You can change this in Permissions and notifications.","If the iPhone receives only a wake signal without message details, the alert stays private."]}},{"version":6,"title":{"he":"הקלדה נוחה יותר באייפון","en":"Typing on iPhone"},"changes":{"he":["תיקנו קפיצה של השיחה בזמן פתיחת המקלדת. שדה ההודעה, הכיתוב לתמונה וכפתור השליחה נשארים מעל המקלדת."],"en":["Fixed a jump when the keyboard opens. The message field, photo caption and Send button stay above the keyboard."]}},{"version":5,"title":{"he":"עדכונים בלי להתחבר מחדש","en":"Update without signing in again"},"changes":{"he":["בפתיחה ובחזרה לג׳יני, האפליקציה בודקת אם יש עדכון ומציגה כפתור להתקנה כשהוא מוכן.","במסך גרסאות ועדכונים אפשר לתקן את קובצי האפליקציה ולפתוח אותה מחדש. השיחות והחיבורים נשמרים."],"en":["Genie checks for updates when you open or return to the app. Tap the banner when an update is ready.","In Releases, repair and reopen the app without removing chats or disconnecting accounts."]}},{"version":4,"title":{"he":"בדיקת התראות ברקע","en":"Check background delivery"},"changes":{"he":["במסך הרשאות והתראות אפשר לראות אם המכשיר קיבל התראת WhatsApp כשג׳יני הייתה ברקע. הבדיקה המקומית נפרדת.","ג׳יני שומרת במכשיר רק אם התקבלה התראה, בלי לשמור את התוכן, השעה או פרטי השולח."],"en":["Permissions and notifications shows whether this device has received WhatsApp push in the background. Local tests are separate.","Only a yes or no is saved on this device. It contains no message, timestamp or sender."]}},{"version":3,"title":{"he":"חוזרים לשיחות גם בלי קליטה","en":"Reopen chats offline"},"changes":{"he":["בעדכון הבא ג׳יני תשמור במכשיר את רכיבי WhatsApp וטלגרם שכבר הורדתם.","כשהעדכון מוכן, אפשר להתקין אותו מרשימת השיחות או לבדוק ידנית במסך הזה.","בהרשאות והתראות אפשר להפעיל התראות מטלגרם ומשיחות ג׳יני כל עוד האפליקציה פעילה."],"en":["Updates now keep previously downloaded WhatsApp and Telegram components available on this device.","Install a ready update from the inbox or check for one here.","Turn on Telegram and Genie Direct alerts in Permissions and notifications while Genie is running."]}},{"version":2,"title":{"he":"אנשי קשר והתראות","en":"Contacts and alerts"},"changes":{"he":["שמות מאנשי הקשר מתעדכנים גם אחרי שהשיחה נטענה.","אפשר להפעיל ולבדוק התראות WhatsApp דרך הרשאות והתראות."],"en":["Saved WhatsApp names refresh after a chat has loaded.","Turn on and test WhatsApp alerts in Permissions and notifications."]}},{"version":1,"title":{"he":"ג׳יני במסך הבית","en":"Genie on your Home Screen"},"changes":{"he":["הוסיפו את ג׳יני למסך הבית דרך תפריט השיתוף של Safari.","אפשר לחבר WhatsApp במכשיר הזה ולשמור הודעות לעצמכם."],"en":["Add Genie to your Home Screen from Safari’s Share menu.","Connect WhatsApp on this device and save private notes."]}}];
+const releaseNotes=[{"version":9,"previewSetting":true,"title":{"he":"מי כתב גם כשג׳יני סגורה","en":"WhatsApp previews while Genie is closed"},"changes":{"he":["כשתצוגות מקדימות פעילות, האייפון יכול להתחבר ישירות ל־WhatsApp לזמן קצר כדי להציג מי כתב ומה נשלח. אין צורך במחשב.","אם הסנכרון לא מסתיים בזמן, תתקבל התראה כללית. אפשר לבדוק מה קרה בהרשאות והתראות."],"en":["With previews on, your iPhone can briefly sync directly with WhatsApp to show who wrote and what they sent. No computer needed.","If sync can’t finish in time, the alert stays generic. Check Permissions and notifications for the last result."]}},{"version":8,"title":{"he":"יומן שיחות וצ׳אט ישיר","en":"Call history and Direct chats"},"changes":{"he":["בלשונית השיחות אפשר לדפדף ביומן שסונכרן מ־WhatsApp, לסנן שיחות שלא נענו ולעבור לצ׳אט. חיוג אינו זמין בדפדפן.","שיחות ישירות בין משתמשי ג׳יני נפתחות במסך מלא בטלפון. אפשר לראות עיצוב טקסט, שעה וסימוני מסירה."],"en":["Browse synced WhatsApp calls, filter missed calls and open the related chat. Calling remains unavailable in the browser.","Direct conversations now fill the phone screen, with formatted text, inline timestamps and delivery indicators."]}},{"version":7,"previewSetting":true,"title":{"he":"מי כתב ומה נשלח","en":"See who messaged you"},"changes":{"he":["אפשר להציג שם ותוכן בהתראות WhatsApp, כולל שם השולח בקבוצה. אפשר לשנות את הבחירה גם בהרשאות והתראות.","כשהאייפון מקבל רק איתות בלי פרטי הודעה, ההתראה נשארת כללית."],"en":["Show WhatsApp names, messages and group senders in alerts. You can change this in Permissions and notifications.","If the iPhone receives only a wake signal without message details, the alert stays private."]}},{"version":6,"title":{"he":"הקלדה נוחה יותר באייפון","en":"Typing on iPhone"},"changes":{"he":["תיקנו קפיצה של השיחה בזמן פתיחת המקלדת. שדה ההודעה, הכיתוב לתמונה וכפתור השליחה נשארים מעל המקלדת."],"en":["Fixed a jump when the keyboard opens. The message field, photo caption and Send button stay above the keyboard."]}},{"version":5,"title":{"he":"עדכונים בלי להתחבר מחדש","en":"Update without signing in again"},"changes":{"he":["בפתיחה ובחזרה לג׳יני, האפליקציה בודקת אם יש עדכון ומציגה כפתור להתקנה כשהוא מוכן.","במסך גרסאות ועדכונים אפשר לתקן את קובצי האפליקציה ולפתוח אותה מחדש. השיחות והחיבורים נשמרים."],"en":["Genie checks for updates when you open or return to the app. Tap the banner when an update is ready.","In Releases, repair and reopen the app without removing chats or disconnecting accounts."]}},{"version":4,"title":{"he":"בדיקת התראות ברקע","en":"Check background delivery"},"changes":{"he":["במסך הרשאות והתראות אפשר לראות אם המכשיר קיבל התראת WhatsApp כשג׳יני הייתה ברקע. הבדיקה המקומית נפרדת.","ג׳יני שומרת במכשיר רק אם התקבלה התראה, בלי לשמור את התוכן, השעה או פרטי השולח."],"en":["Permissions and notifications shows whether this device has received WhatsApp push in the background. Local tests are separate.","Only a yes or no is saved on this device. It contains no message, timestamp or sender."]}},{"version":3,"title":{"he":"חוזרים לשיחות גם בלי קליטה","en":"Reopen chats offline"},"changes":{"he":["בעדכון הבא ג׳יני תשמור במכשיר את רכיבי WhatsApp וטלגרם שכבר הורדתם.","כשהעדכון מוכן, אפשר להתקין אותו מרשימת השיחות או לבדוק ידנית במסך הזה.","בהרשאות והתראות אפשר להפעיל התראות מטלגרם ומשיחות ג׳יני כל עוד האפליקציה פעילה."],"en":["Updates now keep previously downloaded WhatsApp and Telegram components available on this device.","Install a ready update from the inbox or check for one here.","Turn on Telegram and Genie Direct alerts in Permissions and notifications while Genie is running."]}},{"version":2,"title":{"he":"אנשי קשר והתראות","en":"Contacts and alerts"},"changes":{"he":["שמות מאנשי הקשר מתעדכנים גם אחרי שהשיחה נטענה.","אפשר להפעיל ולבדוק התראות WhatsApp דרך הרשאות והתראות."],"en":["Saved WhatsApp names refresh after a chat has loaded.","Turn on and test WhatsApp alerts in Permissions and notifications."]}},{"version":1,"title":{"he":"ג׳יני במסך הבית","en":"Genie on your Home Screen"},"changes":{"he":["הוסיפו את ג׳יני למסך הבית דרך תפריט השיתוף של Safari.","אפשר לחבר WhatsApp במכשיר הזה ולשמור הודעות לעצמכם."],"en":["Add Genie to your Home Screen from Safari’s Share menu.","Connect WhatsApp on this device and save private notes."]}}];
 // The host owns verification and installation. This view only requests the
 // revision shown on a control, synchronously with a person's tap.
 window.genieReleases=(()=>{
@@ -37885,7 +37936,7 @@ function telegramAlerts(client,account,valid){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='cebc3eeea5bed213631a',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='21514be97bdeef357466',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

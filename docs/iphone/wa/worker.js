@@ -80,7 +80,7 @@ function mediaScratch(fs) {
   })
 }
 
-function database(sqlite, pool) {
+export function database(sqlite, pool) {
   let db
   // The upstream companion uses numbered $1 parameters. SQLite's native ?1
   // syntax preserves their positions even when SQL references $2 first.
@@ -132,6 +132,9 @@ function database(sqlite, pool) {
   }
 }
 
+export { name, sqliteInit }
+export const wakeGate = 'genie-wa-waking-v1'
+
 async function loadEngine(go) {
   const resp = await fetch(new URL('./engine.wasm.gz', import.meta.url))
   if (!resp.ok || !resp.body) throw new Error('Bundle unavailable')
@@ -149,7 +152,10 @@ function start() {
       !self.WebAssembly?.instantiateStreaming || !self.WebSocket) return 'unsupported'
 
   return new Promise(resolve => {
-    navigator.locks.request(name, {ifAvailable:true}, async lock => {
+    // Wait for a short background sync to finish when the user opens a
+    // push. Other tabs still get the ordinary "busy" result immediately.
+    navigator.locks.request(wakeGate, {mode:'shared'}, () =>
+      navigator.locks.request(name, {ifAvailable:true}, async lock => {
       if (!lock) return resolve('busy')
       // Disable the optional SharedArrayBuffer-based VFS, including its proxy.
       self.sqlite3ApiConfig = {disable:{vfs:{opfs:true, 'opfs-vfs':true, 'opfs-wl':true}}}
@@ -172,11 +178,11 @@ function start() {
         self.genieStore.close()
         pool.pauseVfs()
       }
-    }).catch(() => resolve('unavailable'))
+    })).catch(() => resolve('unavailable'))
   })
 }
 
-self.onmessage = async ({data}) => {
+if (typeof DedicatedWorkerGlobalScope !== 'undefined') self.onmessage = async ({data}) => {
   const {id, request} = data ?? {}
   if (!Number.isSafeInteger(id)) return
   const reply = response => self.postMessage({id, response})

@@ -25,7 +25,7 @@ const {webcrypto}=require('node:crypto');
  const worker={
   async getRegistration(){return registered?wa:{scope:origin+'/',get pushManager(){agentReads++;return null}}},
   async register(path,options){
-   assert.equal(path,'/iphone/wa-push-sw.js');assert.equal(options.scope,'/iphone/wa-alerts/');
+   assert.equal(path,'/iphone/wa-push-sw.js');assert.equal(options.scope,'/iphone/wa-alerts/');assert.equal(options.type,'module');
    registered=true;return wa
   }
  };

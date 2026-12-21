@@ -3460,18 +3460,18 @@
             {
               "id": "R463",
               "request": "Notify immediately about new WhatsApp messages on iPhone, including an opt-in route while Genie is closed, without a connected computer.",
-              "progress": 91,
+              "progress": 94,
               "quality": "test",
               "priority": 0,
-              "note": "Background WhatsApp delivery was confirmed on iPhone. The device records whether the last alert included a preview, separate from registration or a test. Chrome and WebKit exercised the two registrations, fallback and revocation. Verify the new preview path with a real push on a locked iPhone."
+              "note": "Direct background WhatsApp delivery was confirmed on iPhone. With previews enabled, a trusted wake can briefly reconnect the existing local account. WebKit checks covered zero windows, database handoff, interrupted sync, network timeout and private fallback. Confirm a real locked-device push after updating."
             },
             {
               "id": "R465",
-              "request": "Show the WhatsApp sender and message in iPhone alerts, including group senders and media previews, with a choice to hide Lock Screen details.",
-              "progress": 85,
+              "request": "Show the WhatsApp sender and message while the iPhone is locked and Genie is fully closed, without a linked computer. Include group senders, media labels and a choice to hide Lock Screen details.",
+              "progress": 93,
               "quality": "test",
               "priority": 0,
-              "note": "Web 7 adds a preview switch. Synthetic Go, Chrome and WebKit checks covered exact unread messages, group names, captions, stale alerts, privacy and provider notification payloads. A wake signal without a supplied preview or running linked client stays generic. Verify the actual provider payload on a locked iPhone."
+              "note": "Web 9 adds on-device sync for wake-only pushes. An isolated WebKit build with no windows showed two synthetic arrivals and retained their unread state. Go tests cover group senders, stale, muted, archived, withdrawn and private messages. The permissions panel reports the last outcome. A real WhatsApp preview on a locked iPhone still needs verification."
             },
             {
               "id": "R455",

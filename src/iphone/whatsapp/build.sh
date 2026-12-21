@@ -22,12 +22,14 @@ mkdir -p "$stage/out"
   # Schedule the existing close logic asynchronously in the browser build
   # only, leaving the module cache and all native builds untouched.
   ws="$(go list -f '{{.Dir}}' github.com/coder/websocket)"
+  client="$(go list -f '{{.Dir}}' github.com/polymorfa/hypermeow)"
   mkdir -p "$stage/companion/pwa"
   cp ./*.go go.mod go.sum "$stage/companion/"
   cp ../iphone/whatsapp/{main,sqlite}.go "$stage/companion/pwa/"
   cp -R "$ws" "$stage/companion/browser-websocket"
   cd "$stage/companion"
-  chmod -R u+w browser-websocket
+  cp -R "$client" browser-client
+  chmod -R u+w browser-websocket browser-client
   python3 - <<'PYFIX'
 from pathlib import Path
 p = Path('browser-websocket/ws_js.go')
@@ -35,9 +37,32 @@ src = p.read_text()
 marker = 'c.setCloseErr(errors.New(v.Get("message").String()))\n\t\tc.closeWithInternal()'
 if src.count(marker) != 1:
     raise SystemExit("Check whether the WebSocket error callback still needs asynchronous close")
-p.write_text(src.replace(marker, marker.replace('c.closeWithInternal()', 'go c.closeWithInternal()')))
+src = src.replace(marker, marker.replace('c.closeWithInternal()', 'go c.closeWithInternal()'))
+# A one-shot worker must detach before Go exits. Browser WebSockets reject
+# reserved close codes (including GoingAway) and can wait indefinitely for
+# a peer to close. The interactive client retains its normal close handshake.
+marker = 'err := c.ws.Close(int(code), reason)'
+if src.count(marker) != 1:
+    raise SystemExit("Review the browser WebSocket close lifecycle")
+p.write_text(src.replace(marker, """if js.Global().Get("genieWake").Type() == js.TypeObject {
+        c.releaseOnClose()
+        c.releaseOnError()
+        c.releaseOnMessage()
+        err := c.ws.Close(1000, "")
+        c.close(net.ErrClosed, err == nil)
+        return err
+    }
+    """ + marker))
+# Respect caller cancellation during the initial network wait. The pinned
+# upstream wait otherwise holds the database for 20 seconds on a dead link.
+p = Path('browser-client/handshake.go')
+src = p.read_text()
+marker = 'case <-time.After(NoiseHandshakeResponseTimeout):'
+if src.count(marker) != 1:
+    raise SystemExit("Review client cancellation while connecting")
+p.write_text(src.replace(marker, 'case <-ctx.Done():\n\t\treturn ctx.Err()\n\t' + marker))
 PYFIX
-  go mod edit -replace=github.com/coder/websocket=./browser-websocket
+  go mod edit -replace=github.com/coder/websocket=./browser-websocket -replace=github.com/polymorfa/hypermeow=./browser-client
   export GOOS=js GOARCH=wasm CGO_ENABLED=0
   go build -trimpath -buildvcs=false -ldflags="-s -w -buildid= -X main.clientVersion=$revision" -o "$stage/engine.wasm" ./pwa
   go list -deps -f '{{with .Module}}{{.Path}} {{.Dir}}{{end}}' ./pwa | LC_ALL=C sort -u > "$stage/modules"

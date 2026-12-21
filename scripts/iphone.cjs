@@ -99,7 +99,12 @@ ${meta}
  // after the shared interface and embedded fonts grow.
  const sheet=app.match(/<style>([\s\S]*?)<\/style>/);
  if(!sheet)throw Error('Missing Genie stylesheet');
- put('wa-push-sw.js',src('wa-receipt.js')+'\n'+src('wa-push-sw.js'));
+ const format=src('push.js').match(/\/\/ BEGIN genieWaCard[\s\S]*?\/\/ END genieWaCard/);
+ if(!format)throw Error('Missing WhatsApp preview formatter');
+ const wakeAssets=Object.fromEntries(['engine.wasm.gz','sqlite3.wasm'].map(file=>
+  [file,hash(fs.readFileSync(path.join(dir,'wa',file)))]));
+ put('wa-push-sw.js',[src('wa-receipt.js'),format[0],src('wa-wake.js')
+  .replace('/*WA_WAKE_ASSETS*/{}',JSON.stringify(wakeAssets)),src('wa-push-sw.js')].join('\n'));
  put('app.css',sheet[1].trim()+'\n');
  patch(sheet[0],'<link rel="stylesheet" href="./app.css">');
  patch("style-src 'unsafe-inline';","style-src 'self' 'unsafe-inline';");

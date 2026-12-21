@@ -1,3 +1,47 @@
+// BEGIN genieWaCard
+// Shared by the page and the push worker. Only pass the engine's response
+// for an exact eligible unread revision. Never format the raw push here.
+function genieWaCard(detail,he,plainPreview){
+ if(!detail||detail.error||typeof detail.group!=='boolean')return null;
+ function line(value,limit){
+  if(typeof value!=='string'||value.length>4096)return '';
+  const clean=value.replace(/[\u0000-\u001f\u007f-\u009f\u200b\u2028-\u202e\u2066-\u2069\ufeff]/g,' ')
+   .replace(/\s+/g,' ').trim();
+  if(/@(?:s\.whatsapp\.net|g\.us|lid|broadcast|newsletter|hosted|c\.us)\b|GENIE-ASSISTANT|GCF1\./i.test(clean))return '';
+  if(clean.length<=limit)return clean;
+  const chars=Array.from(clean);
+  return chars.length<=limit?clean:chars.slice(0,limit-1).join('').trimEnd()+'…'
+ }
+ function label(value){
+  const name=line(value,64);
+  return /^[\d\s()+.\-…]+$/.test(name)?'':name
+ }
+ const text=typeof detail.text==='string'?detail.text.slice(0,1280):'';
+ function caption(){
+  // The worker has no DOM. Strip only simple, paired markup at word
+  // boundaries, preserving URL paths, file_names and literal punctuation.
+  const readable=plainPreview?.(text)??text.replace(/(^|\s)([*_~`])([^\s*_~`](?:[^*_~`\r\n]*?[^\s*_~`])?)\2(?=$|[\s.!?,:;…])/gu,'$1$3');
+  return line(readable,200)
+ }
+ let body;
+ switch(detail.kind){
+  case 'text':body=caption()||(he?'הודעה חדשה ב־WhatsApp':'New WhatsApp message');break;
+  case 'photo':body='📷 '+(caption()||(he?'תמונה':'Photo'));break;
+  case 'video':body='🎥 '+(caption()||(he?'סרטון':'Video'));break;
+  case 'file':body='📎 '+(caption()||(he?'מסמך':'Document'));break;
+  case 'poll':body='📊 '+(caption()||(he?'סקר':'Poll'));break;
+  case 'contact':body=he?'👤 איש קשר':'👤 Contact';break;
+  case 'location':body=he?'📍 מיקום':'📍 Location';break;
+  case 'sticker':body=he?'מדבקה':'Sticker';break;
+  case 'audio':body=text==='🎵 Audio'?(he?'🎵 שמע':'🎵 Audio'):(he?'🎙 הודעה קולית':'🎙 Voice message');break;
+  default:return null
+ }
+ const sender=label(detail.sender),name=label(detail.name);
+ const title=name||(!detail.group&&sender)||(detail.group?(he?'קבוצה ב־WhatsApp':'WhatsApp group'):'WhatsApp');
+ return {title,body:(detail.group&&sender?sender+': ':'')+body}
+}
+// END genieWaCard
+
 // One explicit sender per installation. Only the approved Iroh peer gets the
 // subscription. The service worker never receives the agent's identity.
 window.geniePush=(()=>{
@@ -143,18 +187,6 @@ window.geniePush=(()=>{
   async function background(){
    try{return await window.genieWaPreview?.registration?.()}catch{return null}
   }
-  function line(value,limit){
-   if(typeof value!=='string'||/@(?:s\.whatsapp\.net|g\.us|lid|broadcast|newsletter|hosted|c\.us)\b|GENIE-ASSISTANT|GCF1\./i.test(value))return '';
-   const clean=value.replace(/[\u0000-\u001f\u007f-\u009f\u200b\u2028-\u202e\u2066-\u2069\ufeff]/g,' ')
-    .replace(/\s+/g,' ').trim();
-   if(clean.length<=limit)return clean;
-   const chars=Array.from(clean);
-   return chars.length<=limit?clean:chars.slice(0,limit-1).join('').trimEnd()+'…'
-  }
-  function label(value){
-   const name=line(value,64);
-   return /^[\d\s()+.-]+$/.test(name)?'':name
-  }
   // The only source of display text is a local read of this exact revision.
   // Never interpolate push payloads, raw addresses, media URLs or alert metadata.
   async function preview(job,row){
@@ -162,29 +194,13 @@ window.geniePush=(()=>{
    const detail=await job.read.preview(row.ticket,row.version);
    if(!previews()||detail?.error)return;
    // The engine returns {} for a stale, deleted, hidden or muted message.
-   if(!detail||typeof detail.kind!=='string'||typeof detail.group!=='boolean')return null;
-   const opts=options(row.ticket),he=opts.lang==='he';
-   const text=typeof detail.text==='string'?detail.text.slice(0,1280):'';
-   const caption=line(window.genieIphone?.plainPreview?.(text)??text,200);
-   let body;
-   switch(detail.kind){
-    case 'text':body=caption;break;
-    case 'photo':body='📷 '+(caption||(he?'תמונה':'Photo'));break;
-    case 'video':body='🎥 '+(caption||(he?'סרטון':'Video'));break;
-    case 'file':body='📎 '+(caption||(he?'מסמך':'Document'));break;
-    case 'poll':body='📊 '+(caption||(he?'סקר':'Poll'));break;
-    case 'contact':body=he?'👤 איש קשר':'👤 Contact';break;
-    case 'location':body=he?'📍 מיקום':'📍 Location';break;
-    case 'sticker':body=he?'מדבקה':'Sticker';break;
-    case 'audio':body=text==='🎵 Audio'?(he?'🎵 שמע':'🎵 Audio'):(he?'🎙 הודעה קולית':'🎙 Voice message');break;
-    default:return null
-   }
-   const sender=label(detail.sender),name=label(detail.name);
-   const title=name||(!detail.group&&sender)||(detail.group?(he?'קבוצה ב־WhatsApp':'WhatsApp group'):'WhatsApp');
-   opts.body=(detail.group&&sender?sender+': ':'')+(body||opts.body);
+   const opts=options(row.ticket);
+   const card=genieWaCard(detail,opts.lang==='he',window.genieIphone?.plainPreview);
+   if(!card)return null;
+   opts.body=card.body;
    opts.dir='auto';
    if(Number.isSafeInteger(detail.time)&&detail.time>0)opts.timestamp=detail.time;
-   return {title,options:opts}
+   return {title:card.title,options:opts}
   }
   // A background wake can race live sync. Keep only one short-lived ticket,
   // never the message text. Resolve again before handing it to the push worker.

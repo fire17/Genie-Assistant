@@ -151,14 +151,35 @@
      detail=l('Registered. To check delivery, lock the phone and wait for a new WhatsApp message.',
       'המכשיר נרשם. לבדיקת הקבלה, נעלו את המסך וחכו להודעת WhatsApp חדשה.');
      const rev=++generation;
-     Promise.all([window.genieWaPush?.received?.(),window.genieWaPush?.lastAlert?.()]).then(([seen,last])=>{
+     Promise.all([window.genieWaPush?.received?.(),window.genieWaPush?.lastAlert?.(),window.genieWaPush?.wake?.()]).then(([seen,last,wake])=>{
       if(seen&&rev===generation&&panel.open&&row.dataset.state==='enabled'&&!row.dataset.pending&&!message){
-       hint.textContent=last==='preview'?l('The last background alert included a preview.',
+       // Keep only a local outcome, never a sender, address or message.
+       const result={
+        synced:l('This device synced the last preview while Genie was in the background.',
+         'המכשיר סנכרן את התצוגה המקדימה האחרונה כשג׳יני הייתה ברקע.'),
+        offline:l('The last alert arrived, but this device couldn’t reach WhatsApp in time.',
+         'ההתראה האחרונה התקבלה, אבל המכשיר לא הצליח להתחבר ל־WhatsApp בזמן.'),
+        timeout:l('The last sync took too long. The alert stayed private.',
+         'הסנכרון האחרון ארך יותר מדי זמן. ההתראה נשארה פרטית.'),
+        busy:l('Another Genie window was using WhatsApp when the last alert arrived.',
+         'חלון אחר של ג׳יני השתמש ב־WhatsApp כשההתראה האחרונה הגיעה.'),
+        empty:l('No new message was available to preview during the last sync.',
+         'בסנכרון האחרון לא נמצאה הודעה חדשה שאפשר להציג.'),
+        unlinked:l('Open WhatsApp in Genie to refresh the connection for previews.',
+         'פתחו את WhatsApp בג׳יני כדי לרענן את החיבור לתצוגות מקדימות.'),
+        storage:l('This device couldn’t open the local chat database in the background.',
+         'המכשיר לא הצליח לפתוח את מסד ההודעות המקומי ברקע.'),
+        assets:l('Open Genie with internet access to finish loading WhatsApp.',
+         'פתחו את ג׳יני עם חיבור לאינטרנט כדי לסיים את טעינת WhatsApp.'),
+        unsupported:l('This browser needs an open Genie window for local previews.',
+         'בדפדפן זה נדרש חלון פתוח של ג׳יני לתצוגה מקדימה מקומית.')
+       }[wake];
+       hint.textContent=result||(last==='preview'?l('The last background alert included a preview.',
         'ההתראה האחרונה ברקע כללה תצוגה מקדימה.'):
         last==='unavailable'?l('The last alert arrived without a usable preview. Open Genie to sync the message.',
          'להתראה האחרונה לא הייתה תצוגה מקדימה זמינה. פתחו את ג׳יני לסנכרון ההודעה.'):
         l('This device has received WhatsApp push while Genie was in the background.',
-        'המכשיר קיבל התראת WhatsApp כשג׳יני הייתה ברקע.')
+        'המכשיר קיבל התראת WhatsApp כשג׳יני הייתה ברקע.'))
       }
      }).catch(()=>{})
     }

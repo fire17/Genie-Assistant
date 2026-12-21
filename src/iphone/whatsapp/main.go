@@ -16,7 +16,7 @@ import (
 )
 
 var clientVersion string
-var engine = wa.Open("/")
+var engine = wa.OpenBrowser("/")
 
 func encoded(field string, data []byte) string {
 	out, _ := json.Marshal(map[string]string{field: base64.StdEncoding.EncodeToString(data)})
@@ -78,6 +78,20 @@ func main() {
 		return
 	}
 	store.SetWAVersion(version)
+	// A push starts a single-purpose, short-lived instance. It never
+	// installs the page request handler, pairing or notification actions.
+	wake := js.Global().Get("genieWake")
+	if wake.Type() == js.TypeObject {
+		cancel := js.FuncOf(func(js.Value, []js.Value) any {
+			go engine.CancelBrowserWake()
+			return nil
+		})
+		wake.Set("cancel", cancel)
+		defer cancel.Release()
+		defer wake.Delete("cancel")
+		wake.Set("result", string(engine.BrowserWake(wake.Get("binding").String(), wake.Get("budget").Int())))
+		return
+	}
 	js.Global().Set("genieRequest", js.FuncOf(func(_ js.Value, args []js.Value) any {
 		input, resolve := args[0].String(), args[1]
 		// Some operations wait for WhatsApp or the next pairing rotation.

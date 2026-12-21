@@ -4,6 +4,35 @@ const assert=require('node:assert/strict');
 const {chromium,webkit}=require('playwright-core');
 const path=require('node:path');
 const src=file=>path.resolve(__dirname,'../src/iphone',file);
+function cards(){
+ // Extract exactly the shared worker portion in a realm with no page,
+ // application state, notification registration or browser storage.
+ const source=require('node:fs').readFileSync(src('push.js'),'utf8');
+ const code=source.split('// BEGIN genieWaCard')[1].split('// END genieWaCard')[0];
+ const format=require('node:vm').runInNewContext(code+'\ngenieWaCard');
+ const detail={kind:'text',group:false,name:'Example\nContact',text:'*Morning*\n _team_ 👋'};
+ assert.deepEqual({...format(detail,false)},{title:'Example Contact',body:'Morning team 👋'});
+ assert.deepEqual({...format({...detail,group:true,kind:'photo',name:'Test group',sender:'בדיקה',text:'*Sunrise*'},true)},
+  {title:'Test group',body:'בדיקה: 📷 Sunrise'});
+ assert.equal(format({...detail,text:'a_b_c https://example.invalid/a_b_c ~old~ `new`'},false).body,
+  'a_b_c https://example.invalid/a_b_c old new');
+ for(const [kind,en,he] of [['audio','🎙 Voice message','🎙 הודעה קולית'],['file','📎 Document','📎 מסמך'],
+   ['video','🎥 Video','🎥 סרטון'],['poll','📊 Poll','📊 סקר'],['location','📍 Location','📍 מיקום'],
+   ['sticker','Sticker','מדבקה'],['contact','👤 Contact','👤 איש קשר']]){
+  const value={kind,group:true,sender:'test@lid',name:'123456',text:''};
+  assert.deepEqual({...format(value,false)},{title:'WhatsApp group',body:en});
+  assert.deepEqual({...format(value,true)},{title:'קבוצה ב־WhatsApp',body:he})
+ }
+ assert.equal(format({...detail,kind:'audio',text:'🎵 Audio'},true).body,'🎵 שמע');
+ for(const text of ['GENIE-ASSISTANT sample','GCF1.sample','member@s.whatsapp.net']){
+  assert.equal(format({...detail,text},false).body,'New WhatsApp message')
+ }
+ const many='🙂'.repeat(240);
+ assert.equal(format({...detail,text:many},false).body,'🙂'.repeat(199)+'…');
+ for(const kind of ['unknown','masked','once','ephemeral','deleted'])assert.equal(format({...detail,kind},false),null);
+ for(const invalid of [null,{}, {...detail,error:true}, {...detail,group:0}])assert.equal(format(invalid,false),null);
+ console.log('Shared WhatsApp cards, no-window formatting, localized media and private content checks passed')
+}
 async function bridge(){
  const vm=require('node:vm'),fs=require('node:fs');
  const listeners={},swListeners={},clients={},messages=[],records=[],operations=[];
@@ -141,6 +170,7 @@ async function test(browser,lang){
     window.genieWaPush={
      status:async()=>remote,
      received:()=>genieWaReceipt('read'),
+     lastAlert:()=>genieWaReceipt('lastAlert'),wake:()=>genieWaReceipt('wake'),
      enable:async()=>{if(!registered++)throw Error('registration');remote='enabled';return true},
      disable:async()=>{remote='off';return true}
     }
@@ -190,6 +220,13 @@ async function test(browser,lang){
    return [before,await genieWaReceipt('read')]
   }),[false,true]);
   await hint.filter({hasText:/has received|המכשיר קיבל/}).waitFor();
+  for(const [wake,match] of [['synced',/synced the last preview|סנכרן את התצוגה/],['timeout',/took too long|ארך יותר מדי/]]){
+   await p.evaluate(async wake=>{
+    await genieWaReceipt('received',{wake,kind:wake==='synced'?'preview':'unavailable'});
+    window.dispatchEvent(new Event('geniepushchange'))
+   },wake);
+   await hint.filter({hasText:match}).waitFor()
+  }
   assert.deepEqual(await p.evaluate(async()=>{
    await genieWaReceipt('arm');const fresh=await genieWaReceipt('read');
    await genieWaReceipt('received');await genieWaReceipt('forget');
@@ -315,6 +352,7 @@ async function test(browser,lang){
  }finally{await p.close()}
 }
 (async()=>{
+ cards();
  await bridge();
  const browser=process.env.GENIE_TEST_WEBKIT==='1'?await webkit.launch():await chromium.launch({channel:'chrome'});
  try{await test(browser,'en');await test(browser,'he')}finally{await browser.close()}

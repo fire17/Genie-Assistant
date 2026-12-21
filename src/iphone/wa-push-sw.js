@@ -32,23 +32,30 @@ async function localCard(views){
  const title=clean(card.title,64),body=clean(card.options.body,270);
  if(title&&body)return {title,body,ticket}
 }
-async function providerCard(event){
- // A cold start cannot open the dedicated page's live message database.
- // Accept only a proposed notification on the acknowledged subscription.
- // A wake signal or an arbitrary JSON text field is never a preview.
+async function providerCard(event,canWake,he,deadline,state){
+ // No window required. A push may offer a complete notification or
+ // simply wake the on-device client. Never accept arbitrary text or IDs.
  const sub=await self.registration.pushManager?.getSubscription();
  const key=await genieWaProvider(sub);
  if(!key||!await genieWaReceipt('bound',key))return;
  let notice=event.notification;
  if(!notice){
   let payload;
-  try{payload=event.data?.json()}catch{return}
+  try{payload=event.data?.json()}catch{}
   notice=payload?.notification
  }
  const title=clean(notice?.title,64),body=clean(notice?.body,240);
- if(title&&body&&!/^[\d\s()+.-]+$/.test(title))return {title,body}
+ // A generic provider banner is also a wake. It must not bypass sync.
+ if(title&&body&&!/^(?:[\d\s()+.-]+|WhatsApp(?: Web)?|Genie(?: Chat)?)$/i.test(title)&&
+    !/^(?:new (?:whatsapp )?message|הודעה חדשה(?: ב־WhatsApp)?)[.!]?$/i.test(body))return {title,body}
+ if(!canWake)return;
+ const binding=await genieWaReceipt('account');
+ if(!binding)return;
+ state.wake='timeout';
+ return coldCard(binding,he,deadline,state)
 }
 async function display(event){
+ const deadline=Date.now()+5800,state={};
  const own=self.registration.scope===self.location.origin+'/iphone/wa-alerts/';
  const locale=own&&await within(genieWaReceipt('locale'),300);
  const he=/^(he|iw)\b/i.test(locale||self.navigator.language);
@@ -62,11 +69,10 @@ async function display(event){
   card=await within((async()=>{
    if(!await genieWaReceipt('previews'))return;
    requested=true;
-   const provider=providerCard(event).catch(()=>null);
    const local=await localCard(views||[]);
-   const result=local||await provider;
+   const result=local||await providerCard(event,background,he,deadline,state);
    if(result&&await genieWaReceipt('previews'))return result
-  })(),2150)
+  })(),Math.max(0,deadline-Date.now()))
  }
  if(card){
   options.dir='auto';options.body=card.body;
@@ -77,7 +83,9 @@ async function display(event){
   }
  }
  await self.registration.showNotification(card?.title||'Genie',options);
- if(background)await genieWaReceipt('received',card?'preview':requested?'unavailable':'private')
+ if(background)await genieWaReceipt('received',{
+  kind:card?'preview':requested?'unavailable':'private',wake:state.wake
+ })
 }
 self.addEventListener('push',event=>{
  event.waitUntil(Promise.all([display(event),self.navigator.setAppBadge?.().catch(()=>{})]))
