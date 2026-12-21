@@ -10,6 +10,32 @@
  flex:0 0 auto;padding-inline:13px;background:#a1faee20;box-shadow:inset 0 0 0 1px #afffeb70;
  color:var(--ice);font-size:14px;font-weight:650
 }
+/* Main and the grid anchor a scrollable row. Leave a glimpse of the
+   next channel on phones and let wider screens use all available space. */
+#glass #sourceStrip>button{flex:0 0 42px}
+#glass #sourceStrip>button[aria-pressed=true]{flex-basis:auto}
+.sourceRail{
+ display:flex;align-items:center;flex:1;min-width:0;height:100%;overflow-x:auto;overflow-y:hidden;
+ scrollbar-width:none;overscroll-behavior-x:contain;overflow-anchor:none;
+ user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-x;
+ --start:#000;--end:#000;--flow:to right;
+ mask-image:linear-gradient(var(--flow),var(--start),#000 21px,#000 calc(100% - 21px),var(--end))
+}
+.sourceRail:dir(rtl){--flow:to left}
+.sourceRail.moreStart:not(.sorting){--start:transparent}
+.sourceRail.moreEnd:not(.sorting){--end:transparent}
+.sourceRail::-webkit-scrollbar{display:none}
+#glass #sourceStrip .sourceRail button[aria-pressed=false]{flex:1 0 clamp(42px,22%,60px)}
+#glass #sourceStrip .sourceRail button{cursor:grab;max-width:100%}
+.sourceRail .sourceName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#glass #sourceStrip .sourceRail button.lifted{
+ z-index:1;cursor:grabbing;background:#386079;color:#dcfff9;
+ box-shadow:inset 0 0 0 1.5px #a7fff5,0 2px 6px #0917326b
+}
+@media(prefers-reduced-motion:no-preference){
+ #glass #sourceStrip .sourceRail.sorting button:not(.lifted){transition:transform .14s ease-out}
+ .sourceRail .lifted .sourceGlyph{transform:scale(1.1);transition:transform .14s ease-out}
+}
 #sourceStrip button[aria-pressed=false] .sourceName,#sourceStrip button[aria-pressed=true] .sourceCount{display:none}
 #glass .sourceGlyph{position:relative;display:grid;flex:none;place-items:center;width:23px;height:23px}
 #glass .sourceGlyph :is(svg,img){width:100%;height:100%;display:block;color:inherit}

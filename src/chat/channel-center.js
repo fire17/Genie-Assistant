@@ -144,8 +144,8 @@ function channelCenter(body,focus){
  }
  const sides=[side(0),side(1)];
  preview.append(sides[0],main,sides[1]);
- const info=node('p','mainHint',l('ארבעת הערוצים הראשונים יופיעו לצד ״ראשי״. לשינוי הסדר גררו את הנקודות או לחצו עליהן להצגת חצים.',
-  'The first four channels appear beside Main. Drag the dots to reorder, or tap them for arrows.'));
+ const info=node('p','mainHint',l('גררו את הנקודות או לחצו עליהן להצגת חצים. בפס הערוצים אפשר להחליק לצדדים, או ללחוץ לחיצה ארוכה ולגרור לשינוי הסדר.',
+  'Drag the dots or tap them for arrows. On the home screen, swipe the channel bar to see more, or hold and drag to reorder.'));
  const hint=node('p','mainHint',l('לחיצה ארוכה על שיחה מאפשרת לבחור בנפרד. השינוי לא משפיע על החיבור או על הארכיון.',
   'Long-press a chat to choose individually. Connections and archives stay as they are.'));
  chatInfo.querySelector('.infoBar h2').append(node('span','mainSection',title));

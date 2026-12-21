@@ -322,15 +322,15 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "The gear and source long press open the same screen. Changes save immediately on this device and can be reversed with the same switch. The preview follows the switches. Android test-main-inbox checks all eight defaults, connection navigation, persistence and isolation from provider operations. Live account changes remain untested."
+              "note": "Use the gear or hold a source inside the grid to open the settings screen. A hold on the compact bar now reorders channels. Changes save immediately on this device and can be reversed with the same switch. The preview follows the switches. Android test-main-inbox checks all eight defaults, connection navigation, persistence and isolation from provider operations. Live account changes remain untested."
             },
             {
               "id": "R418",
-              "request": "Reorder channels in Channels and connections. Keep the first four shortcuts beside Main and use the same saved order in the full grid without changing chat visibility.",
+              "request": "Reorder channels in Channels and connections or hold and drag a channel directly on the compact bar. Keep Main pinned with the first four shortcuts initially in view. Swipe horizontally to reach more without opening the grid. Save the same order across views without changing chat visibility.",
               "progress": 100,
               "quality": "verified",
               "priority": 2,
-              "note": "Android test-main-inbox covers English and Hebrew touch dragging, edge scrolling, cancellation, tap arrows, keyboard movement, reload, the active overflow shortcut and isolation from connection actions. Settings are local to the device. Android Checks 308 passed after the grip began handling touch release directly. Order controls shipped in 216. Android Checks 320 and Device lab 243 passed for 218. Preview cards stay mounted after a move and reveal the correct switch without changing it. UI update proof 31 verified tap-to-install over cellular from APK 217 to UI 218, release notes and offline restart without replacing the APK."
+              "note": "Android test-main-inbox checks swipes, stationary holds, dragging to both ends, cancellation, Back, arrows, reload and grid selection in Hebrew and English. The compact bar now scrolls to a selected source instead of borrowing the fourth slot. Unread updates preserve the scroll position. No connection or messaging actions fired. Settings are local to the device. Android Checks 308 passed after the grip began handling touch release directly. Order controls shipped in 216. Android Checks 320 and Device lab 243 passed for 218. Preview cards stay mounted after a move and reveal the correct switch without changing it. UI update proof 31 verified tap-to-install over cellular from APK 217 to UI 218, release notes and offline restart without replacing the APK."
             },
             {
               "id": "R402",

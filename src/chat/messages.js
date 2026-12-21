@@ -1440,6 +1440,7 @@ EMOJI_PICKER
 SELECTION_ACTIONS
 DOCK_LOGIC
 function goBack(){
+ if(window.sourceStrip?.back())return;
  if(window.genieConsent.back()||window.genieLab?.back())return;
  if(window.agentPeer?.back())return;
  if(window.genieCamera?.back())return;

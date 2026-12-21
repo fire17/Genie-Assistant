@@ -105,6 +105,82 @@ async function exercise(browser,dir,smsOnly=false){
    assert.deepEqual(await p.evaluate(()=>ops),[]);
    return
   }
+  async function swipeChannels(){
+   const rail=el('#sourceStrip .sourceRail'),lifted=rail.locator('.lifted');
+   const current=()=>p.evaluate(()=>inboxSources.ids);
+   const saved=()=>p.evaluate(()=>localStorage.getItem('genie.inbox.sources.v1'));
+   const original=await current(),before=await saved();
+   const direction=dir==='rtl'?-1:1;
+   await rail.waitFor();
+   await rail.evaluate(r=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+   const box=await rail.boundingBox(),mid={x:box.x+box.width/2,y:box.y+box.height/2};
+   const at=f=>({...mid,x:mid.x+direction*box.width*f});
+   const point=async id=>{
+    const b=await key(id).boundingBox();
+    return {x:b.x+b.width/2,y:b.y+b.height/2}
+   };
+   const touch=(type,pt)=>cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints:pt?[pt]:[]});
+   const lift=async id=>{
+    await touch('Start',await point(id));
+    await lifted.waitFor();
+    assert(await el('#chatInfo').isHidden());
+    assert.equal(await lifted.getAttribute('data-inbox-source'),id)
+   };
+   const edge=async end=>p.waitForFunction(end=>{
+    const r=document.querySelector('.sourceRail'),x=Math.abs(r.scrollLeft);
+    return end?x>=r.scrollWidth-r.clientWidth-2:x<=2
+   },end);
+   const swipe=async sign=>{
+    await touch('Start',at(.435*sign));
+    for(let i=1;i<=8;i++)await touch('Move',at((.435-.138*i)*sign));
+    await touch('End')
+   };
+   await swipe(1);await edge(true);
+   await p.evaluate(()=>sourceStrip.render());
+   assert(await rail.evaluate(r=>Math.abs(r.scrollLeft)>60),'Updating badges must not reset a swipe');
+   assert(await key('agents').evaluate(b=>{
+    const r=b.getBoundingClientRect();
+    return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+   }),'The last source should be tappable without opening the grid');
+   await swipe(-1);await edge(false);
+   await lift('sms');await touch('End');
+   assert(await el('#chatInfo').isHidden());
+   await lift('telegram');
+   await touch('Move',await point('whatsapp'));
+   await touch('Cancel');await lifted.waitFor({state:'hidden'});
+   await lift('sms');await touch('Move',await point('telegram'));
+   await p.keyboard.press('Escape');await touch('End');
+   assert(await rail.isVisible(),'Back should cancel the drag and stay in the inbox');
+   assert.equal(await saved(),before);
+   assert.deepEqual(await current(),original);
+   assert.equal(await p.evaluate(()=>inboxSources.active),'main');
+   // Reach both ends under a stationary finger without opening the grid.
+   await lift('whatsapp');
+   await touch('Move',at(.49));
+   await edge(true);
+   assert.equal(await saved(),before);
+   await touch('End');
+   assert.deepEqual(await current(),[...original.slice(1),'whatsapp']);
+   assert.equal(await p.evaluate(()=>inboxSources.active),'main');
+   await lift('whatsapp');
+   await touch('Move',at(-.49));
+   await edge(false);
+   await touch('End');
+   assert.deepEqual(await current(),original);
+   assert.equal(await p.evaluate(()=>inboxSources.active),'main');
+   await lift('telegram');await touch('Move',await point('whatsapp'));await touch('End');
+   const moved=['telegram','whatsapp','sms',...original.slice(3)];
+   assert.deepEqual(JSON.parse(await saved()).order,moved);
+   await enter();
+   await el('#sourceSettings').tap();
+   assert.deepEqual(await el('[data-reorder]').evaluateAll(a=>a.map(i=>i.dataset.reorder)),moved);
+   await el('#chatInfo .infoBar button').tap();
+   const next=direction===1?'ArrowRight':'ArrowLeft';
+   await key('telegram').press('Alt+'+next);await key('telegram').press('Alt+'+next);
+   assert.deepEqual(await current(),original);
+   assert.deepEqual(await p.evaluate(()=>ops),[]);
+   await select('telegram');await select('main')
+  }
   async function sortChannels(){
    const ids=sel=>el(sel+' [data-inbox-source]:visible').evaluateAll(a=>a.map(b=>b.dataset.inboxSource));
    const order=()=>el('#chatInfo [data-reorder]').evaluateAll(a=>a.map(b=>b.dataset.reorder));
@@ -171,12 +247,19 @@ async function exercise(browser,dir,smsOnly=false){
    assert.deepEqual(await el('.mainIcons .feedMark').evaluateAll(a=>a.map(i=>i.dataset.source)),
     custom.filter(id=>!['sms','telegram'].includes(id)));
    await el('#chatInfo .infoBar button').tap();
-   const quick=['main',...custom.slice(0,4)];
+   const quick=['main',...custom];
+   const fullyVisible=id=>key(id).evaluate(b=>{
+    const r=b.getBoundingClientRect(),box=b.parentElement.getBoundingClientRect();
+    return r.left>=box.left-1&&r.right<=box.right+1
+   });
+   for(const id of custom.slice(0,4))assert(await fullyVisible(id));
+   assert.equal(await fullyVisible('gmail'),false);
    assert.deepEqual(await ids('#sourceStrip'),quick);
    await el('#sourceGridKey').tap();
    assert.deepEqual(await ids('#sourceGrid'),['main',...custom]);
    await el('#sourceGrid [data-inbox-source=gmail]').tap();
-   assert.deepEqual(await ids('#sourceStrip'),[...quick.slice(0,4),'gmail']);
+   assert.deepEqual(await ids('#sourceStrip'),quick);
+   assert(await fullyVisible('gmail'),'Selecting a distant source reveals it in place');
    await select('main');
    assert.deepEqual(await ids('#sourceStrip'),quick);
    await checkMain();
@@ -193,17 +276,18 @@ async function exercise(browser,dir,smsOnly=false){
    await handle('messenger').press('ArrowDown');
    assert.deepEqual(await order(),original);
    await el('#chatInfo .infoBar button').tap();
-   assert.deepEqual(await ids('#sourceStrip'),['main',...original.slice(0,4)])
+   assert.deepEqual(await ids('#sourceStrip'),['main',...original])
   }
   await enter();
+  await swipeChannels();
   await sortChannels();
   await checkMain();
   assert.equal(await key('main').locator('.sourceName').textContent(),dir==='rtl'?'ראשי':'Main');
-  const compact=await el('#sourceStrip button:visible, #sourceSettings').evaluateAll(items=>items.every(el=>{
+  const compact=await el('#sourceStrip>button, #sourceStrip .sourceRail button:nth-child(-n+4), #sourceSettings').evaluateAll(items=>items.every(el=>{
    const r=el.getBoundingClientRect();
    return r.left>=0&&r.right<=innerWidth&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
   }));
-  assert(compact,'All visible source controls must fit the viewport and receive taps');
+  assert(compact,'The pinned buttons and first four shortcuts must fit the viewport and receive taps');
   await el('#searchBox').fill('Alias');
   await p.waitForFunction(()=>waChat.query==='Alias');
   assert.equal(await rows.count(),0,'Hidden address matched a visible contact');
@@ -327,6 +411,6 @@ async function exercise(browser,dir,smsOnly=false){
  try{
   for(const dir of ['ltr','rtl'])await exercise(browser,dir);
   await exercise(browser,'ltr',true);
-  console.log('Main defaults, channel order, sources, Telegram and agent filters, merged previews, overrides, local archive and standalone SMS passed')
+  console.log('Main defaults, swipe, in-place channel order, sources, Telegram and agent filters, merged previews, overrides, local archive and standalone SMS passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

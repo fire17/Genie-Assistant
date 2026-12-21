@@ -1,5 +1,13 @@
 [
   {
+    "version": 223,
+    "title": {"he": "כל הערוצים בהחלקה", "en": "Swipe through your channels"},
+    "changes": {
+      "he": ["החליקו ימינה או שמאלה על פס הערוצים כדי להגיע לכל הערוצים. ״ראשי״ וכפתור הריבועים נשארים בקצוות.", "לחצו לחיצה ארוכה על ערוץ וגררו אותו למיקום חדש. השאירו את האצבע ליד הקצה להמשך הגלילה. הסדר נשמר גם ב״ערוצים וחיבורים״."],
+      "en": ["Swipe the channel bar to see more. Main and the grid stay within reach at both ends.", "Hold a channel and drag it to reorder. Pause near an edge to keep scrolling. The grid and Channels and connections remember the same order."]
+    }
+  },
+  {
     "version": 222,
     "title": {"he": "עדכונים בלי קישור למחשב", "en": "Updates without pairing"},
     "changes": {

@@ -2,7 +2,7 @@
 // chosen in a room or reads raw contacts to derive an unread count.
 window.sourceStrip=(()=>{
  const l=inboxLabel,strip=by('sourceStrip'),settings=by('sourceSettings');
- const slots=4,order=()=>['main',...inboxMain.ids];
+ const order=()=>['main',...inboxMain.ids];
  const labels={main:['ראשי','Main'],whatsapp:['וואטסאפ','WhatsApp'],sms:['SMS','SMS'],
   telegram:['טלגרם','Telegram'],instagram:['אינסטגרם','Instagram'],messenger:['מסנג׳ר','Messenger'],
   gmail:['Gmail','Gmail'],genie:['ג׳יני','Genie'],agents:['סוכנים','Agents']};
@@ -35,7 +35,9 @@ window.sourceStrip=(()=>{
   const button=btn(null,'sourceChoice',e=>{
    cancel();
    if((held&&e.detail)||!inputAllowed())return;
+   const same=inboxMain.active===id;
    inboxMain.select(id);
+   if(same)reveal(selected());
    if(!e.detail)strip.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
   });
   button.dataset.inboxSource=id;
@@ -47,14 +49,16 @@ window.sourceStrip=(()=>{
   badge.dir='ltr';
   button.append(mark,title);
   (grid?button:mark).append(badge);
-  button.onpointerdown=e=>{
-   cancel();held=false;
-   if(e.button!==0||!e.isPrimary)return;
-   x=e.clientX;y=e.clientY;timer=setTimeout(edit,480)
-  };
-  button.onpointerup=button.onpointerleave=button.onpointercancel=cancel;
-  button.onpointermove=e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>9)cancel()};
-  button.oncontextmenu=e=>{e.preventDefault();edit()};
+  if(grid){
+   button.onpointerdown=e=>{
+    cancel();held=false;
+    if(e.button!==0||!e.isPrimary)return;
+    x=e.clientX;y=e.clientY;timer=setTimeout(edit,480)
+   };
+   button.onpointerup=button.onpointerleave=button.onpointercancel=cancel;
+   button.onpointermove=e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>9)cancel()}
+  }else if(id!=='main')button.setAttribute('aria-keyshortcuts','Alt+ArrowLeft Alt+ArrowRight');
+  button.oncontextmenu=e=>{e.preventDefault();if(grid)edit()};
   button.onkeydown=e=>{
    if(e.key==='F10'&&e.shiftKey){e.preventDefault();held=false;edit()}
   };
@@ -70,17 +74,134 @@ window.sourceStrip=(()=>{
    button.setAttribute('aria-label',button.title)
   }}
  }
- const quick=order().map(id=>control(id,false));
- strip.replaceChildren(...quick.map(c=>c.button),gridKey);
- function arrange(entries,parent,before=null){
-  const ids=order();
+ const home=control('main',false),quick=inboxMain.ids.map(id=>control(id,false));
+ const rail=node('div','sourceRail'),status=node('span','sourceAnnouncement');
+ status.setAttribute('role','status');
+ rail.append(...quick.map(c=>c.button));
+ strip.replaceChildren(home.button,rail,gridKey,status);
+ function arrange(entries,parent,ids){
   if(entries.every((entry,i)=>entry.id===ids[i]))return;
   const focused=document.activeElement;
   entries.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));
-  for(const entry of entries)parent.insertBefore(entry.button,before);
+  for(const entry of entries)parent.append(entry.button);
   if(entries.some(c=>c.button===focused))focused.focus({preventScroll:true})
  }
- let picker=null;
+ const sign=()=>stage.dir==='rtl'?-1:1;
+ function edges(){
+  const offset=Math.abs(rail.scrollLeft);
+  rail.classList.toggle('moreStart',offset>1);
+  rail.classList.toggle('moreEnd',rail.scrollWidth-rail.clientWidth-offset>1)
+ }
+ function reveal(button){
+  if(button===home.button)rail.scrollLeft=0;
+  else{
+   const box=rail.getBoundingClientRect(),r=button.getBoundingClientRect();
+   const dx=Math.min(0,r.left-box.left)+Math.max(0,r.right-box.right);
+   if(dx&&box.width)rail.scrollLeft+=dx*rail.clientWidth/box.width
+  }
+  edges()
+ }
+ const selected=()=>rail.querySelector('[aria-pressed=true]')||home.button;
+ rail.onscroll=edges;
+ rail.addEventListener('focusin',e=>{if(!press)reveal(e.target)});
+ rail.ondragstart=e=>e.preventDefault();
+ // Allow native scrolling and momentum until a stationary hold lifts an icon.
+ // Only the drop writes the same preference as Channels and connections.
+ let press=null,blocked=false;
+ function commit(button,to){
+  const id=button.dataset.inboxSource,left=rail.scrollLeft;
+  if(inboxMain.moveSource(id,to)){
+   // Keep a mid-strip drop under the finger even when Main is selected.
+   rail.scrollLeft=left;
+   reveal(button);
+   status.textContent=label(id)+' · '+(to+1)+' / '+quick.length
+  }
+ }
+ function finish(drop=false){
+  const d=press;if(!d)return;
+  press=null;clearTimeout(d.timer);cancelAnimationFrame(d.frame);
+  if(!d.lifted)return;
+  rail.classList.remove('sorting');
+  d.button.classList.remove('lifted');
+  for(const {button} of quick)button.style.transform='';
+  if(drop&&inputAllowed()&&d.order===inboxMain.ids&&d.to!==d.from)commit(d.button,d.to);
+  edges()
+ }
+ function draw(){
+  const d=press;
+  if(!d?.lifted)return;
+  d.frame=0;
+  if(!inputAllowed()||!rail.clientWidth||d.order!==inboxMain.ids)return finish();
+  const {left,right}=d.box,edge=Math.min(36*d.scale,(right-left)/5);
+  const speed=Math.min(1,Math.max(0,(d.x-right+edge)/edge))-Math.min(1,Math.max(0,(left+edge-d.x)/edge));
+  const before=rail.scrollLeft;
+  if(speed)rail.scrollLeft+=speed*9;
+  if(before!==rail.scrollLeft)d.frame=requestAnimationFrame(draw);
+  // Work in physical pixels so a finger moving left stays left in either language.
+  const item=d.slots[d.from],scroll=(rail.scrollLeft-d.scroll)*d.scale;
+  const dx=scroll+Math.max(left-item.left,Math.min(right-item.right,d.x-d.start));
+  const lead=(dx>0?item.right:item.left)+dx;
+  d.to=d.slots.filter((s,i)=>i!==d.from&&d.dir*(s.left+s.width/2-lead)<0).length;
+  quick.forEach(({button},i)=>{
+   const shift=i>=d.to&&i<d.from?1:i<=d.to&&i>d.from?-1:0;
+   const offset=i===d.from?dx:shift*d.dir*item.width;
+   button.style.transform=offset?'translateX('+offset/d.scale+'px)':''
+  })
+ }
+ rail.onpointerdown=e=>{
+  finish();
+  const button=e.target.closest('button');
+  if(!button||!e.isPrimary||e.button!==0||!inputAllowed())return;
+  blocked=false;
+  const from=quick.findIndex(c=>c.button===button),box=rail.getBoundingClientRect();
+  const d=press={button,from,to:from,box,pointer:e.pointerId,start:e.clientX,y:e.clientY,
+   dir:sign(),order:inboxMain.ids,scroll:rail.scrollLeft,scale:box.width/rail.clientWidth};
+  button.setPointerCapture(e.pointerId);
+  d.timer=setTimeout(()=>{
+   if(!inputAllowed()||!rail.clientWidth||Math.abs(rail.scrollLeft-d.scroll)>2)return finish();
+   blocked=d.lifted=true;
+   d.slots=quick.map(c=>c.button.getBoundingClientRect());
+   rail.classList.add('sorting');
+   button.classList.add('lifted')
+  },420)
+ };
+ rail.addEventListener('touchstart',e=>{if(e.touches.length>1)finish()},{passive:true});
+ rail.addEventListener('touchmove',e=>{
+  if(press?.lifted&&e.cancelable)e.preventDefault()
+ },{passive:false});
+ rail.onpointermove=e=>{
+  const d=press;if(!d||d.pointer!==e.pointerId)return;
+  if(!d.lifted){
+   if(!blocked&&Math.hypot(e.clientX-d.start,e.clientY-d.y)<8)return;
+   clearTimeout(d.timer);blocked=true;
+   if(e.pointerType==='mouse')rail.scrollLeft=d.scroll+(d.start-e.clientX)/d.scale;
+   return
+  }
+  if(d.x==null&&Math.abs(e.clientX-d.start)<6)return;
+  d.x=e.clientX;
+  if(!d.frame)d.frame=requestAnimationFrame(draw)
+ };
+ rail.onpointerup=e=>{
+  const d=press;if(!d||d.pointer!==e.pointerId)return;
+  if(d.lifted&&d.x!=null){cancelAnimationFrame(d.frame);draw()}
+  finish(true)
+ };
+ rail.onpointercancel=rail.onlostpointercapture=e=>{if(press?.pointer===e.pointerId)finish()};
+ rail.addEventListener('click',e=>{if(blocked&&e.detail){e.preventDefault();e.stopPropagation()}},true);
+ rail.onkeydown=e=>{
+  const step={ArrowLeft:-sign(),ArrowRight:sign()}[e.key];
+  if(!step||!inputAllowed()||press)return;
+  e.preventDefault();
+  const to=quick.findIndex(c=>c.button===e.target)+step;
+  if(e.altKey)commit(e.target,to);else quick[to]?.button.focus()
+ };
+ window.addEventListener('blur',()=>finish());
+ document.addEventListener('visibilitychange',()=>finish());
+ new ResizeObserver(()=>{
+  if(press&&press.box.width!==rail.getBoundingClientRect().width)finish();
+  if(!press&&rail.clientWidth)reveal(selected())
+ }).observe(rail);
+ let picker=null,previous,ordered;
  function openGrid(){
   if(!inputAllowed())return;
   if(!menu.hidden)return hideMenu();
@@ -125,30 +246,33 @@ window.sourceStrip=(()=>{
   const magic=by('magicButton'),onMain=show&&inboxMain.active==='main';
   if(magic.hidden===onMain)magic.hidden=!onMain;
   if(strip.hidden===show)strip.hidden=settings.hidden=!show;
-  if(!show)return;
+  if(!show){finish();return}
   const current=inboxMain.active,counts=inboxMain.counts();
-  arrange(quick,strip,gridKey);
-  // Main stays pinned. A source opened from overflow borrows only the last slot.
-  const overflow=quick.findIndex(c=>c.id===current)>slots;
+  const changed=ordered!==inboxMain.ids;
+  if(changed||!inputAllowed()||previous!==current)finish();
+  ordered=inboxMain.ids;
+  if(changed)arrange(quick,rail,ordered);
   const title=l('מקורות','Sources');
   if(strip.getAttribute('aria-label')!==title||!settings.title){
    strip.setAttribute('aria-label',title);
    settings.title=editLabel();settings.setAttribute('aria-label',settings.title);
    gridKey.title=l('כל המקורות','All sources');gridKey.setAttribute('aria-label',gridKey.title)
   }
-  for(const [i,entry] of quick.entries()){
-   const id=entry.id,visible=i<slots||id===current||i===slots&&!overflow;
-   if(entry.button.hidden===visible)entry.button.hidden=!visible;
-   entry.update(id===current,counts)
-  }
+  home.update(current==='main',counts);
+  for(const entry of quick)entry.update(entry.id===current,counts);
+  if(changed||previous!==current)reveal(selected());
+  previous=current;
   if(picker){
    picker.panel.setAttribute('aria-label',title);picker.title.textContent=title;
    picker.close.setAttribute('aria-label',l('סגירה','Close'));
    picker.caption.textContent=editLabel();
-   arrange(picker.entries,picker.grid);
+   arrange(picker.entries,picker.grid,order());
    picker.entries.forEach(entry=>entry.update(entry.id===current,counts))
   }
  }
  render();
- return {render,label}
+ return {render,label,back(){
+  if(!press?.lifted)return false;
+  finish();return true
+ }}
 })();
