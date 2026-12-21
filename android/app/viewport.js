@@ -111,6 +111,13 @@ function sizeDevice(settling=false){
  const visible=Math.min(innerHeight,v&&v.scale===1?v.height:innerHeight,full-ime);
  const typing=ime>bottom||full-visible>bottom+1;
  const edge=Math.max(top,Math.min(visible,full-bottom));
+ // The Lab modal is in the browser top layer, outside the scaled stage.
+ if(window.genieLab){
+  for(const [side,px] of Object.entries({top,bottom:Math.max(0,innerHeight-edge),left,right})){
+   const prop='--lab-'+side;
+   if(document.body.style.getPropertyValue(prop)!==px+'px')document.body.style.setProperty(prop,px+'px')
+  }
+ }
  const height=innerHeight/ratio,head=top/ratio,foot=(innerHeight-edge)/ratio;
  const free=(edge-top)/ratio;
  const physical=f&&Math.abs(f.width/devicePixelRatio-innerWidth)<1?1/devicePixelRatio:unit;

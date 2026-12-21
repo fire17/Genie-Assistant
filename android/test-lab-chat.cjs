@@ -72,7 +72,10 @@ function fixture(){
   await tap('Draw');
   await p.mouse.move(20,190);await p.mouse.down();await p.mouse.move(240,300);await p.mouse.up();
   await tap('Undo');await tap('Redo');await tap('Clear');await tap('Undo');
-  await tap('Finish and review');await chat.locator('video').waitFor();
+  await tap('Finish and review');await chat.locator('.labPlayer canvas').waitFor();
+  await tap('Play recording');
+  await p.waitForFunction(()=>document.querySelector('.labPlayer video').currentTime>0);
+  assert(await p.evaluate(()=>document.querySelector('.labPlayer canvas').width===180));
   assert.equal(await p.evaluate(()=>transfers.length),0);
   await tap('Change');await chat.locator('textarea').fill('Example feedback');
   await tap('Send to Lab');await chat.getByText('Waiting to send').waitFor();

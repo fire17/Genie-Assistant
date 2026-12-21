@@ -57,7 +57,7 @@ function labCapture(host,l,review,warn){
       if(session!==s)return;
       if(!s.stopped)stop(true);
       session=null;
-      if(!s.cancel&&!document.hidden&&s.bytes)review(new Blob(s.parts,{type:'video/webm'}),Math.max(1,Math.round((performance.now()-s.start)/1000)));
+      if(!s.cancel&&!document.hidden&&s.bytes)review(new Blob(s.parts,{type:'video/webm'}),Math.max(1,Math.round((performance.now()-s.start)/1000)),s.poster);
       else if(!s.cancel)warn(l('לא נשמרה הקלטה','No recording captured'))
      };
      recorder.start(500);
@@ -74,6 +74,7 @@ function labCapture(host,l,review,warn){
    const k=Math.min(w/image.width,h/image.height),a=image.width*k,b=image.height*k;
    ctx.fillStyle='#121c30';ctx.fillRect(0,0,w,h);
    ctx.drawImage(image,(w-a)/2,(h-b)/2,a,b);
+   s.poster=image.src;
    s.next=setTimeout(()=>request(s),105)
   };
   image.src='data:image/jpeg;base64,'+data

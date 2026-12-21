@@ -49,7 +49,13 @@
 .labActions button,.labBody .labWatch{padding:6px 0;border:0;background:none;color:#a0f7ed;text-align:start;font-size:14px}
 .labActions button:last-child{opacity:.8;font-size:13px}
 .mine button,.mine .labWatch{color:#174a63}
-.labBody video{display:block;width:100%;max-height:37dvh;border-radius:18px;background:#0e1425;margin-bottom:14px}
+.labPlayer{position:relative;overflow:hidden;background:#0e1425;border-radius:18px;margin:6px 0 14px;color:#edfbff;width:100%;min-width:min(218px,56vw)}
+.labPlayer video{position:absolute;pointer-events:none;width:1px;height:1px;opacity:0}
+.labPlayer canvas{display:block;width:100%;height:clamp(96px,32dvh,310px);object-fit:contain}
+.labPlayer>div{display:flex;align-items:center;gap:9px;padding:5px 10px;background:#1c3047;font-variant-numeric:tabular-nums;font-size:12px}
+.labPlayer button{padding:0;min-width:39px;min-height:39px;border:0;background:#a6fff2;color:#173450}
+.labPlayer input{min-width:20px;flex:1;accent-color:#a6fff2}
+.labPlayer span{white-space:nowrap}
 .labIntro{text-align:center;margin:clamp(16px,11vh,130px) auto 20px;max-width:300px}
 .labIntro strong{display:block;font-size:21px}
 .labIntro svg{height:46px;width:46px;margin-bottom:8px;color:#a2fff3}
@@ -64,4 +70,9 @@
 .labTools input[type=range]{width:68px;accent-color:#adffed}
 .labTools input[type=color]{width:32px;height:34px;border:0;background:none;padding:0}
 @media (max-height:480px){.labPanel[open]{width:100%;padding-block:0}.labPanel :is(header,footer){padding-block:4px}.labBody{padding-block:10px}.labTools{left:auto;right:8px;transform:none}}
+.labTools{top:calc(var(--lab-top,env(safe-area-inset-top)) + 9px);width:max-content;max-width:calc(100vw - 14px)}
+.labTools strong{white-space:nowrap}
+.labPanel[open]{padding:calc(var(--lab-top,env(safe-area-inset-top)) + 4px) var(--lab-right,0px) calc(var(--lab-bottom,env(safe-area-inset-bottom)) + 6px) var(--lab-left,0px)}
+.labActions button{padding:6px 9px;border:1px solid #b6f0ff36;border-radius:16px;min-height:36px;margin-block:5px}
+.mine .labActions button{border-color:#2944642e}
 @media (prefers-reduced-motion:reduce){.labPanel[open]{animation:none}}

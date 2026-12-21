@@ -14,7 +14,7 @@ window.genieLab=(()=>{
  });
  let view='',url,limit=30,editing,shown,expiry;
  const queue=labOutbox(changed,()=>warn(l('לא ניתן לשמור במכשיר','Couldn’t save on this device')));
- const capture=labCapture(host,l,(clip,seconds)=>compose({clip,seconds}),warn);
+ const capture=labCapture(host,l,(clip,seconds,poster)=>compose({clip,seconds,poster}),warn);
  const pref=()=>'genie.lab.shake.v1.'+queue.data.id;
  const enabled=()=>!queue.data.loading&&localRead(pref(),false)===true&&host.labMotion();
  let armed=false;
@@ -46,7 +46,10 @@ window.genieLab=(()=>{
  }
  function release(){
   clearTimeout(expiry);
-  for(const player of panel.querySelectorAll('video')){player.pause();player.removeAttribute('src');player.load()}
+  for(const player of panel.querySelectorAll('video')){
+   player.onloadeddata=player.onplay=player.onpause=player.ontimeupdate=player.onerror=null;
+   player.pause();player.removeAttribute('src');player.load();player.closest('.labPlayer')?.remove()
+  }
   if(url)URL.revokeObjectURL(url);url=null
  }
  function close(){
@@ -78,10 +81,47 @@ window.genieLab=(()=>{
   if(!panel.open)panel.showModal();
   return body
  }
- function player(container,blob){
-  release();const video=node('video');
-  video.src=url=URL.createObjectURL(blob);video.controls=true;video.playsInline=true;video.preload='metadata';
-  container.append(video)
+ function player(container,blob,seconds,poster){
+  release();
+  const frame=node('div','labPlayer'),canvas=node('canvas'),video=node('video'),bar=node('div');
+  const time=node('span'),seek=node('input');
+  const play=btn('','',()=>{
+   if(!video.paused)return video.pause();
+   video.play().catch(()=>{if(frame.isConnected)warn(l('לא ניתן לנגן את הסרטון','Couldn’t play this recording'))})
+  });
+  const toggle=()=>{
+   play.textContent=video.paused?'▶':'Ⅱ';
+   play.setAttribute('aria-label',video.paused?l('ניגון','Play recording'):l('השהיה','Pause recording'))
+  };
+  const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  seek.type='range';seek.min=0;seek.step=0.1;seek.value=0;seek.setAttribute('aria-label',l('מיקום','Seek'));
+  const sync=()=>{
+   const duration=Number.isFinite(video.duration)&&video.duration>0?video.duration:seconds||0;
+   time.textContent=fmt(video.currentTime)+(duration?' / '+fmt(duration):'');
+   seek.hidden=!duration;seek.max=duration;seek.value=video.currentTime;
+   if(video.readyState>=2&&video.videoWidth){
+    if(canvas.width!==video.videoWidth||canvas.height!==video.videoHeight){
+     canvas.width=video.videoWidth;canvas.height=video.videoHeight
+    }
+    canvas.getContext('2d').drawImage(video,0,0)
+   }
+  };
+  if(poster){
+   const preview=new Image();
+   preview.onload=()=>{
+    if(video.readyState>=2||!frame.isConnected)return;
+    canvas.width=preview.width;canvas.height=preview.height;canvas.getContext('2d').drawImage(preview,0,0)
+   };
+   preview.src=poster
+  }
+  // Use an inline canvas so Android's default video poster cannot cover
+  // the first frame or switch to an external fullscreen player.
+  canvas.onclick=()=>play.click();seek.oninput=()=>{video.currentTime=+seek.value};
+  video.playsInline=true;video.preload='auto';video.onloadeddata=video.ontimeupdate=sync;
+  video.onplay=video.onpause=toggle;
+  video.onerror=()=>warn(l('לא ניתן להציג את הסרטון','Recording preview unavailable'));
+  video.src=url=URL.createObjectURL(blob);
+  bar.dir='ltr';bar.append(play,seek,time);frame.append(video,canvas,bar);container.append(frame);toggle();sync()
  }
  function recording(){
   if(queue.data.loading)return warn(l('המעבדה נטענת','Lab is still loading'));
@@ -122,7 +162,7 @@ window.genieLab=(()=>{
    if(m.media){
     const preview=btn('▶  '+l('מסך וקול','Screen & mic'),'labWatch',async()=>{
      preview.disabled=true;
-     try{const blob=await queue.clip(m);if(preview.isConnected)player(card,blob)}
+     try{const blob=await queue.clip(m);if(preview.isConnected)player(card,blob,m.seconds)}
      catch{warn(l('ההקלטה לא זמינה','Recording unavailable'))}
      finally{preview.disabled=false}
     });
@@ -148,7 +188,7 @@ window.genieLab=(()=>{
   if(queue.data.loading)return warn(l('המעבדה נטענת','Lab is still loading'));
   const body=head('compose'),s=queue.data;
   editing=data;data.type='Bug';
-  if(data.clip)player(body,data.clip);
+  if(data.clip)player(body,data.clip,data.seconds,data.poster);
   const tabs=node('div','labTypes');
   for(const [type,label] of Object.entries(types)){
    const button=btn(label(),'',()=>{

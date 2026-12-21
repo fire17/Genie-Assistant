@@ -393,6 +393,7 @@ private suspend fun exercise(sender: Endpoint, receiver: Endpoint) {
     ask("allow", "invalid", error = "invalid")
     ask("allow", peer, owner = other, error = "inactive")
     ask("thread", peer, error = "denied")
+    ask("labReports", peer, error = "denied")
     ask("send", peer, error = "denied")
     check(!deliver(sender, receiver))
     check(changes.get() == 0)
@@ -450,6 +451,17 @@ private suspend fun exercise(sender: Endpoint, receiver: Endpoint) {
     }
     check(!older.has("before") && keys(older) + keys(recent) == listOf(id, next) + ids)
     mediaCases(sender, receiver, peer)
+    // An opted-in reviewer only imports explicit reports, never ordinary
+    // messages. Importing them must not consume a conversation's unread count.
+    check(ask("labReports", peer).getJSONArray("reports").length() == 0)
+    val labId = "a5".repeat(16)
+    check(deliver(sender, receiver, "Genie Lab v1 Bug\nExample", labId))
+    val unreadBefore = ask("list").getJSONArray("peers").getJSONObject(0).getInt("unread")
+    val batch = ask("labReports", peer).getJSONArray("reports")
+    check(batch.length() == 1 && batch.getJSONObject(0).getString("id") == labId)
+    val cursor = batch.getJSONObject(0).getLong("seq")
+    check(ask("labReports", peer, data = JSONObject().put("after", cursor)).getJSONArray("reports").length() == 0)
+    check(ask("list").getJSONArray("peers").getJSONObject(0).getInt("unread") == unreadBefore)
     ask("start", data = JSONObject().put("peers", JSONArray()))
     ask("stop")
     ask("start")

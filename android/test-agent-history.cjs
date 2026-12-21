@@ -343,7 +343,11 @@ async function run(browser,dir){
  background.keptHiddenRow=await prior.evaluate(el=>el.isConnected);
  await prior.dispose();
  await tab('chat');
- await pairedRow.filter({hasText:'While away 5'}).waitFor();
+ // Incoming activity must refresh the underlying timeline and unread
+ // count while the unsent draft remains the visible inbox preview.
+ await pairedRow.filter({hasText:'Held send'}).waitFor();
+ await page.waitForFunction(()=>document.querySelector('.agentRow[data-contact^="agent-a"]')?.chatPerson.posts.at(-1)?.text==='While away 5');
+ assert.equal(await pairedRow.locator('.count').textContent(),'6');
  await phoneRow.filter({hasText:'Updated while away'}).waitFor();
  await tab('projects');
  await page.evaluate(()=>sample.removed=true);

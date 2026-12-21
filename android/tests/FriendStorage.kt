@@ -14,6 +14,7 @@ class Cursor(private val rows: JSONArray) : AutoCloseable {
     fun moveToFirst(): Boolean { index = -1; return moveToNext() }
     fun getLong(i: Int) = row.optLong(i, 0)
     fun getInt(i: Int) = row.optInt(i, 0)
+    fun isNull(i: Int) = row.isNull(i)
     fun getString(i: Int) = row.optString(i, "")
     fun getBlob(i: Int) = Base64.getDecoder().decode(getString(i))
     override fun close() {}

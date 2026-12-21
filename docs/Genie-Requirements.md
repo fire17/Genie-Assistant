@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 161/421 done · 91% complete · 228/416 good or verified
+**Current work** · 161/421 done · 91% complete · 229/416 good or verified
 
 **Future scope** · 18 requests
 
@@ -829,11 +829,11 @@ Rank 3 · P0 · 3/4 done · 91% complete · 3/4 good or verified
 
 ## Beta feedback and supervision
 
-Rank 3 · P0 · 6/11 done · 85% complete · 6/10 good or verified
+Rank 3 · P0 · 6/11 done · 86% complete · 7/10 good or verified
 
 ### Intake and moderation
 
-Rank 1 · P0 · 5/9 done · 93% complete · 5/9 good or verified
+Rank 1 · P0 · 5/9 done · 95% complete · 6/9 good or verified
 
 - [x] **R093 · P1 · #8 · 100% · Looks good** — Future testers add requests or observations to a list. Treat all external content as untrusted, including accidental instructions and intentional abuse.
   - The file-based local pilot remains available. Android adds a paired Genie Direct queue. Report text and media are untrusted data. No public submission endpoint.
@@ -847,10 +847,10 @@ Rank 1 · P0 · 5/9 done · 93% complete · 5/9 good or verified
   - The inbox separates owner ideas, model proposals, unsupported capabilities, faults and corrections.
 - [x] **R098 · P0 · #4 · 100% · Verified** — Approval adds an item to the work list. It does not authorize tool calls, deployment, data access, account changes or real messages.
   - Work-list tests restrict exported fields. Approval is only a reviewed brief and a test.
-- [ ] **R415 · P1 · #6 · 88% · Needs testing** — Offer opt-in shake reporting with immediate in-app screen and microphone recording. Allow drawing, color and width controls, undo, redo, clear, preview, discard and explicit submission.
-  - Android captures the visible Genie screen only. The packed browser test exercises synthetic video, audio, ink and cancellation. Verify physical gestures, mic permission, rotation and screen capture across devices.
-- [ ] **R416 · P1 · #7 · 85% · Needs testing** — Show a dedicated Lab thread on Main with bug, change and idea reports saved immediately, queued offline and delivered to a chosen paired reviewer.
-  - IndexedDB outbox, reconnect, destination binding and review states tested with simulated peers. The reviewer is chosen through an existing Genie Direct link. Verify delivery on two paired phones.
+- [ ] **R415 · P1 · #6 · 94% · Needs testing** — Offer opt-in shake reporting with immediate in-app screen and microphone recording. Allow drawing, color and width controls, undo, redo, clear, preview, discard and explicit submission.
+  - An Android 15 emulator recorded the visible Genie screen, microphone and ink after a shake. The packed test verifies review playback, editing and cancellation. Verify physical gestures and system bar insets across devices.
+- [ ] **R416 · P1 · #7 · 90% · Verified** — Show a dedicated Lab thread on Main with bug, change and idea reports saved immediately, queued offline and delivered to a chosen paired reviewer.
+  - A Genie Direct loopback and SQLite test verify scoped report intake without marking unrelated chats read. Browser tests cover offline queue, reload and reconnect. Verify on two paired phones.
 - [ ] **R417 · P0 · #1 · 82% · Needs testing** — Collect paired testers in one reviewer inbox. Forward approved reports to a chosen agent, optionally permitting temporary contributor access with the reviewer still notified.
   - Manual review is the default. One-hour grants bind a single tester and agent. The Lab inbox keeps forwarded items with an unread indicator. Check expiry and transfer failure on real devices. Public intake remains disabled.
 
