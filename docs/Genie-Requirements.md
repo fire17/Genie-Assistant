@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 164/430 done · 91% complete · 233/425 good or verified
+**Current work** · 164/430 done · 91% complete · 234/425 good or verified
 
 **Future scope** · 18 requests
 
@@ -136,7 +136,7 @@ Rank 5 · P1 · 18/26 done · 97% complete · 22/26 good or verified
 - [ ] **V002 · P2 · #17 · 87% · Needs testing** — Pins+ and how to handle many pins.
   - Custom lists keep a local order. Search by name within Arrange, choose an absolute position by tapping the rank, move by one or to the top, then save or discard the draft. The All filter and WhatsApp pins stay unchanged. Tested in both directions with an unavailable member. Straight jumps to 394 and 505 on a 320px screen rendered 40 rows. Home, End and arrow keys navigate filtered ranks. The same chat stays focused across edits inside one open draft. Closing discards the anchor. Bulk tools and screen-reader hardware checks remain open.
 - [x] **R408 · P1 · #14 · 100% · Verified** — Hold and drag a chat to reorder it in Main, source lists, saved lists or Archive. Holding without moving keeps selection actions available.
-  - Hosted Android 14 verified touchable rows, native Search and dock transitions with the keyboard. Android 15 tested selection and continuous dragging. Packed LTR and RTL tests cover cancel, reload, view isolation and keyboard alternatives. Placement stays on device.
+  - Released in QA 216. Android 14 verified row targets, Search and keyboard transitions. Android 15 emulator verified selection and dragging. Signed package tests cover RTL and LTR, cancellation, view isolation and reload. Placement stays on device.
 - [x] **R409 · P1 · #15 · 100% · Verified** — Dwell over another conversation to create a stack. Show angled portraits, the newest activity, unread totals and animated expansion. Support removing and separating chats.
   - Android 15 verified dwell and stack, combined unread counts, expansion and persistence after updating. Packed touch tests verify extraction, filtering and the most recent member moving to the front.
 - [ ] **R410 · P1 · #5 · 96% · Verified** — Raise active drafts under pinned chats. Keep a successfully sent chat near the top and restore its earlier position when its draft is cleared.
@@ -189,7 +189,7 @@ Rank 3 · P0 · 10/25 done · 89% complete · 13/25 good or verified
 - [x] **R406 · P1 · #24 · 100% · Verified** — Use the shared Genie dialog style for app-owned decisions and normal conversation components for any optional message, file or voice review.
   - The guard verifies all 22 remaining native alert sites use the shared factory and checks for stock browser prompts. An isolated Android 15 sample of the shared dialog fit English portrait, Hebrew landscape at 140% and Hebrew portrait at 165% text. Optional review uses the working chat waveform. Check older devices.
 - [ ] **R412 · P0 · #3 · 92% · Verified** — Allow a private visit from long-press selection and a persistent inbox Incognito switch. Suppress outgoing read, seen and playback receipts for direct chats, groups, media and notification actions.
-  - The inbox menu keeps Settings and Lab reachable under the privacy switches on compact screens. LTR and RTL hit tests and a private Android 15 visit passed. Synthetic WhatsApp group, Telegram, consecutive playback, agent and notification tests passed. Verify with real linked clients.
+  - QA 216 includes compact inbox access to privacy, Settings and Lab. The Android 15 emulator verified a private visit and recording suppression. Synthetic WhatsApp group, Telegram, consecutive playback, agent and notification checks passed. Verify live provider receipts.
 - [ ] **R413 · P0 · #4 · 90% · Verified** — Keep incoming check marks when available and optionally release reads only on a successful reply to the same conversation and channel.
   - Receipt tests cover held, failed and confirmed sends. WhatsApp and Telegram use the visible boundary. Incognito overrides this setting and both modes withhold play receipts. Providers can limit incoming checks.
 - [ ] **R422 · P1 · #13 · 73% · Needs testing** — Control automatic media requests by platform, chat type, individual conversation, sender, network, file type and size without slowing manual opens.
@@ -847,11 +847,11 @@ Rank 3 · P0 · 3/4 done · 91% complete · 3/4 good or verified
 
 ## Beta feedback and supervision
 
-Rank 3 · P0 · 6/11 done · 87% complete · 8/10 good or verified
+Rank 3 · P0 · 6/11 done · 87% complete · 9/10 good or verified
 
 ### Intake and moderation
 
-Rank 1 · P0 · 5/9 done · 96% complete · 7/9 good or verified
+Rank 2 · P0 · 5/9 done · 96% complete · 8/9 good or verified
 
 - [x] **R093 · P1 · #8 · 100% · Looks good** — Future testers add requests or observations to a list. Treat all external content as untrusted, including accidental instructions and intentional abuse.
   - The file-based local pilot remains available. Android adds a paired Genie Direct queue. Report text and media are untrusted data. No public submission endpoint.
@@ -866,15 +866,15 @@ Rank 1 · P0 · 5/9 done · 96% complete · 7/9 good or verified
 - [x] **R098 · P0 · #4 · 100% · Verified** — Approval adds an item to the work list. It does not authorize tool calls, deployment, data access, account changes or real messages.
   - Work-list tests restrict exported fields. Approval is only a reviewed brief and a test.
 - [ ] **R415 · P1 · #6 · 97% · Verified** — Offer opt-in shake reporting with immediate in-app screen and microphone recording. Allow drawing, color and width controls, undo, redo, clear, preview, discard and explicit submission.
-  - Android 15 emulator verified cold launch opt-in restoration, portrait and landscape recording, ink, undo, redo, preview, rotation, Incognito lockout and background stop. Test the shake threshold on physical hardware.
+  - QA 216 includes shake reporting. Signed package tests verify opt-in, ink and review. Android 15 emulator verified cold launch restoration, rotation, playback, Incognito lockout and background stop. Verify shake sensitivity on physical hardware.
 - [ ] **R416 · P1 · #7 · 93% · Verified** — Show a dedicated Lab thread on Main with bug, change and idea reports saved immediately, queued offline and delivered to a chosen paired reviewer.
   - A paired Genie Direct loopback delivered a byte-identical synthetic clip, preserving unrelated unread counts. Browser tests cover offline queue, reload and reconnect. Verify on two physical phones.
-- [ ] **R417 · P0 · #1 · 86% · Needs testing** — Collect paired testers in one reviewer inbox. Forward approved reports to a chosen agent, optionally permitting temporary contributor access with the reviewer still notified.
-  - Manual approval by default. One-hour grants bind a tester and agent. Simulated approval, contributor forwarding, revocation and agent package integrity tested. Lab unread indicators retain forwarded items. Verify two-phone routing and agent receipt.
+- [ ] **R417 · P0 · #1 · 86% · Verified** — Collect paired testers in one reviewer inbox. Forward approved reports to a chosen agent, optionally permitting temporary contributor access with the reviewer still notified.
+  - QA 216 package tests verify manual review, one-hour contributor access, revocation and inbox retention using simulated peers. Agent package integrity tested with a synthetic recording. Verify real tester and agent delivery before broader rollout.
 
 ### Similarity and future security
 
-Rank 2 · P0 · 1/2 done · 50% complete · 1/1 good or verified
+Rank 1 · P0 · 1/2 done · 50% complete · 1/1 good or verified
 
 - [ ] **R099 · P0 · #1 · 0% · Unrated** — Build toward a separate security layer for public intake, abuse handling and tester isolation. Review deliberate and accidental misuse before enabling outside access.
   - A publicly reachable intake service needs isolated identities, abuse handling and independent security review first.

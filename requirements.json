@@ -412,7 +412,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Hosted Android 14 verified touchable rows, native Search and dock transitions with the keyboard. Android 15 tested selection and continuous dragging. Packed LTR and RTL tests cover cancel, reload, view isolation and keyboard alternatives. Placement stays on device."
+              "note": "Released in QA 216. Android 14 verified row targets, Search and keyboard transitions. Android 15 emulator verified selection and dragging. Signed package tests cover RTL and LTR, cancellation, view isolation and reload. Placement stays on device."
             },
             {
               "id": "R409",
@@ -610,7 +610,7 @@
               "progress": 92,
               "quality": "verified",
               "priority": 0,
-              "note": "The inbox menu keeps Settings and Lab reachable under the privacy switches on compact screens. LTR and RTL hit tests and a private Android 15 visit passed. Synthetic WhatsApp group, Telegram, consecutive playback, agent and notification tests passed. Verify with real linked clients."
+              "note": "QA 216 includes compact inbox access to privacy, Settings and Lab. The Android 15 emulator verified a private visit and recording suppression. Synthetic WhatsApp group, Telegram, consecutive playback, agent and notification checks passed. Verify live provider receipts."
             },
             {
               "id": "R413",
@@ -3019,7 +3019,7 @@
               "progress": 97,
               "quality": "verified",
               "priority": 1,
-              "note": "Android 15 emulator verified cold launch opt-in restoration, portrait and landscape recording, ink, undo, redo, preview, rotation, Incognito lockout and background stop. Test the shake threshold on physical hardware."
+              "note": "QA 216 includes shake reporting. Signed package tests verify opt-in, ink and review. Android 15 emulator verified cold launch restoration, rotation, playback, Incognito lockout and background stop. Verify shake sensitivity on physical hardware."
             },
             {
               "id": "R416",
@@ -3033,9 +3033,9 @@
               "id": "R417",
               "request": "Collect paired testers in one reviewer inbox. Forward approved reports to a chosen agent, optionally permitting temporary contributor access with the reviewer still notified.",
               "progress": 86,
-              "quality": "test",
+              "quality": "verified",
               "priority": 0,
-              "note": "Manual approval by default. One-hour grants bind a tester and agent. Simulated approval, contributor forwarding, revocation and agent package integrity tested. Lab unread indicators retain forwarded items. Verify two-phone routing and agent receipt."
+              "note": "QA 216 package tests verify manual review, one-hour contributor access, revocation and inbox retention using simulated peers. Agent package integrity tested with a synthetic recording. Verify real tester and agent delivery before broader rollout."
             }
           ]
         },
