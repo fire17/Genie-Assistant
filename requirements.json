@@ -619,6 +619,30 @@
               "quality": "verified",
               "priority": 0,
               "note": "Receipt tests cover held, failed and confirmed sends. WhatsApp and Telegram use the visible boundary. Incognito overrides this setting and both modes withhold play receipts. Providers can limit incoming checks."
+            },
+            {
+              "id": "R422",
+              "request": "Control automatic media requests by platform, chat type, individual conversation, sender, network, file type and size without slowing manual opens.",
+              "progress": 73,
+              "quality": "test",
+              "priority": 1,
+              "note": "WhatsApp and Telegram chat previews and consecutive voice playback have device and chat rules. android/test-media-storage.cjs covers mine, tap only, explicit open, network and size limits in both directions. Contact identity, additional adapters and device performance measurements remain open."
+            },
+            {
+              "id": "R423",
+              "request": "Understand media storage and control how long Genie keeps copies without risking the only original.",
+              "progress": 47,
+              "quality": "test",
+              "priority": 1,
+              "note": "android/MEDIA-STORAGE.md maps RAM, temporary disk, exports and cloud storage. The UI counts encoded WhatsApp previews, supports timed expiry, clears preview cache and reports declared sizes separately. Allocated bytes, native file retention and safe deduplication still need native support."
+            },
+            {
+              "id": "R424",
+              "request": "Back up personal media selectively and exclude community senders except verified contacts or the account owner. Review individual inclusions after receipt.",
+              "progress": 28,
+              "quality": "test",
+              "priority": 1,
+              "note": "Loaded WhatsApp and Telegram chats support a manual copy list, per-message choices and explicit Save as for supported originals. Synthetic picker handoff passed. Automated encrypted backup, contact matching, restore checks and quota accounting are pending. No control over third-party backups."
             }
           ]
         },

@@ -1,5 +1,13 @@
 [
   {
+    "version": 212,
+    "title": {"he": "בחירה מה יורד בכל שיחה", "en": "Choose what loads in each chat"},
+    "changes": {
+      "he": ["בתפריט ⋮ פתחו מדיה ואחסון כדי להגביל תצוגות מקדימות לפי רשת, גודל וסוג קובץ ב־WhatsApp ובטלגרם.", "אפשר לבחור הורדה בלחיצה בקבוצות, לנקות את מטמון התצוגות ולבחור פריטים לשמירה ידנית. גיבויי הספקים נשארים ללא שינוי."],
+      "en": ["Open ⋮ → Media & storage to control WhatsApp and Telegram previews by network, size and media type.", "Set busy groups to Tap only, clear preview memory and choose files to save manually. Provider backups stay unchanged."]
+    }
+  },
+  {
     "version": 211,
     "title": {"he": "סוכני משנה במבט אחד", "en": "See subagents beneath each agent"},
     "changes": {

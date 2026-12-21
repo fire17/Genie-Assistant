@@ -1396,5 +1396,8 @@ window.chatFeeds=(()=>{
   }
   changed(t.feed)
  }
- return {meta:meta?.entry,get unified(){return unified},setUnified,checkIdentity,shows,revealWhatsApp(){if(!shows('whatsapp'))changeFilter('whatsapp')},get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,invalidateTelegram,drop,icon,sources,refreshSources,choose,bind,sync,mixed,external,controls,attachmentRoute,telegramLibrary,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
+ function autoTelegram(p){return mediaStorage.telegram(telegramSource(p),p)}
+ function mediaRooms(){return room&&room.t===active?room.members:active?.wa?[active]:[]}
+ function mediaItems(t){return room?.pages.get(t)?.items||[]}
+ return {mediaPanel:panel,mediaRooms,mediaItems,autoTelegram,meta:meta?.entry,get unified(){return unified},setUnified,checkIdentity,shows,revealWhatsApp(){if(!shows('whatsapp'))changeFilter('whatsapp')},get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,invalidateTelegram,drop,icon,sources,refreshSources,choose,bind,sync,mixed,external,controls,attachmentRoute,telegramLibrary,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
 })();

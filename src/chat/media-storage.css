@@ -1,0 +1,33 @@
+#chatInfo .msPanel{padding:0 14px 66px;overflow-y:auto;overscroll-behavior:contain}
+.msCard{margin:10px 0;padding:15px;border-radius:22px;background:linear-gradient(130deg,#d6fcff12,#c0aaff09);box-shadow:inset 0 0 0 1px #ddf3ff20}
+.msCard h3{margin:0 0 12px;font-size:17px;font-weight:620;overflow-wrap:anywhere;unicode-bidi:plaintext}
+#chatInfo .msCard p{margin:10px 0 0;font-size:13px;line-height:1.45;color:var(--quiet)}
+.msStatus{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.msOption{display:grid;gap:7px;margin-block:14px 6px}
+.msOption strong{font-size:14px;font-weight:540}
+.msChoices,.msTypes{display:flex;gap:4px;flex-wrap:wrap}
+.msChoices{padding:3px;border-radius:15px;background:#0b172b60}
+#glass .msCard button{font-size:13px;min-height:40px;padding:6px 8px;border-radius:12px;line-height:1.2;gap:5px;white-space:normal}
+#glass .msCard button:focus-visible,.msDetails summary:focus-visible{outline:2px solid #99fff0;outline-offset:2px}
+#glass .msCard .msChoices button{flex:1 0 auto;color:var(--quiet);padding:5px 6px}
+.msTypes{margin-top:12px;gap:6px}
+#glass .msCard .msTypes button{flex:auto;box-shadow:inset 0 0 0 1px #cee2ff30}
+#glass .msCard :is(.msTypes,.msChoices) button[aria-pressed=true]{background:#adfff0;color:#12344a;font-weight:590}
+#glass .msCard .msChoices button[aria-pressed=true] .feedMark{color:inherit}
+.msMeter,.msTotals,.msFile{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.msMeter>bdi,.msTotals bdi{font-size:24px;color:#a6fff1;font-weight:580;letter-spacing:-.6px;direction:ltr}
+.msTotals{justify-content:start;gap:24px}
+.msTotals>div{display:grid;gap:2px}
+.msDetails{border-top:1px solid #ceecff23;margin-block-start:12px;padding-top:5px}
+.msDetails summary{padding-block:12px;cursor:pointer;font-size:15px}
+.msDetails summary::marker{color:#a6fff1}
+#glass .msCard .msAction{color:#acfff1;background:#86e6ff12;font-weight:580;padding:8px 11px}
+#glass .msCard>.msAction{margin-top:10px}
+.msFile{border-top:1px solid #ceecff1d;margin-top:8px;padding-top:8px;gap:6px}
+#glass .msCard .msPick{justify-content:start;text-align:start;min-width:0;flex:1 1 130px;padding:4px 0;gap:8px}
+.msCheck{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1px #ceecff70}
+.msPick[aria-pressed=true] .msCheck{color:#132748;background:#adfff0;font-weight:700}
+.msPick span+span{display:grid;min-width:0;gap:4px}
+.msPick bdi{overflow-wrap:anywhere}
+.msPick bdi+bdi,.msTotals small,.msUnavailable{font-size:12px;color:var(--quiet)}
+@media(min-width:640px){#chatInfo .msPanel{padding-inline:max(16px,calc((100% - 540px)/2))}}

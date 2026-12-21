@@ -594,7 +594,7 @@ window.waChat=(()=>{
      pump('avatar');
      for(const el of stream.querySelectorAll('[data-wait-online]')){
       delete el.dataset.waitOnline;
-      const entry=jobs.get(el);if(entry)lazyImage(el,'preview',entry.params,entry.version)
+      const entry=jobs.get(el);if(entry)lazyImage(el,'preview',entry.params,entry.version,false,entry.meta)
      }
     }
     if(first){
@@ -1159,6 +1159,7 @@ window.waChat=(()=>{
   stream.prepend(key)
  }
  function bind(t){
+  if(mediaStorage.short())clearPreviewCache();
   awaitingButtons=null;
   dates.reset(t);catchUp.reset();messagePins.reset();
   if(t&&!t.wa)catchUp.open(t,0);
@@ -1306,7 +1307,7 @@ window.waChat=(()=>{
   for(const [key,entry] of detailQueue){
    detailQueue.delete(key);
    const cached=lane.cache.get(key);
-   if(!cached?.upgrade||entry.revoked||!entry.version)continue;
+   if(!cached?.upgrade||entry.revoked||!entry.version||!automatic(entry))continue;
    const visible=()=>[...entry.targets].some(el=>jobs.get(el)===entry&&onScreen(el));
    if(!visible())continue;
    const phase=cached.upgrade;delete cached.upgrade;
@@ -1314,7 +1315,7 @@ window.waChat=(()=>{
    refining=true;
    try{
     const r=await ask('preview',{...entry.params,before:entry.version,phase});
-    if(lane!==lanes.preview||lane.cache.get(key)!==cached||entry.revoked||!live||!visible()||
+    if(lane!==lanes.preview||lane.cache.get(key)!==cached||entry.revoked||!live||!visible()||!automatic(entry)||
        !/^image\/(jpeg|png|webp)$/.test(r.mime)||!r.bytes||r.bytes.length>(r.source==='sticker'?700000:349528))continue;
     const src='data:'+r.mime+';base64,'+r.bytes;
     if(src===cached.src)continue;
@@ -1398,7 +1399,9 @@ window.waChat=(()=>{
  }
  function cacheImage(lane,key,src,ttl,original=false,miniSrc=''){
   evict(lane,key);
-  lane.cache.set(key,{src,miniSrc,original,expires:Date.now()+1000*ttl});
+  const born=Date.now();
+  lane.cache.set(key,{src,miniSrc,original,born,expires:born+1000*ttl});
+  if(lane===lanes.preview)expirePreviews();
   lane.size+=src.length+miniSrc.length;
   while(lane.cache.size>128||lane.size>4*1024*1024)evict(lane,lane.cache.keys().next().value)
  }
@@ -1422,7 +1425,7 @@ window.waChat=(()=>{
   if(!host?.desktop)return result;
   // The fallback reads the whole clip. A fling, keyboard transition or
   // revocation can retire the last interested tile during either request.
-  const wanted=()=>live&&!document.hidden&&!stage.imeSliding&&!entry.revoked&&
+  const wanted=()=>live&&!document.hidden&&!stage.imeSliding&&!entry.revoked&&automatic(entry)&&
    lanes.preview.queue.get(entry.key)===entry&&[...entry.targets].some(el=>el.isConnected&&jobs.get(el)===entry);
   if(!wanted())return result;
   const media=await ask('media',entry.params);
@@ -1555,6 +1558,7 @@ window.waChat=(()=>{
    if(!live||entry.revoked||![...entry.targets].some(el=>el.isConnected&&jobs.get(el)===entry)){
     lane.queue.delete(key);continue
    }
+   if(op==='preview'&&!automatic(entry)){skipPreview(lane,entry);continue}
    const cached=lane.cache.get(key);
    const offline=op==='avatar'&&glass.dataset.wa!=='online';
    if(op==='avatar'&&cached?.upgrade&&(!cached.stale||offline)&&cached.expires>Date.now()){
@@ -1615,6 +1619,7 @@ window.waChat=(()=>{
     if(local)lane.reading=false;else lane.busy--;
     entry.busy=false;
     if(entry.revoked||lane.queue.get(key)!==entry){pump(op);return}
+    if(op==='preview'&&!automatic(entry)){skipPreview(lane,entry);pump(op);return}
     // Older hosts return canFrame on a failed extraction too. Only retry
     // when the host explicitly deferred, once, through the visibility queue.
     if(op==='preview'&&request.flag&&r.canFrame&&r.deferredFrame===true){
@@ -1682,7 +1687,7 @@ window.waChat=(()=>{
    const job=jobs.get(el);if(!job)continue;
    const {op,key,params,version}=job,lane=lanes[op];
    if(!isIntersecting){withdraw(el);continue}
-   const entry=lane.queue.get(key)||{op,key,params,version,targets:new Set()};
+   const entry=lane.queue.get(key)||{op,key,params,version,meta:job.meta,targets:new Set()};
    entry.targets.add(el);jobs.set(el,entry);
    if(!entry.busy)lane.queue.set(key,entry);
    else if(op==='avatar')visibleImages.unobserve(el)
@@ -1690,11 +1695,12 @@ window.waChat=(()=>{
   // Process exits and arrivals together, before occupying a network slot.
   pump('preview');pump('avatar')
  },{rootMargin:'120px'});
- function lazyImage(el,op,params,version=0,deferDetail=false){
+ function lazyImage(el,op,params,version=0,deferDetail=false,post={}){
   // A portrait revision can arrive while the old request is still queued.
   visibleImages.unobserve(el);withdraw(el);
   const key=JSON.stringify([params,version]);
-  jobs.set(el,{op,key,params,version,targets:new Set()});
+  const meta=op==='preview'?{kind:post.kind,mine:post.mine,size:post.size}:null;
+  jobs.set(el,{op,key,params,version,meta,targets:new Set()});
   // Restore actions immediately. Measured history rows can reuse this cache
   // from the visibility queue. Keep early decode for unknown dimensions
   // (to settle layout) and independent library tiles.
@@ -1823,6 +1829,52 @@ window.waChat=(()=>{
   resumeImages()
  });
  document.addEventListener('visibilitychange',resumeImages);
+ function automatic(entry){return mediaStorage.whatsapp(entry.params.jid,entry.meta||{})}
+ function skipPreview(lane,entry){
+  lane.queue.delete(entry.key);
+  for(const el of entry.targets){
+   visibleImages.unobserve(el);
+   el.dataset.manualPreview=''
+  }
+  previewFallback(entry,'manual')
+ }
+ // Cache hits already respect expiry. Release the references even if
+ // nobody revisits that row, using one timer for the entire bounded cache.
+ let expiryTimer;
+ function expirePreviews(){
+  clearTimeout(expiryTimer);
+  const lane=lanes.preview,now=Date.now(),limit=mediaStorage.lifetime();
+  let next=Infinity;
+  for(const [key,entry] of lane.cache){
+   entry.expires=Math.min(entry.expires,entry.born+limit);
+   if(entry.expires<=now)evict(lane,key);
+   else next=Math.min(next,entry.expires)
+  }
+  if(Number.isFinite(next))expiryTimer=setTimeout(expirePreviews,next-now)
+ }
+ function refreshMediaRules(){
+  expirePreviews();
+  for(const el of stream.querySelectorAll('[data-manual-preview]')){
+   const job=jobs.get(el);
+   if(job&&!job.revoked&&automatic(job)){
+    delete el.dataset.manualPreview;
+    el.classList.remove('waNoPreview');el.querySelector('.waFallback')?.remove();
+    visibleImages.observe(el)
+   }
+  }
+  pump('preview')
+ }
+ function previewBytes(){
+  // Encoded payload only. Never estimate heap usage from base64 characters.
+  let bytes=0;
+  for(const {src} of lanes.preview.cache.values()){
+   if(src)bytes+=(src.length-src.indexOf(',')-1)*3/4-(src.endsWith('==')?2:src.endsWith('=')?1:0)
+  }
+  return Math.floor(bytes)
+ }
+ function clearPreviewCache(){
+  clearTimeout(expiryTimer);lanes.preview.cache.clear();lanes.preview.size=0
+ }
  function trimImages(){
   releaseFaces();
   for(const lane of Object.values(lanes)){lane.cache.clear();lane.size=0}
@@ -2088,7 +2140,7 @@ window.waChat=(()=>{
    img.onerror=()=>img.remove();
    img.src=local+(p.kind==='sticker'?'':'/preview');
    key.prepend(img)
-  }else lazyImage(key,'preview',params,p.thumbRev)
+  }else lazyImage(key,'preview',params,p.thumbRev,false,p)
   return key
  }
  // Keep the same header during the exit slide. The room becomes inert on
@@ -2169,7 +2221,36 @@ window.waChat=(()=>{
   return true
  }
  if(preview&&!host||host?.desktop)queueMicrotask(start);
- return {start,back,trimImages,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,pendingText,holdSubmittedDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,fitMedia,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
+ // A foreground Save as gesture reuses the validated playback file and
+ // normal document picker. Never fetch a batch or displace active playback.
+ let copying=false;
+ async function saveSelectedMedia(p,button,valid,event){
+  if(!event?.isTrusted||event.currentTarget!==button)return;
+  if(copying||window.waPlayback.busy)return notice(inboxLabel('סיימו את ההשמעה או ההעתקה תחילה','Finish playback or copying first'));
+  if(!valid()||!p.thumbRev||!p.streamMedia||!['photo','video'].includes(p.kind)||!active?.posts.includes(p))return;
+  const account=attempt,params={jid:p.jid,id:p.id,before:p.thumbRev};
+  const current=()=>live&&attempt===account&&valid()&&!document.hidden&&active?.jid===p.jid&&active.posts.includes(p);
+  let token;
+  copying=true;
+  try{
+   if(!current())return;
+   const result=await ask('openVisual',params);
+   if(!/^[A-Z2-7]{26,64}$/.test(result.token))throw Error();
+   token=result.token;
+   while(current()){
+    const r=await ask('pollAudio',{id:token});
+    if(!current())break;
+    if(r.status==='ready'){
+     if(!Number.isSafeInteger(r.size)||r.size<=0||p.size&&r.size!==p.size)throw Error();
+     return await window.waDocument.saveVisual(button,{...params,transfer:token},ask,current,button)
+    }
+    if(r.status!=='loading')throw Error();
+    await new Promise(resolve=>setTimeout(resolve,350))
+   }
+  }catch{if(current())notice(inboxLabel('לא ניתן לשמור עותק','Couldn’t save a copy'))}
+  finally{if(token)ask('closeAudio',{id:token});copying=false}
+ }
+ return {start,back,trimImages,previewBytes,clearPreviewCache,refreshMediaRules,saveSelectedMedia,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,pendingText,holdSubmittedDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,fitMedia,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
   beginUpload,cancelInboxOpen,callHeader,
   get draftScope(){return live&&workStatus.account?draftScope:null},
   get archiveOwner(){return live?workStatus.account:null},

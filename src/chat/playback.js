@@ -18,7 +18,7 @@ window.waPlayback=(()=>{
   if(!ui.jid)return;
   const row=ui.key.closest('.post')?.nextElementSibling;
   const next=incoming.get(row?.querySelector('.waPlayer'));
-  if(next?.jid===ui.jid)return next
+  if(next?.jid===ui.jid&&mediaStorage.handoff(next))return next
  }
  function sequence(ui){
   const ids=[];
@@ -384,5 +384,5 @@ window.waPlayback=(()=>{
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  window.addEventListener('pagehide',stop);
- return {wave,clock,start,stop,pause,render,privateClip:()=>!!active?.ui?.once,clearAccount(){stop();positions.clear();rate=1},closeViewer(){if(active?.visual&&active.opened)stop()}}
+ return {get busy(){return !!active},wave,clock,start,stop,pause,render,privateClip:()=>!!active?.ui?.once,clearAccount(){stop();positions.clear();rate=1},closeViewer(){if(active?.visual&&active.opened)stop()}}
 })();

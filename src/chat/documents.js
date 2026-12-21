@@ -73,7 +73,7 @@ window.waDocument=(()=>{
    // use the same bounds and scroll anchoring as ordinary media.
    if(p.width>0&&p.height>0)fitMedia(thumb,p.width,p.height);
    else{thumb.style.aspectRatio='1.5';thumb.dataset.unmeasured=''}
-   box.append(thumb);lazyImage(thumb,'preview',params,p.thumbRev)
+   box.append(thumb);lazyImage(thumb,'preview',params,p.thumbRev,false,p)
   }
   panel.append(title);box.append(panel,status);bubble.append(box);
   if(p.direct){

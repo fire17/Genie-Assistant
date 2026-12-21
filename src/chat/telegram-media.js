@@ -152,7 +152,7 @@ window.telegramMedia=(()=>{
   while(!document.hidden&&busy<2&&waiting.size){
    const key=waiting.values().next().value,job=previews.get(key);
    waiting.delete(key);
-   if(!job||!key.isConnected)continue;
+   if(!job||!key.isConnected||!window.chatFeeds.autoTelegram(job.post))continue;
    const controller=job.controller=new AbortController();
    busy++;
    const {post,measure}=job;
@@ -178,6 +178,7 @@ window.telegramMedia=(()=>{
     const job=previews.get(target);if(!job)continue;
     if(!isIntersecting){
      waiting.delete(target);
+     if(mediaStorage.short()){release(target);continue}
      if(job.controller||job.sharp)distant.add(target);
      if(distant.size>12)release(distant.values().next().value);
      continue
@@ -253,5 +254,15 @@ window.telegramMedia=(()=>{
   return done
  }
  function cancel(key){if(saving?.key===key)saving.cancel()}
- return {render,text,preview,sharpen,unwatch,save,cancel,updateStatus}
+ function clearDistant(){for(const key of distant)release(key)}
+ function refreshMediaRules(){
+  if(mediaStorage.short())clearDistant();
+  for(const key of stream.querySelectorAll('.waPreview')){
+   const job=previews.get(key);
+   if(!job||job.embedded||job.sharp||job.url)continue;
+   if(!window.chatFeeds.autoTelegram(job.post))release(key);
+   else if(!job.controller){observer.unobserve(key);observer.observe(key)}
+  }
+ }
+ return {render,text,preview,sharpen,unwatch,save,cancel,updateStatus,clearDistant,refreshMediaRules}
 })();

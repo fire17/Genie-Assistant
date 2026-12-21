@@ -333,7 +333,7 @@
       const img=new Image();img.alt='';img.className='waThumb';img.loading='lazy';img.decoding='async';
       img.onload=()=>tile.classList.add('waReady');img.src=preview;tile.prepend(img)
      }
-    }else lazyImage(tile,'preview',{jid:p.jid,id:p.id});
+    }else lazyImage(tile,'preview',{jid:p.jid,id:p.id},0,false,p);
     return tile
    }
    const row=button('',()=>jump(p,args,row),'waFound'),label=node('strong','',who),caption=node('span','',p.text);
