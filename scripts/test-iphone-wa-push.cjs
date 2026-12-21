@@ -35,7 +35,7 @@ const {webcrypto}=require('node:crypto');
   window:{dispatchEvent(){},PushManager:class{}},
   Notification:{permission:'default',requestPermission:async()=>{calls.push('permission');return env.Notification.permission='granted'}}};
  env.window.Notification=env.Notification;
- vm.runInNewContext(load('wa-push.js'),env);
+ vm.runInNewContext(load('wa-receipt.js')+'\n'+load('wa-push.js'),env);
  const service=env.window.genieWaPush;
  const post=async data=>{
   ops.push(data.op);
@@ -78,12 +78,20 @@ const {webcrypto}=require('node:crypto');
  const self={addEventListener:(name,fn)=>events[name]=fn,location:{origin},navigator:{language:'he'},
    registration:{showNotification:async(title,opts)=>shown.push([title,opts])},
    clients:{matchAll:async()=>[],openWindow:async url=>open.push(url)}};
- vm.runInNewContext(load('wa-push-sw.js'),{self});
+ const receipts=[];
+ vm.runInNewContext(load('wa-push-sw.js'),{self,genieWaReceipt:async op=>receipts.push(op)});
  let pending;
  const event={waitUntil:task=>pending=task,notification:{close(){}},data:{json:()=>({text:'PRIVATE',url:'https://attacker.invalid'})}};
  events.push(event);await pending;
  assert.equal(shown.length,1);assert(!JSON.stringify(shown).includes('PRIVATE'));
  events.notificationclick(event);await pending;
- assert.deepEqual(open,['/']);
+ assert.deepEqual(open,['/']);assert.deepEqual(receipts,[]);
+ event.isTrusted=true;
+ self.clients.matchAll=async()=>[{url:origin+'/',visibilityState:'visible'}];
+ events.push(event);await pending;assert.deepEqual(receipts,[]);
+ self.clients.matchAll=async()=>[{url:origin+'/',visibilityState:'hidden'}];
+ events.push(event);await pending;assert.deepEqual(receipts,['received']);
+ self.registration.showNotification=async()=>{throw Error('no display')};
+ events.push(event);await assert.rejects(pending,/no display/);assert.equal(receipts.length,1);
  console.log('Direct WA subscription approval, isolation, cancellation, refusal and private push passed')
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -21,6 +21,7 @@ window.genieWaPush=(()=>{
    await reg.unregister()
   }
   localStorage.removeItem(pref);
+  await genieWaReceipt('forget');
   unconfirmed=false;update()
  }
  async function status(){
@@ -67,6 +68,8 @@ window.genieWaPush=(()=>{
    if(!valid())throw Error('changed');
    const result=await target.post({op:'browserPushRegister',key,value:sub.toJSON()});
    if(!valid()||result?.ok!==true)throw Error('unconfirmed');
+   await genieWaReceipt(fresh?'arm':'resume');
+   if(!valid())throw Error('changed');
    localStorage.setItem(pref,target.account);
    unconfirmed=false;update();return true
   }catch(error){
@@ -126,5 +129,5 @@ window.genieWaPush=(()=>{
   if(Notification.permission==='granted')register(target,epoch).catch(()=>{})
  }
  function offline(){if(session){session=null;generation++;update()}}
- return Object.freeze({status,enable,disable,linked,offline})
+ return Object.freeze({status,enable,disable,linked,offline,received:()=>genieWaReceipt('read')})
 })();

@@ -1,6 +1,6 @@
 // Only versioned public files. Never cache chat requests, invitations or recordings.
 const shell={
-  "index.html": "8de9afffbcf75cb9b9d3e10701f6ca19f5442d2b952084fa1875a4cb7c203f7c",
+  "index.html": "c936d440c9c67c442f0b04d72699d384b3e4a86081d15c7946e97ba401c182ed",
   "iphone/app.css": "6475e6aef54571b156c10b0c072cb79fbd730168351e65ed187a2c401e831229",
   "app.webmanifest": "b1b86c2e30eca090c988b95a517c05a80eacab11f5be9aae4f2d4a1c4af08930",
   "iphone/icon-180.png": "f0e1943df7f368cd6b4fe8eec05fda03acd8e2dbe846f44833a5fce053f0a131",
@@ -16,8 +16,8 @@ const shell={
   "iphone/wa/sqlite3.wasm": "179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5",
   "iphone/telegram.js": "130ac374fbcd596111dcedd29e68f104ee370779579d9a8d5f5c55ece21804f7"
 };
-const prefix='genie-root-',cacheName=prefix+'cf108eadb10a1c94235c';
-const release=3;
+const prefix='genie-root-',cacheName=prefix+'afd7d45e0a8c8b68a5d0';
+const release=4;
 const here=path=>new URL(path,self.registration.scope).href;
 const allow=new Map([...Object.keys(shell),...Object.keys(optional)].map(path=>[here(path),path]));
 // Some persistent WebKit profiles accept Cache.put and subsequently

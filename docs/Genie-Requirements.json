@@ -3452,10 +3452,10 @@
             {
               "id": "R463",
               "request": "Notify immediately about new WhatsApp messages on iPhone, including an opt-in route while Genie is closed, without a connected computer.",
-              "progress": 80,
+              "progress": 84,
               "quality": "test",
               "priority": 0,
-              "note": "The deployed PWA displayed a local test and simulated Push event in isolated Chrome. Both used separate workers without message text. WebKit and Chrome checked tap routing, opt-out, muted chats and retry after failed renewal using fixtures. Live registration with WhatsApp and delivery to a locked iPhone are unverified."
+              "note": "A private background push now sets a local flag only after the OS accepts display with no visible Genie window. The panel distinguishes this from subscription and local tests. Chrome exercised both workers with simulated push, reset and privacy checks. WebKit and Chrome covered tap routing, muting, opt-out and retry. Verify real provider registration and locked iPhone delivery."
             },
             {
               "id": "R455",

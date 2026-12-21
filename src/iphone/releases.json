@@ -1,5 +1,13 @@
 [
   {
+    "version": 4,
+    "title": {"he": "בדיקת התראות ברקע", "en": "Check background delivery"},
+    "changes": {
+      "he": ["במסך הרשאות והתראות אפשר לראות אם המכשיר קיבל התראת WhatsApp כשג׳יני הייתה ברקע. הבדיקה המקומית נפרדת.", "ג׳יני שומרת במכשיר רק אם התקבלה התראה, בלי לשמור את התוכן, השעה או פרטי השולח."],
+      "en": ["Permissions and notifications shows whether this device has received WhatsApp push in the background. Local tests are separate.", "Only a yes or no is saved on this device. It contains no message, timestamp or sender."]
+    }
+  },
+  {
     "version": 3,
     "title": {"he": "חוזרים לשיחות גם בלי קליטה", "en": "Reopen chats offline"},
     "changes": {

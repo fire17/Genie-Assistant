@@ -128,12 +128,13 @@ async function test(browser,lang){
     window.remote='offline';window.registered=0;
     window.genieWaPush={
      status:async()=>remote,
+     received:()=>genieWaReceipt('read'),
      enable:async()=>{if(!registered++)throw Error('registration');remote='enabled';return true},
      disable:async()=>{remote='off';return true}
     }
    },permission);
    await p.addStyleTag({path:src('permissions.css')});
-   for(const file of ['push.js','permissions.js'])await p.addScriptTag({path:src(file)});
+   for(const file of ['push.js','wa-receipt.js','permissions.js'])await p.addScriptTag({path:src(file)});
    await p.evaluate(()=>{geniePush.whatsapp(source);geniePush.whatsapp(source);geniePermissions.open()})
   }
   const row=p.locator('[data-permission=wa]');
@@ -167,6 +168,22 @@ async function test(browser,lang){
   assert.equal(await row.getAttribute('data-state'),'enabled');
   await closed.locator('.gpAllow').tap();await remoteState('enabled');
   assert(await closed.locator('.gpTest').isHidden());
+  const hint=closed.locator('.gpHint');
+  assert.match(await hint.innerText(),/Registered|נרשם/);
+  assert.deepEqual(await p.evaluate(async()=>{
+   await genieWaReceipt('arm');
+   const before=await genieWaReceipt('read');
+   await genieWaReceipt('received');await genieWaReceipt('resume');
+   window.dispatchEvent(new Event('geniepushchange'));
+   return [before,await genieWaReceipt('read')]
+  }),[false,true]);
+  await hint.filter({hasText:/has received|המכשיר קיבל/}).waitFor();
+  assert.deepEqual(await p.evaluate(async()=>{
+   await genieWaReceipt('arm');const fresh=await genieWaReceipt('read');
+   await genieWaReceipt('received');await genieWaReceipt('forget');
+   await genieWaReceipt('received');
+   return [fresh,await genieWaReceipt('read')]
+  }),[false,false]);
   await closed.locator('.gpAllow').tap();await remoteState('off');
   assert.equal(await row.getAttribute('data-state'),'enabled');
   assert.equal(await count(),0);

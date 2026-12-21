@@ -147,7 +147,17 @@
      'WhatsApp לא אישרה את חידוש הרישום. אפשר לנסות שוב או לכבות את ההתראות ברקע.');
     else if(state==='paused')detail=l('Registration paused. Check device permissions and the WhatsApp connection.',
      'הרישום מושהה. בדקו את ההרשאות במכשיר ואת החיבור ל־WhatsApp.');
-    else if(enabled&&closed)detail=l('This device is registered with WhatsApp.','המכשיר הזה רשום לקבלת התראות מ־WhatsApp.');
+    else if(enabled&&closed){
+     detail=l('Registered. To check delivery, lock the phone and wait for a new WhatsApp message.',
+      'המכשיר נרשם. לבדיקת הקבלה, נעלו את המסך וחכו להודעת WhatsApp חדשה.');
+     const rev=++generation;
+     window.genieWaPush?.received?.().then(seen=>{
+      if(seen&&rev===generation&&panel.open&&row.dataset.state==='enabled'&&!row.dataset.pending&&!message){
+       hint.textContent=l('This device has received WhatsApp push while Genie was in the background.',
+        'המכשיר קיבל התראת WhatsApp כשג׳יני הייתה ברקע.')
+      }
+     }).catch(()=>{})
+    }
     else if(enabled&&name==='push')detail=l('Alerts are on.','ההתראות פעילות.');
     hint.textContent=message||detail;
     if(name==='push'&&prompts){
