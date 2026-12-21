@@ -270,7 +270,12 @@ window.genieLab=(()=>{
  }
  panel.oncancel=e=>{e.preventDefault();back()};
  host.labArm(false);account('');
- return {open,close,back,row,account,refresh:queue.refresh,pause:capture.cancel,frame:capture.frame,
+ return {open,close,back,row,account,
+  isTester(account,peer){
+   const s=queue.data;
+   return !!peer&&!!account&&s?.id===account&&!s.loading&&Array.isArray(s.config.testers)&&s.config.testers.includes(peer)
+  },
+  refresh:queue.refresh,pause:capture.cancel,frame:capture.frame,
   // Restoring preferences can beat Android’s page-ready check on cold launch.
   // Reapply the current account’s choice once the native host accepts calls.
   resume(){armed=enabled();host.labArm(armed);queue.refresh()},

@@ -206,6 +206,8 @@ jobs:
           node android/test-receipts.cjs
           node android/test-receipt-privacy.cjs
           node android/test-inbox-layout.cjs
+          node src/chat/test-superlist-rules.cjs
+          node android/test-superlists.cjs
           node android/test-lab-chat.cjs
           node android/test-groups.cjs
   chat-media:

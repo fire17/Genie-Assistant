@@ -1,4 +1,4 @@
-// Positions and stacks are local to a source. The underlying chats, provider
+// Positions and SuperLists are local to a source. The underlying chats, provider
 // pin order, unread flags and archive membership are never written here.
 const inboxLayout=(()=>{
  const store='genie.inbox.layout.v1',l=inboxLabel;
@@ -50,18 +50,12 @@ const inboxLayout=(()=>{
    save(next)
   }else{views=new Map();try{localStorage.removeItem(store)}catch{}}
  }
- function arrange(rows,states){
-  const current=scope();
-  if(view!==current){view=current;expanded.clear()}
-  membership.clear();raisedDrafts.clear();
-  if(mode==='new')return rows;
-  for(const t of rows)if(!t.pinned&&(t.draft||t.draftPreview))raisedDrafts.add(states.get(t).id);
-  if(!views.has(view))return rows;
-  const {order,groups,at}=model(),ranks=new Map(order.map((id,i)=>[id,i]));
-  for(const g of groups)for(const id of g)membership.set(id,g);
+ function slotsFor(rows,{order,groups,at},idFor,groupsByID){
+  const ranks=new Map(order.map((id,i)=>[id,i]));
+  for(const g of groups)for(const id of g)groupsByID.set(id,g);
   const grouped=new Map(),slots=[];
   for(const t of rows){
-   const id=states.get(t).id,g=membership.get(id);
+   const id=idFor(t),g=groupsByID.get(id);
    let slot=g&&grouped.get(g);
    if(!slot){
     slot={items:[],rank:Infinity,pinned:false,draft:false,activity:0,g};
@@ -78,12 +72,32 @@ const inboxLayout=(()=>{
   // rise above saved positions without overwriting those positions.
   if(order.length)slots.sort((a,b)=>Number(b.pinned)-Number(a.pinned)||
    (!a.pinned&&(Number(b.draft)-Number(a.draft)||b.activity-a.activity))||a.rank-b.rank);
+  return slots
+ }
+ const newestFirst=(a,b)=>time(b)-time(a);
+ // Read Main without touching the current source, filters, drag or expansion.
+ // The caller supplies the flat Main roster, including unified conversations.
+ function superLists(roster){
+  const layout=views.get('main');
+  if(!layout?.groups.length)return [];
+  const rows=roster.filter(t=>!inboxArchive.archived(t)).sort(inboxOrder);
+  const slots=slotsFor(rows,layout,t=>inboxArchive.key(t.archiveMembers?.[0]||t.root||t),new Map());
+  return slots.filter(s=>s.items.length>1).map(({g,items})=>({id:g[0],items:items.sort(newestFirst)}))
+ }
+ function arrange(rows,states){
+  const current=scope();
+  if(view!==current){view=current;expanded.clear()}
+  membership.clear();raisedDrafts.clear();
+  if(mode==='new')return rows;
+  for(const t of rows)if(!t.pinned&&(t.draft||t.draftPreview))raisedDrafts.add(states.get(t).id);
+  if(!views.has(view))return rows;
+  const slots=slotsFor(rows,model(),t=>states.get(t).id,membership);
   const result=[];
   for(const {items,g,pinned} of slots){
    if(items.length===1||search.value.trim()){
     result.push(...items);continue
    }
-   items.sort((a,b)=>time(b)-time(a));
+   items.sort(newestFirst);
    const id=g[0],open=expanded.has(id);
    result.push({id,stackLayout:true,items,pinned,open});
    if(open)result.push(...items)
@@ -102,12 +116,13 @@ const inboxLayout=(()=>{
   const faces=node('span','stackFaces'),main=row.firstElementChild;
   for(const t of items.slice(1,3).reverse())faces.append(avatar(t,defer));
   faces.append(main);row.prepend(faces);
-  const badge=node('span','stackBadge',count);
-  badge.append(iconEl('next'));row.append(badge);
+  const badge=node('span','stackBadge');
+  if(!open)badge.append(node('span','stackLabel','SuperList'));
+  badge.append(node('span','',count),iconEl('next'));row.append(badge);
   const meta=row.querySelector('.meta'),summary=row.querySelector('.summary');
   if(pinned&&!items[0].pinned)meta.querySelector('strong').after(iconEl('selPin','selPinMark'));
   summary.querySelector('.count,.marker')?.remove();
-  const label=l(count+' שיחות',count+' chats');
+  const label='SuperList · '+l(count+' שיחות',count+' chats');
   if(open){
    meta.querySelector('strong').textContent=label;
    summary.replaceChildren(node('small','',items.map(t=>t.name).join(' · ')))
@@ -168,7 +183,7 @@ const inboxLayout=(()=>{
   if(kind==='reset'){
    next=[];remaining.splice(0,remaining.length,...groups);message=l('הסדר המקורי הוחזר','Original order restored')
   }else if(kind==='split'){
-   next=before;message=l('הקבוצה פורקה','Stack separated')
+   next=before;message=l('ה־SuperList פורקה','SuperList dissolved')
   }else if(kind==='stack'){
    const base=dest.filter(id=>!moving.has(id));
    if(!base.length)return;
@@ -177,14 +192,14 @@ const inboxLayout=(()=>{
    const joined=[...base,...ids];
    remaining.push(joined);
    next.splice(next.indexOf(base.at(-1))+1,0,...ids);focus=joined[0];
-   message=l('השיחות קובצו','Chats stacked')
+   message=dest.length>1?l('נוסף ל־SuperList','Added to SuperList'):l('נוצרה SuperList','SuperList created')
   }else{
    const anchor=dest.filter(id=>!moving.has(id));
    if(!anchor.length)return;
    const at=kind==='before'?next.indexOf(anchor[0]):next.indexOf(anchor.at(-1))+1;
    next.splice(at,0,...ids);
    if(ids.length>1)remaining.push(ids);
-   message=kind==='extract'?l('השיחה הוצאה מהקבוצה','Chat removed from stack'):l('הסדר נשמר','Order saved')
+   message=kind==='extract'?l('השיחה הוצאה מה־SuperList','Chat removed from SuperList'):l('הסדר נשמר','Order saved')
   }
   if(kind!=='reset'){
    // Moving a different chat while a draft is raised must not save that
@@ -231,13 +246,13 @@ const inboxLayout=(()=>{
   const rows=items.map(s=>s.element),ids=rows.map(key);
   if(mode==='new'||ids.some(id=>!id))return;
   if(ids.length>1){
-   if(!ids.some(id=>membership.has(id)))add('stack',l('קיבוץ שיחות','Stack chats'),'layer',()=>update(ids.slice(1),ids[0],'stack'));
+   if(!ids.some(id=>membership.has(id)))add('stack',l('יצירת SuperList','Create SuperList'),'layer',()=>update(ids.slice(1),ids[0],'stack'));
    return
   }
   const row=rows[0],group=membership.get(ids[0]);
   if(group){
-   add('extract',l('הוצאה מהקבוצה','Remove from stack'),'rise',()=>update(ids,group.find(id=>id!==ids[0]),'extract'));
-   add('split',l('פירוק הקבוצה','Separate stack'),'layer',()=>update(group,null,'split'))
+   add('extract',l('הוצאה מה־SuperList','Remove from SuperList'),'rise',()=>update(ids,group.find(id=>id!==ids[0]),'extract'));
+   add('split',l('פירוק ה־SuperList','Dissolve SuperList'),'layer',()=>update(group,null,'split'))
   }
   for(const dir of [-1,1]){
    const other=neighbor(row,dir);
@@ -298,16 +313,17 @@ const inboxLayout=(()=>{
   unmark(d);d.target=target;d.after=after;d.waiting=waiting;
   target.classList.add(after?'dropAfter':'dropBefore');
   if(waiting){
+   const existing=membership.has(key(target));
    target.classList.add('dropWaiting');
+   d.hint.textContent=existing?l('החזקה להוספה ל־SuperList','Hold to add to SuperList'):l('החזקה ליצירת SuperList','Hold to create SuperList');
    d.dwell=setTimeout(()=>{
     if(d!==drag||target!==d.target)return;
     d.join=true;
     target.classList.remove('dropWaiting','dropAfter','dropBefore');
     target.classList.add('dropJoin');
-    d.hint.textContent=l('שחרור לקיבוץ','Release to stack')
+    d.hint.textContent=existing?l('שחרור להוספה ל־SuperList','Release to add to SuperList'):l('שחרור ליצירת SuperList','Release to create SuperList')
    },580)
-  }
-  d.hint.textContent=waiting?l('החזקה לקיבוץ','Hold to stack'):l('שחרור להזזה','Release to move')
+  }else d.hint.textContent=l('שחרור להזזה','Release to move')
  }
  function move(d){
   if(d!==drag)return;
@@ -378,5 +394,5 @@ const inboxLayout=(()=>{
   if(e.key!==null&&e.key!==store)return;
   cancel();views=read();expanded.clear();if(!active)makeList()
  });
- return {arrange,header,members,options,clear,arm,back,cancel,get changing(){return changing}}
+ return {arrange,superLists,header,members,options,clear,arm,back,cancel,get changing(){return changing}}
 })();

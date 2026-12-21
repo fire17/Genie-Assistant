@@ -148,5 +148,5 @@ window.sourceStrip=(()=>{
   }
  }
  render();
- return {render}
+ return {render,label}
 })();

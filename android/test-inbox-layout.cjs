@@ -47,7 +47,7 @@ async function exercise(browser,dir){
   const names=()=>rows.locator('.meta strong').allTextContents();
   const row=name=>rows.filter({hasText:name}).first();
   const action=id=>el('#chatActions [data-act='+id+']');
-  const touch=(type,point)=>cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints:point?[point]:[]});
+  const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints});
   async function point(item,fraction=.5){
    const b=await item.boundingBox();
    return {x:b.x+b.width*.55,y:b.y+b.height*fraction}
@@ -116,6 +116,36 @@ async function exercise(browser,dir){
   assert.equal(await stack.locator('.stackFaces .face').count(),2);
   assert.equal(await stack.locator('.meta strong').textContent(),'First','Most recent chat leads the stack');
   assert.equal(await stack.locator('.count').textContent(),'3');
+  // Start on the stack itself. Holding both fingers past the long-press
+  // threshold must not select a row, reorder anything or expand the stack.
+  const overview=el('#chatInfo .superOverview');
+  async function pinch(radius,hold=false){
+   const {x,y}=await point(stack);
+   const pair=r=>[{id:1,x:x-r,y},{id:2,x:x+r,y}];
+   await touch('Start',...pair(80));
+   try{
+    if(hold)await p.waitForTimeout(520);
+    if(radius)await touch('Move',...pair(radius))
+   }finally{await touch(radius?'End':'Cancel')}
+   assert.equal(await el('#pickBar:visible,.layoutGhost,.layoutArmed').count(),0);
+   assert.deepEqual(await p.evaluate(()=>callsMade),[])
+  }
+  await pinch(123,true);
+  await pinch(0);
+  assert.equal(await overview.isVisible(),false);
+  await pinch(36);
+  await overview.waitFor();
+  const manual=overview.locator('[data-list=manual]');
+  assert.equal(await manual.locator('.superCount').innerText(),'3');
+  await manual.tap();
+  assert.deepEqual(await el('.superMember bdi').allTextContents(),['First','Second']);
+  assert.deepEqual(await p.evaluate(()=>callsMade),[]);
+  await el('#chatInfo .infoBar button:first-child').tap();
+  await overview.waitFor();
+  await el('#chatInfo .infoBar button:first-child').tap();
+  await overview.waitFor({state:'hidden'});
+  assert.equal(await stack.getAttribute('aria-expanded'),'false');
+  assert.deepEqual((await names()).slice(0,2),['Third','Fourth']);
   await stack.tap();
   assert.equal(await stack.getAttribute('aria-expanded'),'true');
   assert.deepEqual((await names()).slice(0,3),['First','Second','Third']);
@@ -188,6 +218,6 @@ async function exercise(browser,dir){
  const browser=await chromium.launch({channel:'chrome'});
  try{
   for(const dir of ['ltr','rtl'])await exercise(browser,dir);
-  console.log('Press and drag, cancel, stack, newest preview, unread filters, source isolation, keyboard and persistence passed')
+  console.log('Press and drag, cancel, stack, SuperList pinch, newest preview, unread filters, source isolation, keyboard and persistence passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

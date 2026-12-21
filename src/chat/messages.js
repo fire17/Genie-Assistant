@@ -519,6 +519,7 @@ function makeList(){
   chatRows.append(none)
  }
  wa?.decorate();feeds?.decorate();wa?.activity?.rows(prior,keep);
+ superLists.sync(source);
  // The linked source may still have older pages. Do not report an empty
  // archive until those pages have actually been checked.
  if(mode==='archive'&&!query&&chatRows.querySelector('.waLoad')){
@@ -620,7 +621,7 @@ if(Array.isArray(storedLists))for(const entry of storedLists){
   inboxLists.set(entry.id,inboxList(entry.name,new Set(entry.members),entry.ordered===true))
 }
 function clearInboxLists(){
- inboxLayout.clear();
+ inboxLayout.clear();superListRules.clear();
  listRoster=null;inboxLists.clear();kindViews={};filter='all';
  try{localStorage.removeItem(listKey)}catch{}
  renderInboxLists()
@@ -987,6 +988,7 @@ function unifiedSwitch(){
 function inboxSettings(){runQuick({kind:'settings'})}
 by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  unifiedSwitch(),
+ ...(superLists.canOpen()?[['layer','SuperLists',()=>superLists.open(by('inboxMore'))]]:[]),
  ...receiptPrivacy.controls(),
  ['settings',inboxLabel('הגדרות ג׳יני','Settings'),inboxSettings],
  ...(window.genieLab?[['agents',inboxLabel('מעבדת ג׳יני','Genie Lab'),()=>window.genieLab.open()]]:[]),

@@ -1,5 +1,13 @@
 [
   {
+    "version": 220,
+    "title": {"he": "מבט מלמעלה עם SuperLists", "en": "Zoom out to SuperLists"},
+    "changes": {
+      "he": ["צבטו את רשימת השיחות בראשי או לחצו על סמל השכבות ליד החיפוש כדי לראות את כל ה־SuperLists.", "גררו שיחה אל שיחה אחרת ליצירת SuperList. רשימות המשפחה, בודקי הבטא והקבוצות מתעדכנות אוטומטית. בניהול המשפחה אפשר לשייך שיחות ל־Genie 4Kids ול־Genie Senior."],
+      "en": ["Pinch inward on Main or tap the layers beside Search to see your SuperLists.", "Drag one chat onto another to make a SuperList. Explore live groups by source, see linked beta testers and choose which chats belong to Genie 4Kids and Genie Senior in Family."]
+    }
+  },
+  {
     "version": 219,
     "title": {"he": "אפשר לראות מי מקליד", "en": "See who’s typing"},
     "changes": {
