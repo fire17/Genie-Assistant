@@ -455,6 +455,22 @@
               "note": "QA 220 verified with synthetic WhatsApp and Telegram groups in the signed app. Changing visible sources while inside a group subset removed the hidden chats. Tests cover channels, Instagram groups, agents, favorites, unread and archive exclusions."
             },
             {
+              "id": "R460",
+              "request": "Write once from a SuperList and send separate, editable messages with each recipient’s preferred name, tone and form of address, including Hebrew agreement.",
+              "progress": 90,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Synthetic packed Android, installed web and desktop layouts passed in Chromium and WebKit where applicable. Verified WhatsApp, a unified SMS route and Telegram. The browser supports a reviewed batch on eligible routes. The existing Android host requires one gesture per destination. Common phrases adapt locally, with manual wording for other forms. Check native phones and live delivery."
+            },
+            {
+              "id": "R461",
+              "request": "Keep history out of Smart broadcast by default. Offer one-time use or explicit ongoing permission for a particular conversation.",
+              "progress": 94,
+              "quality": "verified",
+              "priority": 0,
+              "note": "Isolated tests verified no history request by default, separate context, one-time reset, no automatic retries and rejecting changed destinations. Fixed local tone and topic cues use recent cached WhatsApp text or the individual route’s available preview. Group context is excluded. Confirm ongoing choices on paired devices."
+            },
+            {
               "id": "R410",
               "request": "Raise active drafts under pinned chats. Keep a successfully sent chat near the top and restore its earlier position when its draft is cleared.",
               "progress": 96,

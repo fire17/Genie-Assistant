@@ -1,5 +1,13 @@
 [
   {
+    "version": 226,
+    "title": {"he": "תפוצה חכמה ב־SuperLists", "en": "Smart broadcast in SuperLists"},
+    "changes": {
+      "he": ["כתבו פעם אחת ובדקו הודעה נפרדת לכל שיחה. לחצו על שם כדי להתאים את הפנייה, הסגנון וערוץ השליחה.", "ההיסטוריה כבויה כברירת מחדל. אפשר להשתמש בהקשר מקומי רק הפעם או לשמור בחירה לשיחה מסוימת."],
+      "en": ["Write once and review a separate message for each chat. Tap a name to set a greeting, tone, form of address and sending route.", "History is off by default. Use local context once or remember your choice for a specific chat."]
+    }
+  },
+  {
     "version": 223,
     "title": {"he": "כל הערוצים בהחלקה", "en": "Swipe through your channels"},
     "changes": {

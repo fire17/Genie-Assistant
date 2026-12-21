@@ -470,6 +470,13 @@
    if(e.key==='Enter'&&!e.isComposing&&!e.repeat){e.preventDefault();connect.click()}
   })
  }
+ function enqueue(c,text){
+  const message={id:random(),mine:true,at:Date.now(),text,queued:true};
+  return edit(c,next=>{
+   if(full(next)||!text||text.length>MAX_TEXT)throw Error('full');
+   next.posts.push(message);return true
+  })
+ }
  function room(c){
   const body=screen('room',c.name);
   active=c;
@@ -484,14 +491,8 @@
   const send=iconButton(compose,l('Send','שליחה'),'M3 3l19 9-19 9 3-9zM6 12h15',async()=>{
    const text=input.value.trim();
    if(!text||send.disabled)return;
-   const message={id:random(),mine:true,at:Date.now(),text,queued:true};
    input.value='';drafts.delete(c);send.disabled=true;resize();
-   try{
-    await edit(c,next=>{
-     if(full(next))throw Error('full');
-     next.posts.push(message);return true
-    })
-   }catch{
+   try{await enqueue(c,text)}catch{
     if(!input.isConnected){
      if(contacts.get(c.key)===c&&!drafts.has(c))drafts.set(c,text);
      return
@@ -644,5 +645,24 @@
   }
   return current
  }
- window.genieDirect={open,rows,syncLayout,closePane}
+ // The bundled chat takes this private binder at startup. A single
+ // recipient queue commit does not mean the remote peer has received it.
+ window.genieDirect={open,rows,syncLayout,closePane,takeBroadcast(){
+  delete this.takeBroadcast;
+  return (event,items)=>{
+   const control=event.currentTarget,expires=Date.now()+120000;
+   if(!event.isTrusted||event.type!=='click'||!event.eventPhase||!control?.isConnected||control.disabled||document.hidden||!document.hasFocus())return;
+   return items.map(({id,text})=>{
+    const c=Array.from(contacts.values()).find(c=>c.id===id);
+    let unused=true;
+    return async()=>{
+     if(!unused||!c||!control.isConnected||!control.disabled||control.closest('[hidden],[inert]')||
+        document.hidden||!document.hasFocus()||Date.now()>=expires)return {error:'cancelled'};
+     unused=false;
+     try{await enqueue(c,text)}catch{return {error:'storage'}}
+     flush(c);return {queued:true}
+    }
+   })
+  }
+ }}
 })();

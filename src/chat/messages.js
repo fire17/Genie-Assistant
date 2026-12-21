@@ -654,7 +654,7 @@ if(Array.isArray(storedLists))for(const entry of storedLists){
   inboxLists.set(entry.id,inboxList(entry.name,new Set(entry.members),entry.ordered===true))
 }
 function clearInboxLists(){
- inboxLayout.clear();superListRules.clear();
+ inboxLayout.clear();superListRules.clear();smartBroadcast.clear();
  listRoster=null;inboxLists.clear();kindViews={};filter='all';
  try{localStorage.removeItem(listKey)}catch{}
  renderInboxLists()

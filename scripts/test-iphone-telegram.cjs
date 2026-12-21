@@ -108,6 +108,20 @@ async function test(browser){
  await other.close();
  await p.reload();await selectTelegram();await row.waitFor();
  assert(await p.evaluate(()=>restored));
+ // The alternate composer must retain an exact trusted action, without
+ // entering the thread or triggering a read or a draft.
+ await p.evaluate(()=>{inboxSources.setDefault('telegram',true);inboxSources.select('main')});
+ await p.locator('#superListKey').tap();await p.locator('.superCard[data-list=unread]').tap();
+ await p.locator('.castStart').tap();
+ await p.locator('.castPanel>label textarea').fill('Broadcast');
+ await p.locator('.castAction').tap();
+ await p.locator('.castAction').evaluate(b=>b.click());
+ assert.deepEqual(await p.evaluate(()=>sent),[]);
+ await p.locator('.castAction').tap();
+ await p.locator('[data-result=sent]').waitFor();
+ assert.deepEqual(await p.evaluate(()=>[sent,reads,writes]),[[[43,'Hi Example, Broadcast']],[],[]]);
+ await p.evaluate(()=>{sent.length=0});
+ await p.reload();await selectTelegram();await row.waitFor();
  await p.evaluate(()=>{if(!geniePrivacy.incognito())geniePrivacy.controls()[0].click()});
  assert(await p.evaluate(()=>geniePrivacy.incognito()));
  await row.tap();await p.locator('#history [data-feed=telegram] .caption').first().waitFor();

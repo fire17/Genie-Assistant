@@ -49,11 +49,26 @@ const superLists=(()=>{
   alert.setAttribute('role','alert');body.append(content);
   const more=btn(l('עוד שיחות','Show more'),'superMore',()=>{limit+=60;paint()});
   const labels=names(),edits=new Map(),positions=new Map();
-  let focus='',subset='',editing=false,limit=60,rows,data,last='';
+  let focus='',subset='',editing=false,limit=60,rows,data,last='',broadcast;
+  const matches=t=>!find.value.trim()||t.name.toLocaleLowerCase().includes(find.value.trim().toLocaleLowerCase());
+  const cast=btn(l('תפוצה חכמה','Smart broadcast'),'castStart',()=>{
+   const original=find.value,query=original.trim().toLocaleLowerCase();
+   const current=()=>items().filter(t=>!query||t.name.toLocaleLowerCase().includes(query));
+   if(broadcast||!current().some(smartBroadcast.available))return;
+   const top=body.scrollTop;
+   broadcast=smartBroadcast.open({items:current,head,body,tools,prev,title,exit(){
+    broadcast=null;chatInfo.querySelector('.castFoot')?.remove();body.replaceChildren(content);
+    navigate(data.manual.has(focus)||data.auto.has(focus)?focus:'',data.auto.has(subset)?subset:'');
+    find.value=original;paint();body.scrollTop=top;
+    if(cast.isConnected)cast.focus({preventScroll:true})
+   }})
+  });
+  cast.prepend(iconEl('superChannel'));
   const route=()=>editing?'edit':subset||focus;
   const items=()=>data.manual.get(focus)?.items||data.auto.get(subset||focus)||[];
   const roleKeys=()=>focus==='family'?['kids','senior']:['beta'];
   function back(){
+   if(broadcast)return broadcast.back();
    if(editing)return navigate(focus,subset);
    if(focus)return navigate('');
    closeChatInfo()
@@ -162,7 +177,8 @@ const superLists=(()=>{
   function paint(){
    if(!focus)return overview();
    const query=find.value.trim().toLocaleLowerCase(),panel=node('div','superMembers');
-   const list=(editing?rows.filter(superListRules.canAssign):items()).filter(t=>!query||t.name.toLocaleLowerCase().includes(query));
+   const list=(editing?rows.filter(superListRules.canAssign):items()).filter(matches);
+   if(!editing&&list.some(smartBroadcast.available))panel.append(cast);
    if(editing)panel.append(node('p','superHint',l('הסימון מקומי במכשיר הזה בלבד. הוא לא משתף שיחות או משנה הרשאות.','Labels stay on this device. They don’t share chats or change permissions.')));
    if(list.length){
     for(const t of list.slice(0,limit))panel.append(member(t));
@@ -204,6 +220,7 @@ const superLists=(()=>{
     rows.map(t=>[identity(t),t.name,t.unread,!!t.fav,!!t.group,!!t.broadcast,superListRules.roles(t),superListRules.autoRoles(t)]),
     [...data.manual].map(([id,list])=>[id,list.title,list.items.map(identity)])
    ]);
+   if(broadcast){broadcast.update();return}
    if(last===signature)return;
    last=signature;
    if(initial)return;

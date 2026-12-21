@@ -3795,6 +3795,60 @@ audio.waMedia[hidden]{display:none!important}
  @keyframes superEnter{from{opacity:.45;transform:translateY(6px)}}
 }
 @media(prefers-reduced-motion:reduce){#glass .superCard{transition:none}}
+#glass .castStart,#glass .castAction{
+ border-radius:22px;min-height:44px;gap:10px;padding:10px 17px;font-weight:620;font-size:15px;line-height:1.3;
+ color:#142b42;background:linear-gradient(115deg,#98f6e9,#c5eaff 60%,#dbd3ff);overflow-wrap:anywhere
+}
+#glass .castStart{margin:4px 0 8px;width:100%;color:#a9f9ef;background:#94f6ee16;box-shadow:inset 0 0 0 1px #b2fff733}
+#glass .castStart span{display:grid}
+#glass .castStart svg{width:19px;height:19px}
+.castPanel{padding:7px 0}
+.castPanel,.castList,.castEdit,.castCard[open]{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.castPanel .superHint{padding:10px 13px;color:#d2e1f6}
+.castCard{min-width:0;border-radius:20px;background:#c5d8ff0f;box-shadow:inset 0 0 0 1px #e0f2ff22;padding:12px}
+.castCard summary{display:block;cursor:pointer;color:#a8f6ec;font-size:15px;list-style:none}
+.castCard summary::-webkit-details-marker{display:none}
+.castCard summary:not(:has(.castSummary)){padding:3px}
+.castCard[open]>summary,.castSummary:has(+.castField){margin-bottom:9px}
+.castCard[open] .superArrow{transform:rotate(90deg)}
+.castSummary,.castTop,.castRemember,.castOptions{display:flex;align-items:center;gap:10px;min-width:0}
+.castSummary{color:white}
+.castSummary .superText{font-size:16px;font-weight:590}
+.castSummary .superText small,.castFeedback{font-size:13px;color:#bdd3e8;font-weight:430;line-height:1.4}
+.castSummary .face{width:38px;height:38px;flex:none}
+.castTop,.castOptions{justify-content:space-between;flex-wrap:wrap;gap:4px}
+.castTop .superSection{margin:0}
+#glass .castLink{font-size:14px;min-height:40px;padding:6px 9px;color:#a2f9e9;white-space:normal;line-height:1.3;text-align:start}
+#glass .castOptions .castLink{background:#15284170;border-radius:20px;font-weight:500;padding-inline:13px}
+.castField{display:grid;min-width:0;gap:5px;color:#d0dcef;font-size:13px;text-align:start}
+.castField>span{padding-inline:3px}
+#glass .castField :is(textarea,input,select){
+ display:block;box-sizing:border-box;min-height:43px;min-width:0;width:100%;border:1px solid #d6e9ff35;
+ padding:10px 12px;border-radius:15px;background:#091b355c;color:#fff;font:inherit;font-size:16px;
+ line-height:1.45;resize:vertical;user-select:text;-webkit-user-select:text;outline-offset:2px;color-scheme:dark
+}
+#glass .castField textarea{text-align:start;field-sizing:content;min-height:76px;max-height:38vh;white-space:pre-wrap}
+#glass .castPanel input[type=checkbox]{accent-color:#a2f9e9;width:21px;height:21px;flex:none;margin:0}
+#glass .castPanel :is(input,textarea,select,summary):focus-visible{outline:2px solid #a2f9e9}
+.castRemember{color:#d0dcef;font-size:14px;min-height:40px}
+.castFoot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px max(12px,env(safe-area-inset-bottom));
+ background:#16223cbb;border-top:1px solid #dcf2ff22;width:100%;max-width:720px;margin:auto;box-sizing:border-box}
+#glass .castAction{white-space:normal;max-width:65%;max-height:78px;overflow:auto}
+#glass .castAction:disabled{opacity:.56}
+.castStatus{color:#c7d6ef;line-height:1.4;font-size:13px;flex:1}
+.castState:not(:empty),.castFeedback{display:block;margin:7px 4px 0}
+.castState{color:#ffccbc}
+.castState:is([data-result=sent],[data-result=queued]){color:#a2f9e9}
+@media(min-width:500px){
+ .castEdit{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .castRemember{grid-column:1/-1}
+}
+@media(max-height:480px){
+ .castFoot{padding:5px 12px}
+ #glass .castAction{min-height:38px;padding:8px 16px}
+}
+#glass .castPanel summary{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#glass .castSummary .castAddress{font-size:13px;font-weight:430;direction:ltr;text-align:start;white-space:normal;overflow-wrap:anywhere}
 #glass .mediaAlbum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));--cell:min(38vw,165px);grid-auto-rows:minmax(var(--cell),auto);gap:3px;padding:4px;width:min(83%,340px);margin-block-start:10px;border-radius:19px;overflow:hidden;background:#ffffff29}
 #glass .mediaAlbum.mine{margin-inline-start:auto;background:linear-gradient(135deg,#a4eeed,#dad3fa)}
 #glass .mediaAlbum>.post{width:100%;max-width:none;min-width:0;margin:0;min-height:var(--cell)}

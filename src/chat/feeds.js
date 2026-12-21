@@ -1325,6 +1325,16 @@ window.chatFeeds=(()=>{
   });
   return true
  }
+ function sendText(t,text,reply){
+  return ask(t.feed,'send',t.feed==='sms'?{jid:t.sourceID,phone:t.address,text}:
+   {jid:t.sourceID,...(isMeta(t.feed)?{account:t.account}:{address:t.address}),text,confirmed:true,...(reply?{replyTo:reply.key}:{})})
+ }
+ broadcastFeed=async(t,text,approved)=>{
+  if(!providers.get(t.feed)?.rows.includes(t)||t.pending||!t.canSend||sending(t.id)||active||document.hidden)return {error:'changed'};
+  const r=approved?await approved():await sendText(t,text);
+  if(r?.sent&&!r.error)changed(t.feed);
+  return r
+ };
  // SMS and Gmail need a fresh native gesture. Never queue approvals or
  // resend automatically. A pending Direct delivery owns its peer retry key.
  async function dispatch(owner,t,text,reply){
@@ -1350,7 +1360,7 @@ window.chatFeeds=(()=>{
   if(row){window.outgoingUI.pop(row);stream.scrollTop=stream.scrollHeight}
   if(!draft.hasAttribute('data-platform-paint'))draft.focus({preventScroll:true});
   const release=replyRead(t);
-  const result=await ask(t.feed,'send',t.feed==='sms'?{jid:t.sourceID,phone:t.address,text}:{jid:t.sourceID,...(isMeta(t.feed)?{account:t.account}:{address:t.address}),text,confirmed:true,...(reply?{replyTo:reply.key}:{})});
+  const result=await sendText(t,text,reply);
   if(result.sent&&!result.error)release?.();
   attempt.pending=false;
   if(owner.submission===attempt)owner.submission=null;

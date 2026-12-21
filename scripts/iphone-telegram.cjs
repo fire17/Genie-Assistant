@@ -68,6 +68,23 @@ module.exports=function iphoneTelegram(app){
   }`);
  patch(' window.genieProviders.telegram={open,request,paired:',` // Keep access to the underlying session inside the shared feed.
  webTelegramRequest=request;
+ // Same locked account as the normal composer. Keep the exact set of
+ // reviewed sends in the shared app closure, never on the public driver.
+ reserveBroadcastTelegram=(event,messages)=>{
+  const control=event.currentTarget,session=live,expires=Date.now()+120000;
+  if(!session||!event.isTrusted||event.type!=='click'||!event.eventPhase||!control?.isConnected||
+     control.disabled||document.hidden||!document.hasFocus())return;
+  return messages.map(({jid,address,text,account})=>{
+   let unused=true;
+   return ()=>{
+    if(!unused||session!==live||String(session.account)!==String(account)||!control.isConnected||
+       !control.disabled||control.closest('[hidden],[inert]')||document.hidden||!document.hasFocus()||
+       Date.now()>=expires)return {error:'cancelled'};
+    unused=false;
+    return run(session,'send',{jid,address,text,confirmed:true})
+   }
+  })
+ };
  window.addEventListener('storage',e=>{
   if(e.key==='genie.iphone.telegram.v1'&&!live&&!restoring)changed()
  });

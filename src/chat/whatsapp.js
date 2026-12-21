@@ -1183,6 +1183,20 @@ window.waChat=(()=>{
    dismissMedia()
   }
  }
+ // SuperLists never bind a room, adopt a reply, clear a draft or send a
+ // read receipt. Only the reviewed text goes through the existing transport.
+ const broadcastReady=t=>live&&t.archiveOwner&&t.archiveOwner===workStatus.account&&rows.includes(t);
+ broadcastHistory=async t=>{
+  if(!broadcastReady(t))return [];
+  const page=await readWindow('thread',{jid:t.jid,flag:false,phase:'sync'});
+  return broadcastReady(t)&&Array.isArray(page.messages)?page.messages:[]
+ };
+ broadcastWA=async(t,text,approved)=>{
+  if(!broadcastReady(t)||pendingText(t)||active||document.hidden)return {error:'changed'};
+  const r=approved?await approved():await ask('send',{jid:t.jid,name:t.name,text});
+  if(r?.id&&!r.error){changed();return {sent:true}}
+  return {error:r?.error||'unknown'}
+ };
  async function send(t,text,reply){
   if(!text||dictate?.on||!live||active!==t||draft.value.trim()!==text||pendingText(t))return;
   const tags=tagging.ready(t),submission=sending={jid:t.jid,original:draft.value,edited:false,quote};

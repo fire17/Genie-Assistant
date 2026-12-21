@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 171/463 done · 90% complete · 255/458 good or verified
+**Current work** · 171/465 done · 90% complete · 257/460 good or verified
 
 **Future scope** · 20 requests
 
@@ -85,73 +85,77 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 68/264 done · 91% complete · 128/262 good or verified
+Rank 10 · P0 · 68/266 done · 91% complete · 130/264 good or verified
 
 ### Navigation and lists
 
-Rank 5 · P1 · 23/31 done · 97% complete · 27/31 good or verified
+Rank 4 · P0 · 23/33 done · 97% complete · 29/33 good or verified
 
-- [x] **R022 · P2 · #19 · 100% · Looks good** — Show Chat, Wishes, Projects and Calls in reading order. Mirror the dock for RTL. Keep one Magic Line without a delayed duplicate during transitions.
+- [x] **R022 · P2 · #21 · 100% · Looks good** — Show Chat, Wishes, Projects and Calls in reading order. Mirror the dock for RTL. Keep one Magic Line without a delayed duplicate during transitions.
   - Wishes now comes before Projects. The compact dock replaces the earlier launcher-height target. Navigation tests cover both directions, selected highlights, tap targets and keyboard focus. Verify physical accessibility traversal.
-- [ ] **R389 · P1 · #3 · 98% · Verified** — Support landscape throughout the phone app. Keep natural proportions and use the space available to each screen, including with the keyboard open. Retain the open conversation, draft and typing focus across rotation.
+- [ ] **R389 · P1 · #4 · 98% · Verified** — Support landscape throughout the phone app. Keep natural proportions and use the space available to each screen, including with the keyboard open. Retain the open conversation, draft and typing focus across rotation.
   - Android keeps the current chat open through rotation. The safe width grows independently of text and touch sizes. Packaged tests cover both reading directions, side cutouts, four widths, search, dock and selection. A synthetic 45-message thread keeps the visible message and relative position as text reflows, or follows the bottom when already there. Reviewed conversation and agent controls, media, onboarding, settings, tab pages, assistant cards and voice writing at short heights. The Android 14 emulator on signed build 192 continued typing across portrait, landscape and back without a tap, then retained the draft in reverse landscape with the keyboard closed. Verify manufacturer-specific keyboards and window transitions on physical phones.
-- [x] **R325 · P2 · #20 · 100% · Looks good** — Keep the selection pill around the dock icon only. Grow and shrink the pill in place, pop the icon and switch its shape between outline and filled. Enlarge and space the labels, with bold selection.
+- [x] **R325 · P2 · #22 · 100% · Looks good** — Keep the selection pill around the dock icon only. Grow and shrink the pill in place, pop the icon and switch its shape between outline and filled. Enlarge and space the labels, with bold selection.
   - Four dedicated icon pairs, 14-unit labels and a 64 × 28 pill. Reduced motion skips both animations. Check the feel against the Android reference on a physical phone. Landscape places the label alongside the highlighted icon to preserve list height.
-- [x] **R321 · P1 · #6 · 100% · Verified** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
+- [x] **R321 · P1 · #8 · 100% · Verified** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
   - After an intermittent Back failure on the tall Android layout, revealing the Back button reproduced a 64 px shift on Android and 42 px on mobile web. The shared chat frame clips the extra canvas. The regression check compares the line center before and after the reveal, Back and every tab change. Lab 50575198282 measured 0.69 px movement from inbox to conversation on build 183.
-- [x] **R023 · P1 · #7 · 100% · Verified** — Use a compact People, Agents or Both picker beside the menu. Show only the selection, using the two icons together for Both. Expand on tap and collapse on selection. Remember the choice until changed and combine by most recent activity.
+- [x] **R023 · P1 · #9 · 100% · Verified** — Use a compact People, Agents or Both picker beside the menu. Show only the selection, using the two icons together for Both. Expand on tap and collapse on selection. Remember the choice until changed and combine by most recent activity.
   - Replaced the always-visible selector. Hebrew and English tests cover native and touch input, keyboard controls, per-view filters and restoring a saved view after the linked inbox reloads.
-- [x] **R316 · P1 · #8 · 100% · Verified** — Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.
+- [x] **R316 · P1 · #10 · 100% · Verified** — Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.
   - Touch and native-panel inbox checks in both directions cover title, back navigation, search, filters, archive, empty state and new chat. Root has no Back button.
-- [x] **R317 · P2 · #21 · 100% · Looks good** — Use the inbox chevron for Back in Wishes and Projects.
+- [x] **R317 · P2 · #23 · 100% · Looks good** — Use the inbox chevron for Back in Wishes and Projects.
   - Navigation tests compare path, 27px icon box and mirrored direction with the New Chat chevron, then return to Chat from both tabs.
-- [x] **R024 · P3 · #31 · 100% · Looks good** — Put a vertical three-dot menu on the left. Hide the quick Genie action in this header for now.
+- [x] **R024 · P3 · #33 · 100% · Looks good** — Put a vertical three-dot menu on the left. Hide the quick Genie action in this header for now.
   - The inbox uses a vertical menu and hides the former header shortcut in the default layout.
-- [ ] **R025 · P1 · #4 · 98% · Verified** — Put new conversation just above the dock. Reduce wasted space near the line. Hide chat filters while scrolling down and bring them back when needed.
+- [ ] **R025 · P1 · #5 · 98% · Verified** — Put new conversation just above the dock. Reduce wasted space near the line. Hide chat filters while scrolling down and bring them back when needed.
   - The filter strip now scrolls with the inbox. Packaged tests cover four update banner and archive combinations, rapid reversals, a shortcut appearing mid-scroll, horizontal gestures and both directions. New chat stays above the dock or in the landscape header. Recheck on physical phones with large text.
-- [x] **R026 · P2 · #23 · 100% · Verified** — Preserve all, unread, favorites and groups filters. Keep search discoverable.
+- [x] **R026 · P2 · #25 · 100% · Verified** — Preserve all, unread, favorites and groups filters. Keep search discoverable.
   - The inbox includes the four filters and a search field. A paired-agent inbox hit now opens on its original message, including Hebrew punctuation and literal search characters. Back restores the search. A stale hit cannot open or mark a different reply. The unread filter includes paired agents and local provider replies. Bulk read captures the displayed list and excludes later arrivals. English and Hebrew fixtures cover filtered, covered and background cases. On a shared name prefix, five search edits preserve all 200 rows in English and Hebrew. Body hits still open the current matching message.
-- [x] **R400 · P1 · #9 · 100% · Verified** — Switch between Main and individual messaging sources in the inbox, including WhatsApp, SMS and Telegram. Retain All, Unread, Favorites and Groups within a source.
+- [x] **R400 · P1 · #11 · 100% · Verified** — Switch between Main and individual messaging sources in the inbox, including WhatsApp, SMS and Telegram. Retain All, Unread, Favorites and Groups within a source.
   - The source strip and grid use the same loaded chats. Android test-main-inbox covers counts, isolated search, both directions and standalone entry. A portrait keyboard originally moved Search and its results. The fixed strip stayed in place at three keyboard sizes in test-viewport. Landscape search collapses it for extra room.
-- [x] **R401 · P1 · #10 · 100% · Verified** — Edit Main from one Channels and connections screen with a zoom-out preview. Manage each connection and its Show on Main by default switch independently. Include WhatsApp by default. Keep SMS and Telegram in their own views unless explicitly included.
+- [x] **R401 · P1 · #12 · 100% · Verified** — Edit Main from one Channels and connections screen with a zoom-out preview. Manage each connection and its Show on Main by default switch independently. Include WhatsApp by default. Keep SMS and Telegram in their own views unless explicitly included.
   - Use the gear or hold a source inside the grid to open the settings screen. A hold on the compact bar now reorders channels. Changes save immediately on this device and can be reversed with the same switch. The preview follows the switches. Android test-main-inbox checks all eight defaults, connection navigation, persistence and isolation from provider operations. Live account changes remain untested.
-- [x] **R418 · P2 · #24 · 100% · Verified** — Reorder channels in Channels and connections or hold and drag a channel directly on the compact bar. Keep Main pinned with the first four shortcuts initially in view. Swipe horizontally to reach more without opening the grid. Save the same order across views without changing chat visibility.
+- [x] **R418 · P2 · #26 · 100% · Verified** — Reorder channels in Channels and connections or hold and drag a channel directly on the compact bar. Keep Main pinned with the first four shortcuts initially in view. Swipe horizontally to reach more without opening the grid. Save the same order across views without changing chat visibility.
   - Android test-main-inbox checks swipes, stationary holds, dragging to both ends, cancellation, Back, arrows, reload and grid selection in Hebrew and English. The compact bar now scrolls to a selected source instead of borrowing the fourth slot. Unread updates preserve the scroll position. Reordering is local and leaves connection and visibility controls alone. The settings controls shipped in 216, the steady preview in 218 and direct swiping and reordering in 223. Packaged tests reached the last channel without the grid at five portrait and landscape sizes in both directions. Android Checks 331 and Device lab 248 passed on retry. UI update proof 34 verified a cellular upgrade from APK 222 to UI 223 and offline restart with the same APK.
-- [x] **R402 · P1 · #11 · 100% · Verified** — Long-press any conversation to show it on Main or hide it from Main independently of the Genie archive. Keep hidden conversations available in their source.
+- [x] **R402 · P1 · #13 · 100% · Verified** — Long-press any conversation to show it on Main or hide it from Main independently of the Genie archive. Keep hidden conversations available in their source.
   - Android test-main-inbox checks per-route Main choices before combining previews and unread counts, reset to inherited defaults, account changes and archive restoration. Android test-inbox-archive covers undo and multi-selection.
-- [x] **R403 · P1 · #12 · 100% · Verified** — Filter Telegram channels and conversations with agents by the relevant platform or provider. Support adding individual channels and provider chats to Main.
+- [x] **R403 · P1 · #14 · 100% · Verified** — Filter Telegram channels and conversations with agents by the relevant platform or provider. Support adding individual channels and provider chats to Main.
   - Android test-main-inbox exercises Telegram channels, private chats and groups, individual exceptions and filters for paired and on-device agents in both layout directions. The provider choices reflect loaded conversations.
-- [x] **R027 · P2 · #22 · 100% · Looks good** — Preserve the separate Messages, Projects, Wishes and Calls destinations, including chat history with people and agents and the links between call history and chats.
+- [x] **R027 · P2 · #24 · 100% · Looks good** — Preserve the separate Messages, Projects, Wishes and Calls destinations, including chat history with people and agents and the links between call history and chats.
   - Destinations are linked in the prototype using sample conversations and calls. They are not synced accounts.
-- [ ] **R326 · P2 · #18 · 96% · Verified** — Scroll the filter rail horizontally, create and name chat lists, select people or groups and edit membership later.
+- [ ] **R326 · P2 · #20 · 96% · Verified** — Scroll the filter rail horizontally, create and name chat lists, select people or groups and edit membership later.
   - Touch and native-panel checks cover both directions and persistence. Lists are local and limited to loaded conversations. Cross-device list sync and per-list preferences are open. The editor includes loaded members during inbox searches. Saving an agent-only list names the destination and opens Agents without changing the saved audience. Touch and simulated native callbacks passed in both directions. Arrangement supports both directions, explicit save, reset and an old list without rank data. Moving across the 40-row boundary preserves hidden members.
-- [ ] **R339 · P1 · #1 · 97% · Needs testing** — Load small contact portraits first, then progressively cache sharper images and crossfade without changing the crop.
+- [ ] **R339 · P1 · #2 · 97% · Needs testing** — Load small contact portraits first, then progressively cache sharper images and crossfade without changing the crop.
   - Packaged test covers the 780 ms fade and offline detail restore. Go tests cover unchanged thumbnail refresh, denial cooldown, eviction and persistence under a 4 MiB detail limit. Check real-device upgrades. A 98-row browser fixture reduced mounted detailed images from 98 to 28 after scrolling settled. A 70-row native fixture retains detail for native movement. Tested a quick reversal without extra requests or missing faces. Measure GPU residency separately. A 98-contact test reduced whole-inbox scans from 99 to one during progressive upgrades. Simultaneous header and profile views, detached targets, busy views and revocation still pass. The larger fallback scan stays available for ambiguous or unsupported cases.
-- [x] **R342 · P1 · #13 · 100% · Verified** — After an update tap, prefer a signed over-the-air UI update without an APK prompt on a compatible host.
+- [x] **R342 · P1 · #15 · 100% · Verified** — After an update tap, prefer a signed over-the-air UI update without an APK prompt on a compatible host.
   - Signed Wi-Fi and cellular emulator runs verified tap-only activation. Run 50826801061 confirmed an unpaired Android 222 waited through a second poll, activated UI 223 over cellular after a tap, showed notes and reopened offline without replacing the APK. Tests cover cancellation, rollback and signature checks. Native changes require an Android package.
-- [ ] **R343 · P1 · #2 · 92% · Needs testing** — Restore Genie Chat after a native upgrade only if it was in the foreground.
+- [ ] **R343 · P1 · #3 · 92% · Needs testing** — Restore Genie Chat after a native upgrade only if it was in the foreground.
   - Track changes of window focus while an automatic install is in flight, including refocus after pause. JVM tests cover old, cancelled, locked and background sessions. A full-screen system review can leave only a return notification if permitted. Verify an actual replacement on a phone.
-- [ ] **V003 · P2 · #16 · 50% · Needs testing** — Fuzzy and semantic search, with “Didn’t find it? Ask AI…”
+- [ ] **V003 · P2 · #18 · 50% · Needs testing** — Fuzzy and semantic search, with “Didn’t find it? Ask AI…”
   - An empty search can suggest up to three visible names with reasons for accents, prefixes, typing errors or a switched Hebrew and English keyboard. Choosing a suggestion only refills the search. No read, send or chat-open action in either direction. Processing 12,015 synthetic names took 6–10 ms in short chunks. Nine punctuation variants, including Hebrew initials, joined surnames and geresh variants, matched on both layouts. Numeric queries, archives and separate filters are covered. Semantic search and optional AI remain deferred until the user chooses a scope.
-- [ ] **V002 · P2 · #17 · 87% · Needs testing** — Pins+ and how to handle many pins.
+- [ ] **V002 · P2 · #19 · 87% · Needs testing** — Pins+ and how to handle many pins.
   - Custom lists keep a local order. Search by name within Arrange, choose an absolute position by tapping the rank, move by one or to the top, then save or discard the draft. The All filter and WhatsApp pins stay unchanged. Tested in both directions with an unavailable member. Straight jumps to 394 and 505 on a 320px screen rendered 40 rows. Home, End and arrow keys navigate filtered ranks. The same chat stays focused across edits inside one open draft. Closing discards the anchor. Bulk tools and screen-reader hardware checks remain open.
-- [x] **R408 · P1 · #14 · 100% · Verified** — Hold and drag a chat to reorder it in Main, source lists, saved lists or Archive. Holding without moving keeps selection actions available.
+- [x] **R408 · P1 · #16 · 100% · Verified** — Hold and drag a chat to reorder it in Main, source lists, saved lists or Archive. Holding without moving keeps selection actions available.
   - Released in QA 216. Android 14 verified row targets, Search and keyboard transitions. Android 15 emulator verified selection and dragging. Signed package tests cover RTL and LTR, cancellation, view isolation and reload. Placement stays on device.
-- [x] **R409 · P1 · #15 · 100% · Verified** — Dwell over another conversation to create a SuperList. Show angled portraits, the newest activity, unread totals and animated expansion. Support removing and separating chats.
+- [x] **R409 · P1 · #17 · 100% · Verified** — Dwell over another conversation to create a SuperList. Show angled portraits, the newest activity, unread totals and animated expansion. Support removing and separating chats.
   - The previous stacked chats keep their order and membership. Packed touch tests in English and Hebrew check SuperList labels, newest member, combined unread count, expansion, extraction, separation and persistence. Android 15 previously verified creation and expansion.
-- [x] **R437 · P2 · #25 · 100% · Verified** — Zoom out from Main to SuperLists with a pinch or tap. Browse drag groups and saved subsets, then drill down to a chat.
+- [x] **R437 · P2 · #27 · 100% · Verified** — Zoom out from Main to SuperLists with a pinch or tap. Browse drag groups and saved subsets, then drill down to a chat.
   - QA 220 published after Android checks and device lab passed. The signed UI matches the APK and the 219 host. The packed app covers pinch, cancellation, drag groups, menu and tap entry. The released HTML passed English and Hebrew drill-down, rotation and no thread or read requests during browsing.
-- [x] **R438 · P2 · #26 · 100% · Verified** — Auto-manage Family as the union of Genie 4Kids and Genie Senior chats, with a separate view for each.
+- [x] **R438 · P2 · #28 · 100% · Verified** — Auto-manage Family as the union of Genie 4Kids and Genie Senior chats, with a separate view for each.
   - QA 220 retains an explicit local choice for each family chat without inferring relationships. Tests cover assigning, filtering and persisting both labels. At 320 px with a keyboard, a removed route could not receive a pending label. Account and paired identity isolation passed offline.
-- [x] **R439 · P2 · #27 · 100% · Verified** — Keep a Beta testers SuperList current with linked testers and locally chosen chats.
+- [x] **R439 · P2 · #29 · 100% · Verified** — Keep a Beta testers SuperList current with linked testers and locally chosen chats.
   - QA 220 derives linked testers from the matching Lab account and exact Direct peer. A simulated tester appeared, stayed read-only and disappeared on revocation in English and Hebrew. Local additions never grant Lab permissions. Confirm with live paired testers.
-- [x] **R440 · P2 · #28 · 100% · Verified** — Auto-manage WhatsApp and other group SuperLists by source and surface additional live subsets on Main.
+- [x] **R440 · P2 · #30 · 100% · Verified** — Auto-manage WhatsApp and other group SuperLists by source and surface additional live subsets on Main.
   - QA 220 verified with synthetic WhatsApp and Telegram groups in the signed app. Changing visible sources while inside a group subset removed the hidden chats. Tests cover channels, Instagram groups, agents, favorites, unread and archive exclusions.
-- [ ] **R410 · P1 · #5 · 96% · Verified** — Raise active drafts under pinned chats. Keep a successfully sent chat near the top and restore its earlier position when its draft is cleared.
+- [ ] **R460 · P1 · #6 · 90% · Verified** — Write once from a SuperList and send separate, editable messages with each recipient’s preferred name, tone and form of address, including Hebrew agreement.
+  - Synthetic packed Android, installed web and desktop layouts passed in Chromium and WebKit where applicable. Verified WhatsApp, a unified SMS route and Telegram. The browser supports a reviewed batch on eligible routes. The existing Android host requires one gesture per destination. Common phrases adapt locally, with manual wording for other forms. Check native phones and live delivery.
+- [ ] **R461 · P0 · #1 · 94% · Verified** — Keep history out of Smart broadcast by default. Offer one-time use or explicit ongoing permission for a particular conversation.
+  - Isolated tests verified no history request by default, separate context, one-time reset, no automatic retries and rejecting changed destinations. Fixed local tone and topic cues use recent cached WhatsApp text or the individual route’s available preview. Group context is excluded. Confirm ongoing choices on paired devices.
+- [ ] **R410 · P1 · #7 · 96% · Verified** — Raise active drafts under pinned chats. Keep a successfully sent chat near the top and restore its earlier position when its draft is cleared.
   - Draft, recording, agent, Telegram, list and WhatsApp database tests cover order, restoration and pins. Check across real accounts and a long mixed inbox.
-- [x] **R419 · P2 · #29 · 100% · Verified** — Use WhatsApp-style Android system typography for conversation text. Keep inbox names for chats and groups at regular weight, including unread rows.
+- [x] **R419 · P2 · #31 · 100% · Verified** — Use WhatsApp-style Android system typography for conversation text. Keep inbox names for chats and groups at regular weight, including unread rows.
   - The packed Android layout test checks regular names in both directions, Hebrew and English group text, collapsed stacks, unread counts and open messages. Preview formatting keeps explicit bold text. System font fallback varies by device.
-- [x] **R442 · P2 · #30 · 100% · Verified** — Place a Magic button at the top of Main with a sense of anticipation and an animated response to a tap. Reserve the action for later.
+- [x] **R442 · P2 · #32 · 100% · Verified** — Place a Magic button at the top of Main with a sense of anticipation and an animated response to a tap. Reserve the action for later.
   - QA 223 includes Magic. Tests on the signed public UI cover tapping, rapid replay, reduced motion and switching sources. Packed phone checks cover English, Hebrew and landscape. The preview triggers no provider or assistant action. Its future function is intentionally deferred.
 
 ### Inside a conversation
@@ -211,7 +215,7 @@ Rank 3 · P0 · 10/25 done · 89% complete · 13/25 good or verified
 
 ### Text composer and voice notes
 
-Rank 4 · P0 · 9/24 done · 93% complete · 10/24 good or verified
+Rank 5 · P0 · 9/24 done · 93% complete · 10/24 good or verified
 
 - [x] **R033 · P3 · #24 · 100% · Looks good** — Let the composer span the screen with the later requested small, balanced outer insets. Keep the button and the far end of the field equally comfortable to touch.
   - The input row uses balanced insets. Check narrow device sizes with large system text.

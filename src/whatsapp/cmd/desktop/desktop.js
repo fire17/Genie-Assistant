@@ -93,6 +93,23 @@
    if(gesture?.control===control&&event.isTrusted&&event.submitter===control)gesture.event=event
   },true)
  }
+ // Capture one exact, ordered set from the private SuperLists review.
+ // A grant cannot be passed through request(), replayed or retargeted.
+ bindIntent.broadcast=(event,messages)=>{
+  const control=event.currentTarget,revision=epoch;
+  if(!event.isTrusted||event.type!=='click'||!event.eventPhase||!control?.isConnected||control.disabled||
+     control.closest('[hidden],[inert]')||document.hidden||!document.hasFocus())return;
+  const expires=Date.now()+120000;
+  return messages.map(({jid,name,text})=>{
+   let unused=true;
+   return ()=>{
+    if(!unused||!control.isConnected||!control.disabled||control.closest('[hidden],[inert]')||
+       revision!==epoch||document.hidden||!document.hasFocus()||Date.now()>=expires)return {error:'cancelled'};
+    unused=false;
+    return post({op:'send',jid,name,text})
+   }
+  })
+ };
  function take(r){
   const tap=gesture;gesture=null;
   if(!tap?.event.eventPhase||document.hidden||!document.hasFocus()||!tap.control.isConnected&&r.op!=='react')return;

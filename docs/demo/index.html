@@ -3805,6 +3805,60 @@ audio.waMedia[hidden]{display:none!important}
  @keyframes superEnter{from{opacity:.45;transform:translateY(6px)}}
 }
 @media(prefers-reduced-motion:reduce){#glass .superCard{transition:none}}
+#glass .castStart,#glass .castAction{
+ border-radius:22px;min-height:44px;gap:10px;padding:10px 17px;font-weight:620;font-size:15px;line-height:1.3;
+ color:#142b42;background:linear-gradient(115deg,#98f6e9,#c5eaff 60%,#dbd3ff);overflow-wrap:anywhere
+}
+#glass .castStart{margin:4px 0 8px;width:100%;color:#a9f9ef;background:#94f6ee16;box-shadow:inset 0 0 0 1px #b2fff733}
+#glass .castStart span{display:grid}
+#glass .castStart svg{width:19px;height:19px}
+.castPanel{padding:7px 0}
+.castPanel,.castList,.castEdit,.castCard[open]{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.castPanel .superHint{padding:10px 13px;color:#d2e1f6}
+.castCard{min-width:0;border-radius:20px;background:#c5d8ff0f;box-shadow:inset 0 0 0 1px #e0f2ff22;padding:12px}
+.castCard summary{display:block;cursor:pointer;color:#a8f6ec;font-size:15px;list-style:none}
+.castCard summary::-webkit-details-marker{display:none}
+.castCard summary:not(:has(.castSummary)){padding:3px}
+.castCard[open]>summary,.castSummary:has(+.castField){margin-bottom:9px}
+.castCard[open] .superArrow{transform:rotate(90deg)}
+.castSummary,.castTop,.castRemember,.castOptions{display:flex;align-items:center;gap:10px;min-width:0}
+.castSummary{color:white}
+.castSummary .superText{font-size:16px;font-weight:590}
+.castSummary .superText small,.castFeedback{font-size:13px;color:#bdd3e8;font-weight:430;line-height:1.4}
+.castSummary .face{width:38px;height:38px;flex:none}
+.castTop,.castOptions{justify-content:space-between;flex-wrap:wrap;gap:4px}
+.castTop .superSection{margin:0}
+#glass .castLink{font-size:14px;min-height:40px;padding:6px 9px;color:#a2f9e9;white-space:normal;line-height:1.3;text-align:start}
+#glass .castOptions .castLink{background:#15284170;border-radius:20px;font-weight:500;padding-inline:13px}
+.castField{display:grid;min-width:0;gap:5px;color:#d0dcef;font-size:13px;text-align:start}
+.castField>span{padding-inline:3px}
+#glass .castField :is(textarea,input,select){
+ display:block;box-sizing:border-box;min-height:43px;min-width:0;width:100%;border:1px solid #d6e9ff35;
+ padding:10px 12px;border-radius:15px;background:#091b355c;color:#fff;font:inherit;font-size:16px;
+ line-height:1.45;resize:vertical;user-select:text;-webkit-user-select:text;outline-offset:2px;color-scheme:dark
+}
+#glass .castField textarea{text-align:start;field-sizing:content;min-height:76px;max-height:38vh;white-space:pre-wrap}
+#glass .castPanel input[type=checkbox]{accent-color:#a2f9e9;width:21px;height:21px;flex:none;margin:0}
+#glass .castPanel :is(input,textarea,select,summary):focus-visible{outline:2px solid #a2f9e9}
+.castRemember{color:#d0dcef;font-size:14px;min-height:40px}
+.castFoot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px max(12px,env(safe-area-inset-bottom));
+ background:#16223cbb;border-top:1px solid #dcf2ff22;width:100%;max-width:720px;margin:auto;box-sizing:border-box}
+#glass .castAction{white-space:normal;max-width:65%;max-height:78px;overflow:auto}
+#glass .castAction:disabled{opacity:.56}
+.castStatus{color:#c7d6ef;line-height:1.4;font-size:13px;flex:1}
+.castState:not(:empty),.castFeedback{display:block;margin:7px 4px 0}
+.castState{color:#ffccbc}
+.castState:is([data-result=sent],[data-result=queued]){color:#a2f9e9}
+@media(min-width:500px){
+ .castEdit{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .castRemember{grid-column:1/-1}
+}
+@media(max-height:480px){
+ .castFoot{padding:5px 12px}
+ #glass .castAction{min-height:38px;padding:8px 16px}
+}
+#glass .castPanel summary{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#glass .castSummary .castAddress{font-size:13px;font-weight:430;direction:ltr;text-align:start;white-space:normal;overflow-wrap:anywhere}
 #glass .mediaAlbum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));--cell:min(38vw,165px);grid-auto-rows:minmax(var(--cell),auto);gap:3px;padding:4px;width:min(83%,340px);margin-block-start:10px;border-radius:19px;overflow:hidden;background:#ffffff29}
 #glass .mediaAlbum.mine{margin-inline-start:auto;background:linear-gradient(135deg,#a4eeed,#dad3fa)}
 #glass .mediaAlbum>.post{width:100%;max-width:none;min-width:0;margin:0;min-height:var(--cell)}
@@ -9072,6 +9126,451 @@ const superListRules=(()=>{
  return {canAssign,roles,autoRoles,assign,lists,clear}
 })();
 
+// A local, deterministic renderer. Never infer how to address someone from
+// their name, avatar or messages. Names and previous text are never templates.
+const broadcastText=(()=>{
+ const forms=['neutral','f','m','mixed','women'];
+ const styles=['auto','warm','formal','short'];
+ const address=[
+  ['אפשר להגיע','תוכלי להגיע','תוכל להגיע','תוכלו להגיע','תוכלנה להגיע'],
+  ['אפשר להצטרף','תוכלי להצטרף','תוכל להצטרף','תוכלו להצטרף','תוכלנה להצטרף'],
+  ['אפשר לעדכן','תוכלי לעדכן','תוכל לעדכן','תוכלו לעדכן','תוכלנה לעדכן'],
+  ['אפשר לאשר','תוכלי לאשר','תוכל לאשר','תוכלו לאשר','תוכלנה לאשר'],
+  ['אפשר לשלוח','תוכלי לשלוח','תוכל לשלוח','תוכלו לשלוח','תוכלנה לשלוח'],
+  ['אפשר לדבר','תוכלי לדבר','תוכל לדבר','תוכלו לדבר','תוכלנה לדבר'],
+  ['אפשר','את יכולה','אתה יכול','אתם יכולים','אתן יכולות'],
+  ['יש אפשרות להגיע','את מגיעה','אתה מגיע','אתם מגיעים','אתן מגיעות'],
+  ['אפשר לבוא','את באה','אתה בא','אתם באים','אתן באות'],
+  ['אפשר להצטרף','את מצטרפת','אתה מצטרף','אתם מצטרפים','אתן מצטרפות'],
+  ['יש עניין','את מעוניינת','אתה מעוניין','אתם מעוניינים','אתן מעוניינות'],
+  ['זה מתאים לך','את מסכימה','אתה מסכים','אתם מסכימים','אתן מסכימות'],
+  ['הכול מוכן','את מוכנה','אתה מוכן','אתם מוכנים','אתן מוכנות'],
+  ['מתאים לך','מתאים לך','מתאים לך','מתאים לכם','מתאים לכן'],
+  ['מה שלומך','מה שלומך','מה שלומך','מה שלומכם','מה שלומכן'],
+  ['יש זמן','את פנויה','אתה פנוי','אתם פנויים','אתן פנויות'],
+  ['מתאים לך','את רוצה','אתה רוצה','אתם רוצים','אתן רוצות'],
+  ['נשמח לראות אותך','את מוזמנת','אתה מוזמן','אתם מוזמנים','אתן מוזמנות'],
+  ['אפשר','תוכלי','תוכל','תוכלו','תוכלנה'],
+  ['אשמח לעדכון','עדכני אותי','עדכן אותי','עדכנו אותי','עדכנו אותי'],
+  ['אפשר לחזור אליי','חזרי אליי','חזור אליי','חזרו אליי','חזרו אליי']
+ ];
+ // Replace complete address phrases only. In particular, את and היא are
+ // not interchangeable and an isolated את can be an object marker.
+ const replacements=new Map();
+ for(const row of address)for(const value of row.slice(1))replacements.set(value,row);
+ const matcher=new RegExp('(^|[\\s,!?;:…])('+[...replacements.keys()].sort((a,b)=>b.length-a.length).join('|')+')(?=$|[\\s,.!?;:…])','gu');
+ const clean=value=>String(value||'').replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,'').trim();
+ function first(value){
+  const name=clean(value).split(/\s+/).find(s=>/\p{L}/u.test(s)&&!s.includes('@'))||'';
+  return name.replace(/^[^\p{L}]+|[^\p{L}\p{M}׳']+$/gu,'').slice(0,60)
+ }
+ const topics=[
+  [/פגיש|ישיבה|meeting|appointment/i,'הפגישה','our meeting'],
+  [/פרויקט|project/i,'הפרויקט','the project'],
+  [/טיול|נסיעה|trip|travel/i,'הטיול','the trip'],
+  [/לוח זמנים|schedule|calendar/i,'לוח הזמנים','the schedule'],
+  [/אירוע|event\b/i,'האירוע','the event'],
+  [/ארוחת ערב|dinner/i,'ארוחת הערב','dinner'],
+  [/שיחת טלפון|phone call/i,'השיחה','our call']
+ ];
+ // Return only a greeting style and a fixed topic label. Never quote,
+ // persist or forward historical content, identifiers or attachments.
+ function hints(posts){
+  let style='',topic=null,found=false;
+  for(const p of (posts||[]).slice(-12).reverse()){
+   if(!p||p.kind&&p.kind!=='text'||p.once||p.deleted||p.hidden||p.media||p.outgoingState||typeof p.text!=='string')continue;
+   const text=p.text.trim().slice(0,512);
+   if(!text)continue;
+   found=true;
+   if(p.mine&&!style){
+    if(/^(שלום רב|לכבוד|Dear\b|Good (morning|afternoon))/i.test(text))style='formal';
+    else if(/^(היי|הי |אהלן|Hey\b)|[😊💛💜❤️]/iu.test(text))style='warm'
+   }
+   if(!topic)topic=topics.find(([match])=>match.test(text))?.slice(1)
+  }
+  return {found,style,topic}
+ }
+ function render(body,profile,context={},adapt=true){
+  const i=Math.max(0,forms.indexOf(profile.form)),name=clean(profile.name);
+  const he=/[\u05d0-\u05ea]/.test(body);
+  const style=profile.style==='auto'?context.style:profile.style;
+  const greeting=he?({formal:'שלום רב',warm:'היי',short:''}[style]??'שלום'):
+   ({formal:'Dear',warm:'Hey',short:''}[style]??'Hi');
+  const intro=[greeting,name].filter(Boolean).join(' ');
+  const existing=/^(?:היי|הי|אהלן|שלום(?: רב)?|hey|hi|hello|dear)(?=[ ,!،]|$)[ ,!،]*/iu;
+  // Keep quoted third-person speech and URLs intact. A greeting belongs
+  // to the start of the message and should never be doubled.
+  if(!body.includes('{name}')&&existing.test(body)&&body.replace(existing,'').trim())body=body.replace(existing,'');
+  const prefix=intro?intro+(style==='warm'?' 😊\n':style==='formal'?',\n':', '):'';
+  const topic=context.topic?(he?'בהמשך לשיחה על '+context.topic[0]+' — ':'Following up on '+context.topic[1]+' — '):'';
+  const tokens={name,subject:['they','she','he','they','they'][i],object:['them','her','him','them','them'][i],
+   possessive:['their','her','his','their','their'][i]};
+  const text=adapt?body.split(/("[^"\n]*"|“[^”\n]*”|\x60[^\x60\n]*\x60|https?:\/\/\S+)/gu)
+   .map((s,n)=>n%2?s:s.replace(matcher,(_,space,word)=>space+replacements.get(word)[i])).join(''):body;
+  return ((body.includes('{name}')?'':prefix)+topic+text.trim().replace(/\{(name|subject|object|possessive)\}/g,(_,key)=>tokens[key])).trim()
+ }
+ return {forms,styles,first,clean,hints,render}
+})();
+
+// Private capabilities installed by the corresponding chat adapters. No
+// route or draft is selected by opening a SuperList or preparing a preview.
+let broadcastHistory,broadcastWA,broadcastFeed,reserveBroadcastTelegram;
+const smartBroadcast=(()=>{
+ const l=inboxLabel,B=broadcastText,store='genie.broadcast.profiles.v1';
+ const reserveDirect=window.genieDirect?.takeBroadcast?.();
+ const group=t=>!!(t.group||t.jid?.endsWith('@g.us'));
+ const available=t=>!t.broadcast&&!t.agent&&!t.lab&&!t.peer&&!t.providerRoom&&!t.personal&&!t.pending&&
+  (t.wa?!!(t.archiveOwner&&t.jid&&/@(s\.whatsapp\.net|lid|g\.us)$/.test(t.jid)):
+   t.direct?!!reserveDirect:t.feed?!!(t.canSend&&t.sourceID&&t.address&&(t.account||['sms','gmail'].includes(t.feed))):false);
+ const routes=t=>(t.mainMembers||t.archiveMembers||[t.root||t]).filter(available);
+ const routeKey=t=>JSON.stringify([inboxMain.key(t),t.address||'',t.identityPhone||'',group(t)]);
+ const label=t=>t.direct?'Genie Direct':window.sourceStrip.label(inboxMain.source(t));
+ const option=(v,text)=>{const o=node('option','',text);o.value=v;return o};
+ function picker(title,values,value,change){
+  const field=node('label','castField'),el=node('select');
+  for(const [v,text] of values)el.append(option(v,text));
+  el.value=value;el.onchange=()=>change(el.value);field.append(node('span','',title),el);return field
+ }
+ function field(title,value,change,large=false){
+  const box=node('label','castField'),el=node(large?'textarea':'input');
+  el.value=value;el.dir='auto';el.maxLength=large?4096:60;
+  if(large)el.rows=3;
+  el.oninput=()=>change(el.value);
+  box.append(node('span','',title),el);return box
+ }
+ function profiles(){
+  try{return new Map(JSON.parse(localStorage.getItem(store)||'[]'))}catch{return new Map()}
+ }
+ function save(key,p){
+  try{
+   const map=profiles();
+   if(p)map.set(key,{name:p.name,form:p.form,style:p.style,history:p.history==='always'});
+   else map.delete(key);
+   if(map.size)localStorage.setItem(store,JSON.stringify([...map]));else localStorage.removeItem(store);
+   return true
+  }catch{return false}
+ }
+ function clear(){try{localStorage.removeItem(store)}catch{}}
+ const current=()=>!document.hidden&&!active&&!chatInfo.hidden;
+ const privateMode=()=>!!window.geniePrivacy?.incognito();
+ const limit=t=>t.feed==='sms'?1600:t.direct?2000:4096;
+ function open({items,head,body,tools,prev,title,exit}){
+  const forms=B.forms.map((v,i)=>[v,[l('ניטרלי','Neutral · they'),l('את','Feminine · she'),l('אתה','Masculine · he'),l('אתם','Plural · mixed'),l('אתן','Plural · feminine')][i]]);
+  const styles=B.styles.map((v,i)=>[v,[l('טבעי','Natural'),l('חם','Warm'),l('רשמי','Formal'),l('קצר','Concise')][i]]);
+  const saved=profiles(),seen=new Set(),entries=[];
+  let hidden=0;
+  for(const row of items()){
+   const choices=routes(row).filter(t=>!seen.has(routeKey(t)));
+   if(!choices.length){hidden++;continue}
+   for(const t of choices)seen.add(routeKey(t));
+   const e={row,name:row.name,choices:choices.map(t=>({key:routeKey(t),label:label(t),name:t.name})),selected:!group(choices[0])};
+   choose(e,0);entries.push(e)
+  }
+  function choose(e,index){
+   e.index=index;
+   const choice=e.choices[index],p=saved.get(choice.key);
+   const r=routes(e.row).find(t=>routeKey(t)===choice.key);
+   e.key=choice.key;e.group=group(r);e.max=limit(r);
+   e.profile={name:typeof p?.name==='string'?B.clean(p.name):e.group?'':B.first(e.name),
+    style:B.styles.includes(p?.style)?p.style:'auto',form:B.forms.includes(p?.form)?p.form:e.group?'mixed':'neutral',
+    history:!e.group&&p?.history===true?'always':'off'};
+   e.remember=!!p;e.hints=null
+  }
+  // Re-resolve even when list sync replaces a row under the same title.
+  // Never silently switch to another route on send or context lookup.
+  let destinations;
+  function lookup(){
+   if(destinations)return destinations;
+   const live=new Map();
+   for(const row of items())for(const t of routes(row))live.set(routeKey(t),{t,name:row.name});
+   return destinations=e=>{
+    const hit=live.get(e.key);
+    if(hit?.name===e.name&&hit.t.name===e.choices[e.index].name)return hit.t
+   }
+  }
+  const editor=node('div','superContent castPanel'),foot=node('div','castFoot');
+  const status=node('small','castStatus'),action=btn('','castAction',advance);
+  status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+  foot.append(status,action);
+  const sheet=chatInfo;
+  title.textContent=l('תפוצה חכמה','Smart broadcast');sheet.setAttribute('aria-label',title.textContent);
+  head.replaceChildren(prev,title);tools.hidden=true;
+  body.replaceChildren(editor);sheet.append(foot);
+  const here=()=>current()&&editor.isConnected&&foot.isConnected;
+  const selected=()=>entries.filter(e=>e.selected);
+  const showName=e=>e.name.length>26?Array.from(e.name).slice(0,24).join('')+'…':e.name;
+  let step='write',text='',variant={},generation=0,plan=[],busy=false,stopped=false;
+  const off=l('כבוי','Off'),once=l('רק הפעם','This time'),always=l('תמיד בשיחה זו','Always for this chat');
+  const hint=msg=>node('p','superHint',msg);
+  const section=msg=>node('h3','superSection',msg);
+  function summary(e){
+   const row=node('div','castSummary'),details=node('div','superText');
+   details.append(node('bdi','',e.name),node('small','',e.choices[e.index].label+
+    (e.group?' · '+l('קבוצה','Group'):'')+
+    (e.profile.form==='neutral'?'':' · '+forms.find(([v])=>v===e.profile.form)[1])+(e.profile.history!=='off'&&!privateMode()?' · '+l('עם הקשר','With context'):'')));
+   const route=routes(e.row).find(t=>routeKey(t)===e.key);
+   if(route&&['sms','gmail'].includes(route.feed))details.append(node('bdi','castAddress',route.address));
+   row.append(avatar(e.row,true),details);return row
+  }
+  function profile(e){
+   const details=node('details','castCard'),top=node('summary'),row=summary(e);
+   const select=node('input');select.type='checkbox';select.checked=e.selected;
+   select.setAttribute('aria-label',e.name);
+   select.onclick=ev=>ev.stopPropagation();
+   select.onchange=()=>{e.selected=select.checked;count()};
+   row.prepend(select);row.append(iconEl('next','superArrow'));
+   top.append(row);details.append(top);
+   details.ontoggle=()=>{if(details.open&&!details.querySelector('.castEdit'))edit()};
+   function edit(){
+    const p=e.profile,panel=node('div','castEdit');
+    function refresh(){
+     const fresh=summary(e);
+     row.querySelector('.superText').replaceWith(fresh.querySelector('.superText'));
+     count()
+    }
+    function persist(){
+     if(e.remember){
+      if(!save(e.key,p)){failure();return}
+      saved.set(e.key,{...p,history:p.history==='always'})
+     }
+     refresh()
+    }
+    function failure(){
+     status.textContent=l('השמירה נכשלה במכשיר','Couldn’t save preferences on this device');
+     e.remember=false;if(p.history==='always')p.history='off';edit()
+    }
+    if(e.choices.length>1)panel.append(picker(l('שליחה דרך','Send via'),e.choices.map((v,i)=>[String(i),v.label]),String(e.index),v=>{
+     choose(e,Number(v));refresh();edit()
+    }));
+    panel.append(field(l('שם לפנייה','Preferred name'),p.name,v=>{p.name=v;persist()}),
+     picker(l('לשון פנייה','Address as'),forms,p.form,v=>{p.form=v;persist()}),
+     picker(l('סגנון','Style'),styles,p.style,v=>{p.style=v;persist()}));
+    if(!e.group&&!privateMode())panel.append(picker(l('הקשר מהשיחה','Use chat context'),[['off',off],['once',once],['always',always]],p.history,v=>{
+     p.history=v;if(v==='always')e.remember=true;persist();edit()
+    }));
+    const remember=node('label','castRemember'),check=node('input');check.type='checkbox';check.checked=e.remember;
+    check.onchange=()=>{
+     e.remember=check.checked;
+     if(!e.remember){
+      if(!save(e.key,null)){failure();return}
+      saved.delete(e.key);
+      if(p.history==='always')p.history='off'
+     }
+     persist();edit()
+    };
+    remember.append(check,node('span','',l('שמירת ההעדפות במכשיר לערוץ הזה','Remember preferences for this route on this device')));
+    panel.append(remember);
+    details.querySelector('.castEdit')?.remove();details.append(panel)
+   }
+   return details
+  }
+  let total,toggle;
+  function count(){
+   const list=selected(),n=list.length;
+   total.textContent=l('נבחרו '+n+' מתוך '+entries.length,n+' of '+entries.length+' selected');
+   toggle.textContent=n===entries.length?l('ביטול בחירה','Clear all'):l('בחירה בהכול','Select all');
+   action.textContent=l('תצוגה מקדימה','Review')+' · '+n;
+   action.disabled=!n||!text.trim();
+   const withContext=privateMode()?0:list.filter(e=>e.profile.history!=='off').length;
+   status.textContent=withContext?l('הקשר מ־'+withContext+' שיחות','Using context from '+withContext+' chats'):l('ללא היסטוריית שיחות','Chat history off')
+  }
+  function page(list,render,target){
+   let offset=0;
+   const more=btn(l('עוד','Show more'),'superMore',add);
+   function add(){
+    more.remove();
+    for(const e of list.slice(offset,offset+30))target.append(render(e));
+    offset+=30;if(offset<list.length)target.append(more)
+   }
+   add();
+   if(render===preview)revealNext=e=>{while(!e.state&&offset<list.length)add()}
+  }
+  function write(){
+   ++generation;step='write';plan=[];busy=false;
+   for(const e of entries){e.hints=null;e.state=null;e.message=''}
+   const intro=hint(l('לכל שיחה תישלח הודעה נפרדת. לחיצה על שם מאפשרת להתאים את הפנייה והסגנון.','Each chat gets a separate message. Tap a name to set how you address them and choose a style.'));
+   const message=field(l('הודעה משותפת','Message for everyone'),text,v=>{text=v;count()},true);
+   const input=message.querySelector('textarea');
+   input.placeholder=l('למשל, תוכל להגיע מחר?','For example, can you join us tomorrow?');
+   const advanced=node('details','castCard'),more=node('summary','',l('התאמת הנוסח','Customize wording'));
+   advanced.append(more,hint(l('השם נוסף אוטומטית. למיקום אחר השתמשו ב־{name}. פניות נפוצות מותאמות אוטומטית, למשל ״תוכל להגיע״. אפשר לקבוע נוסח מדויק לכל לשון פנייה.','Names are added automatically. Place {name} anywhere or use {subject}, {object} and {possessive}. Common Hebrew phrases adapt automatically. Override any form below.')));
+   for(const [v,name] of forms)advanced.append(field(name,variant[v]||'',s=>{variant[v]=s},true));
+   editor.replaceChildren(intro,message,advanced);
+   const info=hint(privateMode()?l('במצב פרטי ההקשר כבוי.','Context is off in Incognito.'):
+    l('רק באישור שלך, ג׳יני מזהה במכשיר סגנון ונושא מהודעות אחרונות בכל שיחה אישית. בלי ציטוטים או העברה לשירות חיצוני.','With your permission, Genie checks recent text in each private chat for tone and topic on this device. No quotes or external processing.'));
+   editor.append(info);
+   const people=node('div','castList'),bar=node('div','castTop');
+   if(!privateMode()&&entries.some(e=>!e.group)){
+    const choices=node('div','castOptions');
+    for(const [value,caption] of [['once',l('הקשר לנבחרים רק הפעם','Use context once for selected chats')],['off',l('ללא הקשר','No context')]]){
+     choices.append(btn(caption,'castLink',()=>{
+      for(const e of selected())if(!e.group){
+       // A one-off override never alters a saved opt-in.
+       e.profile.history=value
+      }
+      fill()
+     }))
+    }
+    editor.append(choices)
+   }
+   total=section('');toggle=btn('','castLink',()=>{
+    const on=selected().length!==entries.length;
+    for(const e of entries)e.selected=on;fill()
+   });
+   bar.append(total,toggle);editor.append(bar,people);
+   function fill(){people.replaceChildren();page(entries,profile,people);count()}
+   fill();
+   if(hidden)editor.append(hint(l(hidden+' שיחות לא זמינות לשליחה',hidden+' chats unavailable for broadcast')));
+   body.scrollTop=0;prev.focus({preventScroll:true})
+  }
+  function preview(e){
+   const card=node('div','castCard'),top=summary(e),state=node('small','castState');
+   const output=field(l('הודעה אישית','Personal message'),e.message,v=>{
+    e.message=v;check()
+   },true);
+   const input=output.querySelector('textarea');
+   input.maxLength=Math.max(4096,e.message.length);input.readOnly=step==='results';
+   input.setAttribute('aria-label',e.name);
+   e.state=state;
+   card.append(top,output,state);
+   if(e.hints)card.append(node('small','castFeedback',e.hints.topic||e.hints.style?
+    l('הותאם לפי השיחה','Adapted from chat'):l('לא נמצאה התאמה בהקשר','No matching context')));
+   if(step==='results')showState(e);else validate(e);
+   return card
+  }
+  function validate(e){
+   const valid=e.message.trim()&&e.message.trim().length<=e.max;
+   if(e.state)e.state.textContent=valid?'':l('נדרשת הודעה עד '+e.max+' תווים','Enter a message up to '+e.max+' characters');
+   return !!valid
+  }
+  const review=async()=>{
+   const list=selected(),token=++generation;
+   const live=lookup();
+   if(!list.every(live)){status.textContent=stale();return}
+   step='loading';action.disabled=true;
+   status.textContent=l('מכינים את ההודעות…','Preparing messages…');
+   const wanted=list.filter(e=>!e.group&&!privateMode()&&e.profile.history!=='off');
+   const ready=()=>token===generation&&here();
+   editor.inert=true;
+   // Bounded local reads, never a network history fetch for other feeds.
+   let index=0;
+   async function prepare(){
+    while(index<wanted.length&&ready()&&!privateMode()){
+     const e=wanted[index++],t=lookup()(e);
+     if(!t||routeKey(t)!==e.key)continue;
+     try{
+      const posts=t.wa?await broadcastHistory(t):t.direct?t.posts:[t.preview];
+      if(ready()&&!privateMode())e.hints=B.hints(posts)
+     }catch{}
+    }
+   }
+   if(wanted.length)await Promise.all([prepare(),prepare()]);
+   if(token!==generation||!editor.isConnected)return;
+   editor.inert=false;
+   if(!ready()||wanted.length&&privateMode()){write();return}
+   plan=list;step='review';
+   for(const e of list){
+    const custom=variant[e.profile.form]?.trim();
+    e.message=B.render(custom||text,e.profile,e.hints||{},!custom);
+    e.result='';e.state=null
+   }
+   editor.replaceChildren(hint(l('בדקו את ההודעות וערכו כל אחת בנפרד. חזרה לכתיבה תיצור אותן מחדש.','Check each message and edit it here. Going back regenerates all previews.')));
+   page(list,preview,editor);body.scrollTop=0;check()
+  };
+  const stale=()=>l('הרשימה או החשבון השתנו. יש לפתוח את התפוצה מחדש.','List or account changed. Reopen this broadcast.');
+  function bulk(t){
+   if(t.wa)return bindWhatsAppTap?.broadcast;
+   if(t.direct)return reserveDirect;
+   if(t.feed==='telegram'&&t.telegramMedia)return reserveBroadcastTelegram
+  }
+  function check(){
+   const live=lookup(),bad=plan.filter(e=>!validate(e));
+   const missing=plan.some(e=>!live(e));
+   const all=!missing&&plan.every(e=>bulk(live(e)));
+   action.disabled=busy||missing||!!bad.length||!plan.length;
+   status.textContent=missing?stale():bad.length?l('יש לתקן '+bad.length+' הודעות',bad.length+' messages need edits'):
+    all?l('שליחה נפרדת לכל שיחה','Separate messages'):l('נדרשת לחיצה לכל שיחה','One tap per chat');
+   action.textContent=all?l('שליחה לכולם','Send all')+' · '+plan.length:l('שליחה אל ','Send to ')+showName(plan[0])
+  }
+  function showState(e){
+   if(!e.state)return;
+   e.state.dataset.result=e.result;
+   e.state.textContent=({sent:l('נשלח','Sent'),queued:l('בתור לשליחה','Queued'),pending:l('בשליחה…','Sending…'),
+    failed:l('לא נשלח','Not sent'),unknown:l('המצב לא ידוע · בדקו בשיחה','Uncertain · check the chat'),
+    changed:l('היעד השתנה · לא נשלח','Destination changed · skipped')})[e.result]||''
+  }
+  let revealNext;
+  function progress(){
+   const next=plan.find(e=>!e.result);
+   const sent=plan.filter(e=>e.result==='sent').length,queued=plan.filter(e=>e.result==='queued').length;
+   const other=plan.filter(e=>e.result&&e.result!=='pending').length-sent-queued;
+   status.textContent=[l('נשלחו ','Sent ')+sent+'/'+plan.length,queued?l('בתור ','Queued ')+queued:'',other?l('לבדיקה ','Check ')+other:''].filter(Boolean).join(' · ');
+   action.textContent=busy?l('בשליחה…','Sending…'):next?l('שליחה אל ','Send to ')+showName(next):l('סיום','Done');
+   action.disabled=busy;
+   if(next&&!busy){
+    revealNext(next);
+    next.state.closest('.castCard').scrollIntoView({block:'nearest'})
+   }
+  }
+  async function sendPlan(event){
+   const live=lookup(),left=plan.filter(e=>!e.result);
+   if(!left.length)return exit();
+   if(left.some(e=>!live(e)||!validate(e)||e.hints&&privateMode())){status.textContent=stale();return}
+   const all=step==='review'&&left.every(e=>bulk(live(e)));
+   const targets=all?left:left.slice(0,1),requests=new Map(),grants=new Map();
+   for(const e of targets){
+    const t=live(e),bind=bulk(t);
+    if(!bind)continue;
+    if(!requests.has(bind))requests.set(bind,[]);
+    requests.get(bind).push({e,jid:t.jid||t.sourceID,name:t.name,id:t.id,account:t.account,address:t.address,text:e.message.trim()})
+   }
+   for(const [bind,list] of requests){
+    const allowed=bind(event,list);
+    if(!allowed){status.textContent=stale();return}
+    list.forEach(({e},i)=>grants.set(e,allowed[i]))
+   }
+   step='results';busy=true;stopped=false;
+   editor.querySelectorAll('textarea').forEach(el=>{el.readOnly=true});
+   const stop=()=>{stopped=true};
+   const cancel=btn(l('עצירה','Stop'),'castLink',stop);
+   if(all&&targets.length>1)head.append(cancel);
+   document.addEventListener('visibilitychange',stop);
+   try{
+    for(const e of targets){
+     if(!here()||stopped)break;
+     const t=lookup()(e);
+     if(!t||e.hints&&privateMode()){e.result='changed';showState(e);break}
+     e.result='pending';showState(e);progress();
+     try{
+      const result=t.wa?await broadcastWA(t,e.message.trim(),grants.get(e)):
+       t.direct?await grants.get(e)():await broadcastFeed(t,e.message.trim(),grants.get(e));
+      e.result=result?.sent&&!result.error?'sent':result?.queued?'queued':
+       ['changed','cancelled','storage','unavailable','invalid'].includes(result?.error)?'failed':'unknown'
+     }catch{e.result='unknown'}
+     showState(e);
+     if(e.result==='unknown'||e.result==='failed')break
+    }
+   }finally{
+    document.removeEventListener('visibilitychange',stop);
+    cancel.remove();busy=false;
+    if(editor.isConnected)progress()
+   }
+  }
+  function advance(event){
+   if(!event.isTrusted||busy||action.disabled||!here())return;
+   if(step==='write')review();
+   else if(step!=='loading')sendPlan(event)
+  }
+  write();
+  return {back(){
+   if(busy){stopped=true;return}
+   if(step==='review'||step==='loading'){editor.inert=false;write()}
+   else exit()
+  },update(){destinations=null;if(step==='review')check()}}
+ }
+ return {open,clear,available:t=>routes(t).length>0}
+})();
+
 // Main → SuperLists → subset → conversation. Only the final tap opens a
 // provider thread. Keep this view local to the mounted info sheet so closing
 // it releases the roster, any unsaved selections and all navigation state.
@@ -9123,11 +9622,26 @@ const superLists=(()=>{
   alert.setAttribute('role','alert');body.append(content);
   const more=btn(l('עוד שיחות','Show more'),'superMore',()=>{limit+=60;paint()});
   const labels=names(),edits=new Map(),positions=new Map();
-  let focus='',subset='',editing=false,limit=60,rows,data,last='';
+  let focus='',subset='',editing=false,limit=60,rows,data,last='',broadcast;
+  const matches=t=>!find.value.trim()||t.name.toLocaleLowerCase().includes(find.value.trim().toLocaleLowerCase());
+  const cast=btn(l('תפוצה חכמה','Smart broadcast'),'castStart',()=>{
+   const original=find.value,query=original.trim().toLocaleLowerCase();
+   const current=()=>items().filter(t=>!query||t.name.toLocaleLowerCase().includes(query));
+   if(broadcast||!current().some(smartBroadcast.available))return;
+   const top=body.scrollTop;
+   broadcast=smartBroadcast.open({items:current,head,body,tools,prev,title,exit(){
+    broadcast=null;chatInfo.querySelector('.castFoot')?.remove();body.replaceChildren(content);
+    navigate(data.manual.has(focus)||data.auto.has(focus)?focus:'',data.auto.has(subset)?subset:'');
+    find.value=original;paint();body.scrollTop=top;
+    if(cast.isConnected)cast.focus({preventScroll:true})
+   }})
+  });
+  cast.prepend(iconEl('superChannel'));
   const route=()=>editing?'edit':subset||focus;
   const items=()=>data.manual.get(focus)?.items||data.auto.get(subset||focus)||[];
   const roleKeys=()=>focus==='family'?['kids','senior']:['beta'];
   function back(){
+   if(broadcast)return broadcast.back();
    if(editing)return navigate(focus,subset);
    if(focus)return navigate('');
    closeChatInfo()
@@ -9236,7 +9750,8 @@ const superLists=(()=>{
   function paint(){
    if(!focus)return overview();
    const query=find.value.trim().toLocaleLowerCase(),panel=node('div','superMembers');
-   const list=(editing?rows.filter(superListRules.canAssign):items()).filter(t=>!query||t.name.toLocaleLowerCase().includes(query));
+   const list=(editing?rows.filter(superListRules.canAssign):items()).filter(matches);
+   if(!editing&&list.some(smartBroadcast.available))panel.append(cast);
    if(editing)panel.append(node('p','superHint',l('הסימון מקומי במכשיר הזה בלבד. הוא לא משתף שיחות או משנה הרשאות.','Labels stay on this device. They don’t share chats or change permissions.')));
    if(list.length){
     for(const t of list.slice(0,limit))panel.append(member(t));
@@ -9278,6 +9793,7 @@ const superLists=(()=>{
     rows.map(t=>[identity(t),t.name,t.unread,!!t.fav,!!t.group,!!t.broadcast,superListRules.roles(t),superListRules.autoRoles(t)]),
     [...data.manual].map(([id,list])=>[id,list.title,list.items.map(identity)])
    ]);
+   if(broadcast){broadcast.update();return}
    if(last===signature)return;
    last=signature;
    if(initial)return;
@@ -9756,7 +10272,7 @@ if(Array.isArray(storedLists))for(const entry of storedLists){
   inboxLists.set(entry.id,inboxList(entry.name,new Set(entry.members),entry.ordered===true))
 }
 function clearInboxLists(){
- inboxLayout.clear();superListRules.clear();
+ inboxLayout.clear();superListRules.clear();smartBroadcast.clear();
  listRoster=null;inboxLists.clear();kindViews={};filter='all';
  try{localStorage.removeItem(listKey)}catch{}
  renderInboxLists()
@@ -16036,7 +16552,7 @@ if(request.has('messages'))requestAnimationFrame(()=>requestAnimationFrame(()=>{
  openMessages();const id=request.get('messages');if(id)jumpChat(id)
 }));
 
-const releaseNotes=[{"version":223,"title":{"he":"כל הערוצים בהחלקה","en":"Swipe through your channels"},"changes":{"he":["החליקו ימינה או שמאלה על פס הערוצים כדי להגיע לכל הערוצים. ״ראשי״ וכפתור הריבועים נשארים בקצוות.","לחצו לחיצה ארוכה על ערוץ וגררו אותו למיקום חדש. השאירו את האצבע ליד הקצה להמשך הגלילה. הסדר נשמר גם ב״ערוצים וחיבורים״."],"en":["Swipe the channel bar to see more. Main and the grid stay within reach at both ends.","Hold a channel and drag it to reorder. Pause near an edge to keep scrolling. The grid and Channels and connections remember the same order."]}},{"version":222,"title":{"he":"עדכונים בלי קישור למחשב","en":"Updates without pairing"},"changes":{"he":["עדכון זמין מופיע גם במסך הפתיחה. אפשר לבדוק עכשיו דרך הגדרות ← גרסאות ועדכונים, גם בלי Genie Link.","ג׳יני זוכרת עדכונים שהתגלו ברקע. אחרי לחיצה היא בודקת שוב ומורידה עדכון ממשק קטן או חבילת Android מתאימה."],"en":["See available updates on the welcome screen or use Check now in Settings → Releases, even without Genie Link.","Genie remembers updates found in the background. After you tap Install, it checks again and downloads a compatible interface update or the full Android package."]}},{"version":221,"title":{"he":"קצת קסם במסך הראשי","en":"A little Magic on Main"},"changes":{"he":["ליד הלוגו של ג׳יני מחכה כפתור קסם. לחיצה מפזרת ניצוצות קטנים. בינתיים זו הצצה חזותית בלבד.","כשהפחתת תנועה מופעלת, הכפתור נשאר שקט ומגיב ללחיצה בשינוי בהירות עדין."],"en":["Look for the glowing Magic button beside Genie on Main. Tap it for a burst of starlight. For now, it’s a visual preview.","With reduced motion on, the button stays still and responds to a tap with a gentle fade."]}},{"version":220,"title":{"he":"מבט מלמעלה עם SuperLists","en":"Zoom out to SuperLists"},"changes":{"he":["צבטו את רשימת השיחות בראשי או לחצו על סמל השכבות ליד החיפוש כדי לראות את כל ה־SuperLists.","גררו שיחה אל שיחה אחרת ליצירת SuperList. רשימות המשפחה, בודקי הבטא והקבוצות מתעדכנות אוטומטית. בניהול המשפחה אפשר לשייך שיחות ל־Genie 4Kids ול־Genie Senior."],"en":["Pinch inward on Main or tap the layers beside Search to see your SuperLists.","Drag one chat onto another to make a SuperList. Explore live groups by source, see linked beta testers and choose which chats belong to Genie 4Kids and Genie Senior in Family."]}},{"version":219,"title":{"he":"אפשר לראות מי מקליד","en":"See who’s typing"},"changes":{"he":["סימן מונפש מציג מי מקליד או מקליט ב־WhatsApp, ברשימת השיחות ובכותרת הצ׳אט.","גם הצד השני יכול לראות כשמקלידים או מקליטים בג׳יני. במצב פרטי, בשיחה אחת או בכולן, ג׳יני לא משתפת את הפעילות שלך."],"en":["See who’s typing or recording on WhatsApp in your inbox and chat header.","Others can see when you type or record in Genie. Incognito keeps your activity private for one visit or across all chats."]}},{"version":218,"title":{"he":"תצוגה מקדימה של סדר הערוצים","en":"Preview your channel order"},"changes":{"he":["גררו את הנקודות במסך ״ערוצים וחיבורים״ או לחצו עליהן להצגת חצים. ארבעת הערוצים הראשונים יופיעו לצד ״ראשי״.","התצוגה המקדימה נשארת יציבה בזמן הסידור. הקשה על כרטיס צדדי מעבירה למתג של הערוץ גם כשהחצים פתוחים."],"en":["Drag the dots in Channels and connections or tap them for arrows. Your first four channels appear beside Main.","The preview stays still as you reorder. Tap a side card to reach its channel switch, even with the arrows open."]}},{"version":217,"title":{"he":"חזרה נקייה לחייגן","en":"Reopen Phone in one tap"},"changes":{"he":["אחרי סיום שיחה ממוזערת מההתראה או מהצד השני, לחיצה אחת פותחת את החייגן.","בזמן שיחה מחוברת נשארת התראה שקטה עם אפשרות לסיים."],"en":["After you or the other caller ends a minimized call, one tap opens the keypad.","Connected calls keep a quiet notification with an End action."]}},{"version":216,"title":{"he":"טלפון בג׳יני","en":"Phone calls in Genie"},"changes":{"he":["בשיחות ← טלפון אפשר לבחור בג׳יני כטלפון ברירת המחדל דרך אנדרואיד, לוותר או לשנות בחזרה.","כשיש כמה שיחות, כל שיחה מקבלת כרטיס נפרד. כשעוברים לצ׳אט נשאר קיצור לשיחות הפעילות."],"en":["In Calls → Phone, choose Genie as your default through Android, opt out or change back.","Each device call has its own controls. The call count in chat takes you back to them."]}},{"version":215,"title":{"he":"גישה מהירה לפרטיות ולמעבדת ג׳יני","en":"Privacy and Genie Lab shortcuts"},"changes":{"he":["בתפריט של רשימת השיחות תמצאו את ההגדרות ואת מעבדת ג׳יני ממש מתחת לאפשרויות הפרטיות.","לחצו ארוכות על שיחה כדי לפתוח אותה במצב פרטי, לגרור אותה או להשהות מעל שיחה אחרת לקיבוץ."],"en":["Find Settings and Genie Lab just below the privacy switches in the inbox menu.","Hold a chat to open it privately, drag it to reorder, or pause over another to stack them."]}},{"version":214,"title":{"he":"סיום שיחה מכל מסך","en":"End calls from any screen"},"changes":{"he":["כפתור הסיום נשאר נגיש גם אחרי מזעור שיחת WhatsApp. לשיחה עם ג׳יני יש כפתור סיום נפרד.","אם אין תגובה לבקשת סיום אפשר לנסות שוב אחרי כמה שניות."],"en":["End a minimized WhatsApp call directly. A live Genie session has its own End button.","If a hangup goes unanswered, retry after a few seconds."]}},{"version":213,"title":{"he":"סידור שיחות, פרטיות ודיווח בניעור","en":"Chat stacks, privacy and shake reporting"},"changes":{"he":["לחצו ארוכות לפתיחה במצב פרטי, גררו לסידור הרשימה או השהו מעל שיחה אחרת לקיבוץ.","בתפריט הראשי בחרו מצב פרטי או אישור קריאה במענה. טיוטות עולות מתחת לשיחות נעוצות.","במעבדת ג׳יני אפשר להפעיל דיווח בניעור, לצייר על המסך ולבדוק את ההקלטה לפני שליחה."],"en":["Hold a chat to open it privately, drag to reorder, or pause over another to stack them.","Choose Incognito or Read on reply from the inbox menu. Drafts rise below pinned chats.","Turn on shake reporting in Genie Lab, draw on the screen and review your recording before sending."]}},{"version":212,"title":{"he":"בחירה מה יורד בכל שיחה","en":"Choose what loads in each chat"},"changes":{"he":["בתפריט ⋮ פתחו מדיה ואחסון כדי להגביל תצוגות מקדימות לפי רשת, גודל וסוג קובץ ב־WhatsApp ובטלגרם.","אפשר לבחור הורדה בלחיצה בקבוצות, לנקות את מטמון התצוגות ולבחור פריטים לשמירה ידנית. גיבויי הספקים נשארים ללא שינוי."],"en":["Open ⋮ → Media & storage to control WhatsApp and Telegram previews by network, size and media type.","Set busy groups to Tap only, clear preview memory and choose files to save manually. Provider backups stay unchanged."]}},{"version":211,"title":{"he":"סוכני משנה במבט אחד","en":"See subagents beneath each agent"},"changes":{"he":["בחיבור Codex מעודכן, אפשר לראות מי עובד, מי ממתין לתשובה או לאישור ומי לא פעיל. לחיצה על סוכן ברשימה מרחיבה או מכווצת את הרשימה שלו.","סוכני משנה שהועברו לארכיון נמצאים בראש הרשימה של הסוכן שיצר אותם. התוכן של השיחות נשאר פרטי."],"en":["An updated Codex connector shows who’s working, waiting for input or awaiting approval. Tap a parent to fold or expand its list.","Archived subagents sit at the top of their own parent’s list. Subagent messages stay private."]}},{"version":210,"title":{"he":"ניעור לדיווח והיכרות עם ג׳יני","en":"Shake to report and welcome screen"},"changes":{"he":["אם הפעלתם דיווח בניעור, הקיצור יעבוד גם אחרי פתיחה מחדש של ג׳יני.","כפתור ההדגמה נמצא מעל הסבר הפרטיות כדי שיהיה קל להגיע אליו גם במסך קטן."],"en":["If you turned on shake reporting, the shortcut stays available when you reopen Genie.","Explore demo now sits above the privacy guide so it’s easier to reach on small screens."]}},{"version":209,"title":{"he":"סידור ערוצים בגרירה או בלחיצה","en":"Arrange channels by dragging or tapping"},"changes":{"he":["במסך ״ערוצים וחיבורים״ גררו את הנקודות או לחצו עליהן כדי להזיז ערוץ בעזרת חצים. ארבעת הראשונים יופיעו לצד ״ראשי״."],"en":["In Channels and connections, drag the dots or tap them for up and down arrows. The first four channels appear beside Main."]}},{"version":208,"title":{"he":"תכנון הודעות דרך רשת סלולרית ורדיו","en":"Explore mobile data and LoRa"},"changes":{"he":["בתפריט מקורות הודעות, פתחו את תכנון מסלול · Mesh ו־LoRa כדי לבדוק מה אפשר לעשות כשאין קליטה לאחד הצדדים או לשניהם.","אפשר להכין הודעה קצרה ולהעתיק אותה לאפליקציית רדיו. זו הדמיה בלבד. עדיין אין חיבור ישיר לרדיו."],"en":["Open Message sources → Mesh & LoRa to try routes when one or both phones lose coverage.","Check a short note’s size and copy it to your radio app. This preview simulates connections. Direct radio pairing requires a future Android update."]}},{"version":207,"title":{"he":"רשימת שיחות קריאה יותר","en":"A lighter chat list"},"changes":{"he":["שמות של אנשי קשר וקבוצות מוצגים במשקל רגיל. השעה ומספר ההודעות שטרם נקראו עדיין בולטים.","רשימת השיחות וההודעות משתמשות בגופני המערכת בעברית ובאנגלית."],"en":["Chat and group names now use regular weight. Unread counts and timestamps still stand out.","The inbox and messages use Android’s built-in fonts for Hebrew and English."]}},{"version":206,"title":{"he":"סידור קיצורי הדרך לערוצים","en":"Arrange your channel shortcuts"},"changes":{"he":["במסך ״ערוצים וחיבורים״ גררו את הנקודות או לחצו עליהן להצגת חצים. ארבעת הערוצים הראשונים יופיעו לצד ״ראשי״. הסדר נשמר במכשיר.","סידור קיצורי הדרך לא משנה אילו שיחות מופיעות בראשי."],"en":["In Channels and connections, drag the dots or tap them for arrows. The first four channels appear beside Main. Genie remembers the order on this device.","Moving a shortcut keeps your choices about which chats appear on Main."]}},{"version":205,"title":{"he":"סידור שיחות, פרטיות ומעבדת ג׳יני","en":"Organize chats, choose your privacy and try Genie Lab"},"changes":{"he":["לחצו ארוכות וגררו שיחות לסידור הרשימה. השהו מעל שיחה אחרת ליצירת ערימה. הקישו להרחבה או לסגירה.","אפשר לפתוח שיחה במצב פרטי או לבחור בתפריט הראשי במצב פרטי קבוע או באישור קריאה רק אחרי מענה.","טיוטות עולות מתחת לשיחות הנעוצות. מחיקה מחזירה אותן למקום. טיוטות טקסט פשוטות מסתנכרנות בטלגרם.","בתפריט הראשי, פתחו את מעבדת ג׳יני. אפשר לחבר יעד לדיווחים ולהפעיל ניעור להקלטת המסך והקול. תמיד תוכלו לבדוק לפני השליחה."],"en":["Hold and drag a chat to reorder. Pause over another chat to stack them. Tap the stack to expand or collapse it.","Open a chat incognito or choose Incognito or Read on reply in the inbox menu.","Drafts move up below pinned chats. Clearing a draft restores its position. Plain text drafts can sync with Telegram.","Open Genie Lab from the inbox menu to choose a report destination. Enable shake to record Genie’s screen and your voice. Review before sending."]}},{"version":203,"title":{"he":"שיחות ושליחה בלחיצה אחת","en":"Call and send with one tap"},"changes":{"he":["במסך השיחה החדש יש תמונה גדולה וכפתורים לרמקול, להשתקה ולסיום. אפשר למזער ולחזור לשיחה.","לחיצה על שליחה או שיחה מספיקה. אפשר לבחור קבצים ולערוך את הכיתוב לפני השליחה.","שחרור אחרי לחיצה ארוכה על המיקרופון שולח את ההקלטה. להאזנה לפני השליחה, נועלים את ההקלטה ומשהים אותה."],"en":["See the caller’s photo and reach speaker, mute and end in one place. Minimize the call to keep chatting.","Tap Call or Send once. You can still choose files and edit captions before sending.","Release a held mic to send a voice note. To listen first, lock the recording and pause it."]}},{"version":202,"title":{"he":"הראשי שלך, לפי מקור","en":"Choose what appears on Main"},"changes":{"he":["פס המקורות מעל החיפוש מאפשר לעבור בין הראשי, WhatsApp, SMS וטלגרם. לחצן הריבועים פותח את כל המקורות.","בגלגל השיניים אפשר לנהל חיבורים ולבחור מה מוצג בראשי כברירת מחדל. SMS וטלגרם מתחילים בלשוניות משלהם.","לחיצה ארוכה על שיחה מאפשרת להציג אותה בראשי או להסתיר אותה בנפרד מהארכיון."],"en":["Use the strip above Search to switch between Main, WhatsApp, SMS and Telegram. Tap the grid for all sources.","Use the gear to manage connections and decide which sources appear on Main by default. SMS and Telegram start in their own tabs.","Long-press a chat to show or hide it on Main independently of the archive."]}},{"version":200,"title":{"he":"מסנג׳ר ואינסטגרם בג׳יני","en":"Messenger and Instagram in Genie"},"changes":{"he":["בוחרים Messenger או Instagram במסך הפתיחה או במקורות הודעות, ונכנסים בדף של הספק בטלפון.","אפשר לקרוא שיחות זמינות ולשלוח הודעות טקסט. החיבורים לא רשמיים. במסנג׳ר ייתכן שהיסטוריה מוצפנת ישנה לא תהיה זמינה."],"en":["Choose Messenger or Instagram on the welcome screen or in Message sources. Sign in on the provider’s page on this phone.","Read available conversations and send text. Both connections are unofficial. Older encrypted Messenger history may be unavailable."]}},{"version":199,"title":{"he":"ההודעה מופיעה מיד","en":"Messages appear instantly"},"changes":{"he":["הודעה חדשה נכנסת לשיחה בתנועה קצרה, גם כשהרשת איטית. השעון מתחלף בסימון וי עם אישור השליחה.","גם בהקלטות, בקבצים ובשיחות עם סוכנים רואים מה נשלח בזמן ההמתנה. כשל או אישור חסר מסומנים בנפרד."],"en":["Messages pop into the chat as soon as you send. A clock turns into a check when sending is confirmed.","See voice messages, files and agent messages while they send. Failed and unconfirmed sends have distinct indicators."]}},{"version":197,"title":{"he":"איש קשר אחד, שיחה אחת","en":"One contact, one conversation"},"changes":{"he":["שיחות עם מספר בינלאומי תואם ב־WhatsApp, בטלגרם וב־SMS מופיעות יחד. בתפריט הראשי אפשר לכבות את ״שיחות מאוחדות״.","בראש השיחה אפשר לראות את כל ההודעות או לסנן לפי מקור. ערוץ השליחה נבחר בנפרד. המסננים מתכווצים כשהמקלדת נפתחת.","מסנני רשימת השיחות גוללים ברצף גם כשמופיעים ארכיון ועדכון זמין."],"en":["WhatsApp, Telegram and SMS conversations with a matching international number appear together. Turn off Unified chats in the main menu to see separate conversations.","See all messages or filter by source. Choose where to send in the header. Filters tuck away when you type.","Inbox filters scroll smoothly with the archive shortcut and update banner."]}},{"version":196,"title":{"he":"הודעות קוליות וטקסט מעוצב","en":"Voice messages and formatted text"},"changes":{"he":["הקלטות ברשימת השיחות מקבלות מיקרופון, תווית ומשך כשיש נתוני זמן. ב־Genie Direct אפשר להשמיע אותן בנגן המוכר מהצ׳אט.","הדגשות, רשימות, ציטוטים וקטעי קוד מוצגים גם בכיתובי מדיה ובתצוגה המקדימה. בטלגרם נשמר העיצוב המקורי."],"en":["Voice messages show a microphone and their duration when available. Genie Direct uses the familiar chat player.","Emphasis, lists, quotes and code appear in media captions and inbox previews. Telegram keeps its own formatting."]}},{"version":195,"title":{"he":"הסמל של טלגרם","en":"Telegram’s icon"},"changes":{"he":["המטוס הלבן בעיגול הכחול מופיע עכשיו ברשימת מקורות ההודעות, בבחירת ערוץ ובצד השעה בהודעות טלגרם."],"en":["Look for the white paper plane in a blue circle in Message sources, in the channel picker and beside the time on Telegram messages."]}},{"version":194,"title":{"he":"עדכונים בזמן שנוח לך","en":"Update when you’re ready"},"changes":{"he":["כשיש גרסה חדשה, מופיע פס קטן למעלה. לחיצה עליו מתחילה את ההתקנה.","אחרי ההתקנה אפשר לראות מה חדש ולעיין גם בשינויים בגרסאות קודמות."],"en":["A small banner at the top lets you start installing an update when you’re ready.","After installation, see what’s new and browse changes from earlier versions."]}},{"version":193,"title":{"he":"ארכיון לכל השיחות","en":"An archive for every chat"},"changes":{"he":["לחיצה ארוכה על כל שיחה מאפשרת להעביר אותה לארכיון בג׳יני, כולל שיחות עם סוכנים.","בשיחות WhatsApp אפשר לבחור אם להעביר את השיחה לארכיון גם שם."],"en":["Long-press any conversation, including an agent chat, to archive it in Genie.","For WhatsApp chats, choose whether to archive them in WhatsApp too."]}},{"version":192,"title":{"he":"שיחות לרוחב המסך","en":"Chats in landscape"},"changes":{"he":["בסיבוב הטלפון התצוגה מתאימה את עצמה לרוחב המסך ושומרת על מקום הקריאה ועל הטיוטה."],"en":["Turn your phone sideways and the layout adapts while keeping your place in the chat and your draft intact."]}},{"version":191,"title":{"he":"אותה שורת הודעה בכל שיחה","en":"One message bar across chats"},"changes":{"he":["כפתורי ההקלטה והצירוף נמצאים באותו מקום בשיחות עם אנשים ועם סוכנים, גם במסכים צרים.","הודעות קוליות בשיחה עם סוכן Codex מקושר חוזרות להופיע אחרי חידוש החיבור."],"en":["The same recording and attachment controls work across chats with people and agents, even on narrow screens.","Voice notes reappear when a paired Codex agent reconnects."]}},{"version":189,"title":{"he":"חיפוש ומדבקות בטלגרם","en":"Telegram search and stickers"},"changes":{"he":["אפשר לחפש בהיסטוריית השיחה וליצור מדבקה מתמונה גם בטלגרם.","סימון הודעות כנקראו מתקדם לפי ההודעות שמופיעות על המסך."],"en":["Search your Telegram chat history and turn a photo into a sticker.","Read receipts follow the messages you’ve reached on screen."]}},{"version":188,"title":{"he":"מדיה ותגובות בטלגרם","en":"Telegram media and reactions"},"changes":{"he":["אפשר לפתוח תמונות, להאזין להודעות קוליות ולהגיב באימוג׳י ישירות בשיחות טלגרם."],"en":["Open photos, play voice notes and react with emoji directly in Telegram chats."]}},{"version":187,"title":{"he":"הודעות טלגרם חזרו לשיחה","en":"Telegram history restored"},"changes":{"he":["תוקנה תקלה שבה התקבלה התראה מטלגרם אבל השיחה נפתחה ריקה."],"en":["Fixed a problem where a Telegram notification could lead to an empty conversation."]}},{"version":186,"title":{"he":"פתיחת שיחה חדשה","en":"Starting a new chat"},"changes":{"he":["רענון הרשימה בזמן פתיחת שיחה שומר על איש הקשר שבחרת ומונע פתיחה כפולה.","תמונה מוגדלת נשארת בגבולות המסך גם בסיבוב הטלפון."],"en":["Refreshing the list while a chat opens keeps your contact selected and prevents the chat from opening twice.","Zoomed photos stay in view when you rotate your phone."]}},{"version":184,"title":{"he":"חיפוש מעל המקלדת","en":"Search above the keyboard"},"changes":{"he":["תוצאות החיפוש וקטגוריות האימוג׳י נשארות נגישות כשהמקלדת פתוחה.","במעבר מהיר בין תוצאות חיפוש בשיחה נפתחת התוצאה האחרונה שבחרת."],"en":["Emoji search results and categories stay within reach while the keyboard is open.","When you switch quickly between chat search results, Genie opens your last selection."]}},{"version":183,"title":{"he":"חזרה להודעה המקורית","en":"Back to the original message"},"changes":{"he":["הקפיצה מהציטוט להודעה המקורית עובדת גם כשתצוגה מקדימה של צילום מסך פתוחה.","בזמן שינוי גודל החלון, קו הקסם נשאר צמוד לפקדי השיחה."],"en":["Jump from a quote to the original message even with a screenshot preview open.","The Magic Line stays aligned with chat controls as the window resizes."]}},{"version":181,"title":{"he":"דילוג בין תאריכים","en":"Jump between dates"},"changes":{"he":["אחרי מעבר בין תאריכים בשיחה, כפתור החזרה מחזיר אותך לשורה שבה עצרת."],"en":["After jumping between dates in a chat, Back returns you to the line you were reading."]}},{"version":179,"title":{"he":"חיפוש שמות בעברית","en":"Finding Hebrew names"},"changes":{"he":["הצעות השמות מזהות גם סימני פיסוק בעברית ושמות משפחה מורכבים.","מונה ההודעות שלא נקראו נשמר בזמן רענון רשימת השיחות."],"en":["Name suggestions now recognize Hebrew punctuation and compound surnames.","Unread counts stay visible while the chat list refreshes."]}},{"version":178,"title":{"he":"טיוטות במקום הנכון","en":"Drafts stay with their chat"},"changes":{"he":["טיוטה שממתינה לבחירת ערוץ נשמרת רק בחשבון ובשיחה שבהם נכתבה."],"en":["A draft waiting for a sending channel stays with the account and chat where you wrote it."]}},{"version":173,"title":{"he":"סידור רשימות שיחות","en":"Organize chat lists"},"changes":{"he":["בזמן עריכת רשימה אישית אפשר לחפש שיחה ולשנות את המיקום שלה ברשימה.","הגלילה בשיחות טקסט ארוכות צורכת פחות משאבים."],"en":["Find a chat and move it within a custom list as you edit.","Scrolling through long text conversations uses fewer resources."]}},{"version":172,"title":{"he":"היסטוריית שיחות עם סוכנים","en":"Agent chat history"},"changes":{"he":["אפשר לטעון הודעות ישנות בשיחה עם סוכן מקומי בלי לסמן תשובות שטרם נראו כנקראו."],"en":["Load earlier messages in a local agent chat while unseen replies stay unread."]}},{"version":171,"title":{"he":"האזנה רציפה","en":"Uninterrupted playback"},"changes":{"he":["הודעות קוליות ממשיכות להתנגן גם כשהתגובות והציטוטים בשיחה מתעדכנים."],"en":["Voice notes keep playing as reactions and quoted replies update in the chat."]}},{"version":170,"title":{"he":"ישר לתשובה של הסוכן","en":"Straight to the agent’s reply"},"changes":{"he":["לחיצה על התראה מסוכן מקושר פותחת את התשובה המתאימה. הודעות חדשות בהמשך השיחה נשארות מסומנות כלא נקראו."],"en":["Tap a paired agent’s notification to open the matching reply. Newer messages further down stay unread."]}},{"version":168,"title":{"he":"סדר אישי לכל רשימה","en":"A custom order for each list"},"changes":{"he":["לכל רשימת שיחות בג׳יני אפשר לקבוע סדר משלה. השיחות הנעוצות באפליקציית המקור נשארות במקומן."],"en":["Set a different order for each chat list in Genie. Pinned chats stay in place in the original app."]}},{"version":165,"title":{"he":"חזרה לאלבום","en":"Back to your album"},"changes":{"he":["בסגירת תמונה חוזרים לפריט המדויק באלבום.","הוספת תגובה בזמן העברת קובץ משאירה את ההעברה פעילה."],"en":["Closing a photo returns you to the exact item in its album.","File transfers continue when someone adds a reaction."]}},{"version":164,"title":{"he":"חזרה בזמן הקלטה","en":"Back while recording"},"changes":{"he":["בהגדרות אפשר לבחור מה יקרה בלחיצה על חזרה בזמן הקלטה. אפשר לשמור טיוטה אוטומטית או לקבל הצעה להמשיך להקליט."],"en":["Choose what Back does during a recording. Save a draft automatically or get a prompt to continue recording."]}}];
+const releaseNotes=[{"version":226,"title":{"he":"תפוצה חכמה ב־SuperLists","en":"Smart broadcast in SuperLists"},"changes":{"he":["כתבו פעם אחת ובדקו הודעה נפרדת לכל שיחה. לחצו על שם כדי להתאים את הפנייה, הסגנון וערוץ השליחה.","ההיסטוריה כבויה כברירת מחדל. אפשר להשתמש בהקשר מקומי רק הפעם או לשמור בחירה לשיחה מסוימת."],"en":["Write once and review a separate message for each chat. Tap a name to set a greeting, tone, form of address and sending route.","History is off by default. Use local context once or remember your choice for a specific chat."]}},{"version":223,"title":{"he":"כל הערוצים בהחלקה","en":"Swipe through your channels"},"changes":{"he":["החליקו ימינה או שמאלה על פס הערוצים כדי להגיע לכל הערוצים. ״ראשי״ וכפתור הריבועים נשארים בקצוות.","לחצו לחיצה ארוכה על ערוץ וגררו אותו למיקום חדש. השאירו את האצבע ליד הקצה להמשך הגלילה. הסדר נשמר גם ב״ערוצים וחיבורים״."],"en":["Swipe the channel bar to see more. Main and the grid stay within reach at both ends.","Hold a channel and drag it to reorder. Pause near an edge to keep scrolling. The grid and Channels and connections remember the same order."]}},{"version":222,"title":{"he":"עדכונים בלי קישור למחשב","en":"Updates without pairing"},"changes":{"he":["עדכון זמין מופיע גם במסך הפתיחה. אפשר לבדוק עכשיו דרך הגדרות ← גרסאות ועדכונים, גם בלי Genie Link.","ג׳יני זוכרת עדכונים שהתגלו ברקע. אחרי לחיצה היא בודקת שוב ומורידה עדכון ממשק קטן או חבילת Android מתאימה."],"en":["See available updates on the welcome screen or use Check now in Settings → Releases, even without Genie Link.","Genie remembers updates found in the background. After you tap Install, it checks again and downloads a compatible interface update or the full Android package."]}},{"version":221,"title":{"he":"קצת קסם במסך הראשי","en":"A little Magic on Main"},"changes":{"he":["ליד הלוגו של ג׳יני מחכה כפתור קסם. לחיצה מפזרת ניצוצות קטנים. בינתיים זו הצצה חזותית בלבד.","כשהפחתת תנועה מופעלת, הכפתור נשאר שקט ומגיב ללחיצה בשינוי בהירות עדין."],"en":["Look for the glowing Magic button beside Genie on Main. Tap it for a burst of starlight. For now, it’s a visual preview.","With reduced motion on, the button stays still and responds to a tap with a gentle fade."]}},{"version":220,"title":{"he":"מבט מלמעלה עם SuperLists","en":"Zoom out to SuperLists"},"changes":{"he":["צבטו את רשימת השיחות בראשי או לחצו על סמל השכבות ליד החיפוש כדי לראות את כל ה־SuperLists.","גררו שיחה אל שיחה אחרת ליצירת SuperList. רשימות המשפחה, בודקי הבטא והקבוצות מתעדכנות אוטומטית. בניהול המשפחה אפשר לשייך שיחות ל־Genie 4Kids ול־Genie Senior."],"en":["Pinch inward on Main or tap the layers beside Search to see your SuperLists.","Drag one chat onto another to make a SuperList. Explore live groups by source, see linked beta testers and choose which chats belong to Genie 4Kids and Genie Senior in Family."]}},{"version":219,"title":{"he":"אפשר לראות מי מקליד","en":"See who’s typing"},"changes":{"he":["סימן מונפש מציג מי מקליד או מקליט ב־WhatsApp, ברשימת השיחות ובכותרת הצ׳אט.","גם הצד השני יכול לראות כשמקלידים או מקליטים בג׳יני. במצב פרטי, בשיחה אחת או בכולן, ג׳יני לא משתפת את הפעילות שלך."],"en":["See who’s typing or recording on WhatsApp in your inbox and chat header.","Others can see when you type or record in Genie. Incognito keeps your activity private for one visit or across all chats."]}},{"version":218,"title":{"he":"תצוגה מקדימה של סדר הערוצים","en":"Preview your channel order"},"changes":{"he":["גררו את הנקודות במסך ״ערוצים וחיבורים״ או לחצו עליהן להצגת חצים. ארבעת הערוצים הראשונים יופיעו לצד ״ראשי״.","התצוגה המקדימה נשארת יציבה בזמן הסידור. הקשה על כרטיס צדדי מעבירה למתג של הערוץ גם כשהחצים פתוחים."],"en":["Drag the dots in Channels and connections or tap them for arrows. Your first four channels appear beside Main.","The preview stays still as you reorder. Tap a side card to reach its channel switch, even with the arrows open."]}},{"version":217,"title":{"he":"חזרה נקייה לחייגן","en":"Reopen Phone in one tap"},"changes":{"he":["אחרי סיום שיחה ממוזערת מההתראה או מהצד השני, לחיצה אחת פותחת את החייגן.","בזמן שיחה מחוברת נשארת התראה שקטה עם אפשרות לסיים."],"en":["After you or the other caller ends a minimized call, one tap opens the keypad.","Connected calls keep a quiet notification with an End action."]}},{"version":216,"title":{"he":"טלפון בג׳יני","en":"Phone calls in Genie"},"changes":{"he":["בשיחות ← טלפון אפשר לבחור בג׳יני כטלפון ברירת המחדל דרך אנדרואיד, לוותר או לשנות בחזרה.","כשיש כמה שיחות, כל שיחה מקבלת כרטיס נפרד. כשעוברים לצ׳אט נשאר קיצור לשיחות הפעילות."],"en":["In Calls → Phone, choose Genie as your default through Android, opt out or change back.","Each device call has its own controls. The call count in chat takes you back to them."]}},{"version":215,"title":{"he":"גישה מהירה לפרטיות ולמעבדת ג׳יני","en":"Privacy and Genie Lab shortcuts"},"changes":{"he":["בתפריט של רשימת השיחות תמצאו את ההגדרות ואת מעבדת ג׳יני ממש מתחת לאפשרויות הפרטיות.","לחצו ארוכות על שיחה כדי לפתוח אותה במצב פרטי, לגרור אותה או להשהות מעל שיחה אחרת לקיבוץ."],"en":["Find Settings and Genie Lab just below the privacy switches in the inbox menu.","Hold a chat to open it privately, drag it to reorder, or pause over another to stack them."]}},{"version":214,"title":{"he":"סיום שיחה מכל מסך","en":"End calls from any screen"},"changes":{"he":["כפתור הסיום נשאר נגיש גם אחרי מזעור שיחת WhatsApp. לשיחה עם ג׳יני יש כפתור סיום נפרד.","אם אין תגובה לבקשת סיום אפשר לנסות שוב אחרי כמה שניות."],"en":["End a minimized WhatsApp call directly. A live Genie session has its own End button.","If a hangup goes unanswered, retry after a few seconds."]}},{"version":213,"title":{"he":"סידור שיחות, פרטיות ודיווח בניעור","en":"Chat stacks, privacy and shake reporting"},"changes":{"he":["לחצו ארוכות לפתיחה במצב פרטי, גררו לסידור הרשימה או השהו מעל שיחה אחרת לקיבוץ.","בתפריט הראשי בחרו מצב פרטי או אישור קריאה במענה. טיוטות עולות מתחת לשיחות נעוצות.","במעבדת ג׳יני אפשר להפעיל דיווח בניעור, לצייר על המסך ולבדוק את ההקלטה לפני שליחה."],"en":["Hold a chat to open it privately, drag to reorder, or pause over another to stack them.","Choose Incognito or Read on reply from the inbox menu. Drafts rise below pinned chats.","Turn on shake reporting in Genie Lab, draw on the screen and review your recording before sending."]}},{"version":212,"title":{"he":"בחירה מה יורד בכל שיחה","en":"Choose what loads in each chat"},"changes":{"he":["בתפריט ⋮ פתחו מדיה ואחסון כדי להגביל תצוגות מקדימות לפי רשת, גודל וסוג קובץ ב־WhatsApp ובטלגרם.","אפשר לבחור הורדה בלחיצה בקבוצות, לנקות את מטמון התצוגות ולבחור פריטים לשמירה ידנית. גיבויי הספקים נשארים ללא שינוי."],"en":["Open ⋮ → Media & storage to control WhatsApp and Telegram previews by network, size and media type.","Set busy groups to Tap only, clear preview memory and choose files to save manually. Provider backups stay unchanged."]}},{"version":211,"title":{"he":"סוכני משנה במבט אחד","en":"See subagents beneath each agent"},"changes":{"he":["בחיבור Codex מעודכן, אפשר לראות מי עובד, מי ממתין לתשובה או לאישור ומי לא פעיל. לחיצה על סוכן ברשימה מרחיבה או מכווצת את הרשימה שלו.","סוכני משנה שהועברו לארכיון נמצאים בראש הרשימה של הסוכן שיצר אותם. התוכן של השיחות נשאר פרטי."],"en":["An updated Codex connector shows who’s working, waiting for input or awaiting approval. Tap a parent to fold or expand its list.","Archived subagents sit at the top of their own parent’s list. Subagent messages stay private."]}},{"version":210,"title":{"he":"ניעור לדיווח והיכרות עם ג׳יני","en":"Shake to report and welcome screen"},"changes":{"he":["אם הפעלתם דיווח בניעור, הקיצור יעבוד גם אחרי פתיחה מחדש של ג׳יני.","כפתור ההדגמה נמצא מעל הסבר הפרטיות כדי שיהיה קל להגיע אליו גם במסך קטן."],"en":["If you turned on shake reporting, the shortcut stays available when you reopen Genie.","Explore demo now sits above the privacy guide so it’s easier to reach on small screens."]}},{"version":209,"title":{"he":"סידור ערוצים בגרירה או בלחיצה","en":"Arrange channels by dragging or tapping"},"changes":{"he":["במסך ״ערוצים וחיבורים״ גררו את הנקודות או לחצו עליהן כדי להזיז ערוץ בעזרת חצים. ארבעת הראשונים יופיעו לצד ״ראשי״."],"en":["In Channels and connections, drag the dots or tap them for up and down arrows. The first four channels appear beside Main."]}},{"version":208,"title":{"he":"תכנון הודעות דרך רשת סלולרית ורדיו","en":"Explore mobile data and LoRa"},"changes":{"he":["בתפריט מקורות הודעות, פתחו את תכנון מסלול · Mesh ו־LoRa כדי לבדוק מה אפשר לעשות כשאין קליטה לאחד הצדדים או לשניהם.","אפשר להכין הודעה קצרה ולהעתיק אותה לאפליקציית רדיו. זו הדמיה בלבד. עדיין אין חיבור ישיר לרדיו."],"en":["Open Message sources → Mesh & LoRa to try routes when one or both phones lose coverage.","Check a short note’s size and copy it to your radio app. This preview simulates connections. Direct radio pairing requires a future Android update."]}},{"version":207,"title":{"he":"רשימת שיחות קריאה יותר","en":"A lighter chat list"},"changes":{"he":["שמות של אנשי קשר וקבוצות מוצגים במשקל רגיל. השעה ומספר ההודעות שטרם נקראו עדיין בולטים.","רשימת השיחות וההודעות משתמשות בגופני המערכת בעברית ובאנגלית."],"en":["Chat and group names now use regular weight. Unread counts and timestamps still stand out.","The inbox and messages use Android’s built-in fonts for Hebrew and English."]}},{"version":206,"title":{"he":"סידור קיצורי הדרך לערוצים","en":"Arrange your channel shortcuts"},"changes":{"he":["במסך ״ערוצים וחיבורים״ גררו את הנקודות או לחצו עליהן להצגת חצים. ארבעת הערוצים הראשונים יופיעו לצד ״ראשי״. הסדר נשמר במכשיר.","סידור קיצורי הדרך לא משנה אילו שיחות מופיעות בראשי."],"en":["In Channels and connections, drag the dots or tap them for arrows. The first four channels appear beside Main. Genie remembers the order on this device.","Moving a shortcut keeps your choices about which chats appear on Main."]}},{"version":205,"title":{"he":"סידור שיחות, פרטיות ומעבדת ג׳יני","en":"Organize chats, choose your privacy and try Genie Lab"},"changes":{"he":["לחצו ארוכות וגררו שיחות לסידור הרשימה. השהו מעל שיחה אחרת ליצירת ערימה. הקישו להרחבה או לסגירה.","אפשר לפתוח שיחה במצב פרטי או לבחור בתפריט הראשי במצב פרטי קבוע או באישור קריאה רק אחרי מענה.","טיוטות עולות מתחת לשיחות הנעוצות. מחיקה מחזירה אותן למקום. טיוטות טקסט פשוטות מסתנכרנות בטלגרם.","בתפריט הראשי, פתחו את מעבדת ג׳יני. אפשר לחבר יעד לדיווחים ולהפעיל ניעור להקלטת המסך והקול. תמיד תוכלו לבדוק לפני השליחה."],"en":["Hold and drag a chat to reorder. Pause over another chat to stack them. Tap the stack to expand or collapse it.","Open a chat incognito or choose Incognito or Read on reply in the inbox menu.","Drafts move up below pinned chats. Clearing a draft restores its position. Plain text drafts can sync with Telegram.","Open Genie Lab from the inbox menu to choose a report destination. Enable shake to record Genie’s screen and your voice. Review before sending."]}},{"version":203,"title":{"he":"שיחות ושליחה בלחיצה אחת","en":"Call and send with one tap"},"changes":{"he":["במסך השיחה החדש יש תמונה גדולה וכפתורים לרמקול, להשתקה ולסיום. אפשר למזער ולחזור לשיחה.","לחיצה על שליחה או שיחה מספיקה. אפשר לבחור קבצים ולערוך את הכיתוב לפני השליחה.","שחרור אחרי לחיצה ארוכה על המיקרופון שולח את ההקלטה. להאזנה לפני השליחה, נועלים את ההקלטה ומשהים אותה."],"en":["See the caller’s photo and reach speaker, mute and end in one place. Minimize the call to keep chatting.","Tap Call or Send once. You can still choose files and edit captions before sending.","Release a held mic to send a voice note. To listen first, lock the recording and pause it."]}},{"version":202,"title":{"he":"הראשי שלך, לפי מקור","en":"Choose what appears on Main"},"changes":{"he":["פס המקורות מעל החיפוש מאפשר לעבור בין הראשי, WhatsApp, SMS וטלגרם. לחצן הריבועים פותח את כל המקורות.","בגלגל השיניים אפשר לנהל חיבורים ולבחור מה מוצג בראשי כברירת מחדל. SMS וטלגרם מתחילים בלשוניות משלהם.","לחיצה ארוכה על שיחה מאפשרת להציג אותה בראשי או להסתיר אותה בנפרד מהארכיון."],"en":["Use the strip above Search to switch between Main, WhatsApp, SMS and Telegram. Tap the grid for all sources.","Use the gear to manage connections and decide which sources appear on Main by default. SMS and Telegram start in their own tabs.","Long-press a chat to show or hide it on Main independently of the archive."]}},{"version":200,"title":{"he":"מסנג׳ר ואינסטגרם בג׳יני","en":"Messenger and Instagram in Genie"},"changes":{"he":["בוחרים Messenger או Instagram במסך הפתיחה או במקורות הודעות, ונכנסים בדף של הספק בטלפון.","אפשר לקרוא שיחות זמינות ולשלוח הודעות טקסט. החיבורים לא רשמיים. במסנג׳ר ייתכן שהיסטוריה מוצפנת ישנה לא תהיה זמינה."],"en":["Choose Messenger or Instagram on the welcome screen or in Message sources. Sign in on the provider’s page on this phone.","Read available conversations and send text. Both connections are unofficial. Older encrypted Messenger history may be unavailable."]}},{"version":199,"title":{"he":"ההודעה מופיעה מיד","en":"Messages appear instantly"},"changes":{"he":["הודעה חדשה נכנסת לשיחה בתנועה קצרה, גם כשהרשת איטית. השעון מתחלף בסימון וי עם אישור השליחה.","גם בהקלטות, בקבצים ובשיחות עם סוכנים רואים מה נשלח בזמן ההמתנה. כשל או אישור חסר מסומנים בנפרד."],"en":["Messages pop into the chat as soon as you send. A clock turns into a check when sending is confirmed.","See voice messages, files and agent messages while they send. Failed and unconfirmed sends have distinct indicators."]}},{"version":197,"title":{"he":"איש קשר אחד, שיחה אחת","en":"One contact, one conversation"},"changes":{"he":["שיחות עם מספר בינלאומי תואם ב־WhatsApp, בטלגרם וב־SMS מופיעות יחד. בתפריט הראשי אפשר לכבות את ״שיחות מאוחדות״.","בראש השיחה אפשר לראות את כל ההודעות או לסנן לפי מקור. ערוץ השליחה נבחר בנפרד. המסננים מתכווצים כשהמקלדת נפתחת.","מסנני רשימת השיחות גוללים ברצף גם כשמופיעים ארכיון ועדכון זמין."],"en":["WhatsApp, Telegram and SMS conversations with a matching international number appear together. Turn off Unified chats in the main menu to see separate conversations.","See all messages or filter by source. Choose where to send in the header. Filters tuck away when you type.","Inbox filters scroll smoothly with the archive shortcut and update banner."]}},{"version":196,"title":{"he":"הודעות קוליות וטקסט מעוצב","en":"Voice messages and formatted text"},"changes":{"he":["הקלטות ברשימת השיחות מקבלות מיקרופון, תווית ומשך כשיש נתוני זמן. ב־Genie Direct אפשר להשמיע אותן בנגן המוכר מהצ׳אט.","הדגשות, רשימות, ציטוטים וקטעי קוד מוצגים גם בכיתובי מדיה ובתצוגה המקדימה. בטלגרם נשמר העיצוב המקורי."],"en":["Voice messages show a microphone and their duration when available. Genie Direct uses the familiar chat player.","Emphasis, lists, quotes and code appear in media captions and inbox previews. Telegram keeps its own formatting."]}},{"version":195,"title":{"he":"הסמל של טלגרם","en":"Telegram’s icon"},"changes":{"he":["המטוס הלבן בעיגול הכחול מופיע עכשיו ברשימת מקורות ההודעות, בבחירת ערוץ ובצד השעה בהודעות טלגרם."],"en":["Look for the white paper plane in a blue circle in Message sources, in the channel picker and beside the time on Telegram messages."]}},{"version":194,"title":{"he":"עדכונים בזמן שנוח לך","en":"Update when you’re ready"},"changes":{"he":["כשיש גרסה חדשה, מופיע פס קטן למעלה. לחיצה עליו מתחילה את ההתקנה.","אחרי ההתקנה אפשר לראות מה חדש ולעיין גם בשינויים בגרסאות קודמות."],"en":["A small banner at the top lets you start installing an update when you’re ready.","After installation, see what’s new and browse changes from earlier versions."]}},{"version":193,"title":{"he":"ארכיון לכל השיחות","en":"An archive for every chat"},"changes":{"he":["לחיצה ארוכה על כל שיחה מאפשרת להעביר אותה לארכיון בג׳יני, כולל שיחות עם סוכנים.","בשיחות WhatsApp אפשר לבחור אם להעביר את השיחה לארכיון גם שם."],"en":["Long-press any conversation, including an agent chat, to archive it in Genie.","For WhatsApp chats, choose whether to archive them in WhatsApp too."]}},{"version":192,"title":{"he":"שיחות לרוחב המסך","en":"Chats in landscape"},"changes":{"he":["בסיבוב הטלפון התצוגה מתאימה את עצמה לרוחב המסך ושומרת על מקום הקריאה ועל הטיוטה."],"en":["Turn your phone sideways and the layout adapts while keeping your place in the chat and your draft intact."]}},{"version":191,"title":{"he":"אותה שורת הודעה בכל שיחה","en":"One message bar across chats"},"changes":{"he":["כפתורי ההקלטה והצירוף נמצאים באותו מקום בשיחות עם אנשים ועם סוכנים, גם במסכים צרים.","הודעות קוליות בשיחה עם סוכן Codex מקושר חוזרות להופיע אחרי חידוש החיבור."],"en":["The same recording and attachment controls work across chats with people and agents, even on narrow screens.","Voice notes reappear when a paired Codex agent reconnects."]}},{"version":189,"title":{"he":"חיפוש ומדבקות בטלגרם","en":"Telegram search and stickers"},"changes":{"he":["אפשר לחפש בהיסטוריית השיחה וליצור מדבקה מתמונה גם בטלגרם.","סימון הודעות כנקראו מתקדם לפי ההודעות שמופיעות על המסך."],"en":["Search your Telegram chat history and turn a photo into a sticker.","Read receipts follow the messages you’ve reached on screen."]}},{"version":188,"title":{"he":"מדיה ותגובות בטלגרם","en":"Telegram media and reactions"},"changes":{"he":["אפשר לפתוח תמונות, להאזין להודעות קוליות ולהגיב באימוג׳י ישירות בשיחות טלגרם."],"en":["Open photos, play voice notes and react with emoji directly in Telegram chats."]}},{"version":187,"title":{"he":"הודעות טלגרם חזרו לשיחה","en":"Telegram history restored"},"changes":{"he":["תוקנה תקלה שבה התקבלה התראה מטלגרם אבל השיחה נפתחה ריקה."],"en":["Fixed a problem where a Telegram notification could lead to an empty conversation."]}},{"version":186,"title":{"he":"פתיחת שיחה חדשה","en":"Starting a new chat"},"changes":{"he":["רענון הרשימה בזמן פתיחת שיחה שומר על איש הקשר שבחרת ומונע פתיחה כפולה.","תמונה מוגדלת נשארת בגבולות המסך גם בסיבוב הטלפון."],"en":["Refreshing the list while a chat opens keeps your contact selected and prevents the chat from opening twice.","Zoomed photos stay in view when you rotate your phone."]}},{"version":184,"title":{"he":"חיפוש מעל המקלדת","en":"Search above the keyboard"},"changes":{"he":["תוצאות החיפוש וקטגוריות האימוג׳י נשארות נגישות כשהמקלדת פתוחה.","במעבר מהיר בין תוצאות חיפוש בשיחה נפתחת התוצאה האחרונה שבחרת."],"en":["Emoji search results and categories stay within reach while the keyboard is open.","When you switch quickly between chat search results, Genie opens your last selection."]}},{"version":183,"title":{"he":"חזרה להודעה המקורית","en":"Back to the original message"},"changes":{"he":["הקפיצה מהציטוט להודעה המקורית עובדת גם כשתצוגה מקדימה של צילום מסך פתוחה.","בזמן שינוי גודל החלון, קו הקסם נשאר צמוד לפקדי השיחה."],"en":["Jump from a quote to the original message even with a screenshot preview open.","The Magic Line stays aligned with chat controls as the window resizes."]}},{"version":181,"title":{"he":"דילוג בין תאריכים","en":"Jump between dates"},"changes":{"he":["אחרי מעבר בין תאריכים בשיחה, כפתור החזרה מחזיר אותך לשורה שבה עצרת."],"en":["After jumping between dates in a chat, Back returns you to the line you were reading."]}},{"version":179,"title":{"he":"חיפוש שמות בעברית","en":"Finding Hebrew names"},"changes":{"he":["הצעות השמות מזהות גם סימני פיסוק בעברית ושמות משפחה מורכבים.","מונה ההודעות שלא נקראו נשמר בזמן רענון רשימת השיחות."],"en":["Name suggestions now recognize Hebrew punctuation and compound surnames.","Unread counts stay visible while the chat list refreshes."]}},{"version":178,"title":{"he":"טיוטות במקום הנכון","en":"Drafts stay with their chat"},"changes":{"he":["טיוטה שממתינה לבחירת ערוץ נשמרת רק בחשבון ובשיחה שבהם נכתבה."],"en":["A draft waiting for a sending channel stays with the account and chat where you wrote it."]}},{"version":173,"title":{"he":"סידור רשימות שיחות","en":"Organize chat lists"},"changes":{"he":["בזמן עריכת רשימה אישית אפשר לחפש שיחה ולשנות את המיקום שלה ברשימה.","הגלילה בשיחות טקסט ארוכות צורכת פחות משאבים."],"en":["Find a chat and move it within a custom list as you edit.","Scrolling through long text conversations uses fewer resources."]}},{"version":172,"title":{"he":"היסטוריית שיחות עם סוכנים","en":"Agent chat history"},"changes":{"he":["אפשר לטעון הודעות ישנות בשיחה עם סוכן מקומי בלי לסמן תשובות שטרם נראו כנקראו."],"en":["Load earlier messages in a local agent chat while unseen replies stay unread."]}},{"version":171,"title":{"he":"האזנה רציפה","en":"Uninterrupted playback"},"changes":{"he":["הודעות קוליות ממשיכות להתנגן גם כשהתגובות והציטוטים בשיחה מתעדכנים."],"en":["Voice notes keep playing as reactions and quoted replies update in the chat."]}},{"version":170,"title":{"he":"ישר לתשובה של הסוכן","en":"Straight to the agent’s reply"},"changes":{"he":["לחיצה על התראה מסוכן מקושר פותחת את התשובה המתאימה. הודעות חדשות בהמשך השיחה נשארות מסומנות כלא נקראו."],"en":["Tap a paired agent’s notification to open the matching reply. Newer messages further down stay unread."]}},{"version":168,"title":{"he":"סדר אישי לכל רשימה","en":"A custom order for each list"},"changes":{"he":["לכל רשימת שיחות בג׳יני אפשר לקבוע סדר משלה. השיחות הנעוצות באפליקציית המקור נשארות במקומן."],"en":["Set a different order for each chat list in Genie. Pinned chats stay in place in the original app."]}},{"version":165,"title":{"he":"חזרה לאלבום","en":"Back to your album"},"changes":{"he":["בסגירת תמונה חוזרים לפריט המדויק באלבום.","הוספת תגובה בזמן העברת קובץ משאירה את ההעברה פעילה."],"en":["Closing a photo returns you to the exact item in its album.","File transfers continue when someone adds a reaction."]}},{"version":164,"title":{"he":"חזרה בזמן הקלטה","en":"Back while recording"},"changes":{"he":["בהגדרות אפשר לבחור מה יקרה בלחיצה על חזרה בזמן הקלטה. אפשר לשמור טיוטה אוטומטית או לקבל הצעה להמשיך להקליט."],"en":["Choose what Back does during a recording. Save a draft automatically or get a prompt to continue recording."]}}];
 // The host owns verification and installation. This view only requests the
 // revision shown on a control, synchronously with a person's tap.
 window.genieReleases=(()=>{
@@ -23969,6 +24485,16 @@ function mountMeshPlanner(root,he,standalone=false){
   });
   return true
  }
+ function sendText(t,text,reply){
+  return ask(t.feed,'send',t.feed==='sms'?{jid:t.sourceID,phone:t.address,text}:
+   {jid:t.sourceID,...(isMeta(t.feed)?{account:t.account}:{address:t.address}),text,confirmed:true,...(reply?{replyTo:reply.key}:{})})
+ }
+ broadcastFeed=async(t,text,approved)=>{
+  if(!providers.get(t.feed)?.rows.includes(t)||t.pending||!t.canSend||sending(t.id)||active||document.hidden)return {error:'changed'};
+  const r=approved?await approved():await sendText(t,text);
+  if(r?.sent&&!r.error)changed(t.feed);
+  return r
+ };
  // SMS and Gmail need a fresh native gesture. Never queue approvals or
  // resend automatically. A pending Direct delivery owns its peer retry key.
  async function dispatch(owner,t,text,reply){
@@ -23994,7 +24520,7 @@ function mountMeshPlanner(root,he,standalone=false){
   if(row){window.outgoingUI.pop(row);stream.scrollTop=stream.scrollHeight}
   if(!draft.hasAttribute('data-platform-paint'))draft.focus({preventScroll:true});
   const release=replyRead(t);
-  const result=await ask(t.feed,'send',t.feed==='sms'?{jid:t.sourceID,phone:t.address,text}:{jid:t.sourceID,...(isMeta(t.feed)?{account:t.account}:{address:t.address}),text,confirmed:true,...(reply?{replyTo:reply.key}:{})});
+  const result=await sendText(t,text,reply);
   if(result.sent&&!result.error)release?.();
   attempt.pending=false;
   if(owner.submission===attempt)owner.submission=null;
@@ -31751,6 +32277,20 @@ const workStatus=(()=>{
    dismissMedia()
   }
  }
+ // SuperLists never bind a room, adopt a reply, clear a draft or send a
+ // read receipt. Only the reviewed text goes through the existing transport.
+ const broadcastReady=t=>live&&t.archiveOwner&&t.archiveOwner===workStatus.account&&rows.includes(t);
+ broadcastHistory=async t=>{
+  if(!broadcastReady(t))return [];
+  const page=await readWindow('thread',{jid:t.jid,flag:false,phase:'sync'});
+  return broadcastReady(t)&&Array.isArray(page.messages)?page.messages:[]
+ };
+ broadcastWA=async(t,text,approved)=>{
+  if(!broadcastReady(t)||pendingText(t)||active||document.hidden)return {error:'changed'};
+  const r=approved?await approved():await ask('send',{jid:t.jid,name:t.name,text});
+  if(r?.id&&!r.error){changed();return {sent:true}}
+  return {error:r?.error||'unknown'}
+ };
  async function send(t,text,reply){
   if(!text||dictate?.on||!live||active!==t||draft.value.trim()!==text||pendingText(t))return;
   const tags=tagging.ready(t),submission=sending={jid:t.jid,original:draft.value,edited:false,quote};

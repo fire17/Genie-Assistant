@@ -212,6 +212,8 @@ jobs:
           node android/test-inbox-layout.cjs
           node src/chat/test-superlist-rules.cjs
           node android/test-superlists.cjs
+          node src/chat/test-broadcast-text.cjs
+          node android/test-broadcast.cjs
           node android/test-lab-chat.cjs
           node android/test-groups.cjs
   chat-media:
