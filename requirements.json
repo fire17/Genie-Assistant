@@ -378,7 +378,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Automatic staging is superseded by the banner. Signed Wi-Fi and cellular emulator runs confirmed Android 194 waited through a second poll, activated UI 195 only after a tap, showed release notes and reopened offline. Signature verification, cancellation, rollback and restart tests pass. Changes to native code require an Android package."
+              "note": "Signed Wi-Fi and cellular emulator runs verified tap-only activation. In run 50820549331 an unpaired Android 219 waited through a second poll, activated UI 220 after a tap, showed notes and reopened offline without replacing the APK. Tests cover cancellation, rollback and signature checks. Native changes require an Android package."
             },
             {
               "id": "R343",
@@ -3376,7 +3376,7 @@
               "progress": 98,
               "quality": "verified",
               "priority": 0,
-              "note": "Replaces the original request for automatic installs without a banner. Foreground and scheduled checks discover metadata only. Signed Wi-Fi and cellular emulator runs verified the tap gate from Android 194 to UI 195. Offline tests cover offer matching, opt-out, signatures, cancellation and foreground guards. Check Android permission handoff and return on physical devices. Older clients keep their previous policy until the native upgrade."
+              "note": "Foreground and scheduled checks fetch only metadata. The welcome screen and Releases work before pairing. Check now respects opt-out. Native tests cover persisted offers, offline restart, stale releases, cancellation, permission handoff and guarded installation. Check permission handoff and return on physical phones. Older clients keep their previous policy until a native upgrade."
             },
             {
               "id": "R391",
@@ -3392,7 +3392,15 @@
               "progress": 97,
               "quality": "test",
               "priority": 0,
-              "note": "Signed UI payloads for matching hosts stage privately, then activate on a new surface or an idle inbox. A bundled font, wallpaper and samples cut the compressed page from 4,721,923 to 840,525 bytes. Offline tests cover signatures, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. A failed UI transfer defers the update. APK 125, 127 and 172 accepted compatible revisions. Candidates 174–177 remained off channel. Lab 50568587102 published 178. Separate cellular and Wi-Fi Android runs 50569417829 and 50569420310 verified the streaming update on a disposable APK 177 and a healthy offline relaunch with no APK change. The promotion gate withheld 180 after a regression. Lab 50571574691 released 181. Runs 50572320120 and 50572322441 activated the 860,059-byte UI on unchanged APK 179 offline after cellular and Wi-Fi updates respectively. Older 156, 162, 164, 173 and 178 hosts need an APK due to native changes. Verify rollout on phones, recovery around interrupted drafts and native desktop distribution. The gate blocked 182 on a premature scroll sample. The check now waits for scrollend without changing the expected offset. Lab 50575198282 promoted 183. The signed 861,033-byte payload activated over 181 on both tested transports. The lab preflight now retries a valid but non-newer manifest once after 60 seconds. Tests cover immediate updates, stale then new, persistent lag and malformed data. The actual Android verifier and update cadence are unchanged. On timeout, the lab reports only chat focus and a recorded deferral for the target version. All 18 offline proof tests passed. Lab 50577597275 promoted build 184 and its signed 861,901-byte interface. Offline restarts passed after cellular-only and Wi-Fi-only delivery over 183 on reruns. First Wi-Fi timeout cause unconfirmed. Build 185 was held after the New Chat refresh check failed. Lab 50581577517 promoted 186 with a signed 862,882-byte interface after the full Android proof passed on a fresh guest."
+              "note": "Signed UI payloads for matching hosts stage privately, then activate on a new surface or an idle inbox. Anonymous discovery works on cellular and Wi-Fi. Public lab run 50820549331 verified cellular activation from APK 219 to UI 220 and an offline restart. Tests cover signature, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. Verify interrupted updates on physical phones and distribution to native desktop clients."
+            },
+            {
+              "id": "R441",
+              "request": "Publish signed OTA and full APK updates once for all Android QA clients. Allow discovery and download without an account, a Genie Link pairing or an online owner system.",
+              "progress": 98,
+              "quality": "verified",
+              "priority": 0,
+              "note": "The Android transport anonymously discovered release 220 and fetched both APKs and the UI from the public feed. Signatures, package, ABI, sizes and shared UI matched. Local publisher tests cover failed downloads, stale feeds, retries and retention of the last advertised release. Confirm the new public download checks on the next hosted promotion."
             }
           ]
         },

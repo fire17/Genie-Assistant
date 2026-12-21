@@ -606,6 +606,38 @@ async function setupRestoreGuard(p){
   assert.deepEqual(await p.evaluate(()=>ops.map(o=>o.op)),['state'])
  }
  await render('fresh','ready');
+ // The public channel is available on the initial welcome page, before
+ // setting up either Genie Link or a messaging account.
+ const check=p.locator('#releaseCheckNow'),offer=p.locator('#welcomeRelease');
+ await p.evaluate(()=>{
+  window.updateChecks=0;
+  window.testOffer=(check,available=128)=>genieReleases.update({installed:125,current:127,available,phase:available?'available':'idle',check});
+  GenieHost.checkUpdates=()=>{updateChecks++;testOffer('checking')};
+  testOffer('available')
+ });
+ await offer.tap();
+ await p.locator('#releaseGate #releaseSheet').waitFor();
+ assert.equal(await p.evaluate(()=>GenieHost.paired()),false);
+ assert.equal(await p.evaluate(()=>window.installs),undefined);
+ await check.evaluate(el=>el.click());
+ assert.equal(await p.evaluate(()=>updateChecks),0);
+ await check.tap();assert(await check.isDisabled());
+ assert.equal(await p.evaluate(()=>updateChecks),1);
+ await p.evaluate(()=>testOffer('offline'));
+ assert(await check.isEnabled());
+ assert.equal(await p.locator('#releaseInstall').getAttribute('data-version'),'128');
+ await p.evaluate(()=>testOffer('current',0));
+ assert(await p.locator('#releaseInstall').isHidden());
+ await p.evaluate(()=>testOffer('disabled',0));
+ assert(await check.isHidden());
+ await p.evaluate(()=>testOffer('available',129));
+ assert.equal(await p.locator('#releaseInstall').getAttribute('data-version'),'129');
+ assert.equal(await p.evaluate(()=>window.installs),undefined);
+ await p.locator('#releaseBack').tap();
+ assert(await offer.evaluate(el=>el===document.activeElement));
+ assert.equal(await step(),0);
+ await p.evaluate(()=>testOffer('current',0));
+ assert(await offer.isHidden());
  await p.locator('#welcomeSettings').tap();assert.equal(await step(),1);
  await render(await step(),'hub');
  await p.locator('#assistantEntry').tap();assert.equal(await step(),2);

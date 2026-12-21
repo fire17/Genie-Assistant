@@ -17,12 +17,14 @@ final class UpdateFeed {
     private static final String BASE="https://github.com/fire17/Genie-Assistant/releases/download/genie-qa/";
     final int version,bytes;
     final String sha,name;
+    private final String manifest;
 
-    private UpdateFeed(int version,boolean arm64,int bytes,String sha){
+    private UpdateFeed(int version,boolean arm64,int bytes,String sha,String manifest){
         this.version=version;
         this.bytes=bytes;
         this.sha=sha;
         name="Genie-"+version+(arm64?"-arm64":"")+".apk";
+        this.manifest=manifest;
     }
     static UpdateFeed parse(String data,boolean arm64)throws IOException{
         String asset=" [1-9][0-9]{0,8} [0-9a-f]{64}";
@@ -31,7 +33,19 @@ final class UpdateFeed {
         long code=Long.parseLong(fields[1]);
         int arm=Integer.parseInt(fields[2]),all=Integer.parseInt(fields[4]);
         if(code>Integer.MAX_VALUE||arm>MAX_BYTES||all>MAX_BYTES)throw new IOException();
-        return new UpdateFeed((int)code,arm64,arm64?arm:all,fields[arm64?3:5]);
+        return new UpdateFeed((int)code,arm64,arm64?arm:all,fields[arm64?3:5],data);
+    }
+    // A display hint bound to this installation and ABI. On tap the live
+    // manifest must still match this exact offer before any transfer.
+    String snapshot(long base,long installedAt){
+        return base+" "+installedAt+" "+name+"\n"+manifest;
+    }
+    static UpdateFeed cached(String snapshot,long base,long installedAt,boolean arm64){
+        if(snapshot==null||snapshot.length()>384)return null;
+        try{
+            UpdateFeed feed=parse(snapshot.substring(snapshot.indexOf('\n')+1),arm64);
+            return feed.version>base&&snapshot.equals(feed.snapshot(base,installedAt))?feed:null;
+        }catch(IOException invalid){return null;}
     }
     boolean newer(long installed,int staged){
         return version>Math.max(installed,staged);

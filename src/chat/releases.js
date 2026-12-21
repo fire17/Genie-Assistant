@@ -7,7 +7,7 @@ window.genieReleases=(()=>{
  const top=node('div','releaseTop'),lookup=inbox.querySelector('.lookup');
  lookup.before(top);top.append(banner,lookup);
  let state=window.GenieHost?{}:{current:releaseNotes[0]?.version,preview:true};
- let read=0,waiting=false;
+ let read=0,waiting=false,welcomeOffer;
  const language=()=>stage.dir==='ltr'?'en':'he';
  const version=n=>'Genie '+n;
  const offered=()=>state.available>state.current&&['available','ready','error','installing'].includes(state.phase);
@@ -33,6 +33,57 @@ window.genieReleases=(()=>{
   const name=node('bdi','',version(available));name.dir='ltr';
   button.replaceChildren(iconEl('agents','releaseSpark'),node('strong','',title),name);
   if(!busy)button.append(node('span','releaseCTA',action))
+ }
+ // A phone can stay on the welcome screen without ever opening a linked
+ // inbox. Offer the same release there without changing the onboarding flow.
+ function showWelcomeOffer(){
+  if(!welcomeOffer)return;
+  welcomeOffer.hidden=!offered();
+  if(welcomeOffer.hidden)return;
+  welcomeOffer.dir=stage.dir;
+  const number=node('bdi','',version(state.available));number.dir='ltr';
+  const label=state.phase==='installing'?l('בהתקנה…','Installing…'):l('עדכון מוכן','Update ready');
+  welcomeOffer.replaceChildren(iconEl('updates'),node('span','',label),number)
+ }
+ function mountOffer(shell,route){
+  if(!shell||welcomeOffer)return;
+  welcomeOffer=btn('','',e=>{
+   if(!e.isTrusted||!offered()||stage.dataset.waScreen!=='welcome')return;
+   if(open(()=>{
+    if(!welcomeOffer.hidden)welcomeOffer.focus({preventScroll:true});
+    route()
+   }))route()
+  });
+  welcomeOffer.id='welcomeRelease';
+  shell.querySelector('.waBrand').after(welcomeOffer);showWelcomeOffer()
+ }
+ function renderCheck(sheet){
+  const control=sheet.querySelector('.releaseCheck');
+  if(!control)return;
+  const status=control.querySelector('[role=status]'),button=control.querySelector('button');
+  const disabled=state.check==='disabled',busy=state.check==='checking'||state.phase==='installing';
+  const message=disabled?l('בדיקת עדכונים כבויה בהגדרות','Update checks are off in Settings'):
+   state.check==='offline'?l('הבדיקה נכשלה. נסו שוב כשיש חיבור.','Couldn’t check. Try again when connected.'):
+   state.check==='busy'?l('אפשר לבדוק כשג׳יני פנויה','Try again when Genie is idle'):
+   busy?l('מתבצעת בדיקה…','Checking for updates…'):
+   offered()?l('עדכון זמין','Update available'):
+   state.check==='current'?l('הגרסה עדכנית','You’re up to date'):
+   l('עדכונים ללא צורך בקישור','No Genie Link required');
+  if(status.textContent!==message)status.textContent=message;
+  control.hidden=state.phase==='installing';
+  button.hidden=disabled;button.disabled=disabled||busy;
+  button.textContent=l('בדיקה עכשיו','Check now');
+  button.setAttribute('aria-busy',String(busy))
+ }
+ function checkControl(){
+  const control=node('div','releaseCheck'),status=node('span');
+  status.setAttribute('role','status');
+  const button=btn('','',e=>{
+   if(!e.isTrusted||button.disabled||!button.isConnected||button.closest('[inert],[hidden]'))return;
+   window.GenieHost.checkUpdates()
+  });
+  button.id='releaseCheckNow';
+  control.append(status,button);return control
  }
  function changes(note){
   const list=node('ul','releaseChanges');
@@ -75,9 +126,11 @@ window.genieReleases=(()=>{
   const body=sheet.querySelector('.infoBody'),y=body.scrollTop;
   const expanded=new Set([...body.querySelectorAll('details[open]')].map(d=>d.dataset.version));
   const older=releaseNotes.filter(note=>note.version<state.current);
-  const parts=[current(releaseNotes.find(note=>note.version===state.current))];
+  const parts=[];
+  if(typeof window.GenieHost?.checkUpdates==='function')parts.push(checkControl());
+  parts.push(current(releaseNotes.find(note=>note.version===state.current)));
   if(older.length)parts.push(node('h3','releaseEarlier',l('גרסאות קודמות','Earlier versions')),history(older,expanded));
-  body.replaceChildren(...parts);body.scrollTop=y
+  body.replaceChildren(...parts);renderCheck(sheet);body.scrollTop=y
  }
  // Settings is also reachable before linking. The chat itself is inert
  // then, so cover the welcome screen without changing the pairing state.
@@ -165,16 +218,17 @@ window.genieReleases=(()=>{
   const refresh=state.current!==next.current||state.installed!==next.installed;
   const action=refresh||state.available!==next.available||state.phase!==next.phase;
   state={...next};
-  if(action)renderAction(banner);
+  if(action){renderAction(banner);showWelcomeOffer()}
   const sheet=by('releaseSheet');
   if(sheet&&action)renderAction(by('releaseInstall'));
   if(sheet&&refresh)renderSheet(sheet);
+  else if(sheet)renderCheck(sheet);
   showWhenReady()
  }
  new MutationObserver(()=>{
-  renderAction(banner);
+  renderAction(banner);showWelcomeOffer();
   const sheet=by('releaseSheet');
   if(sheet){renderSheet(sheet);renderAction(by('releaseInstall'))}
  }).observe(stage,{attributes:true,attributeFilter:['dir']});
- return {update,open,back}
+ return {update,open,back,mountOffer}
 })();

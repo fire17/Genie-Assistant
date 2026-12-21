@@ -1,5 +1,13 @@
 [
   {
+    "version": 222,
+    "title": {"he": "עדכונים בלי קישור למחשב", "en": "Updates without pairing"},
+    "changes": {
+      "he": ["עדכון זמין מופיע גם במסך הפתיחה. אפשר לבדוק עכשיו דרך הגדרות ← גרסאות ועדכונים, גם בלי Genie Link.", "ג׳יני זוכרת עדכונים שהתגלו ברקע. אחרי לחיצה היא בודקת שוב ומורידה עדכון ממשק קטן או חבילת Android מתאימה."],
+      "en": ["See available updates on the welcome screen or use Check now in Settings → Releases, even without Genie Link.", "Genie remembers updates found in the background. After you tap Install, it checks again and downloads a compatible interface update or the full Android package."]
+    }
+  },
+  {
     "version": 221,
     "title": {"he": "קצת קסם במסך הראשי", "en": "A little Magic on Main"},
     "changes": {

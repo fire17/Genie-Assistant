@@ -3,11 +3,19 @@ on:
   workflow_dispatch:
     inputs:
       build:
-        description: Earlier successful main APK run ID with the update banner and a compatible native host
+        description: Earlier main APK run ID with an update banner (same native host for OTA, different for APK)
         type: string
         required: true
+      package:
+        description: Verify OTA activation or full APK handoff to Android's review screen
+        type: choice
+        required: true
+        default: ota
+        options:
+          - ota
+          - apk
       transport:
-        description: Network to verify while the UI stages on the disposable Android guest
+        description: Network to verify during the update on the disposable Android guest
         type: choice
         required: true
         default: wifi
@@ -22,6 +30,8 @@ jobs:
     if: github.repository == 'fire17/Genie-Assistant' && github.actor == github.repository_owner && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 16
+    env:
+      GENIE_UPDATE_PACKAGE: ${{ inputs.package }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,7 +58,7 @@ jobs:
           python3 -B android/lab/ota.py verify
           sudo apt-get update -qq >/dev/null
           sudo apt-get install -y -qq pulseaudio pulseaudio-utils >/dev/null
-      - name: Verify discovery, tap to install, release notes and offline restart
+      - name: Verify unpaired discovery, tap and OTA activation or Android installer review
         env:
           GENIE_OTA_PROOF: '1'
           GENIE_OTA_TRANSPORT: ${{ inputs.transport }}

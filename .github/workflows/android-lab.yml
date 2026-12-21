@@ -172,7 +172,8 @@ jobs:
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.path == '.github/workflows/android-build.yml'
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    # Include the two bounded public download checks and feed propagation.
+    timeout-minutes: 16
     env:
       BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:

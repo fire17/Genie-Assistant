@@ -12,6 +12,7 @@ import tempfile
 import zipfile
 import zlib
 
+import check_channel
 from promotion_checks import recheck
 from ship import QA_CERT, gh
 
@@ -97,10 +98,10 @@ def publish(root, version, tested_apk, *, checks=None):
         fields.extend((str(target.stat().st_size), sha))
         packages.append((target, 'sha256:'+sha))
     ui = root/'ui'/'Genie.ui'
-    digest = verify_ui(ui, version, cert, [item[0] for item in packages])
-    target = root/f'Genie-{version}.ui'
-    ui.rename(target)
-    packages.append((target, 'sha256:'+digest))
+    ui_digest = verify_ui(ui, version, cert, [item[0] for item in packages])
+    ui_target = root/f'Genie-{version}.ui'
+    ui.rename(ui_target)
+    packages.append((ui_target, 'sha256:'+ui_digest))
 
     if checks is not None:
         recheck(*checks)
@@ -128,9 +129,25 @@ def publish(root, version, tested_apk, *, checks=None):
     # Never advertise partial uploads. gh removes the old asset before --clobber.
     feed = root/FEED
     feed.write_text(' '.join(fields)+'\n', encoding='ascii')
+    # The upload API can see assets a phone cannot. Fetch the exact signed
+    # bytes over the Android client's public URLs before switching the feed.
+    check_channel.check_assets(feed, ui_target, ui_digest)
+    feed_digest = 'sha256:'+hashlib.sha256(feed.read_bytes()).hexdigest()
+    if uploaded.get(FEED, {}).get('digest') == feed_digest:
+        # Retrying after a propagation timeout must not take the feed offline.
+        if checks is not None:
+            recheck(*checks)
+        check_channel.check_feed(feed)
+        return
+    previous = None
     with tempfile.TemporaryDirectory() as backup:
         if FEED in uploaded:
             gh('release', 'download', TAG, '--pattern', FEED, '--dir', backup)
+            old = re.match(rb'qa1 ([1-9][0-9]{0,9}) ', (Path(backup)/FEED).read_bytes())
+            if old:
+                previous = int(old[1])
+                if previous >= version:
+                    raise ValueError('Cannot replace an equal or newer advertised version')
         if checks is not None:
             recheck(*checks)
         try:
@@ -139,10 +156,12 @@ def publish(root, version, tested_apk, *, checks=None):
             if (Path(backup)/FEED).exists() and FEED not in release():
                 gh('release', 'upload', TAG, str(Path(backup)/FEED))
             raise
-    if release()[FEED]['digest'] != 'sha256:'+hashlib.sha256(feed.read_bytes()).hexdigest():
+    if release()[FEED]['digest'] != feed_digest:
         raise ValueError('Published feed checksum mismatch')
-    # Leave the previous release available to devices finishing an older download.
-    keep = sorted(versions | {version})[-2:]
+    check_channel.check_feed(feed)
+    # A staged candidate may never have been advertised. Keep the previous
+    # public version available to clients finishing a download during rollout.
+    keep = {version, previous} if previous else sorted(versions | {version})[-2:]
     for name in assets:
         match = ASSET.fullmatch(name)
         if match and int(match[1]) not in keep:

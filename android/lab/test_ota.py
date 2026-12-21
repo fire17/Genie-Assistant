@@ -51,6 +51,15 @@ class UpgradeTarget(unittest.TestCase):
             ota.upgrade_target(11)
         self.sleep.assert_not_called()
 
+    def test_header_selects_the_expected_path(self):
+        header = b'GENIEUI1'+(12).to_bytes(4, 'big')+bytes(32)
+        for mode, correct, wrong in [('ota', bytes(32), b'a'*32), ('apk', b'a'*32, bytes(32))]:
+            with patch.dict(ota.os.environ, {'GENIE_UPDATE_PACKAGE': mode}):
+                ota.check_host(header, correct, 12)
+                for content, host in [(header, wrong), (header[:-1], correct), (header.replace(b'1', b'2'), correct)]:
+                    with self.assertRaises(ValueError):
+                        ota.check_host(content, host, 12)
+
 
 class Transport(unittest.TestCase):
     def setUp(self):
@@ -106,6 +115,9 @@ class Proof(unittest.TestCase):
         self.events = []
         self.networks = iter(['wifi']*5+['offline']*3)
         self.installer = '<map/>'
+        self.cache = ''
+        self.review = '<node package="com.google.android.packageinstaller" text="Update" clickable="true"/>'
+        self.digest = 'b'*64+f'  {ota.CACHE}/Genie-175.apk'
 
     def locate(self, name, predicate, timeout=25):
         self.events.append(name)
@@ -119,7 +131,17 @@ class Proof(unittest.TestCase):
         if args == ('dumpsys', 'package', ota.PKG):
             return 'versionCode=174'
         if args[0] == 'cat' and args[1].endswith('/qa-updates.xml'):
+            if 'tap update banner' in self.events and self.env.get('GENIE_UPDATE_PACKAGE') == 'apk':
+                return '<map><int name="returnVersion" value="175"/></map>'
             return self.installer
+        if args[:2] == ('ls', '-A'):
+            return self.cache
+        if args[:2] == ('dumpsys', 'window'):
+            return 'mCurrentFocus=Window{1 u0 com.google.android.packageinstaller/.PackageInstallerActivity}'
+        if args[0] == 'cat' and args[1].endswith('genie-review.xml'):
+            return self.review
+        if args[0] == 'sha256sum':
+            return self.digest
         if args == ('dumpsys', 'connectivity'):
             mode = next(self.networks)
             self.events.append(mode)
@@ -138,6 +160,46 @@ class Proof(unittest.TestCase):
 
     def test_default_wifi(self):
         self.success('wifi', 'wifi', 'data')
+
+    def apk_proof(self):
+        self.env.update(GENIE_UPDATE_PACKAGE='apk', GENIE_OTA_TRANSPORT='cellular')
+        self.states.side_effect = repeat({})
+        self.networks = repeat('cellular')
+        with patch.object(ota, 'manifest', return_value=UpgradeTarget.manifest(175).read().decode().split()), \
+                patch.object(ota.time, 'monotonic', side_effect=count(step=12)):
+            ota.observe()
+
+    def test_apk_review_only(self):
+        self.apk_proof()
+        self.sleep.assert_any_call(65)
+        self.assertIn('appops set '+ota.PKG, self.events)
+        self.assertIn('uiautomator dump /data/local/tmp/genie-review.xml', self.events)
+        self.assertEqual([e for e in self.events if e.startswith('tap ')], ['tap Explore demo', 'tap update banner'])
+
+    def test_apk_arm_translation(self):
+        self.digest = 'a'*64+f'  {ota.CACHE}/Genie-175-arm64.apk'
+        self.apk_proof()
+
+    def test_apk_discovery_must_not_start_transfer(self):
+        self.cache = 'download.apk'
+        with self.assertRaisesRegex(RuntimeError, 'before the tap'):
+            self.apk_proof()
+        self.assertNotIn('tap update banner', self.events)
+
+    def test_apk_digest_must_match_variant(self):
+        self.digest = 'a'*64+f'  {ota.CACHE}/Genie-175.apk'
+        with self.assertRaisesRegex(RuntimeError, 'differs'):
+            self.apk_proof()
+
+    def test_apk_update_button_required(self):
+        self.review = self.review.replace('Update', 'Install')
+        with self.assertRaisesRegex(TimeoutError, 'installer'):
+            self.apk_proof()
+
+    def test_apk_cannot_run_on_a_physical_device(self):
+        with patch.object(ota, 'command', return_value='phone'), self.assertRaisesRegex(RuntimeError, 'Disposable'):
+            self.apk_proof()
+        self.assertEqual(self.events, [])
 
     def test_cellular_only(self):
         self.env['GENIE_OTA_TRANSPORT'] = 'cellular'

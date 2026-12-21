@@ -33,6 +33,7 @@ class Channel(unittest.TestCase):
         self.ops = []
         self.fault = ''
         self.corrupt = ''
+        self.probe = self.enterContext(patch.object(updates, 'check_channel'))
 
     def release(self):
         return {name: {'digest': digest(data)} for name, data in self.assets.items()}
@@ -134,6 +135,59 @@ class Channel(unittest.TestCase):
         self.assertEqual(self.assets['update.txt'].decode(),
                          'qa1 10 5 '+digest(b'arm64')[7:]+' 9 '+digest(b'universal')[7:]+'\n')
         self.assertEqual(set(self.assets), set(self.ops) | {'Genie-9.apk', 'Genie-9.ui', 'other'})
+
+    def test_anonymous_checks_guard_both_sides_of_the_switch(self):
+        def staged(feed, ui, ui_digest):
+            self.assertEqual(self.assets['update.txt'], b'prior')
+            self.assertEqual((ui.name, ui_digest), ('Genie-10.ui', digest(b'ui')[7:]))
+            self.assertEqual(self.assets[ui.name], ui.read_bytes())
+            self.assertIn('Genie-10.apk', self.assets)
+            self.assertIn('Genie-10-arm64.apk', self.assets)
+            self.assertTrue(feed.read_text().startswith('qa1 10 '))
+        def published(feed):
+            self.assertEqual(self.assets['update.txt'], feed.read_bytes())
+            self.assertIn('Genie-8.apk', self.assets)
+        self.probe.check_assets.side_effect = staged
+        self.probe.check_feed.side_effect = published
+        self.publish()
+        self.probe.check_assets.assert_called_once()
+        self.probe.check_feed.assert_called_once()
+
+    def test_private_only_asset_never_advances_feed(self):
+        self.probe.check_assets.side_effect = OSError('unavailable')
+        with self.assertRaises(OSError):
+            self.publish()
+        self.assertEqual(self.assets['update.txt'], b'prior')
+        self.assertIn('Genie-8.apk', self.assets)
+        self.probe.check_feed.assert_not_called()
+
+    def test_unconfirmed_feed_retains_previous_downloads(self):
+        self.probe.check_feed.side_effect = OSError('stale')
+        with self.assertRaises(OSError):
+            self.publish()
+        self.assertIn('Genie-8.apk', self.assets)
+        self.assertIn('Genie-9.apk', self.assets)
+
+    def test_retry_does_not_clobber_an_identical_feed(self):
+        self.assets['update.txt'] = ('qa1 10 5 '+digest(b'arm64')[7:]+' 9 '+digest(b'universal')[7:]+'\n').encode()
+        self.publish()
+        self.assertNotIn('update.txt', self.ops)
+        self.probe.check_feed.assert_called_once()
+
+    def test_existing_advertised_version_cannot_be_rebound(self):
+        old = b'qa1 10 1 '+b'0'*64+b' 1 '+b'1'*64+b'\n'
+        self.assets['update.txt'] = old
+        with self.assertRaisesRegex(ValueError, 'advertised version'):
+            self.publish()
+        self.assertEqual(self.assets['update.txt'], old)
+        self.probe.check_feed.assert_not_called()
+
+    def test_skipped_candidate_does_not_evict_previous_release(self):
+        self.assets['update.txt'] = ('qa1 8 1 '+digest(b'8')[7:]+' 1 '+digest(b'8')[7:]+'\n').encode()
+        self.publish()
+        self.assertIn('Genie-8.apk', self.assets)
+        self.assertIn('Genie-8.ui', self.assets)
+        self.assertNotIn('Genie-9.apk', self.assets)
 
     def test_stale(self):
         self.assets['Genie-11-arm64.apk'] = b'11'
@@ -329,7 +383,7 @@ class Channel(unittest.TestCase):
     def test_policy(self):
         self.assertIn(updates.QA_CERT, (ROOT/'app/UpdateFeed.java').read_text())
         subprocess.run(['javac', '--release', '8', '-d', self.root, ROOT/'app/UpdateFeed.java', ROOT/'app/UpdateReturnState.java',
-                        ROOT/'tests/UpdateFeedTest.java'], check=True)
+                        ROOT/'app/UiBundle.java', ROOT/'tests/PublicUpdates.java', ROOT/'tests/UpdateFeedTest.java'], check=True)
         subprocess.run(['java', '-cp', self.root, 'io.akeyo.genie.qa.UpdateFeedTest'], check=True)
 
 

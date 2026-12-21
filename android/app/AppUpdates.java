@@ -22,9 +22,12 @@ final class AppUpdates {
     private enum Result { CHANGED, PAGE, APK, ERROR }
     private static boolean checking,installing;
     private static int prepared,failed;
-    private static final String SEEN="releaseSeen";
-    private static long nextCheck;
+    private static final String SEEN="releaseSeen", OFFER="releaseOffer";
+    private static long nextCheck,nextManual;
     private static UpdateFeed ready;
+    private static boolean cacheLoaded;
+    private static String checkResult="idle";
+    private static final boolean ARM64=Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a");
     private static final long MINUTE=60_000;
 
     private static volatile int generation;
@@ -42,8 +45,11 @@ final class AppUpdates {
             main.post(()->setEnabled(app,enabled));return;
         }
         if(enabled(app)==enabled)return;
-        prefs(app).edit().putBoolean("automatic",enabled).apply();
+        prefs(app).edit().putBoolean("automatic",enabled).remove(OFFER).apply();
         generation++;
+        cacheLoaded=true;
+        checkResult="idle";
+        nextManual=0;
         ready=null;
         failed=prepared=0;
         publish();
@@ -99,6 +105,15 @@ final class AppUpdates {
         nextCheck=now+MINUTE;
         start(screen.getApplicationContext(),()->true,()->{});
     }
+    static void checkNow(GenieChat chat){
+        if(screen!=chat||!chat.surface.releaseReady()||!chat.consumeSmsGesture())return;
+        long now=SystemClock.elapsedRealtime();
+        if(!enabled(chat)||checking||installing||now<nextManual){publish();return;}
+        if(!available()){publish("busy");return;}
+        nextManual=now+5000;
+        nextCheck=now+MINUTE;
+        start(chat.getApplicationContext(),()->true,()->{});
+    }
     private static String signer(PackageInfo info){
         if(info==null||info.signingInfo==null)return "";
         Signature[] keys=info.signingInfo.getApkContentsSigners();
@@ -122,7 +137,7 @@ final class AppUpdates {
         if(!UpdateFeed.SIGNER.equals(signer(installed)))throw new IOException();
         ConnectivityManager network=app.getSystemService(ConnectivityManager.class);
         if(network==null||network.getActiveNetwork()==null)throw new IOException();
-        UpdateFeed feed=UpdateFeed.latest(Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a"),active);
+        UpdateFeed feed=UpdateFeed.latest(ARM64,active);
         if(!active.getAsBoolean())throw new InterruptedIOException();
         if(feed.version<=installed.getLongVersionCode()){
             clear(UpdateProvider.directory(app),null);
@@ -135,24 +150,53 @@ final class AppUpdates {
         start(app,running,done);
         return true;
     }
+    // Main thread only. A successful background check must outlive the
+    // JobService process, including when there is no Activity to update.
+    private static void remember(Context app,UpdateFeed feed){
+        // An active OTA can be newer than the installed APK. Skip the write
+        // entirely rather than persisting and clearing it on every poll.
+        if(feed!=null&&screen instanceof GenieChat){
+            GenieSurface surface=((GenieChat)screen).surface;
+            if(surface.releaseReady()&&feed.version<=surface.currentPage())feed=null;
+        }
+        if(cacheLoaded&&(feed==null?ready==null:feed.sameApk(ready)))return;
+        cacheLoaded=true;
+        ready=feed;
+        failed=prepared=0;
+        SharedPreferences state=prefs(app);
+        if(feed!=null){
+            try{
+                PackageInfo pkg=app.getPackageManager().getPackageInfo(app.getPackageName(),0);
+                String value=feed.snapshot(pkg.getLongVersionCode(),pkg.lastUpdateTime);
+                if(!value.equals(state.getString(OFFER,null)))state.edit().putString(OFFER,value).apply();
+                return;
+            }catch(PackageManager.NameNotFoundException unavailable){}
+        }
+        if(state.contains(OFFER))state.edit().remove(OFFER).apply();
+    }
     private static void start(Context app,BooleanSupplier running,Runnable done){
         checking=true;
+        publish();
         int token=generation;
         BooleanSupplier active=()->generation==token&&running.getAsBoolean();
         worker.execute(()->{
-            try{
-                UpdateFeed feed=discover(app,active);
-                main.post(()->{
-                    if(!active.getAsBoolean()||installing)return;
-                    if(feed==null||!feed.sameApk(ready)){
-                        ready=feed;
-                        failed=prepared=0;
-                        publish();
+            UpdateFeed result=null;
+            boolean success=false;
+            try{result=discover(app,active);success=true;}
+            catch(Exception unavailable){/* Keep any previously discovered offer. */}
+            UpdateFeed feed=result;
+            boolean reached=success;
+            main.post(()->{
+                checking=false;
+                try{
+                    if(active.getAsBoolean()&&!installing){
+                        checkResult=reached?"current":"offline";
+                        if(reached)remember(app,feed);
                     }
-                });
-            }catch(Exception ignored){
-                // A transient network failure does not withdraw a known offer.
-            }finally{main.post(()->{checking=false;done.run();});}
+                    publish();
+                    if(token!=generation&&enabled(app))checkSoon();
+                }finally{done.run();}
+            });
         });
     }
     private static boolean quiet(Activity a){
@@ -168,6 +212,9 @@ final class AppUpdates {
 
     // Page readiness, not a completed download or an installer result, is the receipt.
     static void publish(){
+        publish(null);
+    }
+    private static void publish(String feedback){
         if(!(screen instanceof GenieChat))return;
         GenieChat chat=(GenieChat)screen;
         if(!chat.surface.releaseReady())return;
@@ -176,15 +223,24 @@ final class AppUpdates {
             int base=(int)pkg.getLongVersionCode();
             int current=Math.max(base,chat.surface.currentPage());
             SharedPreferences state=prefs(chat);
+            boolean on=enabled(chat);
+            if(!cacheLoaded){
+                cacheLoaded=true;
+                ready=on?UpdateFeed.cached(state.getString(OFFER,null),base,pkg.lastUpdateTime,ARM64):null;
+                if(ready==null&&state.contains(OFFER))state.edit().remove(OFFER).apply();
+            }
+            if(ready!=null&&ready.version<=current)remember(chat,null);
             if(!state.contains(SEEN)){
                 // Existing installations upgrading to the first release with notes.
                 int previous=pkg.lastUpdateTime>pkg.firstInstallTime?0:base;
                 state.edit().putInt(SEEN,previous).apply();
             }
             int notes=current>state.getInt(SEEN,0)?current:0;
-            int offer=enabled(chat)&&ready!=null&&ready.version>current?ready.version:0;
+            int offer=on&&ready!=null?ready.version:0;
             String phase=offer==0?"idle":installing?"installing":failed==offer?"error":prepared==offer?"ready":"available";
-            chat.surface.releaseState(base,current,offer,phase,notes);
+            String check=!on?"disabled":installing?"busy":checking?"checking":feedback!=null?feedback:
+                "offline".equals(checkResult)?"offline":offer>0?"available":checkResult;
+            chat.surface.releaseState(base,current,offer,phase,notes,check);
         }catch(PackageManager.NameNotFoundException ignored){}
     }
     static void read(GenieChat chat,int revision){
@@ -260,7 +316,8 @@ final class AppUpdates {
     private static void finish(Context app,int token,UpdateFeed feed,Result result){
         installing=false;
         if(token!=generation||!enabled(app)){publish();return;}
-        ready=feed;
+        if(result!=Result.ERROR)checkResult="current";
+        remember(app,feed);
         failed=result==Result.ERROR?feed.version:0;
         prepared=result==Result.PAGE||result==Result.APK?feed.version:0;
         publish();
@@ -273,7 +330,9 @@ final class AppUpdates {
         }
         try{
             if(!chat.getPackageManager().canRequestPackageInstalls()){
-                chat.requestInstallAccess(feed,new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                // A successful recheck can return a different object for the
+                // same bytes. Bind the permission round trip to the shown offer.
+                chat.requestInstallAccess(ready,new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:"+chat.getPackageName())));
             }else{
                 UpdateReturn.arm(chat,feed.version,true,true);

@@ -40,6 +40,21 @@
 #releaseSheet #releaseBack svg{width:24px;height:24px}
 #releaseSheet #releaseInstall{width:min(100% - 38px,592px);align-self:center;margin:0 0 8px}
 #releaseSheet .infoBody{padding-block-start:5px}
+#releaseSheet .releaseCheck{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 1px 13px;color:#deebf9;font-size:14px;line-height:1.4}
+#releaseSheet #releaseCheckNow{flex:none;padding:0 16px;min-height:43px;border-radius:24px;color:#a7fff0;background:#9afbeb14;box-shadow:inset 0 0 0 1px #9afbeb32;font-size:14px;font-weight:600}
+#releaseSheet #releaseCheckNow:disabled{opacity:.55}
+#releaseSheet #releaseCheckNow:active,#waGate #welcomeRelease:active{background:#a2fff12a}
+#waGate #welcomeRelease{display:none}
+#stage[data-wa-screen=welcome] #waGate .waBrand:has(+ #welcomeRelease:not([hidden])){display:none}
+#stage[data-wa-screen=welcome] #waGate #welcomeRelease:not([hidden]){
+ display:flex;align-items:center;justify-content:center;gap:7px;max-width:calc(100% - 134px);flex:none;margin:-8px 0;
+ height:43px;min-height:43px;padding:0 12px;border-radius:23px;
+ color:#c9fff8;background:linear-gradient(110deg,#70fff223,#b5adff21);
+ box-shadow:inset 0 0 0 1px #9afbeb4d;font:580 14px/1.2 Heebo,system-ui,sans-serif
+}
+#stage.landscape[data-wa-screen=welcome] #waGate #welcomeRelease:not([hidden]){margin:0;height:44px}
+#welcomeRelease svg{display:block;width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#welcomeRelease bdi{white-space:nowrap;font-size:13px;color:#dce6fc}
 .releaseHero{position:relative;overflow:hidden;isolation:isolate;padding:18px 18px 20px;border-radius:24px;
  background:radial-gradient(ellipse at 15% 0%,#77fff519,transparent 70%),linear-gradient(140deg,#eefcff14,#fafaff07),#1c284bc2;
  box-shadow:inset 0 0 0 1px #e9fcff2e,0 6px 18px #0a122022}

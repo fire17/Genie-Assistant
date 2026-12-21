@@ -374,6 +374,7 @@ if(inChatTask){
  by('waGate')?.querySelector('.waShell')?.prepend(gear);
  lineArt.wave='M2 12c5 0 4-8 9-8s5 16 9 16l2-1M2 13c4 0 4 5 8 5s5-11 9-11l3 3';
  lineArt.updates='M12 3v12m-5-5 5 5 5-5M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3';
+ window.genieReleases.mountOffer(by('waGate')?.querySelector('.waShell'),storyRoute);
  for(const row of deviceUI.querySelectorAll('[data-symbol]')){
   row.prepend(iconEl(row.dataset.symbol,'deviceSymbol'));
   if(row.getAttribute('role')!=='switch')row.append(iconEl('next','deviceChevron'))

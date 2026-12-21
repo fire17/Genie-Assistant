@@ -148,10 +148,11 @@ final class GenieSurface extends ContextWrapper {
     boolean releaseReady(){
         return foreground&&healthyPage==pageVersion&&chatOrigin()&&getBaseContext() instanceof GenieChat;
     }
-    void releaseState(int installed,int current,int available,String phase,int notes){
+    void releaseState(int installed,int current,int available,String phase,int notes,String check){
         if(!releaseReady())return;
         web.evaluateJavascript("window.genieReleases?.update({installed:"+installed+",current:"+current+
-            ",available:"+available+",phase:"+JSONObject.quote(phase)+",whatsNew:"+notes+"})",null);
+            ",available:"+available+",phase:"+JSONObject.quote(phase)+",whatsNew:"+notes+
+            ",check:"+JSONObject.quote(check)+"})",null);
     }
     boolean updateSafe(){
         // The browser covers the provider panel during sign-in. A staged page
@@ -747,6 +748,11 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public boolean screenshotDetection(){return Build.VERSION.SDK_INT>=34;}
         @JavascriptInterface public void requestScreenshotAccess(){
             runOnUiThread(()->{if(chatOrigin()&&inSettings())screenshots.request();});
+        }
+        @JavascriptInterface public void checkUpdates(){
+            runOnUiThread(()->{
+                if(releaseReady())AppUpdates.checkNow((GenieChat)getBaseContext());
+            });
         }
         @JavascriptInterface public void installRelease(int revision){
             runOnUiThread(()->{
