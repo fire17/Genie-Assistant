@@ -16,7 +16,7 @@ html:has(#genieDirect[open]){overflow:hidden}
 #genieDirect *{box-sizing:border-box;min-width:0}
 #genieDirect .gdHead{display:flex;flex:none;align-items:center;gap:8px;padding:12px 15px;border-bottom:1px solid #d9eeff20}
 #genieDirect .gdIdentity{flex:1}
-#genieDirect:not([data-pane]) .gdHead :is(.gdAvatar,.gdMore),#genieDirect .gdMark{display:none}
+#genieDirect:not([data-pane]) .gdHead .gdMore{display:none}
 #genieDirect .gdBadge{display:grid;place-items:center;width:42px;height:42px;border-radius:15px;color:#13283d;background:var(--gdTint)}
 #genieDirect svg{flex:none;width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #genieDirect .gdBadge svg{width:26px;height:26px}
@@ -54,12 +54,15 @@ html:has(#genieDirect[open]){overflow:hidden}
 #genieDirect[data-view=room] .gdContent{gap:8px;flex:1;padding:10px 16px}
 #genieDirect .gdStream{display:flex;flex-direction:column;gap:7px;flex:1;min-height:80px;overflow-y:auto;overscroll-behavior:contain;padding:6px 4px;scrollbar-width:thin}
 #genieDirect .gdStream .gdEmpty{align-self:center;text-align:center;margin:auto;color:#c2cfe5}
-#genieDirect .gdStream>div{max-width:84%;flex:none;line-height:1.42;box-shadow:inset 0 0 0 1px #def6ff32;padding:9px 13px;border-radius:21px}
+#genieDirect .gdStream>div{max-width:84%;flex:none;display:flex;align-items:flex-end;flex-wrap:wrap;gap:2px 9px;line-height:1.42;box-shadow:inset 0 0 0 1px #def6ff32;padding:9px 13px;border-radius:21px}
 #genieDirect .gdStream>div:first-child{margin-top:auto}
 #genieDirect .gdMine{align-self:end;background:linear-gradient(115deg,#a7f0ed,#d5d2ff);border-end-end-radius:6px!important;color:#122041}
 #genieDirect .gdTheirs{align-self:start;background:#dbeaff18;border-end-start-radius:6px!important}
-#genieDirect .gdStream span{display:block;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
-#genieDirect .gdStream small{display:block;margin-top:3px;text-align:end;opacity:.78;font-size:.76em}
+#genieDirect .gdStream>div>span{display:block;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#genieDirect .gdStream small{margin-inline-start:auto;font-size:.76em;opacity:.78;direction:ltr;display:flex;align-items:center;gap:4px;line-height:1.4;white-space:nowrap}
+#genieDirect .gdStream small bdi{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#genieDirect .gdMark{display:flex}
+#genieDirect .gdMark svg{width:16px;height:16px;stroke-width:2.35}
 #genieDirect .gdCompose{display:flex;gap:9px;align-items:flex-end;border-top:1px solid #b6fef036;padding-top:12px}
 #genieDirect .gdCompose textarea{flex:1;resize:none;border-radius:24px;min-height:48px;max-height:min(150px,22dvh);padding:12px 16px;overflow-y:auto}
 #genieDirect .gdCompose textarea::placeholder{color:#c1cbe0}
@@ -119,6 +122,19 @@ html:has(#genieDirect[open]){overflow:hidden}
 #genieDirect[data-compact-ime] .gdCompose{padding-block:0;border:none}
 #genieDirect[data-compact-ime] .gdContent{padding-block:2px;gap:3px}
 
+/* Keep account setup in a dialog, and give conversations the full phone surface. */
+@media(max-width:899px),(pointer:coarse) and (max-height:499px){
+ #genieDirect[data-view=room]:not([data-pane]){
+  inset:0;max-width:none;width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0;margin:0;
+  padding:var(--gdTop) var(--gdRight) var(--gdBottom) var(--gdLeft)
+ }
+ #genieDirect[data-view=room][data-ime]:not([data-pane]){
+  top:var(--gdY);bottom:auto;height:var(--gdH);padding-bottom:0
+ }
+ #genieDirect[data-view=room] .gdCompose{border:0;padding-top:10px;background:linear-gradient(90deg,#6bf4e9,#bedaff,#f6c6f7,#ffdeca) top/100% 2px no-repeat}
+ #genieDirect[data-compact-ime] .gdCompose{background:none}
+ #genieDirect .gdHead .gdAvatar{width:36px;height:36px}
+}
 /* In a wide inbox the conversation occupies the same surface as notes
    and agents. Pairing and identity approval always stay in a modal. */
 #glass #genieDirect[data-pane]{
@@ -144,10 +160,6 @@ html:has(#genieDirect[open]){overflow:hidden}
  width:fit-content;max-width:min(78%,680px);padding:7px 12px;display:flex;
  align-items:flex-end;gap:2px 12px;flex-wrap:wrap;border-radius:17px
 }
-#glass #genieDirect .gdStream small{margin:0;margin-inline-start:auto;display:flex;align-items:center;gap:4px;line-height:1.4;white-space:nowrap}
-#glass #genieDirect .gdStream small bdi{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
-#glass #genieDirect .gdMark{display:flex}
-#glass #genieDirect .gdMark svg{width:16px;height:16px;stroke-width:2.35}
 #glass #genieDirect .gdCompose{
  min-height:var(--web-foot);background:var(--web-header);border-top:var(--web-rule);
  padding:12px var(--web-pad);align-items:center;gap:10px

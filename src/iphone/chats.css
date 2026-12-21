@@ -25,6 +25,7 @@ html:not([data-genie-install]) body main #stage{
 #stage #glass.thread #chatInfo{bottom:var(--safe-end)}
 #stage #glass:not(.thread) .glass-content:has(#chatInfo:not([hidden])){height:calc(var(--view-height) - var(--dock-space))}
 #stage #glass #picture img{max-height:calc(var(--usable) - 80px)}
+#stage #dockPage .waLog button[data-blocked]{opacity:.42;cursor:default}
 #stage #glass :is(input,textarea,[contenteditable="true"]){-webkit-user-select:text;user-select:text;touch-action:auto;font-size:16px}
 #stage :is(#stripe,#voiceStrip){pointer-events:none}
 #stage[data-ime] :is(#voiceStrip,#stripe){transition:none!important}

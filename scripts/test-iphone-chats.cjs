@@ -144,9 +144,37 @@ async function test(b){
  await click('#agentPanel .gcBack');
  await click('#chatRows :text("QA person")');
  await p.locator('#genieDirect .gdStream :text("Offline test message")').first().waitFor();
+ // The bubble is visible in the sending turn, even if the subsequent
+ // persistence step fails. A failed write must restore the draft.
+ await p.fill('#genieDirect textarea','Uncommitted');
+ assert(await p.evaluate(()=>{
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(...args){
+   if(this.name!=='records')return put.apply(this,args);
+   IDBObjectStore.prototype.put=put;
+   const request=put.apply(this,args);this.transaction.abort();return request
+  };
+  document.querySelector('#genieDirect .gdCompose button').click();
+  return document.querySelector('.gdMine')?.textContent.includes('Uncommitted')
+ }));
+ await p.waitForFunction(()=>document.querySelector('#genieDirect textarea').value==='Uncommitted');
+ assert.equal(await p.locator('#genieDirect .gdMine').count(),0);
+ await p.locator('#genieDirect textarea').fill('*Hello*');
+ await click('#genieDirect .gdCompose button');
+ const short=p.locator('#genieDirect .gdMine').first();
+ await short.locator('strong').waitFor();
+ assert.equal(await short.locator('strong').textContent(),'Hello');
+ assert(await short.locator('.gdMark').isVisible());
+ assert(await short.evaluate(row=>{
+  const text=row.querySelector('strong').getBoundingClientRect(),meta=row.querySelector('small').getBoundingClientRect();
+  return text.bottom>meta.top&&text.top<meta.bottom
+ }),'Short Direct messages show the time on the same line');
+ assert.equal((await p.locator('#genieDirect').boundingBox()).width,320);
  await p.locator('#genieDirect textarea').fill('For the next connection');
  await click('#genieDirect .gdCompose button');
- await p.locator('#genieDirect .gdMine small').filter({hasText:'Queued'}).waitFor();
+ await p.locator('#genieDirect .gdMine').filter({hasText:'For the next connection'}).locator('small[title="Queued"]').waitFor();
+ await p.waitForFunction(()=>window.genieDirect.rows().some(c=>c.posts[0]?.text==='For the next connection'&&c.posts[0].receipt?.status===1));
+ assert.equal(await p.locator('#genieDirect .gdMine').count(),2);
  await p.reload();await click('#chatRows :text("QA person")');
  await p.locator('#genieDirect .gdMine span').filter({hasText:'For the next connection'}).waitFor();
  assert.equal(await p.locator('#genieDirect .gdMine small').filter({hasText:'Delivered'}).count(),0);

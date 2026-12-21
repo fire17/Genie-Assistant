@@ -136,9 +136,12 @@ window.genieIphone=(()=>{
   window.genieWide?.enhance(welcome);empty.replaceWith(welcome)
  }
  function calls(){
+  if(window.waChat?.live)return window.waChat.callsPanel();
   pageTitle(l('שיחות','Calls'));
   const empty=node('div','empty');
-  empty.append(iconEl('phone'),node('div','',l('שיחות קוליות אינן זמינות בגרסת הדפדפן','Voice calls are unavailable in the web edition')));
+  empty.append(iconEl('phone'),node('div','',l('חברו את WhatsApp כדי לראות את יומן השיחות','Connect WhatsApp to see your call history')),
+   node('small','',l('שיחות קוליות אינן זמינות בגרסת הדפדפן','Voice calls are unavailable in the web edition')),
+   btn(l('חיבור ל־WhatsApp','Connect WhatsApp'),'pearl',()=>{switchDock('chat',true);window.genieWelcome.open()}));
   pageList().append(empty)
  }
  function language(lang){
@@ -277,7 +280,7 @@ window.genieIphone=(()=>{
   const el=node('span');
   return formatLinkedPreview(el,text)?el.textContent:text
  }
- return {start,decorate,calls,saveDesk,saveNotes,draftChanged,openAlert,plainPreview,
+ return {start,decorate,calls,saveDesk,saveNotes,draftChanged,openAlert,plainPreview,formatLinkedPreview,
   readyToUpdate:()=>!pending.size&&!writes&&window.GenieWhatsApp?.readyToUpdate?.()!==false,
   keepFile,pickPhoto:(url,file)=>{photo=file?{url,file}:null},
   keepPhoto(id,url){if(photo?.url===url)keepFile(id,photo.file);photo=null}

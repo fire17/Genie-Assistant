@@ -1,5 +1,5 @@
 {
-  "reviewed": "2026-12-21",
+  "reviewed": "2026-12-22",
   "areas": [
     {
       "id": "G01",
@@ -2098,10 +2098,10 @@
             {
               "id": "R337",
               "request": "Load all available WhatsApp call history and show older calls.",
-              "progress": 94,
+              "progress": 96,
               "quality": "test",
               "priority": 1,
-              "note": "Query missed calls across the linked log before paging. Tested 201 calls with no missed entries among the first 100 in LTR and RTL, older pages, switching filters and per-contact detail. Only records supplied by the linked client can be shown."
+              "note": "Android shared log tested with 201 calls. Chrome and WebKit loaded the same log in the installed app from 101 synthetic WhatsApp records, including an older missed video call, pagination, detail and navigation to a chat after an offline restart. Only records supplied by the linked client can be shown. Verify on hardware."
             },
             {
               "id": "R338",
@@ -3364,10 +3364,10 @@
             {
               "id": "R444",
               "request": "Match Android on iPhone across features, appearance, interactions and reliability, including the shared inbox, conversation controls, real chats, notes and provider connections.",
-              "progress": 83,
+              "progress": 85,
               "quality": "test",
               "priority": 0,
-              "note": "Mobile Safari on iOS Simulator 26.5 switched between Main and WhatsApp. WebKit checked live release 4, offline restore and local worker startup. Browser tests covered local Telegram and Direct, alert routing and connector recovery. Google access is read-only. Device controls, calls, Meta sync and local AI remain partial."
+              "note": "Shared Calls history, filters and contact navigation now work on the web. Direct uses a full phone screen, formatted messages and inline delivery indicators. Browser checks cover WhatsApp, Telegram, Direct, notes and layout transitions. Live calling, device SMS, Meta sync, Google writes, local AI and Direct media still need work."
             },
             {
               "id": "R445",
@@ -3388,10 +3388,10 @@
             {
               "id": "R447",
               "request": "Allow iPhone testers to start a private Genie text conversation with one another using only the installed web app.",
-              "progress": 94,
+              "progress": 96,
               "quality": "verified",
               "priority": 1,
-              "note": "Two browser clients exchanged text over the real transport. Tests checked consent, delivery acknowledgement, opening an unread conversation from a local alert, offline queue, reload, reconnect and unlink. First invitations retain identity and expiry. Check on two physical phones. Android Direct uses a separate identity."
+              "note": "Two browsers exchanged text over the real transport. WebKit and Chrome also checked immediate pending bubbles, recovery after failed storage, formatting, narrow layouts, rotation, persistence and queued delivery. Confirm on two physical phones. Android Direct uses a separate identity."
             },
             {
               "id": "R448",

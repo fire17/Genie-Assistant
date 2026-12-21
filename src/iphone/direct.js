@@ -42,7 +42,8 @@
  }
  const rows=()=>Array.from(contacts.values(),c=>{
   const last=c.posts.at(-1);
-  return {id:c.id,name:c.name,unread:c.unread,posts:last?[{text:last.text,at:last.at,mine:last.mine}]:[]}
+  const receipt=last?.mine?{status:last.delivered?3:last.queued?1:2}:undefined;
+  return {id:c.id,name:c.name,unread:c.unread,posts:last?[{text:last.text,at:last.at,mine:last.mine,receipt}]:[]}
  });
  function monitor(){
   if(contacts.size||invitation)reconnect??=setInterval(resume,15000);
@@ -393,7 +394,10 @@
     line.dataset.focus=c.id;
     add(line,'span',initial(c.name),'gdAvatar').setAttribute('aria-hidden','true');
     const label=add(line,'span',null,'gdLabel');
-    add(label,'bdi',c.name);add(label,'small',last?.text||l('Start a conversation','התחלת שיחה')).dir='auto';
+    add(label,'bdi',c.name);
+    const snippet=add(label,'small',last?.text||l('Start a conversation','התחלת שיחה'));
+    snippet.dir='auto';
+    if(last?.text)window.genieIphone?.formatLinkedPreview(snippet,last.text);
     if(c.unread)add(line,'span',String(c.unread),'gdPill').setAttribute('aria-label',l(c.unread+' unread',c.unread+' לא נקראו'));
     icon(add(line,'span',null,'gdArrow'),'M9 5l7 7-7 7',true)
    }
@@ -476,8 +480,8 @@
    if(e.key==='Enter'&&!e.isComposing&&!e.repeat){e.preventDefault();connect.click()}
   })
  }
- function enqueue(c,text){
-  const message={id:random(),mine:true,at:Date.now(),text,queued:true};
+ const outgoing=text=>({id:random(),mine:true,at:Date.now(),text,queued:true});
+ function enqueue(c,text,message=outgoing(text)){
   return edit(c,next=>{
    if(full(next)||!text||text.length>MAX_TEXT)throw Error('full');
    next.posts.push(message);return true
@@ -489,6 +493,9 @@
   const status=note(body,'');status.className='gdStatus';
   const stream=add(body,'div',null,'gdStream');stream.setAttribute('role','log');
   stream.tabIndex=0;stream.setAttribute('aria-label',l('Conversation','שיחה'));
+  // Pending bubbles are local to this view. Only committed entries can
+  // reach the transport, which still waits for the recipient's ACK.
+  const saving=new Map(),bubbles=new WeakMap();
   const compose=add(body,'div',null,'gdCompose');
   const input=add(compose,'textarea');
   input.dir='auto';input.rows=1;input.maxLength=MAX_TEXT;
@@ -497,12 +504,16 @@
   const send=iconButton(compose,l('Send','שליחה'),'M3 3l19 9-19 9 3-9zM6 12h15',async()=>{
    const text=input.value.trim();
    if(!text||send.disabled)return;
-   input.value='';drafts.delete(c);send.disabled=true;resize();
-   try{await enqueue(c,text)}catch{
+   const message=outgoing(text);
+   saving.set(message.id,message);
+   input.value='';drafts.delete(c);send.disabled=true;resize();renderChat();
+   try{await enqueue(c,text,message)}catch{
+    saving.delete(message.id);
     if(!input.isConnected){
      if(contacts.get(c.key)===c&&!drafts.has(c))drafts.set(c,text);
      return
     }
+    renderChat();
     if(!input.value){input.value=text;resize()}
     status.textContent=l('Couldn’t save the message.','שמירת ההודעה נכשלה.');updateSend();return
    }
@@ -553,7 +564,7 @@
     status.textContent=l('Couldn’t clear this chat.','מחיקת השיחה נכשלה.')
    }
   },'gdSecondary');
-  let previous=[];
+  let previous=[],pendingCount=0,previousLast;
   renderChat=()=>{
    const online=sessions.has(c);
    status.className='gdStatus '+(online?'gdOnline':'gdAway');
@@ -561,15 +572,29 @@
     online?l('Connected · Text only','מחובר · טקסט בלבד'):l('Messages will send when both apps are open.','ההודעות יישלחו כששתי האפליקציות יהיו פתוחות.');
    status.title=status.textContent;
    updateSend();
-   if(c.posts===previous)return;
-   const last=c.posts.at(-1),follow=stream.scrollHeight-stream.scrollTop-stream.clientHeight<45||last?.mine&&last.id!==previous.at(-1)?.id;
+   if(c.posts===previous&&pendingCount===saving.size)return;
+   if(saving.size)for(const post of c.posts)if(post.mine)saving.delete(post.id);
+   pendingCount=saving.size;
+   const posts=pendingCount?[...c.posts,...saving.values()]:c.posts;
+   const last=posts.at(-1),follow=stream.scrollHeight-stream.scrollTop-stream.clientHeight<45||last?.mine&&last.id!==previousLast;
+   previousLast=last?.id;
    const oldTop=stream.scrollTop;
-   previous=c.posts;stream.replaceChildren();
-   if(!c.posts.length)note(stream,l('Send the first message to start your chat.','שלחו הודעה ראשונה כדי להתחיל בשיחה.')).className='gdEmpty';
-   for(const post of c.posts){
-    const line=add(stream,'div',null,post.mine?'gdMine':'gdTheirs');
-    add(line,'span',post.text).dir='auto';
-    stamp(line,post)
+   previous=c.posts;
+   // The store replaces the post object on ACK. Reuse unchanged rows,
+   // including a pending bubble as it moves to the committed list.
+   while(stream.childElementCount>posts.length)stream.firstElementChild.remove();
+   if(!posts.length)note(stream,l('Send the first message to start your chat.','שלחו הודעה ראשונה כדי להתחיל בשיחה.')).className='gdEmpty';
+   for(const [index,post] of posts.entries()){
+    let line=bubbles.get(post);
+    if(!line){
+     line=document.createElement('div');line.className=post.mine?'gdMine':'gdTheirs';
+     const text=add(line,'span',post.text);text.dir='auto';
+     if(window.genieIphone?.formatLinkedPreview(text,post.text))text.classList.remove('waFormatPreview');
+     stamp(line,post);bubbles.set(post,line)
+    }
+    const prior=stream.children[index];
+    if(!prior)stream.append(line);
+    else if(prior!==line)prior.replaceWith(line)
    }
    stream.scrollTop=follow?stream.scrollHeight:oldTop
   };

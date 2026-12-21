@@ -125,6 +125,9 @@ async function seed(page,web4){
  INSERT INTO whatsmeow_device(jid,registration_id,noise_key,identity_key,signed_pre_key,signed_pre_key_id,signed_pre_key_sig,adv_key,adv_details,adv_account_sig,adv_account_sig_key,adv_device_sig)
  VALUES('15550100101:2@s.whatsapp.net',1,zeroblob(32),zeroblob(32),zeroblob(32),1,zeroblob(64),zeroblob(32),zeroblob(32),zeroblob(64),zeroblob(32),zeroblob(64));
  INSERT INTO conversations(jid,name,ts) VALUES ('15550100001@s.whatsapp.net','Upgrade fixture',123);
+ WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<101)
+ INSERT INTO synced_calls SELECT 'call-'||i,'15550100001@s.whatsapp.net',1700000000000-i*60000,
+ CASE WHEN i=101 THEN 0 ELSE 72 END,CASE WHEN i=101 THEN 'missed' ELSE 'incoming' END,1,i FROM seq;
  INSERT INTO messages VALUES('15550100001@s.whatsapp.net','m',123,0,'','Restored history','text',NULL);`));
  await page.evaluate(()=>window.fixture.terminate())
 }
@@ -146,6 +149,26 @@ async function verify(page){
   });
   return [...values,...['welcome','wa.session','wa.alerts'].map(key=>localStorage.getItem('genie.iphone.'+key+'.v1'))]
  }),['טיוטה','Stored note','1','1','0'])
+}
+
+async function history(page){
+ const tap=selector=>page.locator(selector).first().tap({timeout:5000});
+ await tap('[data-dock=calls]');
+ const log=page.locator('.waLog');
+ await log.locator('.recent.incoming').first().waitFor({timeout:5000});
+ assert(await log.locator('.recent.incoming').first().innerText().then(t=>t.includes('1:12')));
+ assert.equal(await log.locator('.callToChat').first().getAttribute('aria-disabled'),'true');
+ await tap('[data-log-filter=missed]');
+ await tap('.waLog .recent.missed');
+ await tap('.waLog .waLoad');
+ await log.locator('.logAttempt[aria-current=true]').waitFor({timeout:5000});
+ assert.equal(await log.locator('.logAttempt').count(),101);
+ assert.equal(await log.locator('.logCallback').getAttribute('aria-disabled'),'true');
+ await tap('#dockPage .next');
+ await tap('[data-log-filter=contacts]');
+ await tap('.waLog .logDirectory .recent');
+ await page.locator('#history').getByText('Restored history',{exact:false}).first().waitFor({timeout:5000});
+ await tap('#leaveRoom')
 }
 
 async function run(entry,web4){
@@ -188,6 +211,7 @@ async function run(entry,web4){
   assert.equal(await page.evaluate(()=>localStorage.getItem('genie.iphone.release.'+location.pathname)),String(version));
   server.close();server.closeAllConnections();
   await page.reload();await verify(page);
+  await history(page);
   assert.equal(await notes.count(),0,'A restored session must not replay release notes');
   assert.deepEqual(errors,[]);
   console.log(useWebKit?'WebKit':'Chrome',entry,web4?'Web 4 tap':'legacy restart','retained preferences, IndexedDB notes, linked SQLite history and offline access')

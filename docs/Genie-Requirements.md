@@ -1,6 +1,6 @@
 # Genie Assistant requirements
 
-Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
+Reviewed 2026-12-22 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
 **Current work** · 171/470 done · 90% complete · 257/465 good or verified
 
@@ -571,8 +571,8 @@ Rank 1 · P0 · 19/156 done · 90% complete · 59/155 good or verified
   - Build 122 uses Android adapters for new mobile connections. Existing desktop pairings remain isolated. Follow the same local authorization and per-account routing design when adding more providers.
 - [ ] **R336 · P1 · #105 · 90% · Needs testing** — Restore pinned chat order on first sync and subsequent launches.
   - History ranks and reconnect patches tested offline. Compare initial order on a physical account.
-- [ ] **R337 · P1 · #106 · 94% · Needs testing** — Load all available WhatsApp call history and show older calls.
-  - Query missed calls across the linked log before paging. Tested 201 calls with no missed entries among the first 100 in LTR and RTL, older pages, switching filters and per-contact detail. Only records supplied by the linked client can be shown.
+- [ ] **R337 · P1 · #106 · 96% · Needs testing** — Load all available WhatsApp call history and show older calls.
+  - Android shared log tested with 201 calls. Chrome and WebKit loaded the same log in the installed app from 101 synthetic WhatsApp records, including an older missed video call, pagination, detail and navigation to a chat after an offline restart. Only records supplied by the linked client can be shown. Verify on hardware.
 - [ ] **R338 · P1 · #107 · 90% · Needs testing** — Restore available WhatsApp updates and refresh their content after reconnecting.
   - Tested expiry and revocation across linked sender identities, restart, historical splits and stale replay. Verify coverage of live Status updates with the linked account.
 - [ ] **R340 · P1 · #108 · 82% · Needs testing** — Support rich message notifications, style choices, custom sounds, buttons and inline replies.
@@ -980,14 +980,14 @@ Rank 1 · P0 · 1/21 done · 83% complete · 7/21 good or verified
   - Mobile Safari on iOS Simulator 26.5 passed the root install guide and welcome using a simulated standalone flag (run 50879107185). Chrome and WebKit reopened both entry points offline. Verify actual Home Screen installation and launch on hardware.
 - [ ] **R464 · P0 · #2 · 95% · Needs testing** — Keep installed web apps current without Genie Link. Show available updates on launch and return, and let users repair and reopen without deleting the app, reconnecting accounts or losing local chats.
   - Chrome and WebKit covered both install paths, updates from two older generations, damaged downloads and repair. Synthetic linked WhatsApp history, drafts and preferences survived offline reopening. Pre-banner installs may need one full close and reopen. Verify a previously installed iPhone Home Screen app on hardware.
-- [ ] **R444 · P0 · #3 · 83% · Needs testing** — Match Android on iPhone across features, appearance, interactions and reliability, including the shared inbox, conversation controls, real chats, notes and provider connections.
-  - Mobile Safari on iOS Simulator 26.5 switched between Main and WhatsApp. WebKit checked live release 4, offline restore and local worker startup. Browser tests covered local Telegram and Direct, alert routing and connector recovery. Google access is read-only. Device controls, calls, Meta sync and local AI remain partial.
+- [ ] **R444 · P0 · #3 · 85% · Needs testing** — Match Android on iPhone across features, appearance, interactions and reliability, including the shared inbox, conversation controls, real chats, notes and provider connections.
+  - Shared Calls history, filters and contact navigation now work on the web. Direct uses a full phone screen, formatted messages and inline delivery indicators. Browser checks cover WhatsApp, Telegram, Direct, notes and layout transitions. Live calling, device SMS, Meta sync, Google writes, local AI and Direct media still need work.
 - [ ] **R445 · P1 · #17 · 88% · Verified** — Let iPhone testers grant only the permissions they need from the installed app, with useful guidance for unavailable or blocked access.
   - Individual user actions for microphone, camera, location and notifications. Synthetic permission tests cover denial, missing APIs, offline unsubscribe and closing during a media prompt. Verify the system prompts and captures on an iPhone.
 - [ ] **R446 · P0 · #4 · 86% · Needs testing** — Receive opt-in Web Push alerts for new messages on installed iPhones and return to Genie from the notification.
   - Separate opt-ins cover agent Web Push, local WhatsApp alerts, direct WhatsApp subscription and live Telegram and Genie Direct alerts. Tests cover private tags, tap routing and opt-out. Verify Apple delivery on a locked device. Telegram and Direct require a running client.
-- [ ] **R447 · P1 · #18 · 94% · Verified** — Allow iPhone testers to start a private Genie text conversation with one another using only the installed web app.
-  - Two browser clients exchanged text over the real transport. Tests checked consent, delivery acknowledgement, opening an unread conversation from a local alert, offline queue, reload, reconnect and unlink. First invitations retain identity and expiry. Check on two physical phones. Android Direct uses a separate identity.
+- [ ] **R447 · P1 · #18 · 96% · Verified** — Allow iPhone testers to start a private Genie text conversation with one another using only the installed web app.
+  - Two browsers exchanged text over the real transport. WebKit and Chrome also checked immediate pending bubbles, recovery after failed storage, formatting, narrow layouts, rotation, persistence and queued delivery. Confirm on two physical phones. Android Direct uses a separate identity.
 - [ ] **R448 · P1 · #19 · 98% · Verified** — Make Genie Chat on the web comfortable on PCs with a live conversation list beside the open chat, proportionate reading and writing areas, and desktop keyboard and pointer controls in both directions.
   - WebKit and Chrome checked live conversation selection, unread badges, drafts, direct chat focus, keyboard search and layout switches at 900–1920 pixels in both directions. Check more PC zoom settings.
 - [ ] **R449 · P0 · #5 · 96% · Needs testing** — Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens.

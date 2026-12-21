@@ -1,5 +1,13 @@
 [
   {
+    "version": 8,
+    "title": {"he": "יומן שיחות וצ׳אט ישיר", "en": "Call history and Direct chats"},
+    "changes": {
+      "he": ["בלשונית השיחות אפשר לדפדף ביומן שסונכרן מ־WhatsApp, לסנן שיחות שלא נענו ולעבור לצ׳אט. חיוג אינו זמין בדפדפן.", "שיחות ישירות בין משתמשי ג׳יני נפתחות במסך מלא בטלפון. אפשר לראות עיצוב טקסט, שעה וסימוני מסירה."],
+      "en": ["Browse synced WhatsApp calls, filter missed calls and open the related chat. Calling remains unavailable in the browser.", "Direct conversations now fill the phone screen, with formatted text, inline timestamps and delivery indicators."]
+    }
+  },
+  {
     "version": 7,
     "previewSetting": true,
     "title": {"he": "מי כתב ומה נשלח", "en": "See who messaged you"},

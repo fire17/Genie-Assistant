@@ -34,6 +34,15 @@ module.exports=function iphoneChat(html){
  patch(/^const callEpoch=\(\(\)=>\{[\s\S]*?^const callLabels=/m,'const callLabels=');
  patch(/^const callHistory=\[[\s\S]*?^const callTime=/m,'const callHistory=[];\nconst callTime=');
  patch('if(tab===\'calls\')renderCalls()', "if(tab==='calls')window.genieIphone?.calls()");
+ // The linked log supports the same filters, detail and chat navigation as
+ // Android. This host cannot place a call, so never bind a dial gesture.
+ patch(/^ function callButton\(t,full=false\)\{[\s\S]*?^ \}/m,` function callButton(t,full=false){
+  const reason=l('שיחות קוליות אינן זמינות בגרסת הדפדפן','Voice calls are unavailable in the web edition');
+  const b=button(full?l('שיחה','Call'):'',()=>notice(reason),full?'logCallback':'callToChat');
+  b.prepend(iconEl('waPhone'));b.setAttribute('aria-label',l('שיחה עם ','Call ')+t.name);
+  chatControls.explain(b,reason);return b
+ }`);
+ patch("l('שיחה חדשה ב־WhatsApp','New WhatsApp call')","l('אנשי קשר ב־WhatsApp','WhatsApp contacts')");
  patch("const request=new URLSearchParams(location.search);","const request=new URLSearchParams();");
  patch("preview=new URLSearchParams(location.search).get('view')==='whatsapp'","preview=false");
  // Reuse the handset state machine for phone codes, QR and session recovery.
@@ -53,6 +62,7 @@ module.exports=function iphoneChat(html){
  patch("const subtitle=t.feed?t.feedLabels:t.wa?", "const subtitle=t.direct?inboxLabel('מג׳יני לג׳יני','Genie to Genie'):t.personal?inboxLabel('רק במכשיר הזה','Only on this device'):t.feed?t.feedLabels:t.wa?");
  patch("if(t.lab)return window.genieLab.open();",
   "if(t.direct)return window.genieDirect.open(t.id);if(t.lab)return window.genieLab.open();");
+ patch("if(last.mine&&last.feed==='telegram'&&last.receipt)", "if(last.mine&&(t.direct||last.feed==='telegram')&&last.receipt)");
  patch("recordings.set(msg.note,URL.createObjectURL(blob));",
   "window.genieIphone.keepFile(msg.note,blob);recordings.set(msg.note,URL.createObjectURL(blob));");
  patch('localPhotos.set(msg.upload,previewURL);','window.genieIphone.keepPhoto(msg.upload,previewURL);localPhotos.set(msg.upload,previewURL);');
