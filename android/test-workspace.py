@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory() as tmp:
         lib = out / "build/lib"
     cp.extend([str(lib / "okhttp.jar"), str(lib / "okio.jar")])
     cp.extend([str(platform), tmp])
-    app = ["GoogleWorkspace", "GmailRules", "GmailMailbox", "ChatGmail", "WorkspaceFiles",
+    app = ["GenieDialogs", "GoogleWorkspace", "GmailRules", "GmailMailbox", "ChatGmail", "WorkspaceFiles",
            "WorkspaceActionRules", "WorkspaceActions"]
     sources = [ROOT / "app" / (name + ".java") for name in app]
     sources.extend(ROOT / "tests" / (name + ".java") for name in tests)

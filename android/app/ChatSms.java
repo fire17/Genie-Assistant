@@ -2,7 +2,6 @@ package io.akeyo.genie.qa;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.KeyguardManager;
 import android.app.PendingIntent;
 import android.content.*;
@@ -14,8 +13,6 @@ import android.os.*;
 import android.provider.ContactsContract.PhoneLookup;
 import android.provider.Telephony.Sms;
 import android.telephony.*;
-import android.view.MotionEvent;
-import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import java.util.*;
@@ -38,7 +35,6 @@ final class ChatSms {
     private boolean visible,closed,observing,checkingRecipient;
     private int generation;
     private CancellationSignal cancel=new CancellationSignal();
-    private AlertDialog prompt;
     private int permission;
     private Runnable granted;
     private Outgoing outgoing;
@@ -119,7 +115,6 @@ final class ChatSms {
         visible=false;
         main.removeCallbacks(prepare);
         invalidate();
-        if(prompt!=null)prompt.cancel();
     }
     void destroy(){
         closed=true;pause();granted=null;
@@ -149,7 +144,7 @@ final class ChatSms {
                         state(id);return;
                     case "send":
                         if(!gesture.getAsBoolean()){error(id,"cancelled");return;}
-                        if(prompt!=null||granted!=null||permission!=0){error(id,"busy");return;}
+                        if(granted!=null||permission!=0){error(id,"busy");return;}
                         break;
                     default: error(id,"invalid");return;
                 }
@@ -183,25 +178,6 @@ final class ChatSms {
         if(granted==null||permission!=0||!visible)return;
         Runnable action=granted;granted=null;action.run();
     }
-    private static String label(String en,String he){
-        String language=Locale.getDefault().getLanguage();
-        return "he".equals(language)||"iw".equals(language)?he:en;
-    }
-    private void confirm(int id,String title,String description,String approve,Runnable action){
-        AlertDialog dialog=new AlertDialog.Builder(host).setTitle(title).setMessage(description)
-            .setNegativeButton(android.R.string.cancel,(d,w)->{prompt=null;error(id,"cancelled");})
-            .setOnCancelListener(d->{prompt=null;error(id,"cancelled");})
-            .setPositiveButton(approve,(d,w)->{
-                if(prompt!=d||!ready()){prompt=null;error(id,"cancelled");return;}
-                prompt=null;action.run();
-            }).create();
-        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        dialog.show();
-        prompt=dialog;
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnTouchListener((v,e)->
-            (e.getFlags()&(MotionEvent.FLAG_WINDOW_IS_OBSCURED|MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED))!=0);
-    }
-
     // Page by date and a unique tie breaker. Keep both iteration and the WebView
     // response bounded even on providers that ignore QUERY_ARG_LIMIT.
     private static final int PEOPLE=40,MESSAGES=80;
@@ -352,17 +328,12 @@ final class ChatSms {
         try{
             int sub=defaultSubscription();
             if(!SmsRules.knownSim(sub)){error(id,"sim");return;}
-            int slot=SubscriptionManager.getSlotIndex(sub);
             SmsManager manager=Build.VERSION.SDK_INT>=31?
                 host.getSystemService(SmsManager.class).createForSubscriptionId(sub):
                 SmsManager.getSmsManagerForSubscriptionId(sub);
             ArrayList<String> parts=manager.divideMessage(text);
             if(parts.isEmpty()){error(id,"invalid");return;}
-            String sim=slot<0?label("Default SMS SIM","ברירת המחדל ל־SMS"):"SIM "+(slot+1);
-            confirm(id,label("Send SMS to ","שליחת SMS אל ")+"\u2066"+phone+"\u2069",
-                sim+" · "+label("Parts: ","מספר חלקים: ")+parts.size()+"\n"+
-                label("Carrier charges may apply for each part.","ייתכן חיוב של המפעיל על כל חלק.")+"\n\n"+text,
-                label("Send SMS","שליחת SMS"),()->verifyRecipient(id,jid,phone,sub,manager,parts));
+            verifyRecipient(id,jid,phone,sub,manager,parts);
         }catch(RuntimeException unavailable){error(id,"sim");}
     }
 

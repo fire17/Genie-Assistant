@@ -76,7 +76,14 @@ func (v *voice) status() any {
 	}
 	return object{"videoAvailable": v.video != nil, "videoRequest": v.video != nil && v.video.request != "", "group": v.groupCall, "invited": v.invited, "jid": v.peer, "id": v.offerID, "name": v.name, "phase": v.mode, "muted": v.muted, "since": v.since}
 }
-func (v *voice) mute(flag bool) { v.lock.Lock(); v.muteLocked(flag); v.lock.Unlock() }
+func (v *voice) mute(flag bool) { v.muteFor(flag, "") }
+func (v *voice) muteFor(flag bool, id string) {
+	v.lock.Lock()
+	defer v.lock.Unlock()
+	if (id == "" || id == v.offerID) && v.mode != "incoming" {
+		v.muteLocked(flag)
+	}
+}
 func (v *voice) muteLocked(flag bool) {
 	v.muted = flag
 	if flag && v.sound != nil {
@@ -116,9 +123,17 @@ func (v *voice) reset() {
 	v.muted = false
 	v.cancelCall = nil
 }
-func (v *voice) end() { v.stop(false) }
-func (v *voice) stop(keepRinging bool) {
+func (v *voice) end()                  { v.stop(false) }
+func (v *voice) stop(keepRinging bool) { v.stopFor(keepRinging, "") }
+
+// A delayed tap must not terminate the next call. Check the token under
+// the same lock as reset. Native lifecycle cleanup still has no call ID.
+func (v *voice) stopFor(keepRinging bool, id string) {
 	v.lock.Lock()
+	if id != "" && id != v.offerID {
+		v.lock.Unlock()
+		return
+	}
 	c := v.call
 	// A late audio-socket cleanup or Activity pause must never reject or
 	// interrupt an unanswered offer, including one on the primary device.

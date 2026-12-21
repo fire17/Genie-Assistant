@@ -1,5 +1,7 @@
 # Genie on Android
 
+[Calls, sending and remaining confirmations](CHAT-ACTIONS.md)
+
 The Android QA package is `io.akeyo.genie.qa`. It registers a digital assistant and a system-bound voice interaction session. It leaves the Home role to your existing launcher. The magic line, widgets and chat renderer load from bundled assets on an isolated origin. The demo uses synthetic chats. Connected accounts show real messages.
 
 Get the [current signed QA release](https://github.com/fire17/Genie-Assistant/releases/tag/genie-qa) or read [how updates work](UPDATES.md).
@@ -23,7 +25,7 @@ Open **⋮ → Message sources** in the inbox or **Other message sources** on th
 - Shared contacts and static map pins open from conversation cards. Direct polls support multiple choices, changes and withdrawals on the original message. Older versions show readable text. A vote appears as text until the page containing its question loads.
 - **Listen once** requires support on both phones. The first playback tap consumes the note. Closing the chat, ending playback or leaving the app ends access. The sender cannot replay it. An older receiver declines the transfer before receiving any audio.
 - **Telegram** supports a phone code, two-step verification and QR sign-in. The public build needs one-time [Telegram application setup](telegram/README.md) on the phone.
-- **Gmail** opens the Android Google account picker. Access starts read-only. Google grants mailbox-wide read access even though Genie displays Inbox threads. Use **Manage connection** to enable reviewed replies, refresh or disconnect locally. To revoke the underlying grant, use [Google account connections](https://myaccount.google.com/connections).
+- **Gmail** opens the Android Google account picker. Access starts read-only. Google grants mailbox-wide read access even though Genie displays Inbox threads. Use **Manage connection** to enable replies, refresh or disconnect locally. To revoke the underlying grant, use [Google account connections](https://myaccount.google.com/connections).
 
 ### Provision Gmail for Android QA
 

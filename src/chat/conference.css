@@ -4,10 +4,3 @@
 #stage[data-wa-screen=conference] .waPage{padding:0 19px 12px}
 .waConference .waGroupName{margin-bottom:15px;overflow-wrap:anywhere;font-size:18px;color:#c5fff5;max-height:3em;overflow:auto}
 .waConference .waAction{margin-top:10px}
-.waInviteList{font-size:15px;color:#dbebff;max-height:100px;overflow:auto;overflow-wrap:anywhere;margin:-18px 0 24px}
-#waGate .waLiveControls button{border-radius:30px;min-height:56px}
-.waLiveControls svg,.waPortrait svg{display:block;width:22px;height:22px}
-.waPortrait svg{width:55px;height:55px}
-.waLiveControls .waEnd svg{transform:rotate(135deg)}
-.waLiveControls .waMute[aria-pressed=true] span:first-child{position:relative}
-.waLiveControls .waMute[aria-pressed=true] span:first-child:after{content:'';position:absolute;inset:48% 0 auto;height:2px;background:currentColor;transform:rotate(45deg)}

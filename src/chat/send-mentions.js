@@ -1,5 +1,5 @@
 // Participant lookups carry only a group ID. Search queries and draft marks
-// stay on this device until the owner explicitly asks to review a send.
+// stay on this device until the owner taps Send.
 const tagging=(()=>{
  const drafts=new Map(),panel=node('div','waTagPanel'),chips=node('div','waTagPicks');
  let room=null,members=null,lookup=null,version=0,focus=-1,pending=null,editing=null;

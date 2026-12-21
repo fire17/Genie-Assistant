@@ -92,11 +92,6 @@
 .waProgress{width:172px;height:3px;position:relative;overflow:hidden;border-radius:10px;background:#c6e2ff26;box-shadow:0 0 14px #9aecff33;margin-bottom:17px}
 .waProgress:after{content:"";display:block;width:61%;height:100%;border-radius:inherit;background:var(--silica);transform:translateX(32%)}
 .waWarning{margin:17px 0 0;font-size:14px;color:#ffcfcb}
-.waControls{width:100%;display:flex;gap:12px}
-.waControls button{flex:1;color:#fff;background:#e9f6ff20}
-.waControls .waEnd{background:#cc3e5e}
-.waControls [aria-pressed=true]{color:#161937;background:#baeee7}
-.waPortrait{width:118px;height:118px;display:grid;place-items:center;margin-bottom:24px;background:var(--silica);border-radius:50%;color:#262c55;font-size:55px}
 #glass[data-wa] .face:empty,#glass[data-wa] .face:not(:has(img,svg)){background:linear-gradient(147deg,#738bc4,#46476a);color:#fff;display:grid;place-items:center}
 /* Calls stay adjacent to the menu. Keep the full touch width even when
    a long name, typing indicator or route chip needs to truncate. */

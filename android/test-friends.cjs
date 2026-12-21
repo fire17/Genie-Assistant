@@ -147,7 +147,7 @@ async function launch(browser,html,s){
    const ctx=new AudioContext(),tone=ctx.createOscillator(),out=ctx.createMediaStreamDestination();
    tone.connect(out);tone.start();await ctx.resume();return out.stream
   }});
-  window.saved=[];window.opened=[];window.played=[];
+  window.saved=[];window.opened=[];window.played=[];window.mediaResponses=0;
   document.addEventListener('playing',e=>{if(e.target.matches('audio'))played.push(e.target.src)},true);
   window.GenieHost={
    chatReady(){},chatTask:()=>true,leaveChatTask(){},overlay:()=>false,selected:()=>false,paired:()=>false,
@@ -156,6 +156,7 @@ async function launch(browser,html,s){
    friendRequest:(id,raw)=>{
     const request=JSON.parse(raw);
     fakePeer(request).then(r=>{
+     if(request.op==='mediaSend')window.mediaResponses++;
      if(request.op==='mediaPlay'&&r.ok){
       window.releasePlay=()=>friendReply(id,JSON.stringify(r));
       return
@@ -240,14 +241,15 @@ async function record(p,once=false){
  await key.waitFor();
  assert.equal(await key.getAttribute('aria-pressed'),'false');
  if(once){await key.tap();assert.equal(await key.getAttribute('aria-pressed'),'true')}
+ const before=await p.evaluate(()=>mediaResponses);
  await p.waitForTimeout(450);await p.locator('#sendNote').tap();
- await p.locator('#waUpload audio').waitFor()
+ await p.waitForFunction(n=>mediaResponses===n+1,before);
+ await p.locator('#waUpload').waitFor({state:'hidden'});
+ assert.equal(await p.evaluate(()=>mediaResponses),before+1)
 }
 async function listenOnce(){
  const A=a.page,B=b.page,direct='#history [data-feed=genie] ';
  await record(A,true);
- await A.locator('#waUpload .selPrimary:enabled').tap();
- await A.locator('#waUpload').waitFor({state:'hidden'});
  assert(a.text.at(-1).media.once&&a.text.at(-1).media.played);
  assert(b.text.at(-1).media.once&&!b.text.at(-1).media.played);
  await A.locator(direct+'.waOncePlayed').waitFor();
@@ -333,12 +335,14 @@ async function shareExtras(){
  assert.equal(b.text.at(-1).media.kind,'sticker');
  await select('contact');
  // The address book and the sheet entrance finish independently. Tap the
- // intended contact at its final position, then verify the review action.
+ // visible Send contact action once and check the transmitted card.
  const contact=tray.locator('button.waShareRow').filter({hasText:'Delta'});
  await contact.waitFor();
  await tray.locator('.waShareContacts').evaluate(pane=>Promise.all(pane.getAnimations().map(a=>a.finished)).then(()=>{}));
- await contact.tap();
- await tray.locator('.selPrimary').tap();await tray.waitFor({state:'hidden'});
+ assert.match(await contact.getAttribute('aria-label'),/Delta/);
+ const beforeCard=b.text.length;
+ await contact.tap();await tray.waitFor({state:'hidden'});
+ assert.equal(b.text.length,beforeCard+1);
  assert.equal(b.text.at(-1).text,'Delta\n+15550100003');
  await select('place');await tray.locator('input[name=lat]').fill('1.25, 2.75');
  await tray.locator('.selPrimary').tap();await tray.waitFor({state:'hidden'});
@@ -359,11 +363,14 @@ async function mediaScenario(){
  const tray=A.locator('#waUpload'),send=tray.locator('.selPrimary:enabled');
  const direct='#history [data-feed=genie] ';
  const submit=async(s,kind,more=false)=>{
-  const p=s.page,d=s.other;
+  const p=s.page;
   await p.locator('#waUpload .selPrimary:enabled').tap();
   if(more)await p.locator('#waUpload .waFrame[data-state=sent]').waitFor();
   else await p.locator('#waUpload').waitFor({state:'hidden'});
-  const own=s.text.at(-1),incoming=d.text.at(-1);
+  return received(s,kind)
+ };
+ const received=async(s,kind)=>{
+  const d=s.other,own=s.text.at(-1),incoming=d.text.at(-1);
   assert.equal(own.media?.kind,kind);assert.equal(own.id,incoming.id);
   assert.notEqual(own.media.token,incoming.media.token);
   assert.equal(d.text.filter(m=>m.id===own.id).length,1);
@@ -429,7 +436,7 @@ async function mediaScenario(){
  await A.locator(direct+'.waDocSave').tap();
  await A.waitForFunction(token=>saved.includes(token),file.token);
  await record(A);
- const voice=await submit(a,'audio');
+ const voice=await received(a,'audio');
  assert(voice.seconds>0&&!voice.fileAudio);
  const player=B.locator(direct+'.waVoiceNote .waPlayer');
  await player.locator('.waPlayedMic').waitFor();

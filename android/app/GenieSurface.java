@@ -982,7 +982,7 @@ final class GenieSurface extends ContextWrapper {
             }else runOnUiThread(()->{
                 // Accessibility actions can activate a switch without a touch event.
                 if(!foreground||destroyed||DebugStory.enabled())return;
-                new AlertDialog.Builder(getBaseContext()).setTitle("Enable screen timing?")
+                GenieDialogs.builder(getBaseContext()).setTitle("Enable screen timing?")
                     .setMessage("Save screen names, time and actions for your paired computer. No screen content, messages or audio.")
                     .setNegativeButton(android.R.string.cancel,null)
                     .setPositiveButton("Enable",(d,w)->{

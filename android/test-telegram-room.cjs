@@ -1,6 +1,7 @@
 // The real inbox and composer with isolated, synthetic message sources.
 const {chromium}=require('playwright-core'),assert=require('node:assert/strict');
 const html=require('../src/chat/build.cjs')();
+const android=html.replace('})();\n</script>',()=>require('node:fs').readFileSync(require.resolve('./app/telegram.js'),'utf8')+'\n})();\n</script>');
 const logo='data:image/svg+xml;base64,'+require('node:fs').readFileSync(require.resolve('../src/chat/telegram.svg'),'base64');
 async function checkLogo(parent,size){
  const mark=parent.locator('.feedMark[data-source=telegram]');
@@ -20,7 +21,15 @@ async function checkLogo(parent,size){
    const errors=[];
    p.setDefaultTimeout(4400);
    p.on('pageerror',e=>errors.push(e.stack));
-   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
+   await p.route('**/*',r=>{
+    if(r.request().resourceType()==='document')return r.fulfill({contentType:'text/html',body:linked?android:html});
+    if(r.request().url()==='https://example.invalid/telegram.js')return r.fulfill({contentType:'application/javascript',body:`
+     export const feedCapabilities=true,feed=()=>window.fixtureRequest;
+     const event={add(){}};
+     export const create=()=>({importSession(){},getMe:()=>({id:'fixture'}),notifyLoggedIn(){},
+      onNewMessage:event,onEditMessage:event,onDeleteMessage:event,onError:event})`});
+    return r.abort()
+   });
    await p.addInitScript(linked=>{
     if(linked)localStorage.setItem('genie.inbox.sources.v1',JSON.stringify({defaults:{telegram:true}}));
     Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
@@ -57,7 +66,17 @@ async function checkLogo(parent,size){
      if(op==='read')return {read:true};
      if(op==='react'||op==='send')return {sent:true,id:'3'};
      return {error:'scope'}
-    }}}
+    }}};
+    if(linked){
+     window.fixtureRequest=genieProviders.telegram.request;
+     let release=0;
+     window.approvals=[];
+     document.addEventListener('pointerup',e=>{if(e.isTrusted)release=performance.now()},{capture:true});
+     window.GenieTelegram={paired:()=>true,load:()=>JSON.stringify({account:'fixture'}),approveSend(){
+      const at=release;release=0;
+      approvals.push(performance.now());return !!at&&performance.now()-at<1300
+     }}
+    }
    },linked);
    await p.goto('https://example.invalid/');
    await p.evaluate(english=>{document.querySelector('#stage').dir=english?'ltr':'rtl';waChat.start()},linked);
@@ -141,16 +160,55 @@ async function checkLogo(parent,size){
    await p.locator('#hearOnce').evaluate(b=>b.click());
    assert.equal(await p.locator('#hearOnce').getAttribute('aria-pressed'),'false');
    await p.waitForTimeout(540);
-   await p.tap('#sendNote');await tray.locator('audio').waitFor();
-   await tray.locator('.selPrimary:enabled').tap();await tray.waitFor({state:'hidden'});
+   // Encoder completion is deliberately later than the one-use native tap.
+   if(linked)await p.evaluate(()=>{
+    const stop=MediaRecorder.prototype.stop;
+    MediaRecorder.prototype.stop=function(){
+     MediaRecorder.prototype.stop=stop;
+     const done=this.onstop;this.onstop=e=>setTimeout(()=>done.call(this,e),1450);
+     return stop.call(this)
+    };
+    approvals.length=0
+   });
+   await p.tap('#sendNote');
+   await p.waitForFunction(()=>ops.filter(q=>q.op==='send').length===3);
+   await tray.waitFor({state:'hidden'});
+   assert.equal((await calls('send')).length,3);
    const note=(await calls('send'))[2];
    assert(note?.confirmed&&note.kind==='audio'&&note.size>0&&note.jid===first.jid);
+   if(linked){
+    assert(await p.evaluate(()=>approvals.length===1&&performance.now()-approvals[0]>=1300));
+    assert.equal(await p.evaluate(async()=>(await genieProviders.telegram.request('send',{
+     jid:'tg.fixture.1',address:'private',confirmed:true,approved:true,transfer:'previous',kind:'audio',blob:new Blob(['x'])
+    })).error),'cancelled');
+   }
    await p.tap('#photo');
    const [images]=await Promise.all([p.waitForEvent('filechooser'),tray.locator('[data-attach=gallery]').tap()]);
    const pixels=await p.evaluate(()=>{
     const c=document.createElement('canvas');c.width=36;c.height=72;return c.toDataURL('image/png').split(',')[1]
    });
    await images.setFiles({name:'image.png',mimeType:'image/png',buffer:Buffer.from(pixels,'base64')});
+   if(linked){
+    const submit=tray.locator('.selPrimary:enabled');
+    await submit.waitFor();
+    await p.evaluate(()=>approvals.length=0);
+    await submit.evaluate(b=>b.click());
+    await tray.locator('.waFileStatus').filter({hasText:'cancelled'}).waitFor();
+    assert.equal(await p.evaluate(()=>approvals.length),0);
+    await tray.locator('[aria-label=Filters]').tap();await tray.locator('[aria-label=Mono]').tap();
+    await p.evaluate(()=>{
+     const original=HTMLCanvasElement.prototype.toBlob;
+     HTMLCanvasElement.prototype.toBlob=function(...args){
+      HTMLCanvasElement.prototype.toBlob=original;
+      window.resumeEncoding=()=>original.apply(this,args)
+     }
+    });
+    await submit.tap();await p.waitForFunction(()=>!!window.resumeEncoding);
+    assert.equal(await p.evaluate(()=>approvals.length),1);
+    await p.evaluate(()=>{window.dispatchEvent(new Event('blur'));resumeEncoding()});
+    await submit.waitFor();
+    assert.equal((await calls('send')).length,3,'a revoked edit cannot reach Telegram');
+   }
    await tray.locator('.selPrimary:enabled').tap();await tray.waitFor({state:'hidden'});
    const photo=(await calls('send'))[3];
    assert(photo?.confirmed&&photo.kind==='photo'&&photo.size>0&&photo.jid===first.jid);
@@ -174,6 +232,15 @@ async function checkLogo(parent,size){
    });
    await p.waitForFunction(()=>[...document.querySelectorAll('#history .post')].filter(row=>row.chatPost.text==='again'&&!row.inert).length===2);
    assert.equal(await again.count(),2);
+   if(linked){
+    const box=await p.locator('#record').boundingBox();
+    await p.mouse.move(box.x+box.width/2,box.y+box.height/2);await p.mouse.down();
+    await p.locator('#voiceNote.holding:not(.pending)').waitFor();
+    await p.waitForTimeout(620);await p.mouse.up();
+    await p.waitForFunction(()=>ops.filter(q=>q.op==='send').length===7);
+    assert.equal((await calls('send')).at(-1).kind,'audio');
+    await tray.waitFor({state:'hidden'})
+   }
    await p.evaluate(()=>{window.oldPost=document.querySelector('#history .post').chatPost});
    await p.tap('#leaveRoom');await chat('Newsroom').tap();
    await posts.filter({hasText:'bulletin'}).waitFor();
@@ -185,7 +252,7 @@ async function checkLogo(parent,size){
    }
    assert(await tray.isHidden()&&await p.locator('#voiceNote').isHidden());
    assert(await p.evaluate(()=>!chatFeeds.telegramEligible(oldPost)&&!chatFeeds.telegramReply(oldPost)));
-   assert.equal((await calls('send')).length,6);
+   assert.equal((await calls('send')).length,linked?7:6);
    assert.equal((await calls('read')).length,1);
    assert.deepEqual(await p.evaluate(()=>ops.filter(q=>/^wa-(send|react|upload|read)/.test(q.op))),[]);
    await p.tap('#leaveRoom');

@@ -84,6 +84,19 @@
    return null
   }finally{if(restoring===owner)restoring=null}
  }
+ // Keep the native approval in this closure, tied to the current login,
+ // endpoint, quote, media type and uploader. Never accept a caller-supplied
+ // flag, transfer ID or approval on the public request() interface.
+ reserveTelegramMedia=(account,jid,address,kind,replyTo,signal)=>{
+  const session=live;
+  if(!session||String(session.account)!==account||!jid.startsWith('tg.'+account+'.')||
+     !['audio','video','photo','file'].includes(kind)||document.hidden||!vault.approveSend())return;
+  return q=>{
+   if(session!==live||document.hidden||signal.aborted||q.signal!==signal||q.jid!==jid||q.address!==address||
+      q.replyTo!==replyTo||q.kind!==kind||!(q.blob instanceof Blob)||!q.blob.size)return {error:'cancelled'};
+   return run(session,'send',q)
+  }
+ };
  async function request(op,q={}){
   const direct=!!live||vault.paired();
   const extended=['read','react','download','avatar'].includes(op);
@@ -99,6 +112,9 @@
   if(!live&&!restoring){restoring={};restoring.promise=restore(restoring)}
   const s=live||await restoring.promise;
   if(!s||s!==live)return {error:'connection'};
+  return run(s,op,q)
+ }
+ async function run(s,op,q){
   try{return await s.request(op,q)}
   catch(e){
    if(s===live&&revoked(e))forget();
@@ -157,7 +173,7 @@
    input.autocomplete='off';input.spellcheck=false;input.autocapitalize='off';
    wrap.append(input);body.append(wrap);return input
   }
-  function alert(text){
+  function inlineError(text){
    const note=node('p','tgErr',text);note.setAttribute('role','alert');
    body.querySelector('.tgErr')?.remove();body.append(note)
   }
@@ -170,7 +186,7 @@
    const id=field('API ID','text','numeric',10),hash=field('API hash','password','text',32);
    action(t('המשך','Continue'),()=>{
     if(!/^[1-9]\d{0,9}$/.test(id.value)||+id.value>2147483647||!/^[a-f\d]{32}$/i.test(hash.value))
-     return alert(t('יש לבדוק את המספר ואת 32 התווים של ה־hash.','Check the ID and the 32-character hash.'));
+     return inlineError(t('יש לבדוק את המספר ואת 32 התווים של ה־hash.','Check the ID and the 32-character hash.'));
     config={apiId:+id.value,apiHash:hash.value.toLowerCase()};hash.value='';choose()
    });
    if(legacy?.open)action(t('חיבור דרך מחשב (אופציונלי)','Connect by computer (optional)'),()=>{end();legacy.open()},true)
@@ -179,13 +195,13 @@
    stop();
    if(!config)return form();
    title(t('כניסה לטלגרם','Sign in to Telegram'),
-    t('ג׳יני יציג כאן שיחות אישיות, קבוצות וערוצים מטלגרם. כל שליחה דורשת אישור. החיבור נשמר מוצפן בטלפון עד לניתוק.',
-      'Genie will show your Telegram chats, groups and channels here. Every send needs confirmation. Your session is encrypted on this phone until you disconnect.'));
+    t('ג׳יני יציג כאן שיחות אישיות, קבוצות וערוצים מטלגרם. לחיצה על שליחה שולחת מיד. החיבור נשמר מוצפן בטלפון עד לניתוק.',
+      'Genie will show your Telegram chats, groups and channels here. Tap Send once to send a message. Your session is encrypted on this phone until you disconnect.'));
    const phone=field(t('מספר טלפון כולל קידומת מדינה','Phone number with country code'),'tel','tel',24);
    phone.placeholder='+…';
    action(t('קבלת קוד','Get a code'),()=>{
     const number=phone.value.replace(/[\s()-]/g,'');
-    if(!/^\+[1-9]\d{6,14}$/.test(number))return alert(t('יש להתחיל ב־+ ובקידומת המדינה.','Start with + and your country code.'));
+    if(!/^\+[1-9]\d{6,14}$/.test(number))return inlineError(t('יש להתחיל ב־+ ובקידומת המדינה.','Start with + and your country code.'));
     login(number)
    });
    action(t('כניסה עם קוד QR','Sign in with QR'),()=>login(),true);
@@ -196,7 +212,7 @@
    title(password?t('אימות דו־שלבי','Two-step verification'):t('קוד כניסה','Login code'),detail);
    const fieldName=password?t('סיסמת טלגרם','Telegram password'):t('הקוד שקיבלת','Code you received');
    const input=field(fieldName,'password',password||a.word?'text':'numeric',password?512:64);
-   if(retry)alert(password?t('הסיסמה שגויה. נסו שוב.','Incorrect password. Try again.'):t('הקוד שגוי. נסו שוב.','Incorrect code. Try again.'));
+   if(retry)inlineError(password?t('הסיסמה שגויה. נסו שוב.','Incorrect password. Try again.'):t('הקוד שגוי. נסו שוב.','Incorrect code. Try again.'));
    return new Promise((resolve,reject)=>{
     const cancel=()=>reject(Error());
     a.abort.signal.addEventListener('abort',cancel,{once:true});
@@ -269,7 +285,7 @@
      OTHER_METHOD:t('אופן האימות הזה דורש את אפליקציית טלגרם. נסו QR.','This verification requires the Telegram app. Try QR.'),
      STORAGE:t('שמירת החיבור המוצפן נכשלה. בדקו את רשימת המכשירים בטלגרם.','Couldn’t save the encrypted session. Check Devices in Telegram.')
     }[e.text];
-    alert(error||(e.code===420?t('טלגרם מבקש להמתין לפני ניסיון נוסף.','Telegram requires a wait before retrying.'):
+    inlineError(error||(e.code===420?t('טלגרם מבקש להמתין לפני ניסיון נוסף.','Telegram requires a wait before retrying.'):
      t('הכניסה נכשלה. בדקו את החיבור או נסו QR.','Sign-in failed. Check your connection or try QR.')))
    }
   }

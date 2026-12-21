@@ -15,9 +15,9 @@ final class ChatAlertOptions {
             new String[]{"פרטי · מספר בלבד","קומפקטי · שם והודעה","שיחה · שם והודעה","מורחב · שם והודעה"};
         String[] items=en?new String[]{"Preview and reply · "+styles[style(c)],"Message sound and vibration","Call ringtone and vibration","All Android notification settings"}:
             new String[]{"תצוגה ומענה · "+styles[style(c)],"צליל ורטט להודעות","צלצול ורטט לשיחות","כל הגדרות ההתראות של Android"};
-        new AlertDialog.Builder(c).setTitle(en?"Notifications":"התראות").setItems(items,(dialog,i)->{
+        GenieDialogs.builder(c).setTitle(en?"Notifications":"התראות").setItems(items,(dialog,i)->{
             if(i==0){
-                new AlertDialog.Builder(c).setTitle(en?"Show previews to enable inline replies":"הצגת תוכן מאפשרת מענה ישיר")
+                GenieDialogs.builder(c).setTitle(en?"Show previews to enable inline replies":"הצגת תוכן מאפשרת מענה ישיר")
                     .setSingleChoiceItems(styles,style(c),(d,choice)->{
                         d.dismiss();
                         if(choice==style(c))return;

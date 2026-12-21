@@ -107,7 +107,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
     case 'preview':v={mime:'image/jpeg',bytes:r.id==='film'?poster:sunset};break;
     case 'media':v=r.id==='film'?{mime:'video/mp4',bytes:clip}:{mime:'image/jpeg',bytes:sunset};break;
     case 'send':v={id:'b',at:Date.now(),cached:true};break;
-    case 'dial':s.call={name:'Fixture',phase:'ringing'};v=s;break;
+    case 'dial':s.call={jid,id:'outgoing',name:'Fixture',phase:'ringing'};v=s;break;
     case 'mute':s.call.muted=r.flag;v=s;break;
     case 'hangup':s.call=null;break;
     case 'logout':Object.assign(s,{phase:'idle',linked:false});break;
@@ -231,6 +231,12 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await p.evaluate(()=>window.testPaired=true);
  await p.locator('#chooseLink').click();
  await p.locator('#savedLink #presenceText').waitFor();
+ const unlink=p.locator('#forgetPhone'),decision=p.locator('#genieConsent');
+ await p.evaluate(()=>{window.forgotten=0;GenieHost.forget=()=>{forgotten++;window.testPaired=false}});
+ await unlink.evaluate(el=>el.click());assert(await decision.isHidden());
+ await unlink.click();await decision.waitFor();assert(await p.evaluate(()=>deviceBack()));
+ await decision.waitFor({state:'detached'});
+ assert.equal(await p.evaluate(()=>forgotten),0);assert(await unlink.isVisible());
  await p.evaluate(()=>{deviceBack();deviceBack();deviceBack()});
  await text('Continue with WhatsApp').waitFor();
  assert.equal(await p.evaluate(()=>ops.length),requestCount);
@@ -243,6 +249,9 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
   GenieHost.takeLinkSettings=()=>false
  });
  await p.locator('#savedLink #presenceText').waitFor();
+ await unlink.click();await decision.locator('.consentGo').click();
+ assert.equal(await p.evaluate(()=>forgotten),1);
+ assert(await unlink.isHidden());
  await p.evaluate(()=>{
   GenieHost.takeChatLaunch=()=>true;deviceEvent('chatRoute','');
   GenieHost.takeChatLaunch=()=>false;window.testPaired=false
@@ -524,8 +533,12 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
  await videoDial.dispatchEvent('click');
  assert.equal(await p.locator('#notice').innerText(),await videoDial.getAttribute('aria-description'));
  assert.equal(await p.evaluate(()=>ops.filter(o=>o.op==='dial').length),0,'video never falls back to audio');
- await p.locator('#waDial').click();await text('Mute').click();await text('Unmute').waitFor();await shot('calling');
- await text('End call').click();await p.locator('#notice').waitFor({state:'hidden'});
+ await p.locator('#draft').focus();
+ await p.locator('#waDial').click();await p.locator('.waMute').click();await p.locator('.waMute[aria-pressed=true]').waitFor();await shot('calling');
+ assert(await p.evaluate(()=>document.activeElement!==document.querySelector('#draft')));
+ await p.locator('.waCallPhoto img').waitFor();
+ assert(await p.locator('.waSpeaker').isDisabled());
+ await p.locator('.waEnd').click();await p.locator('#notice').waitFor({state:'hidden'});
  await p.locator('#leaveRoom').click();
  assert(await p.evaluate(()=>window.preservedRow.isConnected));
  // Rebuilding the rows from this account's preview cache must not offer

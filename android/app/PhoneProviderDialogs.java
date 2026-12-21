@@ -119,7 +119,7 @@ final class PhoneProviderDialogs {
         for(int button:new int[]{-1,-2,-3})dialog.getButton(button).setFilterTouchesWhenObscured(true);
     }
     private void disconnect(String k,String who){
-        AlertDialog.Builder b=new AlertDialog.Builder(activity).setTitle(t("Disconnect ","ניתוק ")+name(k))
+        AlertDialog.Builder b=GenieDialogs.builder(activity).setTitle(t("Disconnect ","ניתוק ")+name(k))
             .setMessage(t("Genie will keep your chat history on this phone. You may need a new chat when you reconnect.",
             "ההיסטוריה תישאר בטלפון. ייתכן שיהיה צורך לפתוח שיחה חדשה בחיבור הבא.")+
             (GOOGLE.equals(k)?t(" Stop the helper with Ctrl+C in Termux to invalidate the local code."," יש לעצור את החיבור ב־Termux עם Ctrl+C כדי לבטל את הקוד."):""))
@@ -128,7 +128,7 @@ final class PhoneProviderDialogs {
         present(b);
     }
     void show(String k,String phase,String who,boolean update,boolean canStop){
-        AlertDialog.Builder b=new AlertDialog.Builder(activity).setTitle(name(k))
+        AlertDialog.Builder b=GenieDialogs.builder(activity).setTitle(name(k))
             .setNegativeButton(android.R.string.cancel,null);
         if("busy".equals(phase)){
             b.setMessage(t("An operation is in progress on this phone.","יש פעולה בתהליך בטלפון."));
@@ -174,7 +174,7 @@ final class PhoneProviderDialogs {
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         input.setHint("GGA1-…");input.setTextDirection(View.TEXT_DIRECTION_LTR);
         input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(90)});
-        AlertDialog.Builder b=new AlertDialog.Builder(activity).setTitle(t("Antigravity on this phone","Antigravity בטלפון הזה"))
+        AlertDialog.Builder b=GenieDialogs.builder(activity).setTitle(t("Antigravity on this phone","Antigravity בטלפון הזה"))
             .setMessage(t("1. Install Termux on this phone.\n2. Copy setup and paste it into Termux. Review the instructions, disable credit fallback and sign in with Google AI Pro or Ultra.\n3. Paste the private Genie code here and keep Termux running.",
                 "1. התקינו Termux בטלפון הזה.\n2. העתיקו את פקודת ההתקנה והדביקו ב־Termux. קראו את ההוראות, כבו שימוש בקרדיטים והתחברו עם Google AI Pro או Ultra.\n3. הדביקו כאן את קוד ג׳יני הפרטי והשאירו את Termux פעיל."))
             .setView(input)
@@ -199,6 +199,6 @@ final class PhoneProviderDialogs {
             default:detail=GOOGLE.equals(k)?t("Check the code and that Termux is still running.","יש לבדוק את הקוד ולוודא ש־Termux פעיל."):
                 t("Couldn’t verify this connection. Check your provider settings and try again.","לא ניתן לאמת את החיבור. יש לבדוק את הגדרות הספק ולנסות שוב.");
         }
-        present(new AlertDialog.Builder(activity).setTitle(name(k)).setMessage(detail).setPositiveButton(android.R.string.ok,null));
+        present(GenieDialogs.builder(activity).setTitle(name(k)).setMessage(detail).setPositiveButton(android.R.string.ok,null));
     }
 }

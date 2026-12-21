@@ -21,7 +21,7 @@
    try{
     if(params.telegram)await window.telegramMedia.save(target,params.telegram,params.blob);
     else if(params.direct)await window.genieFriends.saveAttachment(params.direct);
-    else await window.waDocument.saveVisual(target,params,ask,isOpen)
+    else await window.waDocument.saveVisual(target,params,ask,isOpen,save)
    }
    finally{save.disabled=false;save.removeAttribute('aria-busy')}
   },'waViewKey waViewerSave');

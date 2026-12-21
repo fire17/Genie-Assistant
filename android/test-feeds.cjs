@@ -191,8 +191,10 @@ const markup=require('../src/chat/build.cjs')();
   await p.evaluate(()=>{window.incomingMail=[];return chatFeeds.changed('gmail')});
   await p.getByText('Latest mail',{exact:true}).waitFor({state:'detached'});
   await draft.fill('email draft');await send.tap();
-  await p.locator('.feedReview').waitFor();assert.equal((await sent()).length,2);
-  await choice('gmail').tap();assert.equal((await sent())[2].address,'alex@example.invalid');
+  await p.waitForFunction(()=>sent.length===3);
+  assert(await p.locator('.feedReview').isHidden());
+  assert((await sent())[2].confirmed);
+  assert.equal((await sent())[2].address,'alex@example.invalid');
   // The subject matches a phone contact. It still requires both a target
   // choice and an explicit link confirmation before it joins any timeline.
   await route.tap();await p.locator('.feedItem:not([data-provider])').first().tap();

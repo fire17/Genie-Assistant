@@ -281,7 +281,7 @@ window.agentPeer=(()=>{
  function delivery(status){
   switch(status){
    case 'sending':return link.online(person)?
-    [t('בשליחה','Sending'),t('ממתינים לאישור מהמחשב.','Waiting for confirmation from the computer.')]:
+    [t('בשליחה','Sending'),t('ממתינים למסירה למחשב.','Waiting for delivery to the computer.')]:
     [t('ממתין לחיבור','Waiting to send'),t('נשמר בטלפון ויישלח כשהמחשב יתחבר.','Saved on this phone. Will send when the computer reconnects.')];
    case 'stored':return [t('נשמר במחשב','Saved on computer'),t('המחשב שמר את הפריט. עדיין אין אישור מסירה לסוכן.','The computer saved this item. Delivery to the agent is unconfirmed.')];
    case 'monitor':return [t('המאזין פעיל','Monitor active'),t('המאזין במחשב פעיל. עדיין אין אישור מסירה לסוכן.','A listener is active on the computer. Delivery to the agent is unconfirmed.')];
@@ -751,15 +751,18 @@ window.agentPeer=(()=>{
  }
  function record(){
   if(recording||track)return;
-  const p=person,target=toast;
+  const p=person,target=toast,reply=replyNotes.get(p);
   window.peerBubble.pause();
   recording=chatVoiceRecorder({pane,t,icon,
    done(file,seconds,review){
     recording=null;
     if(!file||link.peers.get(p.key)!==p)return;
-    if(review)voiceDrafts.set(p,{file,seconds});
-    if(person===p&&view==='chat')preview(file,true,seconds);
-    else if(review)parkVoice(p)
+    const here=person===p&&view==='chat'&&!pane.hidden;
+    if(here&&!review&&!reviewExplicitSend()&&!document.hidden&&link.online(p)&&replyNotes.get(p)===reply){
+     respond(p,{voice:true,seconds},file);return
+    }
+    voiceDrafts.set(p,{file,seconds});
+    if(here)preview(file,true,seconds);else parkVoice(p)
    },
    error:()=>warn(target,t('המיקרופון אינו זמין','Microphone unavailable'))
   })

@@ -1,5 +1,7 @@
 // Message data and attachments never go through the voice connection.
 const photos=PHOTO_SOURCES;
+// The paired desktop provides a private event binder once at startup.
+const bindWhatsAppTap=window.GenieWhatsApp?.desktop?window.GenieWhatsApp.takeTapBinder?.():null;
 const lineArt={
  poll:'M4 5v14h17M8 14v-4m5 4V5m5 9v-2',
  waVideo:'M4 5h11q1 0 1 1v12q0 1-1 1H4q-1 0-1-1V6q0-1 1-1Zm12 5 5-4v12l-5-4',
@@ -1033,6 +1035,62 @@ function refreshWishLink(post){
   node('span','',post.wishId?labels[post.wishId]||fallback:'שמירה למעקב'));
  if(post.wishId)link.append(iconEl('next'))
 }
+// One foreground decision, scoped to the initiating chat. The native modal
+// owns tab order and makes the underlying conversation inert while open.
+window.genieConsent=({title,detail,action,trigger,dir='auto',valid=()=>true})=>new Promise(resolve=>{
+ const owner=active,jid=owner?.jid,route=glass.dataset.feedRoute;
+ const dialog=node('dialog'),heading=node('h2','',title),body=node('p','',detail),row=node('div');
+ let done=false;
+ const current=()=>!document.hidden&&active===owner&&active?.jid===jid&&glass.dataset.feedRoute===route&&
+  (!trigger||trigger.isConnected&&!trigger.closest('[hidden],[inert]'))&&valid();
+ if(by('genieConsent')||!dialog.showModal||!current())return resolve(false);
+ dialog.id='genieConsent';dialog.dir=stage.dir;dialog.lang=stage.dir==='ltr'?'en':'he';
+ dialog.setAttribute('role','alertdialog');dialog.setAttribute('aria-modal','true');
+ dialog.setAttribute('aria-labelledby',heading.id='consentTitle');
+ dialog.setAttribute('aria-describedby',body.id='consentDetail');body.dir=dir;
+ const cancel=btn(stage.dir==='ltr'?'Cancel':'ביטול','consentCancel',dismiss);
+ const approve=btn(action,'consentGo',e=>{if(e.isTrusted)finish(current())});
+ cancel.autofocus=true;
+ row.append(cancel,approve);dialog.append(heading,body,row);
+ const watch=new MutationObserver(()=>{if(!dialog.isConnected||!current())dismiss()});
+ function finish(ok){
+  if(done)return;
+  done=true;watch.disconnect();
+  window.removeEventListener('keydown',escape,true);
+  window.removeEventListener('pagehide',dismiss);
+  window.removeEventListener('popstate',dismiss);
+  document.removeEventListener('visibilitychange',dismiss);
+  dialog.close();dialog.remove();resolve(ok);
+  if(!trigger)return;
+  const restore=()=>{
+   if(trigger.isConnected&&active===owner&&!document.hidden&&!by('genieConsent'))trigger.focus({preventScroll:true})
+  };
+  // The viewer re-enables Save in its own cleanup, after the decision resolves.
+  if(trigger.disabled)requestAnimationFrame(()=>{if(document.activeElement===document.body)restore()});
+  else restore()
+ }
+ function dismiss(){finish(false)}
+ function escape(e){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();dismiss()}}
+ dialog.oncancel=e=>{e.preventDefault();dismiss()};
+ dialog.onclose=dismiss;
+ dialog.onclick=e=>{
+  if(e.target!==dialog)return;
+  const r=dialog.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismiss()
+ };
+ document.body.append(dialog);
+ try{dialog.showModal()}catch{return dismiss()}
+ window.addEventListener('keydown',escape,true);
+ window.addEventListener('pagehide',dismiss);
+ window.addEventListener('popstate',dismiss);
+ document.addEventListener('visibilitychange',dismiss);
+ watch.observe(document.body,{childList:true});
+ watch.observe(stage,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','inert','data-feed-route']})
+});
+window.genieConsent.back=()=>{
+ const d=by('genieConsent');if(!d)return false;
+ d.querySelector('.consentCancel').click();return true
+};
 LINKED_FORMATTER
 // A playback job or selection can outlive a row. Never let a long-lived
 // post keep a detached subtree alive just to speed up receipt changes.
@@ -1311,6 +1369,7 @@ EMOJI_PICKER
 SELECTION_ACTIONS
 DOCK_LOGIC
 function goBack(){
+ if(window.genieConsent.back())return;
  if(window.agentPeer?.back())return;
  if(window.genieCamera?.back())return;
  if(window.waUpload?.back())return;

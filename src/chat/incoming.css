@@ -1,15 +1,118 @@
-.waIncoming button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:55px;border-radius:32px;font-weight:600}
-.waIncoming .waAnswer{color:#17203c;background:var(--silica)}
-.waIncoming svg{width:22px;height:22px}
-.waIncoming .waEnd svg{transform:rotate(135deg)}
-#waGate .waCameraUpgrade{margin-bottom:12px;width:100%;background:#d8faff13;color:#c3fff9;box-shadow:inset 0 0 0 1px #c3fff924}
-#waGate .waCameraUpgrade.requested{background:var(--silica);color:#17203c}
-.waCameraUpgrade svg{width:21px;height:21px}
-.waRinging{position:relative;isolation:isolate}
-.waRinging:before,.waRinging:after{content:'';position:absolute;inset:-10px;border-radius:50%;border:1px solid #9cffe0aa;z-index:-1}
-.waRinging:after{inset:-19px;border-color:#b0cbff44}
+/* The call shares the chat's safe area and the actual visible WebView.
+   The keypad stays put as photos resolve or caller status changes. */
+#stage[data-wa-screen=calling] #waGate{
+ background:radial-gradient(ellipse at 8% 20%,#1450686b,transparent 66%),
+ radial-gradient(ellipse at 95% 43%,#594c9970,transparent 72%),#10172a
+}
+#stage[data-wa-screen=calling] #waGate .waShell{padding-top:var(--safe-head,22px)}
+#stage[data-wa-screen=calling] #waGate .waBrand{display:none}
+#stage[data-wa-screen=calling] #waGate .waShell .waPage{max-width:none;padding:0;container:voiceCall / size;overscroll-behavior:contain}
+#waGate .waPage>.waCallScreen:first-child{
+ --key:clamp(44px,min(18.5cqw,10cqh),74px);
+ --space:clamp(8px,3cqh,27px);
+ --pad:clamp(8px,4.4cqw,18px);
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:100%;height:100%;
+ padding:clamp(7px,1.2cqh,13px) var(--pad) var(--pad);margin:0
+}
+.waCallHead{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;direction:ltr;margin-inline:-4px}
+#waGate .waCallHead button{
+ width:clamp(42px,14cqw,55px);aspect-ratio:1;min-height:0;padding:0;border-radius:50%;color:white;
+ background:#2b3b50;box-shadow:inset 0 0 0 1px #b4f9ff16
+}
+#waGate .waCallHead .waCallGlyph{width:51%;height:51%}
+#stage #waGate .waCallScreen .waCaller h1{
+ display:block;font:510 18px/1.34 Heebo,sans-serif;text-align:center;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.waCallStatus{color:#e1e9ff;line-height:1.25;margin:1px 0 0;font-size:15px;font-variant-numeric:tabular-nums;text-wrap:balance}
+.waCallCenter{
+ position:relative;min-width:0;min-height:0;display:grid;place-items:center;
+ grid-template-rows:minmax(0,1fr) auto auto auto;container:callPhoto / size
+}
+.waCallPhoto{
+ width:min(59cqw,70cqh);height:auto;aspect-ratio:1;top:6%;isolation:isolate;
+ font-size:min(23cqw,27cqh);color:#f6fbff;background:linear-gradient(145deg,#6296ac,#3b466c 65%,#4f4777);
+ box-shadow:0 8px 42px #0002
+}
+.waCallPhoto>span,.waCallPhoto svg{width:72%;height:72%;display:grid;place-items:center}
+.waCallPhoto svg{width:61%;height:61%}
+.waCallPhoto img{margin:0}
+.waRinging:before{content:'';position:absolute;inset:-8px;border-radius:50%;border:1px solid #9cffe073;z-index:-1}
 @media(prefers-reduced-motion:no-preference){
- .waRinging:before,.waRinging:after{animation:waRing 2.1s ease-out infinite}
- .waRinging:after{animation-delay:.4s}
- @keyframes waRing{0%{transform:scale(.9);opacity:0}20%{opacity:1}100%{transform:scale(1.42);opacity:0}}
+ .waRinging:before{animation:waRing 2.1s ease-out infinite}
+ @keyframes waRing{0%{transform:scale(.95);opacity:0}20%{opacity:1}100%{transform:scale(1.26);opacity:0}}
+}
+.waCallCenter .waInviteList,.waCallRequest,.waCallError{
+ position:relative;margin:3px 0 9px;font-size:14px;max-width:100%;line-height:1.35;color:#edf5ff;
+ overflow-wrap:anywhere;overflow:auto;max-height:3em
+}
+.waCallRequest,.waCallError{
+ padding:6px 12px;background:#14243eec;color:#abfff1;border-radius:20px;
+ max-height:4em;z-index:1
+}
+.waCallError{color:#ffcece}
+.waCallDetails:not([hidden]){
+ grid-row:1;display:flex;flex-direction:column;align-items:center;gap:12px;
+ min-height:0;max-height:100%;overflow:auto;position:relative;z-index:1
+}
+#waGate button.waCallChat{min-height:42px;padding:7px 19px;border-radius:24px;color:#a9fff6;background:#153946}
+.waCallChat svg{width:20px;height:20px;display:block}
+.waCallTray{
+ direction:ltr;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ width:100%;background:linear-gradient(152deg,#182334,#121a2a);
+ box-shadow:inset 0 0 0 1px #c8ecff23,0 8px 34px #0b112333;
+ border-radius:clamp(26px,14cqw,54px);padding:var(--space) 12px;row-gap:var(--space)
+}
+.waCallTray.waIncoming{grid-template-columns:repeat(2,minmax(0,1fr))}
+#waGate .waCallTray button{
+ min-width:0;min-height:0;flex-direction:column;gap:clamp(4px,1.7cqh,15px);background:none;color:#fcfdff;
+ padding:0;font-size:13.5px;line-height:1.22;font-weight:450;border-radius:var(--key)
+}
+#waGate .waKeyName{white-space:nowrap}
+#waGate .waCallScreen button:disabled{cursor:default;opacity:1}
+#waGate .waCallScreen button:disabled svg{opacity:.3}
+#waGate .waCallScreen button:disabled .waKeyName{color:#d5dce7}
+#waGate .waCallScreen button:focus-visible{outline:2px solid #adfff6;outline-offset:2px}
+.waCallGlyph{display:grid;place-items:center}
+.waCallTray .waCallGlyph{
+ width:var(--key);height:var(--key);background:#263345;color:white;border-radius:50%
+}
+#waGate .waCallGlyph svg{width:100%;height:100%;display:block}
+#waGate .waCallTray svg{width:38%;height:38%;stroke-width:2.2}
+#waGate .waCallGlyph :is(.callAdd,.callEnd,.callShare,.callCamera)>path:first-child{fill:currentColor;stroke:none}
+#waGate .waCallGlyph .callDots{stroke-width:4.2}
+#waGate .waCallGlyph .callMin{stroke-width:2.2}
+#waGate .waCallTray .waEnd .waCallGlyph{background:#e60338}
+.waCallTray .waAnswer .waCallGlyph{background:#00a275}
+.waCallTray :is(.requested,[aria-pressed=true]) .waCallGlyph{background:#a7fbef;color:#172840}
+.waCallTray .waMute[aria-pressed=true] svg{color:#152536}
+#stage:has(>.waReturnCall) #glass{--content-top:calc(var(--safe-head,0px) + 41px)}
+#stage .waReturnCall{
+ z-index:105;position:absolute;top:calc(var(--safe-head,0px) * var(--ratio,1));
+ left:50%;transform:translateX(-50%) scale(var(--ratio,1));transform-origin:top center;display:flex;align-items:center;justify-content:center;gap:7px;
+ border-radius:30px;min-height:38px;padding:6px 15px;background:#147865;color:#fff;
+ box-shadow:inset 0 0 0 1px #e6fffa35,0 3px 12px #09152859;font:600 14px/1.25 Heebo,sans-serif;font-variant-numeric:tabular-nums
+}
+#stage .waReturnCall svg{display:block;width:17px;height:17px}
+#stage:not(.in-chat) .waReturnCall{display:none}
+@container voiceCall (max-height:540px){
+ #waGate .waPage>.waCallScreen:first-child{--space:10px;--pad:12px}
+ .waCallPhoto{top:0}
+ .waCallTray{border-radius:30px}
+}
+@container voiceCall (aspect-ratio > 1/1){
+ #waGate .waPage>.waCallScreen:first-child{
+  --pad:14px;--space:clamp(8px,5cqh,22px);--key:clamp(42px,min(12cqw,21cqh),72px);
+  grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto minmax(0,1fr);
+  gap:0 14px;direction:ltr;padding:6px var(--pad) 10px
+ }
+ .waCallHead{grid-column:1/-1;margin:0 0 4px}
+ #waGate .waCallHead button{width:43px}
+ .waCallCenter{grid-column:1;grid-row:2}
+ .waCallPhoto{width:min(72cqw,76cqh);top:0}
+ .waCallTray{align-self:center;grid-area:2/2;padding-inline:4px}
+ #waGate .waCallTray button{font-size:13px;gap:4px}
+}
+@container voiceCall (max-height:252px){
+ #waGate .waPage>.waCallScreen:first-child{--space:6px;--key:40px;min-height:206px}
+ #waGate .waCallTray button{font-size:12px}
 }

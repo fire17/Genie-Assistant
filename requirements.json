@@ -555,6 +555,14 @@
               "quality": "test",
               "priority": 1,
               "note": "Packaged tests compare both writing directions across two menu cycles and a long press. Android uses the same reply side and inset outline, and a scale check covers fractional display widths. Confirm perceived continuity on a handset."
+            },
+            {
+              "id": "R406",
+              "request": "Use the shared Genie dialog style for app-owned decisions and normal conversation components for any optional message, file or voice review.",
+              "progress": 96,
+              "quality": "test",
+              "priority": 1,
+              "note": "The dialog guard checks Android and browser code. Native alerts share one factory. Optional media review uses the chat voice player, including playback and seeking. Verify native styling at large text sizes and on older Android devices."
             }
           ]
         },
@@ -656,7 +664,7 @@
               "progress": 95,
               "quality": "verified",
               "priority": 0,
-              "note": "A protected item cannot gain a second selection. Removing other items restores the single-item control. Packaged tests cover protected staging, updated captions, approval cancellation and revoked capability without sending as regular media. Confirm receipt on another phone."
+              "note": "A protected item cannot gain a second selection. Removing other items restores the single-item control. Packaged tests cover protected staging, updated captions, single-action transfer binding, cancellation and revoked capability without sending as regular media. Confirm receipt on another phone."
             },
             {
               "id": "R348",
@@ -729,6 +737,22 @@
               "quality": "verified",
               "priority": 1,
               "note": "Build 164 defaults to saving. Packaged tests cover both choices, native pause, mute, denied and delayed permissions, re-entry, microphone release and provider review before staging. Decoded audio contains both tones across a resume. Inactive drafts expire after 30 minutes and closing the process clears memory. Unsupported WebViews keep a playable draft. Verify incoming calls and try both choices on a phone."
+            },
+            {
+              "id": "R405",
+              "request": "Start calls and send messages, voice notes and attachments with one explicit action. Skip duplicate reviews by default across chat types, preserving permissions and the chosen destination.",
+              "progress": 97,
+              "quality": "test",
+              "priority": 1,
+              "note": "Tests cover explicit release and Send, locked and interrupted recordings, contact sharing, optional review, one-use transfer IDs, retries, view-once media and changed destinations. Verify real device sends, incoming notification actions and video consent on a live call."
+            },
+            {
+              "id": "R407",
+              "request": "Inventory repeat confirmations for calls and sending so individual exceptions can be chosen later.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "The confirmation inventory distinguishes shared Android alert sites, chat review paths and desktop prompts from original Send actions, OS permissions and destructive decisions."
             }
           ]
         },
@@ -804,7 +828,7 @@
               "request": "Make WhatsApp voice calls directly in Genie Chat.",
               "progress": 65,
               "quality": "test",
-              "note": "Foreground one-to-one audio with a native microphone and speaker bridge, mute and end. Offline audio frame and UI tests pass. Call negotiation and remote audio require a real contact test.",
+              "note": "Foreground audio includes mute, speaker routing, end and a return control. Synthetic call and offline audio tests pass. Verify live routing, Bluetooth restoration and remote audio with a willing contact.",
               "priority": 0
             },
             {
@@ -1213,7 +1237,7 @@
               "progress": 86,
               "quality": "test",
               "priority": 1,
-              "note": "Android's opt-in background service offers Answer and Decline while the conversation screen is closed. One-use actions open the matching confirmation after unlock. Check phone delivery under actual power restrictions. A force-stopped app cannot take calls."
+              "note": "Answer and Decline use the matching live offer once. Notification actions require unlock. Tests cover stale call IDs, repeat taps, minimize and the ringing screen. Verify incoming delivery with Android power restrictions."
             },
             {
               "id": "R224",
@@ -1285,7 +1309,7 @@
               "progress": 74,
               "quality": "test",
               "priority": 1,
-              "note": "Select the specific members in the linked group and review in the host. The pinned library supports 2 to 31 remote participants. Synthetic tests cover confirmation, membership change, cancellation and call controls. Live group interoperability needs testing."
+              "note": "Select 2 to 31 remote participants and tap Call. The engine rechecks group membership and consumes the matching ticket once. Synthetic checks cover changes, cancellation, and call controls. Verify live group audio."
             },
             {
               "id": "R232",
@@ -1293,7 +1317,7 @@
               "progress": 52,
               "quality": "test",
               "priority": 1,
-              "note": "Android supports an experimental foreground camera upgrade during a linked audio call. Separate one-use approval, peer acceptance, permission and AVC frame handling have offline tests. Real relay and device compatibility are unverified. Direct incoming video, group video and desktop camera support remain open."
+              "note": "Android supports an experimental foreground camera upgrade during a linked audio call. A deliberate video action on the current call, peer acceptance, permission and AVC frame handling have offline tests. Real relay and device compatibility are unverified. Direct incoming video, group video and desktop camera support remain open."
             },
             {
               "id": "R233",
@@ -1333,7 +1357,7 @@
               "progress": 92,
               "quality": "test",
               "priority": 1,
-              "note": "Synced names, times and emoji filters with local participant search. Long lists render in batches. Changes still require approval. Check a real large group. Three popular reactions use a shared count to avoid overflowing a narrow bubble. The existing detail sheet retains the individual counts."
+              "note": "Synced names, times and emoji filters with local participant search. Long lists render in batches. Changing or removing a reaction takes one explicit tap. Check a real large group. Three popular reactions use a shared count to avoid overflowing a narrow bubble. The existing detail sheet retains the individual counts."
             },
             {
               "id": "R237",
@@ -1341,7 +1365,7 @@
               "progress": 81,
               "quality": "test",
               "priority": 1,
-              "note": "Single and multiple choice polls support host approval, vote changes and withdrawals. Local results use the latest synced vote from each participant. Some histories may lack older ballots. Real account delivery is unverified."
+              "note": "Single and multiple choice polls support one-tap creation, vote changes and withdrawals. Local results use the latest synced vote from each participant. Some histories may lack older ballots. Real account delivery is unverified."
             },
             {
               "id": "R238",
@@ -1357,7 +1381,7 @@
               "progress": 92,
               "quality": "verified",
               "priority": 1,
-              "note": "Gallery, camera, documents, MP3, WAV, M4A, AAC and linked stickers stay in reach. Preview and explicit host confirmation precede sending. Physical sharing and codec testing remain. One attachment menu defines order, glyphs and labels on all media routes. Telegram and agents expose only their available actions, with explanations for disabled items. The packaged gallery checks nine touch targets across two aligned rows without horizontal scrolling."
+              "note": "Gallery, camera, documents, MP3, WAV, M4A, AAC and linked stickers stay in reach. The initial Send action submits the selected item once. Physical sharing and codec testing remain. One attachment menu defines order, glyphs and labels on all media routes. Telegram and agents expose only their available actions, with explanations for disabled items. The packaged gallery checks nine touch targets across two aligned rows without horizontal scrolling."
             },
             {
               "id": "R240",
@@ -1397,7 +1421,7 @@
               "progress": 91,
               "quality": "test",
               "priority": 1,
-              "note": "Mixed batches send in thread order after host review. Go and bridge fixtures check changed content, private sources and stopping after an uncertain result. Confirm delivery with a linked recipient. Back and Escape restore filtered recipients, scroll and selection without triggering a send."
+              "note": "Mixed batches send in thread order after choosing the recipient and tapping Forward. Go and bridge fixtures check changed content, private sources and stopping after an uncertain result. Confirm delivery with a linked recipient. Back and Escape restore filtered recipients, scroll and selection without triggering a send."
             },
             {
               "id": "R245",
@@ -1701,7 +1725,7 @@
               "progress": 94,
               "quality": "test",
               "priority": 1,
-              "note": "Google registered the signed Android client in the dedicated test project. Gmail Inbox search and read-only access, optional reviewed replies and named attachment labels are implemented. Verify sign-in and Google consent on the phone, including one account with a conflicting Console warning."
+              "note": "Google registered the signed Android client in the dedicated test project. Gmail Inbox search and read-only access, optional replies with a visible destination and one Send action and named attachment labels are implemented. Verify sign-in and Google consent on the phone, including one account with a conflicting Console warning."
             },
             {
               "id": "R311",
@@ -1893,7 +1917,7 @@
               "progress": 93,
               "quality": "good",
               "priority": 0,
-              "note": "Delivered in 121 for WhatsApp text, replies and mentions. Chat uses a recent unobscured action once, keeps destination checks, and leaves separate approvals for attachments and sensitive actions. Retest on the phone."
+              "note": "Delivered in 121 for WhatsApp text, replies and mentions. Chat uses a recent unobscured action once, keeps destination checks, and applies the same single action to attachments. Sensitive account changes still need approval. Retest on the phone."
             },
             {
               "id": "R307",
@@ -1958,6 +1982,14 @@
               "quality": "verified",
               "priority": 0,
               "note": "Confirmed delivery acknowledgements for five distinct notes on a paired phone and receipt of a voice reply targeting one note. Synthetic tests cover playback, duplicate frames, text replies and cancellation while retaining a draft. The new gesture is tracked separately. Reopened for paired voice reliability. An actual browser encoder and a synthetic source exercised preview, explicit Send, replay and recovery with an isolated peer in both layout directions. Verify the latest flow on the phone."
+            },
+            {
+              "id": "R404",
+              "request": "Use a WhatsApp-style call screen with the contact at the top, a large centered portrait, minimize and return, and a bottom tray for Speaker, Video, Mute, More, Share and End. Hide the keyboard on entry.",
+              "progress": 94,
+              "quality": "test",
+              "priority": 1,
+              "note": "Packaged call tests cover both directions, compact and landscape windows, avatar fallback, minimize, return, video requests and call controls. Add participant and screen sharing are disabled until supported. Test live audio route changes and focus on Android."
             }
           ]
         },

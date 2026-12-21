@@ -13,26 +13,42 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
    window.requests=[];
    window.current={jid:'peer@example',name:'אורי',id:'offer-a',phase:'incoming'};
-   window.reviews=[];
+   window.reviews=[];window.videoActions=[];
    window.GenieWhatsApp={canUpgradeVideo:()=>true,videoUpgrade:id=>reviews.push(id),request(id,raw){
     const r=JSON.parse(raw);requests.push(r);let v={};
     switch(r.op){
-     case 'state':v={phase:'online',linked:true,rev:1,call:current};break;
+     case 'state':v={phase:'online',linked:true,rev:1,call:current,avatarRev:window.photoRev||1};break;
+     case 'avatar':{
+      const canvas=document.createElement('canvas');
+      canvas.width=180;canvas.height=140;
+      if(!window.photoRev)v={bytes:canvas.toDataURL('image/jpeg').split(',')[1],mime:'image/jpeg',ttl:90};
+      else v={missing:true};
+      break
+     }
      case 'list':v.chats=[];break;
      case 'answer':
       if(!window.accept){v.error='cancelled';break}
-      v.call=window.current={...current,phase:'active',videoAvailable:true,since:Date.now()};break;
+      v.call=window.current={...current,phase:'active',videoAvailable:true,since:Date.now(),speaker:false};break;
      case 'hangup':case 'reject':window.current=null;break;
-     case 'mute':current.muted=r.flag;v.call=current;break
+     case 'mute':current.muted=r.flag;v.call=current;break;
+     case 'speaker':current.speaker=r.flag;v.call=current;break
     }
     setTimeout(()=>waReply(id,JSON.stringify(v)),8)
    }}
   });
   await p.goto('https://appassets.androidplatform.net/index.html');
-  await p.evaluate(()=>deviceInsets(390,900,32,24,0));
+  await p.evaluate(()=>{document.querySelector('#stage').dir='ltr';deviceInsets(390,900,32,24,0)});
   const click=name=>p.locator('#waGate').getByRole('button',{name,exact:true}).click();
   const ops=op=>p.evaluate(op=>requests.filter(r=>r.op===op),op);
   await p.locator('.waAnswer').waitFor();
+  const gate=p.locator('#waGate'),photo=gate.locator('.waCallPhoto img.waPortrait');
+  await photo.waitFor();
+  assert.equal((await ops('avatar'))[0].jid,'peer@example');
+  await gate.locator('.waCallMin').tap();
+  await p.locator('.waReturnCall').waitFor();
+  await p.waitForFunction(()=>requests.filter(r=>r.op==='state').length>=3);
+  assert(await gate.isHidden(),'a state poll must not reopen a minimized call');
+  await p.locator('.waReturnCall').tap();
   if(process.env.SHOTS){await p.waitForTimeout(500);await p.screenshot({path:path.join(process.env.SHOTS,'incoming.png')})}
   assert.equal((await ops('answer')).length,0);
   assert.equal((await ops('dial')).length,0);
@@ -45,19 +61,59 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await p.locator('.waCameraUpgrade').count(),0);
   await click('Answer');
   await p.locator('.waCameraUpgrade').waitFor();
+  async function layout(w,h,dir,left=0,right=0){
+   await p.setViewportSize({width:w,height:h});
+   await p.evaluate(([w,h,d,l,r])=>{document.querySelector('#stage').dir=d;deviceInsets(w,h,24,16,0,l,r)},[w,h,dir,left,right]);
+   await p.waitForFunction(d=>document.querySelector('.waCallScreen')?.dir===d,dir);
+   await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+   const controls=await gate.locator('.waCallTray button').evaluateAll(keys=>keys.map(k=>{
+    const {x,y,width,height}=k.firstChild.getBoundingClientRect();
+    return {x,y,width,height,hit:k.contains(document.elementFromPoint(x+width/2,y+height/2))}
+   }));
+   assert.equal(controls.length,6);
+   for(const {x,y,width,height,hit} of controls)
+    assert(hit&&x>=left&&x+width<=w-right&&y>=24&&y+height<=h-16&&Math.abs(width-height)<1,'safe circular hit targets');
+   assert(controls[0].x<controls[1].x&&controls[1].x<controls[2].x&&controls[2].y<controls[5].y);
+   const face=await photo.boundingBox(),tray=await gate.locator('.waCallTray').boundingBox();
+   assert(face&&Math.abs(face.width-face.height)<1);
+   assert(w>h?face.x+face.width<tray.x:face.y+face.height<tray.y);
+   if(w<h){
+    assert(Math.abs(face.width/w-.54)<.025);
+    assert(Math.abs((face.y+face.height/2)/h-.41)<.05);
+    assert(Math.abs(controls[0].width/w-.185)<.02)
+   }
+  }
+  await layout(390,900,'ltr');
+  await layout(660,320,'rtl',0,40);
+  await layout(320,700,'ltr');
+  assert(await gate.locator('.waCallShare').isDisabled()&&await gate.locator('.waCallAdd').isDisabled());
+  await click('More');assert(await gate.locator('.waCallChat').isVisible());
+  await p.evaluate(()=>deviceBack());assert(await gate.locator('.waCallChat').isHidden());
+  await p.evaluate(()=>deviceBack());assert(await gate.isHidden());
+  await p.locator('.waReturnCall').tap();
+  await click('Speaker');
+  await gate.locator('.waSpeaker[aria-pressed=true]').waitFor();
+  assert.deepEqual(await ops('speaker'),[{op:'speaker',id:'offer-a',flag:true}]);
   assert.deepEqual(await p.evaluate(()=>reviews),[]);
-  await click('Request video');
+  await click('Video');
   assert.deepEqual(await p.evaluate(()=>reviews),['offer-a']);
-  await p.evaluate(()=>current.videoRequest=true);
+  await p.evaluate(()=>GenieWhatsApp.videoAction=(id,incoming)=>videoActions.push([id,incoming]));
+  await click('Video');
+  await p.evaluate(()=>{current.videoRequest=true;window.photoRev=2});
   await click('Mute');
-  await p.getByRole('button',{name:'Review video request'}).waitFor();
+  await p.getByRole('button',{name:'Accept video'}).waitFor();
+  await photo.waitFor({state:'detached'});
+  assert.deepEqual(await p.evaluate(()=>videoActions),[['offer-a',false]]);
   assert.deepEqual(await p.evaluate(()=>reviews),['offer-a']);
-  await click('Review video request');
-  assert.deepEqual(await p.evaluate(()=>reviews),['offer-a','offer-a']);
+  await click('Accept video');
+  assert.deepEqual(await p.evaluate(()=>videoActions),[['offer-a',false],['offer-a',true]]);
   await p.evaluate(()=>current.group=true);
   await click('Unmute');
   await p.locator('.waCameraUpgrade').waitFor({state:'detached'});
+  assert(await gate.locator('.waCallVideo').isDisabled());
   await click('End call');
+  assert.equal((await ops('hangup'))[0].id,'offer-a');
+  assert((await ops('mute')).every(r=>r.id==='offer-a'));
   await p.locator('#waGate').waitFor({state:'hidden'});
   await p.evaluate(()=>window.current={jid:'two@example',name:'נועה',id:'offer-b',phase:'incoming'});
   await click('Decline');

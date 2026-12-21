@@ -17,29 +17,21 @@
 #stage.landscape #waGate :is(.waNumber,.waCode){margin-bottom:8px;padding-block:8px}
 #stage.landscape #waGate .waProgress{margin-bottom:10px}
 #stage.landscape #waGate .waSpinner{width:68px;margin-bottom:14px}
-#stage.landscape #waGate .waPortrait{width:82px;height:82px;margin-bottom:16px;font-size:36px}
-#stage.landscape #waGate .waInviteList{margin:0 0 10px;max-height:44px}
 #stage.landscape #waGate .waPhoneIcon{display:none}
 #stage.landscape #waGate .waWarning{margin:4px 0 0}
 #stage.landscape[data-ime] #waGate .waBrand{display:none}
 @container linking (min-width:560px){
- #stage.landscape #waGate :is(.waPage:has(.waHero,.waQR,.waPortrait),.waPage:has(.waNumber,.waCode)){
+ #stage.landscape #waGate :is(.waPage:has(.waHero,.waQR),.waPage:has(.waNumber,.waCode)){
   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);column-gap:clamp(18px,5cqw,54px);
   align-content:safe center;justify-items:center;max-width:864px
  }
- #stage.landscape #waGate :where(.waPage:has(.waHero,.waQR,.waPortrait,.waNumber,.waCode))>*{grid-column:2;min-width:0;margin-block:0}
+ #stage.landscape #waGate :where(.waPage:has(.waHero,.waQR,.waNumber,.waCode))>*{grid-column:2;min-width:0;margin-block:0}
  #stage.landscape[data-wa-screen=welcome] #waGate .waPage{padding-block:2px}
  #stage.landscape[data-wa-screen=welcome] #waGate .waPage .waHero{grid-area:1/1/4;max-width:100%;width:min(92%,calc(var(--usable)*.58))}
  #stage.landscape[data-wa-screen=welcome] #waGate .waPage h1{grid-area:4/1;align-self:end;padding-bottom:5px}
  #stage.landscape[data-wa-screen=welcome] #waGate .waPage .waCopy{grid-area:5/1;align-self:start;font-size:15px;line-height:1.32;max-width:100%;margin:0}
  #stage.landscape[data-wa-screen=welcome] #waGate .waPage .waFoot{grid-row:5;align-self:start;width:100%;padding-top:5px}
  #stage.landscape #waGate .waPage .waQR{grid-area:1/1/5;width:min(230px,100%);height:auto;aspect-ratio:1}
- #stage.landscape #waGate .waPage .waPortrait{grid-area:1/1/4;align-self:center;margin:10px 0 24px}
- #stage.landscape[data-wa-screen=calling] #waGate .waPage h1{grid-area:4/1}
- #stage.landscape[data-wa-screen=calling] #waGate .waPage .waCopy{grid-area:5/1;font-size:15px;margin:0}
- #stage.landscape[data-wa-screen=calling] #waGate .waPage .waControls{grid-row:3;align-self:center}
- #stage.landscape[data-wa-screen=calling] #waGate .waPage .waCameraUpgrade{grid-row:2;margin-block:4px}
- #stage.landscape[data-wa-screen=calling] #waGate .waPage .waInviteList{grid-row:1}
  #stage.landscape:is([data-wa-screen=number],[data-wa-screen=code]) #waGate h1{grid-area:1/1;align-self:end}
  #stage.landscape:is([data-wa-screen=number],[data-wa-screen=code]) #waGate .waCopy{grid-area:2/1/4;align-self:start;margin-top:8px}
  #stage.landscape #waGate .waPage .waCancelMode{grid-area:4/1;margin-top:0}

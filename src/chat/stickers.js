@@ -117,6 +117,8 @@ const stickers=(()=>{
    key.setAttribute('aria-label',l('שליחת מדבקה','Send sticker'));key.append(iconEl('waStickerTab'));
    star.append(iconEl('star'));tile.append(key,star);refresh();batch.append(tile);
    lazyImage(key,'preview',{jid:item.jid,id:item.id},item.thumbRev);
+   if(route==='whatsapp')bindWhatsAppTap?.(key,()=>t===active&&key.classList.contains('waReady')&&
+    {op:'sendSticker',jid:t.jid,id:item.id,before:item.jid,text:replyTarget?.id||''});
    async function favorite(){
     if(star.hasAttribute('aria-busy'))return;
     star.setAttribute('aria-busy','true');

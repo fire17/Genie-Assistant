@@ -9,6 +9,41 @@ import (
 	mc "github.com/purpshell/meowcaller"
 )
 
+func TestScreenControlsAreCallScoped(t *testing.T) {
+	e, s := local(t)
+	s.mu.Lock()
+	s.linked = true
+	s.mu.Unlock()
+	s.offerID, s.mode, s.sound = "second", "ringing", newAudio()
+	press := func(op, id string, flag bool) object {
+		t.Helper()
+		r, err := e.action(request{Op: op, ID: id, Flag: flag})
+		if err != nil {
+			t.Fatal(err)
+		}
+		voice, _ := r["call"].(object)
+		return voice
+	}
+	for _, op := range []string{"mute", "hangup"} {
+		if live := press(op, "first", true); live["id"] != "second" || live["muted"] != false {
+			t.Fatal("stale tap changed the next call")
+		}
+	}
+	if press("mute", "second", true)["muted"] != true || press("mute", "second", false)["muted"] != false {
+		t.Fatal("ringing call mute")
+	}
+	if press("hangup", "second", false) != nil {
+		t.Fatal("could not end matching call")
+	}
+	s.offerID, s.mode = "third", "incoming"
+	press("mute", "third", true)
+	press("hangup", "third", false)
+	press("hangup", "", false)
+	if s.mode != "incoming" || s.muted {
+		t.Fatal("unanswered offer changed")
+	}
+}
+
 func TestNotificationActionsAndMediaAreCallScoped(t *testing.T) {
 	e, s := local(t)
 	do := func(id, op string) object {

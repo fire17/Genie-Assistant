@@ -75,6 +75,28 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.deepEqual(await p.evaluate(()=>opened.splice(0)),['https://example.org/a?q=1']);
   await c.locator('.waTextLink').tap();
   assert.deepEqual(await p.evaluate(()=>opened),['https://example.org/a?q=1']);
+  // Browser fallback, including keyboard, Android Back, cancellation and a stale target.
+  await p.evaluate(()=>{
+   delete GenieWhatsApp.openWeb;opened.length=0;
+   window.open=(...args)=>opened.push(args)
+  });
+  const prompt=p.locator('#genieConsent[role=alertdialog]'),link=c.locator('.waTextLink');
+  await card.tap();await prompt.waitFor();
+  assert.equal(await prompt.locator('#consentDetail').textContent(),'example.org\nhttps://example.org/a?q=1');
+  assert(await prompt.locator('.consentCancel').evaluate(el=>el===document.activeElement));
+  await prompt.locator('.consentGo').evaluate(el=>el.click());
+  assert(await prompt.isVisible());
+  await p.keyboard.press('Escape');await prompt.waitFor({state:'detached'});
+  assert(await card.evaluate(el=>el===document.activeElement));
+  await link.tap();assert(await p.evaluate(()=>deviceBack()));
+  await prompt.waitFor({state:'detached'});assert(await link.isVisible());
+  assert.deepEqual(await p.evaluate(()=>opened),[]);
+  await link.tap();await prompt.locator('.consentGo').tap();
+  assert.deepEqual(await p.evaluate(()=>opened.splice(0)),[['https://example.org/a?q=1','_blank','noopener,noreferrer']]);
+  await link.tap();await prompt.waitFor();
+  await p.evaluate(()=>document.querySelector('#leaveRoom').click());
+  await prompt.waitFor({state:'detached'});
+  assert.deepEqual(await p.evaluate(()=>opened),[]);
   assert.deepEqual(errors,[]);console.log('Inbox and caption formatting, inert markup, link validation and explicit opening passed');
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,7 +1,6 @@
 package io.akeyo.genie.qa;
 
 import android.Manifest;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.ClipData;
 import android.content.ClipDescription;
@@ -59,7 +58,10 @@ final class WhatsApp {
     private final ChatVideo video;
     private String connected="";
     private boolean resumeCall;
-    private static final String CALL_NOTE="\n\nAllow notification controls to continue connected calls in the background. Otherwise keep Genie Chat open.";
+    private final ChatSendTap sendTap=new ChatSendTap();
+    private String conferenceTicket="";
+    private long actionEpoch;
+    private void clearActions(){actionEpoch++;conferenceTicket="";sendTap.clear();}
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
         "friendSignals","quickReply","refreshButtons",
@@ -113,7 +115,7 @@ final class WhatsApp {
         if(prompting){error(id);return;}
         boolean on=!alertsEnabled();
         prompting=true;
-        new AlertDialog.Builder(host).setTitle(on?"הפעלת התראות WhatsApp":"כיבוי התראות WhatsApp")
+        GenieDialogs.builder(host).setTitle(on?"הפעלת התראות WhatsApp":"כיבוי התראות WhatsApp")
             .setMessage(on?"החיבור של Genie Chat יישאר פעיל ברקע. נציג התראה קבועה בזמן החיבור. התראות על הודעות ושיחות יופיעו בלי שמות ותוכן.":"להפסיק את שירות ההתראות ברקע ולהסיר את ההתראות הקיימות?")
             .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
             .setOnCancelListener(d->{prompting=false;error(id);})
@@ -129,8 +131,16 @@ final class WhatsApp {
                 reply(id,on&&!alertsEnabled()?"{\"error\":\"blocked\"}":"{}");
             }).show();
     }
+    @JavascriptInterface public boolean singleTapUploads(){return true;}
+    private void actOnOffer(int id,JSONObject r)throws org.json.JSONException{
+        if(prompting||r.optString("id").isEmpty()){error(id);return;}
+        r.put("phase","confirmed");
+        if("answer".equals(r.optString("op")))approveAudio(id,r);
+        else if("reject".equals(r.optString("op")))run(id,r);
+        else error(id);
+    }
     @JavascriptInterface public void request(int id,String data){
-        if(data==null||data.length()>100000)return;
+        if(id<=0||data==null||data.length()>100000)return;
         host.runOnUiThread(()->{
             if(destroyed||!visible){error(id);return;}
             try{
@@ -148,10 +158,42 @@ final class WhatsApp {
                     openWhatsApp(id,op,r.optBoolean("qrOnly"));return;
                 }
                 if("pairQR".equals(op)||"pair".equals(op)||"cancel".equals(op)||"logout".equals(op)){
-                    handoff++;PairingService.end(host,pairingToken);clearLinkClip();
+                    clearActions();handoff++;PairingService.end(host,pairingToken);clearLinkClip();
+                }
+                if("speaker".equals(op)){changeSpeaker(id,r);return;}
+                String jid=r.optString("jid"),transfer=r.optString("transfer");
+                long now=SystemClock.elapsedRealtime();
+                if("beginUpload".equals(op)){
+                    String kind=r.optString("kind");
+                    if(!"upload".equals(kind)&&!"uploadVisualOnce".equals(kind)&&!"sticker".equals(kind)){error(id);return;}
+                    if(prompting||!host.consumeSmsGesture()||!sendTap.start(kind,jid,transfer,now)){error(id);return;}
+                    reply(id,"{}");return;
                 }
                 if(!allowed.contains(op)){error(id);return;}
-                if("createGroup".equals(op)||"dialGroup".equals(op)){confirmGroup(id,r.optString("id"),"dialGroup".equals(op));return;}
+                if("uploadPart".equals(op)||"uploadVisualPart".equals(op)){
+                    if(!sendTap.part("uploadPart".equals(op)?"upload":"uploadVisualOnce",jid,transfer,now)){error(id);return;}
+                }else if("uploadCancel".equals(op)){
+                    if(!sendTap.take("upload",jid,transfer,now))sendTap.take("uploadVisualOnce",jid,transfer,now);
+                }else if("upload".equals(op)||"uploadVisualOnce".equals(op)){
+                    if(prompting||!sendTap.take(op,jid,transfer,now)){error(id);return;}
+                    if("uploadVisualOnce".equals(op))r.put("phase","confirmed");
+                    run(id,r);return;
+                }
+                if("createGroup".equals(op)){confirmGroup(id,r.optString("id"));return;}
+                if("dialGroup".equals(op)){
+                    String ticket=conferenceTicket;
+                    conferenceTicket="";
+                    if(prompting||ticket.isEmpty()||!ticket.equals(r.optString("id"))){error(id);return;}
+                    approveAudio(id,new JSONObject().put("op","dialGroup").put("id",ticket).put("phase","confirmed"));return;
+                }
+                if("cancelConference".equals(op)&&conferenceTicket.equals(r.optString("id")))conferenceTicket="";
+                switch(op){
+                    case "reviewConference":case "dial":case "answer":case "reject":
+                    case "react":case "revise":case "sendReadReceipt":case "createPoll":case "votePoll":
+                    case "sendSticker":case "forwardMedia":case "sendPlace":case "sendContact":
+                        if(prompting||!host.consumeSmsGesture()){error(id);return;}
+                        break;
+                }
                 // Consume one foreground gesture for sending or requesting
                 // the original options, including taps on native panels.
                 boolean choose="quickReply".equals(op),buttons=choose||"refreshButtons".equals(op);
@@ -180,51 +222,18 @@ final class WhatsApp {
                 }
                 if("documentSave".equals(op)||"documentOpen".equals(op)){files.start(id,r);return;}
                 if("logout".equals(op))files.discard();
-                if("answer".equals(op)||"reject".equals(op)){
-                    if(prompting||r.optString("id").isEmpty()){error(id);return;}
-                    boolean answer="answer".equals(op);
-                    String label=answer?"Answer":"Decline";
-                    String peer=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
-                    prompting=true;
-                    new AlertDialog.Builder(host).setTitle(label+" this WhatsApp call?")
-                        .setMessage(peer+"\n"+r.optString("name")+(answer?"\n\nYour microphone will be shared during the call."+CALL_NOTE:""))
-                        .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
-                        .setOnCancelListener(d->{prompting=false;error(id);})
-                        .setPositiveButton(label,(d,w)->{
-                            prompting=false;
-                            if(!visible||destroyed){error(id);return;}
-                            try{r.put("phase","confirmed");}catch(Exception invalid){error(id);return;}
-                            if(answer)approveAudio(id,r);
-                            else run(id,r);
-                        }).show();
-                    return;
-                }
+                if("answer".equals(op)||"reject".equals(op)){actOnOffer(id,r);return;}
                 if("createPoll".equals(op)||"votePoll".equals(op)){
                     org.json.JSONArray options=r.optJSONArray("options");
-                    if(prompting||options==null||options.length()>12){error(id);return;}
-                    boolean create="createPoll".equals(op);
-                    StringBuilder detail=new StringBuilder(r.optString("jid")).append("\n").append(r.optString("name"))
-                        .append("\n\n").append(r.optString("text"));
-                    for(int i=0;i<options.length();i++)detail.append("\n• ").append(options.optString(i));
-                    if(create)detail.append(r.optBoolean("flag")?"\nMultiple answers":"\nSingle answer");
-                    prompting=true;
-                    new AlertDialog.Builder(host).setTitle(create?"Send WhatsApp poll?":options.length()==0?"Withdraw vote?":"Submit WhatsApp vote?")
-                        .setMessage(detail.toString())
-                        .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
-                        .setOnCancelListener(d->{prompting=false;error(id);})
-                        .setPositiveButton(create?"Send":"Confirm",(d,w)->{
-                            prompting=false;
-                            if(!visible||destroyed){error(id);return;}
-                            try{r.put("phase","confirmed");}catch(Exception invalid){error(id);return;}
-                            run(id,r);
-                        }).show();
-                    return;
+                    if(options==null||options.length()>12){error(id);return;}
+                    r.put("phase","confirmed");run(id,r);return;
                 }
                 if("sendSticker".equals(op)||"sendMadeSticker".equals(op)){
                     boolean made="sendMadeSticker".equals(op);
-                    if(prompting||(!made&&(r.optString("id").isEmpty()||r.optString("before").isEmpty()))){error(id);return;}
-                    AlertDialog.Builder dialog=new AlertDialog.Builder(host);
+                    if(!made&&(r.optString("id").isEmpty()||r.optString("before").isEmpty())){error(id);return;}
                     if(made){
+                        if(prompting||!sendTap.take("sticker",jid,transfer,now)){error(id);return;}
+                        r.remove("transfer");
                         byte[] bytes=android.util.Base64.decode(r.getString("sticker"),android.util.Base64.DEFAULT);
                         android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
                         options.inJustDecodeBounds=true;
@@ -232,30 +241,15 @@ final class WhatsApp {
                         if(options.outWidth!=512||options.outHeight!=512||!"image/webp".equals(options.outMimeType)){error(id);return;}
                         android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length);
                         if(bitmap==null){error(id);return;}
-                        android.widget.ImageView preview=new android.widget.ImageView(host);
-                        preview.setImageBitmap(bitmap);
-                        preview.setAdjustViewBounds(true);
-                        preview.setMaxHeight((int)(156*host.getResources().getDisplayMetrics().density));
-                        dialog.setView(preview);
+                        bitmap.recycle();
                     }
-                    String peer=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
-                    prompting=true;
-                    dialog.setTitle("Send a WhatsApp sticker?")
-                        .setMessage((made?r.optString("jid"):peer)+"\n"+r.optString("name"))
-                        .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
-                        .setOnCancelListener(d->{prompting=false;error(id);})
-                        .setPositiveButton("Send",(d,w)->{
-                            prompting=false;
-                            if(!visible||destroyed){error(id);return;}
-                            try{r.put("phase","confirmed");run(id,r);}catch(Exception invalid){error(id);}
-                        }).show();
-                    return;
+                    r.put("phase","confirmed");run(id,r);return;
                 }
                 if("earlier".equals(op)){
                     if(!visible||prompting||r.optString("id").isEmpty()){error(id);return;}
                     String peer=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
                     prompting=true;
-                    new AlertDialog.Builder(host).setTitle("Request older WhatsApp messages?")
+                    GenieDialogs.builder(host).setTitle("Request older WhatsApp messages?")
                         .setMessage(peer+"\n"+r.optString("name")+"\n\nAsk your primary phone for earlier messages in this chat. They will be saved on this device.")
                         .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
                         .setOnCancelListener(d->{prompting=false;error(id);})
@@ -267,19 +261,8 @@ final class WhatsApp {
                     return;
                 }
                 if("sendReadReceipt".equals(op)){
-                    if(prompting||r.optString("id").isEmpty()){error(id);return;}
-                    String peer=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
-                    prompting=true;
-                    new AlertDialog.Builder(host).setTitle("Send a WhatsApp read receipt?")
-                        .setMessage(peer+"\n"+r.optString("name")+"\n\nConfirm that you read this message only. Your account privacy settings still apply.")
-                        .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
-                        .setOnCancelListener(d->{prompting=false;error(id);})
-                        .setPositiveButton("Send",(d,w)->{
-                            prompting=false;
-                            if(!visible||destroyed){error(id);return;}
-                            try{r.put("phase","confirmed");run(id,r);}catch(Exception invalid){error(id);}
-                        }).show();
-                    return;
+                    if(r.optString("id").isEmpty()){error(id);return;}
+                    r.put("phase","confirmed");run(id,r);return;
                 }
                 if(op.startsWith("group")&&!"group".equals(op)){
                     if(prompting){error(id);return;}
@@ -300,7 +283,7 @@ final class WhatsApp {
                     String group=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
                     String details=group+"\n"+r.optString("name")+"\n\n"+(member.isEmpty()?"":"Member "+member+"\n")+r.optString("text");
                     prompting=true;
-                    new AlertDialog.Builder(host).setTitle(groupAction+" on WhatsApp?").setMessage(details)
+                    GenieDialogs.builder(host).setTitle(groupAction+" on WhatsApp?").setMessage(details)
                         .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
                         .setOnCancelListener(d->{prompting=false;error(id);})
                         .setPositiveButton("Confirm",(d,w)->{
@@ -310,27 +293,22 @@ final class WhatsApp {
                         }).show();
                     return;
                 }
-                boolean visualOnce="uploadVisualOnce".equals(op),upload="upload".equals(op)||visualOnce;
-                boolean edit="revise".equals(op),revoke="revoke".equals(op),react="react".equals(op);
-                if(upload||"dial".equals(op)||"logout".equals(op)||edit||revoke||react){
+                if("dial".equals(op)){approveAudio(id,r);return;}
+                boolean revoke="revoke".equals(op);
+                if("logout".equals(op)||revoke){
                     if(prompting){error(id);return;}
                     prompting=true;
-                    boolean dial="dial".equals(op),send=upload||edit||react;
-                    String target=r.optString("jid").split("@")[0].replaceAll("[^0-9-]","");
-                    String title=visualOnce?"Send view-once media on WhatsApp?":upload?(r.optBoolean("flag")?"Send a one-time voice note?":"Send attachment on WhatsApp?"):edit?"Edit this WhatsApp message?":revoke?"Delete for everyone on WhatsApp?":react?(r.optString("text").isEmpty()?"Remove your reaction?":"React on WhatsApp?"):dial?"Call on WhatsApp?":"Unlink WhatsApp?";
-                    String body=dial||send||revoke?
-                        target+"\n"+r.optString("name")+(upload?"\n"+r.optString("filename")+" · "+r.optLong("size")+" bytes":"")+(send?"\n\n"+r.optString("text"):""):
+                    String target=jid.split("@")[0].replaceAll("[^0-9-]","");
+                    String title=revoke?"Delete for everyone on WhatsApp?":"Unlink WhatsApp?";
+                    String body=revoke?target+"\n"+r.optString("name"):
                         "Remove this linked device and its synced chats from Genie Chat.";
-                    new AlertDialog.Builder(host).setTitle(title).setMessage(body+(dial?CALL_NOTE:""))
+                    GenieDialogs.builder(host).setTitle(title).setMessage(body)
                         .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
                         .setOnCancelListener(d->{prompting=false;error(id);})
-                        .setPositiveButton(revoke?"Delete":edit?"Save":react?"Confirm":dial?"Call":send?"Send":"Unlink",(d,w)->{
+                        .setPositiveButton(revoke?"Delete":"Unlink",(d,w)->{
                             prompting=false;
                             if(!visible||destroyed){error(id);return;}
-                            if(visualOnce){
-                                try{r.put("phase","confirmed");run(id,r);}catch(Exception invalid){error(id);}
-                            }else if(dial)approveAudio(id,r);
-                            else run(id,r);
+                            run(id,r);
                         }).show();
                 }else run(id,r);
             }catch(Exception e){prompting=false;error(id);}
@@ -415,7 +393,7 @@ final class WhatsApp {
         // Ask before reading the rotating link or writing anything to the clipboard.
         // This is an in-app choice. Never give the link to a system share sheet.
         prompting=true;
-        new AlertDialog.Builder(host).setTitle("Which app has your WhatsApp number?")
+        GenieDialogs.builder(host).setTitle("Which app has your WhatsApp number?")
             .setItems(new String[]{"WhatsApp","WhatsApp Business"},(d,index)->{
                 if(destroyed||!visible||ticket!=handoff){error(id);return;}
                 prepareLink(id,ticket,qr,qrOnly,installed.get(index));
@@ -466,7 +444,7 @@ final class WhatsApp {
             if(!("https".equals(target.getScheme())||"http".equals(target.getScheme()))||
                 target.getHost()==null||target.getRawUserInfo()!=null)return;
             prompting=true;
-            new AlertDialog.Builder(host).setTitle("Open website?").setMessage(target.getHost()+"\n\n"+target.toASCIIString())
+            GenieDialogs.builder(host).setTitle("Open website?").setMessage(target.getHost()+"\n\n"+target.toASCIIString())
                 .setNegativeButton(android.R.string.cancel,null)
                 .setPositiveButton("Open",(d,w)->{
                     if(destroyed||!visible)return;
@@ -503,8 +481,14 @@ final class WhatsApp {
             if(apps.isEmpty()){
                 android.widget.Toast.makeText(host,"WhatsApp is not installed",android.widget.Toast.LENGTH_SHORT).show();return;
             }
+            if(!host.consumeSmsGesture())return;
+            if(apps.size()==1){
+                try{host.startActivity(apps.get(0));}
+                catch(RuntimeException unavailable){android.widget.Toast.makeText(host,"Unable to open WhatsApp",android.widget.Toast.LENGTH_SHORT).show();}
+                return;
+            }
             prompting=true;
-            new AlertDialog.Builder(host).setTitle("Open WhatsApp, then tap Video call in the chat")
+            GenieDialogs.builder(host).setTitle("Open WhatsApp, then tap Video call in the chat")
                 .setItems(labels.toArray(new String[0]),(dialog,index)->{
                     if(!visible||destroyed||dialing||ChatCallService.owns(connected))return;
                     try{host.startActivity(apps.get(index));}
@@ -582,6 +566,29 @@ final class WhatsApp {
         DebugStory.event(code==NUMBER?"number_request":"mic_request");
         pending=id;prompting=true;host.requestPermissions(new String[]{permission},code);
     }
+    // The notification service and the foreground Activity use the same audio
+    // owner. Only the Sound thread for this exact live call can change routes.
+    private void changeSpeaker(int id,JSONObject r){
+        String token=r.optString("id");
+        Sound owner=Sound.current;
+        if(prompting||owner==null||!connected.equals(token)||!owner.token.equals(token)
+                ||!(r.opt("flag") instanceof Boolean)||!host.consumeSmsGesture()){error(id);return;}
+        tasks.execute(()->{
+            String result;
+            try{
+                JSONObject info=new JSONObject(invoke("{\"op\":\"state\"}")).getJSONObject("call");
+                if(!"active".equals(info.optString("phase"))||!token.equals(info.optString("id"))
+                        ||!visible||!owner.route(r.optBoolean("flag")))throw new IllegalStateException();
+                info.put("speaker",r.optBoolean("flag"));
+                result=new JSONObject().put("call",info).toString();
+            }catch(Exception unavailable){result="{\"error\":\"audio\"}";}
+            String response=result;
+            host.runOnUiThread(()->{
+                if(!visible||destroyed||!token.equals(connected)||owner!=Sound.current){error(id);return;}
+                reply(id,response);
+            });
+        });
+    }
     private void approveAudio(int id,JSONObject request){
         if(!visible||destroyed||prompting){error(id);return;}
         List<String> permissions=new ArrayList<>();
@@ -603,9 +610,10 @@ final class WhatsApp {
         else reply(pending,"{\"error\":\"microphone\"}");
     }
     @JavascriptInterface public boolean canUpgradeVideo(){return video.supported();}
-    @JavascriptInterface public void videoUpgrade(String id){
+    @JavascriptInterface public void videoUpgrade(String id){videoAction(id,false);}
+    @JavascriptInterface public void videoAction(String id,boolean incoming){
         host.runOnUiThread(()->{
-            if(visible&&!destroyed&&!prompting&&connected.equals(id))video.request(id);
+            if(visible&&!destroyed&&!prompting&&connected.equals(id)&&host.consumeSmsGesture())video.request(id,incoming);
         });
     }
     boolean permission(int code){
@@ -728,20 +736,19 @@ final class WhatsApp {
     }
     // Resolve the exact sealed review off the UI thread. Large groups use
     // a scrollable list with recycled rows, never an abbreviated message.
-    private void confirmGroup(int id,String ticket,boolean conference){
+    private void confirmGroup(int id,String ticket){
         if(prompting||ticket.isEmpty()){error(id);return;}
         prompting=true;
         tasks.execute(()->{
             try{
-                String query=new JSONObject().put("op",conference?"describeConference":"describeGroup").put("id",ticket).toString();
+                String query=new JSONObject().put("op","describeGroup").put("id",ticket).toString();
                 JSONObject snapshot=new JSONObject(invoke(query));
                 if(!ticket.equals(snapshot.optString("id")))throw new IllegalStateException();
                 String title=snapshot.getString("text");
                 org.json.JSONArray members=snapshot.getJSONArray("members");
                 if(members.length()==0)throw new IllegalStateException();
                 java.util.ArrayList<String> labels=new java.util.ArrayList<>();
-                if(conference)labels.add(title+"\n\nCall these "+members.length()+" people? Your microphone will be shared when the call connects."+CALL_NOTE);
-                else labels.add(title+"\n\nAdd "+members.length()+" people? They may see each other’s details.");
+                labels.add(title+"\n\nAdd "+members.length()+" people? They may see each other’s details.");
                 for(int i=0;i<members.length();i++){
                     JSONObject person=members.getJSONObject(i);
                     String jid=person.getString("jid");
@@ -763,16 +770,15 @@ final class WhatsApp {
                         @Override public boolean isEnabled(int i){return false;}
                         @Override public boolean areAllItemsEnabled(){return false;}
                     });
-                    new AlertDialog.Builder(host).setTitle(conference?"WhatsApp group voice call?":"Create WhatsApp group?").setView(list)
+                    GenieDialogs.builder(host).setTitle("Create WhatsApp group?").setView(list)
                         .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
                         .setOnCancelListener(d->{prompting=false;error(id);})
-                        .setPositiveButton(conference?"Call":"Create",(d,w)->{
+                        .setPositiveButton("Create",(d,w)->{
                             prompting=false;
                             if(!visible||destroyed){error(id);return;}
                             try{
-                                JSONObject confirmed=new JSONObject().put("op",conference?"dialGroup":"createGroup").put("id",ticket).put("phase","confirmed");
-                                if(conference)approveAudio(id,confirmed);
-                                else run(id,confirmed);
+                                JSONObject confirmed=new JSONObject().put("op","createGroup").put("id",ticket).put("phase","confirmed");
+                                run(id,confirmed);
                             }
                             catch(Exception invalid){error(id);}
                         }).show();
@@ -785,6 +791,7 @@ final class WhatsApp {
     // Build the whole approval from the engine's fresh group/quote snapshot.
     // Only a private, one-use ticket crosses the final send boundary.
     private void confirmMentions(int id,JSONObject r){
+        long epoch=actionEpoch;
         if(prompting||!visible||destroyed){error(id);return;}
         prompting=true;
         tasks.execute(()->{
@@ -802,7 +809,7 @@ final class WhatsApp {
                     error(id);
                 };
                 host.runOnUiThread(()->{
-                    if(!visible||destroyed){cancel.run();return;}
+                    if(!visible||destroyed||epoch!=actionEpoch){cancel.run();return;}
                     prompting=false;
                     try{run(id,new JSONObject().put("op","sendMention").put("phase","confirmed").put("id",ticket));}
                     catch(Exception invalid){cancel.run();}
@@ -813,6 +820,7 @@ final class WhatsApp {
         });
     }
     private void confirmShare(int id,JSONObject r,boolean place){
+        long epoch=actionEpoch;
         if(prompting){error(id);return;}
         prompting=true;
         tasks.execute(()->{
@@ -822,10 +830,7 @@ final class WhatsApp {
                 else query.put("id",r.getString("id")).put("text",r.getString("text"));
                 JSONObject review=new JSONObject(invoke(query.toString()));
                 String ticket=review.getString("id");
-                String recipient="To\n"+review.getString("jid")+"\n"+review.getString("recipient");
-                String details=place?recipient+"\n\nStatic location\n"+review.getString("coordinates")+"\n"+
-                    review.getString("name")+"\n"+review.getString("address"):
-                    recipient+"\n\nContact to share\n"+review.getString("name")+"\n"+review.getString("phone");
+                if(ticket.isEmpty()||!r.getString("jid").equals(review.getString("jid")))throw new IllegalStateException();
                 String discard=new JSONObject().put("op","cancelPlace").put("id",ticket).toString();
                 Runnable cancel=()->{
                     prompting=false;
@@ -833,16 +838,10 @@ final class WhatsApp {
                     error(id);
                 };
                 host.runOnUiThread(()->{
-                    if(!visible||destroyed){cancel.run();return;}
-                    new AlertDialog.Builder(host).setTitle(place?"Share location on WhatsApp?":"Share contact on WhatsApp?").setMessage(details)
-                        .setNegativeButton(android.R.string.cancel,(d,w)->cancel.run())
-                        .setOnCancelListener(d->cancel.run())
-                        .setPositiveButton("Share",(d,w)->{
-                            prompting=false;
-                            if(!visible||destroyed){cancel.run();return;}
-                            try{run(id,new JSONObject().put("op",place?"sendPlace":"sendContact").put("phase","confirmed").put("id",ticket));}
-                            catch(Exception invalid){cancel.run();}
-                        }).show();
+                    if(!visible||destroyed||epoch!=actionEpoch){cancel.run();return;}
+                    prompting=false;
+                    try{run(id,new JSONObject().put("op",place?"sendPlace":"sendContact").put("phase","confirmed").put("id",ticket));}
+                    catch(Exception invalid){cancel.run();}
                 });
             }catch(Exception stale){
                 host.runOnUiThread(()->{prompting=false;reply(id,"{\"error\":\"changed\"}");});
@@ -850,6 +849,7 @@ final class WhatsApp {
         });
     }
     private void confirmForward(int id,JSONObject r){
+        long epoch=actionEpoch;
         if(prompting){error(id);return;}
         prompting=true;
         tasks.execute(()->{
@@ -864,30 +864,14 @@ final class WhatsApp {
                     return;
                 }
                 String ticket=review.getString("id");
-                StringBuilder details=new StringBuilder(review.getString("jid")).append("\n").append(review.getString("name"));
+                if(ticket.isEmpty()||!r.getString("jid").equals(review.getString("jid")))throw new IllegalStateException();
                 org.json.JSONArray items=review.optJSONArray("items");
                 if(r.has("forwardItems")&&(items==null||items.length()!=r.getJSONArray("forwardItems").length()))throw new IllegalStateException();
-                int count=items==null?1:items.length();
-                for(int i=0;i<count;i++){
-                    JSONObject item=items==null?review:items.getJSONObject(i);
-                    details.append("\n\n");
-                    if(count>1)details.append(i+1).append(". ");
-                    details.append(item.getString("item"));
-                    String caption=item.optString("caption");
-                    if(!caption.isEmpty())details.append("\n").append(caption);
-                }
-                String message=details.toString();
                 host.runOnUiThread(()->{
-                    if(!visible||destroyed){prompting=false;error(id);return;}
-                    new AlertDialog.Builder(host).setTitle(count==1?"Forward on WhatsApp?":"Forward "+count+" messages?").setMessage(message)
-                        .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
-                        .setOnCancelListener(d->{prompting=false;error(id);})
-                        .setPositiveButton("Forward",(d,w)->{
-                            prompting=false;
-                            if(!visible||destroyed){error(id);return;}
-                            try{run(id,new JSONObject().put("op","forwardMedia").put("phase","confirmed").put("id",ticket));}
-                            catch(Exception invalid){error(id);}
-                        }).show();
+                    prompting=false;
+                    if(!visible||destroyed||epoch!=actionEpoch){error(id);return;}
+                    try{run(id,new JSONObject().put("op","forwardMedia").put("phase","confirmed").put("id",ticket));}
+                    catch(Exception invalid){error(id);}
                 });
             }catch(Exception stale){
                 host.runOnUiThread(()->{prompting=false;reply(id,"{\"error\":\"changed\"}");});
@@ -895,6 +879,7 @@ final class WhatsApp {
         });
     }
     private void run(int id,JSONObject r){
+        long epoch=actionEpoch;
         String op=r.optString("op");
         if("dial".equals(op)||"dialGroup".equals(op)||"answer".equals(op))dialing=true;
         String watchedClip=clipOwner;
@@ -919,6 +904,11 @@ final class WhatsApp {
             }
             host.runOnUiThread(()->{
                 if(destroyed){if(op.equals("dial")||op.equals("dialGroup")||op.equals("answer"))hangup();return;}
+                if(op.equals("reviewConference")){
+                    if(!visible||epoch!=actionEpoch){error(id);return;}
+                    try{conferenceTicket=new JSONObject(result).optString("id");}
+                    catch(org.json.JSONException invalid){error(id);return;}
+                }
                 if(op.equals("groupInvite")&&!visible){error(id);return;}
                 if(op.equals("state")||op.equals("logout")){
                     try{
@@ -928,9 +918,8 @@ final class WhatsApp {
                             ChatNotifications.state(host,state,visible);
                             if(visible&&!prompting&&!resumeCall){
                                 JSONObject prompt=ChatNotifications.incomingPrompt(host,state);
-                                // ID zero has no WebView callback. The existing native
-                                // dialog still requires fresh positive confirmation.
-                                if(prompt!=null)request(0,prompt.toString());
+                                // A single-use unlocked notification tap was bound to this offer.
+                                if(prompt!=null)actOnOffer(0,prompt);
                             }
                         }
                     }catch(Exception ignored){}
@@ -970,6 +959,15 @@ final class WhatsApp {
                             }
                         }else if(info!=null&&!visible)hangup();
                     }catch(Exception ignored){}
+                }
+                Sound owner=Sound.current;
+                if(owner!=null&&(op.equals("state")||op.equals("answer")||op.equals("dial")||op.equals("dialGroup")||op.equals("mute"))){
+                    try{
+                        JSONObject response=new JSONObject(result),info=response.optJSONObject("call");
+                        if(info!=null&&"active".equals(info.optString("phase"))&&owner.token.equals(info.optString("id"))){
+                            info.put("speaker",owner.isSpeaker());reply(id,response.toString());return;
+                        }
+                    }catch(RuntimeException|org.json.JSONException unavailable){}
                 }
                 reply(id,result);
             });
@@ -1012,7 +1010,7 @@ final class WhatsApp {
         });
     }
     void pause(){
-        visible=false;video.pause();ChatNotifications.visible(false);
+        clearActions();visible=false;video.pause();ChatNotifications.visible(false);
         if(!destroyed)web.evaluateJavascript("window.dispatchEvent(new Event('waHideInvitation'))",null);
         if(sound!=null&&video.awaitingPermission(connected)){
             String token=permissionHold=connected;
@@ -1020,7 +1018,7 @@ final class WhatsApp {
             web.postDelayed(()->{if(!visible&&permissionHold==token)endPermissionHold();},30000);
         }else if(dialing||sound!=null)hangup();
     }
-    void destroy(){endPermissionHold();video.pause();files.discard();destroyed=true;handoff++;heldApproval=null;call=null;if(dialing||sound!=null)hangup();web.removeJavascriptInterface("GenieWhatsApp");}
+    void destroy(){clearActions();endPermissionHold();video.pause();files.discard();destroyed=true;handoff++;heldApproval=null;call=null;if(dialing||sound!=null)hangup();web.removeJavascriptInterface("GenieWhatsApp");}
 
     static byte[] callControl(android.content.Context c,byte[] packet){
         String path=new File(c.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
@@ -1037,6 +1035,47 @@ final class WhatsApp {
             this.path=new File(host.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
             this.token=id;this.stopped=stopped;
         }
+        private static volatile Sound current;
+        private AudioManager routes;
+        private boolean changedRoute,initialSpeaker;
+        @SuppressWarnings("deprecation")
+        boolean isSpeaker(){
+            if(Build.VERSION.SDK_INT<31)return routes.isSpeakerphoneOn();
+            AudioDeviceInfo device=routes.getCommunicationDevice();
+            return device!=null&&device.getType()==AudioDeviceInfo.TYPE_BUILTIN_SPEAKER;
+        }
+        @SuppressWarnings("deprecation")
+        synchronized boolean route(boolean enabled){
+            if(!running||current!=this)return false;
+            if(isSpeaker()==enabled)return true;
+            if(Build.VERSION.SDK_INT>=31){
+                if(!enabled&&changedRoute){
+                    routes.clearCommunicationDevice();
+                    changedRoute=false;
+                    // Android can apply this asynchronously. Allow its default
+                    // (including any connected headset) to take effect.
+                    return true;
+                }
+                int type=enabled?AudioDeviceInfo.TYPE_BUILTIN_SPEAKER:AudioDeviceInfo.TYPE_BUILTIN_EARPIECE;
+                for(AudioDeviceInfo device:routes.getAvailableCommunicationDevices()){
+                    if(device.getType()==type&&routes.setCommunicationDevice(device)){changedRoute=true;return true;}
+                }
+                return false;
+            }
+            if(!changedRoute)initialSpeaker=routes.isSpeakerphoneOn();
+            routes.setSpeakerphoneOn(enabled);changedRoute=true;
+            return isSpeaker()==enabled;
+        }
+        @SuppressWarnings("deprecation")
+        private synchronized void releaseRoute(){
+            if(current!=this)return;
+            current=null;
+            if(!changedRoute)return;
+            try{
+                if(Build.VERSION.SDK_INT>=31)routes.clearCommunicationDevice();
+                else routes.setSpeakerphoneOn(initialSpeaker);
+            }catch(RuntimeException unavailable){}
+        }
         volatile boolean running=true;
         public void run(){
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
@@ -1050,6 +1089,7 @@ final class WhatsApp {
             try{
                 if(manager.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)throw new IllegalStateException();
                 manager.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                routes=manager;current=this;
                 int input=AudioFormat.CHANNEL_IN_MONO,output=AudioFormat.CHANNEL_OUT_MONO,pcm=AudioFormat.ENCODING_PCM_16BIT;
                 mic=new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION,16000,input,pcm,
                     Math.max(7680,AudioRecord.getMinBufferSize(16000,input,pcm)));
@@ -1076,6 +1116,7 @@ final class WhatsApp {
             }catch(RuntimeException failure){}
             finally{
                 if(aec!=null)aec.release();if(mic!=null)mic.release();if(speaker!=null)speaker.release();
+                releaseRoute();
                 manager.setMode(previous);manager.abandonAudioFocusRequest(focus);
                 new android.os.Handler(android.os.Looper.getMainLooper()).post(stopped);
             }

@@ -13,7 +13,7 @@ window.waDocument=(()=>{
  }
  // Save only the verified original currently open in this chat. The
  // temporary document lease can survive the Android system picker.
- async function saveVisual(button,params,ask,isOpen){
+ async function saveVisual(button,params,ask,isOpen,trigger){
   const tr=(en,he)=>stage.dir==='ltr'?en:he;
   if(pending)return notice(tr('Another file is being saved','כבר מתבצעת שמירה'));
   const token=crypto.randomUUID(),job=pending={button,jid:params.jid,token,isOpen};
@@ -28,7 +28,8 @@ window.waDocument=(()=>{
    if(!filename||!Number.isSafeInteger(size)||size<1)throw Error();
    if(window.GenieWhatsApp?.desktop){
     if(!window.showSaveFilePicker){
-     if(!confirm(tr('Download this file?','להוריד את הקובץ?')+'\n'+filename)||!current(token))return;
+     if(!await window.genieConsent({title:tr('Download this file?','להוריד את הקובץ?'),
+      detail:filename,action:tr('Download','הורדה'),trigger,valid:()=>current(token)})||!current(token))return;
      saveDesktop(filename,handle);job.handle=null;
      return notice(tr('Handed off to browser downloads','ההורדה הועברה לדפדפן'))
     }

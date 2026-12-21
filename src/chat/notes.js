@@ -1,4 +1,4 @@
-// Voice notes use MediaRecorder. Linked notes require a preview and host confirmation.
+// Voice notes use MediaRecorder. Release or Send submits a recording once. Interrupted notes stay in drafts.
 let voiceNote=null,notePlayback=null;
 const recordings=new Map(),noteTray=by('voiceNote'),recordKey=by('record');
 const noteClock=seconds=>seconds>=3600?Math.floor(seconds/3600)+':'+callTime(Math.floor(seconds%3600)).padStart(5,'0'):callTime(Math.max(0,Math.floor(seconds)));
@@ -244,6 +244,7 @@ function sealNote(s){
  s.audio=s.input=s.analyser=s.data=null
 }
 function showSavedNote(s){
+ s.telegramUpload?.abort();s.telegramUpload=null;
  if(voiceNote!==s)return;
  if(!s.finalizing&&!s.chunks.length){
   finishNote(false);notice(noteText('No audio was captured','לא נקלט שמע'));return
@@ -270,14 +271,19 @@ function hideNote(s){
  by('quoteBox').hidden=!quote&&!previewURL;
  moveNoteTray(false)
 }
-function finishNote(send){
+function finishNote(send,event){
  const s=voiceNote;if(!s)return;
- if(!send){s.discard=true;sealNote(s);hideNote(s);return}
+ if(!send){s.telegramUpload?.abort();s.discard=true;sealNote(s);hideNote(s);return}
  if(s.finalizing||s.resuming||s.ask)return;
  if(!currentNote(s))return interruptNote();
  if((!s.rec&&!s.sealed)||noteElapsed(s)<350){
   notice(noteText('Recording too short','ההקלטה קצרה מדי'));interruptNote();return
  }
+ // Bind the trusted release to this upload before the encoder posts
+ // its final blob. Interruptions still keep an unsent local draft.
+ s.directSend=!reviewExplicitSend();
+ s.uploadId=s.directSend&&s.route==='whatsapp'?window.waChat.beginUpload(s.contact):null;
+ if(s.directSend)s.telegramUpload=beginTelegramUpload(event,event?.type==='pointerup'?composer:by('sendNote'),s.contact,s.route,'audio',s.target);
  sealNote(s);
  s.seconds=Math.max(1,Math.round(s.elapsed/1000));
  s.waveform=s.envelope.encode(s.elapsed);
@@ -287,6 +293,7 @@ function finishNote(send){
 }
 function parkNote(){
  const s=voiceNote;if(!s)return;
+ s.telegramUpload?.abort();s.telegramUpload=null;
  if(!s.rec&&!s.sealed)return finishNote(false);
  s.post=false;sealNote(s);hideNote(s);
  // Drop the room object and its history. Expire inactive drafts just like
@@ -322,6 +329,7 @@ function pauseNoteRecording(s,ask){
 }
 function interruptNote(){
  const s=voiceNote;if(!s)return;
+ s.telegramUpload?.abort();s.telegramUpload=null;
  s.post=false;s.ask=false;s.resuming=null;s.pointer=null;s.sendPressed=false;
  s.review?.pause();
  if(s.sealed)return paintNote(s);
@@ -415,6 +423,14 @@ async function beginNote(e){
 recordKey.oncontextmenu=e=>e.preventDefault();
 recordKey.onpointerdown=e=>{if(e.button===0&&e.isPrimary){e.preventDefault();beginNote(e)}};
 recordKey.onclick=e=>{if(!e.detail)beginNote()};
+if(bindWhatsAppTap){
+ const intent=()=>voiceNote?.route==='whatsapp'&&{op:'beginUpload',kind:'upload',jid:voiceNote.contact.jid};
+ bindWhatsAppTap(by('sendNote'),e=>(!e.detail||voiceNote?.sendPressed)&&intent());
+ bindWhatsAppTap(composer,e=>{
+  const p=voiceNote?.pointer;
+  return p&&p.id===e.pointerId&&!p.cancel&&performance.now()-p.at>440&&intent()
+ },'pointerup')
+}
 composer.onpointermove=e=>{
  const s=voiceNote,p=s?.pointer;if(!p||p.id!==e.pointerId)return;
  if(moveNotePress(e,p,noteTray,by('noteHint'))){s.pointer=null;paintNote(s)}
@@ -423,7 +439,7 @@ composer.onpointerup=e=>{
  const s=voiceNote,p=s?.pointer;if(!p||p.id!==e.pointerId)return;
  s.pointer=null;
  if(p.cancel)return finishNote(false);
- if(performance.now()-p.at>440)return finishNote(true);
+ if(performance.now()-p.at>440)return finishNote(true,e);
  paintNote(s)
 };
 composer.onpointercancel=composer.onlostpointercapture=e=>{if(voiceNote?.pointer?.id===e.pointerId)interruptNote()};
@@ -431,7 +447,7 @@ by('trashNote').onclick=()=>finishNote(false);
 // Mobile browsers can retarget the initiating tap to the new button.
 by('sendNote').onpointerdown=()=>{if(voiceNote)voiceNote.sendPressed=true};
 by('sendNote').onpointercancel=()=>{if(voiceNote)voiceNote.sendPressed=false};
-by('sendNote').onclick=e=>{if(!e.detail||voiceNote?.sendPressed)finishNote(true)};
+by('sendNote').onclick=e=>{if(!e.detail||voiceNote?.sendPressed)finishNote(true,e)};
 by('hearOnce').onclick=()=>{
  const s=voiceNote;if(!s)return;
  if(by('hearOnce').dataset.blocked)return notice(by('hearOnce').dataset.blocked);

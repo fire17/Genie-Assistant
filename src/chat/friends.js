@@ -505,7 +505,8 @@ window.genieFriends=(()=>{
    describe(v,l('התקבלה הזמנה','Invitation received'),
     l('אישור יישלח ב־WhatsApp. לאחר מכן תוכלו לשלוח הודעות וקבצים ישירות בין המכשירים באותה שיחה.',
       'Send an acceptance on WhatsApp. You can then exchange messages and files here when both devices are online.'));
-   option(v,l('אישור דרך WhatsApp','Accept via WhatsApp'),()=>exchange(v,data.offer));
+   const accept=option(v,l('אישור דרך WhatsApp','Accept via WhatsApp'),()=>exchange(v,data.offer));
+   bindWhatsAppTap?.(accept,()=>current(v)&&{op:'invite',jid,header:header('A')});
    option(v,l('דחיית ההזמנה','Decline'),()=>{
     if(save(s,jid,{ignoreUntil:data.offer.until}))closeChatInfo();else notice(problem())
    },'friendQuiet');
@@ -522,7 +523,8 @@ window.genieFriends=(()=>{
    describe(v,l('חיבור ישיר','Connect directly'),
     l('שלחו הזמנה ב־WhatsApp. אם לחבר יש ג׳יני, הוא יוכל לאשר כאן. ההיסטוריה נשארת באותה שיחה.',
       'Send an invitation on WhatsApp. Friends with Genie can accept in this chat. Your history stays together.'));
-   option(v,l('שליחת הזמנה ב־WhatsApp','Invite via WhatsApp'),()=>exchange(v));
+   const invite=option(v,l('שליחת הזמנה ב־WhatsApp','Invite via WhatsApp'),()=>exchange(v));
+   bindWhatsAppTap?.(invite,()=>current(v)&&{op:'invite',jid,header:header('I')});
   }
   area.append(node('small','friendNote',l('ההזמנה תקפה לשבעה ימים. היא כוללת מפתח ציבורי לחיבור בין המכשירים.',
    'Invitations last seven days and include a public key for the device connection.')))

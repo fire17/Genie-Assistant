@@ -57,7 +57,7 @@ const source=fs.readFileSync(require.resolve('../src/chat/gmail.js'),'utf8');
  await gmail.open();
  assert.equal(gmail.paired(),false);
  assert.deepEqual(events.at(-1),['gmail',false]);
- console.log('Gmail phone opt-in, cancellation, reviewed send, peer isolation and disconnect passed');
+ console.log('Gmail phone opt-in, cancellation, explicit send, peer isolation and disconnect passed');
  await phoneUi();
 })().catch(e=>{console.error(e);process.exitCode=1});
 
@@ -95,10 +95,18 @@ async function phoneUi(){
   await p.getByText('Example mail',{exact:true}).waitFor();
   const draft=p.locator('#draft');
   await draft.fill('synthetic draft');await p.locator('#send').tap();
-  await p.locator('.feedReview').waitFor();
-  assert.equal(await p.evaluate(()=>sent.length),0);
-  await gmail.tap();
+  await p.waitForFunction(()=>sent.length===1);
+  assert(await p.locator('.feedReview').isHidden());
+  assert.equal(await p.evaluate(()=>sent[0].text),'synthetic draft');
   assert.equal(await p.evaluate(()=>sent[0]?.confirmed),true);
+  assert.equal(await draft.inputValue(),'synthetic draft');
+  // An explicit local preference can still request an extra review before sending.
+  await p.evaluate(()=>localStorage.setItem('genie.chat.reviewBeforeSend','true'));
+  await p.locator('#send').tap();
+  await p.locator('.feedReview').waitFor();
+  assert.equal(await p.evaluate(()=>sent.length),1);
+  await gmail.tap();await p.waitForFunction(()=>sent.length===2);
+  assert.equal(await p.evaluate(()=>sent[1]?.confirmed),true);
   assert.equal(await draft.inputValue(),'synthetic draft');
   await p.locator('#leaveRoom').tap();
   await p.evaluate(()=>window.chatFeeds.sources());
@@ -118,6 +126,6 @@ async function phoneUi(){
   await p.evaluate(()=>window.chatFeeds.sources());await gmail.tap();
   await row.waitFor({state:'detached'});
   assert.deepEqual(errors,[]);
-  console.log('Gmail standalone UI, thread, review, cancellation and disconnect passed');
+  console.log('Gmail standalone UI, thread, explicit send, native cancellation and disconnect passed');
  }finally{await browser.close()}
 }

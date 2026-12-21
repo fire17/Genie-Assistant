@@ -117,7 +117,7 @@ async function checkScreenshots(p,tray,close){
    });
    const at=Date.now(),chat={jid:'test@example',name:'Test',text:'Hello',at};
    window.requests=[];
-   window.GenieWhatsApp={request(id,raw){
+   window.GenieWhatsApp={singleTapUploads:()=>true,request(id,raw){
     const r=JSON.parse(raw);requests.push(r);let v={};
     switch(r.op){
      case 'state':v={phase:'online',linked:true,rev:1,visualOnce:!!sessionStorage.nativeGallery};break;
@@ -138,6 +138,32 @@ async function checkScreenshots(p,tray,close){
   await p.goto('https://appassets.androidplatform.net/index.html');
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
   const events=op=>p.evaluate(op=>requests.filter(r=>r.op===op),op);
+  // A tap authorizes one exact destination and operation, before any staging.
+  // Retrying after a cancellation must use a fresh transfer ID.
+  const checkTaps=async()=>{
+   const log=await p.evaluate(()=>requests.filter(r=>r.op==='beginUpload'||r.op.startsWith('upload'))
+    .map(({op,jid,kind,transfer})=>({op,jid,kind,transfer})));
+   const grants=new Map(),finished=new Set();
+   for(const r of log){
+    if(r.op==='beginUpload'){
+     assert.match(r.transfer,/^[0-9a-f-]{36}$/i);
+     assert(!grants.has(r.transfer),'Duplicate transfer grant');
+     grants.set(r.transfer,r);continue
+    }
+    if(r.op==='uploadCancel')continue;
+    const grant=grants.get(r.transfer);
+    assert(grant,'Staging started before explicit send');
+    assert.equal(grant.jid,r.jid);
+    assert(!finished.has(r.transfer),'Reused a completed transfer');
+    if(r.op==='uploadPart'||r.op==='uploadVisualPart'){
+     assert.equal(grant.kind,r.op==='uploadPart'?'upload':'uploadVisualOnce');
+    }else{
+     assert.equal(grant.kind,r.op);
+     finished.add(r.transfer)
+    }
+   }
+   assert.equal(finished.size,grants.size)
+  };
   const choose=async(data,kind='gallery')=>{
    const wait=p.waitForEvent('filechooser');
    if(kind==='camera')await p.locator('#camera').click();
@@ -191,6 +217,7 @@ async function checkScreenshots(p,tray,close){
   const art=tray.locator('.meOverlay');
   assert(await art.evaluate(c=>c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[3]>0));
   if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,'edit.png')});
+  assert.equal((await events('beginUpload')).length,0,'Picking or editing a file must not authorize delivery');
   await p.evaluate(()=>window.failure='cancelled');await send.click();
   await tray.locator('.waFileStatus').filter({hasText:'בוטלה'}).waitFor();
   assert.equal(await p.locator('#draft').inputValue(),'שלום');
@@ -237,7 +264,7 @@ async function checkScreenshots(p,tray,close){
   wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(32000,40);
   await p.locator('#draft').fill('טיוטה');
   await choose({name:'sample.wav',mimeType:'audio/wav',buffer:wav},'audio');
-  await tray.locator('audio').waitFor();
+  await tray.locator('.waPlayer .waDownload').waitFor();
   assert.equal(await tray.locator('textarea').count(),0);
   await send.click();await tray.waitFor({state:'hidden'});
   const sound=(await events('upload')).at(-1);
@@ -265,14 +292,18 @@ async function checkScreenshots(p,tray,close){
   assert.equal(await p.locator('#voiceNote.paused').count(),0);
   await p.locator('#pauseNote').click();await p.locator('#pauseNote').click();
   assert.equal(await p.locator('#voiceNote.paused').count(),0);
-  await p.locator('#hearOnce').click();await p.locator('#sendNote').tap();
-  await tray.locator('audio').waitFor();
-  if(process.env.SHOTS){await p.waitForTimeout(300);await p.screenshot({path:path.join(process.env.SHOTS,'upload-voice.png')})}
-  await p.evaluate(()=>window.failure='uncertain');await hold();await send.click();
+  const beforeVoice=(await events('beginUpload')).length;
+  await p.locator('#hearOnce').click();
+  assert.equal((await events('beginUpload')).length,beforeVoice);
+  await p.evaluate(()=>window.failure='uncertain');await hold();
+  await p.locator('#sendNote').tap();
   await uploading.locator('.waSendingFile .previewVoice').waitFor();
+  if(process.env.SHOTS){await p.waitForTimeout(300);await p.screenshot({path:path.join(process.env.SHOTS,'upload-voice.png')})}
   assert.equal(await uploading.locator('audio,.waSendingVoice').count(),0);
-  await approve();await send.waitFor({state:'hidden'});
+  await approve();await uploading.waitFor({state:'detached'});
+  await send.waitFor({state:'hidden'});
   assert.equal(await uploading.count(),0);
+  assert.equal((await events('beginUpload')).length,beforeVoice+1);
   const audio=(await events('upload')).at(-1);
   assert.ok(audio.flag&&audio.waveform&&audio.seconds);assert.match(audio.mime,/^audio\/(webm|ogg)$/);
   assert.equal(audio.text,'');assert(audio.seconds>=3700);
@@ -361,6 +392,7 @@ async function checkScreenshots(p,tray,close){
   assert((await events('uploadPart')).every(part=>!part.localAlbum),'Grouping applies only to confirmed uploads');
   assert.equal((await events('send')).length,0);
   await require('./test-media-quality.cjs')({p,tray,choose,send,events});
+  await checkTaps();
   // Native gallery handoff may return no file when an asset was deleted
   // or its permission was withdrawn. Keep the review attached to its item.
   await p.evaluate(()=>sessionStorage.nativeGallery='1');
@@ -378,7 +410,7 @@ async function checkScreenshots(p,tray,close){
    await pick(files);await nativeCaption.waitFor();
    assert.equal(await nativeCaption.inputValue(),'Only this photo');
    assert.equal(await once.getAttribute('aria-pressed'),'true');
-   assert(!await p.evaluate(()=>requests.some(r=>r.op.startsWith('upload'))))
+   assert(!await p.evaluate(()=>requests.some(r=>r.op==='beginUpload'||r.op.startsWith('upload'))))
   }
   await pick(image);await waitReady();
   assert.equal(await tray.locator('.waVisualOnce').getAttribute('aria-pressed'),'true');
@@ -396,6 +428,7 @@ async function checkScreenshots(p,tray,close){
   await tray.locator('.waVisualOnce').tap();await send.tap();await tray.waitFor({state:'hidden'});
   const privatePhotos=await events('uploadVisualOnce');
   assert.equal(privatePhotos.length,2);
+  await checkTaps();
   assert(privatePhotos.every(item=>item.flag&&!item.thumbnail&&!item.localAlbum));
   assert.equal(privatePhotos.at(-1).text,'');
   assert.equal(await p.locator('#draft').inputValue(),'First photo only');

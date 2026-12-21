@@ -1,6 +1,6 @@
 // UI choices are hints only. Native code revalidates the account, catalog,
 // reasoning effort and file types at send time. No bytes in localStorage.
-function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,current,enabled,agentEnabled,ready,refresh,modelButton,voiceAvatar,resultHandler}){
+function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,current,enabled,agentEnabled,ready,refresh,modelButton,voiceAvatar,resultHandler,sendVoice}){
  const tray=node('div','prTray'),items=[],storage='genie.providerChoices.v1';
  const title=t('מודל ורמת חשיבה','Model & effort');
  let disposed=false,cancelVoice,serial=Promise.resolve(),activeModel;
@@ -458,7 +458,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
    row.append(progressLabel);
    serial=serial.then(()=>stage(item,file))
   }
-  row.append(item.cancel);items.push(item);tray.append(row);controls(r)
+  row.append(item.cancel);items.push(item);tray.append(row);controls(r);return item
  }
  function dictate(){
   dismiss();
@@ -483,15 +483,27 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   if(!alive()||cancelVoice||r.ui.mic.disabled)return;
   window.peerBubble.pause();
   if(agent()||can('audio')){
-   const target=r.k;
-   cancelVoice=chatVoiceRecorder({pane,t,icon,done(file,seconds,review){
+   const target=r.k,reply=r.reply;
+   cancelVoice=chatVoiceRecorder({pane,t,icon,done(file,seconds,review,sentAt){
     cancelVoice=null;if(!alive())return;
     controls(r);if(!file||target!==r.k)return;
     // Keep an interrupted recording even if the catalog went offline or
     // its controls became locked. Recheck the mode on explicit attach.
     if(review||r.change.disabled||!enabled()||!mode(file)){
      append({file,mode:mode(file)||'voice',name:file.name,mime:file.type,seconds,review:true})
-    }else files([file],seconds)
+     return
+    }
+    const item=append({file,mode:mode(file),name:file.name,mime:file.type,seconds});
+    if(reviewExplicitSend()||!ready()||items.length!==1||r.brief||r.field.value||document.hidden)return;
+    // Staging may outlast the native gesture. Keep a ready draft in
+    // that case, or after any interruption, navigation or subsequent edit.
+    const guard=new AbortController(),expire=setTimeout(()=>guard.abort(),1200);
+    for(const event of ['visibilitychange','pointerdown','keydown','input'])
+     document.addEventListener(event,()=>guard.abort(),{capture:true,signal:guard.signal});
+    serial.then(()=>{
+     if(guard.signal.aborted||!alive()||document.hidden||performance.now()-sentAt>=1200)return;
+     if(item.ready&&!item.removed&&items.length===1&&r.k===target&&r.reply===reply&&!r.brief&&!r.field.value&&ready())sendVoice()
+    }).finally(()=>{clearTimeout(expire);guard.abort()})
    },error:()=>issue('speech-denied')});controls(r);return cancelVoice
   }
   explainDisabled('voice',unavailable().voice)

@@ -18,6 +18,7 @@ jobs:
         run: |
           python3 android/test-ship.py
           python3 android/test-panel-handoff.py
+          python3 -B android/test-genie-dialogs.py
           bash -n android/core.sh
           node src/core/test.cjs
           bash -n android/build.sh
@@ -29,7 +30,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/echo"
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/InsetFrames.java android/tests/InsetFramesTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.InsetFramesTest
-          javac --release 8 -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d "$RUNNER_TEMP/echo" android/app/ChatSms.java android/tests/ChatSmsTest.java
+          javac --release 8 -d "$RUNNER_TEMP/echo" android/app/ChatSendTap.java android/tests/ChatSendTapTest.java
+          java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.ChatSendTapTest
+          javac --release 8 -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d "$RUNNER_TEMP/echo" android/app/GenieDialogs.java android/app/ChatSms.java android/tests/ChatSmsTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.ChatSmsTest
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/GmailRules.java android/tests/ChatGmailTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.ChatGmailTest

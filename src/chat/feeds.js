@@ -1,3 +1,6 @@
+// Private to the bundled chat. Only the Android Telegram adapter installs
+// the reservation function. No grant travels on a public provider request.
+let beginTelegramUpload,reserveTelegramMedia;
 // Additional sources never enter the WhatsApp or demo stores. A presentation
 // row refers to its original room. Only an exact international number or
 // an explicit session link can associate accounts. Never route by name.
@@ -502,11 +505,47 @@ window.chatFeeds=(()=>{
   if(!p)return true;
   return p.feed==='telegram'?t?.telegramMedia&&t.sourceID===p.sourceID&&room.pages.get(t)?.items.some(item=>item.key===p.key):!!t?.wa
  }
+ // The recorder, camera and editor can take longer than a native tap lasts.
+ // An AbortSignal identifies exactly one upload through all three paths.
+ function revokeUpload(){room?.upload?.controller.abort()}
+ window.addEventListener('pagehide',revokeUpload);
+ window.addEventListener('blur',revokeUpload);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)revokeUpload()});
+ beginTelegramUpload=(event,control,contact,destination,kind,reply)=>{
+  if(!reserveTelegramMedia||!destination?.startsWith('telegram:')||
+     !(event instanceof Event)||!event.isTrusted||event.currentTarget!==control||
+     event.type!==(control===composer?'pointerup':'click'))return;
+  const owner=room,t=owner?.route;
+  if(!telegramRoom(t))return;
+  const {account,sourceID:jid,address}=t;
+  const current=()=>owner===room&&owner.route===t&&account===t.account&&jid===t.sourceID&&address===t.address&&
+   !document.hidden&&attachmentRoute(contact)===destination&&acceptsReply(reply,t);
+  if(!current())return;
+  revokeUpload();
+  const controller=new AbortController(),{signal}=controller;
+  const submit=reserveTelegramMedia(account,jid,address,kind,reply?.key,signal);
+  if(!submit)return;
+  const upload=owner.upload={controller,current,submit};
+  const expire=setTimeout(()=>controller.abort(),15*60_000);
+  upload.clear=()=>{
+   clearTimeout(expire);signal.removeEventListener('abort',upload.clear);
+   if(owner.upload===upload)owner.upload=null
+  };
+  signal.addEventListener('abort',upload.clear);
+  return controller
+ };
  async function telegramSendAttachment(contact,destination,blob,meta,{signal,onProgress,reply}={}){
   const t=room?.route,owner=room;
   if(!telegramRoom(t)||attachmentRoute(contact)!==destination||signal?.aborted||!acceptsReply(reply,t))return {error:'cancelled'};
-  const r=await ask('telegram','send',{...meta,blob,signal,onProgress,jid:t.sourceID,address:t.address,confirmed:true,
-   text:meta.text||'',filename:meta.filename||meta.name,replyTo:reply?.key});
+  const q={...meta,blob,signal,onProgress,jid:t.sourceID,address:t.address,confirmed:true,
+   text:meta.text||'',filename:meta.filename||meta.name,replyTo:reply?.key};
+  let r;
+  if(reserveTelegramMedia&&meta.kind!=='sticker'){
+   const upload=owner.upload;
+   if(!upload?.submit||signal!==upload.controller.signal||!upload.current())return {error:'cancelled'};
+   const submit=upload.submit;upload.submit=null;
+   try{r=await submit(q)}finally{upload.clear()}
+  }else r=await ask('telegram','send',q);
   if(r.sent&&r.id){
    if(owner===room&&reply&&reply===replyTarget)setReply();
    changed('telegram')
@@ -865,13 +904,16 @@ window.chatFeeds=(()=>{
  badge.hidden=true;badge.setAttribute('aria-live','polite');
  badge.setAttribute('aria-haspopup','dialog');badge.setAttribute('aria-controls','chatInfo');
  who.after(badge);
- const readOnlyLabel=node('div','telegramReadOnly');
+ const readOnlyLabel=node('div','telegramReadOnly'),sendHint=node('small','feedSendHint');
+ sendHint.hidden=true;by('sendForm').before(sendHint);
  by('sendForm').after(readOnlyLabel);
  function bind(t,rebind=false){
   glass.toggleAttribute('data-friend',!!pair(t));
   if(t===room?.t){sync(t,t.posts,true);return}
+  revokeUpload();
   if(!t&&room?.review){parkReview(room);draft.value=''}
   glass.removeAttribute('data-telegram-media');glass.removeAttribute('data-telegram-readonly');
+  sendHint.hidden=true;sendHint.replaceChildren();
   window.roomFilters.hide();glass.removeAttribute('data-room-channel');
   room=null;badge.hidden=true;badge.replaceChildren();badge.removeAttribute('aria-busy');badge.removeAttribute('aria-label');badge.removeAttribute('title');glass.removeAttribute('data-feed-route');
   send.removeAttribute('aria-busy');
@@ -914,12 +956,21 @@ window.chatFeeds=(()=>{
    if(!target?.wa&&dictate)endDictation()
   }
   room.route=target;
+  if(room.upload&&!room.upload.current())revokeUpload();
   badge.hidden=false;
   if(!target?.wa&&room.t.compose)delete room.t.compose;
   const id=target?channel(target):'';
   const busy=!!peer&&sending(peer.id);
   const detail=target?.pending?l('החיבור לא זמין','Unavailable'):busy&&id==='genie'?l('ממתינים לאישור מסירה…','Waiting for receipt…'):target&&destination(target);
   const label=target?labels[id]+' · '+detail:l('בחירת יעד','Choose destination');
+  // Make the selected address visible before the send gesture, including
+  // in a merged thread where the contact name alone can be ambiguous.
+  const address=target?.canSend&&!target.pending&&['sms','gmail'].includes(id)?target.address:'';
+  const cost=address&&id==='sms'?l(' · ייתכן חיוב על SMS',' · SMS rates may apply'):'';
+  if(sendHint.textContent!==address+cost||sendHint.hidden!==!address){
+   sendHint.hidden=!address;
+   sendHint.replaceChildren(...(address?[node('bdi','',address),cost]:[]))
+  }
   if(badge.getAttribute('aria-busy')!==String(busy)){
    badge.setAttribute('aria-busy',String(busy));
    send.setAttribute('aria-busy',String(busy))
@@ -1183,9 +1234,13 @@ window.chatFeeds=(()=>{
    return true
   }
   if(text.length>4096){notice(l('ניתן לשלוח עד 4,096 תווים','Messages can contain up to 4,096 characters'));return true}
-  if(telegramRoom(target)||isMeta(target.feed)){dispatch(room,target,text,reply);return true}
+  if(telegramRoom(target)||isMeta(target.feed)||!reviewExplicitSend()){dispatch(room,target,text,reply);return true}
   const owner=room,body=panel(l('אישור שליחה','Review message'));
-  body.append(node('p','',labels[target.feed]+' · '+target.address),node('p','feedReview',text));
+  const preview=node('div','mine'),bubble=node('div','bubble feedReview'),caption=node('div','caption',text);
+  caption.dir='auto';
+  if(formatLinkedPreview(caption,text))caption.classList.remove('waFormatPreview');
+  bubble.append(caption);preview.append(bubble);
+  body.append(node('p','',labels[target.feed]+' · '+target.address),preview);
   option(body,target.feed,l('שליחה','Send'),target.address,()=>{
    closeChatInfo();
    if(owner===room&&target===room.route&&!room.review&&target.canSend&&text===draft.value.trim())dispatch(owner,target,text)

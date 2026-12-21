@@ -83,6 +83,7 @@ window.waReceipts=(()=>{
    }
    key.replaceWith(people);people.querySelector('summary')?.focus({preventScroll:true})
   });
+  if(!p.mine)bindWhatsAppTap?.(key,()=>valid(s)&&{op,jid:s.chat.jid,id:p.id});
   list.append(key)
  }
  return {mark,voice,describe,options}

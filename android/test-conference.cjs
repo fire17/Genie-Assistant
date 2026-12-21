@@ -71,8 +71,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.deepEqual((await calls('dialGroup'))[0],{op:'dialGroup',id:'ticket'});
   await p.evaluate(()=>window.confirmFixture=true);
   await submit.click();await p.locator('.waInviteList').waitFor();await shot('voice-active');
-  await p.getByText('Mute',{exact:true}).click();await p.getByText('Unmute',{exact:true}).waitFor();
-  await p.getByText('End call',{exact:true}).click();await p.locator('#waGroupDial').waitFor();
+  await p.locator('.waMute').click();await p.locator('.waMute[aria-pressed=true]').waitFor();
+  assert(await p.locator('.waCallVideo').isDisabled());
+  await p.locator('.waEnd').click();await p.locator('#waGroupDial').waitFor();
   assert.equal((await calls('dial')).length,0);assert.deepEqual(errors,[]);
   console.log('Linked group audio selection, cancellation, mute and hangup passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}

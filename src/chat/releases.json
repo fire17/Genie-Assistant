@@ -1,5 +1,13 @@
 [
   {
+    "version": 203,
+    "title": {"he": "שיחות ושליחה בלחיצה אחת", "en": "Call and send with one tap"},
+    "changes": {
+      "he": ["במסך השיחה החדש יש תמונה גדולה וכפתורים לרמקול, להשתקה ולסיום. אפשר למזער ולחזור לשיחה.", "לחיצה על שליחה או שיחה מספיקה. אפשר לבחור קבצים ולערוך את הכיתוב לפני השליחה.", "שחרור אחרי לחיצה ארוכה על המיקרופון שולח את ההקלטה. להאזנה לפני השליחה, נועלים את ההקלטה ומשהים אותה."],
+      "en": ["See the caller’s photo and reach speaker, mute and end in one place. Minimize the call to keep chatting.", "Tap Call or Send once. You can still choose files and edit captions before sending.", "Release a held mic to send a voice note. To listen first, lock the recording and pause it."]
+    }
+  },
+  {
     "version": 202,
     "title": {"he": "הראשי שלך, לפי מקור", "en": "Choose what appears on Main"},
     "changes": {

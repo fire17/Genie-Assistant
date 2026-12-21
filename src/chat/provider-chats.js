@@ -1103,6 +1103,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   r.find=findButton(stream,()=>room===r&&!overlay);
   head.append(change,modelButton,...chatControls.agentCalls(),r.find,del);
   r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,voiceAvatar,current:()=>room===r,
+   sendVoice:()=>{if(room===r&&visible()&&!overlay&&!r.workProvider&&!work?.params(r.id,r.k)?.workSources)submit(r)},
    enabled:()=>chatTools,agentEnabled:()=>agentTools,ready:()=>ready(r.k),refresh:()=>history(r),
    resultHandler:()=>workReturns.get(key)?.provider===r.k?workReturns.get(key).onResult:null});
   stream.id='providerHistory';stream.setAttribute('role','log');

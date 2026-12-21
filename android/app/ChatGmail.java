@@ -130,9 +130,7 @@ final class ChatGmail {
                 if(!(r.opt("text") instanceof String)||!GmailRules.allowed(send,Boolean.TRUE.equals(r.opt("confirmed")),to,text)){
                     error(id,"invalid");return;
                 }
-                dialog(id,new AlertDialog.Builder(host).setTitle(label("Send Gmail reply?","לשלוח תשובה ב־Gmail?"))
-                    .setMessage(label("From ","מאת ")+"\u2066"+name+"\u2069\n"+label("To ","אל ")+"\u2066"+to+"\u2069\n\n"+text),
-                    label("Send","שליחה"),()->{sending=id;get.run();});
+                sending=id;get.run();
             }catch(Exception invalid){error(id,"invalid");}
         });
     }
@@ -164,11 +162,11 @@ final class ChatGmail {
         }
         String name=prefs.getString("account","");
         boolean send=prefs.getBoolean("send",false);
-        String access=send?label("Reviewed replies","תשובות באישור"):label("Read only","קריאה בלבד");
+        String access=send?label("Replies enabled","מענה פעיל"):label("Read only","קריאה בלבד");
         LinearLayout menu=column();
         caption(menu,name);
         action(menu,send?label("Switch to read only","מעבר לקריאה בלבד"):
-            label("Allow sending replies after review","לאפשר שליחת תשובות לאחר בדיקה"),()->{
+            label("Enable replies","לאפשר שליחת תשובות"),()->{
             connecting=id;
             authorize(id,name,!send,UUID.randomUUID().toString(),"connect","","",null);
         });
@@ -186,7 +184,7 @@ final class ChatGmail {
         });
         caption(menu,label("Disconnect removes this account from Genie Chat. Revoke access in your Google Account.",
             "ניתוק יסיר את החשבון מג׳יני צ׳אט. אפשר לבטל הרשאות בחשבון Google."));
-        dialog(id,new AlertDialog.Builder(host).setTitle("Gmail · "+access).setView(scroll(menu))
+        dialog(id,GenieDialogs.builder(host).setTitle("Gmail · "+access).setView(scroll(menu))
             .setNeutralButton(label("Refresh","רענון"),(d,w)->{prompt=null;state(id);}),
             label("Disconnect","ניתוק"),()->{disconnect();state(id);});
     }
@@ -234,7 +232,7 @@ final class ChatGmail {
             label("Google grants read access to file metadata across Drive. Show up to 20 names and modification times. Reading content requires separate approval.",
                   "Google מאפשרת קריאת פרטי הקבצים ב־Drive. יוצגו עד 20 שמות וזמני עדכון. לקריאת תוכן נדרש אישור נפרד.")));
         if(!calendar)view.addView(filter);
-        dialog(WORKSPACE,new AlertDialog.Builder(host).setTitle(calendar?"Google Calendar":"Google Drive").setView(scroll(view)),
+        dialog(WORKSPACE,GenieDialogs.builder(host).setTitle(calendar?"Google Calendar":"Google Drive").setView(scroll(view)),
             calendar?label("Show agenda","הצגת היומן"):label("Find files","חיפוש קבצים"),()->{
                 String query=filter.getText().toString().trim();
                 if(!query.isEmpty()&&!GmailRules.query(query)){workspaceProblem(false);return;}
@@ -307,7 +305,7 @@ final class ChatGmail {
         if(data.has("nextPageToken")||data.optBoolean("incompleteSearch"))
             caption(view,label("Showing partial results","מוצגות תוצאות חלקיות"));
         else if(count==0)caption(view,label("No results","אין תוצאות"));
-        AlertDialog list=new AlertDialog.Builder(host).setTitle(calendar?"Google Calendar":"Google Drive")
+        AlertDialog list=GenieDialogs.builder(host).setTitle(calendar?"Google Calendar":"Google Drive")
             .setView(scroll(view)).setNegativeButton(android.R.string.cancel,null).create();
         list.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         list.show();track(list);

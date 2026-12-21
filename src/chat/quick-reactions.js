@@ -32,16 +32,23 @@ const quickReactions=(()=>{
   if(pop.hidden)pop.hidden=false
  }
  stream.addEventListener('scroll',place,{passive:true});
+ let picking;
+ bindWhatsAppTap?.(by('emojis'),e=>{
+  const glyph=e.target.closest('.emojiGlyph');
+  if(glyph&&!glyph.closest('[data-edit-defaults],[inert]'))return reactionIntent(picking,glyph.textContent)
+ });
  function choose(s,drawer=false){
   if(drawer)follow(null);else close();
   window.genieEmoji.open((char,returnFocus)=>{
+   picking=null;
    if(drawer&&owner!==s)return;
    if(char)return reaction(s,char);
    if(drawer)resetBatch();
    // Only explicit cancellation should move focus. Opening a different
    // picker or focusing a draft also dismisses this one.
    if(returnFocus&&valid(s))s.element.focus({preventScroll:true})
-  },false,drawer)
+  },false,drawer);
+  picking=s
  }
  function float(s){
   owner=s;
@@ -51,6 +58,7 @@ const quickReactions=(()=>{
   for(const char of new Set([...row,...picker.frequent(),...'💪💜✨🔥😍😇🤩🥳🤗😻😅😘🤔😎'])){
    if(rail.childElementCount===14)break;
    const b=btn(char,'',()=>{if(owner===s&&valid(s))reaction(s,char)});
+   bindWhatsAppTap?.(b,()=>owner===s&&reactionIntent(s,char));
    b.setAttribute('aria-pressed',mine===char);
    rail.append(b)
   }
@@ -120,6 +128,7 @@ const quickReactions=(()=>{
   // Keep a one-tap way to remove an existing reaction outside the six slots.
   if(mine&&!editor&&!row.includes(mine)){
    const own=btn(mine,'quickOwn',()=>{if(current(s)&&!editor)reaction(s,mine)});
+   bindWhatsAppTap?.(own,()=>current(s)&&!editor&&reactionIntent(s,mine));
    own.setAttribute('aria-label',l('הסרת תגובה ','Remove reaction ')+mine);
    own.setAttribute('aria-pressed','true');bar.append(own)
   }
@@ -128,6 +137,7 @@ const quickReactions=(()=>{
     if(!current(s))return;
     if(editor)edit(s,i);else reaction(s,emoji)
    });
+   bindWhatsAppTap?.(b,()=>current(s)&&!editor&&reactionIntent(s,emoji));
    b.dataset.slot=i;
    const label=editor?l('החלפת תגובה ','Replace shortcut '):mine===emoji?l('הסרת תגובה ','Remove reaction '):l('תגובה ','React with ');
    b.title=label+emoji;b.setAttribute('aria-label',b.title);

@@ -1,47 +1,29 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-test('contact sharing reviews exact saved name, number and destination, never a raw card',async()=>{
- let dialog,last;
- const ops=[],review={id:'ticket',jid:'333@g.us',recipient:'Team',name:'Sam',phone:'+15550100123'};
- const window={addEventListener(){},waReply(id,s){last=JSON.parse(s)}};
- const element=()=>({children:[],style:{},setAttribute(){},remove(){},append(...x){this.children.push(...x)},
-  showModal(){dialog=this},close(action){this.returnValue=action;this.onclose()}});
- vm.runInNewContext(fs.readFileSync(__dirname+'/desktop.js','utf8'),{
-  window,location:{hash:'#'+'a'.repeat(64)},history:{replaceState(){}},
-  document:{head:element(),body:element(),createElement:element},sessionStorage:{setItem(){}},setInterval(){},
-  fetch:async(_,data)=>{
-   const r=JSON.parse(data.body);ops.push(r);
-   return {ok:true,json:async()=>r.op==='reviewContact'?review:{cached:true}}
-  }
- });
- const share=()=>window.GenieWhatsApp.request(1,JSON.stringify({op:'sendContact',id:'15550100123@s.whatsapp.net',jid:'333@g.us',name:'unexpected',text:'Sam',phase:'confirmed'}));
- let pending=share();await new Promise(resolve=>setImmediate(resolve));
- assert.deepEqual(dialog.children[1].children.map(c=>c.textContent),['To\n333@g.us\nTeam','Contact to share\nSam\n+15550100123']);
- dialog.children.at(-1).children[0].onclick();await pending;
- assert.equal(last.error,'cancelled');assert.equal(ops.length,1);
- pending=share();await new Promise(resolve=>setImmediate(resolve));
- dialog.children.at(-1).children[1].onclick();await pending;
- assert.deepEqual(ops.at(-1),{op:'sendContact',id:'ticket',phase:'confirmed'});assert.equal(last.cached,true)
+const test=require('node:test'),assert=require('node:assert/strict'),fixture=require('./desktop-fixture.cjs');
+const jid='333@g.us',contact={op:'sendContact',jid,id:'15550100123@s.whatsapp.net',text:'Sam'};
+const pin={op:'sendPlace',jid,place:{lat:0.01234567891,lon:-1.9999,name:'Sample',address:'Test address'}};
+const review={id:'ticket',jid,recipient:'Team',name:'Sam',phone:'+15550100123',coordinates:'0.01234567891, -1.9999'};
+for(const [data,op] of [[contact,'reviewContact'],[pin,'reviewPlace']]){
+ test(data.op+' uses the reviewed recipient, exact payload and one ticket without a second prompt',async()=>{
+  const {tap,send,ops,denied,prompts}=fixture(r=>r.op===op?review:{cached:true});
+  await denied({...data,phase:'confirmed'});
+  tap(data);await denied({...data,jid:'wrong'});
+  tap(data);await denied(data===pin?{...pin,place:{...pin.place,lon:1}}:{...data,text:'Other'});
+  assert.deepEqual(ops,[]);
+  tap(data);assert.deepEqual(await send(data),{cached:true});
+  await denied(data);
+  assert.deepEqual(ops,[{...data,op},{op:data.op,id:'ticket',phase:'confirmed'}]);
+  assert.deepEqual(prompts,[])
+ })
+}
+test('a different reviewed name or phone cannot be substituted',async()=>{
+ for(const changed of [{name:'Other'},{phone:'+1500'},{jid:'other'}]){
+  const {click,ops}=fixture(()=>({...review,...changed}));
+  assert.equal((await click(contact)).error,'changed');assert.equal(ops.length,1)
+ }
 });
-test('static place approval shows exact server coordinates and destroys a declined ticket',async()=>{
- let dialog,last;
- const ops=[],review={id:'pin',jid:'333@g.us',recipient:'Team',name:'Sample',coordinates:'0.01234567891, -1.9999',address:'Test address'};
- const window={addEventListener(){},waReply(id,s){last=JSON.parse(s)}};
- const element=()=>({children:[],style:{},setAttribute(){},remove(){},append(...x){this.children.push(...x)},
-  showModal(){dialog=this},close(action){this.returnValue=action;this.onclose()}});
- vm.runInNewContext(fs.readFileSync(__dirname+'/desktop.js','utf8'),{
-  window,location:{hash:'#'+'a'.repeat(64)},history:{replaceState(){}},
-  document:{head:element(),body:element(),createElement:element},sessionStorage:{setItem(){}},setInterval(){},
-  fetch:async(_,data)=>{
-   const r=JSON.parse(data.body);ops.push(r);
-   return {ok:true,json:async()=>r.op==='reviewPlace'?review:{cached:true}}
-  }
- });
- const share=()=>window.GenieWhatsApp.request(1,JSON.stringify({op:'sendPlace',jid:'333@g.us',place:{lat:0.01234567891,lon:-1.9999,name:'Sample',address:'Test address'}}));
- let pending=share();await new Promise(resolve=>setImmediate(resolve));
- assert.deepEqual(dialog.children[1].children.map(c=>c.textContent),['To\n333@g.us\nTeam','Static location\n0.01234567891, -1.9999','Sample','Test address']);
- dialog.children.at(-1).children[0].onclick();await pending;
- assert.equal(last.error,'cancelled');assert.deepEqual(ops.map(o=>o.op),['reviewPlace','cancelPlace']);
- pending=share();await new Promise(resolve=>setImmediate(resolve));
- dialog.children.at(-1).children[1].onclick();await pending;
- assert.deepEqual(ops.at(-1),{op:'sendPlace',id:'pin',phase:'confirmed'});assert.equal(last.cached,true)
+test('dismissing the place editor during review cancels its ticket',async()=>{
+ const {tap,send,ops}=fixture(()=>{control.isConnected=false;return review});
+ const control=tap(pin);
+ assert.deepEqual(await send(pin),{error:'cancelled'});
+ assert.deepEqual(ops.map(o=>o.op),['reviewPlace','cancelPlace'])
 });

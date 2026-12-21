@@ -73,7 +73,7 @@ final class CallCamera implements AutoCloseable {
     private boolean live(){return !closed&&link.live();}
     private void fail(){if(live())link.fail();}
 
-    @SuppressLint("MissingPermission") // native owner confirmation and runtime grant checked by ChatVideo
+    @SuppressLint("MissingPermission") // explicit video action and runtime grant checked by ChatVideo
     void open(Context context,SurfaceTexture preview,SurfaceTexture remote,int rotation) throws Exception {
         if(!live())return;
         CameraManager manager=context.getSystemService(CameraManager.class);

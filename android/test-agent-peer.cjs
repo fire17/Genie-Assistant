@@ -64,9 +64,8 @@ async function voiceRoundTrip(p){
  });
  await tap('.gcEdit .chatMic');
  await p.waitForFunction(()=>window.testTrack&&document.querySelector('.gcRecording time')?.textContent==='0:01');
- await tap('.gcFile .gcFinish');
- await q('.gcFile .gcVoicePlayer').waitFor();
- assert.equal(await p.evaluate(()=>testTrack.readyState),'ended');
+ // A send now reaches the outbox immediately. A failed local write
+ // must recover the original, playable draft without another send.
  await p.evaluate(()=>{
   const put=IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put=function(...args){
@@ -74,9 +73,10 @@ async function voiceRoundTrip(p){
    throw new DOMException('Synthetic write failure','UnknownError')
   }
  });
- await tap('.gcFile .gcSend');
+ await tap('.gcFile .gcFinish');
  await q('#agentNotice:not(:empty)').waitFor();
  await q('.gcFile .gcVoicePlayer').waitFor();
+ assert.equal(await p.evaluate(()=>testTrack.readyState),'ended');
  assert(!await p.evaluate(()=>writes.includes('begin')));
  await p.evaluate(()=>window.drop());
  await p.waitForFunction(()=>/Waiting to reconnect|ממתינים לחיבור מחדש/.test(document.querySelector('.gcHealth').textContent));

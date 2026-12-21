@@ -21,10 +21,12 @@
    const coord=place.lat.toFixed(5)+', '+place.lon.toFixed(5);
    const details=entry(place.name||(en?'Shared location':'מיקום משותף'),place.address,true);
    const line=node('div','waCardSub',coord);line.dir='ltr';details.append(line);
-   action(en?'Open in Maps':'פתיחה במפות',()=>{
+   action(en?'Open in Maps':'פתיחה במפות',async key=>{
     const url='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(place.lat+','+place.lon);
     if(typeof host?.openWeb==='function')host.openWeb(url);
-    else if(confirm((en?'Open this location in Google Maps?':'לפתוח את המיקום במפות Google?')+'\n'+coord))
+    else if(await window.genieConsent({title:en?'Open this location in Google Maps?':'לפתוח את המיקום במפות Google?',
+     detail:coord,dir:'ltr',action:en?'Open in Maps':'פתיחה במפות',trigger:key,
+     valid:()=>active?.jid===p.jid&&!glass.dataset.picking}))
      window.open(url,'_blank','noopener,noreferrer')
    })
   }else{

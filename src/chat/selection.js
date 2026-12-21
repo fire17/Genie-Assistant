@@ -110,6 +110,11 @@ window.chatSelection=(()=>{
   if(result.cached===false)notice(l('הפעולה הושלמה. העדכון המקומי ממתין לסנכרון','Done. Waiting for the local copy to sync.'));
   return true
  }
+ function reactionIntent(s,emoji){
+  if(!s?.chat?.wa||!valid(s)||!emoji)return;
+  const old=s.post.ownReaction,text=old===emoji||emoji===window.genieEmoji.canonical(old)?'':emoji;
+  return {op:'react',jid:s.chat.jid,id:s.post.id,text}
+ }
  async function reaction(s,emoji){
   close();if(!emoji||!valid(s))return;
   const p=s.post,old=p.ownReaction,next=old===emoji||emoji===window.genieEmoji.canonical(old)?'':emoji;
@@ -145,6 +150,7 @@ window.chatSelection=(()=>{
    if(!await apply(s,'revise',{text})){save.disabled=false;return}
    if(selected===s)close();s.post.text=text;s.post.edited=true;repaint(s)
   },'selPrimary');
+  if(s.chat.wa)bindWhatsAppTap?.(save,()=>valid(s)&&{op:'revise',jid:s.chat.jid,id:s.post.id,text:field.value.trim()});
   save.disabled=true;
   field.oninput=()=>save.disabled=!field.value.trim()||field.value.trim()===content(s.post);
   list.append(field,save);field.focus({preventScroll:true});field.setSelectionRange(field.value.length,field.value.length)
@@ -226,7 +232,7 @@ window.chatSelection=(()=>{
       if(label&&forwardPending)return notice(l('העברה כבר מתבצעת','Forwarding is in progress.'));
       confirm.disabled=previous.disabled=true;returnStep=null;page=0;
       if(label){
-       confirm.querySelector('span:last-child').textContent=l('ממתין לאישור ולהעברה…','Waiting for approval…');
+       confirm.querySelector('span:last-child').textContent=l('בהעברה…','Forwarding…');
        forwardPending=true;
        let result;
        try{result=await window.waChat.action(recipient,'forwardMedia',original)}
@@ -254,6 +260,8 @@ window.chatSelection=(()=>{
       }
       close();notice(l('הטקסט הועבר','Text forwarded'))
      },'selPrimary');
+     if(recipient.wa)bindWhatsAppTap?.(confirm,()=>items.every(valid)&&
+      (label?{op:'forwardMedia',jid:recipient.jid,...original}:{op:'send',jid:recipient.jid,text,flag:true}));
      review.append(preview,confirm,previous)
     });
     const name=node('span','',recipient.name);name.dir='auto';

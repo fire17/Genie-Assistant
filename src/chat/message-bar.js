@@ -105,13 +105,15 @@ const createMessageBar=(()=>{
  }
 })();
 
-// Hold the stream only while recording. A completed note always goes to
-// the destination's preview, never straight to a provider.
+// This optional second look applies only after an explicit send. Picking
+// a file, stopping capture and recovering a draft are never send gestures.
+function reviewExplicitSend(){return localRead('genie.chat.reviewBeforeSend',false)===true}
+
 function chatVoiceRecorder({pane,t,icon,done,error}){
- let rec,clock,media,source,finished=false,stopping=false,review=true,since,elapsed=0;
+ let rec,clock,media,source,finished=false,stopping=false,review=true,since,elapsed=0,sentAt;
  const parts=[],edit=pane.querySelector('.gcEdit'),bar=node('div','gcFile gcRecording');
  const discard=icon('trash',t('מחיקת הקלטה','Delete recording'),cancel,'gcDiscard');
- const finish=icon('dispatch',t('סיום ומעבר לתצוגה מקדימה','Finish and preview'),()=>end(false),'gcFinish pearl');
+ const finish=icon('dispatch',reviewExplicitSend()?t('סיום ומעבר לתצוגה מקדימה','Finish and preview'):t('שליחת הקלטה','Send recording'),()=>end(false),'gcFinish pearl');
  const pause=btn(null,'gcPause',()=>pauseInput(false));
  const once=by('hearOnce').cloneNode(true);once.removeAttribute('id');once.hidden=false;
  once.setAttribute('aria-label',t('האזנה חד־פעמית','Listen once'));once.setAttribute('aria-pressed','false');
@@ -141,7 +143,7 @@ function chatVoiceRecorder({pane,t,icon,done,error}){
   on('pointerup',()=>{
    const p=press;releasePress();
    if(p.cancel)return cancel();
-   // Releasing a hold always leads to the same explicit preview as Stop.
+   // A short tap locks recording. Only release of a hold means Send.
    if(performance.now()-p.at>440)return end(false);
    gesture()
   });
@@ -172,7 +174,7 @@ function chatVoiceRecorder({pane,t,icon,done,error}){
   window.removeEventListener('pagehide',background);
   window.removeEventListener('genieRecordingInterrupted',background);
   bar.remove();edit.hidden=false;parts.length=0;
-  done(file,Math.max(.1,elapsed/1000),review)
+  done(file,Math.max(.1,elapsed/1000),review,sentAt)
  }
  function cancel(){
   if(finished)return;
@@ -191,6 +193,7 @@ function chatVoiceRecorder({pane,t,icon,done,error}){
   if(stopping)return;
   if(!rec)return cancel();
   stopping=true;review=local||document.hidden;
+  if(!review)sentAt=performance.now();
   // Cache the reason now. The recorder may post its final data later.
   bar.inert=true;releasePress();stopClock();
   try{if(rec.state!=='inactive')rec.stop()}catch{ready()}

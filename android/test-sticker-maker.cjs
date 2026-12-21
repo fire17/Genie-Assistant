@@ -15,7 +15,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    const first={jid:'test@example',name:'צוות',...out};
    const items=['🌈','✨','🐢','🪷','🌻','🌴','🌍','💌','🍉'].map((icon,i)=>({jid:'source@example',id:'s'+i,favorite:i===3,icon}));
    window.ops=[];window.choice='cancelled';
-   window.GenieWhatsApp={request(id,raw){
+   window.GenieWhatsApp={singleTapUploads:()=>true,request(id,raw){
     const r=JSON.parse(raw);ops.push(r);
     const item=items.find(i=>i.id===r.id);
     let v=r.op==='state'?{phase:'online',linked:true,rev:1}:
@@ -79,7 +79,10 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await q('.makeSend').tap();await q('.makeSend:enabled').waitFor();
   assert(await q('.makeBody').isVisible());
   const [first]=await sends();
-  assert.deepEqual(Object.keys(first).sort(),['jid','name','op','sticker','text']);
+  assert.deepEqual(Object.keys(first).sort(),['jid','name','op','sticker','text','transfer']);
+  const intents=await p.evaluate(()=>ops.filter(r=>['beginUpload','sendMadeSticker'].includes(r.op)).map(({op,jid,transfer,kind})=>[op,jid,transfer,kind??null]));
+  assert.match(first.transfer,/^[0-9a-f-]{36}$/);
+  assert.deepEqual(intents,[['beginUpload',first.jid,first.transfer,'sticker'],['sendMadeSticker',first.jid,first.transfer,null]]);
   assert(first.jid==='test@example'&&first.name==='צוות'&&!first.phase);
   assert(Buffer.byteLength(JSON.stringify(first))<100000);
   const raw=Buffer.from(first.sticker,'base64');

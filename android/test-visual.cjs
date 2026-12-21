@@ -113,6 +113,23 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.waitForFunction(()=>ops.filter(r=>r.op==='closeDocument').length===2);
   assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='document').at(-1).transfer),'P'.repeat(26));
   assert.equal(await p.evaluate(()=>ops.filter(r=>r.op==='documentSave').length),2);
+  // Browser downloads without a file picker require a scoped glass prompt.
+  await p.evaluate(()=>{
+   GenieWhatsApp.desktop=true;window.showSaveFilePicker=undefined;window.downloads=[];
+   document.addEventListener('click',e=>{
+    if(e.target.matches('a[download]')){e.preventDefault();downloads.push(e.target.download)}
+   },true)
+  });
+  const consent=p.locator('#genieConsent');
+  await save.click();assert.equal(await consent.locator('#consentDetail').textContent(),'Genie-test.jpg');
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(()=>ops.filter(r=>r.op==='closeDocument').length===3);
+  assert.deepEqual(await p.evaluate(()=>downloads),[]);
+  await p.waitForFunction(()=>document.activeElement?.matches('.waViewerSave'));
+  await save.click();await consent.locator('.consentGo').click();
+  await p.waitForFunction(()=>downloads.length===1);
+  assert.deepEqual(await p.evaluate(()=>downloads),['Genie-test.jpg']);
+  await p.evaluate(()=>delete GenieWhatsApp.desktop);
   await image.dblclick();
   assert(await image.evaluate(el=>el.style.transform.includes('scale(2.5)')));
   await nav.locator('button').last().click();

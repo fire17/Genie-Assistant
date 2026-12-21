@@ -281,6 +281,8 @@ async function exercise(browser,file,dir,chatTools){
   },original),false,'Changing providers must invalidate the old local preview');
   await tap('#providerModel');await tap('[data-model="voice"]');await tap('#providerApply');
   assert.equal(await mic.getAttribute('aria-disabled'),null);
+  // A separately enabled review keeps the rich, local draft player.
+  await page.evaluate(()=>localStorage.setItem('genie.chat.reviewBeforeSend','true'));
   await tap(bar+'.chatMic');await wait('#agentPanel .gcFinish');
   await page.waitForFunction(()=>phoneMock.audio?.currentTime>.25);
   await tap('#agentPanel .gcFinish');await wait('.prTray .waPlayer .waDownload');await wait('#providerSend:enabled');
@@ -399,6 +401,15 @@ async function exercise(browser,file,dir,chatTools){
   await tap('.prTray .gcUseVoice');await wait('#providerSend:enabled');
   assert.equal(await starts(),initialStarts+1);assert.equal((await sends()).length,initialSends);
   await tray.first().locator(':scope > .icon').tap();await wait(bar+'.chatMic:enabled');
+  // Normally the recorder Send itself submits exactly one attachment.
+  await page.evaluate(()=>localStorage.removeItem('genie.chat.reviewBeforeSend'));
+  await record();await tap('#agentPanel .gcFinish');await wait('#providerStop:enabled');await micReleased();
+  assert.equal((await sends()).length,initialSends+1);
+  const directVoice=(await sends()).at(-1);
+  assert.equal(directVoice.media.length,1);assert.equal(directVoice.provider,'chatgpt');
+  assert.equal(directVoice.room,first.room);assert.equal(directVoice.text,'');
+  await answer(first.room,'Voice received directly');
+  await page.evaluate(()=>localStorage.setItem('genie.chat.reviewBeforeSend','true'));
   // A completed, unsent voice recording and its video survive Back. Native
   // staging is reused. Their caption can never silently go on its own.
   await tap(bar+'.chatMic');await wait('#agentPanel .gcFinish');

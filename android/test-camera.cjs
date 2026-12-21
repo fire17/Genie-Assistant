@@ -21,7 +21,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     if(window.delayDevice)await new Promise(resolve=>window.resumeDevice=resolve);
     return media
    };
-   window.GenieWhatsApp={request(id,raw){
+   window.GenieWhatsApp={singleTapUploads:()=>true,request(id,raw){
     const r=JSON.parse(raw);requests.push(r);let v={};
     switch(r.op){
      case 'state':v={phase:'online',linked:true,rev:1};break;
@@ -61,7 +61,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.locator('.camFlip:enabled').click();
   await shutter.waitFor();
   await p.keyboard.press('Escape');
-  assert(await p.evaluate(()=>tracks.every(t=>t.readyState==='ended')&&!requests.some(r=>r.op==='uploadPart')));
+  assert(await p.evaluate(()=>tracks.every(t=>t.readyState==='ended')&&!requests.some(r=>r.op==='beginUpload'||r.op==='uploadPart')));
   await camera.tap();
   await p.locator('.camGallery').tap();
   await p.locator('.gaSheet').waitFor();
@@ -73,7 +73,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const captured=await p.locator('.waFilePreview img').evaluate(v=>v.naturalWidth/v.naturalHeight);
   assert(Math.abs(captured/frame-1)<.01,'Photo must match preview even on a landscape camera');
   await p.locator('#waUpload .selClose').tap();
-  assert(await p.evaluate(()=>tracks.every(t=>t.readyState==='ended')&&!requests.some(r=>r.op==='uploadPart')));
+  assert(await p.evaluate(()=>tracks.every(t=>t.readyState==='ended')&&!requests.some(r=>r.op==='beginUpload'||r.op==='uploadPart')));
   const box=await camera.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
   // A release while permission is still being granted must not reopen the
   // camera, start the microphone, or leave a capture track running.
@@ -101,11 +101,15 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.locator('.camPlayback').waitFor();
   await p.locator('.camPlayback').tap();
   await p.locator('.camPlay').waitFor();
-  assert(await p.evaluate(()=>tracks.every(t=>t.readyState==='ended')&&!requests.some(r=>r.op==='uploadPart')));
+  assert(await p.evaluate(()=>tracks.every(t=>t.readyState==='ended')&&!requests.some(r=>r.op==='beginUpload'||r.op==='uploadPart')));
   await p.locator('.camSend').click();
   await p.waitForFunction(()=>requests.some(r=>r.op==='upload'));
+  await p.locator('#waUpload').waitFor({state:'hidden'});
+  assert.equal(await p.evaluate(()=>requests.filter(r=>r.op==='upload').length),1);
   const media=await p.evaluate(()=>requests.find(r=>r.op==='upload'));
   assert(await p.evaluate(()=>requests.filter(r=>r.op==='uploadPart').map(r=>atob(r.text)).join('').includes('soun')));
+  assert.deepEqual(await p.evaluate(()=>requests.filter(r=>r.op==='beginUpload').map(r=>[r.jid,r.kind,r.transfer])),
+   [[media.jid,'upload',media.transfer]]);
   assert.equal(media.ptv,true);assert.equal(media.width,480);assert.equal(media.height,480);
   assert.deepEqual(errors,[]);
   console.log('Camera strip, effects, modes, switch, close, gallery return, photo framing, fast release, hold, lock, flip while recording, playback, PTV and track cleanup passed')

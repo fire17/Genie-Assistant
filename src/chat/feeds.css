@@ -32,6 +32,7 @@
 #glass .feedRoute>svg{width:12px;opacity:.8}
 #glass .roomIdentity:has([data-activity]) .feedRoute bdi{display:none}
 #room[data-recording] .feedRoute{pointer-events:none}
+#glass .feedSendHint:not([hidden]){display:block;color:var(--quiet);font-size:12px;line-height:1.3;text-align:center;padding:0 6px 4px;overflow-wrap:anywhere;max-height:3em;overflow:auto}
 #glass .feedEarlier{display:flex;margin:6px auto;padding:7px 12px;font-size:13px;color:var(--ice)}
 #glass .feedItem{width:100%;padding:14px;gap:13px;justify-content:flex-start;text-align:start;border-radius:18px;background:#ceecff0d;margin-top:9px}
 #glass .feedItem[aria-pressed=true]{box-shadow:inset 0 0 0 1px #89efc6;background:#89efc61a}
@@ -40,7 +41,7 @@
 .feedItem bdi:first-child{font-size:17px;font-weight:580}
 .feedItem bdi+bdi,.feedPanel p{font-size:14px;color:var(--quiet);line-height:1.5}
 .feedPanel p{margin:16px 6px;overflow-wrap:anywhere;unicode-bidi:plaintext}
-.feedPanel p.feedReview{white-space:pre-wrap;font-size:17px;color:white}
+.feedPanel .feedReview{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 16px}
 #glass .feedConnect{font-weight:540}
 .feedConnect svg{width:24px;height:24px}
 #glass:not([data-telegram-readonly]) .telegramReadOnly,#glass[data-telegram-readonly] #room #emojis{display:none}

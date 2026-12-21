@@ -40,7 +40,7 @@ final class WorkspaceActions {
         TextView explanation=new TextView(host);
         explanation.setText(note);
         fields.addView(explanation);
-        dialog=new AlertDialog.Builder(host).setTitle(title).setView(scroll)
+        dialog=GenieDialogs.builder(host).setTitle(title).setView(scroll)
             .setNegativeButton(android.R.string.cancel,null).setPositiveButton(action,null).create();
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.setOnCancelListener(d->{if(picker!=null)picker.dismiss();});
@@ -113,7 +113,8 @@ final class WorkspaceActions {
         },label("Couldn’t open Gmail. Check that the app is installed.","לא ניתן לפתוח את Gmail. כדאי לבדוק שהאפליקציה מותקנת."));
     }
 
-    private void pick(Dialog next){
+    private void pick(AlertDialog next){
+        GenieDialogs.style(next);
         picker=next;
         picker.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         picker.setOnDismissListener(d->{if(picker==d)picker=null;});

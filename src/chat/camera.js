@@ -22,6 +22,7 @@ window.genieCamera=(()=>{
   clearTimeout(press?.timer);press=null;
   const s=session;if(!s)return false;
   session=null;
+  s.intent?.telegramUpload?.abort();
   if(s.rec?.state==='recording')s.rec.stop();
   release(s);clearTimeout(s.toast);s.resize.disconnect();s.unmount?.();
   s.preview.pause();
@@ -36,9 +37,11 @@ window.genieCamera=(()=>{
  }
  function deliver(s,file){
   if(!current(s)||!file)return;
-  const kind=s.mode==='note'?'ptv':'';
+  const kind=s.mode==='note'?'ptv':'',intent=s.intent;
+  s.intent=null;
   back();
-  if(window.waUpload.matches(s.contact,s.route))window.waUpload.cameraFile(s.contact,file,s.route,kind)
+  if(window.waUpload.matches(s.contact,s.route))window.waUpload.cameraFile(s.contact,file,s.route,kind,intent);
+  else intent?.telegramUpload?.abort()
  }
  function button(name,icon,fn,cls=''){
   const b=btn(null,'camKey '+cls,fn);b.setAttribute('aria-label',name);
@@ -153,6 +156,12 @@ window.genieCamera=(()=>{
   if(!current(s)||s.stopping||!s.rec)return;
   s.stopping=true;s.sendNow=send;s.busy=true;paint(s);
   s.rec.stop();release(s)
+ }
+ function sendVideo(s,event){
+  if(!current(s)||s.busy||document.hidden||!window.waUpload.matches(s.contact,s.route))return;
+  if(!reviewExplicitSend())s.intent={directSend:true,uploadId:s.route==='whatsapp'?window.waChat.beginUpload(s.contact):null,
+   telegramUpload:beginTelegramUpload(event,s.send,s.contact,s.route,'video',replyTarget)};
+  if(s.file)deliver(s,s.file);else finish(s,true)
  }
  async function record(s,gesture){
   if(s.busy||!current(s))return;
@@ -363,7 +372,8 @@ window.genieCamera=(()=>{
   },'camFlip');
   s.shutter=button('',null,()=>{if(!s.skipClick)shutter(s);s.skipClick=false},'camShutter');
   s.trash=button(label('Discard','מחיקה'),'trash',back,'camTrash');
-  s.send=button(label('Send','שליחה'),'dispatch',()=>s.file?deliver(s,s.file):finish(s,true),'camSend');
+  s.send=button(label('Send','שליחה'),'dispatch',e=>sendVideo(s,e),'camSend');
+  bindWhatsAppTap?.(s.send,()=>s.route==='whatsapp'&&{op:'beginUpload',kind:'upload',jid:s.contact.jid});
   for(const [mode,title] of [['video',label('Video','וידאו')],['photo',label('Photo','תמונה')],['note',label('Video note','הודעת וידאו')]]){
    const b=btn(title,'',()=>switchMode(s,mode));b.dataset.mode=mode;s.modes.append(b)
   }

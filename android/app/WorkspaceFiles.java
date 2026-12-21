@@ -198,12 +198,12 @@ final class WorkspaceFiles {
         int padding=Math.round(20*host.getResources().getDisplayMetrics().density);
         scroll.setPadding(padding,padding/2,padding,0);
         scroll.addView(menu);
-        present(new AlertDialog.Builder(host).setTitle("\u2068"+file.title+"\u2069").setView(scroll));
+        present(GenieDialogs.builder(host).setTitle("\u2068"+file.title+"\u2069").setView(scroll));
     }
     void display(Content data){
         if(!ready.getAsBoolean()||pending!=null){data.clear();return;}
         if(data.bytes==null){
-            AlertDialog.Builder builder=new AlertDialog.Builder(host).setTitle("\u2068"+data.name+"\u2069");
+            AlertDialog.Builder builder=GenieDialogs.builder(host).setTitle("\u2068"+data.name+"\u2069");
             if(data.image!=null){
                 ImageView image=new ImageView(host);image.setAdjustViewBounds(true);
                 image.setImageBitmap(data.image);builder.setView(image);

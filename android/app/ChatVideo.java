@@ -1,7 +1,6 @@
 package io.akeyo.genie.qa;
 
 import android.Manifest;
-import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.pm.PackageManager;
 import android.graphics.SurfaceTexture;
@@ -26,7 +25,7 @@ final class ChatVideo {
     private boolean visible;
     private volatile Boolean supported;
     private String permissionCall,review;
-    private AlertDialog prompt;
+    private boolean permissionIncoming;
     private Session session;
 
     ChatVideo(GenieChat host,Executor tasks,Transport bridge){
@@ -64,10 +63,10 @@ final class ChatVideo {
     private boolean cameraAllowed(){return host.checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED;}
     private void notice(String message){if(visible)Toast.makeText(host,message,Toast.LENGTH_LONG).show();}
 
-    void request(String id){
+    void request(String id,boolean expectIncoming){
         if(!visible||id==null||id.isEmpty()||session!=null||review!=null||permissionCall!=null||!supported())return;
         if(!cameraAllowed()){
-            permissionCall=id;
+            permissionCall=id;permissionIncoming=expectIncoming;
             try{host.requestPermissions(new String[]{Manifest.permission.CAMERA},CAMERA);}
             catch(RuntimeException e){permissionCall=null;notice("Camera unavailable. You can stay on audio.");}
             return;
@@ -84,28 +83,16 @@ final class ChatVideo {
                 if(!data.optBoolean("ok")||data.optString("ticket").isEmpty()){review=null;notice("This call is no longer available for video.");return;}
                 String ticket=data.optString("ticket");
                 boolean incoming=data.optBoolean("incoming");
-                String phone=data.optString("phone");
-                String name=data.optString("name").replaceAll("[\\p{Cc}\\p{Cf}]"," ").trim();
-                if(name.isEmpty())name="WhatsApp contact";
-                if(name.length()>65)name=name.substring(0,65)+"…";
-                if(phone.matches("[+][0-9]+")&&!phone.equals(name))name+=" ("+phone+")";
-                prompt=new AlertDialog.Builder(host)
-                    .setTitle(incoming?"Accept video request?":"Request video?")
-                    .setMessage("Share your front camera with \u2068"+name+"\u2069 on this call? Both sides must agree. Video stops if you leave Genie Chat.\n\nExperimental video")
-                    .setNegativeButton("Keep audio",null)
-                    .setPositiveButton(incoming?"Share camera":"Request video",(d,i)->{
-                        if(!visible||review!=id||!cameraAllowed()||session!=null)return;
-                        try{
-                            session=new Session(id,ticket,incoming);
-                            session.open();
-                        }catch(RuntimeException ex){
-                            if(session!=null)session.fail();else notice("Video unavailable. You can stay on audio.");
-                        }
-                    }).create();
-                prompt.setOnDismissListener(d->{if(prompt==d){prompt=null;review=null;}});
-                prompt.show();
-                prompt.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-                prompt.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
+                review=null;
+                if(incoming!=expectIncoming||!cameraAllowed()||session!=null){
+                    notice("Video request changed. You can stay on audio.");return;
+                }
+                try{
+                    session=new Session(id,ticket,incoming);
+                    session.open();
+                }catch(RuntimeException ex){
+                    if(session!=null)session.fail();else notice("Video unavailable. You can stay on audio.");
+                }
             });
         });
     }
@@ -122,12 +109,11 @@ final class ChatVideo {
         visible=true;
         if(permissionCall!=null&&cameraAllowed()){
             String id=permissionCall;permissionCall=null;
-            request(id);
+            request(id,permissionIncoming);
         }
     }
     void pause(){
         visible=false;review=null;
-        if(prompt!=null)prompt.dismiss();
         if(session!=null)session.finish(null);
     }
     private int dp(int x){return Math.round(host.getResources().getDisplayMetrics().density*x);}

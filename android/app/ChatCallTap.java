@@ -2,7 +2,7 @@ package io.akeyo.genie.qa;
 
 import java.util.UUID;
 
-/** A notification selects one confirmation prompt. Its opaque Android
+/** A notification authorizes one action on the matching offer after unlock. Its opaque Android
  * identifiers are separate from the engine's call ID and never persisted. */
 final class ChatCallTap {
     private String offer="",answer="",decline="",pending="";

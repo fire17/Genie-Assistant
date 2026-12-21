@@ -94,7 +94,7 @@ public final class PhoneCodex {
                 if (current!=this || cancelled || expired) return;
                 try {
                     if (activity.isFinishing() || activity.isDestroyed() || !activity.hasWindowFocus()) { stop(); return; }
-                    dialog=new AlertDialog.Builder(activity)
+                    dialog=GenieDialogs.builder(activity)
                         .setTitle(label("Sign in to Codex","כניסה ל־Codex"))
                         .setMessage(label("Enter this code at auth.openai.com. Keep it private.",
                             "יש להזין את הקוד באתר auth.openai.com בלבד. אין לשתף אותו.")+"\n\n\u2066"+code+"\u2069")

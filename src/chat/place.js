@@ -26,7 +26,7 @@ function showPlace(t,destination){
  const status=node('div','waPlaceStatus');
  status.setAttribute('role','status');
  const heading=l('מיקום קבוע','Static location'),hint=l('אפשר להדביק צמד קואורדינטות בשדה אחד','Paste a coordinate pair into either field');
- const send=btn(direct?viaGenie():l('בדיקה ושיתוף','Review and share'),'selPrimary',submit);
+ const send=btn(direct?viaGenie():l('שיתוף מיקום','Share location'),'selPrimary',submit);
  let serial=0,fix;
  const present=()=>pane.isConnected&&active===t&&window.waChat.live;
  if(window.GenieWhatsApp?.desktop&&window.isSecureContext&&navigator.geolocation?.getCurrentPosition){
@@ -75,7 +75,7 @@ function showPlace(t,destination){
   const value=refresh();
   if(!value||!matches(t,destination))return;
   sharing=true;serial++;form.inert=true;send.disabled=true;
-  status.textContent=direct?l('בשליחה…','Sending…'):l('ממתין לאישור…','Waiting for confirmation…');
+  status.textContent=l('בשליחה…','Sending…');
   let result;
   try{
    result=await shareItem(t,destination,status,fileLabel('waPlacePin',value.name||heading),()=>
@@ -97,6 +97,7 @@ function showPlace(t,destination){
   if(['uncertain','connection','timeout'].includes(result.error))return notice(l('מצב השליחה לא ידוע. יש לבדוק את השיחה לפני ניסיון נוסף','Delivery uncertain. Check the chat before trying again.'));
   notice(l('לא ניתן לשתף מיקום כעת','Unable to share this location'))
  }
+ if(!direct)bindWhatsAppTap?.(send,()=>present()&&{op:'sendPlace',jid:t.jid,place:refresh()});
  form.oninput=refresh;form.onsubmit=submit;
  pane.append(head,form,status,send);shade.replaceChildren(pane);
  shade.setAttribute('aria-label',title);shade.dataset.tray='place';shade.hidden=false;

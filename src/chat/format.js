@@ -51,11 +51,13 @@ function formatLinkedText(caption,text,mentions,preview,linksOnly=false,compact=
      if(/[\u202a-\u202e\u2066-\u2069\\]/.test(original))throw Error();
      const url=new URL(/^www\./i.test(original)?'https://'+original:original);
      if(!['https:','http:'].includes(url.protocol)||url.username||url.password||!url.hostname)throw Error();
-     const openURL=e=>{
+     const openURL=async e=>{
       e.stopPropagation();
       if(!e.isTrusted||!link.isConnected)return;
       if(typeof window.GenieWhatsApp?.openWeb==='function')window.GenieWhatsApp.openWeb(url.href);
-      else if(confirm((stage.dir==='ltr'?'Open website?':'לפתוח את האתר?')+'\n'+url.host+'\n\n'+url.href))
+      else if(await window.genieConsent({title:stage.dir==='ltr'?'Open website?':'לפתוח את האתר?',
+       detail:url.host+'\n'+url.href,dir:'ltr',trigger:e.currentTarget,
+       action:stage.dir==='ltr'?'Open website':'פתיחת האתר',valid:()=>link.isConnected}))
        window.open(url.href,'_blank','noopener,noreferrer')
      };
      const link=btn(original,'waTextLink',openURL);

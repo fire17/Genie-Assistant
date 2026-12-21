@@ -341,6 +341,7 @@ by('quickTalk').onclick=()=>toggle('live');
 by('deviceChat').onclick=()=>GenieHost.openChat?GenieHost.openChat():by('appChat').click();
 by('deviceActions').onclick=()=>by('dailyStudio').click();
 window.deviceBack=()=>{
+ if(window.genieConsent.back())return true;
  if(window.genieReleases.back())return true;
  if(inChatTask&&devicePage!=='ready'){
   if(call)stop();

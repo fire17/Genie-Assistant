@@ -32,6 +32,7 @@ async function callsPanel(){
    if(!valid()||!b.isConnected||b.disabled)return;
    b.disabled=true;try{await dial(t)}finally{b.disabled=false}
   },full?'logCallback':'callToChat');
+  bindWhatsAppTap?.(b,()=>valid()&&{op:'dial',jid:t.jid});
   b.prepend(iconEl('waPhone'));b.setAttribute('aria-label','WhatsApp · '+t.name);return b
  }
  function status(e){

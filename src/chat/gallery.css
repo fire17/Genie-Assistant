@@ -51,6 +51,8 @@
 #glass .gaFoot{padding:10px 12px}
 #glass .gaFoot .gaEdit{border-radius:10px;background-size:cover;background-position:center;text-shadow:0 1px 4px black;box-shadow:inset 0 0 0 24px #0005}
 #glass .gaFoot .gaReview{gap:4px;border-radius:25px;background:#4ee498;color:#052a21;padding:0 13px}
+#stage #glass .gaFoot .gaReview svg.next{scale:none}
+#stage[dir=rtl] #glass .gaFoot .gaReview svg.next{scale:-1 1}
 #glass .gaFoot .gaCaption{flex:1;min-width:0;background:#263139;border:0;padding:10px 14px;border-radius:28px;font:16px/20px system-ui;color:white;resize:none}
 #glass .gaWarning{flex:none;padding:8px 16px;background:#263139;color:#fff;font:14px/1.35 system-ui;text-align:center}
 #glass .gaFoot .gaSingle[aria-pressed=true]{border-radius:50%;background:#2f7959}

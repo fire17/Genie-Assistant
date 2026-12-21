@@ -230,8 +230,13 @@ function phonePair(message='',replace=false){
  listenForOwner()
 }
 by('renewPhone').onclick=()=>{closePhoneLink();phonePair('',true)};
-by('forgetPhone').onclick=()=>{
- if(confirm('Unlink this computer and remove voice access? You can pair again later.')){
-  closePhoneLink();GenieHost.forget();phonePair('Access removed from this phone.')
+by('forgetPhone').onclick=async e=>{
+ if(!e.isTrusted)return;
+ const en=stage.dir==='ltr',trigger=e.currentTarget;
+ const valid=()=>devicePage==='pair'&&!contact&&!trigger.hidden&&GenieHost.paired();
+ if(await window.genieConsent({title:en?'Unlink this computer?':'לנתק את המחשב הזה?',
+  detail:en?'Voice access will be removed. You can pair again later.':'הגישה לשירות הקולי תוסר. אפשר לקשר מחדש בהמשך.',
+  action:en?'Unlink':'ניתוק',trigger,valid})&&valid()){
+  closePhoneLink();GenieHost.forget();phonePair(en?'Access removed from this phone.':'הגישה הוסרה מהטלפון הזה.')
  }
 };

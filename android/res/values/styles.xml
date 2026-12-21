@@ -4,6 +4,12 @@
   <item name="android:statusBarColor">#0c182b</item>
   <item name="android:navigationBarColor">#090e1d</item>
   <item name="android:colorAccent">#9deffd</item>
+  <item name="android:alertDialogTheme">@style/GenieDialogTheme</item>
+ </style>
+ <style name="GenieDialogTheme" parent="@android:style/Theme.Material.Dialog.Alert">
+  <item name="android:colorAccent">#a3f5ed</item>
+  <item name="android:textColorPrimary">#f5faff</item>
+  <item name="android:textColorSecondary">#d9e4f8</item>
  </style>
  <!-- A cold chat launch must never show the assistant's welcome artwork.
       Keep the system starting window and its bar areas on the chat canvas. -->

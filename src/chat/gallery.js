@@ -173,7 +173,7 @@ window.genieGallery=(()=>{
    choose(media.map(x=>x.id),{media,resume:!!level,reduced,drafts:media.map(x=>drafts.get(x.key))})
   }
   const edit=control('write',l('Edit selection','עריכת הבחירה'),next,'gaEdit');
-  const review=control('dispatch',l('Review before sending','בדיקה לפני שליחה'),next,'gaReview');
+  const review=control('next',l('Review selected items','בדיקת הפריטים שנבחרו'),next,'gaReview');
   const badge=node('bdi');review.append(badge);
   const single=btn(null,'gaSingle',()=>{
    if(!once||selected.size!==1)return;

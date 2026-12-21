@@ -879,10 +879,10 @@ func (e *Engine) action(r request) (object, error) {
 	case "answer", "reject":
 		return s.answerOffer(r)
 	case "hangup":
-		s.stop(true)
+		s.stopFor(true, r.ID)
 		return s.state(), nil
 	case "mute":
-		s.mute(r.Flag)
+		s.muteFor(r.Flag, r.ID)
 		return s.state(), nil
 	case "retry":
 		if state["phase"] == "offline" {

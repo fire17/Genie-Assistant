@@ -88,6 +88,7 @@
   const valid=()=>stickerAvailable(contact,route)&&active===contact&&chatInfo.contains(editor)&&!chatInfo.hidden;
   let ready=null,revision=0,timer;
   const submit=button(l('שליחת מדבקה','Send sticker'),send,'makeSend');
+  if(route==='whatsapp')bindWhatsAppTap?.(submit,()=>valid()&&{op:'beginUpload',kind:'sticker',jid:contact.jid});
   const back=dockBtn('next',l('ביטול','Cancel'),closeChatInfo,'infoBack');
   const reset=button(l('איפוס','Reset'),defaults,'makeReset');
   head.append(back,node('h2','',title),reset);
@@ -184,11 +185,12 @@
      closeChatInfo();return
     }
     status.textContent=l('מכינים את המדבקה…','Preparing sticker…');
+    const transfer=route==='whatsapp'?beginUpload(contact,'sticker'):null;
     const sticker=await stickerWebP(canvas,valid);
     if(!valid()||document.hidden)return;
     if(stickerRoute(contact)!==route){status.textContent=l('ערוץ השליחה השתנה','Sending platform changed');return}
     const result=await window.outgoingUI.sticker(contact,route,canvas,()=>route==='whatsapp'?
-     ask('sendMadeSticker',{jid:contact.jid,name:String(contact.name).slice(0,250),sticker,text:reply?.id||''}):
+     ask('sendMadeSticker',{jid:contact.jid,...(transfer?{transfer}:{}),name:String(contact.name).slice(0,250),sticker,text:reply?.id||''}):
      directSticker(contact,route,'data:image/webp;base64,'+sticker),editor);
     if(result.error){
      if(valid())status.textContent=result.error==='cancelled'?'':result.error==='uncertain'||result.error==='timeout'?

@@ -13,13 +13,15 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
    const at=Date.now();
+   // Explicit review remains available to inspect the recording without sending it.
+   localStorage.setItem('genie.chat.reviewBeforeSend','true');
    window.mics=[];window.writes=[];
    const objectURL=URL.createObjectURL;
    URL.createObjectURL=blob=>{
     if(blob.type.startsWith('audio/'))window.clip=blob;
     return objectURL(blob)
    };
-   window.GenieWhatsApp={request(id,raw){
+   window.GenieWhatsApp={singleTapUploads:()=>true,request(id,raw){
     const r=JSON.parse(raw);let v={};
     switch(r.op){
      case 'state':v={phase:'online',linked:true,rev:1,account:'a'.repeat(64)};break;
@@ -28,7 +30,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      case 'uploadPart':v={staged:true};break;
      case 'upload':v={cached:true,id:'new',at:Date.now()};break;
     }
-    if(r.op==='send'||r.op.startsWith('upload'))writes.push(r);
+    if(r.op==='send'||r.op==='beginUpload'||r.op.startsWith('upload'))writes.push(r);
     setTimeout(()=>waReply(id,JSON.stringify(v)),5)
    }};
    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
@@ -58,7 +60,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert(await p.isHidden('#voiceNote'));
   await p.tap('#leaveRoom');await open('First');await paused();
   assert.equal(await p.getAttribute('#hearOnce','aria-pressed'),'true');
-  await p.tap('#sendNote');await p.waitForSelector('#waUpload audio');
+  await p.tap('#sendNote');await p.waitForSelector('#waUpload .waPlayer');
   await noSend();await p.tap('#waUpload .selClose');
   await p.evaluate(()=>localStorage.setItem('genie.chat.recordingBack','"ask"'));
   await start();await p.tap('#leaveRoom');await paused();
@@ -67,7 +69,10 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.evaluate(()=>window.deny=false);await p.tap('#continueNote');
   await p.waitForSelector('#voiceNote:not(.paused) #sendNote:enabled');
   await p.waitForTimeout(550);await back();await p.tap('#keepNote');await paused();
-  await p.tap('#sendNote');await p.waitForSelector('#waUpload audio');
+  await p.tap('#sendNote');await p.waitForSelector('#waUpload .waPlayer');
+  assert(await p.locator('#waUpload .waPlayer .waTrack').evaluate(el=>el.clientWidth>90));
+  await p.tap('#waUpload .waPlayer .waDownload');
+  await p.waitForFunction(()=>window.clip?.size>0);
   // The second microphone continues one decodable file, never a concatenation.
   const {duration,first,last}=await p.evaluate(async()=>{
    const data=await window.clip.arrayBuffer(),ctx=new AudioContext();

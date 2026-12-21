@@ -129,6 +129,7 @@
   const status=node('div','pollStatus');status.setAttribute('role','status');
   const fields=()=>Array.from(list.querySelectorAll('input'));
   const answers=()=>fields().map(el=>el.value.trim()).filter(Boolean);
+  if(!direct)bindWhatsAppTap?.(submit,()=>valid()&&{op:'createPoll',jid:t.jid,text:question.value.trim(),options:answers(),flag:multi.checked});
   function validate(){
    const values=answers(),repeated=values.length!==new Set(values.map(s=>s.toLowerCase())).size;
    status.textContent=repeated?label('כל תשובה צריכה להיות שונה','Answers must be different'):'';
@@ -208,6 +209,7 @@
   const count=node('small','pollTally');
   if(direct)count.setAttribute('aria-live','polite');
   const apply=button('',vote,'pollSubmit');
+  if(!direct)bindWhatsAppTap?.(apply,()=>t===active&&{op:'votePoll',jid:post.jid,id:post.id,text:post.text,options:options.filter((_,i)=>chosen[i])});
   function refresh(){
    rows.forEach((el,i)=>{el.setAttribute('aria-pressed',String(chosen[i]));el.disabled=busy});
    apply.disabled=busy;apply.hidden=chosen.every((v,i)=>mine[i]===v);

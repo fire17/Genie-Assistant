@@ -41,6 +41,15 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await p.evaluate(()=>requests.some(x=>x.op==='startContact')),false);
   await cards.filter({hasText:'Here'}).locator('button').tap();
   assert.deepEqual(await p.evaluate(()=>opened),['https://www.google.com/maps/search/?api=1&query=-12%2C0']);
+  await p.evaluate(()=>{
+   delete GenieWhatsApp.openWeb;opened.length=0;
+   window.open=(...args)=>opened.push(args)
+  });
+  const maps=cards.filter({hasText:'Here'}).locator('button'),dialog=p.locator('#genieConsent');
+  await maps.tap();assert.equal(await dialog.locator('#consentDetail').textContent(),'-12.00000, 0.00000');
+  await dialog.locator('.consentCancel').tap();assert.deepEqual(await p.evaluate(()=>opened),[]);
+  await maps.tap();await dialog.locator('.consentGo').tap();
+  assert.deepEqual(await p.evaluate(()=>opened),[['https://www.google.com/maps/search/?api=1&query=-12%2C0','_blank','noopener,noreferrer']]);
   await cards.filter({hasText:'+15550100124'}).locator('button').tap();
   await p.waitForFunction(()=>requests.some(r=>r.op==='thread'&&r.jid==='15550100124@s.whatsapp.net'));
   assert.equal(await p.evaluate(()=>requests.find(r=>r.op==='startContact').phone),'+15550100124');

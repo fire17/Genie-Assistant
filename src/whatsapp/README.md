@@ -20,9 +20,9 @@ The inbox menu lets you unlink. If a device is offline, use Linked devices in Wh
 
 ## Coverage
 
-- One Go engine handles linking, session persistence, direct and group history, live events, text sends, on-demand media and incoming and outgoing audio, including reviewed group calls. Hypermeow is the Whatsmeow fork used by the pinned Meowcaller release. One transport owns each linked device.
+- One Go engine handles linking, session persistence, direct and group history, live events, text sends, on-demand media and incoming and outgoing audio, including group calls to selected participants. Hypermeow is the Whatsmeow fork used by the pinned Meowcaller release. One transport owns each linked device.
 - New Chat includes synced contacts, self and manual international numbers. Only tapping a complete number requests a lookup. Opening the chat never sends a message.
-- Start an audio call from a linked group by selecting the specific members to ring. The host asks for confirmation and rechecks group membership before dialing.
+- Start an audio call from a linked group by selecting the specific members to ring. Tap **Call** once. The host rechecks group membership before dialing.
 - Hold a conversation or a message to check it, then tap more rows. The header shows a count and actions for the selection. Back cancels selection. Removing messages from Genie offers a short undo. Deleting for everyone has a separate confirmation.
 - Choose New group from the inbox menu. Search existing direct conversations and review the proposed group name and participants. Android or desktop asks for a final confirmation. If WhatsApp cannot add everyone, Genie shows unconfirmed participants and sends no private invitations.
 - The inbox and conversation menus search synced messages by text, date, author and type. The contact page opens media, files, links and starred messages. Choose a result to open its context and use the latest-messages button to return.
@@ -31,7 +31,7 @@ The inbox menu lets you unlink. If a device is offline, use Linked devices in Wh
 - Grey double checks indicate delivery. Blue double checks indicate reading. Voice playback has a separate blue microphone. Message details show the available times and group member receipts. Public read and played receipts follow the account’s privacy setting. If the setting is unavailable, Genie sends only self receipts. Pending updates retry after reconnection.
 - On Android, background message alerts are optional. Tap an alert to open the corresponding chat. The notification omits names and text. Recent calls show activity on this installation. Receiving calls with the app closed, in-app video and import of the full WhatsApp call log remain open.
 - Polls support single and multiple answers, changes and vote withdrawal. Tallies reflect locally synced votes. History without the original poll may be incomplete.
-- Both hosts ask for confirmation before sending, calling or unlinking. No assistant tool dispatches a WhatsApp send or call. Keep the calling window open through connection. Android can continue a connected call in the background with permission for notification controls. Use the ongoing notification to return, mute or hang up. Otherwise keep Chat visible.
+- Use **Send** or **Call** once for the chosen destination. Releasing an unlocked voice recording sends it. Lock a recording to listen before sending, or slide to cancel. Unlinking and deleting for everyone still ask for confirmation. No assistant tool dispatches a WhatsApp send or call. Keep the calling window open through connection. Android can continue a connected call in the background with permission for notification controls. Use the ongoing notification to return, mute or hang up. Otherwise keep Chat visible.
 - This integration uses an unofficial linked-device client. Treat it as experimental. The public website offers an isolated preview at [the setup screen](https://assistant.akeyo.io/?view=whatsapp). The public preview has no WhatsApp backend.
 
 ## Build and check

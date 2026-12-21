@@ -22,6 +22,8 @@ async function selectGroupCall(t){
  if(!current())return;
  if(group.error||!group.members){hint.textContent='לא ניתן לטעון את משתתפי הקבוצה';return}
  const members=group.members.filter(x=>!x.self);
+ const review=()=>({jid:t.jid,before:group.version,members:Array.from(selected.keys(),jid=>({jid}))});
+ bindWhatsAppTap?.(submit,()=>current()&&{op:'reviewConference',...review()});
  function toggle(member){
   if(pending)return;
   if(selected.has(member.jid))selected.delete(member.jid);
@@ -37,7 +39,7 @@ async function selectGroupCall(t){
  }
  function update(){
   submit.disabled=pending||selected.size<2;
-  submit.textContent=pending?'ממתינים לאישור…':selected.size>=2?'שיחה קולית · '+selected.size:'בחירת משתתפים';
+  submit.textContent=pending?'מתחילים שיחה…':selected.size>=2?'התקשרות · '+selected.size:'בחירת משתתפים';
   hint.textContent=members.length<2?'אין בקבוצה שני משתתפים נוספים':selected.size<2?'יש לבחור לפחות שני משתתפים נוספים':'רק המשתתפים שנבחרו יקבלו שיחה'
  }
  function render(){
@@ -57,7 +59,7 @@ async function selectGroupCall(t){
  async function start(){
   if(pending||!current()||submit.disabled)return;
   pending=true;field.blur();update();
-  const preview=await ask('reviewConference',{jid:t.jid,before:group.version,members:Array.from(selected.keys(),jid=>({jid}))});
+  const preview=await ask('reviewConference',review());
   ticket=preview.id||'';
   if(!current()){if(ticket)ask('cancelConference',{id:ticket});return}
   if(!ticket){dismiss();notice('יש לבדוק את משתתפי הקבוצה מחדש');return}
