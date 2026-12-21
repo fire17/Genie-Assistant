@@ -168,7 +168,9 @@ jobs:
           done
   linked-chat:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    # The full linked-chat suite can exceed six minutes before its last two
+    # scenarios. Leave headroom for slower runners without skipping checks.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
