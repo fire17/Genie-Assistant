@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a1524">
+<title>Genie Field Notes · Mobile data &amp; LoRa</title>
+<style>
+#glass .meshEntry{padding:14px 15px;border:1px solid #9ce5e733;background:linear-gradient(112deg,#7cebd812,#b5b4f719)}
+#glass .meshEntry .meshRadio{width:25px;height:25px;color:#a0f4e7}
+#glass .meshEntry span:first-child{display:grid;place-items:center}
+#glass .meshEntry::after{content:"";width:8px;height:8px;flex:none;margin-inline:auto 3px;border-block-start:2px solid #c9ddf5;border-inline-end:2px solid #c9ddf5;transform:rotate(45deg)}
+#glass .meshEntry:dir(rtl)::after{transform:rotate(-45deg)}
+.meshPlanner{display:grid;align-items:start;gap:14px;margin:7px auto 24px;max-width:510px;text-align:start;line-height:1.42;color:#f3f7ff;font-size:16px;--mint:#a5ffee;--muted:#c3d2e8;--accent:var(--mint)}
+.meshPlanner *{box-sizing:border-box}
+.meshModel,.meshNote{background:#101d345c;border:1px solid #cfebff27;border-radius:23px;padding:16px;min-width:0}
+.meshModel{background:radial-gradient(ellipse at 50% 48%,#68c7c816,transparent 68%),#101e376b}
+.meshPlanner :is(.meshHeading,.meshLabel>span,.meshFlags button,.meshActions){display:flex;justify-content:space-between;align-items:center;gap:8px}
+.meshPlanner strong{font-weight:640;letter-spacing:-.01em}
+.meshPlanner .meshHeading small{font-size:12px;color:var(--mint);padding:3px 9px;border:1px solid #a5ffee42;border-radius:20px}
+.meshTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:3px;background:#0b162a70;border-radius:24px;margin-top:12px;gap:1px}
+:is(#glass,.meshDemo) .meshPlanner button{display:flex;align-items:center;justify-content:center;font:inherit;font-weight:600;line-height:1.18;min-height:44px;border:0;background:none;color:var(--muted);cursor:pointer;min-width:0;padding:4px;box-shadow:none;touch-action:manipulation}
+:is(#glass,.meshDemo) .meshPlanner button[hidden]{display:none}
+:is(#glass,.meshDemo) .meshPlanner button:focus-visible{outline:2px solid #affded;outline-offset:2px}
+:is(#glass,.meshDemo) .meshPlanner button:disabled{opacity:.52;cursor:default}
+:is(#glass,.meshDemo) .meshPlanner .meshTabs button{font-size:13px;border-radius:22px}
+:is(#glass,.meshDemo) .meshPlanner .meshTabs button[aria-pressed=true]{background:#b3e3fb21;box-shadow:inset 0 0 0 1px #c4f4ff3b;color:#fff}
+.meshModel[data-route=wait]{--accent:#ffd89b}
+.meshModel[data-route=bridge]{--accent:#dfc6ff}
+.meshGraph{display:grid;grid-template-columns:72px 1fr 72px 1fr 72px;align-items:start;margin:19px -5px 14px;isolation:isolate}
+.meshStation{display:grid;justify-items:center;gap:6px;color:var(--muted);font-size:12px;text-align:center}
+.meshCircle{width:42px;height:42px;border-radius:50%;color:var(--mint);display:grid;place-items:center;box-shadow:inset 0 0 0 1px #c0ffff3d;background:#264158}
+.meshStation:nth-child(3) .meshCircle{color:var(--accent);background:#213554;box-shadow:inset 0 0 0 1px currentColor,0 0 0 7px #bdeafa0c}
+.meshGraph .meshCircle svg{width:23px;height:23px}
+.meshGraph i{height:2px;margin:20px -15px 0;background:var(--accent);opacity:.78;z-index:-1}
+[data-route=wait] .meshGraph i{background:repeating-linear-gradient(to right,var(--accent) 0 4px,transparent 4px 9px)}
+.meshExplanation strong{display:block;color:var(--accent);font-size:18px}
+.meshPlanner .meshExplanation p,.meshPlanner .meshNote p{font:inherit;font-size:14px;line-height:1.45;margin:4px 0 0;color:var(--muted);unicode-bidi:normal}
+:is(#glass,.meshDemo) .meshPlanner .meshFlags button{width:100%;justify-content:space-between;border-top:1px solid #e7eff51c;border-radius:0;font-size:14px;font-weight:500;padding:8px 0;margin-top:9px;color:#f3f7ff;text-align:start}
+.meshFlags button span{display:block;flex:none;border-radius:20px;width:40px;height:24px;background:#b5d1fd38;padding:3px}
+.meshFlags button span::before{content:"";display:block;width:18px;height:18px;background:white;border-radius:50%}
+.meshFlags [aria-checked=true] span{background:#a5ffee}
+.meshFlags [aria-checked=true] span::before{background:#113942;transform:translateX(16px)}
+.meshFlags [aria-checked=true]:dir(rtl) span::before{transform:translateX(-16px)}
+.meshLabel{display:block}
+.meshLabel output{font-weight:500;font-size:13px;font-variant-numeric:tabular-nums;color:var(--mint)}
+:is(#glass,.meshDemo) .meshPlanner textarea{display:block;color:inherit;resize:none;width:100%;border-radius:16px;line-height:1.34;letter-spacing:normal;background:#0b162a72;margin:10px 0;padding:12px 14px;min-height:72px;font:inherit;user-select:text;box-shadow:none;border:1px solid #dcf6ff2b;text-align:start;caret-color:var(--mint)}
+.meshPlanner textarea::placeholder{color:#adbed3}
+.meshPlanner textarea:focus{outline:2px solid var(--mint);outline-offset:1px}
+.meshPlanner .meshOver :is(output,p.meshStatus){color:#ffcd99}
+.meshActions{margin-top:12px}
+:is(#glass,.meshDemo) .meshPlanner .meshActions button{flex:1;background:linear-gradient(110deg,#a2f8ee,#bcddff 60%,#dfcef9);color:#172941;border-radius:22px;font-weight:650;font-size:15px}
+:is(#glass,.meshDemo) .meshPlanner .meshActions button+button{background:#b2dcfa1c;color:white}
+.meshPlanner .meshNote .meshFoot{margin-top:12px;font-size:13px;color:#b9c9e2}
+@container details (min-width:630px){
+ #stage.landscape #chatInfo .meshPlanner{grid-template-columns:1fr 1fr;max-width:950px}
+ #stage.landscape .meshGraph{margin-block:12px 8px}
+ #stage.landscape .meshModel,#stage.landscape .meshNote{padding:12px 15px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .meshGraph .meshStation:nth-child(3){animation:meshShow .22s ease-out}
+ .meshFlags button span::before,.meshTabs button{transition:background-color .16s,transform .18s}
+ @keyframes meshShow{from{opacity:.45;transform:translateY(4px)}}
+}
+
+:root{color-scheme:dark;background:#091323;color:#f1f8ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--mint:#a5ffee}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 83% 20%,#24446855,transparent 70%)}
+main,header,footer{max-width:1220px;width:90%;margin:auto}
+header,footer,nav,.mark,.status{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header,footer{padding:24px 0}
+header{border-bottom:1px solid #dff6ff21}
+.mark{font-size:21px;letter-spacing:-.6px;gap:9px}
+.mark svg{width:32px;color:var(--mint)}
+nav{font-size:14px;gap:24px}
+a{color:var(--mint);text-underline-offset:4px}
+nav a{text-decoration:none;color:#d1deef}
+nav a:is(:focus-visible,:hover){color:var(--mint);text-decoration:underline}
+section{display:grid;grid-template-columns:1.13fr 1fr;align-items:center;gap:7%;padding:clamp(48px,7vw,105px) 0;border-bottom:1px solid #dff6ff21}
+article,aside{min-width:0}
+h1,h2{font-weight:630;font-size:clamp(46px,6vw,90px);line-height:1;letter-spacing:-.06em;margin:22px 0}
+h1 em{color:var(--mint);font-style:normal}
+h2{font-size:clamp(36px,4.4vw,62px);line-height:1.04}
+p,li,dd{color:#bfd1e9;font-size:clamp(16px,1.48vw,21px);line-height:1.5;max-width:49ch}
+p{margin:0 0 18px}
+.tag,dt,.status{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mint)}
+.tag:before{content:"";display:inline-block;width:22px;height:1px;background:var(--mint);vertical-align:middle;margin-right:12px}
+.meshDemo{padding:clamp(12px,2vw,24px);border-radius:36px;background:linear-gradient(145deg,#37557999,#222f515c);box-shadow:0 22px 54px -30px #010b17,inset 0 0 0 1px #cbe8ff22}
+.meshPlanner{margin:0;max-width:none}
+.meshPlanner .meshModel,.meshPlanner .meshNote{background-color:#0d1a2fb5}
+.guide{font-size:15px;line-height:1.55;margin:18px 4px 0;color:#d1deef}
+.diagram{display:block;width:100%;margin:20px auto 0;max-width:520px}
+.diagram text{font:500 12px ui-monospace,monospace;fill:#b7ebe7}
+ul{padding-left:22px}
+li{padding:4px 0;font-size:16px}
+dl{margin:0}
+dt{font-size:13px}
+dd{margin:6px 0 22px;font-size:17px}
+dd:last-child{margin-bottom:0}
+.status{font-size:11px;color:#adc3df;letter-spacing:.04em}
+footer{flex-wrap:wrap;font-size:15px}
+@media(max-width:800px){
+ section{display:block;padding:43px 0}
+ aside{margin-top:24px}
+ .diagram{max-width:425px}
+ article p{max-width:none}
+ nav{gap:14px}
+ .mark{font-size:18px}
+ nav a:nth-child(2){display:none}
+ h1{font-size:clamp(45px,11vw,72px)}
+}
+@media print{
+ @page{size:A4 landscape;margin:0}
+ html,body{print-color-adjust:exact;-webkit-print-color-adjust:exact;background:#091323}
+ header,footer,nav{display:none}
+ section{height:99vh;break-after:page;padding:10mm 0;border:none}
+ section:last-child{break-after:auto}
+ a{text-decoration:none}
+}
+</style>
+</head>
+<body>
+<header>
+<strong class="mark"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="16" cy="16" r="3" fill="currentColor"/><path d="M10 10a8.5 8.5 0 0 0 0 12m12 0a8.5 8.5 0 0 0 0-12M6 6a14 14 0 0 0 0 20m20 0a14 14 0 0 0 0-20"/></svg>Genie</strong>
+<nav><a href="#routes">Routes</a><a href="#text">Short text</a><a href="#pilot">Pilot</a><a href="https://github.com/fire17/Genie-Assistant/blob/main/docs/mesh/RESEARCH.md">Research ↗</a></nav>
+</header>
+<main>
+<section id="routes">
+<article>
+<div class="tag">01 / Mobile data &amp; LoRa</div>
+<h1>One chat.<br><em>Two paths.</em></h1>
+<p>Keep using mobile data when you can reach your friend. If reception drops along the trail, a pair of pocket radios could carry short texts across the gap.</p>
+<svg class="diagram" aria-label="Proposed journey from a phone in town to a radio gateway on a ridge to a hiker" viewBox="0 0 480 121" role="img">
+<defs><linearGradient id="slope" x2="0" y2="1"><stop stop-color="#68e7e2" stop-opacity=".25"/><stop offset="1" stop-color="#68e7e2" stop-opacity="0"/></linearGradient></defs>
+<path d="M0 87 33 83 74 87 138 76 168 82 243 24 254 24 305 71 361 54 421 80 480 49V120H0Z" fill="url(#slope)"/>
+<path d="M0 87 33 83 74 87 138 76 168 82 243 24 254 24 305 71 361 54 421 80 480 49" fill="none" stroke="#b9fff0" opacity=".45"/>
+<path d="M38 81Q127 -6 247 22" fill="none" stroke="#a5ffee" stroke-width="2"/>
+<path d="M247 22Q333 -5 423 80" fill="none" stroke="#e0bdff" stroke-dasharray="5 5" stroke-width="2"/>
+<g fill="#a5ffee" stroke="#0a1c2d" stroke-width="2"><circle cx="38" cy="81" r="5"/><circle cx="247" cy="22" r="6"/><circle cx="423" cy="80" r="5" fill="#e0bdff"/></g>
+<text x="9" y="107">Town</text><text x="215" y="55">Gateway</text><text x="402" y="107">Trail</text>
+</svg>
+</article>
+<aside class="meshDemo">
+<div class="meshPlanner" id="model"></div>
+<p class="guide">Try <b>One online</b>. Add a trusted gateway, then give both people radios. Watch which link the phones would use. This demo never transmits.</p>
+</aside>
+</section>
+<section id="text">
+<article>
+<div class="tag">02 / Available in the planner</div>
+<h2>How much fits<br>in a radio message?</h2>
+<p>Try a meeting point and a time. The counter measures UTF-8 bytes. A typical Hebrew letter uses two, and a single 🙂 uses four.</p>
+<p>Copy a short note into your radio app, choose the right private recipient and check the final size there. Genie leaves sending to you.</p>
+</article>
+<aside class="meshDemo">
+<div class="meshPlanner" id="note"></div>
+<p class="guide">Find this tool in Genie under <b>Message sources → Mesh &amp; LoRa</b>. Pairing a radio inside Genie is future work.</p>
+</aside>
+</section>
+<section id="pilot">
+<article>
+<div class="tag">03 / Proposed field trial</div>
+<h2>Two phones.<br>Two radios.<br>One delivery.</h2>
+<p>Start with one paired conversation. Switch off mobile data and Wi-Fi, leave Bluetooth on, then restore mobile data before the acknowledgement arrives.</p>
+<a href="https://github.com/fire17/Genie-Assistant/blob/main/docs/mesh/RESEARCH.md">Read the test plan and sources ↗</a>
+</article>
+<aside class="meshDemo">
+<dl>
+<dt>First · Android radio support</dt>
+<dd>Pair compatible Meshtastic radios through Bluetooth. A native Android update is required for this step.</dd>
+<dt>Next · Prove delivery</dt>
+<dd>Keep a single message ID across both paths. Show delivered only after the receiving app confirms storage.</dd>
+<dt>Later · Bridge with consent</dt>
+<dd>Try a private gateway at the edge of coverage. Let each person choose which conversation can cross and for how long.</dd>
+</dl>
+</aside>
+</section>
+</main>
+<footer><span class="status">Field notes · Research preview</span><a href="../">Explore Genie ↗</a></footer>
+<script>
+// Standalone presentation and the phone use the same scenario model.
+// These are hypothetical links, never observations or authority to transmit.
+function meshExample(online,radio,bridge,local,reachable){
+ if(online===2&&reachable)return 'ip';
+ if(!radio)return 'wait';
+ if(online!==1||local)return 'radio';
+ return online===1&&bridge?'bridge':'wait'
+}
+
+function mountMeshPlanner(root,he,standalone=false){
+ const t=(en,hebrew)=>he?hebrew:en;
+ const el=(tag,cls,text)=>{
+  const v=document.createElement(tag);if(cls)v.className=cls;
+  if(text)v.textContent=text;
+  return v
+ };
+ function button(label,fn){
+  const b=el('button','',label);b.type='button';b.onclick=fn;return b
+ }
+ const onlineLabels=[t('Both online','שנינו ברשת'),t('One online','אחד ברשת'),t('Off-grid','בלי רשת')];
+ const title={ip:'Genie Direct',radio:t('Local radio mesh','רשת רדיו מקומית'),bridge:t('Radio gateway','שער רדיו'),wait:t('No complete path','אין מסלול זמין')};
+ const detail={
+  ip:t('Use mobile data or Wi-Fi when the paired chat is reachable. Keep the radio free.',
+   'אם השיחה הישירה זמינה, השתמשו ב־Genie Direct דרך רשת סלולרית או Wi-Fi וחסכו זמן שידור.'),
+  radio:t('Two compatible radios can exchange short texts without mobile data. A relay may help if the radios are far apart.',
+   'שני מכשירי רדיו תואמים יכולים להעביר הודעות קצרות ללא רשת סלולרית. ממסר יכול לעזור כשהמרחק גדול.'),
+  bridge:t('A trusted gateway would carry a short message between mobile data and the other person’s radio. This needs separate consent.',
+   'שער מהימן יוכל לגשר בין האינטרנט לרדיו של הצד השני. נדרשת הסכמה נפרדת.'),
+  wait:t('Keep the message on your phone until a path becomes available.','שמרו את ההודעה בטלפון עד שיימצא מסלול.')
+ };
+ const icons={
+  phone:'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM11 19h2',
+  ip:'M6 18a4 4 0 0 1-1-7.9 7 7 0 0 1 13.6-1.6A4.8 4.8 0 0 1 18 18Z',
+  radio:'M8 5a6 6 0 0 0 0 9m8-9a6 6 0 0 1 0 9M5 2a10 10 0 0 0 0 15M19 2a10 10 0 0 1 0 15M10 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0M12 12l-3 10m3-10 3 10m-5-3h4',
+  bridge:'M2 19h20M5 19V9m14 10V9M2 12l3-3q7 8 14 0l3 3M12 5V2m-3 5L7 5m8 2 2-2',
+  wait:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 5v5l3 2'
+ };
+ function station(name,label){
+  const part=el('span','meshStation'),circle=el('span','meshCircle');
+  // Only local constant SVG paths can enter this figure.
+  circle.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[name]+'"/></svg>';
+  part.append(circle,el('span','',label));return part
+ }
+ let online=2,radio=true,bridge=false,local=false,reachable=true;
+ const box=el('div','meshModel'),heading=el('div','meshHeading'),tabs=el('div','meshTabs');
+ heading.append(el('strong','',t('Try a route','בדיקת מסלול')),el('small','',t('Simulation','הדמיה')));
+ tabs.setAttribute('role','group');tabs.setAttribute('aria-label',t('Mobile coverage','כיסוי סלולרי'));
+ onlineLabels.forEach((label,i)=>tabs.append(button(label,()=>{online=2-i;draw()})));
+ const graph=el('div','meshGraph'),explanation=el('div','meshExplanation'),flags=el('div','meshFlags');
+ explanation.setAttribute('aria-live','polite');
+ const toggle=(label,change)=>{
+  const b=button(label,()=>{change();draw()});b.setAttribute('role','switch');
+  b.append(el('span'));flags.append(b);return b
+ };
+ const radioFlag=toggle(t('Radio path available','יש מסלול רדיו'),()=>{radio=!radio});
+ const bridgeFlag=toggle(t('Trusted gateway available','יש שער מהימן'),()=>{bridge=!bridge});
+ const localFlag=toggle(t('Both people have radios','לשנינו יש מכשירי רדיו'),()=>{local=!local});
+ const directFlag=toggle(t('Genie Direct reachable','חיבור ישיר זמין'),()=>{reachable=!reachable});
+ function draw(){
+  const route=meshExample(online,radio,bridge,local,reachable);
+  box.dataset.route=route;
+  [...tabs.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(online===2-i)));
+  directFlag.hidden=online!==2;directFlag.setAttribute('aria-checked',String(reachable));
+  localFlag.hidden=online!==1;localFlag.setAttribute('aria-checked',String(local));
+  radioFlag.hidden=route==='ip';bridgeFlag.hidden=online!==1||local;bridgeFlag.disabled=!radio;
+  radioFlag.setAttribute('aria-checked',String(radio));bridgeFlag.setAttribute('aria-checked',String(bridge));
+  const left=station('phone',route==='ip'||(online===1&&!local)?t('Mobile','סלולר'):t('My radio','הרדיו שלי'));
+  const right=station('phone',route==='ip'?t('Mobile','סלולר'):t('Their radio','רדיו היעד'));
+  const center=station(route,{ip:t('Internet','אינטרנט'),bridge:t('Gateway','שער'),radio:'LoRa',wait:t('Gap','אין חיבור')}[route]);
+  graph.replaceChildren(left,el('i'),center,el('i'),right);
+  explanation.replaceChildren(el('strong','',title[route]),el('p','',route==='wait'&&radio?
+   t('Use a trusted gateway with internet and radio coverage, or give both people compatible radios.',
+    'אפשר להשתמש בשער מהימן עם חיבור לאינטרנט ולרדיו, או לצייד את שני הצדדים במכשירי רדיו תואמים.'):detail[route]))
+ }
+ box.append(heading,tabs,graph,explanation,flags);draw();
+ const note=el('div','meshNote'),label=el('label','meshLabel'),input=el('textarea');
+ input.rows=2;input.dir='auto';input.autocomplete='off';input.spellcheck=false;
+ input.placeholder=t('Meet at the north gate at 18:00','ניפגש בשער הצפוני בשש');
+ const count=el('output'),caption=el('span');
+ caption.append(el('strong','',t('Short message','הודעה קצרה')),count);
+ label.append(caption,input);
+ const status=el('p','meshStatus'),controls=el('div','meshActions');
+ status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const limit=120,encoder=new TextEncoder();
+ const copy=button(t('Copy text','העתקת טקסט'),async()=>{
+  const text=input.value;
+  try{
+   await navigator.clipboard.writeText(text);
+   if(input.value===text)status.textContent=t('Copied. Paste into your radio app and choose the recipient there.','הטקסט הועתק. הדביקו באפליקציית הרדיו ובחרו שם את הנמען.')
+  }catch{
+   if(input.value!==text||!input.isConnected)return;
+   input.focus();input.select();
+   status.textContent=t('Use the system Copy command for the selected text.','השתמשו בפעולת ההעתקה של המכשיר לטקסט המסומן.')
+  }
+ });
+ controls.append(copy);
+ if(typeof navigator.share==='function'){
+  controls.append(button(t('Share…','שיתוף…'),async()=>{
+   const text=input.value;
+   try{
+    await navigator.share({text});
+    if(input.value===text)status.textContent=t('Check the receiving app to confirm delivery.','בדקו באפליקציית היעד אם ההודעה הגיעה.')
+   }catch(error){
+    if(error.name!=='AbortError'&&input.value===text)status.textContent=t('Share unavailable. Try Copy text.','השיתוף לא זמין. אפשר להעתיק את הטקסט.')
+   }
+  }))
+ }
+ function measure(){
+  const bytes=encoder.encode(input.value).length,tooLong=bytes>limit;
+  count.textContent=he?bytes+' מתוך '+limit+' בתים':bytes+' / '+limit+' bytes';
+  note.classList.toggle('meshOver',tooLong);
+  for(const b of controls.children)b.disabled=!input.value.trim()||tooLong;
+  status.textContent=tooLong?t('Shorten by at least '+(bytes-limit)+' bytes. Nothing will be cut automatically.',
+   'יש לקצר לפחות ב־'+(bytes-limit)+' בתים. הטקסט לא ייחתך אוטומטית.'):
+   t('120 UTF-8 bytes is a planning target. Your radio app checks the final size.','היעד לתכנון הוא 120 בתים ב־UTF-8. אפליקציית הרדיו תבדוק את הגודל הסופי.')
+ }
+ input.addEventListener('input',measure);
+ note.append(label,status,controls,el('p','meshFoot',standalone?'This is a simulation. Copy or share only non-sensitive information.':t('No radio connection here. Text clears on Back. Copy or share only non-sensitive information.',
+  'אין חיבור לרדיו במסך זה. הטקסט נמחק ביציאה מהמסך. העתיקו או שתפו רק מידע שאינו רגיש.')));
+ root.append(box,note);measure()
+}
+
+const demo=document.createElement('div');
+mountMeshPlanner(demo,false,true);
+document.querySelector('#model').append(demo.firstElementChild);
+document.querySelector('#note').append(demo.lastElementChild);
+</script>
+</body>
+</html>

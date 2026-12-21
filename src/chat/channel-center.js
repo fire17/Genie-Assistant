@@ -3,6 +3,7 @@
 function refreshSources(){
  chatInfo.querySelector('[data-source-list]')?.updateMain?.()
 }
+lineArt.meshRadio='M8 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M12 14v7m-2-9a2 2 0 1 0 4 0 2 2 0 1 0-4 0';
 function channelCenter(body,focus){
  const title=l('הצגה בראשי כברירת מחדל','Show on Main by default');
  const preview=node('div','mainPreview'),list=node('div','sourceList');

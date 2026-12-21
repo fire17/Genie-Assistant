@@ -2267,6 +2267,14 @@
               "priority": 2,
               "note": "Navigation now connects local dates, search hits and the original reading position. The calendar highlights loaded WhatsApp days and jumps directly to the previous or next loaded day, including across years. Only the open thread supplies these dates. Linked and phone agent chats can jump to a loaded day or match without loading other conversations. Tested at narrow widths in English and Hebrew. Wider access, the permission control, summaries and higher levels of abstraction remain deferred.",
               "vision": 4
+            },
+            {
+              "id": "R420",
+              "request": "Research how Genie could combine mobile data and LoRa mesh for short messages. Make the routes easy to demonstrate and deliver the preview through the signed UI update channel.",
+              "progress": 95,
+              "quality": "verified",
+              "priority": 3,
+              "note": "The field study, interactive guide and bilingual Message sources planner cover reachable peers, partial coverage, offline radios, a trusted gateway and waiting. The packed phone test covers English, Hebrew, landscape, UTF-8 boundaries and explicit handoff. Signed channel verification remains open. Native radio pairing and field trials are future work."
             }
           ]
         }
@@ -3763,7 +3771,7 @@
               "progress": 0,
               "quality": "unrated",
               "priority": 3,
-              "note": "Saved in VISION.md for a later design pass. The estimate covers the requested future capability.",
+              "note": "R420 explores short text over radio. Walkie-talkie audio, direct radio pairing, hardware trials and silent mode choices remain future work.",
               "vision": 9
             },
             {

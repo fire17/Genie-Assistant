@@ -10,6 +10,12 @@ The public Pages build is a static preview of the Hebrew-first phone interface. 
 
 [Set up Genie on your phone](android/README.md#set-up-your-phone). Choose Genie under **Default digital assistant app** and keep your existing launcher. Pair with **Settings → Genie Link** to enable direct Realtime voice. Copy or share the code from your phone. Approve the matching fingerprint on the local computer under **More → Genie Link · Android**. The trusted pair reconnects automatically. Tap the line to speak over your launcher. In **Settings → Magic line**, choose **Android assistant** (default) or **Direct overlay**. Both use the same floating widgets.
 
+## Mobile data and LoRa
+
+[Try the route planner](https://assistant.akeyo.io/mesh/) · [Read the field study](docs/mesh/RESEARCH.md)
+
+In **Message sources → Mesh & LoRa**, try different coverage conditions and prepare a short text for a separate radio app. The planner simulates the route. Bluetooth pairing and direct radio delivery are planned for a hardware trial.
+
 ## AI chats on your subscription
 
 On Android, choose **New chat → ChatGPT** or **Codex** and sign in with your subscription. Tap **Agent · Files** above the composer to see this provider’s workspace, save a result, clear the files, or switch to Chat. Agent mode runs tools on the phone. It sends the selected provider file names, requested content and tool results. Supported images, documents and voice inputs may also go directly to the model.

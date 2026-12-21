@@ -1,5 +1,13 @@
 [
   {
+    "version": 208,
+    "title": {"he": "תכנון הודעות דרך רשת סלולרית ורדיו", "en": "Explore mobile data and LoRa"},
+    "changes": {
+      "he": ["בתפריט מקורות הודעות, פתחו את תכנון מסלול · Mesh ו־LoRa כדי לבדוק מה אפשר לעשות כשאין קליטה לאחד הצדדים או לשניהם.", "אפשר להכין הודעה קצרה ולהעתיק אותה לאפליקציית רדיו. זו הדמיה בלבד. עדיין אין חיבור ישיר לרדיו."],
+      "en": ["Open Message sources → Mesh & LoRa to try routes when one or both phones lose coverage.", "Check a short note’s size and copy it to your radio app. This preview simulates connections. Direct radio pairing requires a future Android update."]
+    }
+  },
+  {
     "version": 207,
     "title": {"he": "רשימת שיחות קריאה יותר", "en": "A lighter chat list"},
     "changes": {

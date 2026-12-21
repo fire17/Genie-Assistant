@@ -1,0 +1,56 @@
+#glass .meshEntry{padding:14px 15px;border:1px solid #9ce5e733;background:linear-gradient(112deg,#7cebd812,#b5b4f719)}
+#glass .meshEntry .meshRadio{width:25px;height:25px;color:#a0f4e7}
+#glass .meshEntry span:first-child{display:grid;place-items:center}
+#glass .meshEntry::after{content:"";width:8px;height:8px;flex:none;margin-inline:auto 3px;border-block-start:2px solid #c9ddf5;border-inline-end:2px solid #c9ddf5;transform:rotate(45deg)}
+#glass .meshEntry:dir(rtl)::after{transform:rotate(-45deg)}
+.meshPlanner{display:grid;align-items:start;gap:14px;margin:7px auto 24px;max-width:510px;text-align:start;line-height:1.42;color:#f3f7ff;font-size:16px;--mint:#a5ffee;--muted:#c3d2e8;--accent:var(--mint)}
+.meshPlanner *{box-sizing:border-box}
+.meshModel,.meshNote{background:#101d345c;border:1px solid #cfebff27;border-radius:23px;padding:16px;min-width:0}
+.meshModel{background:radial-gradient(ellipse at 50% 48%,#68c7c816,transparent 68%),#101e376b}
+.meshPlanner :is(.meshHeading,.meshLabel>span,.meshFlags button,.meshActions){display:flex;justify-content:space-between;align-items:center;gap:8px}
+.meshPlanner strong{font-weight:640;letter-spacing:-.01em}
+.meshPlanner .meshHeading small{font-size:12px;color:var(--mint);padding:3px 9px;border:1px solid #a5ffee42;border-radius:20px}
+.meshTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:3px;background:#0b162a70;border-radius:24px;margin-top:12px;gap:1px}
+:is(#glass,.meshDemo) .meshPlanner button{display:flex;align-items:center;justify-content:center;font:inherit;font-weight:600;line-height:1.18;min-height:44px;border:0;background:none;color:var(--muted);cursor:pointer;min-width:0;padding:4px;box-shadow:none;touch-action:manipulation}
+:is(#glass,.meshDemo) .meshPlanner button[hidden]{display:none}
+:is(#glass,.meshDemo) .meshPlanner button:focus-visible{outline:2px solid #affded;outline-offset:2px}
+:is(#glass,.meshDemo) .meshPlanner button:disabled{opacity:.52;cursor:default}
+:is(#glass,.meshDemo) .meshPlanner .meshTabs button{font-size:13px;border-radius:22px}
+:is(#glass,.meshDemo) .meshPlanner .meshTabs button[aria-pressed=true]{background:#b3e3fb21;box-shadow:inset 0 0 0 1px #c4f4ff3b;color:#fff}
+.meshModel[data-route=wait]{--accent:#ffd89b}
+.meshModel[data-route=bridge]{--accent:#dfc6ff}
+.meshGraph{display:grid;grid-template-columns:72px 1fr 72px 1fr 72px;align-items:start;margin:19px -5px 14px;isolation:isolate}
+.meshStation{display:grid;justify-items:center;gap:6px;color:var(--muted);font-size:12px;text-align:center}
+.meshCircle{width:42px;height:42px;border-radius:50%;color:var(--mint);display:grid;place-items:center;box-shadow:inset 0 0 0 1px #c0ffff3d;background:#264158}
+.meshStation:nth-child(3) .meshCircle{color:var(--accent);background:#213554;box-shadow:inset 0 0 0 1px currentColor,0 0 0 7px #bdeafa0c}
+.meshGraph .meshCircle svg{width:23px;height:23px}
+.meshGraph i{height:2px;margin:20px -15px 0;background:var(--accent);opacity:.78;z-index:-1}
+[data-route=wait] .meshGraph i{background:repeating-linear-gradient(to right,var(--accent) 0 4px,transparent 4px 9px)}
+.meshExplanation strong{display:block;color:var(--accent);font-size:18px}
+.meshPlanner .meshExplanation p,.meshPlanner .meshNote p{font:inherit;font-size:14px;line-height:1.45;margin:4px 0 0;color:var(--muted);unicode-bidi:normal}
+:is(#glass,.meshDemo) .meshPlanner .meshFlags button{width:100%;justify-content:space-between;border-top:1px solid #e7eff51c;border-radius:0;font-size:14px;font-weight:500;padding:8px 0;margin-top:9px;color:#f3f7ff;text-align:start}
+.meshFlags button span{display:block;flex:none;border-radius:20px;width:40px;height:24px;background:#b5d1fd38;padding:3px}
+.meshFlags button span::before{content:"";display:block;width:18px;height:18px;background:white;border-radius:50%}
+.meshFlags [aria-checked=true] span{background:#a5ffee}
+.meshFlags [aria-checked=true] span::before{background:#113942;transform:translateX(16px)}
+.meshFlags [aria-checked=true]:dir(rtl) span::before{transform:translateX(-16px)}
+.meshLabel{display:block}
+.meshLabel output{font-weight:500;font-size:13px;font-variant-numeric:tabular-nums;color:var(--mint)}
+:is(#glass,.meshDemo) .meshPlanner textarea{display:block;color:inherit;resize:none;width:100%;border-radius:16px;line-height:1.34;letter-spacing:normal;background:#0b162a72;margin:10px 0;padding:12px 14px;min-height:72px;font:inherit;user-select:text;box-shadow:none;border:1px solid #dcf6ff2b;text-align:start;caret-color:var(--mint)}
+.meshPlanner textarea::placeholder{color:#adbed3}
+.meshPlanner textarea:focus{outline:2px solid var(--mint);outline-offset:1px}
+.meshPlanner .meshOver :is(output,p.meshStatus){color:#ffcd99}
+.meshActions{margin-top:12px}
+:is(#glass,.meshDemo) .meshPlanner .meshActions button{flex:1;background:linear-gradient(110deg,#a2f8ee,#bcddff 60%,#dfcef9);color:#172941;border-radius:22px;font-weight:650;font-size:15px}
+:is(#glass,.meshDemo) .meshPlanner .meshActions button+button{background:#b2dcfa1c;color:white}
+.meshPlanner .meshNote .meshFoot{margin-top:12px;font-size:13px;color:#b9c9e2}
+@container details (min-width:630px){
+ #stage.landscape #chatInfo .meshPlanner{grid-template-columns:1fr 1fr;max-width:950px}
+ #stage.landscape .meshGraph{margin-block:12px 8px}
+ #stage.landscape .meshModel,#stage.landscape .meshNote{padding:12px 15px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .meshGraph .meshStation:nth-child(3){animation:meshShow .22s ease-out}
+ .meshFlags button span::before,.meshTabs button{transition:background-color .16s,transform .18s}
+ @keyframes meshShow{from{opacity:.45;transform:translateY(4px)}}
+}

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a1524">
+<title>Genie Field Notes · Mobile data &amp; LoRa</title>
+<style>
+/* MESH_CSS */
+:root{color-scheme:dark;background:#091323;color:#f1f8ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--mint:#a5ffee}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 83% 20%,#24446855,transparent 70%)}
+main,header,footer{max-width:1220px;width:90%;margin:auto}
+header,footer,nav,.mark,.status{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header,footer{padding:24px 0}
+header{border-bottom:1px solid #dff6ff21}
+.mark{font-size:21px;letter-spacing:-.6px;gap:9px}
+.mark svg{width:32px;color:var(--mint)}
+nav{font-size:14px;gap:24px}
+a{color:var(--mint);text-underline-offset:4px}
+nav a{text-decoration:none;color:#d1deef}
+nav a:is(:focus-visible,:hover){color:var(--mint);text-decoration:underline}
+section{display:grid;grid-template-columns:1.13fr 1fr;align-items:center;gap:7%;padding:clamp(48px,7vw,105px) 0;border-bottom:1px solid #dff6ff21}
+article,aside{min-width:0}
+h1,h2{font-weight:630;font-size:clamp(46px,6vw,90px);line-height:1;letter-spacing:-.06em;margin:22px 0}
+h1 em{color:var(--mint);font-style:normal}
+h2{font-size:clamp(36px,4.4vw,62px);line-height:1.04}
+p,li,dd{color:#bfd1e9;font-size:clamp(16px,1.48vw,21px);line-height:1.5;max-width:49ch}
+p{margin:0 0 18px}
+.tag,dt,.status{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mint)}
+.tag:before{content:"";display:inline-block;width:22px;height:1px;background:var(--mint);vertical-align:middle;margin-right:12px}
+.meshDemo{padding:clamp(12px,2vw,24px);border-radius:36px;background:linear-gradient(145deg,#37557999,#222f515c);box-shadow:0 22px 54px -30px #010b17,inset 0 0 0 1px #cbe8ff22}
+.meshPlanner{margin:0;max-width:none}
+.meshPlanner .meshModel,.meshPlanner .meshNote{background-color:#0d1a2fb5}
+.guide{font-size:15px;line-height:1.55;margin:18px 4px 0;color:#d1deef}
+.diagram{display:block;width:100%;margin:20px auto 0;max-width:520px}
+.diagram text{font:500 12px ui-monospace,monospace;fill:#b7ebe7}
+ul{padding-left:22px}
+li{padding:4px 0;font-size:16px}
+dl{margin:0}
+dt{font-size:13px}
+dd{margin:6px 0 22px;font-size:17px}
+dd:last-child{margin-bottom:0}
+.status{font-size:11px;color:#adc3df;letter-spacing:.04em}
+footer{flex-wrap:wrap;font-size:15px}
+@media(max-width:800px){
+ section{display:block;padding:43px 0}
+ aside{margin-top:24px}
+ .diagram{max-width:425px}
+ article p{max-width:none}
+ nav{gap:14px}
+ .mark{font-size:18px}
+ nav a:nth-child(2){display:none}
+ h1{font-size:clamp(45px,11vw,72px)}
+}
+@media print{
+ @page{size:A4 landscape;margin:0}
+ html,body{print-color-adjust:exact;-webkit-print-color-adjust:exact;background:#091323}
+ header,footer,nav{display:none}
+ section{height:99vh;break-after:page;padding:10mm 0;border:none}
+ section:last-child{break-after:auto}
+ a{text-decoration:none}
+}
+</style>
+</head>
+<body>
+<header>
+<strong class="mark"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="16" cy="16" r="3" fill="currentColor"/><path d="M10 10a8.5 8.5 0 0 0 0 12m12 0a8.5 8.5 0 0 0 0-12M6 6a14 14 0 0 0 0 20m20 0a14 14 0 0 0 0-20"/></svg>Genie</strong>
+<nav><a href="#routes">Routes</a><a href="#text">Short text</a><a href="#pilot">Pilot</a><a href="https://github.com/fire17/Genie-Assistant/blob/main/docs/mesh/RESEARCH.md">Research ↗</a></nav>
+</header>
+<main>
+<section id="routes">
+<article>
+<div class="tag">01 / Mobile data &amp; LoRa</div>
+<h1>One chat.<br><em>Two paths.</em></h1>
+<p>Keep using mobile data when you can reach your friend. If reception drops along the trail, a pair of pocket radios could carry short texts across the gap.</p>
+<svg class="diagram" aria-label="Proposed journey from a phone in town to a radio gateway on a ridge to a hiker" viewBox="0 0 480 121" role="img">
+<defs><linearGradient id="slope" x2="0" y2="1"><stop stop-color="#68e7e2" stop-opacity=".25"/><stop offset="1" stop-color="#68e7e2" stop-opacity="0"/></linearGradient></defs>
+<path d="M0 87 33 83 74 87 138 76 168 82 243 24 254 24 305 71 361 54 421 80 480 49V120H0Z" fill="url(#slope)"/>
+<path d="M0 87 33 83 74 87 138 76 168 82 243 24 254 24 305 71 361 54 421 80 480 49" fill="none" stroke="#b9fff0" opacity=".45"/>
+<path d="M38 81Q127 -6 247 22" fill="none" stroke="#a5ffee" stroke-width="2"/>
+<path d="M247 22Q333 -5 423 80" fill="none" stroke="#e0bdff" stroke-dasharray="5 5" stroke-width="2"/>
+<g fill="#a5ffee" stroke="#0a1c2d" stroke-width="2"><circle cx="38" cy="81" r="5"/><circle cx="247" cy="22" r="6"/><circle cx="423" cy="80" r="5" fill="#e0bdff"/></g>
+<text x="9" y="107">Town</text><text x="215" y="55">Gateway</text><text x="402" y="107">Trail</text>
+</svg>
+</article>
+<aside class="meshDemo">
+<div class="meshPlanner" id="model"></div>
+<p class="guide">Try <b>One online</b>. Add a trusted gateway, then give both people radios. Watch which link the phones would use. This demo never transmits.</p>
+</aside>
+</section>
+<section id="text">
+<article>
+<div class="tag">02 / Available in the planner</div>
+<h2>How much fits<br>in a radio message?</h2>
+<p>Try a meeting point and a time. The counter measures UTF-8 bytes. A typical Hebrew letter uses two, and a single 🙂 uses four.</p>
+<p>Copy a short note into your radio app, choose the right private recipient and check the final size there. Genie leaves sending to you.</p>
+</article>
+<aside class="meshDemo">
+<div class="meshPlanner" id="note"></div>
+<p class="guide">Find this tool in Genie under <b>Message sources → Mesh &amp; LoRa</b>. Pairing a radio inside Genie is future work.</p>
+</aside>
+</section>
+<section id="pilot">
+<article>
+<div class="tag">03 / Proposed field trial</div>
+<h2>Two phones.<br>Two radios.<br>One delivery.</h2>
+<p>Start with one paired conversation. Switch off mobile data and Wi-Fi, leave Bluetooth on, then restore mobile data before the acknowledgement arrives.</p>
+<a href="https://github.com/fire17/Genie-Assistant/blob/main/docs/mesh/RESEARCH.md">Read the test plan and sources ↗</a>
+</article>
+<aside class="meshDemo">
+<dl>
+<dt>First · Android radio support</dt>
+<dd>Pair compatible Meshtastic radios through Bluetooth. A native Android update is required for this step.</dd>
+<dt>Next · Prove delivery</dt>
+<dd>Keep a single message ID across both paths. Show delivered only after the receiving app confirms storage.</dd>
+<dt>Later · Bridge with consent</dt>
+<dd>Try a private gateway at the edge of coverage. Let each person choose which conversation can cross and for how long.</dd>
+</dl>
+</aside>
+</section>
+</main>
+<footer><span class="status">Field notes · Research preview</span><a href="../">Explore Genie ↗</a></footer>
+<script>
+/* MESH_JS */
+const demo=document.createElement('div');
+mountMeshPlanner(demo,false,true);
+document.querySelector('#model').append(demo.firstElementChild);
+document.querySelector('#note').append(demo.lastElementChild);
+</script>
+</body>
+</html>

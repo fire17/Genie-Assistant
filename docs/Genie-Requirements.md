@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 163/423 done · 91% complete · 231/418 good or verified
+**Current work** · 163/424 done · 91% complete · 232/419 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 62/250 done · 91% complete · 118/248 good or verified
+Rank 10 · P0 · 62/251 done · 91% complete · 119/249 good or verified
 
 ### Navigation and lists
 
@@ -617,10 +617,12 @@ Rank 2 · P0 · 5/23 done · 91% complete · 16/22 good or verified
 
 ### Messaging and discovery
 
-Rank 7 · P2 · 0/1 done · 30% complete · 0/1 good or verified
+Rank 7 · P2 · 0/2 done · 62% complete · 1/2 good or verified
 
 - [ ] **V004 · P2 · #1 · 30% · Needs testing** — Ladder of abstraction and a Peter-Pen timeline for chats, both WhatsApp and agent conversations. A one-time permission pill for a wider search or a search within a chat.
   - Navigation now connects local dates, search hits and the original reading position. The calendar highlights loaded WhatsApp days and jumps directly to the previous or next loaded day, including across years. Only the open thread supplies these dates. Linked and phone agent chats can jump to a loaded day or match without loading other conversations. Tested at narrow widths in English and Hebrew. Wider access, the permission control, summaries and higher levels of abstraction remain deferred.
+- [ ] **R420 · P3 · #2 · 95% · Verified** — Research how Genie could combine mobile data and LoRa mesh for short messages. Make the routes easy to demonstrate and deliver the preview through the signed UI update channel.
+  - The field study, interactive guide and bilingual Message sources planner cover reachable peers, partial coverage, offline radios, a trusted gateway and waiting. The packed phone test covers English, Hebrew, landscape, UTF-8 boundaries and explicit handoff. Signed channel verification remains open. Native radio pairing and field trials are future work.
 
 ## Floating actions and phone utilities
 
@@ -1100,7 +1102,7 @@ Rank 6 · P3 · 0/5 done · 0% complete · Unrated
 - [ ] **V008 · P3 · #1 · 0% · Unrated** — Contacts start as acquaintances. Automatically elevate them to friends after a long enough chat.
   - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
 - [ ] **V009 · P3 · #2 · 0% · Unrated** — Super-friends and walkie-talkie mode, LoRa-ready. Respect silent mode or allow an override even when silent.
-  - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
+  - R420 explores short text over radio. Walkie-talkie audio, direct radio pairing, hardware trials and silent mode choices remain future work.
 - [ ] **V010 · P3 · #3 · 0% · Unrated** — Circles (groups without groups).
   - Saved in VISION.md for a later design pass. The estimate covers the requested future capability.
 - [ ] **V011 · P3 · #4 · 0% · Unrated** — Tree of life.

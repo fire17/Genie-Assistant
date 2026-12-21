@@ -1187,7 +1187,17 @@ window.chatFeeds=(()=>{
    l('ניהול ספקים','Manage providers'),window.agentPeer?.providers&&(()=>{
     closeChatInfo();window.agentPeer.providers()
    }));
-  channelCenter(body,focus)
+  channelCenter(body,focus);
+  const mesh=l('תכנון מסלול · Mesh ו־LoRa','Mesh & LoRa');
+  const entry=option(body,null,mesh,l('הדגמת מסלולים והכנת הודעה קצרה','Explore routes and prepare a short text'),()=>{
+   const page=panel(mesh,()=>{
+    sources();chatInfo.querySelector('.meshEntry')?.focus()
+   });
+   const root=node('section','meshPlanner');page.append(root);
+   mountMeshPlanner(root,stage.dir==='rtl')
+  });
+  entry.classList.add('meshEntry');
+  entry.prepend(iconEl('meshRadio'));
  }
  function changeLink(item,numberToLink){
   const owner=room;
