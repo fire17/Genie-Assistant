@@ -13,7 +13,7 @@ public final class GeniePhone extends InCallService {
     private static volatile boolean busy,audio;
     static boolean inCall(){return busy;}
     static boolean controlsAudio(){return audio;}
-    static final String CHANNEL="device-calls-v1";
+    static final String CHANNEL="device-calls-v1",ACTIVE="device-connected-v1";
     static final int NOTICE=61409;
     final Map<Call,Entry> calls=new LinkedHashMap<>();
     static String l(String en,String he){
@@ -82,9 +82,13 @@ public final class GeniePhone extends InCallService {
         channel.setSound(null,null); // Telecom owns the ringtone.
         channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
         n.createNotificationChannel(channel);
+        NotificationChannel active=new NotificationChannel(ACTIVE,l("Connected phone calls","שיחות טלפון פעילות"),NotificationManager.IMPORTANCE_DEFAULT);
+        active.setSound(null,null);
+        active.setShowBadge(false);
+        n.createNotificationChannel(active);
         // Restore from Telecom's fresh callbacks if the dialer process was killed.
         for(android.service.notification.StatusBarNotification row:n.getActiveNotifications())
-            if(row.getId()==NOTICE&&CHANNEL.equals(row.getNotification().getChannelId()))n.cancel(row.getTag(),NOTICE);
+            if(row.getId()==NOTICE&&(CHANNEL.equals(row.getNotification().getChannelId())||ACTIVE.equals(row.getNotification().getChannelId())))n.cancel(row.getTag(),NOTICE);
     }
     @Override public void onCallAdded(Call c){
         if(calls.containsKey(c))return;
@@ -143,15 +147,18 @@ public final class GeniePhone extends InCallService {
         }
         void notifyCall(){
             boolean ring=ringing(call);
+            String channel=ring?CHANNEL:ACTIVE;
+            // Retire the heads-up card as soon as the call is answered.
+            if(!ring&&(posted==Call.STATE_RINGING||posted==Call.STATE_SIMULATED_RINGING))cancel();
             PendingIntent open=PendingIntent.getActivity(GeniePhone.this,0,screen(GeniePhone.this),PendingIntent.FLAG_IMMUTABLE);
             String title=l("Phone","טלפון")+" · "+state(call);
             String caller=name(call);
             if(caller!=null&&!caller.isEmpty())title=title+" · "+caller;
-            Notification.Builder b=new Notification.Builder(GeniePhone.this,CHANNEL)
+            Notification.Builder b=new Notification.Builder(GeniePhone.this,channel)
                 .setSmallIcon(android.R.drawable.sym_action_call).setCategory(Notification.CATEGORY_CALL)
                 .setContentIntent(open).setContentTitle(title).setOngoing(true).setLocalOnly(true)
                 .setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true)
-                .setPublicVersion(new Notification.Builder(GeniePhone.this,CHANNEL)
+                .setPublicVersion(new Notification.Builder(GeniePhone.this,channel)
                     .setSmallIcon(android.R.drawable.sym_action_call).setContentTitle(l("Phone call","שיחת טלפון")).build());
             NotificationManager manager=getSystemService(NotificationManager.class);
             boolean full=ring&&(Build.VERSION.SDK_INT<34||manager.canUseFullScreenIntent());
@@ -167,7 +174,7 @@ public final class GeniePhone extends InCallService {
                 if(ring)b.addAction(android.R.drawable.sym_action_call,l("Answer","מענה"),ticket("answer"));
             }
             try{
-                if(!manager.areNotificationsEnabled()||manager.getNotificationChannel(CHANNEL).getImportance()==NotificationManager.IMPORTANCE_NONE){
+                if(!manager.areNotificationsEnabled()||manager.getNotificationChannel(channel).getImportance()==NotificationManager.IMPORTANCE_NONE){
                     if(ring)onBringToForeground(false);
                 }else manager.notify(id,NOTICE,b.build());
                 posted=call.getState();

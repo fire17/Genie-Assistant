@@ -14,12 +14,14 @@ import android.telecom.*;
 import android.text.InputType;
 import android.view.*;
 import android.widget.*;
+import java.lang.ref.WeakReference;
 import java.util.*;
 import static io.akeyo.genie.qa.GeniePhone.l;
 
 /** Device calls live entirely on the native side, including when the chat page reloads. */
 public final class GenieDial extends Activity {
     private static GenieDial visible;
+    private static WeakReference<GenieDial> minimized=new WeakReference<>(null);
     private ScrollView scroll;
     private LinearLayout body;
     private EditText number;
@@ -30,7 +32,16 @@ public final class GenieDial extends Activity {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private static final int WHITE=0xfff5f9ff,MINT=0xffa1f4e2,PALE=0xffc8d4e9,
         GLASS=0xff2d415d,RED=0xffb92145,INK=0xff102037;
-    static void changed(){if(visible!=null)visible.render();}
+    static void changed(){
+        if(visible!=null)visible.render();
+        // A notification or the remote party can end the last call after
+        // Minimize. Retire that task before the next explicit keypad launch.
+        GenieDial old=minimized.get();
+        if(old!=null&&old.hadCalls&&!GeniePhone.inCall()&&!old.isDestroyed()&&!old.isFinishing()){
+            minimized.clear();
+            old.finishAndRemoveTask();
+        }
+    }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private void message(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     @Override public void onCreate(Bundle b){
@@ -56,14 +67,26 @@ public final class GenieDial extends Activity {
         }
         if(i.getComponent()!=null&&GenieDial.class.getName().equals(i.getComponent().getClassName()))showPad=i.getBooleanExtra("pad",false);
     }
-    @Override protected void onNewIntent(Intent i){super.onNewIntent(i);number=null;read(i);render();}
+    @Override protected void onNewIntent(Intent i){
+        super.onNewIntent(i);
+        if(Intent.ACTION_DIAL.equals(i.getAction())||Intent.ACTION_VIEW.equals(i.getAction())){
+            draft="";number=null;
+            if(!GeniePhone.inCall())hadCalls=false;
+        }
+        read(i);render();
+    }
     @Override protected void onSaveInstanceState(Bundle b){
         super.onSaveInstanceState(b);b.putBoolean("call",hadCalls);b.putBoolean("pad",showPad);
     }
-    @Override protected void onStart(){super.onStart();visible=this;render();}
+    @Override protected void onStart(){
+        super.onStart();minimized.clear();visible=this;render();
+    }
     @Override protected void onResume(){super.onResume();placing=false;render();}
     @Override protected void onStop(){
-        if(visible==this)visible=null;
+        if(visible==this){
+            visible=null;
+            if(hadCalls&&!isFinishing()&&!isChangingConfigurations())minimized=new WeakReference<>(this);
+        }
         handler.removeCallbacksAndMessages(null);silence.run();super.onStop();
     }
     private LinearLayout row(LinearLayout parent){

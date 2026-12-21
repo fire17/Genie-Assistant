@@ -1,5 +1,13 @@
 [
   {
+    "version": 217,
+    "title": {"he": "חזרה נקייה לחייגן", "en": "Reopen Phone in one tap"},
+    "changes": {
+      "he": ["אחרי סיום שיחה ממוזערת מההתראה או מהצד השני, לחיצה אחת פותחת את החייגן.", "בזמן שיחה מחוברת נשארת התראה שקטה עם אפשרות לסיים."],
+      "en": ["After you or the other caller ends a minimized call, one tap opens the keypad.", "Connected calls keep a quiet notification with an End action."]
+    }
+  },
+  {
     "version": 216,
     "title": {"he": "טלפון בג׳יני", "en": "Phone calls in Genie"},
     "changes": {
