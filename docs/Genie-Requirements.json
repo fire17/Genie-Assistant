@@ -429,6 +429,14 @@
               "quality": "verified",
               "priority": 1,
               "note": "Draft, recording, agent, Telegram, list and WhatsApp database tests cover order, restoration and pins. Check across real accounts and a long mixed inbox."
+            },
+            {
+              "id": "R419",
+              "request": "Use WhatsApp-style Android system typography for conversation text. Keep inbox names for chats and groups at regular weight, including unread rows.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 2,
+              "note": "The packed Android layout test checks regular names in both directions, Hebrew and English group text, collapsed stacks, unread counts and open messages. Preview formatting keeps explicit bold text. System font fallback varies by device."
             }
           ]
         },

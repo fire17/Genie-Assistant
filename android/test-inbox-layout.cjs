@@ -15,6 +15,7 @@ function fixture(){
  const account='1'.repeat(64),at=Date.now()-3600000;
  const chats=['First','Second','Third','Fourth','Fifth','Sixth','Seventh','Eighth','Ninth','Tenth']
  .map((name,i)=>({jid:'15550100'+String(i).padStart(3,'0')+'@s.whatsapp.net',name,at:at-i*1000,text:'Preview '+name,unread:i===1?3:0}));
+ chats[4]={...chats[4],jid:'1234@g.us',group:true,name:'טיולים • Trips',text:'מחר at 10'};
  window.callsMade=[];window.layers=[];
  window.GenieHost={
   pinChat(){},chatTask:()=>true,leaveChatTask(){},overlay:()=>false,selected:()=>false,paired:()=>false,
@@ -30,7 +31,8 @@ function fixture(){
  window.GenieWhatsApp={request(id,json){
   const q=JSON.parse(json);
   if(['thread','read','seen','send','archive','pin'].includes(q.op))callsMade.push(q.op);
-  const result={state:{linked:true,phase:'online',rev:1,account},list:{chats:chats.filter(c=>!q.text||c.name.includes(q.text))}}[q.op]||{};
+  const result={state:{linked:true,phase:'online',rev:1,account},
+   thread:{messages:[{id:'first',at,kind:'text',text:'Good morning שלום'}]},list:{chats:chats.filter(c=>!q.text||c.name.includes(q.text))}}[q.op]||{};
   queueMicrotask(()=>waReply(id,JSON.stringify(result)))
  }}
 }
@@ -67,6 +69,15 @@ async function exercise(browser,dir){
    await el('.layoutGhost').waitFor({state:'detached'})
   }
   await enter();
+  const type=async locator=>locator.evaluateAll(nodes=>nodes.map(n=>{
+   const s=getComputedStyle(n);return [s.fontWeight,s.fontFamily]
+  }));
+  const titles=await type(rows.locator('.meta > strong'));
+  assert(titles.length>=4&&titles.every(([w,f])=>w==='400'&&f.startsWith('Roboto, "Noto Sans Hebrew", system-ui')));
+  const group=row('טיולים');
+  assert.deepEqual(await type(group.locator('.meta > strong')),[titles[0]]);
+  assert.equal((await type(group.locator('.summary small')))[0][1],titles[0][1]);
+  assert((await type(rows.locator('.summary .count'))).some(([w])=>+w>500));
   await p.waitForFunction(()=>layers.some(l=>l.kind==='header'));
   assert.equal(await p.evaluate(()=>layers.some(l=>l.kind==='contacts')),false,'Native taps must not swallow drag gestures');
   await p.evaluate(()=>document.body.setAttribute('data-lab',''));
@@ -83,6 +94,7 @@ async function exercise(browser,dir){
   assert.deepEqual((await names()).slice(0,3),['Second','First','Third']);
   await drag(row('First'),row('Second'),.5,true);
   assert.equal(await stack.count(),1);
+  assert.deepEqual(await type(stack.locator('.meta > strong')),[titles[0]]);
   assert.equal(await stack.locator('.stackFaces .face').count(),2);
   assert.equal(await stack.locator('.meta strong').textContent(),'First','Most recent chat leads the stack');
   assert.equal(await stack.locator('.count').textContent(),'3');
@@ -141,7 +153,14 @@ async function exercise(browser,dir){
   await el('#pickBar [data-act=more]').tap();
   await action('resetOrder').tap();
   assert.equal(await p.evaluate(()=>localStorage.getItem('genie.inbox.layout.v1')),null);
-  assert.deepEqual(await p.evaluate(()=>callsMade),[])
+  assert.deepEqual(await p.evaluate(()=>callsMade),[]);
+  await group.tap();
+  const caption=el('#history .caption').filter({hasText:'Good morning'});
+  await caption.waitFor();
+  await p.waitForFunction(()=>layers.some(l=>l.kind==='draft'));
+  assert.equal(await p.evaluate(()=>layers.some(l=>l.kind==='history')),false,'Linked text must keep system fonts after settling');
+  assert.equal((await type(caption))[0][1],titles[0][1]);
+  assert((await type(el('#who strong'))).some(([w])=>+w>=600),'Header hierarchy preserved')
  }finally{
   await p.close();
   assert.deepEqual(errors,[])

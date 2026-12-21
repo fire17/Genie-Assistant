@@ -36,6 +36,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await summary.waitFor();
   assert.equal(await summary.locator('strong').textContent(),'עדכון 12–14');
   assert.equal(await summary.locator('strong').evaluate(n=>getComputedStyle(n).display),'inline');
+  assert.equal(await row.locator('.meta > strong').evaluate(n=>getComputedStyle(n).fontWeight),'400');
+  assert(await summary.locator('strong').evaluate(n=>Number(getComputedStyle(n).fontWeight)>=600),'Preserve bold preview text');
   assert.equal(await summary.locator('em').textContent(),'test');
   assert.equal(await summary.locator('s').textContent(),'ישן');
   assert.equal(await summary.locator('.waCite .waListMark').textContent(),'12.');

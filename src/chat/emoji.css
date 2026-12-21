@@ -6,7 +6,12 @@
  font-style:normal;font-weight:400;font-display:swap;
 }
 #glass{--glyphs:GenieEmoji,'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif}
-#glass :is(.caption,.waReactions,.summary small,.meta strong,.face,#who strong,.snippet,#quoteBox span,#draft,#emojiSearch,.selReact button){
+/* Prefer the installed Android text faces. Keep platform fallback for other
+   scripts and the existing emoji chain for unsupported sequences. */
+#glass :is(.meta strong,.meta time,.summary small,#who strong,#who small,.caption,.gcText,.snippet,.stamp,#quoteBox span){
+ font-family:Roboto,"Noto Sans Hebrew",system-ui,var(--glyphs)
+}
+#glass :is(.waReactions,.face,#draft,#emojiSearch,.selReact button){
  font-family:Heebo,var(--glyphs)
 }
 #emojis[hidden],#emojis [hidden]{display:none!important}

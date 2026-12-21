@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 162/422 done · 91% complete · 230/417 good or verified
+**Current work** · 163/423 done · 91% complete · 231/418 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,11 +85,11 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 61/249 done · 91% complete · 117/247 good or verified
+Rank 10 · P0 · 62/250 done · 91% complete · 118/248 good or verified
 
 ### Navigation and lists
 
-Rank 5 · P1 · 17/25 done · 97% complete · 21/25 good or verified
+Rank 5 · P1 · 18/26 done · 97% complete · 22/26 good or verified
 
 - [x] **R022 · P2 · #19 · 100% · Looks good** — Show Chat, Wishes, Projects and Calls in reading order. Mirror the dock for RTL. Keep one Magic Line without a delayed duplicate during transitions.
   - Wishes now comes before Projects. The compact dock replaces the earlier launcher-height target. Navigation tests cover both directions, selected highlights, tap targets and keyboard focus. Verify physical accessibility traversal.
@@ -105,7 +105,7 @@ Rank 5 · P1 · 17/25 done · 97% complete · 21/25 good or verified
   - Touch and native-panel inbox checks in both directions cover title, back navigation, search, filters, archive, empty state and new chat. Root has no Back button.
 - [x] **R317 · P2 · #21 · 100% · Looks good** — Use the inbox chevron for Back in Wishes and Projects.
   - Navigation tests compare path, 27px icon box and mirrored direction with the New Chat chevron, then return to Chat from both tabs.
-- [x] **R024 · P3 · #25 · 100% · Looks good** — Put a vertical three-dot menu on the left. Hide the quick Genie action in this header for now.
+- [x] **R024 · P3 · #26 · 100% · Looks good** — Put a vertical three-dot menu on the left. Hide the quick Genie action in this header for now.
   - The inbox uses a vertical menu and hides the former header shortcut in the default layout.
 - [ ] **R025 · P1 · #4 · 98% · Verified** — Put new conversation just above the dock. Reduce wasted space near the line. Hide chat filters while scrolling down and bring them back when needed.
   - The filter strip now scrolls with the inbox. Packaged tests cover four update banner and archive combinations, rapid reversals, a shortcut appearing mid-scroll, horizontal gestures and both directions. New chat stays above the dock or in the landscape header. Recheck on physical phones with large text.
@@ -141,6 +141,8 @@ Rank 5 · P1 · 17/25 done · 97% complete · 21/25 good or verified
   - The packed touch suite exercises dwell, tap to expand and collapse, changed front item, filtered results and extraction. Chats keep their original providers.
 - [ ] **R410 · P1 · #5 · 96% · Verified** — Raise active drafts under pinned chats. Keep a successfully sent chat near the top and restore its earlier position when its draft is cleared.
   - Draft, recording, agent, Telegram, list and WhatsApp database tests cover order, restoration and pins. Check across real accounts and a long mixed inbox.
+- [x] **R419 · P2 · #25 · 100% · Verified** — Use WhatsApp-style Android system typography for conversation text. Keep inbox names for chats and groups at regular weight, including unread rows.
+  - The packed Android layout test checks regular names in both directions, Hebrew and English group text, collapsed stacks, unread counts and open messages. Preview formatting keeps explicit bold text. System font fallback varies by device.
 
 ### Inside a conversation
 

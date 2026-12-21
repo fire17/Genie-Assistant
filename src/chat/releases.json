@@ -1,5 +1,13 @@
 [
   {
+    "version": 207,
+    "title": {"he": "רשימת שיחות קריאה יותר", "en": "A lighter chat list"},
+    "changes": {
+      "he": ["שמות של אנשי קשר וקבוצות מוצגים במשקל רגיל. השעה ומספר ההודעות שטרם נקראו עדיין בולטים.", "רשימת השיחות וההודעות משתמשות בגופני המערכת בעברית ובאנגלית."],
+      "en": ["Chat and group names now use regular weight. Unread counts and timestamps still stand out.", "The inbox and messages use Android’s built-in fonts for Hebrew and English."]
+    }
+  },
+  {
     "version": 206,
     "title": {"he": "סידור קיצורי הדרך לערוצים", "en": "Arrange your channel shortcuts"},
     "changes": {

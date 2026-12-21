@@ -406,8 +406,10 @@ function geniePanels(host){
     if(glass.classList.contains('thread')){
      layer(q('#room .roomHead'),'header');
      const history=by('history');
-     // A highlighted quote or search result needs the browser's real outline.
-     nativeHistory=hidden('recentShot')&&history.querySelectorAll('.waPreview .waThumb').length<=16&&
+     // PanelInk has a fixed Heebo face. Keep linked message text on the
+     // same surface as the system-font inbox, even in plain text threads.
+     const sharedText=host.rawInbox&&(active?.wa||active?.feed);
+     nativeHistory=!sharedText&&hidden('recentShot')&&history.querySelectorAll('.waPreview .waThumb').length<=16&&
       !history.querySelector('.post[data-outgoing-media],.sendPop,audio,canvas,.mediaAlbum,.waShared,.post[data-feed=telegram] .waVisual,.post[data-feed=telegram] .waDoc,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump],[data-quote-focus]');
      if(nativeHistory)layer(history,'history',true,true);
      if(!hidden('waScrollDate'))layer(by('waScrollDate'),'dateChip',true);
