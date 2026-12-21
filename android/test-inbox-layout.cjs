@@ -20,7 +20,7 @@ function fixture(){
  window.GenieHost={
   pinChat(){},chatTask:()=>true,leaveChatTask(){},overlay:()=>false,selected:()=>false,paired:()=>false,
   overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',
-  linkHealth(){},shareHealth(){},send(){},listen(){},realtime(){},panelArt(){},panelTray:()=>true,
+  linkHealth(){},shareHealth(){},send(type,report){if(type==='T')window.probe=JSON.parse(report).viewport},listen(){},realtime(){},panelArt(){},panelTray:()=>true,
   rawInboxGestures:()=>true,clearPanels(){throw Error('Unexpected native fallback')},
   panels(json){
    window.layers=JSON.parse(json).layers.map(layer=>typeof layer==='number'?layers.find(x=>x.id===layer):layer);
@@ -84,6 +84,16 @@ async function exercise(browser,dir){
   await p.waitForFunction(()=>!layers.length);
   await p.evaluate(()=>document.body.removeAttribute('data-lab'));
   await p.waitForFunction(()=>layers.some(l=>l.kind==='header'));
+  for(const ime of [0,325,0]){
+   await p.evaluate(ime=>deviceInsets(390,810,32,24,ime),ime);
+   await p.waitForFunction(ime=>{
+    deviceEvent('Q','');
+    const v=window.probe;
+    return v.typing===!!ime&&v.dragList?.[0]>0&&v.dragList[1]>=v.dragList[0]&&
+     layers.some(l=>l.kind==='header')&&layers.some(l=>l.kind==='search')&&
+     layers.some(l=>l.kind==='dock')===!ime
+   },ime)
+  }
   const original=await names();
   assert.deepEqual(original.slice(0,4),['First','Second','Third','Fourth']);
   await drag(row('Second'),row('First'),.1,false,true);

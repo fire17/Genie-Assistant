@@ -412,7 +412,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Packed Android browser tests cover both directions, cancel, reload, isolation, keyboard alternatives and the native panel handoff. Manual placement stays on the device."
+              "note": "Packed LTR and RTL touch tests cover hold, drag, cancel, reload, list isolation, keyboard alternatives and hit targets with the keyboard open and closed. Android 15 tested selection and continuous dragging. Manual positions stay on device."
             },
             {
               "id": "R409",
@@ -420,7 +420,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "The packed touch suite exercises dwell, tap to expand and collapse, changed front item, filtered results and extraction. Chats keep their original providers."
+              "note": "Android 15 verified dwell and stack, combined unread counts, expansion and persistence after updating. Packed touch tests verify extraction, filtering and the most recent member moving to the front."
             },
             {
               "id": "R410",
@@ -3000,26 +3000,26 @@
             {
               "id": "R415",
               "request": "Offer opt-in shake reporting with immediate in-app screen and microphone recording. Allow drawing, color and width controls, undo, redo, clear, preview, discard and explicit submission.",
-              "progress": 95,
+              "progress": 97,
               "quality": "verified",
               "priority": 1,
-              "note": "Android 15 captured the Genie view, mic and ink after a shake. The signed app displayed the preview and played it with system bars clear. A packed lifecycle test verifies restoring the opted-in listener after startup and isolating accounts. Check physical gestures and rotation."
+              "note": "Android 15 emulator verified cold launch opt-in restoration, portrait and landscape recording, ink, undo, redo, preview, rotation, Incognito lockout and background stop. Test the shake threshold on physical hardware."
             },
             {
               "id": "R416",
               "request": "Show a dedicated Lab thread on Main with bug, change and idea reports saved immediately, queued offline and delivered to a chosen paired reviewer.",
-              "progress": 90,
+              "progress": 93,
               "quality": "verified",
               "priority": 1,
-              "note": "A Genie Direct loopback and SQLite test verify scoped report intake without marking unrelated chats read. Browser tests cover offline queue, reload and reconnect. Verify on two paired phones."
+              "note": "A paired Genie Direct loopback delivered a byte-identical synthetic clip, preserving unrelated unread counts. Browser tests cover offline queue, reload and reconnect. Verify on two physical phones."
             },
             {
               "id": "R417",
               "request": "Collect paired testers in one reviewer inbox. Forward approved reports to a chosen agent, optionally permitting temporary contributor access with the reviewer still notified.",
-              "progress": 82,
+              "progress": 86,
               "quality": "test",
               "priority": 0,
-              "note": "Manual review is the default. One-hour grants bind a single tester and agent. The Lab inbox keeps forwarded items with an unread indicator. Check expiry and transfer failure on real devices. Public intake remains disabled."
+              "note": "Manual approval by default. One-hour grants bind a tester and agent. Simulated approval, contributor forwarding, revocation and agent package integrity tested. Lab unread indicators retain forwarded items. Verify two-phone routing and agent receipt."
             }
           ]
         },

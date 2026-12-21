@@ -67,11 +67,20 @@ window.deviceEvent=(type,data)=>{
      const r=stage.querySelector(selector)?.getBoundingClientRect();
      return r?[r.x,r.y,r.width,r.height].map(Math.round):null
    };
+   // The list that accepts continuous drag gestures is painted and hit-tested
+   // by WebView. Report its actual scroll surface and first reachable row.
+   const list=by('contacts'),row=box('#contacts .contact');
+   let dragList;
+   if(GenieHost.rawInboxGestures&&row&&row[2]&&row[3]&&list&&!list.closest('[hidden],[inert]')){
+     const hit=document.elementFromPoint(row[0]+row[2]/2,row[1]+row[3]/2);
+     if(hit?.closest('.contact')===list.querySelector('.contact')&&['auto','scroll'].includes(getComputedStyle(list).overflowY))
+       dragList=[list.clientHeight,list.scrollHeight]
+   }
    GenieHost.send('T',JSON.stringify({type:'health',drawn:GenieHost.drawnFrames?.()||0,open:!!s,user:+stage.dataset.user,ai:+stage.dataset.ai,
      panels:GenieHost.panelStats?JSON.parse(GenieHost.panelStats()):{},
      viewport:{width:innerWidth,height:innerHeight,typing:!!stage.deviceLayout?.typing,
        clockFace:box('#opalFace[data-kind="alarm"] .opValue'),wheel:box('.awStudio:not([hidden]) .awWheel'),
-       menu:box('#inboxMore'),row:box('#contacts .contact'),avatar:box('#who .face'),input:box('#draft'),
+       menu:box('#inboxMore'),row,dragList,avatar:box('#who .face'),input:box('#draft'),
        search:box('#searchBox'),dock:box('#appDock'),inbox:box('#inbox'),
        keyboardEdge:stage.deviceLayout?.typing?(stage.deviceLayout.height-stage.deviceLayout.foot)*parseFloat(stage.style.getPropertyValue('--ratio')):null,
        record:box('#record'),history:box('#history'),line:box('#stripe')}}));

@@ -29,6 +29,17 @@ class DockTransition(TestCase):
             self.assertEqual(report['splitSamples'], 1)
             self.assertEqual(report['nativeDock'], not typing)
 
+    def test_shared_gestures_need_a_hittable_list_and_native_header_and_search(self):
+        for typing in (True, False):
+            frame = view(typing, not typing, contacts=False)
+            frame['panels'].update(header=True, search=True)
+            frame['dragList'] = [280, 640]
+            self.assertIs(search_dock(lambda: frame, typing, {}), frame)
+            for wrong in [dict(dragList=[0, 0]), dict(dragList=None),
+                          dict(panels={'dock': not typing}), dict(panels=dict(frame['panels'], contacts=True))]:
+                with self.assertRaisesRegex(AssertionError, 'did not settle'):
+                    search_dock(lambda: dict(frame, **wrong), typing, {})
+
     def test_stale_or_missing_targets_fail(self):
         for typing in (True, False):
             with self.assertRaisesRegex(AssertionError, 'out of sync'):

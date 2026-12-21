@@ -2,6 +2,17 @@
 import time
 
 
+def inbox_ready(view):
+    """Require a real list and its native controls, whichever renderer owns rows."""
+    panels = view['panels']
+    geometry = view.get('dragList')
+    if geometry is None:
+        return bool(panels.get('contacts'))
+    # A duplicate native scroll target would take over the drag gesture.
+    return bool(panels.get('header') and panels.get('search') and not panels.get('contacts')
+                and len(geometry) == 2 and geometry[1] >= geometry[0] > 0)
+
+
 def search_dock(sample, typing, evidence):
     # Panel stats and WebView layout can come from different compositor frames.
     # Record skew, refuse a sustained split and require two matching samples.
@@ -15,7 +26,7 @@ def search_dock(sample, typing, evidence):
         visible = bool(view['dock'][2])
         native = bool(panels.get('dock'))
         evidence.update(typing=view['typing'], dock=visible, nativeDock=native,
-                        contacts=bool(panels.get('contacts')))
+                        contacts=bool(panels.get('contacts')), dragList=view.get('dragList'))
         if visible != native:
             split = now if split is None else split
             evidence['splitSamples'] += 1
@@ -25,8 +36,8 @@ def search_dock(sample, typing, evidence):
                 raise AssertionError('Dock and native touch targets stayed out of sync')
         else:
             split = None
-        if panels.get('contacts') and view['typing'] == typing and visible == native == (not typing):
-            geometry = (view['line'], view['inbox'], view['dock'], view.get('keyboardEdge'))
+        if inbox_ready(view) and view['typing'] == typing and visible == native == (not typing):
+            geometry = (view['line'], view['inbox'], view['dock'], view.get('keyboardEdge'), view.get('dragList'))
             if geometry == previous:
                 evidence['confirmedMs'] = round((now - started) * 1000)
                 return view

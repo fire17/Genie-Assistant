@@ -1,5 +1,13 @@
 [
   {
+    "version": 213,
+    "title": {"he": "סידור שיחות, פרטיות ודיווח בניעור", "en": "Chat stacks, privacy and shake reporting"},
+    "changes": {
+      "he": ["לחצו ארוכות לפתיחה במצב פרטי, גררו לסידור הרשימה או השהו מעל שיחה אחרת לקיבוץ.", "בתפריט הראשי בחרו מצב פרטי או אישור קריאה במענה. טיוטות עולות מתחת לשיחות נעוצות.", "במעבדת ג׳יני אפשר להפעיל דיווח בניעור, לצייר על המסך ולבדוק את ההקלטה לפני שליחה."],
+      "en": ["Hold a chat to open it privately, drag to reorder, or pause over another to stack them.", "Choose Incognito or Read on reply from the inbox menu. Drafts rise below pinned chats.", "Turn on shake reporting in Genie Lab, draw on the screen and review your recording before sending."]
+    }
+  },
+  {
     "version": 212,
     "title": {"he": "בחירה מה יורד בכל שיחה", "en": "Choose what loads in each chat"},
     "changes": {

@@ -4,7 +4,7 @@ from pathlib import Path
 from proof_capture import capture_png
 from PIL import Image,ImageChops,ImageStat
 from launcher import LAUNCH, launch_args
-from dock import search_dock
+from dock import inbox_ready, search_dock
 from magic_line import luminous, wave_at
 from jump import reveal_jump, history_delta
 
@@ -70,15 +70,16 @@ def viewport(s):
     raise ValueError('Missing viewport')
 
 def settled(s,kind,keyboard=None,ready=lambda state:True):
-    # Wait for the actual renderer rather than assuming a fixed emulator speed.
+    def rendered(view):
+        return inbox_ready(view) if kind == 'contacts' else view['panels'].get(kind)
     deadline=time.monotonic()+10
     while time.monotonic()<deadline:
         state=viewport(s)
-        if (state['panels'].get(kind) and ready(state) and (keyboard is None or keyboard==state['typing'])
+        if (rendered(state) and ready(state) and (keyboard is None or keyboard==state['typing'])
                 and (kind!='history' or abs(state['history'][0])<=1)):
             time.sleep(.35)
             other=viewport(s)
-            if all(state.get(k)==other.get(k) for k in ('avatar','history','input','line','typing')) and other['panels'].get(kind) and ready(other):
+            if all(state.get(k)==other.get(k) for k in ('avatar','history','input','line','typing')) and rendered(other) and ready(other):
                 return other
         time.sleep(.18)
     return state
@@ -355,6 +356,8 @@ try:
         compare(s,'inbox',(0,65,w,int(h*.77)))
         inbox=viewport(s)
         report['nativeInbox']=inbox['panels']
+        report['dragList']=inbox.get('dragList')
+        inbox_targets=inbox_ready(inbox) and (bool(report['dragList']) or inbox['panels'].get('scrolls',0)>0)
         stage='inboxKeyboard'
         tap_box(inbox,'search')
         report['dockTransition']={'open':{},'close':{}}
@@ -409,7 +412,7 @@ try:
         report['imeMotion']={'directUpdates':typing['panels'].get('imeMoves',0)-normal['panels'].get('imeMoves',0),
                              'peakMoveUs':typing['panels'].get('imePeakUs',0)}
         report['nativePanels']=bool(report['nativeCard'].get('card') and report['nativeCard'].get('buttons',0)>0
-            and report['nativeInbox'].get('contacts') and report['nativeInbox'].get('scrolls',0)>0
+            and inbox_targets
             and normal['panels'].get('history') and typing['panels'].get('draft') and typing['panels'].get('inputs',0)>0)
         compare(s,'typing',(0,65,w,round((typing['line'][1]-12)*h/typing['height'])))
         report['visualParity']=all(x['mean']<=8 and x['fractionOver32']<=.08 for x in report['visual'].values())
@@ -539,7 +542,7 @@ try:
             choose(view(),'Explore demo')
         send(s,b'L')
         chat=settled(s,'contacts',ready=lambda v:bool(v.get('row')))
-        report['chatLauncher' if unified else 'chatShortcut']=bool(chat['panels'].get('contacts') and not chat['active'])
+        report['chatLauncher' if unified else 'chatShortcut']=bool(inbox_ready(chat) and not chat['active'])
         capture('chat-launcher')
         shortcuts=adb('dumpsys','shortcut')
         report['homeShortcut']='genie-chat' in shortcuts and 'GenieChat' in shortcuts
@@ -568,7 +571,7 @@ try:
         time.sleep(1.4)
         target=viewport(s)
         attached=tool_windows()-original_windows
-        report['toolWindow']=len(attached)==1 and not target['panels'].get('contacts') and not target['active']
+        report['toolWindow']=len(attached)==1 and not target['panels'].get('contacts') and not target.get('dragList') and not target['active']
         report['attachedToolCount']=len(attached)
         print('Chat tool in separate window',report['toolWindow'],flush=True)
         capture('chat-tool')
@@ -584,7 +587,7 @@ try:
         launcher('GenieChat')
         second=tasks()
         resumed=settled(s,'contacts',ready=lambda v:bool(v.get('row')))
-        report['chatOnly']=bool(resumed['panels'].get('contacts') and not resumed['panels'].get('card') and not resumed['panels'].get('widget') and attached.isdisjoint(tool_windows()))
+        report['chatOnly']=bool(inbox_ready(resumed) and not resumed['panels'].get('card') and not resumed['panels'].get('widget') and attached.isdisjoint(tool_windows()))
         if unified:
             report['unifiedTask']=set(first)=={'GenieChat'} and first==second
         else:

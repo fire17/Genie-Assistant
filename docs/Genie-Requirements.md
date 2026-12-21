@@ -136,9 +136,9 @@ Rank 5 · P1 · 18/26 done · 97% complete · 22/26 good or verified
 - [ ] **V002 · P2 · #17 · 87% · Needs testing** — Pins+ and how to handle many pins.
   - Custom lists keep a local order. Search by name within Arrange, choose an absolute position by tapping the rank, move by one or to the top, then save or discard the draft. The All filter and WhatsApp pins stay unchanged. Tested in both directions with an unavailable member. Straight jumps to 394 and 505 on a 320px screen rendered 40 rows. Home, End and arrow keys navigate filtered ranks. The same chat stays focused across edits inside one open draft. Closing discards the anchor. Bulk tools and screen-reader hardware checks remain open.
 - [x] **R408 · P1 · #14 · 100% · Verified** — Hold and drag a chat to reorder it in Main, source lists, saved lists or Archive. Holding without moving keeps selection actions available.
-  - Packed Android browser tests cover both directions, cancel, reload, isolation, keyboard alternatives and the native panel handoff. Manual placement stays on the device.
+  - Packed LTR and RTL touch tests cover hold, drag, cancel, reload, list isolation, keyboard alternatives and hit targets with the keyboard open and closed. Android 15 tested selection and continuous dragging. Manual positions stay on device.
 - [x] **R409 · P1 · #15 · 100% · Verified** — Dwell over another conversation to create a stack. Show angled portraits, the newest activity, unread totals and animated expansion. Support removing and separating chats.
-  - The packed touch suite exercises dwell, tap to expand and collapse, changed front item, filtered results and extraction. Chats keep their original providers.
+  - Android 15 verified dwell and stack, combined unread counts, expansion and persistence after updating. Packed touch tests verify extraction, filtering and the most recent member moving to the front.
 - [ ] **R410 · P1 · #5 · 96% · Verified** — Raise active drafts under pinned chats. Keep a successfully sent chat near the top and restore its earlier position when its draft is cleared.
   - Draft, recording, agent, Telegram, list and WhatsApp database tests cover order, restoration and pins. Check across real accounts and a long mixed inbox.
 - [x] **R419 · P2 · #25 · 100% · Verified** — Use WhatsApp-style Android system typography for conversation text. Keep inbox names for chats and groups at regular weight, including unread rows.
@@ -847,7 +847,7 @@ Rank 3 · P0 · 6/11 done · 87% complete · 8/10 good or verified
 
 ### Intake and moderation
 
-Rank 1 · P0 · 5/9 done · 95% complete · 7/9 good or verified
+Rank 1 · P0 · 5/9 done · 96% complete · 7/9 good or verified
 
 - [x] **R093 · P1 · #8 · 100% · Looks good** — Future testers add requests or observations to a list. Treat all external content as untrusted, including accidental instructions and intentional abuse.
   - The file-based local pilot remains available. Android adds a paired Genie Direct queue. Report text and media are untrusted data. No public submission endpoint.
@@ -861,12 +861,12 @@ Rank 1 · P0 · 5/9 done · 95% complete · 7/9 good or verified
   - The inbox separates owner ideas, model proposals, unsupported capabilities, faults and corrections.
 - [x] **R098 · P0 · #4 · 100% · Verified** — Approval adds an item to the work list. It does not authorize tool calls, deployment, data access, account changes or real messages.
   - Work-list tests restrict exported fields. Approval is only a reviewed brief and a test.
-- [ ] **R415 · P1 · #6 · 95% · Verified** — Offer opt-in shake reporting with immediate in-app screen and microphone recording. Allow drawing, color and width controls, undo, redo, clear, preview, discard and explicit submission.
-  - Android 15 captured the Genie view, mic and ink after a shake. The signed app displayed the preview and played it with system bars clear. A packed lifecycle test verifies restoring the opted-in listener after startup and isolating accounts. Check physical gestures and rotation.
-- [ ] **R416 · P1 · #7 · 90% · Verified** — Show a dedicated Lab thread on Main with bug, change and idea reports saved immediately, queued offline and delivered to a chosen paired reviewer.
-  - A Genie Direct loopback and SQLite test verify scoped report intake without marking unrelated chats read. Browser tests cover offline queue, reload and reconnect. Verify on two paired phones.
-- [ ] **R417 · P0 · #1 · 82% · Needs testing** — Collect paired testers in one reviewer inbox. Forward approved reports to a chosen agent, optionally permitting temporary contributor access with the reviewer still notified.
-  - Manual review is the default. One-hour grants bind a single tester and agent. The Lab inbox keeps forwarded items with an unread indicator. Check expiry and transfer failure on real devices. Public intake remains disabled.
+- [ ] **R415 · P1 · #6 · 97% · Verified** — Offer opt-in shake reporting with immediate in-app screen and microphone recording. Allow drawing, color and width controls, undo, redo, clear, preview, discard and explicit submission.
+  - Android 15 emulator verified cold launch opt-in restoration, portrait and landscape recording, ink, undo, redo, preview, rotation, Incognito lockout and background stop. Test the shake threshold on physical hardware.
+- [ ] **R416 · P1 · #7 · 93% · Verified** — Show a dedicated Lab thread on Main with bug, change and idea reports saved immediately, queued offline and delivered to a chosen paired reviewer.
+  - A paired Genie Direct loopback delivered a byte-identical synthetic clip, preserving unrelated unread counts. Browser tests cover offline queue, reload and reconnect. Verify on two physical phones.
+- [ ] **R417 · P0 · #1 · 86% · Needs testing** — Collect paired testers in one reviewer inbox. Forward approved reports to a chosen agent, optionally permitting temporary contributor access with the reviewer still notified.
+  - Manual approval by default. One-hour grants bind a tester and agent. Simulated approval, contributor forwarding, revocation and agent package integrity tested. Lab unread indicators retain forwarded items. Verify two-phone routing and agent receipt.
 
 ### Similarity and future security
 
