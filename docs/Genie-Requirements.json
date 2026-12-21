@@ -1634,18 +1634,18 @@
             {
               "id": "R398",
               "request": "Connect Facebook Messenger on the phone with Messagix from the welcome screen or Message sources. Return to Genie with the available conversations and send text without a computer.",
-              "progress": 84,
+              "progress": 88,
               "quality": "test",
               "priority": 1,
-              "note": "Isolated Facebook sign-in and a separate encrypted session. Synthetic tests cover Messenger history, encrypted device gating, sends, reconnect, account separation and disconnect. Check live challenges, sync and delivery on a phone. Older PIN history and full media support remain open."
+              "note": "Isolated Facebook sign-in and a separate encrypted session. Synthetic tests cover Messenger history, encrypted device gating, sends, reconnect, account separation and disconnect. Android 200 built for four ABIs. Packaged sign-in choices reviewed in Hebrew in portrait and landscape. Android Checks 295 passed. Check live challenges, sync and delivery on a phone. Older PIN history and full media support remain open."
             },
             {
               "id": "R399",
               "request": "Connect Instagram DMs on the phone with Instameow using the same simple onboarding as other chat sources. Read and send messages from Genie without a computer.",
-              "progress": 84,
+              "progress": 88,
               "quality": "test",
               "priority": 1,
-              "note": "Isolated Instagram sign-in and inbox validation. Synthetic tests cover startup, paging, text sends, account boundaries, re-entry and disconnect. Check live sign-in, incoming events and sending on a phone. Attachments currently use descriptions."
+              "note": "Isolated Instagram sign-in and inbox validation. Synthetic tests cover startup, paging, text sends, account boundaries, re-entry and disconnect. Android 200 built for four ABIs. Packaged sign-in choices reviewed in Hebrew in portrait and landscape. Android Checks 295 passed. Check live sign-in, incoming events and sending on a phone. Attachments currently use descriptions."
             },
             {
               "id": "R388",

@@ -20,12 +20,20 @@ public final class PhoneAgentSmoke extends Instrumentation {
     private static void check(boolean ok,String message){
         if(!ok)throw new AssertionError(message);
     }
-    @Override public void onCreate(Bundle args){super.onCreate(args);start();}
+    private boolean agentOnly;
+    @Override public void onCreate(Bundle args){
+        super.onCreate(args);
+        agentOnly=args!=null&&"agent".equals(args.getString("scope"));
+        start();
+    }
     @Override public void onStart(){
         Bundle report=new Bundle();
         try{
-            metaOffline(getTargetContext(),"messenger");
-            metaOffline(getTargetContext(),"instagram");
+            if(!agentOnly){
+                metaOffline(getTargetContext(),"messenger");
+                metaOffline(getTargetContext(),"instagram");
+                report.putString("meta_lab","passed");
+            }
             exercise(getTargetContext());
             report.putString("agent_lab","passed");
             finish(Activity.RESULT_OK,report);

@@ -41,13 +41,21 @@ javac --release 8 -encoding UTF-8 -cp "$sdk:$lua" -d "$tmp/classes" \
     android/app/PhoneAgent{Tools,Workspace,Media}.java android/app/PhoneMedia.java \
     android/app/Meta{Policy,Vault,Process}.java android/app/PhoneAgentCompute*.java "$lab/PhoneAgentSmoke.java"
 # Exercise the same native client shipped inside the signed package, offline.
-unzip -q build/Genie.apk lib/x86_64/libgeniemeta.so -d "$tmp"
+payload=(classes.dex)
+scope=full
+if [[ "${GENIE_AGENT_PROOF:-}" == only ]]; then
+    # A manual agent-only run deliberately has no application APK.
+    scope=agent
+else
+    unzip -q build/Genie.apk lib/x86_64/libgeniemeta.so -d "$tmp"
+    payload+=(lib/x86_64/libgeniemeta.so)
+fi
 jar cf "$tmp/agent.jar" -C "$tmp/classes" .
 aapt2 link -I "$sdk" --manifest "$lab/AndroidManifest.xml" -0 mp4 -A "$tmp/assets" -o "$tmp/base.apk"
 d8 --lib "$sdk" --min-api 34 --output "$tmp" "$tmp/agent.jar" "$lua"
 (
     cd "$tmp"
-    zip -q base.apk classes.dex lib/x86_64/libgeniemeta.so
+    zip -q base.apk "${payload[@]}"
     keytool -genkeypair -keystore lab.jks -storepass testonly -keypass testonly \
         -alias isolated -keyalg RSA -validity 1 -dname CN=Disposable >/dev/null
     zipalign -f 4 base.apk lab.apk
@@ -55,7 +63,8 @@ d8 --lib "$sdk" --min-api 34 --output "$tmp" "$tmp/agent.jar" "$lua"
 )
 device install "$tmp/lab.apk"
 installed=true
-timeout 60 adb -s "$serial" shell am instrument -w -r "$pkg/io.akeyo.genie.qa.PhoneAgentSmoke" \
+timeout 60 adb -s "$serial" shell am instrument -w -r -e scope "$scope" "$pkg/io.akeyo.genie.qa.PhoneAgentSmoke" \
     | tr -d '\r' | tee "$tmp/result.txt"
+if [[ "$scope" == full ]]; then grep -Fxq 'INSTRUMENTATION_RESULT: meta_lab=passed' "$tmp/result.txt"; fi
 grep -Fxq 'INSTRUMENTATION_RESULT: agent_lab=passed' "$tmp/result.txt"
 grep -Fxq 'INSTRUMENTATION_CODE: -1' "$tmp/result.txt"
