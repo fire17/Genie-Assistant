@@ -971,7 +971,7 @@ Rank 4 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 Rank 2 · P0 · 1/12 done · 88% complete · 7/12 good or verified
 
 - [ ] **R443 · P0 · #6 · 97% · Verified** — Offer an installable Genie Chat beta on iPhone with Safari instructions for Share, Add to Home Screen and launching the installed app, without the App Store.
-  - Installation guidance runs at the root address with a separate Home Screen launch. The earlier /iphone/ installation remains usable. Both app entry points passed offline restart in WebKit and Chromium. Confirm on a physical iPhone.
+  - The live root showed installation guidance and the installed welcome. Chrome and WebKit reopened both entry points with the test server off. Persistent WebKit needed an IndexedDB fallback for public files when the cache returned empty. Verify the Home Screen launch on a physical phone.
 - [ ] **R444 · P0 · #1 · 71% · Needs testing** — Use the shared Genie inbox and conversation controls in the iPhone browser app, with real chats, notes and provider connections wherever supported.
   - Real agent conversations, local notes, voice storage, projects and drafts were checked in browsers. The local WhatsApp worker reached a live linking screen. Verify account sync on a phone. Telegram and Gmail need connectors. Meta linking, native calls and SMS remain open.
 - [ ] **R445 · P1 · #8 · 88% · Verified** — Let iPhone testers grant only the permissions they need from the installed app, with useful guidance for unavailable or blocked access.
@@ -993,7 +993,7 @@ Rank 2 · P0 · 1/12 done · 88% complete · 7/12 good or verified
 - [ ] **R453 · P0 · #4 · 87% · Needs testing** — Match Android WhatsApp onboarding on iPhone, from the welcome and phone number through code handoff, cancel, retry, approval and return to the inbox.
   - The shared Android flow and bilingual web controls passed simulated clipboard, handoff, cancel, approval and restart tests. iOS may require a tap to copy or open the app. Verify switching apps and pasting on a physical iPhone.
 - [ ] **R454 · P0 · #5 · 68% · Needs testing** — Link WhatsApp directly in the installed browser app and keep the session and synced history locally without a computer or hosted companion.
-  - The shared Go engine runs in a WebAssembly worker with origin-private SQLite. WebKit and Chromium produced a live QR. Tested local restart, rollback, exclusive access, media staging, logout and synthetic chat delivery. Real account approval, history, media and message delivery need a linked-device check. Browser voice calls and background delivery remain open.
+  - The shared Go engine runs in a WebAssembly worker with origin-private SQLite. WebKit and Chromium produced a live QR from the public site. Tested local restart, rollback, exclusive access, media staging, logout and synthetic chat delivery. Real account approval, history, media and message delivery need a linked-device check. Browser voice calls and background delivery remain open.
 
 ## Android and remote device testing
 

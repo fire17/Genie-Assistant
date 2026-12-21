@@ -51,14 +51,14 @@ class Release(unittest.TestCase):
 
     def test_reviewed_fast_forward_only(self):
         self.git.side_effect = [ORIGIN, ORIGIN, 'main', SHA, '', BASE,
-                                'src/chat/messages.js\0docs/index.html\0', WORKFLOW, '']
+                                'src/chat/messages.js\0docs/demo/index.html\0', WORKFLOW, '']
         operator.publish(SHA)
         self.assertEqual(self.git.call_args, call('-c', 'remote.origin.mirror=false', 'push', '--no-follow-tags',
                                                  '--recurse-submodules=no', 'origin', SHA+':refs/heads/main'))
         self.assertTrue(all(op.args[0] == 'api' for op in self.gh.call_args_list))
 
     def test_reject_wrong_remote_branch_revision_unreviewed_work_and_no_build_change(self):
-        clean = [ORIGIN, ORIGIN, 'main', SHA, '', BASE, 'docs/index.html\0', WORKFLOW]
+        clean = [ORIGIN, ORIGIN, 'main', SHA, '', BASE, 'docs/demo/index.html\0', WORKFLOW]
         for pos, bad in [(0, 'fork'), (1, ORIGIN+'\nother'), (2, 'topic'), (3, BASE),
                          (4, '?? untracked'), (5, SHA), (6, 'README.md\0'), (7, 'no paths')]:
             with self.subTest(value=bad), self.assertRaises(ValueError):

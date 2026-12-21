@@ -3327,7 +3327,7 @@
               "progress": 97,
               "quality": "verified",
               "priority": 0,
-              "note": "Installation guidance runs at the root address with a separate Home Screen launch. The earlier /iphone/ installation remains usable. Both app entry points passed offline restart in WebKit and Chromium. Confirm on a physical iPhone."
+              "note": "The live root showed installation guidance and the installed welcome. Chrome and WebKit reopened both entry points with the test server off. Persistent WebKit needed an IndexedDB fallback for public files when the cache returned empty. Verify the Home Screen launch on a physical phone."
             },
             {
               "id": "R444",
@@ -3415,7 +3415,7 @@
               "progress": 68,
               "quality": "test",
               "priority": 0,
-              "note": "The shared Go engine runs in a WebAssembly worker with origin-private SQLite. WebKit and Chromium produced a live QR. Tested local restart, rollback, exclusive access, media staging, logout and synthetic chat delivery. Real account approval, history, media and message delivery need a linked-device check. Browser voice calls and background delivery remain open."
+              "note": "The shared Go engine runs in a WebAssembly worker with origin-private SQLite. WebKit and Chromium produced a live QR from the public site. Tested local restart, rollback, exclusive access, media staging, logout and synthetic chat delivery. Real account approval, history, media and message delivery need a linked-device check. Browser voice calls and background delivery remain open."
             }
           ]
         }

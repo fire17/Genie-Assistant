@@ -71,11 +71,13 @@ async function browserTest(root=false){
  const url='http://127.0.0.1:'+server.address().port+(root?'/':'/iphone/');
  const start=root?'./':manifest.start_url;
  const engine=process.env.WEBKIT?webkit:chromium;
- const b=await engine.launch(engine===webkit?{}:{channel:'chrome'});
+ const persistent=root&&engine===webkit;
+ const b=persistent?await webkit.launchPersistentContext(''):await engine.launch(engine===webkit?{}:{channel:'chrome'});
  try{
-  const c=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'en-US',
+  const c=persistent?b:await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'en-US',
    userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1'});
   const errors=[];c.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));
+  if(persistent)await c.addInitScript(()=>Object.defineProperty(navigator,'userAgent',{value:'iPhone Version/18.0 Safari/604.1'}));
   const p=await c.newPage();p.setDefaultTimeout(12000);
   await p.goto(url);await p.locator('#genie-install').waitFor();
   assert.equal(await p.locator('#stage:visible').count(),0);
@@ -84,10 +86,23 @@ async function browserTest(root=false){
   if(root)assert.equal(p.url(),url);
   await p.locator('.webWelcomeSkip').click();
   await p.locator('.iphoneWelcome').waitFor();
-  await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  await p.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated');
   const cached=await p.evaluate(async()=>{
    const keys=await caches.keys();
-   return (await (await caches.open(keys.find(k=>k.startsWith(location.pathname==='/'?'genie-root-':'genie-iphone-')))).keys()).map(r=>new URL(r.url).pathname)
+   const prefix=location.pathname==='/'?'genie-root-':'genie-iphone-';
+   const name=keys.find(k=>k.startsWith(prefix));
+   const paths=(await (await caches.open(name)).keys()).map(r=>new URL(r.url).pathname);
+   const db=await new Promise((resolve,reject)=>{
+    const req=indexedDB.open(prefix+'offline-shell');
+    req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result)
+   });
+   const entries=await new Promise((resolve,reject)=>{
+    const req=db.transaction('files').objectStore('files').getAllKeys();
+    req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result)
+   });
+   db.close();
+   for(const [version,url] of entries)if(name===version)paths.push(new URL(url).pathname);
+   return paths
   });
   for(const f of ['app.css','irohman_web.js'])assert(cached.includes('/iphone/'+f),f);
   assert(!cached.some(url=>url.includes('/wa/')),'Companion should be lazy');

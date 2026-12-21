@@ -16,28 +16,70 @@ const shell={
   "wa/sqlite3.mjs": "6cf04fec46934442d7d66bb12ee964d8e92bf8213e87325d76b24a732ba55d5b",
   "wa/sqlite3.wasm": "179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5"
 };
-const prefix='genie-iphone-',cacheName=prefix+'5e3bf688d6f628b2d91d';
+const prefix='genie-iphone-',cacheName=prefix+'b58aae8f1b13ca54692b';
 const here=path=>new URL(path,self.registration.scope).href;
 const allow=new Map([...Object.keys(shell),...Object.keys(optional)].map(path=>[here(path),path]));
+// Some persistent WebKit profiles accept Cache.put and subsequently
+// return a miss. Only in that case, store verified public bytes in
+// IndexedDB. Keep this distinct from all chat and pairing databases.
+async function backup(mode,run){
+ const db=await new Promise((resolve,reject)=>{
+  const open=indexedDB.open(prefix+'offline-shell',1);
+  open.onupgradeneeded=()=>open.result.createObjectStore('files');
+  open.onerror=()=>reject(open.error);
+  open.onsuccess=()=>resolve(open.result)
+ });
+ try{
+  return await new Promise((resolve,reject)=>{
+   const tx=db.transaction('files',mode);
+   tx.onabort=()=>reject(tx.error);
+   const request=run(tx.objectStore('files'));
+   tx.oncomplete=()=>resolve(request?.result)
+  })
+ }finally{db.close()}
+}
+async function prune(active){
+ await backup('readwrite',store=>{
+  const cursor=store.openKeyCursor();
+  cursor.onsuccess=()=>{
+   const row=cursor.result;if(!row)return;
+   if((row.key[0]===cacheName)!==active)store.delete(row.key);
+   row.continue()
+  }
+ }).catch(()=>{})
+}
 async function verified(url,expected){
  const response=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error'});
  if(!response.ok)throw Error('Missing public app file');
- const bytes=await response.clone().arrayBuffer();
+ const bytes=await response.arrayBuffer();
  const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
  if(sha!==expected)throw Error('Incomplete site deployment');
- return response
+ return {bytes,type:response.headers.get('Content-Type')||'application/octet-stream'}
+}
+function restore(file){
+ return new Response(file.bytes,{headers:{'Content-Type':file.type}})
+}
+async function save(cache,url,file){
+ try{
+  await cache.put(url,restore(file));
+  if(await cache.match(url))return
+ }catch{}
+ await backup('readwrite',store=>store.put(file,[cacheName,url]));
+ // Avoid duplicate copies on disk if this cache claims to accept writes.
+ await cache.delete(url).catch(()=>{})
 }
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(cacheName);
  try{
   for(const [url,path] of allow){
-   if(shell[path])await cache.put(url,await verified(url,shell[path]))
+   if(shell[path])await save(cache,url,await verified(url,shell[path]))
   }
- }catch(error){await caches.delete(cacheName);throw error}
+ }catch(error){await prune(false);await caches.delete(cacheName);throw error}
  // Let the previous app finish. Never reload an active conversation or recording.
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  for(const n of await caches.keys())if(n!==cacheName&&n.startsWith(prefix))await caches.delete(n);
+ await prune(true);
  await self.clients.claim()
 })()));
 self.addEventListener('fetch',event=>{
@@ -49,15 +91,16 @@ self.addEventListener('fetch',event=>{
  if(!allow.has(key))return;
  event.respondWith((async()=>{
   const cache=await caches.open(cacheName);
-  const saved=await cache.match(key);
+  const saved=await cache.match(key).catch(()=>null);
   if(saved)return saved;
+  const copy=await backup('readonly',store=>store.get([cacheName,key])).catch(()=>null);
+  if(copy)return restore(copy);
   const path=allow.get(key);
   // The companion is an optional download. Cached bytes are public code.
   // In particular no message history or media URLs reach this cache.
-  if(!optional[path])return fetch(r);
-  const response=await verified(key,optional[path]);
-  try{await cache.put(key,response.clone())}catch{}
-  return response
+  const file=await verified(key,optional[path]||shell[path]);
+  try{await save(cache,key,file)}catch{}
+  return restore(file)
  })())
 });
 self.addEventListener('push',event=>{
