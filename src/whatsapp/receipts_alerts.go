@@ -61,8 +61,8 @@ func (s *session) queueAlert(tx *sql.Tx, jid, id string) {
  ON CONFLICT(jid) DO UPDATE SET version=excluded.version,id=excluded.id`, id, jid)
 }
 
-// This channel belongs to the Android foreground service. The webpage
-// request dispatcher cannot enable background operation or resolve tickets.
+// The foreground service and the browser worker use this private channel.
+// The browser dispatches lifecycle commands and opaque tickets only.
 func (e *Engine) Alerts(input []byte) []byte {
 	response, _ := json.Marshal(e.alertCommand(string(input)))
 	return response
@@ -100,9 +100,9 @@ func (e *Engine) alertCommand(op string) object {
 		return s.notificationAction(op)
 	} else if len(op) == 32 && s.alerts.enabled.Load() {
 		var name, jid string
-		if err := s.db.QueryRowContext(s.ctx, `SELECT c.jid,c.name FROM chat_alerts a JOIN conversations c USING(jid)
+		if err := s.db.QueryRowContext(s.ctx, `SELECT c.jid,`+contactSQL("c.jid", "c.name")+` FROM chat_alerts a JOIN conversations c USING(jid)
  LEFT JOIN post_flags p ON p.jid=a.jid AND p.id=a.id
- WHERE a.ticket=? AND c.unread>0 AND c.archived=0 AND coalesce(p.hidden,0)=0`, op).Scan(&jid, &name); err != nil {
+ WHERE a.ticket=?2 AND c.unread>0 AND c.archived=0 AND coalesce(p.hidden,0)=0`, s.client.Store.GetJID().String(), op).Scan(&jid, &name); err != nil {
 			return object{"expired": err == sql.ErrNoRows}
 		}
 		j, err := types.ParseJID(jid)

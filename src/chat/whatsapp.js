@@ -525,7 +525,7 @@ window.waChat=(()=>{
   const result=await ask('logout');
   if(!result.error){event('wa_unlink');disconnect()}else if(result.error!=='cancelled')notice('לא ניתן לנתק כרגע. אפשר לנתק גם ב־WhatsApp')
  }
- // Only the native bridge resolves a one-use notification tap to a chat.
+ // Only the linked worker or native bridge resolves an alert tap to a chat.
  // A new revision, a background alert or an ordinary resume never jumps.
  async function openNotification(target,rev){
   const here=active?.wa&&active.jid===target.jid&&!active.historical&&
@@ -549,6 +549,7 @@ window.waChat=(()=>{
    return
   }
   const t=rows.find(row=>row.jid===target.jid)||{wa:true,id:'wa-'+target.jid,jid:target.jid,name:target.name,group:target.group?inboxLabel('WhatsApp · קבוצה','WhatsApp · Group'):'',posts:[]};
+  if(target.name)t.name=target.name;
   window.chatSelection?.close();openMessages();switchDock('chat',true);setMode('inbox');
   await messages(t,'open')
  }

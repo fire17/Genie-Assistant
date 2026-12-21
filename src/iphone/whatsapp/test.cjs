@@ -30,7 +30,7 @@ async function command(page, op, slot = 'active') {
       clearTimeout(timeout)
       resolve(JSON.parse(data.response))
     }
-    worker.postMessage({id:1, request: JSON.stringify({op})})
+    worker.postMessage({id:1, request: JSON.stringify(typeof op==='string'?{op}:op)})
   }), {op, slot})
 }
 
@@ -119,6 +119,22 @@ INSERT INTO messages VALUES('7001@lid','m',3,0,'','older','text',NULL),('1555010
     const before=await command(page,'list')
     assert.deepEqual(before.chats?.map(row=>row.name),['בדיקה 🌷'])
     assert.equal((await command(page,'browserPushKey')).error,'unavailable')
+    // A tap can land before the recipient appears in the visible page.
+    // Resolve the current saved name at tap time, without putting it in push data.
+    const notify=phase=>command(page,{op:'browserAlert',phase})
+    const ticket='ab'.repeat(16)
+    assert.deepEqual((await notify('start')).alerts,[])
+    await linkedWorker.evaluate(ticket=>self.genieStore.exec("UPDATE conversations SET unread=1;INSERT INTO chat_alerts VALUES ('15550100001@s.whatsapp.net', $1, 'synthetic', 'n');",[ticket]),ticket)
+    const received=await notify('start')
+    assert.equal(received.alerts.length,1)
+    assert.equal(received.alerts[0].ticket,ticket)
+    assert.equal(received.alerts[0].name,undefined)
+    const target=await notify(ticket)
+    assert.equal(target.jid,'15550100001@s.whatsapp.net')
+    assert.equal(target.name,before.chats[0].name)
+    await notify('disable')
+    assert.equal((await notify(ticket)).jid,undefined)
+    assert.deepEqual((await notify('start')).alerts,[])
     assert.deepEqual(external, [])
     console.log(kind, 'worker startup, isolation, rollback, restart and logout passed')
   } finally { await context.close() }

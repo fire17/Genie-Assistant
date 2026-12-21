@@ -974,7 +974,7 @@ Rank 4 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ### Web app and iPhone Home Screen beta
 
-Rank 2 · P0 · 1/19 done · 79% complete · 7/19 good or verified
+Rank 2 · P0 · 1/19 done · 80% complete · 7/19 good or verified
 
 - [ ] **R443 · P0 · #9 · 97% · Verified** — Offer an installable Genie Chat beta on iPhone with Safari instructions for Share, Add to Home Screen and launching the installed app, without the App Store.
   - The live root showed installation guidance and the installed welcome. Chrome and WebKit reopened both entry points with the test server off. Persistent WebKit needed an IndexedDB fallback for public files when the cache returned empty. Verify the Home Screen launch on a physical phone.
@@ -1000,10 +1000,10 @@ Rank 2 · P0 · 1/19 done · 79% complete · 7/19 good or verified
   - Phone-code approval and entry into a linked inbox confirmed on iPhone. WebKit checked retries, clipboard and cached upgrades. Verify repeat installs, app switching and cancellation on more devices.
 - [ ] **R454 · P0 · #5 · 85% · Needs testing** — Link WhatsApp directly in the installed browser app and keep the session and synced history locally without a computer or hosted companion.
   - Direct WebAssembly and OPFS SQLite reached a linked inbox on iPhone. Offline tests cover restoring an existing link, delayed names and overlapping history. Verify live message delivery and storage recovery on the phone. Background alerts are tracked separately.
-- [ ] **R462 · P0 · #6 · 90% · Needs testing** — Restore synced WhatsApp contact names on iPhone, including chats that loaded before names, and combine duplicated histories for the same verified account identity.
-  - Chrome and WebKit restored a synthetic OPFS link, combined mapped threads and showed a late Hebrew name. Go tests cover saved names under linked IDs in New chat, recipient checks, search, group senders, drafts, replies and account isolation. Conflicts such as two drafts stay separate. Verify on a linked iPhone.
-- [ ] **R463 · P0 · #7 · 77% · Needs testing** — Notify immediately about new WhatsApp messages on iPhone, including an opt-in route while Genie is closed, without a connected computer.
-  - Local alerts use the linked worker and opaque tap tickets. Dedicated Web Push uses a separate subscription and authenticated provider key. Offline checks cover permissions, muted and old events, cold starts, disconnect, failed renewal, retry and revocation. Confirm registration and background delivery on a physical iPhone.
+- [ ] **R462 · P0 · #6 · 91% · Needs testing** — Restore synced WhatsApp contact names on iPhone, including chats that loaded before names, and combine duplicated histories for the same verified account identity.
+  - WebKit and Chrome restored a synthetic OPFS link, combined mapped histories and resolved a late Hebrew name on notification tap. Checks cover search, New chat refresh, group senders, recipient checks, drafts, replies and account isolation. Conflicting drafts stay separate. Verify on a linked iPhone.
+- [ ] **R463 · P0 · #7 · 80% · Needs testing** — Notify immediately about new WhatsApp messages on iPhone, including an opt-in route while Genie is closed, without a connected computer.
+  - The deployed PWA displayed a local test and simulated Push event in isolated Chrome. Both used separate workers without message text. WebKit and Chrome checked tap routing, opt-out, muted chats and retry after failed renewal using fixtures. Live registration with WhatsApp and delivery to a locked iPhone are unverified.
 - [ ] **R455 · P0 · #8 · 84% · Needs testing** — Connect Telegram directly on iPhone using WebAssembly with the same account, inbox and chat controls as Android.
   - The optional Telegram client uses the Android SDK and feed, with an encrypted local session and exclusive browser lock. WebKit and Chrome ran the real module and simulated phone, QR, two-step login, reload, history, incognito, send and logout. A data-center WebSocket opened without authentication. Check actual delivery, media and recovery on a signed-in phone.
 - [ ] **R456 · P1 · #11 · 10% · Needs a fix** — Support the same personal Instagram and Messenger inboxes on iPhone as on Android, without a computer.

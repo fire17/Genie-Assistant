@@ -1,7 +1,7 @@
 // Only versioned public files. Never cache chat requests, invitations or recordings.
 const shell={
   "index.html": "e1ceaeff72be564aafbc688f894e5fa4c8eff64600e0601539372b65f8a70346",
-  "app.html": "3daa852905713f9aa6a5ca27fe4b9cb72df1f391a5d82dc429a5b8449de6d7bd",
+  "app.html": "7fe851c5464ba7ca754f62af6fb008a37c8dd38075d1da76040fa4f6ef5bc06e",
   "app.css": "c298606879528384c086f28e0a71db7d651afbc4a4b28016ccf87989ca631af9",
   "app.webmanifest": "e17aa4a4ea63d4d2fdc39fe8d1d824fdf59a393a435ca81434cc44079ba4cf2e",
   "icon-180.png": "f0e1943df7f368cd6b4fe8eec05fda03acd8e2dbe846f44833a5fce053f0a131",
@@ -12,12 +12,12 @@ const shell={
 },optional={
   "wa/worker.js": "49617a27b50633688a52f32d1a9bbef6ac37aefbac549d8fec78ef5b6924b83f",
   "wa/wasm_exec.js": "0c949f4996f9a89698e4b5c586de32249c3b69b7baadb64d220073cc04acba14",
-  "wa/engine.wasm.gz": "2ab7107cd092a2f83e7f1a7ab9891ec7f77df5b0f1f79cbcecce71801ba71f58",
+  "wa/engine.wasm.gz": "75a3016d0fe9618bb20f9d3171496637833513209c7e1473089f170e3d05a77b",
   "wa/sqlite3.mjs": "6cf04fec46934442d7d66bb12ee964d8e92bf8213e87325d76b24a732ba55d5b",
   "wa/sqlite3.wasm": "179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5",
   "telegram.js": "130ac374fbcd596111dcedd29e68f104ee370779579d9a8d5f5c55ece21804f7"
 };
-const prefix='genie-iphone-',cacheName=prefix+'2ed895a0e5667393b13a';
+const prefix='genie-iphone-',cacheName=prefix+'d8f3fc8afc1047317d9c';
 const here=path=>new URL(path,self.registration.scope).href;
 const allow=new Map([...Object.keys(shell),...Object.keys(optional)].map(path=>[here(path),path]));
 // Some persistent WebKit profiles accept Cache.put and subsequently
