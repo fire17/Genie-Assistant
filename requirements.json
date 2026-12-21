@@ -3460,10 +3460,10 @@
             {
               "id": "R463",
               "request": "Notify immediately about new WhatsApp messages on iPhone, including an opt-in route while Genie is closed, without a connected computer.",
-              "progress": 94,
+              "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "Direct background WhatsApp delivery was confirmed on iPhone. With previews enabled, a trusted wake can briefly reconnect the existing local account. WebKit checks covered zero windows, database handoff, interrupted sync, network timeout and private fallback. Confirm a real locked-device push after updating."
+              "note": "Direct background WhatsApp alerts were confirmed on iPhone. In iOS 26.2 Simulator, the push worker started a loopback WebSocket request and opened the same signed-out local database after the foreground worker stopped. WebKit checks cover interrupted sync, timeout and private fallback. Verify sender and content on a locked physical device."
             },
             {
               "id": "R465",
