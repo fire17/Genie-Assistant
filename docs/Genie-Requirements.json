@@ -314,7 +314,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "The source strip and grid use the same loaded chats. The packaged inbox was checked in portrait and landscape. Android test-main-inbox exercises both directions, source counts, isolated search and standalone entry with synthetic accounts."
+              "note": "The source strip and grid use the same loaded chats. Android test-main-inbox covers counts, isolated search, both directions and standalone entry. A portrait keyboard originally moved Search and its results. The fixed strip stayed in place at three keyboard sizes in test-viewport. Landscape search collapses it for extra room."
             },
             {
               "id": "R401",

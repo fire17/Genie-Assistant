@@ -43,6 +43,7 @@ async function check(browser,dir){
    await q('#chatKinds').tap();await q('#menu [data-kind='+kind+']').tap();
    disjoint(await Promise.all(['#boxTitle','#searchBox','#chatKinds','#compose','#inboxMore'].map(s=>inside(s))));
   }
+  await inside('#sourceStrip');
   const list=await inside('#contacts');
   assert(list.height>=85,'No space for conversations');
   assert((await inside('#appDock .dockTabs')).y>list.y+list.height);
@@ -52,6 +53,7 @@ async function check(browser,dir){
  await size(812,375,32,8);
  await q('#searchBox').focus();await size(812,375,32,8,207);
  assert(await q('#appDock').isHidden());await inside('#searchBox');await inside('#contacts',42);
+ assert(await q('#sourceStrip').isHidden(),'Leave room for search results above the landscape keyboard');
  await q('#searchBox').blur();await size(390,860);
  await q('#contacts .contact').tap();await page.waitForTimeout(420);
  const field=q('#draft');await field.fill('Keep this draft');

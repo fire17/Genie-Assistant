@@ -26,7 +26,9 @@
 }
 /* Keep row positions steady when entering multi-select. */
 #glass[data-picking=chats] #sourceStrip{opacity:.4;pointer-events:none;interactivity:inert}
-#stage:is([data-ime],[data-dock-ime]) #sourceStrip{display:none}
+/* Keep the search field and first result still while the portrait keyboard
+   animates. Only the compact landscape layout needs the extra row of space. */
+#stage.landscape:is([data-ime],[data-dock-ime]) #sourceStrip{display:none}
 @media(hover:hover){
  #glass #sourceStrip button:hover{background:#e2faff15}
 }

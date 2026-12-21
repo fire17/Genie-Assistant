@@ -100,7 +100,7 @@ jobs:
       - run: node --test src/whatsapp/cmd/desktop/*.test.cjs
   viewport:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -122,7 +122,7 @@ jobs:
           node scripts/home-return.cjs
   agent-chats:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:

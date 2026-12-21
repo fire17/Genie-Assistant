@@ -243,6 +243,7 @@ async function check(browser,html,width,height,keyboard,native=false){
  await event('J','{"type":"open_messages"}');
  async function checkDock(field,list){
   const tabs=await box('#appDock .dockTabs'),initial=await box(list);
+  const strip=list==='#contacts'?await box('#sourceStrip'):null;
   await p.focus(field);
   for(const inset of [keyboard/2,keyboard,keyboard/3]){
    await setKeyboard(inset);
@@ -253,6 +254,7 @@ async function check(browser,html,width,height,keyboard,native=false){
    close(canvas.y+canvas.height*.50612,center);close(line.y+line.height/2,center);
    assert(line.y+line.height<=edge,'Clipped Magic Line touch target');
    if(list==='#contacts'){
+    assert.deepEqual(await box('#sourceStrip'),strip,'Opening Search moved the source strip');
     const compose=await box('#compose');
     assert(compose.y+compose.height<=line.y,'Magic Line must not steal New chat taps')
    }
