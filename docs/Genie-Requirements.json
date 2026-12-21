@@ -2177,11 +2177,11 @@
             },
             {
               "id": "R-GH-PM",
-              "request": "Offer Connect to GitHub in Channels and connections on Android, iPhone, web and desktop. Verify a username automatically after the owner saves a public device code. Exchange private text through Genie with mutually approved contacts.",
-              "progress": 90,
+              "request": "Offer Connect to GitHub on Android, iPhone, web and desktop. Sign in with OAuth without editing a public profile. Send private text by username before the recipient joins Genie. Deliver all previous messages on first sign-in without requiring mutual adds or both devices online.",
+              "progress": 65,
               "quality": "test",
-              "priority": 2,
-              "note": "scripts/test-github-pm.cjs covers the shared channel, return from profile settings, lookup throttling, two-way text, changed IDs and revocation in simulated sessions. Two isolated sessions with simulated profiles also exchanged text over the real transport in Chromium and WebKit and across the packaged Android and desktop interfaces. Desktop persistence passed relaunch tests. Verify with two real accounts on physical devices. Both people must keep Genie open."
+              "priority": 1,
+              "note": "The existing live peer option uses a profile code. The separate hosted Genie pilot in src/github-inbox passed simulated OAuth, 64 pre-signup messages, restart, account rename and handle reassignment tests. Chromium and WebKit retrieved messages with the sender closed. Pending a trusted deployment, OAuth registration, native integration and two real accounts. The host can decrypt stored messages."
             }
           ]
         },
