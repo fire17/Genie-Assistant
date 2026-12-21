@@ -276,6 +276,166 @@ class CodexRoute:
                 except TimeoutError:delay=min(delay*2,30)
 
 
+class SubagentWatch(CodexRoute):
+    """Foreground metadata stream, scoped to descendants of this one paired thread."""
+    limit=1024
+    def __init__(self,peer):
+        super().__init__(peer)
+        self.rows={}
+        self.deferred=[]
+        self.last=None
+        # Stable while this helper is running, including phone reconnects.
+        if not hasattr(peer,"tree_salt"):peer.tree_salt=secrets.token_bytes(32)
+        self.salt=peer.tree_salt
+        self.refresh=0
+
+    @staticmethod
+    def status(status):
+        kind=status.get("type")
+        if kind=="active":
+            flags=status.get("activeFlags") or []
+            if "waitingOnApproval" in flags:return "approval"
+            if "waitingOnUserInput" in flags:return "input"
+            return "running"
+        return {"idle":"idle","systemError":"error","notLoaded":"unloaded"}.get(kind,"unknown")
+
+    def project(self,thread,archived):
+        ident=thread.get("id")
+        parent=thread.get("parentThreadId")
+        if not all(isinstance(s,str) and 0<len(s)<=96 for s in (ident,parent)):return
+        if ident==self.target or ident==parent:return
+        source=thread.get("source")
+        origin=source.get("subAgent") if isinstance(source,dict) else None
+        spawn=origin.get("thread_spawn") if isinstance(origin,dict) else None
+        spawn=spawn if isinstance(spawn,dict) else {}
+        if spawn.get("parent_thread_id",parent)!=parent:return
+        # Never use a title, prompt, transcript, cwd, or a full agent path.
+        path=spawn.get("agent_path")
+        leaf=path.rsplit("/",1)[-1] if isinstance(path,str) else ""
+        nickname=thread.get("agentNickname") or spawn.get("agent_nickname")
+        role=thread.get("agentRole") or spawn.get("agent_role")
+        def label(s):
+            return clean(s,64) if isinstance(s,str) else ""
+        return ident,dict(parent=parent,name=label(nickname) or label(leaf),role=label(role),
+                          state=self.status(thread.get("status") or {}),archived=archived,
+                          created=int(thread.get("createdAt") or 0))
+
+    def opaque(self,ident):
+        return hmac.digest(self.salt,ident.encode(),"sha256")[:16].hex()
+
+    def snapshot(self):
+        # Membership requires an uninterrupted chain back to the paired root,
+        # even if an older server silently ignored its ancestor filter.
+        children={}
+        for ident,row in self.rows.items():
+            children.setdefault(row["parent"],[]).append(ident)
+        pending=[self.target]
+        items=[]
+        for parent in pending:
+            for ident in sorted(children.get(parent,()),key=lambda k:(self.rows[k]["created"],k)):
+                row=self.rows[ident]
+                items.append(dict(id=self.opaque(ident),parent="" if parent==self.target else self.opaque(parent),
+                                  name=row["name"],role=row["role"],state=row["state"],archived=row["archived"]))
+                pending.append(ident)
+        return items
+
+    async def publish(self,available=True):
+        value=self.snapshot() if available else None
+        if value==self.last and self.last is not None:return
+        await self.peer.write(dict(kind="subagents",available=available,items=value or []))
+        self.last=value
+
+    def event(self,message):
+        method=message.get("method")
+        if method not in self.methods:return
+        params=message.get("params") or {}
+        if method=="thread/started":
+            pair=self.project(params.get("thread") or {},False)
+            if pair:return method,*pair
+        elif isinstance(params.get("threadId"),str):
+            return method,params["threadId"],self.status(params.get("status") or {})
+
+    def change(self,event):
+        if not event:return
+        method,ident,value=event
+        if method=="thread/started":
+            row=value
+            if row["parent"]!=self.target and row["parent"] not in self.rows:return
+            if len(self.rows)>=self.limit:return
+            self.rows[ident]=row
+            return True
+        if ident not in self.rows:return
+        row=self.rows[ident]
+        if method=="thread/status/changed":row["state"]=value
+        elif method=="thread/closed":row["state"]="unloaded"
+        elif method=="thread/deleted":del self.rows[ident]
+        elif method in ("thread/archived","thread/unarchived"):row["archived"]=method=="thread/archived"
+        else:return
+        return True
+
+    async def sync(self):
+        rows={}
+        self.deferred=[]
+        for archived in (False,True):
+            cursor=None
+            seen=set()
+            while True:
+                self.counter+=1
+                params=dict(ancestorThreadId=self.target,archived=archived,limit=100,
+                            sourceKinds=["subAgentThreadSpawn","subAgent"],useStateDbOnly=True)
+                if cursor:params["cursor"]=cursor
+                async with asyncio.timeout(8):
+                    await self.ws.send(encode(dict(id=self.counter,method="thread/list",params=params)).decode())
+                    while True:
+                        msg=json.loads(await self.ws.recv())
+                        if "method" in msg:
+                            # Only retain relevant lifecycle events, never server message bodies.
+                            event=self.event(msg)
+                            if event and len(self.deferred)<2048:self.deferred.append(event)
+                        elif msg.get("id")==self.counter:break
+                if "error" in msg:raise RPCError("thread/list")
+                page=msg["result"]
+                for thread in page["data"]:
+                    pair=self.project(thread,archived)
+                    if pair:rows[pair[0]]=pair[1]
+                cursor=page.get("nextCursor")
+                if len(rows)>self.limit or cursor and (cursor in seen or len(seen)>16):raise ValueError("tree size")
+                if not cursor:break
+                seen.add(cursor)
+        self.rows=rows
+        for msg in self.deferred:self.change(msg)
+        self.deferred.clear()
+        await self.publish()
+        # Reconcile missed notifications, including when the server only
+        # emits events for loaded threads. No work while the phone is hidden.
+        self.refresh=time.monotonic()+6
+
+    methods={"thread/started","thread/status/changed","thread/archived","thread/unarchived","thread/deleted","thread/closed"}
+
+    async def run(self):
+        delay=1
+        while not self.peer.stop.is_set():
+            try:
+                async with self.connect():
+                    await self.sync()
+                    delay=1
+                    while True:
+                        try:raw=await asyncio.wait_for(self.ws.recv(),max(.001,self.refresh-time.monotonic()))
+                        except TimeoutError:
+                            await self.sync()
+                            continue
+                        msg=json.loads(raw)
+                        if self.change(self.event(msg)):await self.publish()
+                        if time.monotonic()>=self.refresh:await self.sync()
+            except Exception:
+                # Losing status information must never disrupt a message or
+                # switch the chat route to a different Codex session.
+                if self.last is not None or delay==1:
+                    with contextlib.suppress(Exception):await self.publish(False)
+                await asyncio.sleep(delay)
+                delay=min(30,delay*2)
+
+
 async def doctor_route(args):
     """Check the exact destination without sending, resuming or listing threads."""
     from types import SimpleNamespace
@@ -595,7 +755,10 @@ class Peer:
                 with contextlib.suppress(Exception):login_service(self.ref,"disable",unload=False)
                 self.stop.set();return
             elif self.cfg["scope"]=="agent":
-                if kind=="inbox":self.set_inbox(m["address"])
+                if kind=="foreground" and getattr(self,"tree_enabled",False):
+                    await self.stop_watching()
+                    if m.get("enabled") is True:self.watch_task=asyncio.create_task(SubagentWatch(self).run())
+                elif kind=="inbox":self.set_inbox(m["address"])
                 elif kind in ("begin","part","finish"):await self.upload_part(m)
                 elif kind in ("text","reaction"):
                     status=await self.incoming(m)
@@ -713,7 +876,8 @@ class Peer:
             self.phase="handshake"
             stream=existing[1] if existing else await conn.open_bi()
             self.reader=stream.recv();self.sender=stream.send()
-            await self.write(dict(kind="hello",v=1,voice=c["scope"]=="agent",inbox=c["scope"]=="agent",receipts=c["scope"]=="agent",watch=c["scope"]!="agent",presence=c["via"]=="monitor",listening=self.monitor,claim=c.get("claim",""),profile=profile(c),greeting=c["greeting"],id=c["helloId"]))
+            offers_tree=c["scope"]=="agent" and c["via"]=="codex"
+            await self.write(dict(kind="hello",v=1,subagents=offers_tree,voice=c["scope"]=="agent",inbox=c["scope"]=="agent",receipts=c["scope"]=="agent",watch=c["scope"]!="agent",presence=c["via"]=="monitor",listening=self.monitor,claim=c.get("claim",""),profile=profile(c),greeting=c["greeting"],id=c["helloId"]))
             reply=await asyncio.wait_for(receive(self.reader.read_exact),20)
             if reply.get("kind")!="welcome":raise ValueError("Not paired")
             if c.pop("claim",None):
@@ -725,6 +889,7 @@ class Peer:
                     with contextlib.suppress(OSError,ValueError,subprocess.SubprocessError):
                         await asyncio.to_thread(login_service,self.ref,"enable")
             if reply.get("inbox"):self.set_inbox(reply["inbox"])
+            self.tree_enabled=offers_tree and reply.get("subagents") is True
             self.presence=c['via']=='monitor' and reply.get('presence') is True
             self.receipts=c["scope"]=="agent" and reply.get("receipts") is True
             self.voice=c["scope"]=="agent" and reply.get("voice") is True

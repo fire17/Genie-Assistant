@@ -24,7 +24,7 @@ Stop on any failure. Keep this directory for reconnects.
 
   umask 077
   curl -fsS https://assistant.akeyo.io/genie-peer.py -o peer.tmp &&
-  printf '%s\n' '4f2e3b742cbc0092ee48ab5d79f4b736550e79853fe98e5e4b99768af1964015  peer.tmp' | shasum -a 256 -c - &&
+  printf '%s\n' '774f367886777c9e659a727c4e00bf2eb3e311881cbf1739601243ad138f1626  peer.tmp' | shasum -a 256 -c - &&
   mv peer.tmp genie-peer.py
   genie() { uv run --script ./genie-peer.py "$@"; }
 
@@ -52,6 +52,9 @@ Personalize the example truthfully. Optional --model, --about and --avatar
 (PNG/JPEG up to 48 KiB) are visible on the phone. The phone sees a device label and short
 session suffix. Override with --device and --session, and share --user only
 when approved. Missing photos use a recognized harness logo.
+With a compatible paired phone, the Codex connector shows nested subagent
+names, roles, activity states and archive flags for this thread. It does
+not share their messages, file paths or other threads.
 Use the returned channel as C. If connecting, check genie status C. Confirm
 paired and online before reporting a connection.
 

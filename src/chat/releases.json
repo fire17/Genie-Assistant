@@ -1,5 +1,13 @@
 [
   {
+    "version": 211,
+    "title": {"he": "סוכני משנה במבט אחד", "en": "See subagents beneath each agent"},
+    "changes": {
+      "he": ["בחיבור Codex מעודכן, אפשר לראות מי עובד, מי ממתין לתשובה או לאישור ומי לא פעיל. לחיצה על סוכן ברשימה מרחיבה או מכווצת את הרשימה שלו.", "סוכני משנה שהועברו לארכיון נמצאים בראש הרשימה של הסוכן שיצר אותם. התוכן של השיחות נשאר פרטי."],
+      "en": ["An updated Codex connector shows who’s working, waiting for input or awaiting approval. Tap a parent to fold or expand its list.", "Archived subagents sit at the top of their own parent’s list. Subagent messages stay private."]
+    }
+  },
+  {
     "version": 210,
     "title": {"he": "ניעור לדיווח והיכרות עם ג׳יני", "en": "Shake to report and welcome screen"},
     "changes": {

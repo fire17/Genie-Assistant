@@ -36,6 +36,12 @@ The connector uses host-supplied thread and turn identifiers and checks the late
 
 If the host cannot expose this tool or authorize the exact local session, the connector cannot pair there. A browser-only agent needs a supported host integration. See [the agent instructions](docs/agent.txt) for direct or monitored routes. Unlink on the phone to revoke the channel. To remove the host tool run `codex mcp remove genie_chat`. Removing the tool alone does not revoke existing channels.
 
+### Live subagents
+
+A paired agent can advertise the optional `subagents` capability. The current Codex connector listens for status and archive changes while Genie Chat is in the foreground and reconciles against the paired thread’s descendants every six seconds. It sends only opaque session-local keys, names, roles, hierarchy, state and archive flags. It never opens a child session or forwards child prompts, results or filesystem paths. The phone keeps this view in memory. Missing updates or a disconnected helper are shown as unavailable.
+
+In the inbox, tap **Subagents** to collapse the list, a parent to fold its descendants or **Archived** to see that parent’s archived children. Agent details show whether the connected helper supports this view. Older helpers require an update on the computer. Provider chats without a hierarchy feed keep their existing layout.
+
 ## Shared rendering core
 
 The [portable C core](src/core/README.md) produces the Magic Line drawing commands for native Android Canvas and browser Canvas 2D. Standalone Composer uses the compact mode of the same core on desktop and web. A paired Android call starts directly in the native overlay. The [panel renderer](src/panels/README.md) combines Android scrolling, text input, controls and Canvas drawing with the shared layout used by the site. WebView still handles layout, state, artwork, transitions and specialized interactions.

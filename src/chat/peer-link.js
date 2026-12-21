@@ -386,7 +386,8 @@ function createChatLink(events){
   const voice=peer.scope==='agent'&&greeting.voice===true&&canQueueVoice();
   const inbox=greeting.inbox===true&&inboxes.has(peer);
   const address=inbox&&inboxes.get(peer).address;
-  const conn={io,inbox,address,listening:presence?greeting.listening===true:null,watch:peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
+  const tree=peer.scope==='agent'&&greeting.subagents===true;
+  const conn={io,inbox,address,tree,listening:presence?greeting.listening===true:null,watch:tree||peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
    return this.tail=this.tail.then(()=>{
     if(sessions.get(key)!==this&&m.kind!=='unlink')throw Error('offline');
     // A prior write may have stalled. Never send a late provider action
@@ -403,7 +404,7 @@ function createChatLink(events){
   cancelDial(peer);
   sessions.set(key,conn);
   try{
-   await conn.write({kind:'welcome',v:1,...(voice?{voice:true}:{}),...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{}),...(address?{inbox:address}:{})});
+   await conn.write({kind:'welcome',v:1,...(tree?{subagents:true}:{}),...(voice?{voice:true}:{}),...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{}),...(address?{inbox:address}:{})});
    if(sessions.get(key)!==conn)return;
    conn.last=Date.now();conn.ready=true;
    if(inbox&&inboxes.get(peer)?.address!==address)allow(peer);
@@ -417,6 +418,10 @@ function createChatLink(events){
     conn.last=Date.now();clearTimeout(conn.probe);conn.probe=null;
     if(m.kind==='pong')continue;
     if(m.kind==='ping'){await conn.write({kind:'pong'});continue}
+    if(m.kind==='subagents'){
+     if(tree&&foreground())events.changed(peer,'subagents',m);
+     continue
+    }
     if(m.kind==='presence'&&presence){
      conn.listening=m.listening===true;events.changed(peer,'presence');continue
     }
@@ -782,12 +787,14 @@ function createChatLink(events){
   if(!visible)flushReads();
   for(const [key,c] of sessions)if(c.watch&&c.ready){
    c.write({kind:'foreground',enabled:visible}).catch(()=>{});
-   if(visible)events.changed(peers.get(key),'refresh')
+   const peer=peers.get(key);
+   if(peer?.scope==='agent')events.changed(peer,'subagents',null);
+   else if(visible)events.changed(peer,'refresh')
   }
   if(visible)resume()
  }
  new MutationObserver(visibility).observe(stage,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',visibility);
  resume();
- return {create,cancel,canQueueVoice,retryVoice,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,seen}
+ return {create,cancel,canQueueVoice,retryVoice,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,supportsTree:p=>!!sessions.get(p.key)?.tree,seen}
 }

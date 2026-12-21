@@ -2252,6 +2252,14 @@
               "quality": "verified",
               "priority": 1,
               "note": "RTL and LTR tests cover reply gestures, compact stamps, quote navigation and draft isolation. A provider exchange retained all 158 prior rows, expanded details and replay controls. Corrections to older posts refresh. Paired notes replay after reopening. Providers retain recent recordings only while active. Filenames alone cannot restore audio. Check on a physical phone. Matched replies in paired chats are centered and highlighted on open. The query and result focus survive Back in both directions. Agent dates refresh on direction changes. The phone stores only the new unread flag on existing turns. Migration leaves historical transcripts read. Newer phone hosts expose older and newer page controls, retry and a return button. Replaying and replying use the visible page while pending sends stay in the live window. Isolated SQLite round trips between the build 164 and current store retained turn order, metadata, continuation handles and unread state. This tests database compatibility only. Find is available on all three agent surfaces, using loaded message bodies only. The search toolbar fits a three-digit counter on a 320-pixel screen. A stalled opening read followed by four identical provider updates now shows all 158 rows after one response and queues one reconciliation. Changed metadata and foreground resume supersede stale responses in both directions. Rollback removes a pending paired message from the room and inbox and preserves all 250 prior rows in order in the synthetic history test. Paired and phone agents now share the recording meter, hold, slide to cancel and lock gestures with ordinary chats. A mic tap cannot double as Finish. Disabled call controls explain unavailable actions. Provider-specific model and account controls remain. Voice message labels and the local duration are tracked in R393."
+            },
+            {
+              "id": "R421",
+              "request": "Show a live nested list of subagents beneath each agent. Keep archived children in an expandable row at the top of each nonempty archive, with current state and parent relationships intact.",
+              "progress": 92,
+              "quality": "test",
+              "priority": 1,
+              "note": "The paired Codex connector streams scoped descendant metadata and reconciles on reconnect. A synthetic WebSocket server verifies status events and archive transitions. Hebrew and English phone tests cover nested archives, empty lists, filters, collapse and disconnection. Older helpers need updating. Providers without a hierarchy stream remain unsupported. Verify with an active paired device."
             }
           ]
         },

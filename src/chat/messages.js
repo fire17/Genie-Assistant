@@ -362,9 +362,12 @@ function inboxOrder(a,b){
 // Live buttons would otherwise keep every row from earlier refreshes.
 const inboxRowID=row=>row.dataset.contact||row.dataset.stack;
 function sameInboxOrder(visible,prior){
- if(visible.length!==prior.length)return false;
- for(let i=0;i<visible.length;i++)if(visible[i].id!==inboxRowID(prior[i]))return false;
- return true
+ let i=0;
+ for(const row of prior){
+  if(row.classList.contains('gcTree'))continue;
+  if(i>=visible.length||visible[i++].id!==inboxRowID(row))return false
+ }
+ return i===visible.length
 }
 function sameInboxPerson(row,t){
  const person=row?.chatPerson;
@@ -486,6 +489,7 @@ function makeList(){
   desired.push(row)
  }
  inboxLayout.members(desired);
+ if(mode!=='new')window.agentPeer?.agentTrees?.(desired);
  // Retire replaced previews before ordering. A stale first child would
  // otherwise move every following contact, including the focused one.
  const keep=new Set(desired);

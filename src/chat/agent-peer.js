@@ -4,6 +4,7 @@ window.agentPeer=(()=>{
  const pane=node('section','');pane.id='agentPanel';pane.hidden=true;glass.append(pane);
  const source=s=>({telegram:'Telegram',gmail:'Gmail',assistants:t('ספקי AI','AI providers')}[s]);
  const glyph=agentImage('#355fa8','#85ffed','#e6bbff','<path d="M30 9Q31 31 53 32Q31 33 30 55Q29 33 7 32Q29 31 30 9Z" stroke="#fff"/><path d="M47 9v12m-6-6h12" stroke="#fff" stroke-width="2"/>');
+ const trees=createAgentTrees(t);
  const link=createChatLink({changed,reading:p=>!window.geniePrivacy?.incognito()&&view==='chat'&&person===p&&pane.querySelector('.gcStream')?.latest?.following(),expired:()=>fail(true),failed:()=>fail(false)});
  let person=null,view='',scope,epoch=0,line='',recording,track,url;
  const draftTimes=new WeakMap(),drafts=new Map(),pendingRefresh=new Map(),voiceDrafts=new WeakMap();
@@ -133,6 +134,16 @@ window.agentPeer=(()=>{
   pendingTimeline=pendingIdentity=false
  });
  function changed(p,event,target){
+  if(event==='subagents'){
+   trees.update(p,target);
+   if(view==='profile'&&person===p&&!document.hidden){
+    const status=pane.querySelector('.gcTreeStatus');
+    if(status)status.textContent=trees.status(p)
+   }
+   return
+  }
+  if(event==='offline')trees.update(p,null);
+  if(event==='removed')trees.remove(p);
   if(p?.scope==='agent')window.genieLab?.refresh();
   if(event==='removed')forgetVoice(p);
   if(p?.scope==='assistants'){
@@ -256,6 +267,11 @@ window.agentPeer=(()=>{
    info(t('סביבה','Harness'),p.harness);info(t('מודל','Model'),p.model);
    info(t('מכשיר','Device'),p.device);info(t('שיחה','Session'),p.session);info(t('משתמש','User'),p.user);
    info(t('ערוץ','Delivery'),({codex:'Codex queue',monitor:'Monitor',peer:'PeerBridge'})[p.via]);
+   if(p.via==='codex'&&link.online(p)){
+    info(t('סוכני משנה','Subagents'),link.supportsTree(p)?
+     trees.status(p):t('יש לעדכן את המחבר במחשב','Update the computer connector'));
+    table.lastElementChild.classList.add('gcTreeStatus')
+   }
    info(t('אפשר לשלוח','You can send'),t('טקסט, תגובות, קול וקבצים','Text, reactions, voice and files'))
   }else body.append(btn(t('רענון הודעות','Refresh messages'),'gcPrimary',()=>{close();window.chatFeeds.changed(p.scope)}));
   info(t('מזהה חיבור','Connection ID'),p.key.slice(0,8)+'…'+p.key.slice(-6));
@@ -842,7 +858,7 @@ window.agentPeer=(()=>{
   return {online:link.online(p),status:id=>p.posts.find(m=>m.mine&&m.id===id)?.status,
    submit:(file,onRow,current)=>link.send(p,{current},file,onRow)}
  }
- return {labAgent,workRuns:providers.workRuns,resumeWork:providers.resumeWork,openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
+ return {agentTrees:rows=>trees.attach(rows,link.peers),labAgent,workRuns:providers.workRuns,resumeWork:providers.resumeWork,openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
   contacts,markRead,connect,blockedNotification,messageFull,messageBlocked:reason=>warn(toast,reason),providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
   if(window.GenieProviders?.request&&localRead('genie.chat.phoneAI',0)===1)return true;
   try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}

@@ -1,0 +1,32 @@
+/* The spine starts under the agent portrait. These rows never enter the
+   conversation gesture layer or compete with a parent's touch target. */
+#glass .gcTree{--branch-tone:#c9c1ff;position:relative;margin:0 16px 9px 16px;margin-inline-start:40px;border-inline-start:1.5px solid #b5cffa47;padding:2px 0 3px 0}
+#glass .stackMember+.gcTree{margin-inline-start:56px}
+#glass .gcTree::after{content:"";position:absolute;inset-inline-start:-3px;top:-3px;width:5px;height:5px;border-radius:50%;background:#b5cffa95}
+#glass .gcTree .gcBranch{position:relative;display:flex;align-items:center;text-align:start;width:calc(100% - var(--branch-indent) - 6px);margin-inline-start:calc(var(--branch-indent) + 6px);padding:6px 9px;gap:8px;min-width:0;min-height:44px;color:#eff3ff;border-radius:13px;font-size:15px;font-weight:440;line-height:1.25}
+#glass .gcBranch:before{content:"";height:1px;width:calc(var(--branch-indent) + 6px);background:#b5cffa38;position:absolute;inset-inline-end:100%;top:50%}
+#glass .gcTree .gcRoot{font-size:14px;color:#dbdaff;font-weight:560}
+#glass .gcTree .gcArchive,#glass .gcTree .gcMore{font-size:14px;color:#c7d5ed}
+#glass .gcTree .gcBranch:is(:active,:focus-visible,.gcDetail){background:#bbdfff17}
+#glass .gcBranch bdi{flex:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;unicode-bidi:isolate}
+#glass .gcBranch.gcDetail bdi{white-space:normal;overflow-wrap:anywhere}
+#glass .gcBranch small{display:block;font-size:12px;color:var(--quiet);margin-block-start:3px}
+#glass .gcBranch :is(.gcArrow,.gcGlyph){display:grid;place-items:center;flex:none}
+#glass .gcBranch .gcGlyph{color:#dbcaff;width:25px;height:25px;border-radius:9px;background:linear-gradient(145deg,#a6def222,#c2b1ff1c)}
+#glass .gcBranch:is(.gcArchive,.gcRoot,.gcMore) .gcGlyph{background:none;color:inherit}
+#glass .gcBranch .gcGlyph svg{width:16px;height:16px}
+#glass .gcBranch .gcArrow svg{width:14px;height:14px;color:#cee2fc}
+[dir=rtl] .gcBranch[aria-expanded=false] .gcArrow{transform:rotate(180deg)}
+#glass .gcBranch[aria-expanded=true] .gcArrow{transform:rotate(90deg)}
+#glass .gcBranch .gcStateTag{display:flex;align-items:center;gap:5px;min-width:0;max-width:55%;padding:4px 8px;border-radius:16px;font-size:12px;font-weight:510;background:#cdd5ff10;color:#c8d5ec}
+#glass .gcBranch[data-state=running] .gcStateTag{color:var(--ice);background:#76f3d817}
+#glass .gcBranch:is([data-state=input],[data-state=approval]) .gcStateTag{color:#ffdfac;background:#ffbb6517}
+#glass .gcBranch[data-state=error] .gcStateTag{color:#ffc2cc;background:#ff95af1c}
+#glass .gcBranch:is([data-state=running],[data-state=approval],[data-state=input],[data-state=error]) .gcStateTag:before{content:"";background:currentColor;width:6px;height:6px;border-radius:50%;flex:none}
+#glass .gcBranch [hidden]{display:none!important}
+@media(prefers-reduced-motion:no-preference){
+ #glass .gcBranch .gcArrow{transition:transform .16s ease-out}
+ #glass .gcBranch{animation:gcBranchIn .18s ease-out}
+ #glass .gcBranch .gcStateTag{transition:background .2s,color .2s}
+ @keyframes gcBranchIn{from{transform:translateY(-4px);opacity:0}}
+}
