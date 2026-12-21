@@ -36,7 +36,7 @@ window.geniePush=(()=>{
   if(old?.peer!==row.peer||old.key!==row.key||Notification.permission!=='granted')return;
   row.conn.write({kind:'webPush',op:'visibility',hidden:document.hidden}).catch(()=>{})
  }
- document.addEventListener('visibilitychange',()=>peers.forEach(visibility));
+ document.addEventListener('visibilitychange',()=>{peers.forEach(visibility);wa.refresh()});
  function frame(peer,conn,m){
   if(m.kind==='webPushKey'){
    if(peer.scope==='agent'&&supported()&&typeof m.key==='string'&&/^B[\w-]{86}$/.test(m.key)&&bytes(m.key)[0]===4){
@@ -114,5 +114,121 @@ window.geniePush=(()=>{
   if(!row||row.key!==old.key)throw Error('offline');
   return ask(row,'test')
  }
- return {supported,frame,disconnect,unlink,senderName:()=>saved()?.name||offered?.name,status,enable,disable,test}
+ // WhatsApp belongs to the local linked worker. Never share an alert,
+ // conversation identifier or subscription with a peer or a push server.
+ const wa=(()=>{
+  const pref='genie.iphone.wa.alerts.v1',opaque=/^[a-f0-9]{32}$/;
+  let source=null,session=null,off=false;
+  try{off=localStorage.getItem(pref)==='0'}catch{}
+  function status(){
+   if(!isSecureContext||!navigator.serviceWorker||typeof window.Notification?.requestPermission!=='function')return 'unavailable';
+   if(Notification.permission==='denied')return 'denied';
+   return !off&&Notification.permission==='granted'?'enabled':'off'
+  }
+  function save(value){
+   off=!value;
+   try{localStorage.setItem(pref,value?'1':'0')}catch{}
+   window.dispatchEvent(new Event('geniepushchange'))
+  }
+  function current(job){return session===job&&status()==='enabled'}
+  const reading=(job,jid)=>!document.hidden&&!!job.read.isOpen?.(jid);
+  function options(ticket){
+   const he=/^(he|iw)\b/i.test(document.documentElement.lang);
+   const body=ticket?(he?'הודעה חדשה ב־WhatsApp':'New WhatsApp message'):
+    (he?'התראות WhatsApp פעילות':'WhatsApp alerts are on');
+   return {body,lang:he?'he':'en',dir:he?'rtl':'ltr',icon:'/iphone/icon-192.png',
+    tag:ticket?'genie-wa-'+ticket:'genie-wa-test',...(ticket?{data:{waTicket:ticket}}:{})}
+  }
+  async function dismiss(job){
+   try{
+    const registration=await ready();
+    if(!registration.getNotifications)return;
+    const all=await registration.getNotifications();
+    if(job!==session)return;
+    for(const n of all){
+     const ticket=n.data?.waTicket;
+     if(!ticket||n.tag!=='genie-wa-'+ticket)continue;
+     const jid=job?.active.get(ticket);
+     if(!jid||reading(job,jid))n.close()
+    }
+   }catch{}
+  }
+  function stop(disable){
+   const old=session;
+   session=null;
+   if(old){
+    clearTimeout(old.timer);
+    if(disable)old.read('disable').catch(()=>{})
+   }
+  }
+  async function display(job,row){
+   const registration=await ready();
+   if(!current(job)||reading(job,row.jid))return;
+   await registration.showNotification('Genie',options(row.ticket));
+   if(!current(job)||reading(job,row.jid))dismiss(session);
+   else if(document.hidden)navigator.setAppBadge?.().catch(()=>{})
+  }
+  // Each watch blocks for a committed change (or a 25 s heartbeat).
+  // Start is a snapshot, never permission to replay old unread messages.
+  async function watch(job){
+   if(!current(job))return;
+   try{
+    const result=await job.read(job.started?'watch':'start');
+    if(!current(job))return;
+    if(result?.unlinked){stop(false);dismiss(null);return}
+    if(!Array.isArray(result?.alerts))throw Error('connection');
+    const active=new Map(),fresh=[];
+    for(const row of result.alerts){
+     if(typeof row?.ticket!=='string'||typeof row.event!=='string'||!opaque.test(row.ticket)||!opaque.test(row.event)||
+        !(row.count>0)||typeof row.jid!=='string'||!row.jid)continue;
+     active.set(row.ticket,row.jid);
+     if(job.seen.has(row.event))continue;
+     job.seen.add(row.event);
+     if(job.seen.size>256)job.seen.delete(job.seen.values().next().value);
+     if(job.started&&!reading(job,row.jid))fresh.push(row)
+    }
+    const changed=!job.started||[...job.active.keys()].some(t=>!active.has(t));
+    job.active=active;
+    if(changed)dismiss(job);
+    job.started=true;job.retry=0;
+    for(const row of fresh){
+     if(!current(job))return;
+     try{await display(job,row)}catch{job.seen.delete(row.event)}
+    }
+   }catch{job.retry=Math.min(30000,(job.retry||750)*2)}
+   if(current(job))job.timer=setTimeout(()=>watch(job),job.retry||20)
+  }
+  function refresh(){
+   if(!source||status()!=='enabled'){
+    if(session){stop(true);dismiss(null)}
+   }else if(!session){
+    session={read:source,active:new Map(),seen:new Set(),started:false};
+    watch(session)
+   }else if(!document.hidden)dismiss(session)
+  }
+  function connect(fn,clear=true){
+   if(fn!==source){stop(false);source=fn}
+   if(!fn){if(clear)dismiss(null)}
+   else refresh()
+  }
+  async function enable(){
+   if(status()==='unavailable')return false;
+   if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return false;
+   const reg=await ready();
+   if(typeof reg.showNotification!=='function')throw Error('worker');
+   save(true);refresh();return true
+  }
+  async function disable(){
+   save(false);stop(true);await dismiss(null);return true
+  }
+  async function test(){
+   const registration=await ready();
+   if(status()!=='enabled')throw Error('permission');
+   await registration.showNotification('Genie',options(null));return true
+  }
+  window.addEventListener?.('storage',e=>{if(e.key===pref){off=e.newValue==='0';refresh()}});
+  return {connect,refresh,status,enable,disable,test}
+ })();
+ return {supported,frame,disconnect,unlink,senderName:()=>saved()?.name||offered?.name,status,enable,disable,test,
+  wa,whatsapp:wa.connect}
 })();

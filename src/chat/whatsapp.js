@@ -614,8 +614,10 @@ window.waChat=(()=>{
      if(!restored)notice(stage.dir==='ltr'?'Retrying local chat history…':'מנסים שוב לטעון את השיחות…')
     }
     if(callRevision===callSurface.revision)syncCall(state.call,true);
-    if(state.alertChat?.jid&&!lastCall&&!state.call&&!document.hidden&&host?.alertsEnabled?.()){
-     await openNotification(state.alertChat,state.rev);
+    if(!lastCall&&!state.call&&!document.hidden&&(host?.takeAlert||state.alertChat?.jid&&host?.alertsEnabled?.())){
+     const target=host?.takeAlert?await host.takeAlert():state.alertChat;
+     if(id!==attempt||!live)return;
+     if(target?.jid&&!document.hidden)await openNotification(target,state.rev);
      if(id!==attempt||!live)return
     }
     observedRevision=state.rev;
@@ -664,6 +666,7 @@ window.waChat=(()=>{
   }
  }
  document.addEventListener('visibilitychange',()=>{if(enabled)schedule(document.hidden?0:100)});
+ window.addEventListener('geniewaalert',()=>{if(enabled)schedule(0)});
  const inboxQuery=()=>inboxMain.searchesWhatsApp()?search.value.trim():'';
  async function refresh(append=false,restore=false){
   if(!live||fetching)return false;
@@ -698,6 +701,10 @@ window.waChat=(()=>{
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
      t.draftAt=drafts.has(c.jid)?draftTimes.get(c.jid)??(drafts.get(c.jid)?c.draftAt:0):c.draftAt;
      Object.assign(t,{archiveOwner:workStatus.account,identityPhone:c.identityPhone,draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,pinRank:Number(c.pinRank)||0,muted:!!c.muted,archived:c.archived,unread:c.unread});
+     if(t===active&&t.wa&&glass.classList.contains('thread')){
+      const label=who.querySelector('strong');
+      if(label&&label.textContent!==t.name)label.textContent=t.name
+     }
      t.inboxPreview=c.at?linkedInboxPreview(c):null;
      if(t!==active)t.posts=t.inboxPreview?[t.inboxPreview]:[];
      next.set(c.jid,t)
@@ -2221,6 +2228,7 @@ window.waChat=(()=>{
    if(result.error==='cancelled')return;
    notice(result.error?inboxLabel('יש לאשר התראות עבור ג׳יני בהגדרות Android','Allow Genie notifications in Android settings'):host.alertsEnabled()?inboxLabel('התראות Genie Chat פעילות','Genie Chat notifications are on'):inboxLabel('ההתראות כובו','Notifications are off'))
   }]]:[];
+  if(host?.takeAlert&&window.geniePermissions)alerts.push(['waAlert',inboxLabel('התראות WhatsApp','WhatsApp alerts'),()=>window.geniePermissions.open()]);
   if(host?.notificationOptions&&host.alertsEnabled())alerts.unshift(['waAlert',stage.dir==='ltr'?'Notification style and sounds':'סגנון וצלילי התראות',()=>host.notificationOptions(stage.dir==='ltr')]);
   return [['search',inboxLabel('חיפוש בכל ההודעות','Search all messages'),()=>findLibrary()],['statusFeed',stage.dir==='ltr'?'Status':'סטטוס',openStatus],['waChannels',stage.dir==='ltr'?'Channels':'ערוצים',openChannels],['people',inboxLabel('קבוצה חדשה','New group'),openGroupCreator],...alerts,...(glass.dataset.wa==='offline'?[['waPhone',inboxLabel('חיבור מחדש','Reconnect'),()=>ask('retry')]]:[]),['waPhone',inboxLabel('ניתוק WhatsApp','Disconnect WhatsApp'),logout]]
  }
@@ -2267,7 +2275,7 @@ window.waChat=(()=>{
   }catch{if(current())notice(inboxLabel('לא ניתן לשמור עותק','Couldn’t save a copy'))}
   finally{if(token)ask('closeAudio',{id:token});copying=false}
  }
- return {start,back,refreshCallStrip:callSurface.refresh,trimImages,previewBytes,clearPreviewCache,refreshMediaRules,saveSelectedMedia,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,pendingText,holdSubmittedDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,fitMedia,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
+ return {start,back,refreshCallStrip:callSurface.refresh,reading:jid=>active?.wa&&active.jid===jid&&!active.historical&&glass.dataset.page==='chat'&&glass.classList.contains('thread')&&stage.classList.contains('in-chat'),trimImages,previewBytes,clearPreviewCache,refreshMediaRules,saveSelectedMedia,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,pendingText,holdSubmittedDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,fitMedia,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
   beginUpload,cancelInboxOpen,callHeader,activity:chatActivity,
   get draftScope(){return live&&workStatus.account?draftScope:null},
   get archiveOwner(){return live?workStatus.account:null},

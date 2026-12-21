@@ -13,22 +13,75 @@
  }
  const pending=new Map();
  const unsupported=new Set(['dial','dialGroup','reviewConference','describeConference','cancelConference',
-  'answer','reject','mute','speaker','hangup','noteBytes']);
+  'answer','reject','mute','speaker','hangup','noteBytes','browserAlert','browserPushKey','browserPushRegister']);
+ const ticketPattern=/^[a-f0-9]{32}$/;
+ let alertTap=null,lastAlertDelivery=0;
+ function clearTap(){
+  clearTimeout(alertTap?.timer);alertTap=null
+ }
+ // Notification clicks carry only an expiring opaque ticket, never a URL,
+ // contact or message. A cold start can resolve it once the worker is ready.
+ globalThis.navigator?.serviceWorker?.addEventListener?.('message',async event=>{
+  const {kind,waTicket,delivery}=event.data||{};
+  if(!event.isTrusted||!event.source||kind!=='genie-wa-open'||typeof waTicket!=='string'||!ticketPattern.test(waTicket))return;
+  const sw=navigator.serviceWorker;
+  if(event.source!==sw.controller&&event.source!==(await sw.ready).active)return;
+  event.ports[0]?.postMessage('received');
+  if(alertTap?.ticket===waTicket||delivery&&delivery===lastAlertDelivery)return;
+  lastAlertDelivery=delivery;
+  clearTap();
+  alertTap={ticket:waTicket,until:Date.now()+60000,timer:setTimeout(clearTap,60000)};
+  window.dispatchEvent(new Event('geniewaalert'))
+ });
+ function unlinkAlerts(){
+  clearTap();
+  window.geniePush?.whatsapp?.(null);
+  window.genieWaPush?.linked?.(null)
+ }
  function finish(id,result){
   const job=pending.get(id);
   if(!job)return;
   clearTimeout(job.timer);pending.delete(id);
   job.resolve(result)
  }
- function stop(error='cancelled'){
+ function stop(error='cancelled',ended=false){
   const current=worker;worker=null;
   current?.terminate();
+  if(current&&!ended){
+   window.geniePush?.whatsapp?.(null,false);
+   window.genieWaPush?.offline?.()
+  }
   clearGrants();
   for(const id of pending.keys())finish(id,{error})
  }
  function launch(){
   const owner=worker=new Worker('/iphone/wa/worker.js',{type:'module'});
-  let ready=false,requestedPersistence=false;
+  let ready=false,requestedPersistence=false,watching=false,onlineAccount='';
+  function startAlerts(result){
+   if(!watching){
+    watching=true;
+    const read=async phase=>worker===owner&&['start','watch','disable'].includes(phase)?
+     post({op:'browserAlert',phase}):{unlinked:true};
+    read.isOpen=jid=>window.waChat?.reading?.(jid);
+    window.geniePush?.whatsapp?.(read)
+   }
+   if(result.phase!=='online'||!result.account){
+    if(onlineAccount){onlineAccount='';window.genieWaPush?.offline?.()}
+    return
+   }
+   const account=result.account;
+   if(onlineAccount===account)return;
+   onlineAccount=account;
+   const submit=async request=>{
+    if(worker!==owner||onlineAccount!==account||!request)return {error:'unavailable'};
+    // Copy only JSON data, rejecting case-insensitive aliases before Go decoding.
+    const payload=JSON.parse(JSON.stringify(request));
+    if(!['browserPushKey','browserPushRegister'].includes(payload?.op)||
+       Object.keys(payload).some(k=>['op','account'].includes(k.toLowerCase())&&k!==k.toLowerCase()))return {error:'invalid'};
+    return post({...payload,account})
+   };
+   window.genieWaPush?.linked?.(account,submit)
+  }
   function fail(error){
    if(owner!==worker)return;
    retryAt=Date.now()+5000;
@@ -56,14 +109,18 @@
      // Best effort only. The browser controls eviction and user settings.
      try{globalThis.navigator?.storage?.persist?.().catch(()=>{})}catch{}
     }
-    if(ended)remember(false);
+    if(ended){remember(false);unlinkAlerts()}
     else if(['state','watchPair','pair','pairQR','cancel'].includes(job.op)){
      if(result.linked||['pairing','code','qr'].includes(result.phase))remember(true);
-     else if(['idle','expired','error'].includes(result.phase))remember(false)
+     else if(['idle','expired','error'].includes(result.phase)){
+      if((watching||linked&&job.op==='state')&&result.phase==='idle'){watching=false;onlineAccount='';unlinkAlerts()}
+      remember(false)
+     }
+     if(result.linked)startAlerts(result)
     }
    }
    finish(data.id,result);
-   if(ended)stop()
+   if(ended)stop('cancelled',true)
   }
  }
  // Requests use independent IDs. A pending watchPair must never prevent
@@ -130,6 +187,17 @@
  }
  const host=window.GenieWhatsApp;
  host.hasSession=()=>linked;
+ host.takeAlert=async()=>{
+  const owner=worker,tap=alertTap;
+  if(!tap||tap.busy||!owner||!linked||document.hidden||leaving||Date.now()>=tap.until)return null;
+  tap.busy=true;
+  const result=await post({op:'browserAlert',phase:tap.ticket});
+  tap.busy=false;
+  if(alertTap!==tap||worker!==owner||document.hidden||leaving||Date.now()>=tap.until||result.error||result.retry)return null;
+  clearTap();
+  if(!result.jid)return null;
+  return {jid:result.jid,name:result.name,group:!!result.group}
+ };
  host.mediaBlob=(token,size,current)=>readLease(token,size,current,false);
  host.saveVisual=async(filename,token,size,current)=>{
   const blob=await readLease(token,size,current,true);

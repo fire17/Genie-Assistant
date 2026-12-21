@@ -104,6 +104,7 @@ type session struct {
 	codeRequested         bool
 	linked                bool
 	pairChanged           chan struct{}
+	pendingNames          atomic.Bool
 	rev                   atomic.Uint64
 	privacyRev            atomic.Uint64
 	pictures              avatarCache
@@ -180,6 +181,7 @@ func (e *Engine) start() (*session, error) {
 	e.current.Store(s)
 	if s.linked {
 		go func() {
+			_ = s.repairConversations()
 			s.restoreStatuses()
 			if s.ctx.Err() == nil {
 				s.connect()
@@ -294,9 +296,13 @@ func (s *session) handle(event any) {
 		s.mu.Unlock()
 		go s.groups()
 		go s.syncPins()
+		go s.syncContacts()
 		s.wakeReads()
 	case *events.HistorySync:
 		s.history(v)
+		s.contactChange()
+	case *events.Contact, *events.LIDContact, *events.PushName, *events.BusinessName, *events.AppStateSyncComplete:
+		s.contactChange()
 	case *events.AppState:
 		if a := v.GetCallLogAction(); a != nil {
 			s.syncCall(a.GetCallLogRecord(), v.GetTimestamp())

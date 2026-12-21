@@ -219,6 +219,12 @@ func (s *session) incoming(m *events.Message) {
 	}
 	if s.upsert(j, s.name(j, name), 0, 0, false) == nil {
 		s.insert(j, m, m.UnavailableRequestID == "")
+		if j.Server == types.DefaultUserServer {
+			var duplicate int
+			if s.db.QueryRowContext(s.ctx, `SELECT 1 FROM whatsmeow_lid_map l JOIN conversations c ON c.jid=l.lid||'@lid' WHERE l.pn=?`, j.User).Scan(&duplicate) == nil {
+				s.contactChange()
+			}
+		}
 		if m.UnavailableRequestID != "" {
 			s.reconcileHistoryReads(j.String())
 		}
@@ -444,12 +450,12 @@ func (s *session) list(r request) (object, error) {
 	// Rank and search first. Resolve the last visible message, draft and
 	// receipts only for this page (including one look-ahead row). Keep the
 	// outer order explicit so ties paginate identically on every host.
-	rows, e := s.db.QueryContext(s.ctx, `WITH page AS (
+	rows, e := s.db.QueryContext(s.ctx, `WITH named AS (SELECT b.jid,b.ts,b.unread,b.archived,b.fav, `+contactSQL("b.jid", "b.name")+` AS name FROM conversations b), page AS (
     SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(cf.pinned,0) AS pinned,
       CASE WHEN cf.pinned THEN coalesce(nullif(pin.stamp,0),pin.until,0) ELSE 0 END AS pin_rank,
       coalesce(cf.muted,0) AS muted, coalesce(da.edited,0) AS draft_at,
       CASE WHEN cf.pinned THEN 0 ELSE coalesce(da.edited,0) END AS draft_rank
-    FROM conversations c LEFT JOIN chat_flags cf ON cf.jid=c.jid
+    FROM named c LEFT JOIN chat_flags cf ON cf.jid=c.jid
     LEFT JOIN draft_activity da ON da.jid=c.jid
     LEFT JOIN chat_setting pin ON pin.jid=c.jid AND pin.kind='pin' AND pin.id=''
     WHERE (?='' OR instr(lower(c.name||c.jid),lower(?))>0 OR EXISTS(
@@ -464,7 +470,7 @@ func (s *session) list(r request) (object, error) {
   LEFT JOIN messages m ON m.rowid=(
     SELECT v.rowid FROM messages v LEFT JOIN post_flags p ON p.jid=v.jid AND p.id=v.id
     WHERE v.jid=c.jid AND coalesce(p.hidden,0)=0 ORDER BY v.ts DESC,v.id DESC LIMIT 1)
-  ORDER BY c.pinned DESC,c.pin_rank DESC,c.draft_rank DESC,c.ts DESC,c.jid`, r.Text, r.Text, r.Text, max(r.Offset, 0), maxPreviewAudioEnvelope)
+  ORDER BY c.pinned DESC,c.pin_rank DESC,c.draft_rank DESC,c.ts DESC,c.jid`, s.client.Store.GetJID().String(), r.Text, r.Text, r.Text, max(r.Offset, 0), maxPreviewAudioEnvelope)
 	if e != nil {
 		return nil, e
 	}
@@ -592,7 +598,7 @@ func (s *session) threadWindow(r request, withDraft bool) (object, error) {
 }
 func (s *session) readThread(r request, onlyID string) (object, error) {
 	// Fetching, preloading and searching never imply the user saw a message.
-	query := `SELECT m.rowid,m.id,m.ts,m.mine,m.sender,m.body,m.kind,
+	query := `SELECT m.rowid,m.id,m.ts,m.mine,` + contactSQL("author.peer", "m.sender") + `,m.body,m.kind,
 		CASE WHEN length(m.media)<=? THEN m.media END,
 		EXISTS(SELECT 1 FROM changes WHERE jid=m.jid AND id=m.id),
 		(SELECT json_group_array(json_object('emoji',emoji,'count',n)) FROM
@@ -600,17 +606,19 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 			 GROUP BY emoji ORDER BY n DESC,emoji LIMIT 8))
 		,coalesce(p.star,0),CASE WHEN p.reply<>'' AND EXISTS(SELECT 1 FROM changes c WHERE c.jid=orig.jid AND c.id=orig.id)
   THEN substr(orig.body,1,240) ELSE coalesce(p.reply,'') END,
-  coalesce(q.target,''),coalesce(orig.mine,0),coalesce(orig.sender,''),coalesce(orig.kind,''),coalesce(qf.hidden,0),
+  coalesce(q.target,''),coalesce(orig.mine,0),coalesce(` + contactSQL("quoted.peer", "orig.sender") + `,''),coalesce(orig.kind,''),coalesce(qf.hidden,0),
   CASE WHEN orig.kind='audio' AND coalesce(qf.hidden,0)=0 AND p.reply<>'' AND length(orig.media) BETWEEN 1 AND ? THEN orig.media END,
-  coalesce((SELECT peer FROM message_peers WHERE jid=m.jid AND id=m.id),''),
+  coalesce(author.peer,''),
   ` + incomingPlayedColumn + `,
   coalesce((SELECT emoji FROM reactions WHERE jid=m.jid AND id=m.id AND actor='self'),''),` + receiptColumn + `
   FROM messages m LEFT JOIN post_flags p ON p.jid=m.jid AND p.id=m.id
   LEFT JOIN quote_targets q ON q.jid=m.jid AND q.id=m.id
   LEFT JOIN messages orig ON orig.jid=q.jid AND orig.id=q.target
   LEFT JOIN post_flags qf ON qf.jid=q.jid AND qf.id=q.target
+  LEFT JOIN message_peers author ON author.jid=m.jid AND author.id=m.id
+  LEFT JOIN message_peers quoted ON quoted.jid=q.jid AND quoted.id=q.target
   WHERE m.jid=? AND coalesce(p.hidden,0)=0`
-	args := []any{maxEnvelope, maxPreviewAudioEnvelope, r.JID}
+	args := []any{s.client.Store.GetJID().String(), maxEnvelope, maxPreviewAudioEnvelope, r.JID}
 	if onlyID != "" {
 		query += " AND m.id=?"
 		args = append(args, onlyID)

@@ -31,6 +31,8 @@ jobs:
           CHROME_CHANNEL=chrome node src/iphone/whatsapp/test.cjs chromium
           node scripts/test-iphone-install.cjs
           node scripts/test-iphone-permissions.cjs
+          node scripts/test-iphone-wa-notify.cjs
+          node scripts/test-iphone-wa-push.cjs
           node scripts/test-iphone-direct.cjs
           node scripts/test-iphone-connectors.cjs
           node scripts/test-github-pm.cjs

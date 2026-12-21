@@ -107,12 +107,30 @@ self.addEventListener('push',event=>{
   !test&&self.navigator.setAppBadge?.().catch(()=>{})
  ]))
 });
+// A cold app may still be loading when clients.openWindow resolves.
+// Keep the hand-off in this click's lifetime, out of storage and URLs.
+async function offerAlert(client,ticket){
+ const delivery=Date.now();
+ for(let attempt=0;attempt<8;attempt++){
+  const received=await new Promise(resolve=>{
+   const channel=new MessageChannel();
+   const finish=ok=>{clearTimeout(timer);channel.port1.close();resolve(ok)};
+   const timer=setTimeout(()=>finish(false),400);
+   channel.port1.onmessage=event=>finish(event.data==='received');
+   try{client.postMessage({kind:'genie-wa-open',waTicket:ticket,delivery},[channel.port2])}
+   catch{finish(false)}
+  });
+  if(received)return
+ }
+}
 self.addEventListener('notificationclick',event=>{
  event.notification.close();
  event.waitUntil((async()=>{
   const target=here('app.html'),windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
   const existing=windows.find(w=>w.url===target);
-  if(existing)await existing.focus();
-  else await self.clients.openWindow(target)
+  const client=existing?await existing.focus().catch(()=>existing):await self.clients.openWindow(target);
+  const ticket=event.notification.data?.waTicket;
+  if(client?.url===target&&typeof ticket==='string'&&/^[a-f0-9]{32}$/.test(ticket)&&event.notification.tag==='genie-wa-'+ticket)
+   await offerAlert(client,ticket)
  })())
 });

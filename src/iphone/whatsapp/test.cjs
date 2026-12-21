@@ -15,6 +15,8 @@ const server = createServer((req, res) => {
   } else if (/^\/(worker\.js|wasm_exec\.js|sqlite3\.mjs|sqlite3\.wasm|engine\.wasm\.gz)$/.test(req.url)) {
     res.setHeader('Content-Type', req.url.endsWith('js') ? 'text/javascript' :
       req.url.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream')
+    // Exercise a synthetic already-linked profile entirely offline.
+    if(req.url==='/worker.js')res.write("globalThis.WebSocket=class {constructor(){throw Error('offline fixture')}};\n")
     createReadStream(join(root, req.url)).on('error', () => res.destroy()).pipe(res)
   } else { res.writeHead(404).end() }
 })
@@ -102,6 +104,21 @@ async function run(kind) {
       return !row
     })
     assert.equal(cleared, true)
+    await reopened.evaluate(()=>{
+      const db=self.genieStore
+      db.exec(`INSERT INTO whatsmeow_device(jid,registration_id,noise_key,identity_key,signed_pre_key,signed_pre_key_id,signed_pre_key_sig,adv_key,adv_details,adv_account_sig,adv_account_sig_key,adv_device_sig)
+VALUES('15550100101:2@s.whatsapp.net',1,zeroblob(32),zeroblob(32),zeroblob(32),1,zeroblob(64),zeroblob(32),zeroblob(32),zeroblob(64),zeroblob(32),zeroblob(64));
+INSERT INTO conversations(jid,name,ts) VALUES ('7001@lid','7001',4),('15550100001@s.whatsapp.net','',3);
+INSERT INTO whatsmeow_lid_map VALUES ('7001','15550100001');
+INSERT INTO messages VALUES('7001@lid','m',3,0,'','older','text',NULL),('15550100001@s.whatsapp.net','n',4,0,'','newer','text',NULL);`)
+    })
+    await page.reload()
+    assert.equal((await command(page,'state')).linked,true)
+    const [linkedWorker]=page.workers()
+    await linkedWorker.evaluate(()=>self.genieStore.exec("INSERT INTO whatsmeow_contacts (our_jid,their_jid,full_name) VALUES ('15550100101:2@s.whatsapp.net','7001@lid','בדיקה 🌷')"))
+    const before=await command(page,'list')
+    assert.deepEqual(before.chats?.map(row=>row.name),['בדיקה 🌷'])
+    assert.equal((await command(page,'browserPushKey')).error,'unavailable')
     assert.deepEqual(external, [])
     console.log(kind, 'worker startup, isolation, rollback, restart and logout passed')
   } finally { await context.close() }

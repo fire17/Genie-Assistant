@@ -30,7 +30,7 @@ func (s *session) findPosts(ctx context.Context, r request) (object, error) {
 	if r.Category == "calendar" {
 		return s.calendarNeighbors(ctx, r)
 	}
-	query := `SELECT m.jid,m.id,m.ts,m.mine,m.sender,substr(m.body,1,640),m.kind,c.name,coalesce(p.star,0)` + visibleMessages
+	query := `WITH linked AS (SELECT ?1 AS account) SELECT m.jid,m.id,m.ts,m.mine,` + contactSQL("source.peer", "m.sender") + `,substr(m.body,1,640),m.kind,` + contactSQL("c.jid", "c.name") + `,coalesce(p.star,0)` + strings.Replace(visibleMessages, " WHERE coalesce(p.hidden", " LEFT JOIN message_peers source ON source.jid=m.jid AND source.id=m.id WHERE coalesce(p.hidden", 1)
 	var args []any
 	if r.JID != "" {
 		query += " AND m.jid=?"
@@ -60,7 +60,7 @@ func (s *session) findPosts(ctx context.Context, r request) (object, error) {
 		if a == "@me" {
 			query += " AND m.mine=1"
 		} else {
-			query += " AND m.mine=0 AND instr(lower(coalesce(nullif(m.sender,''),c.name)),lower(?))>0"
+			query += " AND m.mine=0 AND instr(lower(coalesce(nullif(" + contactSQL("source.peer", "m.sender") + ",'')," + contactSQL("c.jid", "c.name") + ")),lower(?))>0"
 			args = append(args, a)
 		}
 	}
@@ -73,6 +73,7 @@ func (s *session) findPosts(ctx context.Context, r request) (object, error) {
 		args = append(args, r.UntilMS/1000)
 	}
 	args = append(args, r.Offset)
+	args = append([]any{s.client.Store.GetJID().String()}, args...)
 	rows, err := s.db.QueryContext(ctx, query+" ORDER BY m.ts DESC,m.jid,m.id DESC LIMIT 41 OFFSET ?", args...)
 	if err != nil {
 		return nil, err

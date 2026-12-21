@@ -78,15 +78,16 @@ ${meta}
  patch("connect-src https://api.open-meteo.com","connect-src blob: wss://web.whatsapp.com "+telegramSockets+" https://api.open-meteo.com");
  patch('<meta name="theme-color" content="#0d0d17">','<meta name="theme-color" content="#15233a">');
  app=app.replace(/<title>.*?<\/title>/,()=>meta).replace('<link rel="icon" href="data:,">','');
- patch('</style>',[src('chats.css'),src('permissions.css'),src('direct.css'),src('mobile.css'),src('desktop.css'),src('welcome.css'),src('install.css'),'</style>'].join('\n'));
+ patch('</style>',[src('chats.css'),src('permissions.css'),src('wa-push.css'),src('direct.css'),src('mobile.css'),src('desktop.css'),src('welcome.css'),src('install.css'),'</style>'].join('\n'));
  // Keep the complete head well inside WhatsApp's first 300 KB, even
  // after the shared interface and embedded fonts grow.
  const sheet=app.match(/<style>([\s\S]*?)<\/style>/);
  if(!sheet)throw Error('Missing Genie stylesheet');
+ put('wa-push-sw.js',src('wa-push-sw.js'));
  put('app.css',sheet[1].trim()+'\n');
  patch(sheet[0],'<link rel="stylesheet" href="./app.css">');
  patch("style-src 'unsafe-inline';","style-src 'self' 'unsafe-inline';");
- patch('</head>',`<script>${['install.js','boot.js','push.js','permissions.js','direct.js'].map(src).concat(client()).join('\n;\n')}</script></head>`);
+ patch('</head>',`<script>${['install.js','boot.js','push.js','wa-push.js','permissions.js','direct.js'].map(src).concat(client()).join('\n;\n')}</script></head>`);
  patch('<script>\n(()=>{\nconst genieCore=',"<script>\n(()=>{\nif(window.genieInstall.shouldShow())return;\nconst genieCore=");
  patch("platform?'./irohman_web.js':location.pathname.startsWith('/demo/')?'../device/irohman_web.js':'./device/irohman_web.js'","'./irohman_web.js'");
  patch("await conn.write({kind:'welcome',v:1,", "await conn.write({kind:'welcome',v:1,...(peer.scope==='agent'&&greeting.webPush===true&&window.geniePush.supported()?{webPush:true}:{}),");

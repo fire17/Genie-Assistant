@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	wa "genie/whatsapp"
+	"regexp"
 	"syscall/js"
 
 	"github.com/polymorfa/hypermeow/store"
@@ -22,6 +23,8 @@ func encoded(field string, data []byte) string {
 	return string(out)
 }
 
+var alertTicket = regexp.MustCompile("^[0-9a-f]{32}$")
+
 func dispatch(input string) string {
 	if len(input) > 100000 {
 		return "{\"error\":\"request\"}"
@@ -30,11 +33,20 @@ func dispatch(input string) string {
 	var req struct {
 		Op    string
 		Count int
+		Phase string
 	}
 	if json.Unmarshal(data, &req) != nil || req.Op == "" {
 		return "{\"error\":\"request\"}"
 	}
 	switch req.Op {
+	case "browserPushKey", "browserPushRegister":
+		return string(engine.BrowserPush(data))
+	case "browserAlert":
+		// Never expose the native notification action protocol to the browser.
+		if req.Phase == "start" || req.Phase == "watch" || req.Phase == "disable" || alertTicket.MatchString(req.Phase) {
+			return string(engine.Alerts([]byte(req.Phase)))
+		}
+		return "{\"error\":\"request\"}"
 	case "qrImage":
 		if link := engine.PairURL(); link != "" {
 			if q, err := qr.Encode(link, qr.M); err == nil {

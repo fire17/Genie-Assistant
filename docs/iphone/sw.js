@@ -1,8 +1,8 @@
 // Only versioned public files. Never cache chat requests, invitations or recordings.
 const shell={
   "index.html": "e1ceaeff72be564aafbc688f894e5fa4c8eff64600e0601539372b65f8a70346",
-  "app.html": "54d62026d6ca98a7348c60bd1181960d4faee7f91a40675143cc467b88c5a56a",
-  "app.css": "6621efe11e2e4fea232ec90aac0a1570831563fe7ac2f09ba18b0bc1ef2d756b",
+  "app.html": "6a771b3853a08b0834a744b23fb8fedf07ecda82c2a96dc3fc018912c2dcd8c6",
+  "app.css": "f50d5d3e4d9df9e8e46a29286256c42340c47f9ebfe7e299bfeea4e5431b053b",
   "app.webmanifest": "e17aa4a4ea63d4d2fdc39fe8d1d824fdf59a393a435ca81434cc44079ba4cf2e",
   "icon-180.png": "f0e1943df7f368cd6b4fe8eec05fda03acd8e2dbe846f44833a5fce053f0a131",
   "icon-192.png": "e4255c7d4edeb2acdd2c6346a130d53a8104b1ca24a461881a71dc86575eed2f",
@@ -12,12 +12,12 @@ const shell={
 },optional={
   "wa/worker.js": "49617a27b50633688a52f32d1a9bbef6ac37aefbac549d8fec78ef5b6924b83f",
   "wa/wasm_exec.js": "0c949f4996f9a89698e4b5c586de32249c3b69b7baadb64d220073cc04acba14",
-  "wa/engine.wasm.gz": "cc9e618ad0be2876b675626e1b1778f05703fd7fec383ecf341912f4308f785f",
+  "wa/engine.wasm.gz": "6886278a0add9885d22ff18e5a43eda411bd9fce9ed62b20d217ff802a8b57f0",
   "wa/sqlite3.mjs": "6cf04fec46934442d7d66bb12ee964d8e92bf8213e87325d76b24a732ba55d5b",
   "wa/sqlite3.wasm": "179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5",
   "telegram.js": "130ac374fbcd596111dcedd29e68f104ee370779579d9a8d5f5c55ece21804f7"
 };
-const prefix='genie-iphone-',cacheName=prefix+'76879001185c4c07e6ae';
+const prefix='genie-iphone-',cacheName=prefix+'170b08116ad880aefddd';
 const here=path=>new URL(path,self.registration.scope).href;
 const allow=new Map([...Object.keys(shell),...Object.keys(optional)].map(path=>[here(path),path]));
 // Some persistent WebKit profiles accept Cache.put and subsequently
@@ -124,12 +124,30 @@ self.addEventListener('push',event=>{
   !test&&self.navigator.setAppBadge?.().catch(()=>{})
  ]))
 });
+// A cold app may still be loading when clients.openWindow resolves.
+// Keep the hand-off in this click's lifetime, out of storage and URLs.
+async function offerAlert(client,ticket){
+ const delivery=Date.now();
+ for(let attempt=0;attempt<8;attempt++){
+  const received=await new Promise(resolve=>{
+   const channel=new MessageChannel();
+   const finish=ok=>{clearTimeout(timer);channel.port1.close();resolve(ok)};
+   const timer=setTimeout(()=>finish(false),400);
+   channel.port1.onmessage=event=>finish(event.data==='received');
+   try{client.postMessage({kind:'genie-wa-open',waTicket:ticket,delivery},[channel.port2])}
+   catch{finish(false)}
+  });
+  if(received)return
+ }
+}
 self.addEventListener('notificationclick',event=>{
  event.notification.close();
  event.waitUntil((async()=>{
   const target=here('app.html'),windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
   const existing=windows.find(w=>w.url===target);
-  if(existing)await existing.focus();
-  else await self.clients.openWindow(target)
+  const client=existing?await existing.focus().catch(()=>existing):await self.clients.openWindow(target);
+  const ticket=event.notification.data?.waTicket;
+  if(client?.url===target&&typeof ticket==='string'&&/^[a-f0-9]{32}$/.test(ticket)&&event.notification.tag==='genie-wa-'+ticket)
+   await offerAlert(client,ticket)
  })())
 });

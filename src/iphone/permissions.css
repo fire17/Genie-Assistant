@@ -32,6 +32,8 @@ html:has(#geniePermissions[open]){overflow:hidden}
  gap:10px;padding:14px 12px;min-height:80px
 }
 #geniePermissions .gpRow+.gpRow{border-top:1px solid #deebff1c}
+#geniePermissions .gpRow[data-permission=wa]{--gpColor:#82f5b9}
+#geniePermissions .gpRow[data-permission=waClosed]{--gpColor:#87e4d0}
 #geniePermissions .gpRow[data-permission=microphone]{--gpColor:#b8cdff}
 #geniePermissions .gpRow[data-permission=camera]{--gpColor:#ddc6ff}
 #geniePermissions .gpRow[data-permission=geolocation]{--gpColor:#ffcfbc}
@@ -40,8 +42,8 @@ html:has(#geniePermissions[open]){overflow:hidden}
 #geniePermissions .gpHint{font-size:.83em;color:#c1cee3;padding-top:3px;overflow-wrap:anywhere;text-wrap:pretty}
 #geniePermissions .gpInfo{min-width:0;overflow-wrap:anywhere}
 #geniePermissions .gpSender{font-weight:580;color:#eef7ff}
-#geniePermissions .gpRow[data-state=pair] .gpInfo{grid-column:2/-1}
-#geniePermissions .gpRow[data-state=pair] .gpActions{display:none}
+#geniePermissions .gpRow:is([data-state=pair],[data-permission=waClosed][data-state=offline]) .gpInfo{grid-column:2/-1}
+#geniePermissions .gpRow:is([data-state=pair],[data-permission=waClosed][data-state=offline]) .gpActions{display:none}
 #geniePermissions .gpActions{display:flex;flex-direction:column;align-items:stretch;gap:4px}
 #geniePermissions button{
  appearance:none;border:0;padding:0 12px;min-width:72px;min-height:44px;cursor:pointer;touch-action:manipulation;

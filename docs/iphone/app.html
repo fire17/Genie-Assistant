@@ -236,7 +236,7 @@ window.geniePush=(()=>{
   if(old?.peer!==row.peer||old.key!==row.key||Notification.permission!=='granted')return;
   row.conn.write({kind:'webPush',op:'visibility',hidden:document.hidden}).catch(()=>{})
  }
- document.addEventListener('visibilitychange',()=>peers.forEach(visibility));
+ document.addEventListener('visibilitychange',()=>{peers.forEach(visibility);wa.refresh()});
  function frame(peer,conn,m){
   if(m.kind==='webPushKey'){
    if(peer.scope==='agent'&&supported()&&typeof m.key==='string'&&/^B[\w-]{86}$/.test(m.key)&&bytes(m.key)[0]===4){
@@ -314,7 +314,241 @@ window.geniePush=(()=>{
   if(!row||row.key!==old.key)throw Error('offline');
   return ask(row,'test')
  }
- return {supported,frame,disconnect,unlink,senderName:()=>saved()?.name||offered?.name,status,enable,disable,test}
+ // WhatsApp belongs to the local linked worker. Never share an alert,
+ // conversation identifier or subscription with a peer or a push server.
+ const wa=(()=>{
+  const pref='genie.iphone.wa.alerts.v1',opaque=/^[a-f0-9]{32}$/;
+  let source=null,session=null,off=false;
+  try{off=localStorage.getItem(pref)==='0'}catch{}
+  function status(){
+   if(!isSecureContext||!navigator.serviceWorker||typeof window.Notification?.requestPermission!=='function')return 'unavailable';
+   if(Notification.permission==='denied')return 'denied';
+   return !off&&Notification.permission==='granted'?'enabled':'off'
+  }
+  function save(value){
+   off=!value;
+   try{localStorage.setItem(pref,value?'1':'0')}catch{}
+   window.dispatchEvent(new Event('geniepushchange'))
+  }
+  function current(job){return session===job&&status()==='enabled'}
+  const reading=(job,jid)=>!document.hidden&&!!job.read.isOpen?.(jid);
+  function options(ticket){
+   const he=/^(he|iw)\b/i.test(document.documentElement.lang);
+   const body=ticket?(he?'הודעה חדשה ב־WhatsApp':'New WhatsApp message'):
+    (he?'התראות WhatsApp פעילות':'WhatsApp alerts are on');
+   return {body,lang:he?'he':'en',dir:he?'rtl':'ltr',icon:'/iphone/icon-192.png',
+    tag:ticket?'genie-wa-'+ticket:'genie-wa-test',...(ticket?{data:{waTicket:ticket}}:{})}
+  }
+  async function dismiss(job){
+   try{
+    const registration=await ready();
+    if(!registration.getNotifications)return;
+    const all=await registration.getNotifications();
+    if(job!==session)return;
+    for(const n of all){
+     const ticket=n.data?.waTicket;
+     if(!ticket||n.tag!=='genie-wa-'+ticket)continue;
+     const jid=job?.active.get(ticket);
+     if(!jid||reading(job,jid))n.close()
+    }
+   }catch{}
+  }
+  function stop(disable){
+   const old=session;
+   session=null;
+   if(old){
+    clearTimeout(old.timer);
+    if(disable)old.read('disable').catch(()=>{})
+   }
+  }
+  async function display(job,row){
+   const registration=await ready();
+   if(!current(job)||reading(job,row.jid))return;
+   await registration.showNotification('Genie',options(row.ticket));
+   if(!current(job)||reading(job,row.jid))dismiss(session);
+   else if(document.hidden)navigator.setAppBadge?.().catch(()=>{})
+  }
+  // Each watch blocks for a committed change (or a 25 s heartbeat).
+  // Start is a snapshot, never permission to replay old unread messages.
+  async function watch(job){
+   if(!current(job))return;
+   try{
+    const result=await job.read(job.started?'watch':'start');
+    if(!current(job))return;
+    if(result?.unlinked){stop(false);dismiss(null);return}
+    if(!Array.isArray(result?.alerts))throw Error('connection');
+    const active=new Map(),fresh=[];
+    for(const row of result.alerts){
+     if(typeof row?.ticket!=='string'||typeof row.event!=='string'||!opaque.test(row.ticket)||!opaque.test(row.event)||
+        !(row.count>0)||typeof row.jid!=='string'||!row.jid)continue;
+     active.set(row.ticket,row.jid);
+     if(job.seen.has(row.event))continue;
+     job.seen.add(row.event);
+     if(job.seen.size>256)job.seen.delete(job.seen.values().next().value);
+     if(job.started&&!reading(job,row.jid))fresh.push(row)
+    }
+    const changed=!job.started||[...job.active.keys()].some(t=>!active.has(t));
+    job.active=active;
+    if(changed)dismiss(job);
+    job.started=true;job.retry=0;
+    for(const row of fresh){
+     if(!current(job))return;
+     try{await display(job,row)}catch{job.seen.delete(row.event)}
+    }
+   }catch{job.retry=Math.min(30000,(job.retry||750)*2)}
+   if(current(job))job.timer=setTimeout(()=>watch(job),job.retry||20)
+  }
+  function refresh(){
+   if(!source||status()!=='enabled'){
+    if(session){stop(true);dismiss(null)}
+   }else if(!session){
+    session={read:source,active:new Map(),seen:new Set(),started:false};
+    watch(session)
+   }else if(!document.hidden)dismiss(session)
+  }
+  function connect(fn,clear=true){
+   if(fn!==source){stop(false);source=fn}
+   if(!fn){if(clear)dismiss(null)}
+   else refresh()
+  }
+  async function enable(){
+   if(status()==='unavailable')return false;
+   if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return false;
+   const reg=await ready();
+   if(typeof reg.showNotification!=='function')throw Error('worker');
+   save(true);refresh();return true
+  }
+  async function disable(){
+   save(false);stop(true);await dismiss(null);return true
+  }
+  async function test(){
+   const registration=await ready();
+   if(status()!=='enabled')throw Error('permission');
+   await registration.showNotification('Genie',options(null));return true
+  }
+  window.addEventListener?.('storage',e=>{if(e.key===pref){off=e.newValue==='0';refresh()}});
+  return {connect,refresh,status,enable,disable,test}
+ })();
+ return {supported,frame,disconnect,unlink,senderName:()=>saved()?.name||offered?.name,status,enable,disable,test,
+  wa,whatsapp:wa.connect}
+})();
+
+;
+// The browser keeps subscription material. A provider only receives its
+// own subscription after explicit opt-in using its authenticated server key.
+window.genieWaPush=(()=>{
+ const scope='/iphone/wa-alerts/',worker='/iphone/wa-push-sw.js',pref='genie.iphone.wa.remote.v1';
+ let session=null,queue=Promise.resolve(),generation=0;
+ const supported=()=>isSecureContext&&navigator.serviceWorker?.getRegistration&&
+  'PushManager' in window&&typeof window.Notification?.requestPermission==='function';
+ const serial=task=>{const next=queue.then(task,task);queue=next.catch(()=>{});return next};
+ const saved=()=>{try{return localStorage.getItem(pref)}catch{return null}};
+ const update=()=>window.dispatchEvent(new Event('geniepushchange'));
+ async function own(){
+  const registration=await navigator.serviceWorker.getRegistration(scope);
+  return registration?.scope===location.origin+scope?registration:null
+ }
+ async function remove(){
+  const reg=await own();
+  if(reg){
+   const sub=await reg.pushManager.getSubscription();
+   if(sub&&!await sub.unsubscribe()&&await reg.pushManager.getSubscription())throw Error('unsubscribe');
+   for(const item of await reg.getNotifications?.()||[])item.close();
+   await reg.unregister()
+  }
+  localStorage.removeItem(pref);
+  update()
+ }
+ async function status(){
+  if(!supported())return 'unavailable';
+  const linked=saved();
+  if(linked&&await (await own())?.pushManager.getSubscription())return 'enabled';
+  if(Notification.permission==='denied')return 'denied';
+  return session?'off':'offline'
+ }
+ async function activate(){
+  const reg=await navigator.serviceWorker.register(worker,{scope,updateViaCache:'none'});
+  const sw=reg.active||reg.installing||reg.waiting;
+  if(!sw||sw.scriptURL!==location.origin+worker||reg.scope!==location.origin+scope)throw Error('worker');
+  if(sw.state!=='activated')await new Promise((resolve,reject)=>{
+   const finish=ok=>{clearTimeout(timer);sw.removeEventListener('statechange',check);ok?resolve():reject(Error('worker'))};
+   const check=()=>{if(sw.state==='activated')finish(true);else if(sw.state==='redundant')finish(false)};
+   const timer=setTimeout(()=>finish(false),12000);
+   sw.addEventListener('statechange',check);check()
+  });
+  return reg
+ }
+ async function subscribe(target,epoch){
+  const valid=()=>epoch===generation&&target===session&&Notification.permission==='granted';
+  if(!valid())throw Error('changed');
+  if(saved()&&saved()!==target.account)await remove();
+  const {key}=await target.post({op:'browserPushKey'});
+  if(!valid()||!/^B[\w-]{86}$/.test(key))throw Error('key');
+  const bytes=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+  const reg=await activate();
+  let sub=await reg.pushManager.getSubscription();
+  if(!valid())throw Error('changed');
+  if(sub&&new Uint8Array(sub.options?.applicationServerKey).join()!==bytes.join()){
+   if(!await sub.unsubscribe())throw Error('changed');
+   sub=null
+  }
+  const fresh=!sub||saved()!==target.account;
+  try{
+   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+   if(!valid())throw Error('changed');
+   const result=await target.post({op:'browserPushRegister',key,value:sub.toJSON()});
+   if(!valid()||result?.ok!==true)throw Error('unconfirmed');
+   localStorage.setItem(pref,target.account);
+   update();return true
+  }catch(error){
+   if(fresh&&sub)await sub.unsubscribe().catch(()=>{});
+   throw error
+  }
+ }
+ async function enable(){
+  const target=session,epoch=++generation;
+  if(!target||!supported())throw Error('offline');
+  // Must be the first await in the trusted tap handler on iOS.
+  if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')throw Error('permission');
+  window.geniePush?.wa?.refresh();
+  return serial(()=>subscribe(target,epoch))
+ }
+ function disable(){generation++;return serial(remove)}
+ function offer(){
+  const inbox=document.querySelector('#contacts'),key='genie.iphone.wa.prompt.v1';
+  if(!inbox||document.getElementById('waAlertOffer'))return;
+  try{if(localStorage.getItem(key)||localStorage.getItem('genie.iphone.wa.alerts.v1')==='0')return}catch{return}
+  const row=document.createElement('div'),button=document.createElement('button'),close=document.createElement('button');
+  const he=document.documentElement.lang==='he';
+  row.id='waAlertOffer';
+  button.type=close.type='button';
+  button.textContent=he?'הפעלת התראות WhatsApp':'Set up WhatsApp alerts';
+  close.textContent='×';close.setAttribute('aria-label',he?'אחר כך':'Later');
+  function hide(){
+   row.remove();
+   try{localStorage.setItem(key,'1')}catch{}
+  }
+  button.onclick=e=>{if(e.isTrusted){window.geniePermissions.open();hide()}};
+  close.onclick=e=>{if(e.isTrusted)hide()};
+  row.append(button,close);inbox.insertBefore(row,document.getElementById('chatRows'))
+ }
+ function linked(account,post){
+  if(!account){
+   session=null;document.getElementById('waAlertOffer')?.remove();
+   if(supported())disable().catch(()=>{});
+   return
+  }
+  if(session?.account===account&&session.post===post)return;
+  const target=session={account,post},epoch=++generation;
+  update();
+  if(supported()&&Notification.permission==='default')offer();
+  if(!supported()||!saved())return;
+  if(saved()!==account){disable().catch(()=>{});return}
+  // Renew only a previously approved grant. Do not prompt on reconnect.
+  if(Notification.permission==='granted')serial(()=>subscribe(target,epoch)).catch(()=>{})
+ }
+ function offline(){if(session){session=null;generation++;update()}}
+ return Object.freeze({status,enable,disable,linked,offline})
 })();
 
 ;
@@ -325,6 +559,7 @@ window.geniePush=(()=>{
  const iconPaths={
   shield:'M12 2 3.5 5v6c0 5 3.6 8.8 8.5 11 4.9-2.2 8.5-6 8.5-11V5z M8 12l2.6 2.6L16 9',
   push:'M5.5 10a6.5 6.5 0 0 1 13 0c0 3 1 5 2 6.5H3.5c1-1.5 2-3.5 2-6.5ZM9 20a4.2 4.2 0 0 0 6 0',
+  wa:'M4 17a9.5 9.5 0 1 1 3.5 3.3L2 22l2-5ZM8.5 7c-2 1.5-.5 5 2 7s5 3 6.5.6l-3-2-1.4 1.1a7.8 7.8 0 0 1-2.8-3L11 9.5 9.5 7Z',
   microphone:'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v4',
   camera:'M2 9a2 2 0 0 1 2-2h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM16 13a4 4 0 1 0-8 0 4 4 0 0 0 8 0Z',
   geolocation:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z',
@@ -343,13 +578,21 @@ window.geniePush=(()=>{
   path.setAttribute('d',iconPaths[name]);svg.append(path);parent.append(svg)
  }
  function supported(name){
+  if(name==='wa')return !!window.geniePush?.wa;
+  if(name==='waClosed')return !!window.genieWaPush;
   if(name==='push')return !!window.geniePush;
   return name==='geolocation'?!!navigator.geolocation?.getCurrentPosition:!!navigator.mediaDevices?.getUserMedia
  }
+ function notificationChannel(name){
+  if(name==='push')return window.geniePush;
+  if(name==='wa')return window.geniePush?.wa;
+  if(name==='waClosed')return window.genieWaPush
+ }
  async function probe(name){
   if(!supported(name))return 'unavailable';
-  if(name==='push'){
-   const state=await window.geniePush.status();
+  const channel=notificationChannel(name);
+  if(channel){
+   const state=await channel.status();
    return ['enabled','denied','off','pair','offline','unavailable'].includes(state)?state:'unavailable'
   }
   // Safari versions differ on which permission descriptors can be queried.
@@ -375,7 +618,13 @@ window.geniePush=(()=>{
   const l=(en,iw)=>he?iw:en;
   const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const options={
-   push:[l('Notifications','התראות'),l('Get alerts on this device.','קבלת התראות במכשיר הזה.')],
+   ...(window.geniePush?.wa?{wa:[l('WhatsApp alerts','התראות WhatsApp'),
+    l('Private alerts while Genie runs. iPhone can pause them in the background.',
+     'התראות ללא תוכן כשהאפליקציה פועלת. ברקע, האייפון עשוי להשהות אותן.')]}:{}),
+   ...(window.genieWaPush?{waClosed:[l('WhatsApp when closed','WhatsApp כשהאפליקציה סגורה'),
+    l('Send this device’s push subscription directly to WhatsApp. No computer required.',
+     'שליחת פרטי המינוי להתראות מהמכשיר הזה ישירות ל־WhatsApp. אין צורך במחשב.')]}:{}),
+   push:[l('Agent alerts','התראות מסוכנים'),l('Get alerts from your connected agent.','קבלת התראות מהסוכן המחובר.')],
    microphone:[l('Microphone','מיקרופון'),l('For voice notes. No audio is recorded here.','להודעות קוליות. הבדיקה לא מקליטה קול.')],
    camera:[l('Camera','מצלמה'),l('For photos and videos. No images are saved here.','לתמונות ולסרטונים. הבדיקה לא שומרת תמונות.')],
    geolocation:[l('Location','מיקום'),l('This check won’t share your location.','לשיתוף מקום. הבדיקה לא משתפת את המיקום שלך.')]
@@ -389,7 +638,7 @@ window.geniePush=(()=>{
   add(heading,'h2','',l('App permissions','הרשאות האפליקציה')).id='gpTitle';
   add(content,'p','gpIntro',l('Choose what Genie can use. You can decide later.','אפשר לבחור למה לג׳יני תהיה גישה, גם בהמשך.')).id='gpIntro';
   const list=add(content,'div','gpList');
-  const checks=[];
+  const checks=new Map();
   let pending=false;
   const done=add(panel,'button','gpDone',l('Done','סיום'));
   done.type='button';done.autofocus=true;
@@ -398,7 +647,7 @@ window.geniePush=(()=>{
   for(const [name,[label,description]] of Object.entries(options)){
    const row=add(list,'div','gpRow');
    row.dataset.permission=name;row.setAttribute('role','group');row.setAttribute('aria-label',label);
-   icon(add(row,'span','gpIcon'),name);
+   icon(add(row,'span','gpIcon'),name==='waClosed'?'push':name);
    const info=add(row,'div','gpInfo');
    add(info,'strong','',label);
    const hint=add(info,'p','gpHint',description);
@@ -409,18 +658,18 @@ window.geniePush=(()=>{
    const primary=add(controls,'button','gpAllow');
    primary.type='button';
    const test=add(controls,'button','gpTest',l('Test','בדיקה'));
-   test.type='button';test.setAttribute('aria-label',l('Send test notification','שליחת התראת בדיקה'));
+   test.type='button';test.setAttribute('aria-label',l('Send test notification','שליחת התראת בדיקה')+' · '+label);
    function render(state,message){
-    const enabled=state==='enabled',push=name==='push';
+    const enabled=state==='enabled',push=!!notificationChannel(name),closed=name==='waClosed';
     row.dataset.state=state;
     const denied=state==='denied',unavailable=state==='unavailable';
-    const subscribed=push&&(enabled||state==='offline');
+    const subscribed=push&&(enabled||state==='offline'&&!closed);
     const prompts=state==='off'||subscribed;
     const action=state==='error'?l('Retry','שוב'):push?(subscribed?l('Turn off','כיבוי'):l('Turn on','הפעלה')):l('Allow','אישור');
     primary.textContent=action;
     primary.setAttribute('aria-label',action+' · '+label);
-    primary.hidden=!prompts&&state!=='error';test.hidden=!(enabled&&push);
-    status.hidden=prompts||state==='pair'||state==='error';
+    primary.hidden=!prompts&&state!=='error';test.hidden=!(enabled&&push&&!closed);
+    status.hidden=prompts||state==='pair'||state==='error'||closed&&state==='offline';
     status.replaceChildren();
     if(!status.hidden){
      if(enabled)icon(status,'check');
@@ -434,10 +683,13 @@ window.geniePush=(()=>{
      l('Open Genie from the Home Screen on a supported device.','יש לפתוח את ג׳יני ממסך הבית במכשיר נתמך.'):
      l('This browser can’t request access.','הדפדפן הזה לא מאפשר לבקש גישה.');
     else if(state==='pair')detail=l('Connect a Genie Chat agent for background alerts.','לקבלת התראות ברקע יש לחבר סוכן של Genie Chat.');
-    else if(state==='offline')detail=l('Alerts are on. The agent is offline.','ההתראות פעילות. הסוכן לא מחובר כרגע.');
-    else if(enabled&&push)detail=l('Alerts are on.','ההתראות פעילות.');
+    else if(state==='offline')detail=closed?
+     l('Open connected WhatsApp and try again.','פתחו את חיבור WhatsApp ונסו שוב.'):
+     l('Alerts are on. The agent is offline.','ההתראות פעילות. הסוכן לא מחובר כרגע.');
+    else if(enabled&&closed)detail=l('This device is registered with WhatsApp.','המכשיר הזה רשום לקבלת התראות מ־WhatsApp.');
+    else if(enabled&&name==='push')detail=l('Alerts are on.','ההתראות פעילות.');
     hint.textContent=message||detail;
-    if(push&&prompts){
+    if(name==='push'&&prompts){
      const sender=window.geniePush?.senderName?.();
      if(typeof sender==='string'&&sender.trim()){
       hint.append(document.createElement('br'),l('From ','מאת '));
@@ -457,8 +709,9 @@ window.geniePush=(()=>{
     hint.textContent=l('Waiting for a response…','בהמתנה לתשובה…');
     let next=state,message;
     try{
-     if(name==='push'){
-      const result=await window.geniePush[fn]();
+     const channel=notificationChannel(name);
+     if(channel){
+      const result=await channel[fn]();
       if(result===false)throw Error();
       if(isTest)message=l('Test requested. Check your notifications.','נשלחה בקשת בדיקה. כדאי לבדוק את ההתראות.');
       else next=await probe(name)
@@ -467,24 +720,29 @@ window.geniePush=(()=>{
      }
     }catch(error){
      const denied=error?.name==='NotAllowedError'||error?.code===1;
-     if(name==='push'){
+     if(notificationChannel(name)){
       try{next=await probe(name)}catch{next=state}
      }else if(denied)next='denied';
      if(next!=='denied'&&next!=='unavailable'&&next!=='pair')message=
+      name==='waClosed'&&fn==='enable'?
+       l('WhatsApp didn’t confirm registration. Keep Genie running for local alerts.',
+        'WhatsApp לא אישרה את הרישום. להשארת ההתראות המקומיות פעילות, השאירו את ג׳יני פתוחה.'):
       name==='geolocation'&&error?.code===3?l('Location timed out. Try again.','בדיקת המיקום ארכה זמן רב. נסו שוב.'):
       l('Couldn’t complete the request. Try again.','הבקשה לא הושלמה. נסו שוב.')
     }finally{
      pending=false;delete row.dataset.pending;
      panel.removeAttribute('aria-busy');
+     if(notificationChannel(name))window.geniePush?.wa?.refresh?.();
      if(panel.open){
       render(next,message);
       for(const button of list.querySelectorAll('button'))button.disabled=false
+      if(notificationChannel(name))for(const [other,check] of checks)if(name!==other&&notificationChannel(other))check()
      }
     }
    }
    primary.addEventListener('click',action);test.addEventListener('click',action);
    let generation=0;
-   checks.push(()=>{
+   checks.set(name,()=>{
     const version=++generation;
     const update=(state,message)=>{
      if(panel.open&&version===generation)render(state,message)
@@ -495,7 +753,7 @@ window.geniePush=(()=>{
   }
   function refresh(){
    if(pending||document.hidden||!panel.open)return;
-   for(const check of checks)check()
+   for(const check of checks.values())check()
   }
   const controller=new AbortController(),opts={signal:controller.signal};
   window.addEventListener('focus',refresh,opts);
@@ -1194,22 +1452,75 @@ window.geniePush=(()=>{
  }
  const pending=new Map();
  const unsupported=new Set(['dial','dialGroup','reviewConference','describeConference','cancelConference',
-  'answer','reject','mute','speaker','hangup','noteBytes']);
+  'answer','reject','mute','speaker','hangup','noteBytes','browserAlert','browserPushKey','browserPushRegister']);
+ const ticketPattern=/^[a-f0-9]{32}$/;
+ let alertTap=null,lastAlertDelivery=0;
+ function clearTap(){
+  clearTimeout(alertTap?.timer);alertTap=null
+ }
+ // Notification clicks carry only an expiring opaque ticket, never a URL,
+ // contact or message. A cold start can resolve it once the worker is ready.
+ globalThis.navigator?.serviceWorker?.addEventListener?.('message',async event=>{
+  const {kind,waTicket,delivery}=event.data||{};
+  if(!event.isTrusted||!event.source||kind!=='genie-wa-open'||typeof waTicket!=='string'||!ticketPattern.test(waTicket))return;
+  const sw=navigator.serviceWorker;
+  if(event.source!==sw.controller&&event.source!==(await sw.ready).active)return;
+  event.ports[0]?.postMessage('received');
+  if(alertTap?.ticket===waTicket||delivery&&delivery===lastAlertDelivery)return;
+  lastAlertDelivery=delivery;
+  clearTap();
+  alertTap={ticket:waTicket,until:Date.now()+60000,timer:setTimeout(clearTap,60000)};
+  window.dispatchEvent(new Event('geniewaalert'))
+ });
+ function unlinkAlerts(){
+  clearTap();
+  window.geniePush?.whatsapp?.(null);
+  window.genieWaPush?.linked?.(null)
+ }
  function finish(id,result){
   const job=pending.get(id);
   if(!job)return;
   clearTimeout(job.timer);pending.delete(id);
   job.resolve(result)
  }
- function stop(error='cancelled'){
+ function stop(error='cancelled',ended=false){
   const current=worker;worker=null;
   current?.terminate();
+  if(current&&!ended){
+   window.geniePush?.whatsapp?.(null,false);
+   window.genieWaPush?.offline?.()
+  }
   clearGrants();
   for(const id of pending.keys())finish(id,{error})
  }
  function launch(){
   const owner=worker=new Worker('/iphone/wa/worker.js',{type:'module'});
-  let ready=false,requestedPersistence=false;
+  let ready=false,requestedPersistence=false,watching=false,onlineAccount='';
+  function startAlerts(result){
+   if(!watching){
+    watching=true;
+    const read=async phase=>worker===owner&&['start','watch','disable'].includes(phase)?
+     post({op:'browserAlert',phase}):{unlinked:true};
+    read.isOpen=jid=>window.waChat?.reading?.(jid);
+    window.geniePush?.whatsapp?.(read)
+   }
+   if(result.phase!=='online'||!result.account){
+    if(onlineAccount){onlineAccount='';window.genieWaPush?.offline?.()}
+    return
+   }
+   const account=result.account;
+   if(onlineAccount===account)return;
+   onlineAccount=account;
+   const submit=async request=>{
+    if(worker!==owner||onlineAccount!==account||!request)return {error:'unavailable'};
+    // Copy only JSON data, rejecting case-insensitive aliases before Go decoding.
+    const payload=JSON.parse(JSON.stringify(request));
+    if(!['browserPushKey','browserPushRegister'].includes(payload?.op)||
+       Object.keys(payload).some(k=>['op','account'].includes(k.toLowerCase())&&k!==k.toLowerCase()))return {error:'invalid'};
+    return post({...payload,account})
+   };
+   window.genieWaPush?.linked?.(account,submit)
+  }
   function fail(error){
    if(owner!==worker)return;
    retryAt=Date.now()+5000;
@@ -1237,14 +1548,18 @@ window.geniePush=(()=>{
      // Best effort only. The browser controls eviction and user settings.
      try{globalThis.navigator?.storage?.persist?.().catch(()=>{})}catch{}
     }
-    if(ended)remember(false);
+    if(ended){remember(false);unlinkAlerts()}
     else if(['state','watchPair','pair','pairQR','cancel'].includes(job.op)){
      if(result.linked||['pairing','code','qr'].includes(result.phase))remember(true);
-     else if(['idle','expired','error'].includes(result.phase))remember(false)
+     else if(['idle','expired','error'].includes(result.phase)){
+      if((watching||linked&&job.op==='state')&&result.phase==='idle'){watching=false;onlineAccount='';unlinkAlerts()}
+      remember(false)
+     }
+     if(result.linked)startAlerts(result)
     }
    }
    finish(data.id,result);
-   if(ended)stop()
+   if(ended)stop('cancelled',true)
   }
  }
  // Requests use independent IDs. A pending watchPair must never prevent
@@ -1510,6 +1825,17 @@ window.geniePush=(()=>{
  }
  const host=window.GenieWhatsApp;
  host.hasSession=()=>linked;
+ host.takeAlert=async()=>{
+  const owner=worker,tap=alertTap;
+  if(!tap||tap.busy||!owner||!linked||document.hidden||leaving||Date.now()>=tap.until)return null;
+  tap.busy=true;
+  const result=await post({op:'browserAlert',phase:tap.ticket});
+  tap.busy=false;
+  if(alertTap!==tap||worker!==owner||document.hidden||leaving||Date.now()>=tap.until||result.error||result.retry)return null;
+  clearTap();
+  if(!result.jid)return null;
+  return {jid:result.jid,name:result.name,group:!!result.group}
+ };
  host.mediaBlob=(token,size,current)=>readLease(token,size,current,false);
  host.saveVisual=async(filename,token,size,current)=>{
   const blob=await readLease(token,size,current,true);
@@ -27571,8 +27897,10 @@ window.genieFriends=(()=>{
      if(!restored)notice(stage.dir==='ltr'?'Retrying local chat history…':'מנסים שוב לטעון את השיחות…')
     }
     if(callRevision===callSurface.revision)syncCall(state.call,true);
-    if(state.alertChat?.jid&&!lastCall&&!state.call&&!document.hidden&&host?.alertsEnabled?.()){
-     await openNotification(state.alertChat,state.rev);
+    if(!lastCall&&!state.call&&!document.hidden&&(host?.takeAlert||state.alertChat?.jid&&host?.alertsEnabled?.())){
+     const target=host?.takeAlert?await host.takeAlert():state.alertChat;
+     if(id!==attempt||!live)return;
+     if(target?.jid&&!document.hidden)await openNotification(target,state.rev);
      if(id!==attempt||!live)return
     }
     observedRevision=state.rev;
@@ -27622,6 +27950,7 @@ window.genieFriends=(()=>{
  }
  document.addEventListener('visibilitychange',()=>{if(enabled)schedule(document.hidden?0:100)});
  window.addEventListener('pageshow',e=>{if(e.persisted&&enabled)schedule(0)});
+ window.addEventListener('geniewaalert',()=>{if(enabled)schedule(0)});
  const inboxQuery=()=>inboxMain.searchesWhatsApp()?search.value.trim():'';
  async function refresh(append=false,restore=false){
   if(!live||fetching)return false;
@@ -27656,6 +27985,10 @@ window.genieFriends=(()=>{
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
      t.draftAt=drafts.has(c.jid)?draftTimes.get(c.jid)??(drafts.get(c.jid)?c.draftAt:0):c.draftAt;
      Object.assign(t,{archiveOwner:workStatus.account,identityPhone:c.identityPhone,draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,pinRank:Number(c.pinRank)||0,muted:!!c.muted,archived:c.archived,unread:c.unread});
+     if(t===active&&t.wa&&glass.classList.contains('thread')){
+      const label=who.querySelector('strong');
+      if(label&&label.textContent!==t.name)label.textContent=t.name
+     }
      t.inboxPreview=c.at?linkedInboxPreview(c):null;
      if(t!==active)t.posts=t.inboxPreview?[t.inboxPreview]:[];
      next.set(c.jid,t)
@@ -32427,6 +32760,7 @@ function openGroupCreator(){
    if(result.error==='cancelled')return;
    notice(result.error?inboxLabel('יש לאשר התראות עבור ג׳יני בהגדרות Android','Allow Genie notifications in Android settings'):host.alertsEnabled()?inboxLabel('התראות Genie Chat פעילות','Genie Chat notifications are on'):inboxLabel('ההתראות כובו','Notifications are off'))
   }]]:[];
+  if(host?.takeAlert&&window.geniePermissions)alerts.push(['waAlert',inboxLabel('התראות WhatsApp','WhatsApp alerts'),()=>window.geniePermissions.open()]);
   if(host?.notificationOptions&&host.alertsEnabled())alerts.unshift(['waAlert',stage.dir==='ltr'?'Notification style and sounds':'סגנון וצלילי התראות',()=>host.notificationOptions(stage.dir==='ltr')]);
   return [['search',inboxLabel('חיפוש בכל ההודעות','Search all messages'),()=>findLibrary()],['statusFeed',stage.dir==='ltr'?'Status':'סטטוס',openStatus],['waChannels',stage.dir==='ltr'?'Channels':'ערוצים',openChannels],['people',inboxLabel('קבוצה חדשה','New group'),openGroupCreator],...alerts,...(glass.dataset.wa==='offline'?[['waPhone',inboxLabel('חיבור מחדש','Reconnect'),()=>ask('retry')]]:[]),['waPhone',inboxLabel('ניתוק WhatsApp','Disconnect WhatsApp'),logout]]
  }
@@ -32473,7 +32807,7 @@ function openGroupCreator(){
   }catch{if(current())notice(inboxLabel('לא ניתן לשמור עותק','Couldn’t save a copy'))}
   finally{if(token)ask('closeAudio',{id:token});copying=false}
  }
- return {welcome(){enabled=true;intro()},start,back,refreshCallStrip:callSurface.refresh,trimImages,previewBytes,clearPreviewCache,refreshMediaRules,saveSelectedMedia,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,pendingText,holdSubmittedDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,fitMedia,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
+ return {welcome(){enabled=true;intro()},start,back,refreshCallStrip:callSurface.refresh,reading:jid=>active?.wa&&active.jid===jid&&!active.historical&&glass.dataset.page==='chat'&&glass.classList.contains('thread')&&stage.classList.contains('in-chat'),trimImages,previewBytes,clearPreviewCache,refreshMediaRules,saveSelectedMedia,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,pendingText,holdSubmittedDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,fitMedia,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
   beginUpload,cancelInboxOpen,callHeader,activity:chatActivity,
   get draftScope(){return live&&workStatus.account?draftScope:null},
   get archiveOwner(){return live?workStatus.account:null},

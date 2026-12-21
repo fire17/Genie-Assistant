@@ -3372,10 +3372,10 @@
             {
               "id": "R446",
               "request": "Receive opt-in Web Push alerts for new messages on installed iPhones and return to Genie from the notification.",
-              "progress": 76,
+              "progress": 83,
               "quality": "test",
               "priority": 0,
-              "note": "On the published site a real isolated peer completed registration, a test dispatch and revocation in WebKit with a simulated push service. Offline tests cover safe notification contents and click routing. Verify Apple delivery on physical iOS. Browser chats and other sources still need a background sender."
+              "note": "The installed app can receive agent pushes and local WhatsApp alerts. Separate direct WhatsApp subscription registration and generic notifications are tested with simulated endpoints. Confirm physical Apple delivery while suspended. Keep registration and delivery distinct."
             },
             {
               "id": "R447",
@@ -3428,18 +3428,34 @@
             {
               "id": "R453",
               "request": "Match Android WhatsApp onboarding on iPhone, from the welcome and phone number through code handoff, cancel, retry, approval and return to the inbox.",
-              "progress": 88,
+              "progress": 96,
               "quality": "test",
               "priority": 0,
-              "note": "Corrected a reproducible phone-code rejection in WebKit. Simulated approval, copy, timeout recovery without another request, retry and restart passed. WebKit also upgraded from the previous cached release and reached the live QR on the iPhone layout. Check switching apps, paste, approval and inbox on a physical iPhone."
+              "note": "Phone-code approval and entry into a linked inbox confirmed on iPhone. WebKit checked retries, clipboard and cached upgrades. Verify repeat installs, app switching and cancellation on more devices."
             },
             {
               "id": "R454",
               "request": "Link WhatsApp directly in the installed browser app and keep the session and synced history locally without a computer or hosted companion.",
-              "progress": 76,
+              "progress": 85,
               "quality": "test",
               "priority": 0,
-              "note": "Use direct WebAssembly with local SQLite when functional. Keep an in-browser Linux runtime as a fallback to evaluate if necessary. A live WebKit comparison with a reserved test number and notifications disabled reproduced rejection with the old browser label and reached an eight-character code with the corrected one. QR, local restart, rollback, isolation and synthetic delivery were checked. Verify real account approval, history and delivery on iPhone. Browser calls and background delivery remain open."
+              "note": "Direct WebAssembly and OPFS SQLite reached a linked inbox on iPhone. Offline tests cover restoring an existing link, delayed names and overlapping history. Verify live message delivery and storage recovery on the phone. Background alerts are tracked separately."
+            },
+            {
+              "id": "R462",
+              "request": "Restore synced WhatsApp contact names on iPhone, including chats that loaded before names, and combine duplicated histories for the same verified account identity.",
+              "progress": 88,
+              "quality": "test",
+              "priority": 0,
+              "note": "Offline WebKit and Chrome restored a synthetic OPFS link with two mapped threads and a late Hebrew name. Go tests verify account scoping, search, group senders, retention of restrictions, replies and drafts. Keep conflicts separate when safe reconciliation is not possible. Verify the updated inbox on a linked phone."
+            },
+            {
+              "id": "R463",
+              "request": "Notify immediately about new WhatsApp messages on iPhone, including an opt-in route while Genie is closed, without a connected computer.",
+              "progress": 74,
+              "quality": "test",
+              "priority": 0,
+              "note": "Local notifications use the linked worker and opaque tap tickets. Dedicated Web Push uses an isolated browser subscription and the authenticated provider key. Synthetic checks cover permission prompts, muted chats, old events, denial, disconnect and failed registration. Live registration and Apple delivery with the app suspended remain unverified."
             },
             {
               "id": "R455",
