@@ -128,13 +128,14 @@ window.waChat=(()=>{
    ++attempt;sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();
    window.chatFeeds.sources()
   },'waText'));
+  page.append(button('Explore demo',demo,'waText'));
   if(window.geniePrivacy){
    const card=node('aside','labPrivacy');
    card.append(node('strong','','Privacy & Capability — No Compromises'),
     node('small','','See the checks others share. Use Incognito for a chat or the entire inbox to withhold Genie’s read and playback receipts, including WhatsApp groups. Read on reply waits for your message. Other apps and provider settings still apply.'));
    page.append(card)
   }
-  page.append(button('Explore demo',demo,'waText'),node('small','waFoot',meta?'Unofficial connections · Sign in on this phone.':'Unofficial linked device · Approve in WhatsApp. Synced history stays on this device.'))
+  page.append(node('small','waFoot',meta?'Unofficial connections · Sign in on this phone.':'Unofficial linked device · Approve in WhatsApp. Synced history stays on this device.'))
  }
  function phoneChoice(primary=false){
   const group=node('div','waAlternative');

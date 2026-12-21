@@ -2059,9 +2059,9 @@
               "id": "R414",
               "request": "Introduce privacy and receipt controls during onboarding. Explain private group browsing and playback, incoming checks and limits of other linked clients.",
               "progress": 100,
-              "quality": "good",
+              "quality": "verified",
               "priority": 1,
-              "note": "The welcome screen explains Incognito and Read on reply with a provider caveat. No promise of anonymous presence or control of other clients."
+              "note": "Onboarding explains Incognito and Read on reply, provider limits and the effect of other clients. A packed compact-screen test checks the demo button is a real tap target alongside the disclosure."
             }
           ]
         },
@@ -2968,10 +2968,10 @@
             {
               "id": "R415",
               "request": "Offer opt-in shake reporting with immediate in-app screen and microphone recording. Allow drawing, color and width controls, undo, redo, clear, preview, discard and explicit submission.",
-              "progress": 94,
-              "quality": "test",
+              "progress": 95,
+              "quality": "verified",
               "priority": 1,
-              "note": "An Android 15 emulator recorded the visible Genie screen, microphone and ink after a shake. The packed test verifies review playback, editing and cancellation. Verify physical gestures and system bar insets across devices."
+              "note": "Android 15 captured the Genie view, mic and ink after a shake. The signed app displayed the preview and played it with system bars clear. A packed lifecycle test verifies restoring the opted-in listener after startup and isolating accounts. Check physical gestures and rotation."
             },
             {
               "id": "R416",

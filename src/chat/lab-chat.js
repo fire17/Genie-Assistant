@@ -271,6 +271,9 @@ window.genieLab=(()=>{
  panel.oncancel=e=>{e.preventDefault();back()};
  host.labArm(false);account('');
  return {open,close,back,row,account,refresh:queue.refresh,pause:capture.cancel,frame:capture.frame,
+  // Restoring preferences can beat Android’s page-ready check on cold launch.
+  // Reapply the current account’s choice once the native host accepts calls.
+  resume(){armed=enabled();host.labArm(armed);queue.refresh()},
   shake(){if(enabled()&&!panel.open&&!capture.active())capture.begin()}}
 })();
 // End of phone Lab.

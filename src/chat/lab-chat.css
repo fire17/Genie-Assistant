@@ -1,3 +1,8 @@
+/* Keep every welcome action reachable above the fold on compact phones. */
+#stage:not(.landscape)[data-wa-screen=welcome] #waGate .waPage:has(.labPrivacy){padding-block:14px}
+#stage:not(.landscape)[data-wa-screen=welcome] #waGate .waPage:has(.labPrivacy) .waHero{width:min(48%,165px);margin-bottom:14px}
+#stage:not(.landscape)[data-wa-screen=welcome] #waGate .waPage:has(.labPrivacy) .waText{min-height:47px;margin-top:3px}
+#stage:not(.landscape)[data-wa-screen=welcome] #waGate .waPage:has(.labPrivacy) .waFoot{margin-top:14px}
 #waGate .labPrivacy{display:grid;gap:4px;text-align:start;width:min(310px,100%);margin:15px auto 2px;padding:14px 16px;border:1px solid #a8f3ef38;border-radius:20px;background:linear-gradient(115deg,#9ffff41a,#aba4ff0d)}
 #waGate .labPrivacy strong{font-size:15px;color:#a6fff2}
 #waGate .labPrivacy small{font-size:13px;line-height:1.43;color:#dce6f6}

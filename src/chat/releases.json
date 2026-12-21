@@ -1,5 +1,13 @@
 [
   {
+    "version": 210,
+    "title": {"he": "ניעור לדיווח והיכרות עם ג׳יני", "en": "Shake to report and welcome screen"},
+    "changes": {
+      "he": ["אם הפעלתם דיווח בניעור, הקיצור יעבוד גם אחרי פתיחה מחדש של ג׳יני.", "כפתור ההדגמה נמצא מעל הסבר הפרטיות כדי שיהיה קל להגיע אליו גם במסך קטן."],
+      "en": ["If you turned on shake reporting, the shortcut stays available when you reopen Genie.", "Explore demo now sits above the privacy guide so it’s easier to reach on small screens."]
+    }
+  },
+  {
     "version": 209,
     "title": {"he": "סידור ערוצים בגרירה או בלחיצה", "en": "Arrange channels by dragging or tapping"},
     "changes": {

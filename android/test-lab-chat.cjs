@@ -52,6 +52,24 @@ function fixture(){
  try{
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort());
   await p.addInitScript(fixture);
+  // Android's accessibility tree exposes clipped buttons even when a tap
+  // would hit the system bar. Check the real hit target before auto-scroll.
+  await p.addInitScript(()=>{
+   if(!location.search.includes('welcome'))return;
+   window.GenieMeta={request(id){queueMicrotask(()=>metaReply(id,'{}'))}};
+   window.GenieProviders={request(id){queueMicrotask(()=>genieProviderReply(id,'{}'))}};
+   window.GenieWhatsApp={request(id){queueMicrotask(()=>waReply(id,'{"linked":false,"phase":"offline"}'))}}
+  });
+  await p.goto('https://appassets.androidplatform.net/index.html?welcome');
+  await p.evaluate(()=>deviceInsets(390,810,40,24,0));
+  const demo=p.getByText('Explore demo',{exact:true});
+  await demo.waitFor();
+  await p.locator('.labPrivacy').waitFor();
+  assert(await demo.evaluate(b=>{
+   const r=b.getBoundingClientRect();
+   return r.bottom<=innerHeight-24&&b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+  }),'Explore demo must be reachable on the welcome screen');
+
   async function enter(){
    await p.goto('https://appassets.androidplatform.net/index.html');
    await p.evaluate(()=>{deviceInsets(390,810,32,24,0);document.getElementById('stage').dir='ltr'});
@@ -108,7 +126,13 @@ function fixture(){
    genieLab.shake();pw.remove()
   });
   assert.equal(await p.locator('.labTools').count(),0);
+  // On a cold launch the app can discard early bridge calls before page readiness.
+  await p.waitForFunction(()=>armed);
+  await p.evaluate(()=>{window.armed=false;deviceEvent('resume','')});
+  await p.waitForFunction(()=>armed);
+  assert.equal(await p.locator('.labTools').count(),0);
   await p.evaluate(()=>genieLab.account('2'.repeat(64)));await p.waitForFunction(()=>!armed);
+  await p.evaluate(()=>deviceEvent('resume',''));assert.equal(await p.evaluate(()=>armed),false);
   assert.equal(await p.locator('.labFace').count(),0);
   assert.deepEqual(errors,[]);
   console.log('Lab gesture opt-in, screen + microphone, ink tools, review, offline queue, manual and temporary routing, revocation and reload passed')
