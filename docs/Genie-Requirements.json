@@ -309,6 +309,38 @@
               "note": "The inbox includes the four filters and a search field. A paired-agent inbox hit now opens on its original message, including Hebrew punctuation and literal search characters. Back restores the search. A stale hit cannot open or mark a different reply. The unread filter includes paired agents and local provider replies. Bulk read captures the displayed list and excludes later arrivals. English and Hebrew fixtures cover filtered, covered and background cases. On a shared name prefix, five search edits preserve all 200 rows in English and Hebrew. Body hits still open the current matching message."
             },
             {
+              "id": "R400",
+              "request": "Switch between Main and individual messaging sources in the inbox, including WhatsApp, SMS and Telegram. Retain All, Unread, Favorites and Groups within a source.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 1,
+              "note": "Design exploration only. Compare a source strip, header picker and side rail before changing the app. Preserve the People and Agents selector and existing lists."
+            },
+            {
+              "id": "R401",
+              "request": "Edit Main from a settings control that zooms out to a page preview. Include WhatsApp by default. Keep SMS and Telegram in their own views unless explicitly included.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 1,
+              "note": "Preview only. Show the effect of source choices before saving and allow cancellation. Other source defaults remain open."
+            },
+            {
+              "id": "R402",
+              "request": "Long-press any conversation to show it on Main or hide it from Main independently of the Genie archive. Keep hidden conversations available in their source.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 1,
+              "note": "Preview only. Keep individual choices separate from source defaults. Retain the choice through archive and restore. Apply visibility to each source before combining previews, order and unread counts."
+            },
+            {
+              "id": "R403",
+              "request": "Filter Telegram channels and conversations with agents by the relevant platform or provider. Support adding individual channels and provider chats to Main.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 1,
+              "note": "Design exploration only. Test channel, group, direct chat and agent provider filters alongside existing inbox filters before implementation."
+            },
+            {
               "id": "R027",
               "request": "Preserve the separate Messages, Projects, Wishes and Calls destinations, including chat history with people and agents and the links between call history and chats.",
               "progress": 100,
