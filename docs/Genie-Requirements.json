@@ -2296,10 +2296,10 @@
             {
               "id": "R421",
               "request": "Show a live nested list of subagents beneath each agent. Keep archived children in an expandable row at the top of each nonempty archive, with current state and parent relationships intact.",
-              "progress": 92,
+              "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "The paired Codex connector streams scoped descendant metadata and reconciles on reconnect. A synthetic WebSocket server verifies status events and archive transitions. Hebrew and English phone tests cover nested archives, empty lists, filters, collapse and disconnection. Older helpers need updating. Providers without a hierarchy stream remain unsupported. Verify with an active paired device."
+              "note": "The updated Codex connector streams scoped status and archive changes and reconciles every six seconds in the foreground. A synthetic WebSocket server verified the event path. English and Hebrew tests on the published Android 216 UI verified nested archives, touch targets, filters, folding, disconnection and empty lists. Check live pairing on a physical phone. Older connectors need an update. Providers without a hierarchy feed remain unsupported."
             }
           ]
         },
