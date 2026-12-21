@@ -105,7 +105,81 @@ async function exercise(browser,dir,smsOnly=false){
    assert.deepEqual(await p.evaluate(()=>ops),[]);
    return
   }
+  async function sortChannels(){
+   const ids=sel=>el(sel+' [data-inbox-source]:visible').evaluateAll(a=>a.map(b=>b.dataset.inboxSource));
+   const order=()=>el('#chatInfo [data-reorder]').evaluateAll(a=>a.map(b=>b.dataset.reorder));
+   const handle=id=>el('#chatInfo [data-reorder='+id+']');
+   const original=['whatsapp','sms','telegram','instagram','messenger','gmail','genie','agents'];
+   const settings=()=>p.evaluate(()=>localStorage.getItem('genie.inbox.sources.v1'));
+   const point=async id=>{
+    const r=await handle(id).boundingBox();
+    return {x:r.x+r.width/2,y:r.y+r.height/2}
+   };
+   const touch=(type,pt)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pt?[pt]:[]});
+   await el('#sourceSettings').tap();
+   assert.deepEqual(await order(),original);
+   const before=await settings();
+   for(const cancel of [true,false]){
+    await touch('touchStart',await point('telegram'));
+    await touch('touchMove',await point('whatsapp'));
+    await el('.sourceLift').waitFor();
+    assert.equal(await settings(),before,'Dragging must not persist before drop');
+    await touch(cancel?'touchCancel':'touchEnd');
+    await el('.sourceLift').waitFor({state:'hidden'});
+    if(cancel)assert.deepEqual(await order(),original)
+   }
+   assert.deepEqual(await order(),['telegram','whatsapp','sms',...original.slice(3)]);
+   assert.equal(await handle('telegram').getAttribute('aria-expanded'),'false');
+   assert.equal(await toggle('telegram').getAttribute('aria-checked'),'false');
+   await handle('messenger').tap();
+   await el('#chatInfo .sourceMove:visible').first().tap();
+   await handle('messenger').tap();
+   assert.equal(await toggle('messenger').getAttribute('aria-checked'),'true');
+   // Drag from the bottom past the top of the viewport. Scrolling should
+   // continue with a stationary finger and stop on release.
+   await handle('agents').scrollIntoViewIfNeeded();
+   const bottom=await point('agents');
+   const panel=await el('[data-source-list]').boundingBox();
+   await touch('touchStart',bottom);
+   await touch('touchMove',{x:bottom.x,y:panel.y+1});
+   await p.waitForFunction(()=>document.querySelector('[data-source-list]').scrollTop===0);
+   await touch('touchEnd');
+   assert.equal((await order())[0],'agents');
+   await handle('agents').press('End');
+   await handle('agents').press('Home');
+   assert(await handle('agents').evaluate(h=>h===document.activeElement));
+   await handle('agents').press('ArrowDown');
+   const custom=['telegram','agents','whatsapp','sms','messenger','instagram','gmail','genie'];
+   assert.deepEqual(await order(),custom);
+   assert.deepEqual(await el('.mainIcons .feedMark').evaluateAll(a=>a.map(i=>i.dataset.source)),
+    custom.filter(id=>!['sms','telegram'].includes(id)));
+   await el('#chatInfo .infoBar button').tap();
+   const quick=['main',...custom.slice(0,4)];
+   assert.deepEqual(await ids('#sourceStrip'),quick);
+   await el('#sourceGridKey').tap();
+   assert.deepEqual(await ids('#sourceGrid'),['main',...custom]);
+   await el('#sourceGrid [data-inbox-source=gmail]').tap();
+   assert.deepEqual(await ids('#sourceStrip'),[...quick.slice(0,4),'gmail']);
+   await select('main');
+   assert.deepEqual(await ids('#sourceStrip'),quick);
+   await checkMain();
+   assert.deepEqual(await p.evaluate(()=>ops),[]);
+   await enter();
+   assert.deepEqual(await ids('#sourceStrip'),quick);
+   await el('#sourceSettings').tap();
+   assert.deepEqual(await order(),custom);
+   await toggle('sms').tap();await toggle('sms').tap();
+   assert.deepEqual(JSON.parse(await settings()).order,custom);
+   await handle('agents').press('End');
+   await handle('telegram').press('ArrowDown');
+   await handle('telegram').press('ArrowDown');
+   await handle('messenger').press('ArrowDown');
+   assert.deepEqual(await order(),original);
+   await el('#chatInfo .infoBar button').tap();
+   assert.deepEqual(await ids('#sourceStrip'),['main',...original.slice(0,4)])
+  }
   await enter();
+  await sortChannels();
   await checkMain();
   assert.equal(await key('main').locator('.sourceName').textContent(),dir==='rtl'?'ראשי':'Main');
   const compact=await el('#sourceStrip button:visible, #sourceSettings').evaluateAll(items=>items.every(el=>{
@@ -236,6 +310,6 @@ async function exercise(browser,dir,smsOnly=false){
  try{
   for(const dir of ['ltr','rtl'])await exercise(browser,dir);
   await exercise(browser,'ltr',true);
-  console.log('Main defaults, sources, Telegram and agent filters, merged previews, overrides, local archive and standalone SMS passed')
+  console.log('Main defaults, channel order, sources, Telegram and agent filters, merged previews, overrides, local archive and standalone SMS passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

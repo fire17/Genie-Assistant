@@ -2,8 +2,7 @@
 // chosen in a room or reads raw contacts to derive an unread count.
 window.sourceStrip=(()=>{
  const l=inboxLabel,strip=by('sourceStrip'),settings=by('sourceSettings');
- const fixed=['main','whatsapp','sms','telegram'];
- const ids=['main',...inboxMain.ids];
+ const slots=4,order=()=>['main',...inboxMain.ids];
  const labels={main:['ראשי','Main'],whatsapp:['וואטסאפ','WhatsApp'],sms:['SMS','SMS'],
   telegram:['טלגרם','Telegram'],instagram:['אינסטגרם','Instagram'],messenger:['מסנג׳ר','Messenger'],
   gmail:['Gmail','Gmail'],genie:['ג׳יני','Genie'],agents:['סוכנים','Agents']};
@@ -60,7 +59,7 @@ window.sourceStrip=(()=>{
    if(e.key==='F10'&&e.shiftKey){e.preventDefault();held=false;edit()}
   };
   let signature;
-  return {button,update(selected,counts){
+  return {id,button,update(selected,counts){
    const count=counts[id]||0,name=label(id),next=name+'/'+selected+'/'+count;
    if(signature===next)return;
    signature=next;
@@ -71,8 +70,16 @@ window.sourceStrip=(()=>{
    button.setAttribute('aria-label',button.title)
   }}
  }
- const quick=ids.map(id=>control(id,false));
+ const quick=order().map(id=>control(id,false));
  strip.replaceChildren(...quick.map(c=>c.button),gridKey);
+ function arrange(entries,parent,before=null){
+  const ids=order();
+  if(entries.every((entry,i)=>entry.id===ids[i]))return;
+  const focused=document.activeElement;
+  entries.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));
+  for(const entry of entries)parent.insertBefore(entry.button,before);
+  if(entries.some(c=>c.button===focused))focused.focus({preventScroll:true})
+ }
  let picker=null;
  function openGrid(){
   if(!inputAllowed())return;
@@ -81,11 +88,11 @@ window.sourceStrip=(()=>{
   panel.setAttribute('aria-modal','true');
   const head=node('div','sourceGridHead'),title=node('strong'),close=btn(null,'',hideMenu);
   close.append(iconEl('x'));head.append(title,close);
-  const entries=ids.map(id=>control(id,true));
+  const entries=order().map(id=>control(id,true));
   const grid=node('div','sourceTiles');grid.append(...entries.map(c=>c.button));
   const manageKey=btn(null,'',()=>manage()),caption=node('span');
   manageKey.id='sourceGridManage';manageKey.append(iconEl('sourceGear'),caption);
-  panel.append(head,grid,manageKey);picker={panel,entries,title,close,caption};
+  panel.append(head,grid,manageKey);picker={panel,entries,grid,title,close,caption};
   panel.onkeydown=e=>{
    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();hideMenu();return}
    if(e.key==='Tab'){
@@ -118,7 +125,9 @@ window.sourceStrip=(()=>{
   if(strip.hidden===show)strip.hidden=settings.hidden=!show;
   if(!show)return;
   const current=inboxMain.active,counts=inboxMain.counts();
-  const fifth=fixed.includes(current)?'instagram':current;
+  arrange(quick,strip,gridKey);
+  // Main stays pinned. A source opened from overflow borrows only the last slot.
+  const overflow=quick.findIndex(c=>c.id===current)>slots;
   const title=l('מקורות','Sources');
   if(strip.getAttribute('aria-label')!==title||!settings.title){
    strip.setAttribute('aria-label',title);
@@ -126,7 +135,7 @@ window.sourceStrip=(()=>{
    gridKey.title=l('כל המקורות','All sources');gridKey.setAttribute('aria-label',gridKey.title)
   }
   for(const [i,entry] of quick.entries()){
-   const id=ids[i],visible=fixed.includes(id)||id===fifth;
+   const id=entry.id,visible=i<slots||id===current||i===slots&&!overflow;
    if(entry.button.hidden===visible)entry.button.hidden=!visible;
    entry.update(id===current,counts)
   }
@@ -134,7 +143,8 @@ window.sourceStrip=(()=>{
    picker.panel.setAttribute('aria-label',title);picker.title.textContent=title;
    picker.close.setAttribute('aria-label',l('סגירה','Close'));
    picker.caption.textContent=editLabel();
-   picker.entries.forEach((entry,i)=>entry.update(ids[i]===current,counts))
+   arrange(picker.entries,picker.grid);
+   picker.entries.forEach(entry=>entry.update(entry.id===current,counts))
   }
  }
  render();

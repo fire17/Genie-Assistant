@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 161/421 done · 91% complete · 229/416 good or verified
+**Current work** · 162/422 done · 91% complete · 230/417 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,11 +85,11 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 60/248 done · 91% complete · 116/246 good or verified
+Rank 10 · P0 · 61/249 done · 91% complete · 117/247 good or verified
 
 ### Navigation and lists
 
-Rank 5 · P1 · 16/24 done · 96% complete · 20/24 good or verified
+Rank 5 · P1 · 17/25 done · 97% complete · 21/25 good or verified
 
 - [x] **R022 · P2 · #19 · 100% · Looks good** — Show Chat, Wishes, Projects and Calls in reading order. Mirror the dock for RTL. Keep one Magic Line without a delayed duplicate during transitions.
   - Wishes now comes before Projects. The compact dock replaces the earlier launcher-height target. Navigation tests cover both directions, selected highlights, tap targets and keyboard focus. Verify physical accessibility traversal.
@@ -105,7 +105,7 @@ Rank 5 · P1 · 16/24 done · 96% complete · 20/24 good or verified
   - Touch and native-panel inbox checks in both directions cover title, back navigation, search, filters, archive, empty state and new chat. Root has no Back button.
 - [x] **R317 · P2 · #21 · 100% · Looks good** — Use the inbox chevron for Back in Wishes and Projects.
   - Navigation tests compare path, 27px icon box and mirrored direction with the New Chat chevron, then return to Chat from both tabs.
-- [x] **R024 · P3 · #24 · 100% · Looks good** — Put a vertical three-dot menu on the left. Hide the quick Genie action in this header for now.
+- [x] **R024 · P3 · #25 · 100% · Looks good** — Put a vertical three-dot menu on the left. Hide the quick Genie action in this header for now.
   - The inbox uses a vertical menu and hides the former header shortcut in the default layout.
 - [ ] **R025 · P1 · #4 · 98% · Verified** — Put new conversation just above the dock. Reduce wasted space near the line. Hide chat filters while scrolling down and bring them back when needed.
   - The filter strip now scrolls with the inbox. Packaged tests cover four update banner and archive combinations, rapid reversals, a shortcut appearing mid-scroll, horizontal gestures and both directions. New chat stays above the dock or in the landscape header. Recheck on physical phones with large text.
@@ -115,6 +115,8 @@ Rank 5 · P1 · 16/24 done · 96% complete · 20/24 good or verified
   - The source strip and grid use the same loaded chats. Android test-main-inbox covers counts, isolated search, both directions and standalone entry. A portrait keyboard originally moved Search and its results. The fixed strip stayed in place at three keyboard sizes in test-viewport. Landscape search collapses it for extra room.
 - [x] **R401 · P1 · #10 · 100% · Verified** — Edit Main from one Channels and connections screen with a zoom-out preview. Manage each connection and its Show on Main by default switch independently. Include WhatsApp by default. Keep SMS and Telegram in their own views unless explicitly included.
   - The gear and source long press open the same screen. Changes save immediately on this device and can be reversed with the same switch. The preview follows the switches. Android test-main-inbox checks all eight defaults, connection navigation, persistence and isolation from provider operations. Live account changes remain untested.
+- [x] **R418 · P2 · #24 · 100% · Verified** — Reorder channels in Channels and connections. Keep the first four shortcuts beside Main and use the same saved order in the full grid without changing chat visibility.
+  - Android test-main-inbox covers English and Hebrew touch dragging, edge scrolling, cancellation, tap arrows, keyboard movement, reload, the active overflow shortcut and isolation from connection actions. Settings are local to the device.
 - [x] **R402 · P1 · #11 · 100% · Verified** — Long-press any conversation to show it on Main or hide it from Main independently of the Genie archive. Keep hidden conversations available in their source.
   - Android test-main-inbox checks per-route Main choices before combining previews and unread counts, reset to inherited defaults, account changes and archive restoration. Android test-inbox-archive covers undo and multi-selection.
 - [x] **R403 · P1 · #12 · 100% · Verified** — Filter Telegram channels and conversations with agents by the relevant platform or provider. Support adding individual channels and provider chats to Main.

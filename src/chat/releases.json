@@ -1,5 +1,13 @@
 [
   {
+    "version": 206,
+    "title": {"he": "סידור קיצורי הדרך לערוצים", "en": "Arrange your channel shortcuts"},
+    "changes": {
+      "he": ["במסך ״ערוצים וחיבורים״ גררו את הנקודות או לחצו עליהן להצגת חצים. ארבעת הערוצים הראשונים יופיעו לצד ״ראשי״. הסדר נשמר במכשיר.", "סידור קיצורי הדרך לא משנה אילו שיחות מופיעות בראשי."],
+      "en": ["In Channels and connections, drag the dots or tap them for arrows. The first four channels appear beside Main. Genie remembers the order on this device.", "Moving a shortcut keeps your choices about which chats appear on Main."]
+    }
+  },
+  {
     "version": 205,
     "title": {"he": "סידור שיחות, פרטיות ומעבדת ג׳יני", "en": "Organize chats, choose your privacy and try Genie Lab"},
     "changes": {

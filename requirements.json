@@ -325,6 +325,14 @@
               "note": "The gear and source long press open the same screen. Changes save immediately on this device and can be reversed with the same switch. The preview follows the switches. Android test-main-inbox checks all eight defaults, connection navigation, persistence and isolation from provider operations. Live account changes remain untested."
             },
             {
+              "id": "R418",
+              "request": "Reorder channels in Channels and connections. Keep the first four shortcuts beside Main and use the same saved order in the full grid without changing chat visibility.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 2,
+              "note": "Android test-main-inbox covers English and Hebrew touch dragging, edge scrolling, cancellation, tap arrows, keyboard movement, reload, the active overflow shortcut and isolation from connection actions. Settings are local to the device."
+            },
+            {
               "id": "R402",
               "request": "Long-press any conversation to show it on Main or hide it from Main independently of the Genie archive. Keep hidden conversations available in their source.",
               "progress": 100,

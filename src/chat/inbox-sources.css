@@ -15,10 +15,27 @@
 .mainSide i:nth-child(3){width:65%}
 #chatInfo .mainSection{display:block;font-size:14px;font-weight:520;color:#b0f8ed;margin-top:1px}
 #chatInfo .mainHint{font-size:14px;line-height:1.42;margin:5px 4px 15px}
-.sourceList{background:#101c343d;border-radius:22px;border:1px solid #d9e6ff24;overflow:hidden}
+.sourceAnnouncement{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#chatInfo .sourceList+.mainHint{margin-top:13px}
+.sourceList{position:relative;overflow-anchor:none;background:#101c343d;border-radius:22px;border:1px solid #d9e6ff24;overflow:hidden}
 .sourceSetting{display:flex;align-items:center;min-width:0;padding-inline-end:6px}
 .sourceSetting+.sourceSetting{border-top:1px solid #d9e6ff1c}
-#glass .sourceSetting .feedItem{background:transparent;min-width:0;flex:1;margin:0;padding:13px 10px 13px 14px;opacity:1}
+#glass .sourceSetting .feedItem{background:transparent;min-width:0;flex:1;margin:0;padding:13px 0;gap:9px;opacity:1}
+.sourceSetting:nth-child(-n+4){background:#a3fff908}
+.sourceSetting:nth-child(5){border-top-color:#a7fff55c}
+#glass .sourceSetting :is(.sourceGrip,.sourceMove){flex:none;border-radius:15px;background:none;color:var(--quiet);padding:0;width:44px;height:52px}
+#glass .sourceSetting .sourceGrip{cursor:grab;touch-action:none;user-select:none;-webkit-touch-callout:none}
+.sourceGrip:before{content:'';width:16px;height:24px;background:radial-gradient(circle,#bacde3 1.7px,transparent 2.1px) 0 0/8px 8px}
+#glass .sourceSetting .sourceMove{color:var(--ice)}
+#glass .sourceSetting .sourceMove:disabled{opacity:.28}
+#stage #glass .sourceMove svg.next{scale:none;rotate:-90deg;width:20px;height:20px}
+#stage #glass .sourceMove:last-child svg.next{rotate:90deg}
+#glass .sourceSetting :is(.sourceGrip[aria-expanded=true],.sourceMove:enabled:active){background:#a3fff915}
+.sourceSetting.sourceLift{position:relative;z-index:2;background:#324968;border-radius:16px;box-shadow:0 5px 14px #07133055,inset 0 0 0 1px #a7fff56b}
+#glass .sourceLift .sourceGrip{cursor:grabbing}
+@media(prefers-reduced-motion:no-preference){
+ .sourceDragging .sourceSetting:not(.sourceLift){transition:transform .15s ease-out}
+}
 #glass .sourceSetting .feedItem:enabled:active{background:#c7ffff12}
 #glass .sourceSetting .feedItem:enabled bdi+bdi{color:#a3eeef}
 #glass .sourceSetting .feedItem bdi+bdi{font-size:13px;line-height:1.4}

@@ -10,7 +10,96 @@ function channelCenter(body,focus){
  const headline=node('span','mainHeading'),icons=node('span','mainIcons');
  headline.append(iconEl('sourceHome'),node('bdi','',l('ראשי','Main')));
  main.append(headline,icons);main.setAttribute('aria-label',l('חזרה לראשי','Open Main'));
- const controls=new Map();
+ const controls=new Map(),status=node('span','sourceAnnouncement');
+ status.setAttribute('role','status');
+ let expanded=null,drag=null;
+ function expand(id){
+  expanded=id;
+  for(const [key,c] of controls){
+   const open=key===id;
+   c.handle.setAttribute('aria-expanded',String(open));
+   c.toggle.hidden=open;c.up.hidden=c.down.hidden=!open
+  }
+ }
+ function move(id,to,focus){
+  if(!body.isConnected||drag||!inboxMain.moveSource(id,to))return;
+  const c=controls.get(id);
+  body.updateMain();
+  if(focus)(focus.disabled?c.handle:focus).focus({preventScroll:true});
+  c.row.scrollIntoView({block:'nearest',behavior:'instant'});
+  status.textContent=c.name+' · '+(to+1)+' / '+controls.size
+ }
+ // Translate rows until drop. Reparenting the captured handle mid-gesture
+ // would cancel touch input and a cancelled gesture must leave no edits.
+ function drawDrag(){
+  const d=drag;
+  cancelAnimationFrame(d.frame);
+  if(!body.isConnected||chatInfo.hidden||d.order!==inboxMain.ids)return finish(false);
+  const bounds=body.getBoundingClientRect(),scale=bounds.height/body.offsetHeight;
+  if(!scale)return finish(false);
+  const edge=Math.min(54*scale,bounds.height/4);
+  const dy=Math.min(1,Math.max(0,(d.y-bounds.bottom+edge)/edge))-
+           Math.min(1,Math.max(0,(bounds.top+edge-d.y)/edge));
+  const before=body.scrollTop;
+  if(dy)body.scrollTop+=dy*11;
+  if(body.scrollTop!==before)d.frame=requestAnimationFrame(drawDrag);
+  const delta=(d.y-d.start)/scale+body.scrollTop-d.scroll;
+  const end=list.clientHeight-d.top-d.height;
+  const offset=Math.max(-d.top,Math.min(end,delta));
+  // Shift each neighbour as the leading edge crosses its midpoint. Rows
+  // can have different heights when a connection label wraps.
+  const leading=d.top+offset+(offset>0?d.height:0);
+  d.to=d.slots.filter(s=>s.row!==d.row&&s.center<leading).length;
+  d.slots.forEach(({row},i)=>{
+   const y=row===d.row?offset:i>=d.to&&i<d.from?d.height:i<=d.to&&i>d.from?-d.height:0;
+   row.style.transform=y?'translateY('+y+'px)':''
+  })
+ }
+ function finish(commit){
+  const d=drag;if(!d)return;
+  drag=null;cancelAnimationFrame(d.frame);
+  d.row.classList.remove('sourceLift');
+  list.classList.remove('sourceDragging');
+  for(const {row} of d.slots)row.style.transform='';
+  if(commit&&d.order===inboxMain.ids)move(d.id,d.to)
+ }
+ function grip(id,name,row){
+  let moved=false;
+  const handle=btn(null,'sourceGrip',e=>{
+   if(moved&&e.detail)return;
+   expand(expanded===id?null:id)
+  });
+  handle.dataset.reorder=id;
+  handle.setAttribute('aria-label',l('שינוי סדר','Reorder')+' · '+name);
+  handle.setAttribute('aria-expanded','false');
+  handle.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown Home End');
+  handle.onkeydown=e=>{
+   if(e.key==='Escape'){if(drag)finish(false);else expand(null);return}
+   const order=inboxMain.ids,i=order.indexOf(id);
+   const to={ArrowUp:i-1,ArrowDown:i+1,Home:0,End:order.length-1}[e.key];
+   if(Number.isInteger(to)){e.preventDefault();move(id,to,handle)}
+  };
+  handle.onpointerdown=e=>{
+   if(!e.isPrimary||e.button!==0||drag)return;
+   handle.setPointerCapture(e.pointerId);
+   moved=false;
+   const order=inboxMain.ids,from=order.indexOf(id);
+   drag={id,row,order,from,to:from,pointer:e.pointerId,start:e.clientY,scroll:body.scrollTop,
+    top:row.offsetTop,height:row.offsetHeight,slots:Array.from(list.children,r=>({row:r,center:r.offsetTop+r.offsetHeight/2}))}
+  };
+  handle.onpointermove=e=>{
+   if(drag?.pointer!==e.pointerId)return;
+   if(!moved){
+    if(Math.abs(e.clientY-drag.start)<5)return;
+    moved=true;row.classList.add('sourceLift');list.classList.add('sourceDragging')
+   }
+   drag.y=e.clientY;drawDrag()
+  };
+  handle.onpointerup=e=>{if(drag?.pointer===e.pointerId)finish(moved)};
+  handle.onlostpointercapture=handle.onpointercancel=e=>{if(drag?.pointer===e.pointerId)finish(false)};
+  handle.oncontextmenu=e=>e.preventDefault();
+  return handle
+ }
  for(const button of body.querySelectorAll('.feedItem[data-provider]')){
   const id=button.dataset.provider,name=button.querySelector('bdi').textContent;
   const row=node('div','sourceSetting'),toggle=btn(null,'mainSwitch',()=>{
@@ -21,10 +110,18 @@ function channelCenter(body,focus){
   toggle.dataset.mainDefault=id;toggle.setAttribute('role','switch');
   toggle.setAttribute('aria-label',title+' · '+name);
   toggle.append(node('span'));
-  row.append(button,toggle);list.append(row);controls.set(id,toggle)
+  const handle=grip(id,name,row);
+  function arrow(delta,label){
+   const key=btn(null,'sourceMove',()=>move(id,inboxMain.ids.indexOf(id)+delta,key));
+   key.hidden=true;key.setAttribute('aria-label',label+' · '+name);key.append(iconEl('next'));
+   return key
+  }
+  const up=arrow(-1,l('הזזה למעלה','Move up')),down=arrow(1,l('הזזה למטה','Move down'));
+  row.append(handle,button,toggle,up,down);
+  controls.set(id,{row,handle,toggle,up,down,name})
  }
  function highlight(id){
-  const toggle=controls.get(id);
+  const toggle=controls.get(id)?.toggle;
   if(!toggle||!body.isConnected)return;
   const row=toggle.parentElement;
   row.scrollIntoView({block:'nearest',behavior:'instant'});
@@ -38,14 +135,27 @@ function channelCenter(body,focus){
   for(let i=0;i<3;i++)page.append(node('i'));
   return page
  }
- preview.append(side('whatsapp'),main,side('telegram'));
- const info=node('p','mainHint',l('לחיצה ארוכה על שיחה מאפשרת לבחור בנפרד. השינוי לא משפיע על החיבור או על הארכיון.',
+ const info=node('p','mainHint',l('ארבעת הערוצים הראשונים יופיעו לצד ״ראשי״. לשינוי הסדר גררו את הנקודות או לחצו עליהן להצגת חצים.',
+  'The first four channels appear beside Main. Drag the dots to reorder, or tap them for arrows.'));
+ const hint=node('p','mainHint',l('לחיצה ארוכה על שיחה מאפשרת לבחור בנפרד. השינוי לא משפיע על החיבור או על הארכיון.',
   'Long-press a chat to choose individually. Connections and archives stay as they are.'));
  chatInfo.querySelector('.infoBar h2').append(node('span','mainSection',title));
- body.prepend(preview,info,list);
+ body.prepend(preview,info,list,hint,status);
+ let displayed='';
  body.updateMain=()=>{
-  const enabled=[];
-  for(const [id,toggle] of controls){
+  const enabled=[],order=inboxMain.ids;
+  if(displayed!==order.join()){
+   finish(false);displayed=order.join();
+   preview.replaceChildren(side(order[0]),main,side(order[1]));
+   for(const [i,id] of order.entries()){
+    const c=controls.get(id);
+    if(!c)continue;
+    c.up.disabled=i===0;c.down.disabled=i===order.length-1;
+    if(list.children[i]!==c.row)list.insertBefore(c.row,list.children[i]||null)
+   }
+  }
+  for(const id of order){
+   const toggle=controls.get(id)?.toggle;if(!toggle)continue;
    const on=inboxMain.enabled(id);
    toggle.setAttribute('aria-checked',String(on));
    if(on)enabled.push(icon(id))

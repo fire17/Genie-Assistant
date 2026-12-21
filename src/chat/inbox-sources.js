@@ -10,7 +10,10 @@ const inboxMain=window.inboxSources=(()=>{
   const v=localRead(store,null),defaults={};
   for(const id of ids)if(typeof v?.defaults?.[id]==='boolean')defaults[id]=v.defaults[id];
   const entries=Array.isArray(v?.rows)?v.rows.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='boolean'):[];
-  return {defaults,rows:new Map(entries)}
+  // Earlier versions have no order. Ignore obsolete IDs and append new channels.
+  const known=Array.isArray(v?.order)?v.order.filter(id=>ids.includes(id)):[];
+  const order=Object.freeze([...new Set([...known,...ids])]);
+  return {defaults,rows:new Map(entries),order}
  };
  let settings=read(),session=new Map(),current='main',totals={},hasArchive=false;
  let deliberate=false,firstStandalone=false;
@@ -18,9 +21,18 @@ const inboxMain=window.inboxSources=(()=>{
  const override=t=>(inboxArchive.transient(t)?session:settings.rows).get(key(t));
  const visible=t=>override(t)??enabled(source(t));
  function save(next,temp=session){
-  try{localStorage.setItem(store,JSON.stringify({defaults:next.defaults,rows:[...next.rows]}))}
+  try{localStorage.setItem(store,JSON.stringify({...next,rows:[...next.rows]}))}
   catch{notice(l('לא ניתן לשמור במכשיר','Couldn’t save on this device'));return false}
   settings=next;session=temp;return true
+ }
+ function moveSource(id,to){
+  const next=read(),order=[...next.order],from=order.indexOf(id);
+  if(from<0||!Number.isInteger(to)||to<0||to>=order.length||from===to)return false;
+  order.splice(from,1);order.splice(to,0,id);
+  next.order=Object.freeze(order);
+  if(!save(next))return false;
+  window.sourceStrip?.render();
+  return true
  }
  function setDefault(p,on){
   if(!ids.includes(p)||typeof on!=='boolean')return false;
@@ -126,7 +138,7 @@ const inboxMain=window.inboxSources=(()=>{
   if(!active)makeList();
   window.chatFeeds?.refreshSources?.()
  });
- return {ids,key,source,enabled,override,visible,setRows,setDefault,select,standalone,lens,syncFilters,matches,reset,
+ return {get ids(){return settings.order},moveSource,key,source,enabled,override,visible,setRows,setDefault,select,standalone,lens,syncFilters,matches,reset,
   get active(){return current},get anyArchived(){return hasArchive},counts:()=>totals,
   searchesWhatsApp:()=>mode!=='inbox'||current==='whatsapp'||current==='main'&&enabled('whatsapp'),
   allows:id=>mode!=='inbox'||current==='main'&&enabled(id)||current===id,
