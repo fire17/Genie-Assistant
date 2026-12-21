@@ -1,5 +1,14 @@
 [
   {
+    "version": 10,
+    "previewSetting": true,
+    "title": {"he": "התראות WhatsApp בהגדרה אחת", "en": "One setup for WhatsApp alerts"},
+    "changes": {
+      "he": ["אחרי אישור ההתראות, ג׳יני מגדירה אוטומטית גם קבלה כשהיא סגורה. שם ותוכן מוצגים כברירת מחדל בכפוף להגדרות מסך הנעילה. בחירות קודמות לכיבוי נשמרות.", "ג׳יני מנסה שוב אם החיבור נקטע. אפשר לשנות כל בחירה בהרשאות והתראות.", "עדכונים נבדקים שוב לפני ההתקנה. חלונות שנפתחים יחד משתפים הורדה של אותם קובצי אפליקציה."],
+      "en": ["Allow notifications once. Genie sets up WhatsApp alerts when closed, with name and message previews by default where your Lock Screen allows them. Previous opt-outs stay off.", "Genie retries interrupted setup. Change your choices in Permissions and notifications.", "Updates are checked again before installation. Windows that open together share app downloads."]
+    }
+  },
+  {
     "version": 9,
     "previewSetting": true,
     "title": {"he": "מי כתב גם כשג׳יני סגורה", "en": "WhatsApp previews while Genie is closed"},

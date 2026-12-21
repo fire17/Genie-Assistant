@@ -1,18 +1,30 @@
-// The browser keeps subscription material. A provider only receives its
-// own subscription after explicit opt-in using its authenticated server key.
+// Only an authenticated local WhatsApp session can register with WhatsApp.
+// Reuse an existing browser grant. Never request permission on a timer,
+// during reconnection, or in response to an untrusted synthetic click.
 window.genieWaPush=(()=>{
  const scope='/iphone/wa-alerts/',worker='/iphone/wa-push-sw.js',pref='genie.iphone.wa.remote.v1';
+ const choice='genie.iphone.wa.background.v1',later='genie.iphone.wa.prompt.v1';
+ let retryTimer=0,active=null;
  let session=null,queue=Promise.resolve(),generation=0,unconfirmed=false;
  const supported=()=>isSecureContext&&navigator.serviceWorker?.getRegistration&&
   'PushManager' in window&&typeof window.Notification?.requestPermission==='function';
  const serial=task=>{const next=queue.then(task,task);queue=next.catch(()=>{});return next};
  const saved=()=>{try{return localStorage.getItem(pref)}catch{return null}};
+ function automatic(){
+  try{
+   const prefValue=localStorage.getItem(choice);
+   if(prefValue==='0')return false;
+   if(saved()||prefValue==='1')return true;
+   return !localStorage.getItem(later)&&localStorage.getItem('genie.iphone.wa.alerts.v1')!=='0'
+  }catch{return false}
+ }
  const update=()=>window.dispatchEvent(new Event('geniepushchange'));
  async function own(){
   const registration=await navigator.serviceWorker.getRegistration(scope);
   return registration?.scope===location.origin+scope?registration:null
  }
  async function remove(){
+  await genieWaReceipt('forget');
   const reg=await own();
   if(reg){
    const sub=await reg.pushManager.getSubscription();
@@ -21,7 +33,6 @@ window.genieWaPush=(()=>{
    await reg.unregister()
   }
   localStorage.removeItem(pref);
-  await genieWaReceipt('forget');
   unconfirmed=false;update()
  }
  async function status(){
@@ -34,7 +45,7 @@ window.genieWaPush=(()=>{
    if(sub&&!unconfirmed&&(!session||session.account===linked))return 'enabled';
    return session?'unconfirmed':'paused'
   }
-  return session?'off':'offline'
+  return session?unconfirmed?'unconfirmed':'off':'offline'
  }
  async function activate(){
   const reg=await navigator.serviceWorker.register(worker,{scope,type:'module',updateViaCache:'none'});
@@ -49,7 +60,7 @@ window.genieWaPush=(()=>{
   return reg
  }
  async function subscribe(target,epoch){
-  const valid=()=>epoch===generation&&target===session&&Notification.permission==='granted';
+  const valid=()=>epoch===generation&&target===session&&Notification.permission==='granted'&&automatic();
   if(!valid())throw Error('changed');
   if(saved()&&saved()!==target.account)await remove();
   const {key}=await target.post({op:'browserPushKey'});
@@ -69,67 +80,164 @@ window.genieWaPush=(()=>{
    const result=await target.post({op:'browserPushRegister',key,value:sub.toJSON()});
    if(!valid()||result?.ok!==true)throw Error('unconfirmed');
    await genieWaReceipt(fresh?'arm':'resume');
-   await window.genieWaPreview?.bind?.(sub,target.account);
+   const bound=await window.genieWaPreview?.bind?.(sub,target.account);
    if(!valid())throw Error('changed');
    localStorage.setItem(pref,target.account);
-   unconfirmed=false;update();return true
+   localStorage.setItem(choice,'1');
+   // A failed local binding must leave an otherwise working private
+   // subscription in place. Repair it on the next eligible connection.
+   target.repair=bound===false;
+   unconfirmed=target.repair;update();return true
   }catch(error){
-   if(fresh&&sub)await sub.unsubscribe().catch(()=>{});
+   if(fresh&&sub){
+    await genieWaReceipt('forget');
+    await sub.unsubscribe().catch(()=>{})
+   }
    throw error
   }
  }
+ function cancelRetry(){clearTimeout(retryTimer);retryTimer=0}
+ function retry(target,epoch){
+  if(epoch!==generation||target!==session||document.hidden||navigator.onLine===false||
+     Notification.permission!=='granted'||!automatic()||target.attempt>=3)return;
+  cancelRetry();
+  retryTimer=setTimeout(()=>{
+   retryTimer=0;
+   if(epoch===generation&&target===session)repair()
+  },[5000,30000,120000][target.attempt++])
+ }
  function register(target,epoch){
-  return serial(()=>subscribe(target,epoch)).catch(error=>{
-   // Keep a previous subscription removable, even if a renewal fails.
-   if(epoch===generation&&session===target&&saved()===target.account){
-    unconfirmed=true;update()
+  if(active?.epoch===epoch)return active.work;
+  cancelRetry();
+  const valid=()=>epoch===generation&&target===session;
+  const work=serial(()=>subscribe(target,epoch)).then(ok=>{
+   if(valid()){
+    if(target.repair)retry(target,epoch);
+    else{
+     target.attempt=0;target.checked=Date.now();
+     document.getElementById('waAlertOffer')?.remove()
+    }
+   }
+   return ok
+  },error=>{
+   if(valid()&&Notification.permission==='granted'&&automatic()){
+    unconfirmed=true;update();retry(target,epoch)
    }
    throw error
-  })
+  }).finally(()=>{if(active?.work===work)active=null});
+  active={epoch,work};
+  return work
  }
  async function enable(){
-  const target=session,epoch=++generation;
+  const target=session;
   if(!target||!supported())throw Error('offline');
-  // Must be the first await in the trusted tap handler on iOS.
-  if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')throw Error('permission');
-  window.geniePush?.wa?.refresh();
-  return register(target,epoch)
+  if(target.requesting)return target.requesting;
+  if(active?.epoch===generation)return active.work;
+  const epoch=++generation;
+  cancelRetry();
+  const request=(async()=>{
+   // Keep this prompt in the original trusted gesture, before any I/O.
+   if(Notification.permission==='denied'||Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')throw Error('permission');
+   if(epoch!==generation||session!==target)throw Error('changed');
+   localStorage.setItem(choice,'1');
+   localStorage.removeItem(later);
+   window.geniePush?.wa?.refresh();
+   return register(target,epoch)
+  })();
+  target.requesting=request;
+  try{return await request}finally{target.requesting=null}
  }
- function disable(){generation++;return serial(remove)}
+ function disable(){
+  localStorage.setItem(choice,'0');
+  generation++;cancelRetry();
+  document.getElementById('waAlertOffer')?.remove();
+  return serial(remove)
+ }
  function offer(){
-  const inbox=document.querySelector('#contacts'),key='genie.iphone.wa.prompt.v1';
+  const inbox=document.querySelector('#contacts');
   if(!inbox||document.getElementById('waAlertOffer'))return;
-  try{if(localStorage.getItem(key)||localStorage.getItem('genie.iphone.wa.alerts.v1')==='0')return}catch{return}
+  try{if(localStorage.getItem(later)||!automatic())return}catch{return}
   const row=document.createElement('div'),button=document.createElement('button'),close=document.createElement('button');
   const he=document.documentElement.lang==='he';
   row.id='waAlertOffer';
   button.type=close.type='button';
-  button.textContent=he?'הפעלת התראות WhatsApp':'Set up WhatsApp alerts';
+  button.textContent=he?'הפעלת התראות WhatsApp':'Enable WhatsApp alerts';
+  const hint=document.createElement('span');
+  hint.textContent=window.genieWaPreview?.enabled?.()===false?
+   (he?'גם כשג׳יני סגורה':'Even when Genie is closed'):
+   (he?'כולל שם והודעה במסך הנעילה':'Include names and messages on the Lock Screen');
+  button.append(hint);
   close.textContent='×';close.setAttribute('aria-label',he?'אחר כך':'Later');
   function hide(){
    row.remove();
-   try{localStorage.setItem(key,'1')}catch{}
+   try{localStorage.setItem(later,'1')}catch{}
   }
-  button.onclick=e=>{if(e.isTrusted){window.geniePermissions.open();hide()}};
+  button.onclick=async e=>{
+   if(!e.isTrusted||button.disabled||!row.isConnected)return;
+   button.disabled=close.disabled=true;
+   try{await enable();row.remove()}catch{
+    if(Notification.permission==='denied'||Notification.permission==='default')hide();
+    else{
+     hint.textContent=he?'לא הצלחנו להתחבר. לחצו כדי לנסות שוב':'Couldn’t connect. Tap to try again';
+     button.disabled=close.disabled=false
+    }
+   }
+  };
   close.onclick=e=>{if(e.isTrusted)hide()};
   row.append(button,close);inbox.insertBefore(row,document.getElementById('chatRows'))
+ }
+ // Permission can change outside Genie. Recheck on return, never by polling.
+ function repair(){
+  const target=session;
+  if(!target||target.requesting||!supported()||!automatic())return;
+  if(Notification.permission!=='granted'){
+   target.checked=0;cancelRetry();
+   if(Notification.permission==='default')offer();
+   else document.getElementById('waAlertOffer')?.remove();
+   return
+  }
+  if(document.hidden||navigator.onLine===false||active?.epoch===generation||retryTimer)return;
+  if(target.checked&&Date.now()-target.checked<20*60*1000&&!unconfirmed)return;
+  register(target,generation).catch(()=>{})
  }
  function linked(account,post){
   if(!account){
    if(saved()||session)window.genieWaPreview?.reset?.();
-   session=null;document.getElementById('waAlertOffer')?.remove();
-   if(supported())disable().catch(()=>{});
+   session=null;generation++;cancelRetry();
+   document.getElementById('waAlertOffer')?.remove();
+   if(supported())serial(remove).catch(()=>{});
    return
   }
   if(session?.account===account&&session.post===post)return;
-  const target=session={account,post},epoch=++generation;
-  update();
-  if(supported()&&Notification.permission==='default')offer();
-  if(!supported()||!saved())return;
-  if(saved()!==account){window.genieWaPreview?.reset?.();disable().catch(()=>{});return}
-  // Renew only a previously approved grant. Do not prompt on reconnect.
-  if(Notification.permission==='granted')register(target,epoch).catch(()=>{})
+  cancelRetry();generation++;
+  session={account,post,attempt:0};
+  unconfirmed=false;update();
+  if(!supported())return;
+  if(saved()&&saved()!==account){
+   window.genieWaPreview?.reset?.();
+   const epoch=generation;
+   serial(remove).then(()=>{if(epoch===generation)repair()}).catch(()=>{});
+   return
+  }
+  repair()
  }
- function offline(){if(session){session=null;generation++;update()}}
- return Object.freeze({status,enable,disable,linked,offline,received:()=>genieWaReceipt('read'),lastAlert:()=>genieWaReceipt('lastAlert'),wake:()=>genieWaReceipt('wake')})
+ function offline(){
+  if(session){
+   session=null;generation++;cancelRetry();
+   document.getElementById('waAlertOffer')?.remove();update()
+  }
+ }
+ window.addEventListener?.('storage',event=>{
+  if(event.key!==choice)return;
+  if(event.newValue==='0'){
+   generation++;cancelRetry();
+   document.getElementById('waAlertOffer')?.remove()
+  }else if(session){session.checked=0;repair()}
+  update()
+ });
+ window.addEventListener?.('online',repair);
+ window.addEventListener?.('pageshow',repair);
+ window.addEventListener?.('focus',repair);
+ document.addEventListener?.('visibilitychange',()=>{if(document.hidden)cancelRetry();else repair()});
+ return Object.freeze({status,enable,disable,linked,offline,repair,received:()=>genieWaReceipt('read'),lastAlert:()=>genieWaReceipt('lastAlert'),wake:()=>genieWaReceipt('wake')})
 })();

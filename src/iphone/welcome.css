@@ -29,6 +29,11 @@
  margin-inline:12px -18px
 }
 #waGate .webWelcome .labPrivacy{width:100%}
+/* The Android design canvas scales down on narrow phones. Keep each
+   secondary touch target at least 44 physical CSS pixels after scaling. */
+#stage:not(.landscape)[data-wa-screen=welcome] #waGate .waPage .webWelcome .waText{
+ min-height:max(47px,calc(44px / var(--ratio)))
+}
 #waGate :is(a,button):focus-visible{outline:2px solid #a6fff2;outline-offset:3px}
 #waGate .webWelcome .waWarning{max-width:300px;line-height:1.45}
 #stage[data-ime]:not(.landscape) #waGate .waShell{
@@ -79,6 +84,10 @@
 #stage.landscape[data-wa-screen=number] #waGate .waPage:has(.webHandoffHint)>.waText:last-of-type{grid-row:auto}
 #stage.landscape[data-wa-screen=number] #waGate .waPage .webHandoffHint{margin-bottom:7px}
 #stage[data-wa-screen=code] #waGate .waPage .waRetryActions{margin-top:6px}
+@media (max-height:600px){
+ #stage:not(.landscape)[data-wa-screen=welcome] #waGate .waPage .webWelcome .waHero{width:min(43%,144px);margin-bottom:9px}
+ #stage:not(.landscape)[data-wa-screen=welcome] #waGate .webWelcome .waCopy{margin-block:10px 14px}
+}
 @media (max-height:660px){
  #stage:not(.landscape)[data-wa-screen=number] #waGate .waPage{padding-block:12px}
  #stage:not(.landscape)[data-wa-screen=number] #waGate h1{font-size:28px;text-wrap:balance}

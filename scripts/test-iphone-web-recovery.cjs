@@ -14,7 +14,11 @@ const note={version:next.release,title:{en:'Home Screen update',he:'עדכון'}
 const updated=html.replace('const releaseNotes=[','const releaseNotes=['+JSON.stringify(note)+',');
 const code=sw.replace(index.root.slice(11),next.root.slice(11)).replace(sha(html),sha(updated))
  .replace('const release='+index.release+';','const release='+next.release+';');
-let newer=false,offline=false,checks=0,fallback=0,repairs=0;
+const latest={release:next.release+1,root:'genie-root-'+sha('latest').slice(0,20)};
+const newest=updated.replace('const releaseNotes=[','const releaseNotes=['+JSON.stringify({...note,version:latest.release})+',');
+const newestCode=sw.replace(index.root.slice(11),latest.root.slice(11)).replace(sha(html),sha(newest))
+ .replace('const release='+index.release+';','const release='+latest.release+';');
+let deployed=index,offline=false,checks=0,fallback=0,repairs=0;
 const server=createServer((req,res)=>{
  const request=new URL(req.url,'http://localhost');
  const name=request.pathname==='/'?'/index.html':request.pathname;
@@ -28,13 +32,15 @@ const server=createServer((req,res)=>{
  res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');
  if(name==='/web-release.json'){
   assert(!req.headers.cookie&&!req.headers.referer);
-  checks++;return res.end(JSON.stringify(newer?next:index))
+  checks++;return res.end(JSON.stringify(deployed))
  }
  if(name==='/sw.js'){
-  if(newer&&request.searchParams.get('build')===next.root){fallback++;return res.end(code)}
+  if(deployed!==index&&request.searchParams.get('build')===deployed.root){
+   fallback++;return res.end(deployed===next?code:newestCode)
+  }
   return res.end(sw)
  }
- if(name==='/index.html'&&newer)return res.end(updated);
+ if(name==='/index.html'&&deployed!==index)return res.end(deployed===next?updated:newest);
  if(name==='/iphone/app.css'){
   repairs++;
   if(offline){res.writeHead(503);res.end();return}
@@ -90,16 +96,26 @@ const server=createServer((req,res)=>{
   await p.evaluate(()=>window.genieWelcome.open());
   await p.locator('.webWelcomeSkip').waitFor();
   const baseline=checks;
-  newer=true;
+ deployed=next;
   await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
   const banner=p.locator('#welcomeRelease');
   await banner.waitFor();
   assert(checks>baseline&&fallback>0);
   assert(await banner.evaluate(el=>el.getBoundingClientRect().width<=innerWidth));
+ // Leaving the offer untouched must not freeze discovery on this release.
+ // Pick up a newer verified worker on reconnect without reloading the app.
+ assert.equal(await banner.locator('bdi').textContent(),'Genie Web '+next.release);
+ await p.evaluate(()=>window.genieWebRelease.check(false));
+ deployed=latest;
+ await p.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await banner.locator('bdi').filter({hasText:'Genie Web '+latest.release}).waitFor({timeout:12000});
+ assert.equal(await p.locator('#releaseGate').count(),0);
+ assert.equal(await p.evaluate(()=>localStorage.preserved),'yes');
   await banner.tap();await p.locator('#releaseGate #releaseInstall').tap();
   await p.locator('#releaseSheet[data-fresh]').waitFor();
+ assert((await p.locator('#releaseSheet .releaseCurrent').innerText()).includes('Genie Web '+latest.release));
   assert.equal(await p.evaluate(()=>localStorage.preserved),'yes');
   assert.deepEqual(errors,[]);
-  console.log(useWebKit?'WebKit':'Chrome','startup, failed repair, safe reopen, resume, stale CDN and welcome update passed')
+ console.log(useWebKit?'WebKit':'Chrome','startup, failed repair, safe reopen, resume, stale CDN and superseded welcome update passed')
  }finally{await c.close();server.close();server.closeAllConnections()}
 })().catch(error=>{console.error(error);process.exitCode=1})

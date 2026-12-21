@@ -16,17 +16,22 @@ async function genieWaReceipt(op,value){
    const db=open.result;
    if(done){db.close();return}
    try{
-    const read=['read','previews','bound','locale','lastAlert','account','wake'].includes(op);
+    const read=['read','choice','previews','bound','locale','lastAlert','account','wake'].includes(op);
     const tx=db.transaction('flags',read?'readonly':'readwrite');
     const store=tx.objectStore('flags');
     const key=op==='account'?'account':op==='wake'?'wake':op==='lastAlert'?'lastAlert':op==='locale'?'language':op==='bound'?'provider':
-     ['previews','allow','hide'].includes(op)?'previews':'background';
+     ['choice','previews','allow','hide','bind'].includes(op)?'previews':'background';
     const get=store.get(key);
     get.onsuccess=()=>{
      if(op==='forget'){store.delete(key);store.delete('provider');store.delete('language');store.delete('account')}
      if(['forget','arm','allow','hide'].includes(op)){store.delete('lastAlert');store.delete('wake')}
      if(op==='bind'&&/^[a-f0-9]{64}$/.test(value?.key)){
-      if(/^[a-f0-9]{64}$/.test(value.account))store.put(value.account,'account');
+      // Apply the default once, in the same transaction as the verified
+      // binding. A stored false always wins, including across re-linking.
+      if(/^[a-f0-9]{64}$/.test(value.account)){
+       store.put(value.account,'account');
+       if(get.result===undefined)store.put(true,'previews')
+      }
       else store.delete('account');
       store.put(value.key,'provider');store.put(value.locale==='he'?'he':'en','language')
      }
@@ -40,6 +45,9 @@ async function genieWaReceipt(op,value){
      }
     };
     tx.oncomplete=()=>{
+     // Only the settings UI and live client have a default. A cold worker
+     // requires the explicit persisted flag and a matching subscription.
+     if(op==='choice')return finish(get.result===undefined||get.result===true);
      if(op==='account')return finish(/^[a-f0-9]{64}$/.test(get.result)?get.result:null);
      if(op==='wake')return finish(genieWakeStates.includes(get.result)?get.result:null);
      if(op==='lastAlert')return finish(['private','preview','unavailable'].includes(get.result)?get.result:null);

@@ -6282,7 +6282,11 @@ html:has(#geniePermissions[open]){overflow:hidden}
 
 #waAlertOffer{display:flex;align-items:center;margin:4px 12px 10px;padding-inline-start:12px;background:linear-gradient(106deg,#76f8ec1f,#c2abff17);border:1px solid #abf8f43d;border-radius:20px}
 #waAlertOffer button{font:inherit;color:#9ffbed;background:none;min-height:44px;border:0;font-weight:600;cursor:pointer}
-#waAlertOffer button:first-child{flex:1;text-align:start;font-size:.9rem}#waAlertOffer button:last-child{width:44px;color:#d7d9ed;font-size:1.35rem}
+#waAlertOffer button:first-child{flex:1;min-width:0;text-align:start;font-size:.9rem;padding:9px 6px;overflow-wrap:anywhere}
+#waAlertOffer button span{display:block;color:#d5e1ee;font-size:.78rem;font-weight:400;line-height:1.3;margin-top:3px}
+#waAlertOffer button:disabled{opacity:.65}
+#waAlertOffer button:focus-visible{outline:2px solid #96fae7;outline-offset:-3px;border-radius:14px}
+#waAlertOffer button:last-child{width:44px;color:#d7d9ed;font-size:1.35rem}
 
 /* Agenda and Drive share the chat details shell, including safe-area insets. */
 #glass #chatInfo:has(>.gwBody){bottom:var(--keyboard,0px)}
@@ -6967,6 +6971,11 @@ html:has(#genieDirect[open]){overflow:hidden}
  margin-inline:12px -18px
 }
 #waGate .webWelcome .labPrivacy{width:100%}
+/* The Android design canvas scales down on narrow phones. Keep each
+   secondary touch target at least 44 physical CSS pixels after scaling. */
+#stage:not(.landscape)[data-wa-screen=welcome] #waGate .waPage .webWelcome .waText{
+ min-height:max(47px,calc(44px / var(--ratio)))
+}
 #waGate :is(a,button):focus-visible{outline:2px solid #a6fff2;outline-offset:3px}
 #waGate .webWelcome .waWarning{max-width:300px;line-height:1.45}
 #stage[data-ime]:not(.landscape) #waGate .waShell{
@@ -7017,6 +7026,10 @@ html:has(#genieDirect[open]){overflow:hidden}
 #stage.landscape[data-wa-screen=number] #waGate .waPage:has(.webHandoffHint)>.waText:last-of-type{grid-row:auto}
 #stage.landscape[data-wa-screen=number] #waGate .waPage .webHandoffHint{margin-bottom:7px}
 #stage[data-wa-screen=code] #waGate .waPage .waRetryActions{margin-top:6px}
+@media (max-height:600px){
+ #stage:not(.landscape)[data-wa-screen=welcome] #waGate .waPage .webWelcome .waHero{width:min(43%,144px);margin-bottom:9px}
+ #stage:not(.landscape)[data-wa-screen=welcome] #waGate .webWelcome .waCopy{margin-block:10px 14px}
+}
 @media (max-height:660px){
  #stage:not(.landscape)[data-wa-screen=number] #waGate .waPage{padding-block:12px}
  #stage:not(.landscape)[data-wa-screen=number] #waGate h1{font-size:28px;text-wrap:balance}
@@ -7038,6 +7051,7 @@ html[data-genie-install] body > :not(#genie-install) {display:none!important}
   overflow:auto;
   overscroll-behavior:contain;
   text-align:start;
+  overflow-wrap:anywhere;
   font:400 16px/1.4 Heebo,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
   -webkit-text-size-adjust:100%;
   color:#f7fbff;
@@ -7079,7 +7093,7 @@ html[data-genie-install] body > :not(#genie-install) {display:none!important}
 }
 #genie-install :is(button,summary,input):focus-visible {outline:2px solid var(--gi-mint);outline-offset:3px}
 #genie-install :is(button,summary):active {opacity:.75}
-#genie-install .gi-brand {display:flex;align-items:center;justify-content:space-between;margin-block-end:auto}
+#genie-install .gi-brand {display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-block-end:auto}
 #genie-install .gi-brand bdi {display:flex;align-items:center;gap:6px;font-size:1.35em;line-height:1;font-weight:730;letter-spacing:-.03em}
 #genie-install .gi-brand bdi svg {color:var(--gi-mint);width:1em;height:1em}
 #genie-install .gi-language {background:#ffffff09;box-shadow:inset 0 0 0 1px #ffffff36;color:#f2f8ff}
@@ -7120,6 +7134,7 @@ html[data-genie-install] body > :not(#genie-install) {display:none!important}
   gap:14px;
   padding:clamp(13px,2.1svh,22px) 0;
 }
+#genie-install li>div {min-width:0}
 #genie-install li+li {border-top:1px solid #d9e5ff23}
 #genie-install li strong {display:block;font-size:1.08em;font-weight:690;margin-bottom:3px;line-height:1.23}
 #genie-install li p {font-size:.91em;line-height:1.35}
@@ -7165,7 +7180,20 @@ html[data-genie-install] body > :not(#genie-install) {display:none!important}
   #genie-install .gi-glyph {width:36px;height:36px;font-size:19px;border-radius:11px}
   #genie-install .gi-launch {margin-top:14px}
 }
-@media (orientation:landscape) and (min-width:630px) and (max-height:580px) {
+@media (max-width:539px) and (max-height:570px) {
+  /* Keep all three steps and the launch instruction above the fold on
+     compact phones. Long translations and increased text can still scroll. */
+  #genie-install .gi-shell {padding-block:calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom));gap:8px}
+  #genie-install .gi-hero {display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;text-align:start}
+  #genie-install .gi-mark {grid-area:1/1/3;width:50px;align-self:center;margin:0}
+  #genie-install .gi-mark svg {display:none}
+  #genie-install .gi-hero>:is(.gi-copy,.gi-result,input) {grid-column:1/-1}
+  #genie-install h1 {font-size:1.55em;margin-bottom:2px}
+  #genie-install .gi-hero p {line-height:1.3}
+  #genie-install li {padding-block:9px}
+  #genie-install .gi-launch {margin-top:10px}
+}
+@media (orientation:landscape) and (min-width:540px) and (max-height:580px) {
   #genie-install .gi-shell {
     max-width:920px;
     display:grid;
@@ -7176,7 +7204,8 @@ html[data-genie-install] body > :not(#genie-install) {display:none!important}
     align-items:center;
   }
   #genie-install .gi-brand {margin:0;align-self:start}
-  #genie-install .gi-hero {grid-column:1;grid-row:2;padding-block:12px}
+  #genie-install .gi-hero {grid-column:1;grid-row:2;padding-block:12px;min-width:0}
+  #genie-install .gi-language {padding-inline:10px}
   #genie-install .gi-guide {grid-column:2;grid-row:1/3;margin:0}
   #genie-install .gi-launch {max-width:none}
 }

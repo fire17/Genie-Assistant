@@ -43,6 +43,7 @@ html[data-genie-install] body > :not(#genie-install) {display:none!important}
   overflow:auto;
   overscroll-behavior:contain;
   text-align:start;
+  overflow-wrap:anywhere;
   font:400 16px/1.4 Heebo,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
   -webkit-text-size-adjust:100%;
   color:#f7fbff;
@@ -84,7 +85,7 @@ html[data-genie-install] body > :not(#genie-install) {display:none!important}
 }
 #genie-install :is(button,summary,input):focus-visible {outline:2px solid var(--gi-mint);outline-offset:3px}
 #genie-install :is(button,summary):active {opacity:.75}
-#genie-install .gi-brand {display:flex;align-items:center;justify-content:space-between;margin-block-end:auto}
+#genie-install .gi-brand {display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-block-end:auto}
 #genie-install .gi-brand bdi {display:flex;align-items:center;gap:6px;font-size:1.35em;line-height:1;font-weight:730;letter-spacing:-.03em}
 #genie-install .gi-brand bdi svg {color:var(--gi-mint);width:1em;height:1em}
 #genie-install .gi-language {background:#ffffff09;box-shadow:inset 0 0 0 1px #ffffff36;color:#f2f8ff}
@@ -125,6 +126,7 @@ html[data-genie-install] body > :not(#genie-install) {display:none!important}
   gap:14px;
   padding:clamp(13px,2.1svh,22px) 0;
 }
+#genie-install li>div {min-width:0}
 #genie-install li+li {border-top:1px solid #d9e5ff23}
 #genie-install li strong {display:block;font-size:1.08em;font-weight:690;margin-bottom:3px;line-height:1.23}
 #genie-install li p {font-size:.91em;line-height:1.35}
@@ -170,7 +172,20 @@ html[data-genie-install] body > :not(#genie-install) {display:none!important}
   #genie-install .gi-glyph {width:36px;height:36px;font-size:19px;border-radius:11px}
   #genie-install .gi-launch {margin-top:14px}
 }
-@media (orientation:landscape) and (min-width:630px) and (max-height:580px) {
+@media (max-width:539px) and (max-height:570px) {
+  /* Keep all three steps and the launch instruction above the fold on
+     compact phones. Long translations and increased text can still scroll. */
+  #genie-install .gi-shell {padding-block:calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom));gap:8px}
+  #genie-install .gi-hero {display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;text-align:start}
+  #genie-install .gi-mark {grid-area:1/1/3;width:50px;align-self:center;margin:0}
+  #genie-install .gi-mark svg {display:none}
+  #genie-install .gi-hero>:is(.gi-copy,.gi-result,input) {grid-column:1/-1}
+  #genie-install h1 {font-size:1.55em;margin-bottom:2px}
+  #genie-install .gi-hero p {line-height:1.3}
+  #genie-install li {padding-block:9px}
+  #genie-install .gi-launch {margin-top:10px}
+}
+@media (orientation:landscape) and (min-width:540px) and (max-height:580px) {
   #genie-install .gi-shell {
     max-width:920px;
     display:grid;
@@ -181,7 +196,8 @@ html[data-genie-install] body > :not(#genie-install) {display:none!important}
     align-items:center;
   }
   #genie-install .gi-brand {margin:0;align-self:start}
-  #genie-install .gi-hero {grid-column:1;grid-row:2;padding-block:12px}
+  #genie-install .gi-hero {grid-column:1;grid-row:2;padding-block:12px;min-width:0}
+  #genie-install .gi-language {padding-inline:10px}
   #genie-install .gi-guide {grid-column:2;grid-row:1/3;margin:0}
   #genie-install .gi-launch {max-width:none}
 }
@@ -199,10 +215,18 @@ window.genieInstall = (() => {
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   }
 
-  function safari() {
+  function installBrowser() {
     const ua = navigator.userAgent;
-    return /Version\/.*Safari\//i.test(ua) &&
-      !/FBAN|FBAV|Instagram|WhatsApp|Telegram|TikTok|MicroMessenger|KAKAOTALK|Twitter|Snapchat|LinkedInApp|CriOS|EdgiOS|FxiOS|OPiOS|GSA\/|Line\//i.test(ua);
+    if (/FBAN|FBAV|Instagram|WhatsApp|Telegram|TikTok|MicroMessenger|KAKAOTALK|Twitter|Snapchat|LinkedInApp|GSA\/|Line\//i.test(ua)) return '';
+    // iOS 16.4 added Add to Home Screen in third-party browsers.
+    // Give verified browsers their own instructions. Unknown in-app views
+    // still get a safe Copy link action rather than a dead-end share menu.
+    const os = ua.match(/\bOS (\d+)[._](\d+)/i);
+    if (os && (+os[1] > 16 || (+os[1] === 16 && +os[2] >= 4))) {
+      if (/\bCriOS\//i.test(ua)) return 'Chrome';
+      if (/\bFxiOS\//i.test(ua)) return 'Firefox';
+    }
+    return /Version\/.*Safari\//i.test(ua) && !/CriOS|EdgiOS|FxiOS|OPiOS/i.test(ua) ? 'Safari' : '';
   }
 
   const paths = {
@@ -227,7 +251,8 @@ window.genieInstall = (() => {
     }
     document.documentElement.setAttribute('data-genie-install','');
     document.body.append(gate);
-    const inSafari = safari();
+    const browser = installBrowser();
+    const otherBrowser = browser && browser !== 'Safari';
     let he = /^(he|iw)\b/i.test(navigator.language);
     try {
       const saved = localStorage.getItem('genie.iphone.locale');
@@ -235,6 +260,7 @@ window.genieInstall = (() => {
     } catch {} // Language switching also works with storage disabled.
     const t = (english, hebrew) => he ? hebrew : english;
     const lang = '<bdi>Safari</bdi>';
+    const current = `<bdi>${browser}</bdi>`;
     const row = (glyph, label, hint) => `<li><span class="gi-glyph">${icon(glyph)}</span><div><strong>${label}</strong><p>${hint}</p></div></li>`;
 
     function render() {
@@ -254,16 +280,17 @@ window.genieInstall = (() => {
             <img src="./icon-192.png" width="86" height="86" alt="">
           </div>
           <h1 id="install-title">${document.title}</h1>
-          <p>${inSafari ? t('Add Genie to your Home Screen in Safari.', 'הוסיפו את ג׳יני למסך הבית דרך '+lang+'.') :
+          <p>${browser ? t('Add Genie to your Home Screen in '+current+'.', 'הוסיפו את ג׳יני למסך הבית דרך '+current+'.') :
             t('First, copy this link and paste it into Safari.', 'קודם העתיקו את הקישור והדביקו אותו ב־'+lang+'.')}</p>
-          ${inSafari ? '' : copyControl()}
+          ${browser ? '' : copyControl()}
         </div>
         <div class="gi-guide">
           <ol role="list">
             ${row('share', t('Tap Share','לחצו על ״שיתוף״'),
-              t('Look in the Safari toolbar or the page menu (•••).', 'בסרגל של '+lang+' או בתפריט העמוד (•••).'))}
+              otherBrowser ? t('In the '+current+' address bar.', 'בשורת הכתובת של '+current+'.') :
+                t('In Safari’s toolbar or the ••• menu.', 'בסרגל של '+lang+' או בתפריט העמוד (•••).'))}
             ${row('add', t('Add to Home Screen', 'הוספה למסך הבית'),
-              t('Scroll down the share menu and tap this option.', 'גללו למטה בתפריט השיתוף ובחרו בה.'))}
+              t('Scroll down to find it in the share menu.', 'גללו למטה בתפריט השיתוף ובחרו בה.'))}
             ${row('done', t('Tap Add', 'לחצו על ״הוסף״'),
               t('If you see <b>Open as Web App</b>, turn it on before adding.', 'אם מופיעה האפשרות <b>״פתיחה ביישום רשת״</b>, הפעילו אותה לפני ההוספה.'))}
           </ol>
@@ -271,7 +298,8 @@ window.genieInstall = (() => {
           <details>
             <summary>${t('Can’t find Add to Home Screen?', 'אין ״הוספה למסך הבית״?')}${icon('more')}</summary>
             <p>${t('In Safari, scroll to the bottom of the share menu. Tap <b>Edit Actions</b> and add <b>Add to Home Screen</b>.', 'גללו לתחתית תפריט השיתוף ב־'+lang+'. לחצו על <b>״עריכת פעולות״</b> והוסיפו את <b>״הוספה למסך הבית״</b>.')}</p>
-            ${inSafari ? '<p>'+t('Inside another app? Copy this link and paste it into Safari.', 'פתחתם את הקישור מתוך אפליקציה אחרת? העתיקו אותו והדביקו ב־'+lang+'.')+'</p>'+copyControl() : ''}
+            ${browser ? '<p>'+t(otherBrowser ? 'Missing in '+current+'? Copy this link and paste it into Safari.' : 'Inside another app? Copy this link and paste it into Safari.',
+              otherBrowser ? 'האפשרות חסרה ב־'+current+'? העתיקו את הקישור והדביקו ב־'+lang+'.' : 'פתחתם את הקישור מתוך אפליקציה אחרת? העתיקו אותו והדביקו ב־'+lang+'.')+'</p>'+copyControl() : ''}
           </details>
         </div>
       </div>`;

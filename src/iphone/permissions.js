@@ -68,11 +68,11 @@
   const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const options={
    ...(window.geniePush?.wa?{wa:[l('WhatsApp alerts','התראות WhatsApp'),
-    l('Alerts for new messages while Genie runs. iPhone may pause them in the background.',
-     'התראות על הודעות חדשות כשהאפליקציה פועלת. ברקע, האייפון עשוי להשהות אותן.')]}:{}),
+    l('Allow notifications once. Genie also sets up alerts when closed unless you turn them off.',
+     'אישור אחד מספיק. ג׳יני תגדיר גם התראות כשהאפליקציה סגורה, אלא אם כיבית אותן.')]}:{}),
    ...(window.genieWaPush?{waClosed:[l('WhatsApp when closed','WhatsApp כשהאפליקציה סגורה'),
-    l('Send this device’s push subscription directly to WhatsApp. No computer required.',
-     'שליחת פרטי המינוי להתראות מהמכשיר הזה ישירות ל־WhatsApp. אין צורך במחשב.')]}:{}),
+    l('Genie registers this device for alerts directly with WhatsApp. No computer needed.',
+     'ג׳יני רושמת את המכשיר להתראות ישירות מול WhatsApp. אין צורך במחשב.')]}:{}),
    ...(window.geniePush?.inbox?{inbox:[l('Telegram and Genie Direct','טלגרם ושיחות ג׳יני'),
     l('Private alerts while Genie runs. iPhone may pause them in the background.',
      'התראות ללא תוכן כל עוד ג׳יני פועלת. האייפון עשוי להשהות אותן ברקע.')]}:{}),
@@ -133,7 +133,9 @@
      status.append(enabled?l('Allowed','מאושר'):denied?l('Blocked','חסום'):unavailable?l('Unavailable','לא זמין'):l('Checking…','בבדיקה…'))
     }
     let detail=description;
-    if(denied)detail=ios?
+    if(denied&&ios&&push)detail=l('On iPhone, open Settings → Notifications → Genie and turn on Allow Notifications.',
+     'באייפון, פתחו הגדרות ← עדכונים ← Genie והפעילו את ״אפשר עדכונים״.');
+    else if(denied)detail=ios?
      l('Access is off. Check your device settings.','הגישה חסומה. אפשר לבדוק בהגדרות המכשיר.'):
      l('Check permissions in your browser or device settings.','בדקו את ההרשאות בדפדפן או בהגדרות המכשיר.');
     else if(unavailable)detail=push&&ios?
@@ -143,8 +145,8 @@
     else if(state==='offline')detail=closed?
      l('Open connected WhatsApp and try again.','פתחו את חיבור WhatsApp ונסו שוב.'):
      l('Alerts are on. The agent is offline.','ההתראות פעילות. הסוכן לא מחובר כרגע.');
-    else if(retry)detail=l('WhatsApp didn’t confirm renewal. Retry or turn off background alerts.',
-     'WhatsApp לא אישרה את חידוש הרישום. אפשר לנסות שוב או לכבות את ההתראות ברקע.');
+    else if(retry)detail=l('Setup is incomplete. Genie retries automatically. You can also retry now.',
+     'ההגדרה לא הושלמה. ג׳יני תנסה שוב אוטומטית. אפשר לנסות גם עכשיו.');
     else if(state==='paused')detail=l('Registration paused. Check device permissions and the WhatsApp connection.',
      'הרישום מושהה. בדקו את ההרשאות במכשיר ואת החיבור ל־WhatsApp.');
     else if(enabled&&closed){

@@ -107,7 +107,110 @@ async function run(browser,locale){
   console.log(locale,'Desktop navigation, mirrored panes, live preview, drafts and responsive reflow passed')
  }finally{await p.close()}
 }
+// One installed session. Lose one local read, then rotate into split view.
+// The next heartbeat sees exactly the same account and revision.
+async function liveInbox(browser) {
+ const p=await browser.newPage({locale:'en-US',isMobile:true,hasTouch:true,viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));
+ p.setDefaultTimeout(4500);
+ await routeApp(p);
+ await p.routeWebSocket('**/*',socket=>socket.close());
+ await p.addInitScript(()=>{
+  localStorage.setItem('genie.iphone.wa.session.v1','1');
+  Object.defineProperty(navigator,'standalone',{value:true});
+  const at=Date.now();
+  const data=window.fixture={rev:1,fail:false,requests:[],posts:Array.from({length:36},(_,i)=>({id:'m'+i,kind:'text',text:'Earlier '+i,mine:false,at:at-i*1500}))};
+  window.Worker=class{
+   postMessage({id,request}){
+    const r=JSON.parse(request);
+    data.requests.push(r.op);
+    let result={};
+    if(r.op==='state'){
+     result={phase:'online',linked:true,account:'f'.repeat(64),rev:data.rev};
+     if(data.typing&&r.jid==='one@example'&&r.activityJids?.includes('two@example'))
+      result.activities={'two@example':{typing:2500}}
+    }
+    if(r.op==='list')result={chats:[
+     {jid:'one@example',name:'Room One',...data.posts[0]},
+     {jid:'two@example',name:'Room Two',kind:'text',at:at-51000,text:'Elsewhere '+data.rev,unread:data.rev}
+    ]};
+    if(r.op==='thread'){
+     if(r.phase==='sync'&&data.fail){data.fail=false;result={error:'cancelled'}}
+     else result={messages:data.posts}
+    }
+    queueMicrotask(()=>this.onmessage({data:{id,response:JSON.stringify(result)}}))
+   }
+   terminate(){}
+  }
+ });
+ try {
+  await p.goto('https://test.invalid/iphone/app.html');
+  const first=p.locator('#chatRows .contact').filter({hasText:'Room One'});
+  const second=p.locator('#chatRows .contact').filter({hasText:'Room Two'});
+  await first.click();
+  await p.locator('#history .post').first().waitFor();
+  await p.locator('#draft').fill('Unsent');
+  const writes=await p.evaluate(()=>{
+   // During a single Safari keyboard frame the viewport can deliver many
+   // intermediate notifications. Only the final geometry is meaningful.
+   const style=document.getElementById('stripe').style,set=style.setProperty;
+   let shifts=0;
+   style.setProperty=function(key,...args) {
+    if(key==='--threadShift')shifts++;
+    return set.call(this,key,...args)
+   };
+   try {
+    for(let i=0;i<12;i++){
+     visualViewport.dispatchEvent(new Event('scroll'));
+     visualViewport.dispatchEvent(new Event('resize'))
+    }
+   } finally {delete style.setProperty}
+   return shifts
+  });
+  assert.equal(writes,0,'Intermediate viewport events must not measure the thread');
+  await p.evaluate(()=>{
+   const history=document.getElementById('history');
+   history.scrollTop=history.scrollHeight/3;
+   const post=history.querySelector('.post');
+   const f=window.fixture;
+   f.original={post,scrollTop:history.scrollTop};
+   f.requests=[];
+   f.fail=true;
+   f.posts.unshift({id:'new',kind:'text',text:'Fresh arrival',at:Date.now(),mine:false});
+   f.rev++;
+   window.dispatchEvent(new Event('geniewaalert'))
+  });
+  await p.locator('#history').getByText('Fresh arrival',{exact:true}).waitFor();
+  const result=await p.evaluate(()=>{
+   const f=window.fixture,h=document.getElementById('history'),d=document.getElementById('draft');
+   return [f.requests.filter(op=>op==='list'||op==='thread'||op==='send'),
+    f.original.post===h.querySelector('.post'),f.original.scrollTop>0&&Math.abs(f.original.scrollTop-h.scrollTop)<2,
+    d===document.activeElement,d.value]
+  });
+  assert.deepEqual(result,[['thread','list','thread'],true,true,true,'Unsent']);
+  assert.equal(await second.locator('.count').textContent(),'1','Hidden mobile inbox waits for return');
+  await p.setViewportSize({width:1240,height:710});
+  await p.locator('#stage.webWide').waitFor();
+  await second.filter({hasText:'Elsewhere 2'}).waitFor();
+  await p.evaluate(()=>{
+   window.fixture.rev++;
+   window.dispatchEvent(new Event('geniewaalert'))
+  });
+  await second.filter({hasText:'Elsewhere 3'}).waitFor();
+  assert.equal(await second.locator('.count').innerText(),'3');
+  assert.equal(await first.getAttribute('aria-current'),'true');
+  await p.evaluate(()=>{
+   window.fixture.typing=true;
+   window.dispatchEvent(new Event('geniewaalert'))
+  });
+  await second.locator('.waActivity').waitFor();
+  assert.equal(await second.locator('.count').innerText(),'3');
+  assert.equal(await p.locator('#draft').inputValue(),'Unsent');
+  assert.deepEqual(errors,[]);
+  console.log('WhatsApp retry, viewport batching, scrolled draft, live sidebar and typing passed')
+ } finally {await p.close()}
+}
 (async()=>{
  const b=process.env.GENIE_TEST_WEBKIT==='1'?await webkit.launch():await chromium.launch({channel:'chrome'});
- try{for(const lang of ['en-US','he-IL'])await run(b,lang)}finally{await b.close()}
+ try{for(const lang of ['en-US','he-IL'])await run(b,lang);await liveInbox(b)}finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

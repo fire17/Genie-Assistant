@@ -16,6 +16,8 @@ window.genieWelcome=(()=>{
   const intro=by('waGate').querySelector('.webWelcome');
   if(!intro)return;
   const wide=window.genieWide.enabled();
+  if(intro.dataset.method===(wide?'qr':'phone'))return;
+  intro.dataset.method=wide?'qr':'phone';
   intro.querySelector('.waCopy').textContent=wide?
    l('כדי לחבר את WhatsApp, סרקו את קוד ה־QR בטלפון דרך ״מכשירים מקושרים״.',
      'Open Linked devices in WhatsApp on your phone to scan a QR code.'):
@@ -72,12 +74,50 @@ window.genieWelcome=(()=>{
   page.append(intro);choices();
   title.focus({preventScroll:true})
  }
+ // A failed session read is safe to retry. Never retry a number submission,
+ // a QR request or any other operation that needs a fresh user gesture.
+ function waitForRestore(page,heading,error,retry){
+  const controller=new AbortController(),{signal}=controller;
+  const busy=error==='busy';
+  let timer;
+  function close(){
+   clearTimeout(timer);observer.disconnect();controller.abort()
+  }
+  const observer=new MutationObserver(()=>{if(!heading.isConnected)close()});
+  observer.observe(page,{childList:true});
+  const active=()=>!signal.aborted&&heading.isConnected&&stage.dataset.waScreen==='webRecovery'&&
+   !document.hidden&&!by('releaseGate')&&!window.waChat.live&&window.GenieWhatsApp?.hasSession();
+  function resume(){
+   // Online, pageshow and visibility can all arrive on the same return.
+   clearTimeout(timer);
+   if(active())timer=setTimeout(()=>{if(active()){close();retry()}},120)
+  }
+  document.addEventListener('visibilitychange',resume,{signal});
+  window.addEventListener('pageshow',e=>{if(e.persisted)resume()},{signal});
+  window.addEventListener(busy?'focus':'online',resume,{signal});
+  if(busy&&active()&&navigator.locks?.query){
+   // If an older tab is still closing, wake when its database lease ends.
+   // Only wait for an observed owner and release immediately before retry.
+   const name='genie-wa-v1';
+   navigator.locks.query().then(({held})=>{
+    if(active()&&held.some(lock=>lock.name===name&&lock.mode==='exclusive')){
+     const wait=new AbortController(),cancel=()=>wait.abort();
+     signal.addEventListener('abort',cancel,{once:true});
+     document.addEventListener('visibilitychange',cancel,{once:true,signal});
+     window.addEventListener('pagehide',cancel,{once:true,signal});
+     return navigator.locks.request(name,{mode:'shared',signal:wait.signal},()=>{}).then(resume)
+    }
+   }).catch(()=>{})
+  }
+ }
  function recover(page,error,{resume,retry,back}){
   let title,copy;
   switch(error){
    case 'busy':
     title=l('וואטסאפ פתוחה בחלון אחר','WhatsApp is open in another window');
-    copy=l('סגרו את החלון או את הלשונית האחרת של ג׳יני במכשיר הזה ונסו שוב.',
+    copy=resume?l('סגרו את החלון או את הלשונית האחרת של ג׳יני במכשיר הזה. ג׳יני תנסה להתחבר שוב כשתחזרו.',
+     'Close the other Genie window or tab on this device. Genie will try again when you return.'):
+     l('סגרו את החלון או את הלשונית האחרת של ג׳יני במכשיר הזה ונסו שוב.',
      'Close the other Genie window or tab on this device, then try again.');
     break;
    case 'unsupported':
@@ -92,7 +132,9 @@ window.genieWelcome=(()=>{
     break;
    case 'timeout': case 'connection': case 'network':
     title=l('החיבור נקטע','Connection interrupted');
-    copy=l('בדקו את החיבור לאינטרנט ונסו שוב. אם התקלה נמשכת, סגרו את ג׳יני ופתחו מחדש.',
+    copy=resume?l('בדקו את החיבור לאינטרנט. ג׳יני תנסה שוב כשהחיבור יחזור או כשתחזרו לאפליקציה.',
+     'Check your internet connection. Genie will try again when you reconnect or return to the app.'):
+     l('בדקו את החיבור לאינטרנט ונסו שוב. אם התקלה נמשכת, סגרו את ג׳יני ופתחו מחדש.',
      'Check your internet connection and try again. If the problem continues, close and reopen Genie.');
     break;
    default:
@@ -109,7 +151,8 @@ window.genieWelcome=(()=>{
   const exit=btn(resume?l('דילוג לעת עתה','Skip for now'):l('חזרה','Back'),'waText webRecoveryBack',back);
   const updates=btn(l('גרסאות ועדכונים','Releases and updates'),'waText webRecoveryUpdates',()=>window.genieReleases.open());
   page.append(heading,node('p','waCopy',copy),again,updates,exit);
-  heading.focus({preventScroll:true})
+  heading.focus({preventScroll:true});
+  if(resume&&['busy','connection','network','timeout'].includes(error))waitForRestore(page,heading,error,retry)
  }
  // A clipboard write on iOS must stay in the tap gesture. Read only the
  // current linker's visible field, never the clipboard or a saved code.

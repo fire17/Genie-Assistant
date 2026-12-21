@@ -132,7 +132,16 @@ async function exercise(root,fallback){
  server.set(bypass,'app-2');await second.emit('install');
  assert.equal(skips,0);
  // This asset is loaded by the active client after the new worker is waiting.
- assert.equal(await first.read(here(wa)),'stable');
+ // Simultaneous tabs need independent bodies but just one public download.
+ server.set(here(wa),'wrong bytes');
+ requests.length=0;
+ const broken=await Promise.allSettled([first.read(here(wa)),first.read(here(wa))]);
+ assert(broken.every(result=>result.status==='rejected'&&result.reason.mismatch));
+ assert.deepEqual(requests,[here(wa),here(wa)+'?genie_asset='+digest('stable')]);
+ server.set(here(wa),'stable');
+ requests.length=0;
+ assert.deepEqual(await Promise.all([first.read(here(wa)),first.read(here(wa))]),['stable','stable']);
+ assert.deepEqual(requests,[here(wa)]);
  // This one simulates an older public release, which had per-build assets.
  storage.write(first.build,here(tg),'telegram');
  windows.push({...sourceWindow,id:'other',url:entry+'#other'});
@@ -187,6 +196,25 @@ async function exercise(root,fallback){
  server.clear();await fourth.emit('activate');
  assert.equal(await fourth.read(here(untouched)),'sqlite-4');
  assert.deepEqual(requests,[here(untouched),here(untouched)]);
+ // The offer may sit for days. Losing even one required file after
+ // installation must not replace a healthy offline app with a blank page.
+ const fifth=release(5,'updated','sqlite-4');
+ fifth.setup();await fifth.emit('install');
+ storage.drop(fifth.build,here(css));
+ storage.write(fifth.build,here(index),'corrupt');
+ server.clear();requests.length=0;
+ assert.deepEqual(await fifth.ask('applyWebUpdate',fifth.build),{ok:false});
+ assert.equal(skips,2);
+ assert.equal(await fourth.read(entry),'app-4');
+ assert.equal(await fourth.read(here(css)),'style');
+ // Reuse the verified local stylesheet and redownload only the new page.
+ assert.deepEqual(requests,[here(index)]);
+ fifth.setup();requests.length=0;
+ assert.deepEqual(await fifth.ask('applyWebUpdate',fifth.build),{ok:true});
+ assert.deepEqual(requests,[here(index)]);
+ server.clear();await fifth.emit('activate');
+ assert.equal(await fifth.read(entry),'app-5');
+ assert.equal(await fifth.read(here(css)),'style');
  console.log(root?'Root':'Legacy',fallback?'IndexedDB':'CacheStorage','overlap, late downloads, repair, rollback and update scope passed')
 }
 (async()=>{

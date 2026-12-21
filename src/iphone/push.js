@@ -338,7 +338,7 @@ window.geniePush=(()=>{
    if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return false;
    const reg=await ready();
    if(typeof reg.showNotification!=='function')throw Error('worker');
-   save(true);refresh();return true
+   save(true);refresh();window.genieWaPush?.repair?.();return true
   }
   async function disable(){
    save(false);stop(true);await dismiss(null);return true

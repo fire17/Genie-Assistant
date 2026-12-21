@@ -3351,15 +3351,15 @@
               "progress": 98,
               "quality": "verified",
               "priority": 0,
-              "note": "Mobile Safari on iOS Simulator 26.5 passed the root install guide and welcome using a simulated standalone flag (run 50879107185). Chrome and WebKit reopened both entry points offline. Verify actual Home Screen installation and launch on hardware."
+              "note": "iOS 26.5 Simulator covered the install guide and welcome. Chrome and WebKit checked 18 configurations including direct Home Screen steps on supported iOS browsers, Safari fallback, enlarged text, embedded browsers, denied clipboard access and offline reopening. Verify installation from a physical phone."
             },
             {
               "id": "R464",
               "request": "Keep installed web apps current without Genie Link. Show available updates on launch and return, and let users repair and reopen without deleting the app, reconnecting accounts or losing local chats.",
-              "progress": 95,
+              "progress": 96,
               "quality": "test",
               "priority": 0,
-              "note": "Chrome and WebKit covered both install paths, updates from two older generations, damaged downloads and repair. Synthetic linked WhatsApp history, drafts and preferences survived offline reopening. Pre-banner installs may need one full close and reopen. Verify a previously installed iPhone Home Screen app on hardware."
+              "note": "Chrome and WebKit covered both entry points and older clients. Reconnection replaces a stale offer, installation rechecks staged files and concurrent public downloads share one request. Synthetic WhatsApp history, drafts and settings survived repair and offline reopening. Verify an existing Home Screen installation."
             },
             {
               "id": "R444",
@@ -3372,18 +3372,18 @@
             {
               "id": "R445",
               "request": "Let iPhone testers grant only the permissions they need from the installed app, with useful guidance for unavailable or blocked access.",
-              "progress": 88,
+              "progress": 91,
               "quality": "verified",
               "priority": 1,
-              "note": "Individual user actions for microphone, camera, location and notifications. Synthetic permission tests cover denial, missing APIs, offline unsubscribe and closing during a media prompt. Verify the system prompts and captures on an iPhone."
+              "note": "A trusted notification tap goes directly to the system prompt. Guidance covers blocked iPhone permissions. Synthetic tests cover denial, offline unsubscribe, closing while media permission is pending and English and Hebrew layouts. Verify the system prompts on an iPhone."
             },
             {
               "id": "R446",
               "request": "Receive opt-in Web Push alerts for new messages on installed iPhones and return to Genie from the notification.",
-              "progress": 86,
+              "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "Separate opt-ins cover agent Web Push, local WhatsApp alerts, direct WhatsApp subscription and live Telegram and Genie Direct alerts. Tests cover private tags, tap routing and opt-out. Verify Apple delivery on a locked device. Telegram and Direct require a running client."
+              "note": "An existing notification grant or one system approval now sets up linked WhatsApp alerts, with separate off controls. Test coverage includes direct subscription, denied access and private tags. Agent and live Telegram and Direct alerts retain their own controls. Actual locked-device preview and tap routing still need testing."
             },
             {
               "id": "R447",
@@ -3396,18 +3396,18 @@
             {
               "id": "R448",
               "request": "Make Genie Chat on the web comfortable on PCs with a live conversation list beside the open chat, proportionate reading and writing areas, and desktop keyboard and pointer controls in both directions.",
-              "progress": 98,
+              "progress": 99,
               "quality": "verified",
               "priority": 1,
-              "note": "WebKit and Chrome checked live conversation selection, unread badges, drafts, direct chat focus, keyboard search and layout switches at 900–1920 pixels in both directions. Check more PC zoom settings."
+              "note": "Chrome and WebKit exercised the open desktop thread alongside changing unread counts, message previews and typing indicators. A failed read recovered without replacing a history node, shifting scroll or losing draft focus. Both writing directions and 900–1920 px layouts checked. Verify additional desktop zoom levels."
             },
             {
               "id": "R449",
               "request": "Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens.",
-              "progress": 96,
+              "progress": 97,
               "quality": "test",
               "priority": 0,
-              "note": "Chrome and WebKit checked safe areas, rotation, sources, search, archive and the update banner in English and Hebrew. A 402 × 874 simulation reproduced the keyboard gap. With the fix, chat and photo captions kept focus and Send stayed above the keyboard during page movement. Dismissing the keyboard restored the layout and preserved text. Verify in an installed Home Screen app on a physical iPhone."
+              "note": "Chrome and WebKit checked safe areas, rotation, sources, search, archive, welcome and the update banner in Hebrew and English. Welcome targets remain usable at 320 px. Repeated viewport events now defer layout to the existing frame. Chat and caption focus, keyboard dismissal and draft retention passed. Confirm with the keyboard on a physical iPhone."
             },
             {
               "id": "R450",
@@ -3436,18 +3436,18 @@
             {
               "id": "R453",
               "request": "Match Android WhatsApp onboarding on iPhone, from the welcome and phone number through code handoff, cancel, retry, approval and return to the inbox.",
-              "progress": 96,
+              "progress": 97,
               "quality": "test",
               "priority": 0,
-              "note": "Phone-code approval and entry into a linked inbox confirmed on iPhone. WebKit checked retries, clipboard and cached upgrades. Verify repeat installs, app switching and cancellation on more devices."
+              "note": "Phone-code approval and entry into a linked inbox were confirmed on iPhone. Chrome and WebKit recovered a previous session on return or lock release without reissuing a pairing request, overriding Skip or disrupting an update. Verify repeat installs and app switching on hardware."
             },
             {
               "id": "R454",
               "request": "Link WhatsApp directly in the installed browser app and keep the session and synced history locally without a computer or hosted companion.",
-              "progress": 89,
+              "progress": 91,
               "quality": "test",
               "priority": 0,
-              "note": "Direct WebAssembly with local SQLite reached a linked inbox on iPhone. iOS Simulator 26.5 booted the signed-out worker. Live WebKit restarted it with network removed. Tests covered stalled reads, preserving active uploads and avoiding replay of writes. Verify message delivery and storage recovery after suspension on hardware."
+              "note": "An on-device WebAssembly session reached the linked inbox on iPhone. Chrome and WebKit now recover missed thread reads with backoff, retain focus and avoid replaying writes. WebKit also tested offline restart, active uploads and release of a conflicting database lock. Check real suspension and delivery."
             },
             {
               "id": "R462",
@@ -3463,7 +3463,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "Direct background WhatsApp alerts were confirmed on iPhone. In iOS 26.2 Simulator, the push worker started a loopback WebSocket request and opened the same signed-out local database after the foreground worker stopped. WebKit checks cover interrupted sync, timeout and private fallback. Verify sender and content on a locked physical device."
+              "note": "A linked session uses the system grant for direct WhatsApp registration. Synthetic checks cover one tap, existing permission, removal, bounded retry and opt-out. Direct generic push was previously confirmed on iPhone and iOS 26.2 Simulator opened the local database from its push worker. Real locked-screen content is pending."
             },
             {
               "id": "R465",
@@ -3471,7 +3471,15 @@
               "progress": 94,
               "quality": "test",
               "priority": 0,
-              "note": "Web 9 syncs wake-only pushes locally. A fresh WebKit process reused the saved registration and account with zero windows, including after cache eviction. Two synthetic arrivals in an isolated build showed the sender and body and stayed unread. Go tests cover group, stale, muted, archived, revoked and private cases. Verify real delivery on a locked iPhone."
+              "note": "Web 10 defaults to previews with a verified binding and preserves an explicit choice to hide them. Chrome and WebKit checked both preferences and sender formatting. Fresh WebKit processes displayed two synthetic arrivals with no windows and kept them unread, including after cache eviction. Verify real locked-screen previews."
+            },
+            {
+              "id": "R466",
+              "request": "Set up WhatsApp alerts and Lock Screen previews by default on linked iPhones using the existing system grant. Minimize required taps, preserve explicit off choices and recover interrupted setup automatically.",
+              "progress": 95,
+              "priority": 0,
+              "quality": "test",
+              "note": "Web 10 uses a single in-context permission action when necessary and no additional steps if permission exists. Tests exercise hidden previews, independent opt-out, repeated foreground events, permission refusal, retry limits, cancellation and reconnect. Confirm on a physical Home Screen app."
             },
             {
               "id": "R455",

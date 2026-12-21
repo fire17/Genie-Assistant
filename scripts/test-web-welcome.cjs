@@ -45,6 +45,10 @@ async function page(browser,width,height,locale='en-US',installed=true){
   }}});
   window.operations=[];
   window.fault=sessionStorage.getItem('welcome-test-fault');
+  if(window.fault==='locked') {
+   window.fault='busy';
+   navigator.locks.request('genie-wa-v1',()=>new Promise(resolve=>window.releaseDb=resolve))
+  }
   window.Worker=class extends EventTarget{
    postMessage({id,request}){
     const {op}=JSON.parse(request);
@@ -52,6 +56,8 @@ async function page(browser,width,height,locale='en-US',installed=true){
     const watched=window.operations.filter(a=>a==='watchPair').length;
     if(op==='watchPair'&&watched>1&&!(watched===2&&window.issue==='finish'))return;
     const value=window.fault&&['state','pair','pairQR'].includes(op)?{error:window.fault}:
+     op==='state'&&window.recovered?{phase:'offline',linked:true,rev:1}:
+     op==='list'&&window.recovered?{chats:[]}:
      op==='watchPair'&&window.issue==='suspended'?{error:'timeout'}:
      op==='state'&&window.issue==='suspended'?{phase:'code',code:'TEST-TEST'}:
      op==='watchPair'&&window.issue&&(window.issue!=='finish'||watched===2)?{phase:'error',phoneIssue:window.issue}:
@@ -78,7 +84,8 @@ async function layout(p){
   const box=await el.boundingBox();
   assert(box.width>0&&box.height>0&&box.x>=-1&&box.y>=-1&&box.x+box.width<=width+1&&box.y+box.height<=height+1,
    name+' '+JSON.stringify({width,height,box}));
-  if(name==='#waGate')assert.equal(Math.round(box.height),height)
+  if(name==='#waGate')assert.equal(Math.round(box.height),height);
+  if(name.includes('waAction')||name.includes('Skip')||name.endsWith(' a'))assert(box.height>=43.9,name+' has a short touch target')
  }
  assert(await p.locator('#glass').evaluate(el=>el.inert));
  assert.equal(await p.locator('.webWelcome a').getAttribute('href'),'/demo/');
@@ -91,6 +98,10 @@ async function run(browser){
  await safari.locator('#genie-install').waitFor();
  assert.equal(await safari.locator('.webWelcome').count(),0);
  await safari.close();
+ const compact=await page(browser,320,480);
+ await layout(compact);
+ assert((await compact.locator('.webWelcomeActions>.waText').boundingBox()).height>=43.9);
+ await compact.close();
  const he=await page(browser,320,568,'he-IL');
  await he.evaluate(()=>{localStorage.setItem('genie.iphone.desk.v1','{}')});
  await he.reload(); // An existing user also gets the new onboarding once.
@@ -110,7 +121,13 @@ async function run(browser){
  await he.getByRole('button',{name:'המשך',exact:true}).tap();
  await he.locator('.webRecoveryBack').waitFor();
  assert.match(await he.locator('.waCopy').innerText(),/מקום פנוי/);
- await he.evaluate(()=>{window.fault=null});
+ await he.evaluate(()=>{
+  window.fault=null;
+  window.dispatchEvent(new Event('online'));
+  window.dispatchEvent(new Event('focus'))
+ });
+ await he.waitForTimeout(180);
+ assert.deepEqual(await he.evaluate(()=>window.operations),['pair'],'Recovering connectivity cannot resubmit a number');
  await he.getByRole('button',{name:'ניסיון נוסף'}).tap();
  assert.equal(await he.locator('.waNumber').inputValue(),'+12025550123');
  await he.getByRole('button',{name:'המשך',exact:true}).tap();
@@ -215,7 +232,69 @@ async function run(browser){
   assert.deepEqual(await pc.evaluate(()=>window.operations),['state']);
   assert.equal(await pc.evaluate(()=>window.GenieWhatsApp.hasSession()),true);
  }
+ // After choosing Skip, a delayed return must not unexpectedly reopen the link.
+ await pc.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await pc.waitForTimeout(200);
+ assert.deepEqual(await pc.evaluate(()=>window.operations),['state']);
  await pc.close();
+
+ // A restored session only retries the local read. A harmless network flap
+ // must never submit a phone number, launch WhatsApp or duplicate a write.
+ const saved=await page(browser,390,844,'he-IL');
+ async function interrupt(fault){
+  await saved.evaluate(reason=>{
+   localStorage.setItem('genie.iphone.wa.session.v1','1');
+   sessionStorage.setItem('welcome-test-fault',reason)
+  },fault);
+  await saved.reload();
+  await saved.locator('.webRecoveryBack').waitFor();
+ }
+ const resume=()=>saved.evaluate(()=>{
+  window.fault=null;window.recovered=true;
+  window.dispatchEvent(new Event('online'));
+  window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+ });
+ async function restored(){
+  await saved.waitForFunction(()=>window.waChat.live);
+  await saved.locator('#waGate').waitFor({state:'hidden'});
+  assert.deepEqual(await saved.evaluate(()=>window.operations.slice(0,3)),['state','state','list']);
+  assert.deepEqual(await saved.evaluate(()=>window.links),[])
+ }
+ await interrupt('connection');
+ assert.match(await saved.locator('.waCopy').innerText(),/החיבור יחזור/);
+ await saved.evaluate(()=>Object.defineProperty(navigator,'onLine',{value:false}));
+ await resume();
+ await restored();
+
+ await interrupt('timeout');
+ await saved.locator('.webRecoveryUpdates').tap();
+ await saved.locator('#releaseGate').waitFor();
+ await resume();
+ await saved.waitForTimeout(200);
+ assert.deepEqual(await saved.evaluate(()=>window.operations),['state']);
+ await saved.locator('#releaseBack').tap();
+ await saved.locator('.webRecoveryBack').tap();
+
+ // A foreground tab that still owns the lock must not be displaced.
+ if(await saved.evaluate(()=>!!navigator.locks?.query)){
+  await interrupt('locked');
+  await saved.waitForFunction(async()=>{
+   const {pending}=await navigator.locks.query();
+   return pending.some(lock=>lock.name==='genie-wa-v1'&&lock.mode==='shared')
+  });
+  assert.deepEqual(await saved.evaluate(()=>window.operations),['state']);
+  await saved.evaluate(()=>{window.fault=null;window.recovered=true;window.releaseDb()});
+  await restored()
+ }
+ // Focus is enough to retry even without lock introspection. A persistent
+ // error does not trigger a polling loop or create another pairing.
+ await interrupt('busy');
+ await saved.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await saved.waitForFunction(()=>window.operations.length===2);
+ await saved.locator('.webRecoveryBack').waitFor();
+ await saved.waitForTimeout(250);
+ assert.deepEqual(await saved.evaluate(()=>window.operations),['state','state']);
+ await saved.close();
  assert.deepEqual(errors,[])
 }
 (async()=>{

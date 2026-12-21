@@ -84,7 +84,38 @@ function measureThread(){
  threadFrame=0;`);
  patch("historyHeight=stream.clientHeight\n});\nthreadMeasure.observe(stream);",
   "historyHeight=stream.clientHeight\n}\nthreadMeasure.observe(stream);");
+ // The installed app already measures window and visualViewport changes
+ // once per frame in viewport(). syncThread runs on its deviceviewport event.
+ // Reading layout during each intermediate Safari scroll used stale insets.
+ patch("for(const target of [window,window.visualViewport])for(const event of ['resize','scroll'])target?.addEventListener(event,syncThread,{passive:true});","");
+ // A completed inbox read can advance the revision even if the concurrent
+ // local room read failed. Recheck just that room on a later heartbeat.
+ // Remember only the opening generation. Never retry a send or change rooms.
+ patch("let openingRoom;", "let openingRoom,webReadRetry;");
+ patch("if(version!==state.rev){",`if(version===state.rev&&webReadRetry?.ticket===opening&&
+       active?.wa&&!active.historical&&!document.hidden&&performance.now()>=webReadRetry.next){
+     await messages(active,'sync')
+    }else if(version!==state.rev){`);
+ patch("if(result.error||!Array.isArray(result.messages)){notice(",`if(kind==='sync'){
+   if(result.error||!Array.isArray(result.messages)){
+    const failures=webReadRetry?.ticket===ticket?webReadRetry.failures+1:1;
+    const delay=Math.min(30000,500*2**Math.min(failures-1,6));
+    webReadRetry={ticket,failures,next:performance.now()+delay};
+    if(failures!==2)return // Silent first retry. Show one warning on a persistent failure.
+   }else webReadRetry=null
+  }
+  if(result.error||!Array.isArray(result.messages)){notice(`);
  // Desktop keeps the shared, live inbox next to the current conversation.
+ // Keep hidden phone inboxes idle. The wide host batches updates from
+ // both requests so the visible sidebar never waits for Back.
+ patch("if(!restore&&(!active||!glass.classList.contains('thread'))){",
+  "if(!restore&&active&&glass.classList.contains('thread'))window.genieWide?.refresh();else if(!restore){");
+ patch("if(kind==='sync'){messagePins.show(t,result.pins);",
+  "if(kind==='sync'){window.genieWide?.refresh();messagePins.show(t,result.pins);");
+ patch("const inList=()=>foreground()&&!active&&mode!=='new'&&!glass.classList.contains('thread');",
+  "const inList=()=>foreground()&&mode!=='new'&&(!active&&!glass.classList.contains('thread')||window.genieWide?.enabled());");
+ patch('if(eligible(row))activityJids.push(row.chatPerson.jid);',
+  'if(eligible(row)&&row.chatPerson.jid!==scope?.t.jid)activityJids.push(row.chatPerson.jid);');
  patch("by('inbox').inert=true;by('room').inert=false;glass.classList.add('thread');",
   "by('inbox').inert=!window.genieWide?.enabled();by('room').inert=false;glass.classList.add('thread');window.genieWide?.refresh();");
  patch("by('inbox').inert=!!active;", "by('inbox').inert=!!active&&!window.genieWide?.enabled();");

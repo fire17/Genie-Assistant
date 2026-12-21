@@ -52,12 +52,12 @@
   offer={worker,build:data.build,release:data.release};
   change({phase:'available',available:data.release,check:'current'})
  }
- async function observe(index){
+ async function observe(index,queried,response){
   if(applying||!reg)return;
   const worker=reg.waiting||reg.active;
   if(!worker||!reg.active||reg.installing)return;
   const ticket=++revision;
-  const data=await tell(worker,'webVersion');
+  const data=queried===worker&&response||await tell(worker,'webVersion');
   if(ticket!==revision||applying||worker!==(reg.waiting||reg.active))return;
   if(worker===reg.waiting||data.release>current||data.release===current&&data.page&&data.page!==page){
    return ready(worker,data)
@@ -104,15 +104,28 @@
  }
  async function discover(manual){
   if(!reg)bind(await bounded(window.genieRegisterWeb()));
-  if(reg.waiting)return observe();
+  // Offer an already verified update immediately, even on a slow or
+  // offline launch. An untouched offer must not pin discovery forever.
+  if(reg.waiting){
+   await observe();
+   if(applying||!navigator.onLine)return
+  }
   if(!navigator.onLine)throw Error('Offline');
   failed=false;
   const index=await latest();
   if(applying)return;
-  if(reg.waiting)return observe();
+  if(reg.waiting){
+   if(offer?.worker!==reg.waiting)await observe();
+   if(applying||reg.installing||!index||!offer||offer.worker!==reg.waiting||index.release<=offer.release)return;
+   // Stage the newer release without applying it. Keep the existing
+   // offer until its successor finishes the worker integrity checks.
+   bind(await bounded(window.genieRegisterWeb(index.build)));
+   return observe(index)
+  }
   if(!manual&&index&&reg.active&&!reg.installing){
-   const data=await tell(reg.active,'webVersion').catch(()=>null);
-   if(data?.build===index.build&&data.release===index.release)return observe(index)
+   const active=reg.active;
+   const data=await tell(active,'webVersion').catch(()=>null);
+   if(data?.build===index.build&&data.release===index.release)return observe(index,active,data)
   }
   if(!reg.installing){
    // Explicitly checking on resume matters when WebKit restores a frozen tab.

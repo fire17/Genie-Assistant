@@ -10,10 +10,18 @@ window.genieInstall = (() => {
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   }
 
-  function safari() {
+  function installBrowser() {
     const ua = navigator.userAgent;
-    return /Version\/.*Safari\//i.test(ua) &&
-      !/FBAN|FBAV|Instagram|WhatsApp|Telegram|TikTok|MicroMessenger|KAKAOTALK|Twitter|Snapchat|LinkedInApp|CriOS|EdgiOS|FxiOS|OPiOS|GSA\/|Line\//i.test(ua);
+    if (/FBAN|FBAV|Instagram|WhatsApp|Telegram|TikTok|MicroMessenger|KAKAOTALK|Twitter|Snapchat|LinkedInApp|GSA\/|Line\//i.test(ua)) return '';
+    // iOS 16.4 added Add to Home Screen in third-party browsers.
+    // Give verified browsers their own instructions. Unknown in-app views
+    // still get a safe Copy link action rather than a dead-end share menu.
+    const os = ua.match(/\bOS (\d+)[._](\d+)/i);
+    if (os && (+os[1] > 16 || (+os[1] === 16 && +os[2] >= 4))) {
+      if (/\bCriOS\//i.test(ua)) return 'Chrome';
+      if (/\bFxiOS\//i.test(ua)) return 'Firefox';
+    }
+    return /Version\/.*Safari\//i.test(ua) && !/CriOS|EdgiOS|FxiOS|OPiOS/i.test(ua) ? 'Safari' : '';
   }
 
   const paths = {
@@ -38,7 +46,8 @@ window.genieInstall = (() => {
     }
     document.documentElement.setAttribute('data-genie-install','');
     document.body.append(gate);
-    const inSafari = safari();
+    const browser = installBrowser();
+    const otherBrowser = browser && browser !== 'Safari';
     let he = /^(he|iw)\b/i.test(navigator.language);
     try {
       const saved = localStorage.getItem('genie.iphone.locale');
@@ -46,6 +55,7 @@ window.genieInstall = (() => {
     } catch {} // Language switching also works with storage disabled.
     const t = (english, hebrew) => he ? hebrew : english;
     const lang = '<bdi>Safari</bdi>';
+    const current = `<bdi>${browser}</bdi>`;
     const row = (glyph, label, hint) => `<li><span class="gi-glyph">${icon(glyph)}</span><div><strong>${label}</strong><p>${hint}</p></div></li>`;
 
     function render() {
@@ -65,16 +75,17 @@ window.genieInstall = (() => {
             <img src="./icon-192.png" width="86" height="86" alt="">
           </div>
           <h1 id="install-title">${document.title}</h1>
-          <p>${inSafari ? t('Add Genie to your Home Screen in Safari.', 'הוסיפו את ג׳יני למסך הבית דרך '+lang+'.') :
+          <p>${browser ? t('Add Genie to your Home Screen in '+current+'.', 'הוסיפו את ג׳יני למסך הבית דרך '+current+'.') :
             t('First, copy this link and paste it into Safari.', 'קודם העתיקו את הקישור והדביקו אותו ב־'+lang+'.')}</p>
-          ${inSafari ? '' : copyControl()}
+          ${browser ? '' : copyControl()}
         </div>
         <div class="gi-guide">
           <ol role="list">
             ${row('share', t('Tap Share','לחצו על ״שיתוף״'),
-              t('Look in the Safari toolbar or the page menu (•••).', 'בסרגל של '+lang+' או בתפריט העמוד (•••).'))}
+              otherBrowser ? t('In the '+current+' address bar.', 'בשורת הכתובת של '+current+'.') :
+                t('In Safari’s toolbar or the ••• menu.', 'בסרגל של '+lang+' או בתפריט העמוד (•••).'))}
             ${row('add', t('Add to Home Screen', 'הוספה למסך הבית'),
-              t('Scroll down the share menu and tap this option.', 'גללו למטה בתפריט השיתוף ובחרו בה.'))}
+              t('Scroll down to find it in the share menu.', 'גללו למטה בתפריט השיתוף ובחרו בה.'))}
             ${row('done', t('Tap Add', 'לחצו על ״הוסף״'),
               t('If you see <b>Open as Web App</b>, turn it on before adding.', 'אם מופיעה האפשרות <b>״פתיחה ביישום רשת״</b>, הפעילו אותה לפני ההוספה.'))}
           </ol>
@@ -82,7 +93,8 @@ window.genieInstall = (() => {
           <details>
             <summary>${t('Can’t find Add to Home Screen?', 'אין ״הוספה למסך הבית״?')}${icon('more')}</summary>
             <p>${t('In Safari, scroll to the bottom of the share menu. Tap <b>Edit Actions</b> and add <b>Add to Home Screen</b>.', 'גללו לתחתית תפריט השיתוף ב־'+lang+'. לחצו על <b>״עריכת פעולות״</b> והוסיפו את <b>״הוספה למסך הבית״</b>.')}</p>
-            ${inSafari ? '<p>'+t('Inside another app? Copy this link and paste it into Safari.', 'פתחתם את הקישור מתוך אפליקציה אחרת? העתיקו אותו והדביקו ב־'+lang+'.')+'</p>'+copyControl() : ''}
+            ${browser ? '<p>'+t(otherBrowser ? 'Missing in '+current+'? Copy this link and paste it into Safari.' : 'Inside another app? Copy this link and paste it into Safari.',
+              otherBrowser ? 'האפשרות חסרה ב־'+current+'? העתיקו את הקישור והדביקו ב־'+lang+'.' : 'פתחתם את הקישור מתוך אפליקציה אחרת? העתיקו אותו והדביקו ב־'+lang+'.')+'</p>'+copyControl() : ''}
           </details>
         </div>
       </div>`;

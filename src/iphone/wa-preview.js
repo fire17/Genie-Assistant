@@ -1,5 +1,5 @@
-// The earlier permission promised private alerts. Keep it private until
-// the user opts in to showing message contents on this installation.
+// A saved privacy choice takes precedence over the default on this installation.
+// An unavailable database never grants permission to show content.
 window.genieWaPreview=(()=>{
  const scope='/iphone/wa-alerts/',script='/iphone/wa-push-sw.js';
  let enabled=false,revision=0,changing=false;
@@ -12,7 +12,7 @@ window.genieWaPreview=(()=>{
  async function refresh(){
   if(changing)return;
   const epoch=++revision;
-  const on=await genieWaReceipt('previews');
+  const on=await genieWaReceipt('choice');
   if(epoch!==revision)return;
   const previous=enabled;
   enabled=on;sync();
@@ -32,8 +32,12 @@ window.genieWaPreview=(()=>{
  async function bind(sub,account){
   try{
    const key=await genieWaProvider(sub);
-   if(key)await genieWaReceipt('bind',{key,locale:document.documentElement.lang,account:await genieWaAccount(account)})
-  }catch{}
+   const digest=await genieWaAccount(account);
+   if(!key)return false;
+   const ok=await genieWaReceipt('bind',{key,locale:document.documentElement.lang,account:digest});
+   if(ok)await refresh();
+   return !!(ok&&digest)
+  }catch{return false}
  }
  async function clear(){
   try{
@@ -94,5 +98,5 @@ window.genieWaPreview=(()=>{
  if(changes)changes.onmessage=refresh;
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
  refresh();
- return Object.freeze({enabled:()=>enabled,control,owns,registration,bind,reset:()=>save(false)})
+ return Object.freeze({enabled:()=>enabled,control,owns,registration,bind,reset:clear})
 })();

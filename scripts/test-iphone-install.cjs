@@ -61,16 +61,31 @@ async function test(browser, config) {
     await fits();
     const copy = p.locator('.gi-copy');
     assert.equal(await copy.isVisible(),embedded);
+    const hero=await root.locator('.gi-hero').innerText();
+    if(config.direct) {
+      assert(hero.includes(config.direct));
+      assert(!hero.includes('Safari'));
+      assert.match(await root.locator('li').first().innerText(),/address bar|שורת הכתובת/);
+    }
+    if(embedded)assert.match(hero,/Safari/);
+    if(config.name==='compact') {
+      const launch=await root.locator('.gi-launch').boundingBox();
+      assert(launch.y+launch.height<=height,'Compact phones should show where to launch after installing');
+    }
     assert.equal(await p.evaluate(()=>window.copied),undefined);
     if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,config.name+'.png')});
     await p.locator('summary').tap();
     await fits();
     assert(await root.locator('details[open]').isVisible());
+    if(config.direct)assert.match(await root.locator('details').innerText(),/Safari/);
     await copy.tap();
     if(copyError){
       assert.equal(await root.locator('input').inputValue(),origin);
       assert(await root.locator('input').isVisible());
     } else assert.equal(await p.evaluate(()=>window.copied),origin);
+    await root.evaluate(el=>el.style.fontSize='30px');
+    await fits();
+    await root.evaluate(el=>el.style.removeProperty('font-size'));
     await p.locator('.gi-language').tap();
     assert.equal(await root.getAttribute('dir'),rtl?'ltr':'rtl');
     await fits();
@@ -89,11 +104,16 @@ async function test(browser, config) {
       {name:'safari'},
       {name:'hebrew',locale:'he-IL',height:844},
       {name:'compact',width:320,height:480},
+      {name:'compact-he',locale:'he-IL',width:320,height:480},
+      {name:'compact-wide',width:568,height:320},
       {name:'landscape',width:810,height:375},
       {name:'landscape-he',locale:'he-IL',width:667,height:320},
       {name:'webview',ua:safari.split('Version')[0],embedded:true,copyError:true,storageError:true},
       {name:'embedded-he',ua:safari+' [FBAN/Messenger]',locale:'he-IL',embedded:true},
-      {name:'chrome',ua:safari.replace('Version/18','CriOS/131'),embedded:true},
+      {name:'chrome',ua:safari.replace('Version/18','CriOS/131'),direct:'Chrome'},
+      {name:'firefox-he',ua:safari.replace('Version/18','FxiOS/130').replace('18_0','16_4'),direct:'Firefox',locale:'he-IL'},
+      {name:'old-chrome',ua:safari.replace('Version/18','CriOS/131').replace('18_0','16_3'),embedded:true},
+      {name:'in-app-chrome',ua:safari.replace('Version/18','CriOS/131')+' [WhatsApp]',embedded:true},
       {name:'ipad',ua:'Macintosh; Version/18.0 Safari/604',ipad:true,width:820,height:1024},
       {name:'installed',standalone:true,expected:false},
       {name:'display-mode',mode:true,expected:false},

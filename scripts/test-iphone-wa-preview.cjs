@@ -35,6 +35,85 @@ const server=createServer((req,res)=>{
  fs.createReadStream(file).pipe(res)
 });
 const useWebKit=process.env.GENIE_TEST_WEBKIT==='1';
+// Real inbox button, preferences and registration state machine. Replace the
+// operating system and remote subscription only, never prompt the test host.
+async function automaticSetup(page,granted){
+ const offer=page.locator('#waAlertOffer button').first();
+ await page.evaluate(initial=>{
+  const info=window.setupTest={permission:initial?'granted':'default',requests:0,subscribed:0,posts:0};
+  Object.defineProperty(window,'Notification',{configurable:true,value:{
+   get permission(){return info.permission},
+   requestPermission(){
+    info.requests++;info.inGesture=navigator.userActivation?.isActive;
+    info.permission='granted';return Promise.resolve('granted')
+   }
+  }});
+  if(!window.PushManager)Object.defineProperty(window,'PushManager',{configurable:true,value:class{}});
+  const key=new Uint8Array(65).fill(1);key[0]=4;
+  const encoded=btoa(String.fromCharCode(...key)).replace(/=+$/,'').replaceAll('+','-').replaceAll('/','_');
+  const wa={
+   scope:location.origin+'/iphone/wa-alerts/',
+   active:{state:'activated',scriptURL:location.origin+'/iphone/wa-push-sw.js'},
+   pushManager:{
+    getSubscription:async()=>info.sub||null,
+    async subscribe(options){
+     info.subscribed++;
+     return info.sub={options,toJSON:()=>({endpoint:'loopback-only'}),unsubscribe:async()=>{info.sub=null;return true}}
+    }
+   },
+   unregister:async()=>true
+  };
+  const owner=navigator.serviceWorker,original=owner.register.bind(owner),get=owner.getRegistration.bind(owner);
+  owner.register=(url,opts)=>opts?.scope==='/iphone/wa-alerts/'?Promise.resolve(wa):original(url,opts);
+  owner.getRegistration=url=>url==='/iphone/wa-alerts/'?Promise.resolve(wa):get(url);
+  info.link=()=>genieWaPush.linked('e'.repeat(64),async op=>{
+   if(op.op==='browserPushKey')return {key:encoded};
+   info.posts++;return {ok:op.op==='browserPushRegister'}
+  });
+  info.link()
+ },granted);
+ if(!granted){
+  await offer.waitFor();
+  assert(await offer.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await offer.evaluate(el=>el.click());
+  assert.equal(await page.evaluate(()=>setupTest.requests),0);
+  await offer.tap()
+ }
+ await page.waitForFunction(async()=>await genieWaPush.status()==='enabled'&&await genieWaReceipt('previews'));
+ await offer.waitFor({state:'detached',timeout:4000}).catch(async e=>{
+  console.error('Offer status',await page.evaluate(async()=>[await genieWaPush.status(),setupTest.posts,setupTest.requests,document.getElementById('waAlertOffer')?.textContent]));
+  throw e
+ });
+ const state=await page.evaluate(async()=>{
+  genieWaPush.repair();genieWaPush.repair();
+  const {requests,subscribed,posts,inGesture}=setupTest;
+  return {requests,subscribed,posts,inGesture,settings:!!document.getElementById('geniePermissions'),
+   bound:(await genieWaReceipt('account'))===await genieWaAccount('e'.repeat(64))}
+ });
+ assert.equal(state.requests,granted?0:1);
+ assert.equal(state.settings,false);
+ assert.equal(state.subscribed,1);assert.equal(state.posts,1);
+ assert.equal(state.bound,true);
+ if(!granted)assert.equal(state.inGesture,true);
+ await page.evaluate(async()=>{
+  await genieWaReceipt('hide');
+  genieWaPush.offline();setupTest.link()
+ });
+ await page.waitForFunction(()=>setupTest.posts===2);
+ await page.waitForFunction(async()=>!genieWaPreview.enabled()&&await genieWaPush.status()==='enabled');
+ assert.equal(await page.evaluate(()=>genieWaReceipt('previews')),false,'Automatic renewal respects hidden previews');
+ await page.evaluate(async()=>{
+  await genieWaPush.disable();genieWaPush.offline();setupTest.link();genieWaPush.repair()
+ });
+ assert.equal(await page.evaluate(()=>genieWaPush.status()),'off');
+ assert.equal(await page.evaluate(()=>setupTest.subscribed),1);
+ await page.evaluate(async()=>{
+  genieWaPush.offline();
+  localStorage.removeItem('genie.iphone.wa.background.v1');
+  await genieWaReceipt('allow')
+ });
+ await page.reload()
+}
 async function check(entry,he){
  const c=await (useWebKit?webkit:chromium).launchPersistentContext('',{
   ...(useWebKit?{}:{channel:'chrome'}),isMobile:true,hasTouch:true,viewport:{width:he?390:320,height:he?844:568},
@@ -48,6 +127,7 @@ async function check(entry,he){
   await p.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
   await p.goto(origin+entry);await p.locator('.webWelcomeSkip').tap();
   await p.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated');
+  await automaticSetup(p,he);
   await p.locator('#inboxMore').tap();
   await p.getByText(he?'גרסאות ועדכונים':'Releases',{exact:true}).first().click();
   const feature=JSON.parse(fs.readFileSync(path.resolve(docs,'../src/iphone/releases.json')))[0].previewSetting;
@@ -57,8 +137,10 @@ async function check(entry,he){
   }
   const toggle=p.locator((feature?'#releaseSheet':'#geniePermissions')+' .waPreviewToggle');
   const enabled=on=>p.waitForFunction(on=>window.genieWaPreview.enabled()===on,on);
-  assert.equal(await toggle.getAttribute('aria-checked'),'false');
-  await toggle.evaluate(el=>el.click());await enabled(false);
+  await enabled(true);
+  assert.equal(await toggle.getAttribute('aria-checked'),'true');
+  await toggle.evaluate(el=>el.click());await enabled(true);
+  await toggle.tap();await enabled(false);
   await toggle.tap();await enabled(true);
   await p.locator(feature?'#releaseBack':'#geniePermissions .gpDone').tap();
   await p.reload();await enabled(true);

@@ -1,8 +1,8 @@
 // Only versioned public files. Never cache chat requests, invitations or recordings.
 const shell={
-  "index.html": "1f9172ede41bd1cbc5f9e773b12787e4dbc81a3902f208cc93388d6028f94cf7",
-  "app.html": "f89704ba3046dfbe20a9e8b83bf0c8ccc5e0256eb704ce65a7de763a4d2c4ab3",
-  "app.css": "5c0e8a96e7a5afeb88af4d8771d7fb4ac06b7430624035c772ba3b2f1f6ccc61",
+  "index.html": "73ee2eb95c0b03296f345b661b87ba640f76691edc1d939e770e34a4bf8da224",
+  "app.html": "c8fd6387762f3f03239e314da1aece3f73f0f4da2bb94ff5bd21276e51a4a655",
+  "app.css": "ba47251374337cace02bd09240634e2e070145efce208016c25b4de56b1f4777",
   "app.webmanifest": "e17aa4a4ea63d4d2fdc39fe8d1d824fdf59a393a435ca81434cc44079ba4cf2e",
   "icon-180.png": "f0e1943df7f368cd6b4fe8eec05fda03acd8e2dbe846f44833a5fce053f0a131",
   "icon-192.png": "e4255c7d4edeb2acdd2c6346a130d53a8104b1ca24a461881a71dc86575eed2f",
@@ -17,9 +17,9 @@ const shell={
   "wa/sqlite3.wasm": "179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5",
   "telegram.js": "130ac374fbcd596111dcedd29e68f104ee370779579d9a8d5f5c55ece21804f7"
 };
-const prefix='genie-iphone-',cacheName=prefix+'6a132b7001893fec6248';
-const release=9;
-const page='21514be97bdeef357466';
+const prefix='genie-iphone-',cacheName=prefix+'ca9e2b2ddf2ef5d68078';
+const release=10;
+const page='eb0d3f8c3a6bb9aa419a';
 const here=path=>new URL(path,self.registration.scope).href;
 const allow=new Map([...Object.keys(shell),...Object.keys(optional)].map(path=>[here(path),path]));
 // Keep large public connectors in their own content-addressed caches. A
@@ -120,9 +120,13 @@ async function prepare(names,mode){
  async function populate(){
   for(const [url,path] of pending){
    const name=bucket(path),expected=shell[path]||optional[path];
-   if((mode==='activate'||mode==='apply')&&(!optional[path]||names.includes(name)))continue;
-   const known=mode==='repair'?[name]:names.filter(n=>n===name||shellName(n)||
-    optional[path]&&moduleName(n)&&n.startsWith(family(path)));
+   // A waiting update may outlive cached files. Before a tap replaces the
+   // current app, validate the staged bytes again and fill any holes. During
+   // automatic activation do only the local, late-connector import.
+   if(mode==='activate'&&(!optional[path]||names.includes(name)))continue;
+   const known=mode==='repair'?[name]:names.filter(n=>n!==name&&(shellName(n)||
+    optional[path]&&moduleName(n)&&n.startsWith(family(path))));
+   if(mode!=='repair'&&names.includes(name))known.unshift(name);
    let present=false,valid=false;
    for(const n of known){
     const response=await read(n,url);
@@ -130,7 +134,7 @@ async function prepare(names,mode){
     present=true;
     const bytes=await response.arrayBuffer().catch(()=>null);
     if(!bytes||!await matches({bytes},expected))continue;
-    if(n!==name)await save(name,url,{bytes,type:response.headers.get('Content-Type')});
+    if(n!==name)await save(name,url,{bytes,type:response.headers.get('Content-Type')},names.includes(name));
     valid=true;break
    }
    if(valid||mode==='activate'||optional[path]&&!present)continue;
@@ -206,6 +210,23 @@ self.addEventListener('message',event=>{
   port.postMessage({ok:true})
  })().catch(()=>port.postMessage({ok:false})))
 });
+// Cold tabs and simultaneous module imports can miss the same cache entry.
+// Share only the public bytes until the write finishes. Each caller needs
+// a fresh response body and a later retry must never inherit a failed fetch.
+const downloads=new Map();
+async function loadPublic(key,path,name){
+ let file;
+ try{file=await verified(key,optional[path]||shell[path])}
+ catch(error){
+  // Never replay an API call, message, sign-in or WebSocket handshake.
+  if(!optional[path]||error.mismatch||self.navigator.onLine===false)throw error;
+  await new Promise(resolve=>setTimeout(resolve,400));
+  try{file=await verified(key,optional[path])}
+  catch{return null}
+ }
+ try{await save(name,key,file)}catch{}
+ return file
+}
 self.addEventListener('fetch',event=>{
  const r=event.request;
  if(r.method!=='GET'||r.headers.has('range'))return;
@@ -217,20 +238,9 @@ self.addEventListener('fetch',event=>{
   const path=allow.get(key),name=bucket(path);
   const saved=await read(name,key);
   if(saved)return saved;
-  // The companion is an optional download. Cached bytes are public code.
-  // In particular no message history or media URLs reach this cache.
-  let file;
-  try{file=await verified(key,optional[path]||shell[path])}
-  catch(error){
-   // Only a fixed, public connector asset can get one more network read.
-   // Never replay an API call, message, sign-in or WebSocket handshake.
-   if(!optional[path]||error.mismatch||self.navigator.onLine===false)throw error;
-   await new Promise(resolve=>setTimeout(resolve,400));
-   try{file=await verified(key,optional[path])}
-   catch{return Response.error()}
-  }
-  try{await save(name,key,file)}catch{}
-  return restore(file)
+  if(!downloads.has(key))downloads.set(key,loadPublic(key,path,name).finally(()=>downloads.delete(key)));
+  const file=await downloads.get(key);
+  return file?restore(file):Response.error()
  })())
 });
 self.addEventListener('push',event=>{
