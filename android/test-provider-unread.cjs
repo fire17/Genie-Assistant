@@ -185,6 +185,19 @@ async function run(browser,dir,html){
  const note=q('[data-contact^="pr-phone-c"] .summary');
  assert.equal(await note.locator('.voicePreview').count(),1);
  assert.match(await note.textContent(),/(?:Voice message|הודעה קולית) \(0:10\)/);
+ // A private visit never consumes a phone agent badge or updates a paired
+ // agent's locally persisted read position. Closing it restores normal reads.
+ for(const [row,history] of [[primary,'#providerHistory .received'],[q('[data-contact^="agent-"]'),'#agentPanel .gcStream .gcBubble']]){
+  await row.dispatchEvent('contextmenu',{bubbles:true,cancelable:true});
+  await tap('#pickBar [data-act=incognito]');
+  await q(history).first().waitFor({state:'attached'});await page.evaluate(()=>test.frames());
+  assert(await page.evaluate(()=>geniePrivacy.incognito()));
+  await tap('#agentPanel .gcBack');
+  if(await q('#agentPanel .prHome').isVisible())await tap('#agentPanel .gcBack');
+  await row.locator('.count').waitFor();
+  assert.equal(await page.evaluate(()=>geniePrivacy.incognito()),false)
+ }
+ assert.deepEqual(await page.evaluate(()=>[test.calls.filter(q=>q.op==='visibleReplies').length,test.saved??null]),[0,null]);
  await kind('people');await q('#searchBox').fill('Alpha');await mark();
  await page.waitForFunction(()=>test.wa.length);
  assert.deepEqual(await page.evaluate(()=>test.wa),[['Alpha@s.whatsapp.net',false]]);

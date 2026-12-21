@@ -529,7 +529,7 @@ function createChatLink(events){
  }
  function flushReads(){for(const p of partialReads.keys())persistRead(p)}
  function seen(p,remaining=0){
-  if(peers.get(p.key)!==p||remaining>=p.unread)return;
+  if(window.geniePrivacy?.incognito()||peers.get(p.key)!==p||remaining>=p.unread)return;
   p.unread=remaining;
   if(!remaining)persistRead(p);
   else if(!partialReads.has(p))partialReads.set(p,setTimeout(()=>persistRead(p),180))
@@ -650,7 +650,7 @@ function createChatLink(events){
    }else preview?.(row);
    const conn=sessions.get(peer.key);
    if(!conn?.ready)throw Error('offline');
-   return upload(conn,()=>transmit(peer,conn,row,file))
+   return upload(conn,()=>transmit(peer,conn,row,file,data.current))
   }
   if(row)preview?.(row);
   let reaction;
@@ -682,7 +682,11 @@ function createChatLink(events){
   const pending=(conn.upload||Promise.resolve()).then(task);
   conn.upload=pending.catch(()=>{});return pending
  }
- async function streamFile(conn,row,file,queued=false){
+ function recheck(current){
+  if(current&&!current())throw Error('review-revoked')
+ }
+ async function streamFile(conn,row,file,queued=false,current){
+  recheck(current);
   const id=row.id;
   if(queued&&conn.inflight!==id)return;
   const msg={kind:'begin',id,name:row.text,size:file.size,voice:!!row.voice};
@@ -694,20 +698,23 @@ function createChatLink(events){
     bytes=new Uint8Array(await file.slice(n,n+49152).arrayBuffer());
     if(bytes.length!==Math.min(49152,file.size-n))throw Error('incomplete')
    }catch{throw Object.assign(Error('file unavailable'),{localRead:true})}
+   recheck(current);
    await conn.write({kind:'part',id,data:base64(bytes)})
   }
+  recheck(current);
   await conn.write({kind:'finish',id})
  }
- async function transmit(peer,conn,row,file){
+ async function transmit(peer,conn,row,file,current){
+  recheck(current);
   if(sessions.get(peer.key)!==conn)throw Error('offline');
   const mid=row.id;
   if(row.replyTo)messageReply(peer,row);
-  await edit(peer,()=>publish(peer,row));
+  await edit(peer,()=>{recheck(current);return publish(peer,row)});
   conn.pending.set(mid,null);
   events.changed(peer,'sending');
   try{
    if(sessions.get(peer.key)!==conn)throw Error('offline');
-   await streamFile(conn,row,file);
+   await streamFile(conn,row,file,false,current);
    if(conn.pending.has(mid))conn.pending.set(mid,setTimeout(()=>{
     conn.pending.delete(mid);
     if(row.status==='sending'){row.status='unknown';edit(peer,()=>save(peer)).catch(()=>{});events.changed(peer,'receipt',row)}

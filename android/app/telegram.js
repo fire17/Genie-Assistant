@@ -57,6 +57,7 @@
    else refresh()
   });
   client.onRawUpdate?.add(({update})=>{
+   if(update?._==='updateDraftMessage')return refresh();
    if(update?._!=='updateMessageReactions')return;
    const p=update.peer;
    // Match mtcute's marked IDs for users, basic groups and channels.
@@ -99,7 +100,7 @@
  };
  async function request(op,q={}){
   const direct=!!live||vault.paired();
-  const extended=['read','react','download','avatar'].includes(op);
+  const extended=['read','react','download','avatar','draft'].includes(op);
   if(!extended&&!['state','list','thread','send'].includes(op))return {error:'scope'};
   if((extended||op==='thread'||op==='send')&&(typeof q.jid!=='string'||q.jid.startsWith('tg.')!==direct))return {error:'cancelled'};
   if(!direct){
@@ -108,7 +109,13 @@
    return {enabled:false}
   }
   if((op==='send'||op==='react')&&(!live||q.confirmed!==true||document.hidden||!vault.approveSend()))return {error:'cancelled'};
-  if(op==='read'&&(!live||document.hidden))return {error:'cancelled'};
+  if(op==='draft'){
+   const s=live,valid=q.current;
+   if(!s||String(s.account)!==q.account||typeof valid!=='function')return {error:'cancelled'};
+   q={...q,current:()=>s===live&&!document.hidden&&!window.geniePrivacy?.incognito()&&valid()};
+   if(!q.current())return {error:'cancelled'}
+  }
+  if(op==='read'&&(!live||document.hidden||window.geniePrivacy?.incognito()))return {error:'cancelled'};
   if(!live&&!restoring){restoring={};restoring.promise=restore(restoring)}
   const s=live||await restoring.promise;
   if(!s||s!==live)return {error:'connection'};

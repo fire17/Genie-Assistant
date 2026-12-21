@@ -3,8 +3,20 @@ package whatsapp
 import (
 	"context"
 	"encoding/json"
+	"time"
+
 	"github.com/polymorfa/hypermeow/types"
 )
+
+// Keep the message timestamp untouched. Drafts rank before paging, including
+// old conversations that would otherwise fall outside the first 200 rows.
+// A separate table also allows older readers to open the same database.
+const draftActivitySchema = `
+CREATE TABLE IF NOT EXISTS draft_activity(jid TEXT PRIMARY KEY, edited INTEGER NOT NULL);
+CREATE TRIGGER IF NOT EXISTS drop_draft_activity AFTER DELETE ON chat_drafts
+BEGIN DELETE FROM draft_activity WHERE jid=old.jid; END;
+INSERT OR IGNORE INTO draft_activity(jid,edited) SELECT jid,1 FROM chat_drafts;
+`
 
 // Account-local plaintext, as for messages. Drafts never join the network
 // queue, search index, link diagnostics, notifications, or composer traces.
@@ -29,6 +41,7 @@ func (s *session) saveDraft(ctx context.Context, r request) (object, error) {
 		if count, e := result.RowsAffected(); e != nil || count != 1 {
 			return nil, invalid
 		}
+		_, err = tx.ExecContext(ctx, "INSERT OR REPLACE INTO draft_activity(jid,edited) VALUES(?,?)", r.JID, time.Now().UnixMilli())
 	}
 	if err != nil {
 		return nil, err

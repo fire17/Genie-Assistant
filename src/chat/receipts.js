@@ -49,6 +49,9 @@ window.waReceipts=(()=>{
   if(!p.wa||!p.id||!p.mine&&p.hasPeer===false)return;
   const group=!!s.chat.group;
   if(p.mine&&(!group||!p.receipt?.delivered))return;
+  if(!p.mine&&window.geniePrivacy?.protectedMode()){
+   list.append(node('small','waReceiptHint',window.geniePrivacy.description()));return
+  }
   const op=p.mine?'receiptPeople':'sendReadReceipt';
   if(!p.mine)list.append(node('small','waReceiptHint',tr('Read status syncs automatically as you view new messages. WhatsApp privacy settings apply.','מצב הקריאה מסתנכרן אוטומטית בעת הצגת הודעות חדשות, בהתאם להגדרות הפרטיות ב־WhatsApp.')));
   const caption=p.mine?tr('Who received this message?','מי קיבל את ההודעה?'):tr('Send a read receipt now','שליחת אישור קריאה עכשיו');

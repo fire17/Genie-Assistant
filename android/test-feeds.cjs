@@ -381,16 +381,16 @@ const markup=require('../src/chat/build.cjs')();
   await leave();await open('SMS preview');
   assert.equal(await draft.inputValue(),'','accepted message must not reappear as a draft');
   await smsOut.locator('.waReceipt[data-outgoing-state=sent]').waitFor();
-  await submitSms('pending');await leave();await open('SMS preview');
+  await submitSms('pending');await leave();await open('pending');
   assert.equal(await draft.inputValue(),'pending');
   await send.tap(); // A second tap before confirmation must not send again.
   await finishSms();assert.equal(await draft.inputValue(),'');
-  await submitSms('new revision');await leave();await open('SMS preview');
+  await submitSms('new revision');await leave();await open('new revision');
   await draft.fill('different');await draft.fill('new revision');await finishSms();
   assert.equal(await draft.inputValue(),'new revision');
-  await leave();await open('SMS preview');assert.equal(await draft.inputValue(),'new revision');
+  await leave();await open('new revision');assert.equal(await draft.inputValue(),'new revision');
   await submitSms('uncertain');await leave();await finishSms({error:'unknown'});
-  await open('SMS preview');assert.equal(await draft.inputValue(),'uncertain');
+  await open('uncertain');assert.equal(await draft.inputValue(),'uncertain');
   assert.deepEqual((await sent()).map(r=>r.text),['same words','pending','new revision','uncertain']);
   assert(!await p.evaluate(()=>JSON.stringify(reads).includes('same words')));
   // A delayed SMS receipt can retire only its own revision, even when the
@@ -434,7 +434,7 @@ const markup=require('../src/chat/build.cjs')();
    return chatFeeds.changed('telegram')
   });
   await open('TG preview');await draft.fill('Account one only');await leave();
-  await open('TG preview');assert.equal(await draft.inputValue(),'Account one only');await leave();
+  await open('Account one only');assert.equal(await draft.inputValue(),'Account one only');await leave();
   await p.evaluate(()=>{window.tgAccount='two';return chatFeeds.changed('telegram')});
   await open('TG preview');assert.equal(await draft.inputValue(),'');
   assert.deepEqual(errors,[]);

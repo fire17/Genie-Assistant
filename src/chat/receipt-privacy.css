@@ -1,0 +1,13 @@
+#glass #menu .receiptSwitch .receiptLabel{flex:1;text-align:start}
+#glass #menu :is(.receiptSwitch,[data-mark-listed]):disabled{opacity:.55}
+#glass #menu .receiptHint{display:block;margin:0 14px 5px;padding:1px 0 11px;color:#c5d3e4;font-size:12px;line-height:1.35;border-bottom:1px solid #d9e6ff25}
+#glass[data-receipt-mode] :is(#inboxMore,#agentPanel .gcBack){position:relative}
+#glass .receiptBadge{
+ position:absolute;inset-inline-end:-2px;bottom:1px;display:grid;place-items:center;
+ width:18px;height:18px;border:1px solid #1a253a;border-radius:50%;background:#a3ffed;color:#0b3745;pointer-events:none
+}
+#glass[data-receipt-mode=incognito] .receiptBadge{background:#d9c6ff;color:#332653}
+#glass .roomIdentity .receiptBadge{inset-inline:30px auto;bottom:-2px;z-index:1}
+#glass #inboxMore .receiptBadge{inset-inline-end:-5px;bottom:-1px}
+#glass :is(#inboxMore,.roomIdentity,#agentPanel .gcBack) .receiptBadge svg{width:13px;height:13px;transform:none;stroke-width:2.2}
+#glass #pickBar [data-act=incognito]{color:#dfceff}

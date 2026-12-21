@@ -94,6 +94,9 @@ public final class ChatNotificationService extends Service {
         if(id==null||!id.matches("(read|reply)[.][0-9a-f]{32}[.][0-9a-f]{32}"))return;
         String[] parts=id.split("[.]");
         String action=parts[0],tag=parts[1],version=parts[2];
+        // An old notification can still contain a previously enabled action.
+        int privacy=ChatNotifications.receiptMode(this);
+        if("read".equals(action)&&privacy!=0)return;
         String delivered=getSharedPreferences(PREFS,MODE_PRIVATE).getString(tag,"");
         if(!delivered.startsWith(version+":"))return;
         if(!unlocked()){failure(tag);return;}
@@ -108,9 +111,12 @@ public final class ChatNotificationService extends Service {
             }
             new Thread(()->{
                 boolean ok=false;
-                try{if(awaitReady(action,tag,version))
+                try{if(awaitReady(action,tag,version)){
+                    int policy=privacy|ChatNotifications.receiptMode(this);
+                    if("read".equals(action)&&policy!=0)return;
+                    if((policy&1)!=0)request.put("skipRead",true);
                     ok=new JSONObject(WhatsApp.alerts(this,request.toString())).optBoolean("ok");
-                }catch(InterruptedException interrupted){Thread.currentThread().interrupt();}
+                }}catch(InterruptedException interrupted){Thread.currentThread().interrupt();}
                 catch(JSONException|RuntimeException ignored){}
                 boolean success=ok;
                 new Handler(Looper.getMainLooper()).post(()->{
@@ -149,7 +155,7 @@ public final class ChatNotificationService extends Service {
             }else if(style==3)b.setStyle(new Notification.BigTextStyle().bigText(body).setSummaryText(summary));
             b.addAction(messageButton(tag,version,true));
         }
-        b.addAction(messageButton(tag,version,false));
+        if(ChatNotifications.receiptMode(this)==0)b.addAction(messageButton(tag,version,false));
         return b.build();
     }
     private Notification incoming(){

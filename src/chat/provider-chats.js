@@ -95,7 +95,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  function park(r){
   const key=r.id,k=r.k,slots=drafts.get(key)?.slots||new Map();
-  const draft={text:r.field.value,brief:r.brief,reply:r.reply,parts:r.tools.snapshot()};
+  const draft={at:r.draftAt||Date.now(),text:r.field.value,brief:r.brief,reply:r.reply,parts:r.tools.snapshot()};
   // Keep the submitted draft recoverable on a definite rejection. A new
   // edit belongs to the next turn, even if it has the same text.
   const active=attempts.get(key);
@@ -118,6 +118,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(!slots.size)drafts.delete(key)
   }
   const active=attempts.get(key);
+  r.draftAt=draft?.at;
   r.field.value=active&&draft?.held===active.params.id?'':draft?.text||'';
   r.brief=draft?.brief||'';r.reply=draft?.reply;
   if(draft?.parts.length)r.tools.restore(draft.parts,!!active);
@@ -330,10 +331,17 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   }
   return readReplies('markRepliesRead',entries)
  }
+ // Match the existing private inbox preview policy for AI conversations.
+ function previewDraft(r){
+  const parked=drafts.get(r.id);
+  const d=parked?.slots.get(parked.k)||parked?.slots.values().next().value;
+  if(!d||d.held)return {};
+  return {draftAt:d.at,draftPreview:label(parked.k)}
+ }
  function contacts(){
   const prefix=phone?'pr-phone-':'pr-';
   const archiveOwner=phone?'device':peer()?.key;
-  return rooms.map(r=>({peer:true,archiveOwner,key:prefix+r.id,id:prefix+r.id,providerRoom:(phone?'phone:':'')+r.id,agent:true,providerKey:r.provider,providerName:label(r.provider),name:r.title,avatar:portrait(r.provider),
+  return rooms.map(r=>({...previewDraft(r),peer:true,archiveOwner,key:prefix+r.id,id:prefix+r.id,providerRoom:(phone?'phone:':'')+r.id,agent:true,providerKey:r.provider,providerName:label(r.provider),name:r.title,avatar:portrait(r.provider),
    online:ready(r.provider),unread:badges[r.id]?.count||0,readThrough:badges[r.id]?.through,
    feedLabels:label(r.provider)+(switchMode?' · '+deviceLabel(phone):''),feedTerms:[label(r.provider),catalog[r.provider].brand],
    posts:[phone&&!r.pending&&r.recordingSeconds>0?{at:r.at,mine:true,voice:true,seconds:r.recordingSeconds,text:''}:
@@ -428,7 +436,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   workPicker();sync();return true
  }
  function home(){
-  leave();const head=show('providers');
+  leave();window.geniePrivacy?.leaveAgent();
+  const head=show('providers');
   head.append(node('strong','prTitle',title()));
   if(peer())head.append(btn(t('רענון','Refresh'),'prLink',()=>sync(true)));
   if(switchMode){
@@ -611,7 +620,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  // window. Acknowledge individual reply IDs only when their lower edge is
  // in view, and hit-test the bubble so covering sheets cannot consume it.
  function readVisible(r){
-  if(!r.unseen?.length||r.acknowledging||room!==r||!visible()||overlay||!document.hasFocus()||
+  if(window.geniePrivacy?.incognito()||!r.unseen?.length||r.acknowledging||room!==r||!visible()||overlay||!document.hasFocus()||
      document.hidden||r.stream.closest('[hidden],[inert]'))return;
   const bounds=r.stream.getBoundingClientRect(),entries=[],snapshot=r.unseen;
   for(const {bubble,message} of snapshot){
@@ -1110,7 +1119,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   field.id='providerDraft';field.dir='auto';field.rows=1;field.maxLength=24000;
   field.placeholder=t('הודעה','Message');field.setAttribute('aria-label',field.placeholder);
   field.oninput=()=>{
-   r.error='';
+   r.draftAt=Date.now();r.error='';
    ui.resize();controls(r)
   };
   // The phone verifies an unobscured key release before admitting a native send.

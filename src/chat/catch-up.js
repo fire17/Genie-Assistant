@@ -56,12 +56,16 @@
    const state=reading,t=owner;
    if(state.busy){state.again=true;return}
    const p=boundary();
-   focus(p&&stream.scrollHeight-stream.scrollTop-stream.clientHeight<36?t.jid:'');
+   focus(!window.geniePrivacy?.protectedMode()&&p&&stream.scrollHeight-stream.scrollTop-stream.clientHeight<36?t.jid:'');
    if(!p||state.last?.id===p.id)return;
    // Never send an earlier boundary when paging back. Keep the API's row
    // order for timestamp ties and prefer its explicit same-second edge.
    const last=state.last;
    if(last&&(last.at>p.at||last.at===p.at&&!p.readEdge&&(last.readEdge||t.posts.indexOf(p)<t.posts.findIndex(row=>row.id===last.id))))return;
+   if(window.geniePrivacy?.protectedMode()){
+    if(!window.geniePrivacy.incognito()&&(!state.pending||state.pending.at<=p.at))state.pending=p;
+    return
+   }
    const previous=t.unread,arrivals=state.arrivals;
    state.busy=true;
    const result=await ask('readThrough',{jid:t.jid,id:p.id});
@@ -73,6 +77,23 @@
    state.busy=false;
    if(!result.error)state.last=p;
    if(state.again){state.again=false;settle()}
+  }
+  function onReply(jid){
+   if(!owner?.wa||owner.jid!==jid||!reading||owner.historical||window.geniePrivacy.incognito())return;
+   const state=reading,t=owner,previous=t.unread,arrivals=state.arrivals;
+   const visiblePost=visible()?boundary():null;
+   const p=visiblePost&&(!state.pending||visiblePost.at>=state.pending.at)?visiblePost:state.pending;
+   if(!p||state.last?.id===p.id)return;
+   return window.geniePrivacy.onReply(async()=>{
+    if(!live||state.account!==attempt||state.last?.id===p.id||state.last?.at>p.at)return;
+    const last=state.last;state.last=p;
+    const result=await ask('readThrough',{jid,id:p.id},afterReply);
+    if(state!==reading||state.account!==attempt)return;
+    if(result.error&&state.last===p)state.last=last;
+    if(result.ok&&Number.isInteger(result.unread)&&previous===t.unread&&arrivals===state.arrivals){
+     t.unread=result.unread;reconcile(t)
+    }
+   })
   }
   function settle(){
    clearTimeout(timer);
@@ -155,5 +176,5 @@
   stream.addEventListener('albumexpand',schedule);
   stream.addEventListener('scroll',schedule,{passive:true});
   new ResizeObserver(schedule).observe(stream);
-  return {open,append,reset,reconcile}
+  return {open,append,reset,reconcile,onReply}
  })();

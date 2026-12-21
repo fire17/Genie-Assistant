@@ -35,12 +35,20 @@ window.waChat=(()=>{
   ask('beginUpload',{jid:t.jid,transfer,kind});
   return transfer
  }
- function ask(op,params={}){
+ const afterReply=Symbol('read after confirmed reply');
+ const replies=new Set(['send','sendMention','sendPlace','sendContact','quickReply','createPoll','upload','uploadVisualOnce','forwardMedia']);
+ function ask(op,params={},permission){
   if(!host)return Promise.resolve({error:'unavailable'});
+  if(window.geniePrivacy?.protectedMode()&&['played','readThrough','sendReadReceipt','seen'].includes(op)&&
+     !(op==='readThrough'&&permission===afterReply&&!window.geniePrivacy.incognito()))return Promise.resolve({error:'privacy'});
+  const release=replies.has(op)&&window.geniePrivacy?.protectedMode()?catchUp.onReply(params.jid):null;
   return new Promise(resolve=>{
    // A confirmed media upload can run for the entire linked session.
    const id=++serial,timer=op==='upload'||op==='uploadVisualOnce'||op==='sendMention'||op==='sendPlace'||op==='sendContact'||op==='forwardMedia'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
-   pending.set(id,{resolve,timer});
+   pending.set(id,{resolve:release?result=>{
+    resolve(result);
+    if(result?.id&&!result.error)release()
+   }:resolve,timer});
    try{host.request(id,JSON.stringify({op,...params}))}catch{window.waReply(id,'{"error":"connection"}')}
   })
  }
@@ -120,6 +128,12 @@ window.waChat=(()=>{
    ++attempt;sessionStorage.removeItem('genie.wa.preview');dismiss();openMessages();
    window.chatFeeds.sources()
   },'waText'));
+  if(window.geniePrivacy){
+   const card=node('aside','labPrivacy');
+   card.append(node('strong','','Privacy & Capability — No Compromises'),
+    node('small','','See the checks others share. Use Incognito for a chat or the entire inbox to withhold Genie’s read and playback receipts, including WhatsApp groups. Read on reply waits for your message. Other apps and provider settings still apply.'));
+   page.append(card)
+  }
   page.append(button('Explore demo',demo,'waText'),node('small','waFoot',meta?'Unofficial connections · Sign in on this phone.':'Unofficial linked device · Approve in WhatsApp. Synced history stays on this device.'))
  }
  function phoneChoice(primary=false){
@@ -678,6 +692,7 @@ window.waChat=(()=>{
       }
      }
      const t=active?.jid===c.jid?active:prev.get(c.jid)||{id:'wa-'+c.jid,wa:true,jid:c.jid,draft:drafts.get(c.jid)};
+     t.draftAt=drafts.has(c.jid)?draftTimes.get(c.jid)??(drafts.get(c.jid)?c.draftAt:0):c.draftAt;
      Object.assign(t,{archiveOwner:workStatus.account,identityPhone:c.identityPhone,draftPreview:drafts.has(c.jid)?drafts.get(c.jid):c.draftPreview,name:c.name,fav:c.fav,group:c.group?'WhatsApp · קבוצה':'',pinned:!!c.pinned,pinRank:Number(c.pinRank)||0,muted:!!c.muted,archived:c.archived,unread:c.unread});
      t.inboxPreview=c.at?linkedInboxPreview(c):null;
      if(t!==active)t.posts=t.inboxPreview?[t.inboxPreview]:[];
@@ -854,7 +869,7 @@ window.waChat=(()=>{
  function cancelInboxOpen(){
   const pending=openingRoom;
   if(!pending?.inbox||pending.generation!==opening||active)return false;
-  ++opening;openingRoom=null;pending.inbox.abort();return true
+  ++opening;openingRoom=null;pending.inbox.abort();window.geniePrivacy?.leave(pending.t);return true
  }
  function openLinked(t){
   if(openingRoom?.t===t&&openingRoom.generation===opening&&openingRoom.revision===mutation&&openingRoom.account===attempt)return openingRoom.promise;

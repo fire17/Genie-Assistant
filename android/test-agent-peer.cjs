@@ -208,7 +208,8 @@ async function run(browser,dir,recording=false){
  assert.equal(await q('.gcQuotedNote').count(),0);
  const row='.agentRow[data-contact^=agent-]';
  await holdReply();await tap('.gcBack');await rejectWrite();
- assert.equal(await text(row+' .summary small'),'Sample greeting','remove the failed send from the inbox');
+ assert.equal(await q(row).evaluate(el=>el.chatPerson.posts.at(-1).text),'Sample greeting','remove the failed send from persisted previews');
+ assert.equal(await text(row+' .summary small'),label('טיוטה','Draft')+' ·   Pending reply  ','show the restored draft above that preview');
  await tap(row);
  assert.equal(await draft.inputValue(),'  Pending reply  ');
  assert.equal(await text('.gcQuotedNote bdi'),'↪ Sample greeting');

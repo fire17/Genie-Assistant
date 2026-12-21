@@ -1,0 +1,39 @@
+/* A stack disclosure is a separate button. Its children remain ordinary
+   contacts, including their full hit areas and avatar shortcuts. */
+#glass .stackHeader{gap:9px;border-radius:20px;background:linear-gradient(115deg,#8ef9fa0d,#c6adff12)}
+#glass .stackHeader[aria-expanded=true]{background:linear-gradient(115deg,#8ef9fa20,#c6adff12)}
+.stackFaces{position:relative;width:57px;height:51px;display:block;flex:none;isolation:isolate;--lean:1}
+[dir=rtl] .stackFaces{--lean:-1}
+#glass .stackFaces .face,#stage.landscape #inbox .contact .stackFaces .face{
+ position:absolute;inset:auto auto 0;inset-inline-start:0;border-radius:34%;
+ width:42px;height:42px;font-size:19px;box-shadow:0 0 0 2px #22324b,0 3px 7px #0710245c
+}
+#glass .stackFaces .face:nth-last-child(2){bottom:6px;inset-inline-start:9px;rotate:calc(11deg * var(--lean));filter:brightness(.83)}
+#glass .stackFaces .face:nth-last-child(3){bottom:9px;inset-inline-start:14px;rotate:calc(18deg * var(--lean));filter:brightness(.65)}
+.stackBadge{display:flex;align-items:center;gap:2px;color:var(--ice);border-radius:18px;background:#9ceedd17;padding:4px 6px 4px 8px;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
+.stackBadge svg{display:block;width:15px;height:15px;transform:rotate(90deg)}
+[aria-expanded=true] .stackBadge svg{transform:rotate(-90deg)}
+#glass .stackMember{padding-inline-start:35px;background-color:#9deff906}
+#glass .stackMember:before{content:"";position:absolute;inset-block:0;inset-inline-start:17px;width:2px;background:#91fcf44a}
+#glass .stackMember:not(:has(+.stackMember)):before{bottom:45%;border-end-start-radius:3px}
+#glass .stackMember:not(:has(+.stackMember)){border-radius:0 0 20px 20px}
+#glass .layoutArmed{cursor:grab;background-color:#9ef9ef1c}
+#glass .layoutOrigin{opacity:.24}
+#glass[data-reordering] #compose{visibility:hidden}
+#glass[data-reordering] #contacts{cursor:grabbing}
+#glass .layoutGhost{position:absolute;pointer-events:none;top:0;left:0;z-index:6;translate:-50% -120%;
+ display:flex;gap:10px;align-items:center;max-width:74%;width:220px;padding:10px 13px;border-radius:22px;
+ background:linear-gradient(115deg,#21465bf7,#313451fa);box-shadow:inset 0 0 0 1px #aefff961,0 12px 29px #050c2e66}
+#glass .layoutGhost>.face{height:40px;width:40px}
+.layoutGhost .about{gap:1px}
+.layoutGhost .about strong{font-size:15px}
+.layoutGhost .about small{font-size:13px;color:var(--ice)}
+#glass .contact.dropBefore{box-shadow:inset 0 3px var(--ice)}
+#glass .contact.dropAfter{box-shadow:inset 0 -3px var(--ice)}
+#glass .contact.dropWaiting,#glass .contact.dropJoin{border-radius:18px;background-color:#8cffe829}
+#glass .contact.dropJoin{box-shadow:inset 0 0 0 2px #a0fff3}
+@media(prefers-reduced-motion:no-preference){
+ .stackBadge svg{transition:transform .18s ease}
+ #glass .contact.dropWaiting .face:last-child,#glass .contact.dropWaiting>.face{animation:stackHover .58s ease-out forwards}
+ @keyframes stackHover{to{scale:1.07;box-shadow:0 0 0 3px var(--ice)}}
+}

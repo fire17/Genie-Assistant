@@ -39,6 +39,7 @@ final class GenieSurface extends ContextWrapper {
     private final PhoneProviders providers;
     private final ChatSms sms;
     private final ChatScreenshots screenshots;
+    private final LabCapture feedback;
     private final ChatGallery gallery;
     private final ChatSaveCopy copies;
     private final ChatGmail gmail;
@@ -282,6 +283,10 @@ final class GenieSurface extends ContextWrapper {
             ()->foreground&&chatOrigin(),((GenieChat)context)::consumeSmsGesture):null;
         screenshots=overlay==null&&context instanceof GenieChat?new ChatScreenshots((GenieChat)context,web,
             ()->foreground&&chatOrigin()&&"thread".equals(storyScreen)):null;
+        feedback=screenshots==null?null:new LabCapture((GenieChat)context,web,
+            ()->foreground&&chatOrigin()&&loaded&&!destroyed&&chooser==null&&!requesting&&noteMic==null&&live==null
+                &&(providers==null||!providers.signingIn())&&("inbox".equals(storyScreen)||"thread".equals(storyScreen)
+                ||"projects".equals(storyScreen)||"wishes".equals(storyScreen)||"calls".equals(storyScreen)));
         gallery=screenshots==null?null:new ChatGallery((GenieChat)context,web,
             ()->foreground&&chatOrigin()&&"thread".equals(storyScreen));
         copies=screenshots==null?null:new ChatSaveCopy((GenieChat)context,web,
@@ -545,6 +550,7 @@ final class GenieSurface extends ContextWrapper {
         }
         foreground=true;if(whatsapp!=null)whatsapp.resume();web.onResume();
         if(overlay==null)GenieLinkService.sync(this);
+        if(feedback!=null)feedback.resume();
         if(sms!=null)sms.resume();
         if(screenshots!=null)screenshots.update();
         if(gallery!=null)gallery.resume();
@@ -560,6 +566,7 @@ final class GenieSurface extends ContextWrapper {
         if(providers!=null)providers.pause();
         if(launchCover!=null)web.removeCallbacks(revealChat);
         if(sms!=null)sms.pause();
+        if(feedback!=null)feedback.pause();
         if(screenshots!=null)screenshots.pause();
         if(gallery!=null)gallery.pause();
         if(copies!=null)copies.pause();
@@ -583,6 +590,7 @@ final class GenieSurface extends ContextWrapper {
     }
     void destroy(){
         pause();destroyed=true;loaded=false;
+        if(feedback!=null)feedback.destroy();
         if(providers!=null)providers.destroy();
         if(whatsapp!=null)FriendLink.endPlayback();
         if(chooser!=null)chosen(CHOOSE_MEDIA,Activity.RESULT_CANCELED,null);
@@ -764,6 +772,13 @@ final class GenieSurface extends ContextWrapper {
                 whatsapp.files.direct(ticket,token,open,this::friendReply);
             });
         }
+        @JavascriptInterface public boolean labMotion(){return feedback!=null&&feedback.available();}
+        @JavascriptInterface public void labArm(boolean enabled){
+            runOnUiThread(()->{if(feedback!=null&&!destroyed&&chatOrigin())feedback.arm(enabled);});
+        }
+        @JavascriptInterface public void labFrame(int ticket){
+            runOnUiThread(()->{if(feedback!=null&&ticket>0)feedback.frame(ticket);});
+        }
         @JavascriptInterface public void friendRequest(int ticket,String json){
             if(ticket<1||json==null)return;
             runOnUiThread(()->{
@@ -792,6 +807,9 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public void keepDrafts(String json){
             if(overlay!=null&&json!=null&&json.length()<=262144)pendingDrafts=json;
         }
+        // The shared inbox needs one continuous pointer stream from the
+        // initial hold through drop, including the native scroll threshold.
+        @JavascriptInterface public boolean rawInboxGestures(){return true;}
         @JavascriptInterface public boolean panelTray(){return true;}
         @JavascriptInterface public boolean panelBounds(){return true;}
         @JavascriptInterface public boolean panels(String scene){return panels.offer(scene);}

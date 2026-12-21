@@ -29,7 +29,16 @@ export function draw(canvas,url){
 
 // Never create a dialog through a name or a number. Only non-archived
 // private peers and existing memberships can become feed destinations.
-export const feedCapabilities={telegramMedia:true};
+export const feedCapabilities={telegramMedia:true,telegramDrafts:true};
+// Never flatten someone’s formatted, quoted or media draft into plain text.
+// An absent property means this slot is read-only for draft mirroring.
+function plainDraft(d){
+ const raw=d.raw?.draft;
+ if(!raw||raw._==='draftMessageEmpty'&&!raw.aiStyle)return {text:'',at:0};
+ if(raw._!=='draftMessage'||raw.replyTo||raw.entities?.length||raw.media||raw.effect||
+    raw.suggestedPost||raw.richMessage||raw.aiStyle||typeof raw.message!=='string'||raw.message.length>4096)return;
+ return {text:raw.message,at:Math.max(0,Number(raw.date)||0)*1000}
+}
 function allowed(d){
  // mtcute throws for an incomplete access hash or an unknown chat type.
  // Skip just that dialog, keeping the rest of the inbox usable.
@@ -170,6 +179,8 @@ export function feed(client,account,current,attachment){
    batch.set(jid,{peer:p,...identity,reads:existing&&samePeer(existing,p)?existing.reads:{shown:0,read:0}});
    chats.push({jid,portrait:describePortrait(p),...identity,name:p.displayName||identity.address,text:m.text.slice(0,250),mine:m.mine,
     at:m.at,unread:d.unreadCount,lastInbound:m.mine?0:m.at,canSend:writable(p),
+    pinned:!!d.raw?.pinned,pinRank:d.raw?.pinned?page-chats.length:0,
+    savedDraft:writable(p)?plainDraft(d):undefined,
     group:p.type==='chat',broadcast:p.chatType==='channel',kind:m.kind,receipt:m.receipt,sender:m.sender,
     entities:m.entities,seconds:m.seconds,fileAudio:m.fileAudio});
    return {offsetDate:new Date(m.at),offsetId:Number(m.id),offsetPeer:p.inputPeer}
@@ -206,9 +217,12 @@ export function feed(client,account,current,attachment){
   if(op==='state')return {enabled:true,account:String(account),...feedCapabilities};
   if(op==='list')return list(q.before,q.keepJid);
   const target=lookup(q.jid);
-  if(!target||!['thread','send','download','read','react','avatar'].includes(op))return {error:'scope'};
+  if(!target||!['thread','send','download','read','react','avatar','draft'].includes(op))return {error:'scope'};
   const {peer,reads}=target;
   if(op==='avatar')return downloadPortrait(client,peer,{...q,account},()=>current()&&lookup(q.jid)?.reads===reads);
+  if(op==='draft'&&(q.account!==String(account)||q.address!==address(peer)||!writable(peer)||
+    typeof q.expected!=='string'||typeof q.text!=='string'||q.text.length>4096||
+    typeof q.current!=='function'||!q.current()))return {error:'scope'};
   const write=op==='send'||op==='react';
   if(write&&(q.confirmed!==true||!writable(peer,q,op==='react')))return {error:'scope'};
   if(op==='send'&&(q.address!==address(peer)||typeof q.text!=='string'||!q.blob&&!q.text.trim()||
@@ -239,10 +253,19 @@ export function feed(client,account,current,attachment){
   const [d]=await client.getPeerDialogs(peer.inputPeer);
   if(!valid()||!allowed(d)||!samePeer(target,d.peer))return {error:'destination_changed'};
   const input=d.peer.inputPeer;
+  if(op==='draft'){
+   if(!writable(d.peer)||!q.current()||document.hidden)return {error:'cancelled'};
+   const saved=plainDraft(d);
+   if(!saved||saved.text!==q.expected&&saved.text!==q.text)return {error:'draft_changed'};
+   // Telegram has no conditional write. Recheck the destination and remote
+   // value immediately before the RPC, including when clearing after Send.
+   if(saved.text!==q.text)await client.saveDraft(input,{message:q.text,noWebpage:true});
+   return valid()?{saved:true}:{error:'cancelled'}
+  }
   if(op==='download')return d.peer.hasContentProtection?{error:'scope'}:downloadMedia(client,input,d.peer.id,q,valid);
   if(op==='read'){
    const maxId=Number(q.maxId);
-   if(document.hidden)return {error:'cancelled'};
+   if(document.hidden||globalThis.geniePrivacy?.incognito())return {error:'cancelled'};
    if(!(d.lastReadIngoing>=maxId))await client.readHistory(input,{maxId});
    if(!valid())return {error:'cancelled'};
    reads.read=Math.max(reads.read,maxId);

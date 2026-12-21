@@ -21,7 +21,7 @@ window.chatSelection=(()=>{
  let selected=null,dialogItems=null,returnStep=null,press=null,suppress=null,page=0;
  function stopPress(){if(press)clearTimeout(press.timer);press=null}
  function close(){
-  resetBatch();finishDrag(false);
+  inboxLayout.cancel();resetBatch();finishDrag(false);
   stopPress();if(shade.hidden)return;
   const old=selected;selected=dialogItems=returnStep=null;page=0;shade.hidden=true;shade.replaceChildren();
   old?.element.classList.remove('held');
@@ -35,6 +35,7 @@ window.chatSelection=(()=>{
   if(affected(drag))finishDrag(false)
  }
  function back(){
+  if(inboxLayout.back())return true;
   if(quickReactions.editing)return window.genieEmoji.back();
   if(inboxSwipe.clear())return true;
   if(!bar.hidden){if(section&&!preparing){section='';drawBatch();focusBar()}else cancelBatch();return true}
@@ -433,6 +434,9 @@ window.chatSelection=(()=>{
      bar.lastChild.title=l('לא זמין לכל השיחות שנבחרו','Unavailable for this selection')
     }
    };
+   if(single)tool('incognito',l('פתיחה במצב פרטי','Open incognito'),'incognito',()=>{
+    resetBatch();receiptPrivacy.open(s.chat)
+   });
    batch('pin',l('הצמדה','Pin'),l('ביטול הצמדה','Unpin'),'selPin','pin','pinned');
    batch('mute',l('השתקה','Mute'),l('ביטול השתקה','Unmute'),'selMute','chatmute','muted');
    const flag=!s.archive.here,wa=items.every(item=>item.chat.wa);
@@ -446,7 +450,7 @@ window.chatSelection=(()=>{
    }
    tool('archive',wa?flag?l('אפשרויות העברה לארכיון','Archive options'):l('אפשרויות הוצאה מהארכיון','Unarchive options'):
     inboxArchive.localLabel(flag),flag?'archive':'restore',wa?options:()=>localArchive(items,flag),!flag);
-   batch('seen',l('סימון כלא נקרא','Mark as unread'),l('סימון כנקרא','Mark as read'),'seen','seen','unread');
+   if(!receiptPrivacy.protectedMode())batch('seen',l('סימון כלא נקרא','Mark as unread'),l('סימון כנקרא','Mark as read'),'seen','seen','unread');
    batch('fav',l('הוספה למועדפים','Add to favorites'),l('הסרה מהמועדפים','Remove from favorites'),'star','fav','fav');
    tool('more',l('פעולות נוספות','More actions'),'more',()=>archiveOptions(items,flag,wa,true))
    return
@@ -568,7 +572,17 @@ window.chatSelection=(()=>{
   }[s.archive.scope]:more?l('פעולות על שיחות','Chat actions'):l('אפשרויות ארכיון','Archive options');
   const {list,pane}=frame(s,title,status,true);
   pane.classList.add('archivePane');
+  if(more&&single)list.append(action('incognito',l('פתיחה במצב פרטי','Open incognito'),'incognito',()=>{
+   if(!valid(s))return close();
+   close();receiptPrivacy.open(s.chat)
+  }));
   if(more&&flag)mainOptions(list,items);
+  if(more)inboxLayout.options(items,(id,label,icon,run)=>{
+   list.append(action(id,label,icon,()=>{
+    if(!items.every(valid)){close();return inboxArchive.changed()}
+    close();run()
+   }))
+  });
   list.append(action('archiveLocal',inboxArchive.localLabel(flag),flag?'archive':'restore',()=>localArchive(items,flag),'selPrimary'));
   const note=wa?l('הבחירה בג׳יני בלבד לא תשנה את WhatsApp.','Genie only leaves WhatsApp unchanged.'):
    l('השינוי נשמר במכשיר הזה בלבד. אין שינוי במקור.','Saved on this device. Original conversations stay unchanged.');
@@ -852,6 +866,7 @@ window.chatSelection=(()=>{
   finishDrag(false);
   stopPress();hideMenu();hideEmojis();document.activeElement?.blur();
   pick(s);
+  if(!s.post&&chosen.size===1)inboxLayout.arm(s.element,resetBatch);
   if(chosen.size===1&&s.post&&!s.post.readOnly&&!protectedPost(s.post)&&s.post.hasPeer!==false)quickReactions.float(s)
  }
  function nativeHold(target){

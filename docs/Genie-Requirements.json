@@ -397,6 +397,30 @@
               "priority": 2,
               "note": "Custom lists keep a local order. Search by name within Arrange, choose an absolute position by tapping the rank, move by one or to the top, then save or discard the draft. The All filter and WhatsApp pins stay unchanged. Tested in both directions with an unavailable member. Straight jumps to 394 and 505 on a 320px screen rendered 40 rows. Home, End and arrow keys navigate filtered ranks. The same chat stays focused across edits inside one open draft. Closing discards the anchor. Bulk tools and screen-reader hardware checks remain open.",
               "vision": 2
+            },
+            {
+              "id": "R408",
+              "request": "Hold and drag a chat to reorder it in Main, source lists, saved lists or Archive. Holding without moving keeps selection actions available.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Packed Android browser tests cover both directions, cancel, reload, isolation, keyboard alternatives and the native panel handoff. Manual placement stays on the device."
+            },
+            {
+              "id": "R409",
+              "request": "Dwell over another conversation to create a stack. Show angled portraits, the newest activity, unread totals and animated expansion. Support removing and separating chats.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 1,
+              "note": "The packed touch suite exercises dwell, tap to expand and collapse, changed front item, filtered results and extraction. Chats keep their original providers."
+            },
+            {
+              "id": "R410",
+              "request": "Raise active drafts under pinned chats. Keep a successfully sent chat near the top and restore its earlier position when its draft is cleared.",
+              "progress": 96,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Draft, recording, agent, Telegram, list and WhatsApp database tests cover order, restoration and pins. Check across real accounts and a long mixed inbox."
             }
           ]
         },
@@ -563,6 +587,22 @@
               "quality": "verified",
               "priority": 1,
               "note": "The guard verifies all 22 remaining native alert sites use the shared factory and checks for stock browser prompts. An isolated Android 15 sample of the shared dialog fit English portrait, Hebrew landscape at 140% and Hebrew portrait at 165% text. Optional review uses the working chat waveform. Check older devices."
+            },
+            {
+              "id": "R412",
+              "request": "Allow a private visit from long-press selection and a persistent inbox Incognito switch. Suppress outgoing read, seen and playback receipts for direct chats, groups, media and notification actions.",
+              "progress": 92,
+              "quality": "verified",
+              "priority": 0,
+              "note": "Synthetic group, Telegram, consecutive playback, agent and notification tests passed. Transport acknowledgements remain independent. Verify with real linked clients, including group video."
+            },
+            {
+              "id": "R413",
+              "request": "Keep incoming check marks when available and optionally release reads only on a successful reply to the same conversation and channel.",
+              "progress": 90,
+              "quality": "verified",
+              "priority": 0,
+              "note": "Receipt tests cover held, failed and confirmed sends. WhatsApp and Telegram use the visible boundary. Incognito overrides this setting and both modes withhold play receipts. Providers can limit incoming checks."
             }
           ]
         },
@@ -753,6 +793,14 @@
               "quality": "verified",
               "priority": 1,
               "note": "android/CHAT-ACTIONS.md lists 30 repeat prompt locations across 11 Android, 6 shared chat and 13 desktop sites. It separates the initial decision, account and device permissions, external handoffs and destructive actions."
+            },
+            {
+              "id": "R411",
+              "request": "Synchronize drafts in both directions with the originating provider while protecting private, conflicting and unsupported drafts.",
+              "progress": 45,
+              "quality": "issue",
+              "priority": 1,
+              "note": "The Telegram bridge supports plain text drafts. Rich and reply drafts stay untouched. WhatsApp, SMS, Gmail, Meta and agent adapters have no supported remote draft write here. Keep their local drafts and revisit provider capabilities."
             }
           ]
         },
@@ -1990,6 +2038,14 @@
               "quality": "test",
               "priority": 1,
               "note": "Packaged tests cover portrait, compact landscape, Hebrew and English, avatar fallback, keyboard dismissal, minimize, return and call controls. Stale taps cannot control a replacement call. Add participant and screen sharing remain disabled. Verify real audio routes and live video."
+            },
+            {
+              "id": "R414",
+              "request": "Introduce privacy and receipt controls during onboarding. Explain private group browsing and playback, incoming checks and limits of other linked clients.",
+              "progress": 100,
+              "quality": "good",
+              "priority": 1,
+              "note": "The welcome screen explains Incognito and Read on reply with a provider caveat. No promise of anonymous presence or control of other clients."
             }
           ]
         },
@@ -2843,7 +2899,7 @@
               "progress": 100,
               "quality": "good",
               "priority": 1,
-              "note": "The local pilot imports encrypted feedback files. A public submission endpoint is intentionally absent."
+              "note": "The file-based local pilot remains available. Android adds a paired Genie Direct queue. Report text and media are untrusted data. No public submission endpoint."
             },
             {
               "id": "R094",
@@ -2851,7 +2907,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 0,
-              "note": "The isolated inbox test verified pending separation and rejection of forged approvals within the local pilot."
+              "note": "Pending feedback stays separate. R417 adds explicit, time-limited prior approval for one contributor and a specific agent. Review artifacts carry no execution authority."
             },
             {
               "id": "R095",
@@ -2859,7 +2915,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 0,
-              "note": "Tests exercised scoped approvals, subsequent pending items and revocation. The owner supplies the approved brief."
+              "note": "The pilot supports scoped batch approval. Paired phone reports wait for individual approval unless the reviewer temporarily authorizes the tester under R417."
             },
             {
               "id": "R096",
@@ -2884,6 +2940,30 @@
               "quality": "verified",
               "priority": 0,
               "note": "Work-list tests restrict exported fields. Approval is only a reviewed brief and a test."
+            },
+            {
+              "id": "R415",
+              "request": "Offer opt-in shake reporting with immediate in-app screen and microphone recording. Allow drawing, color and width controls, undo, redo, clear, preview, discard and explicit submission.",
+              "progress": 88,
+              "quality": "test",
+              "priority": 1,
+              "note": "Android captures the visible Genie screen only. The packed browser test exercises synthetic video, audio, ink and cancellation. Verify physical gestures, mic permission, rotation and screen capture across devices."
+            },
+            {
+              "id": "R416",
+              "request": "Show a dedicated Lab thread on Main with bug, change and idea reports saved immediately, queued offline and delivered to a chosen paired reviewer.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 1,
+              "note": "IndexedDB outbox, reconnect, destination binding and review states tested with simulated peers. The reviewer is chosen through an existing Genie Direct link. Verify delivery on two paired phones."
+            },
+            {
+              "id": "R417",
+              "request": "Collect paired testers in one reviewer inbox. Forward approved reports to a chosen agent, optionally permitting temporary contributor access with the reviewer still notified.",
+              "progress": 82,
+              "quality": "test",
+              "priority": 0,
+              "note": "Manual review is the default. One-hour grants bind a single tester and agent. The Lab inbox keeps forwarded items with an unread indicator. Check expiry and transfer failure on real devices. Public intake remains disabled."
             }
           ]
         },
@@ -2905,7 +2985,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 0,
-              "note": "The static release has no beta endpoint, personal call archive or owner inbox. Intake remains offline."
+              "note": "The public preview omits Android feedback capture and routing. Phone review uses already paired peers and a local inbox. Hosted intake remains deferred."
             }
           ]
         }

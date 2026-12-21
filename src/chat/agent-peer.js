@@ -4,9 +4,9 @@ window.agentPeer=(()=>{
  const pane=node('section','');pane.id='agentPanel';pane.hidden=true;glass.append(pane);
  const source=s=>({telegram:'Telegram',gmail:'Gmail',assistants:t('ספקי AI','AI providers')}[s]);
  const glyph=agentImage('#355fa8','#85ffed','#e6bbff','<path d="M30 9Q31 31 53 32Q31 33 30 55Q29 33 7 32Q29 31 30 9Z" stroke="#fff"/><path d="M47 9v12m-6-6h12" stroke="#fff" stroke-width="2"/>');
- const link=createChatLink({changed,reading:p=>view==='chat'&&person===p&&pane.querySelector('.gcStream')?.latest?.following(),expired:()=>fail(true),failed:()=>fail(false)});
+ const link=createChatLink({changed,reading:p=>!window.geniePrivacy?.incognito()&&view==='chat'&&person===p&&pane.querySelector('.gcStream')?.latest?.following(),expired:()=>fail(true),failed:()=>fail(false)});
  let person=null,view='',scope,epoch=0,line='',recording,track,url;
- const drafts=new Map(),pendingRefresh=new Map(),voiceDrafts=new WeakMap();
+ const draftTimes=new WeakMap(),drafts=new Map(),pendingRefresh=new Map(),voiceDrafts=new WeakMap();
  function forgetVoice(p){
   clearTimeout(voiceDrafts.get(p)?.timer);voiceDrafts.delete(p)
  }
@@ -15,7 +15,7 @@ window.agentPeer=(()=>{
   if(!draft)return;
   clearTimeout(draft.timer);
   // Only an inactive room expires, following the provider draft policy.
-  draft.timer=setTimeout(()=>forgetVoice(p),30*60*1000)
+  draft.timer=setTimeout(()=>{forgetVoice(p);refreshInbox()},30*60*1000)
  }
  function refresh(p){
   clearTimeout(pendingRefresh.get(p.scope));
@@ -26,10 +26,13 @@ window.agentPeer=(()=>{
  const identity=p=>[p.harness,p.device,p.session,p.user].filter(Boolean);
  const subtitle=p=>[...new Set(identity(p))].join(' · ');
  const row=p=>({peer:true,key:p.key,id:'agent-'+p.key,name:p.name,avatar:agentPortrait(p)||glyph,posts:p.posts,unread:p.unread,
+  draftPreview:drafts.get(p.key)||(voiceDrafts.has(p)?voiceMessageLabel(voiceDrafts.get(p).seconds):''),
+  draftAt:drafts.has(p.key)?draftTimes.get(p):voiceDrafts.get(p)?.at,
   online:link.online(p),agent:true,harness:p.harness,feedLabels:subtitle(p),feedTerms:identity(p)});
  const providers=createProviderChats({t,pane,link,icon,voiceAvatar:glyph,connect,show,close,findButton,visible:()=>view==='providers',list:refreshInbox});
  const contacts=()=>[...link.peers.values()].filter(p=>p.scope==='agent').map(row).concat(providers.contacts());
  function markRead(refs){
+  if(window.geniePrivacy?.protectedMode())return false;
   for(const ref of refs){
    if(ref.providerRoom)continue;
    const p=link.peers.get(ref.key);
@@ -71,6 +74,7 @@ window.agentPeer=(()=>{
   document.activeElement?.blur();glass.querySelector('.glass-content').inert=true;
   const head=node('div','gcHead');
   head.append(icon('next',t('חזרה','Back'),back,'gcBack'));
+  window.geniePrivacy?.decorate(head.firstChild);
   toast=node('div','');toast.id='agentNotice';toast.setAttribute('role','status');toast.setAttribute('aria-atomic','true');
   pane.replaceChildren(head,toast);return head
  }
@@ -80,6 +84,7 @@ window.agentPeer=(()=>{
   hideEmojis();clearPlayers();providers.leave();
   detachJump?.();detachJump=null;
   epoch++;line='';stop();link.cancel();view='';person=null;pane.hidden=true;
+  window.geniePrivacy?.leaveAgent();
   delete stage.dataset.peer;glass.querySelector('.glass-content').inert=false;
   pendingList=pendingTimeline=pendingIdentity=false;
   pane.replaceChildren();makeList()
@@ -128,6 +133,7 @@ window.agentPeer=(()=>{
   pendingTimeline=pendingIdentity=false
  });
  function changed(p,event,target){
+  if(p?.scope==='agent')window.genieLab?.refresh();
   if(event==='removed')forgetVoice(p);
   if(p?.scope==='assistants'){
    if(event==='paired'&&view==='pair'&&scope===p.scope){
@@ -371,12 +377,12 @@ window.agentPeer=(()=>{
   if(data.voice&&!voiceDrafts.has(p)){
    // A local write can fail before the message reaches the outbox.
    // Restore only the recording that the user sent to this exact peer.
-   voiceDrafts.set(p,{file,seconds:data.seconds});
+   voiceDrafts.set(p,{file,seconds:data.seconds,at:Date.now()});
    if(person===p&&view==='chat'&&!recording&&!track&&!find)preview(file,true,data.seconds);
-   else parkVoice(p)
+   else{parkVoice(p);refreshInbox()}
   }
   if(value){
-   drafts.set(p.key,value);
+   drafts.set(p.key,value);draftTimes.set(p,Date.now());refreshInbox();
    if(person===p&&view==='chat'){
     const field=pane.querySelector('.gcEdit .chatDraft');
     field.value=value;field.oninput()
@@ -761,8 +767,8 @@ window.agentPeer=(()=>{
     if(here&&!review&&!reviewExplicitSend()&&!document.hidden&&link.online(p)&&replyNotes.get(p)===reply){
      respond(p,{voice:true,seconds},file);return
     }
-    voiceDrafts.set(p,{file,seconds});
-    if(here)preview(file,true,seconds);else parkVoice(p)
+    voiceDrafts.set(p,{file,seconds,at:Date.now()});
+    if(here)preview(file,true,seconds);else{parkVoice(p);refreshInbox()}
    },
    error:()=>warn(target,t('המיקרופון אינו זמין','Microphone unavailable'))
   })
@@ -787,7 +793,10 @@ window.agentPeer=(()=>{
   const {field,bar:edit,send:submit}=ui;
   field.value=drafts.get(p.key)||'';
   const update=()=>{
-   if(field.value)drafts.set(p.key,field.value);else drafts.delete(p.key);
+   if(field.value){
+    if(drafts.get(p.key)!==field.value)draftTimes.set(p,Date.now());
+    drafts.set(p.key,field.value)
+   }else drafts.delete(p.key);
    ui.update();ui.resize()
   };
   function sendText(){
@@ -801,7 +810,7 @@ window.agentPeer=(()=>{
    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&field.value.trim()){e.preventDefault();submit.click()}
   };
   const rule=node('div','gcRule'),latest=latestTracker(stream,field,remaining=>{
-   if(view==='chat'&&person===p&&p.unread>remaining)link.seen(p,remaining)
+   if(!window.geniePrivacy?.incognito()&&view==='chat'&&person===p&&p.unread>remaining)link.seen(p,remaining)
   });
   stream.latest=latest;
   rule.append(latest.jump);pane.append(stream,rule,edit);showReply(p);
@@ -827,7 +836,13 @@ window.agentPeer=(()=>{
   if(!approvedWork||approvedWork.result!==result||approvedWork.epoch!==epoch||view!=='providers'||pane.hidden)return false;
   approvedWork=null;close();return true
  }
- return {workRuns:providers.workRuns,resumeWork:providers.resumeWork,openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
+ function labAgent(key){
+  const p=link.peers.get(key);
+  if(p?.scope!=='agent')return;
+  return {online:link.online(p),status:id=>p.posts.find(m=>m.mine&&m.id===id)?.status,
+   submit:(file,onRow,current)=>link.send(p,{current},file,onRow)}
+ }
+ return {labAgent,workRuns:providers.workRuns,resumeWork:providers.resumeWork,openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
   contacts,markRead,connect,blockedNotification,messageFull,messageBlocked:reason=>warn(toast,reason),providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
   if(window.GenieProviders?.request&&localRead('genie.chat.phoneAI',0)===1)return true;
   try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}

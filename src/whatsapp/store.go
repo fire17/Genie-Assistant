@@ -23,7 +23,7 @@ type object = map[string]any
 
 var invalid = errors.New("invalid request")
 
-const schema = historySchema + "CREATE TABLE IF NOT EXISTS chat_drafts(jid TEXT PRIMARY KEY, body TEXT NOT NULL);" + draftMentionSchema + settingSchema + incomingSchema + receiptSchema + "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMARY KEY,jid TEXT NOT NULL,seconds INTEGER DEFAULT 0);" +
+const schema = historySchema + "CREATE TABLE IF NOT EXISTS chat_drafts(jid TEXT PRIMARY KEY, body TEXT NOT NULL);" + draftMentionSchema + draftActivitySchema + settingSchema + incomingSchema + receiptSchema + "CREATE TABLE IF NOT EXISTS outgoing_calls(started INTEGER PRIMARY KEY,jid TEXT NOT NULL,seconds INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS conversations(jid TEXT PRIMARY KEY,name TEXT NOT NULL DEFAULT '',ts INTEGER DEFAULT 0,unread INTEGER DEFAULT 0,archived INTEGER DEFAULT 0,fav INTEGER DEFAULT 0);" +
 	"CREATE TABLE IF NOT EXISTS messages(jid TEXT,id TEXT,ts INTEGER,mine INTEGER,sender TEXT,body TEXT,kind TEXT,media BLOB,PRIMARY KEY(jid,id));" +
 	"CREATE TABLE IF NOT EXISTS reactions(jid TEXT,id TEXT,actor TEXT,emoji TEXT,stamp INTEGER,PRIMARY KEY(jid,id,actor));" +
@@ -447,22 +447,24 @@ func (s *session) list(r request) (object, error) {
 	rows, e := s.db.QueryContext(s.ctx, `WITH page AS (
     SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(cf.pinned,0) AS pinned,
       CASE WHEN cf.pinned THEN coalesce(nullif(pin.stamp,0),pin.until,0) ELSE 0 END AS pin_rank,
-      coalesce(cf.muted,0) AS muted
+      coalesce(cf.muted,0) AS muted, coalesce(da.edited,0) AS draft_at,
+      CASE WHEN cf.pinned THEN 0 ELSE coalesce(da.edited,0) END AS draft_rank
     FROM conversations c LEFT JOIN chat_flags cf ON cf.jid=c.jid
+    LEFT JOIN draft_activity da ON da.jid=c.jid
     LEFT JOIN chat_setting pin ON pin.jid=c.jid AND pin.kind='pin' AND pin.id=''
     WHERE (?='' OR instr(lower(c.name||c.jid),lower(?))>0 OR EXISTS(
       SELECT 1 FROM messages v LEFT JOIN post_flags p ON p.jid=v.jid AND p.id=v.id
       WHERE v.jid=c.jid AND coalesce(p.hidden,0)=0 AND instr(lower(v.body),lower(?))>0))
-    ORDER BY pinned DESC,pin_rank DESC,c.ts DESC,c.jid LIMIT 201 OFFSET ?
+    ORDER BY pinned DESC,pin_rank DESC,draft_rank DESC,c.ts DESC,c.jid LIMIT 201 OFFSET ?
   )
   SELECT c.jid,c.name,c.ts,c.unread,c.archived,c.fav,coalesce(m.body,''),coalesce(m.kind,''),coalesce(m.mine,0),
-    c.pinned,c.pin_rank,c.muted,coalesce(substr(d.body,1,96),''),`+receiptColumn+`,
+    c.pinned,c.pin_rank,c.muted,c.draft_at,coalesce(substr(d.body,1,96),''),`+receiptColumn+`,
     CASE WHEN m.kind='audio' AND length(m.media) BETWEEN 1 AND ? THEN m.media END,`+incomingPlayedColumn+`
   FROM page c LEFT JOIN chat_drafts d ON d.jid=c.jid
   LEFT JOIN messages m ON m.rowid=(
     SELECT v.rowid FROM messages v LEFT JOIN post_flags p ON p.jid=v.jid AND p.id=v.id
     WHERE v.jid=c.jid AND coalesce(p.hidden,0)=0 ORDER BY v.ts DESC,v.id DESC LIMIT 1)
-  ORDER BY c.pinned DESC,c.pin_rank DESC,c.ts DESC,c.jid`, r.Text, r.Text, r.Text, max(r.Offset, 0), maxPreviewAudioEnvelope)
+  ORDER BY c.pinned DESC,c.pin_rank DESC,c.draft_rank DESC,c.ts DESC,c.jid`, r.Text, r.Text, r.Text, max(r.Offset, 0), maxPreviewAudioEnvelope)
 	if e != nil {
 		return nil, e
 	}
@@ -475,9 +477,9 @@ func (s *session) list(r request) (object, error) {
 		var jid, name, body, kind, draft string
 		var receipt, audio []byte
 		var ts, unread int64
-		var pinRank int64
+		var pinRank, draftAt int64
 		var archived, fav, mine, pinned, muted, played bool
-		if e = rows.Scan(&jid, &name, &ts, &unread, &archived, &fav, &body, &kind, &mine, &pinned, &pinRank, &muted, &draft, &receipt, &audio, &played); e != nil {
+		if e = rows.Scan(&jid, &name, &ts, &unread, &archived, &fav, &body, &kind, &mine, &pinned, &pinRank, &muted, &draftAt, &draft, &receipt, &audio, &played); e != nil {
 			return nil, e
 		}
 		if len(out) == 200 {
@@ -489,7 +491,7 @@ func (s *session) list(r request) (object, error) {
 		if j.Server == types.DefaultUserServer {
 			fallback = "+" + fallback
 		}
-		row := object{"draftPreview": draft, "receipt": json.RawMessage(receipt), "jid": jid, "name": first(name, fallback), "group": j.Server == types.GroupServer, "at": ts * 1000, "unread": unread, "archived": archived, "fav": fav, "pinned": pinned, "pinRank": pinRank, "muted": muted, "text": body, "kind": kind, "mine": mine}
+		row := object{"draftAt": draftAt, "draftPreview": draft, "receipt": json.RawMessage(receipt), "jid": jid, "name": first(name, fallback), "group": j.Server == types.GroupServer, "at": ts * 1000, "unread": unread, "archived": archived, "fav": fav, "pinned": pinned, "pinRank": pinRank, "muted": muted, "text": body, "kind": kind, "mine": mine}
 		if j.Server == types.HiddenUserServer && j.ToNonAD() == j && j.String() == jid && groupIdentity.MatchString(j.User) {
 			lids = append(lids, j)
 			byLID[j] = row

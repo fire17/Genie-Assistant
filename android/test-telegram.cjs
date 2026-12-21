@@ -30,16 +30,16 @@ async function run(){
    localStorage.setItem('genie.inbox.sources.v1',JSON.stringify({defaults:{telegram:true}}));
    window.GenieWhatsApp={request(id,json){
     const op=JSON.parse(json).op;
-    queueMicrotask(()=>window.waReply(id,JSON.stringify(op==='state'?{linked:true,phase:'online',rev:1}:{chats:[]})))
+    queueMicrotask(()=>window.waReply(id,JSON.stringify(op==='state'?{linked:true,phase:'online',rev:1,account:'a'.repeat(64)}:{chats:[]})))
    }};
    window.sent=0;window.destroyedClients=0;window.approved=true;
    window.GenieTelegram={
     protect(x){window.protectedPage=x},paired(){return !!window.saved},approveSend(){return window.approved},
     save(record){window.saved=record;return true},load(){return window.saved},clear(){delete window.saved;return true}
    };
-   window.reads=[];window.replies=[];window.reactions=[];window.pages=[];
+   window.reads=[];window.replies=[];window.reactions=[];window.pages=[];window.draftWrites=[];
    const me={id:41,raw:{}},lastMessage={date:new Date(),isOutgoing:false,text:'Synthetic message',id:41};
-   const dialog={peer:{type:'user',id:42,username:'demo',displayName:'Example',inputPeer:{userId:42}},lastMessage};
+   const dialog={get raw(){return {draft:window.tgDraft}},peer:{type:'user',id:42,username:'demo',displayName:'Example',inputPeer:{userId:42}},lastMessage};
    const group={peer:{type:'chat',id:-102,chatType:'supergroup',displayName:'Team',isMember:true,inputPeer:{chatId:102}},lastMessage};
    const channel={peer:{...group.peer,id:-103,chatType:'channel',displayName:'News',inputPeer:{chatId:103}},lastMessage};
    const event=name=>({add(fn){window[name]=fn}});
@@ -94,6 +94,12 @@ async function run(){
     async readHistory(peer,{maxId}){window.reads.push([peer.userId,maxId])},
     async getMessages(peer,id){return [{id,chat:{id:window.cross?999:peer.userId||-peer.chatId}}]},
     async sendReaction({chatId,message,emoji}){window.reactions.push([chatId.userId,message,emoji])},
+    async saveDraft(peer,{message}){
+     if(peer.userId!==42)throw Error('unexpected destination');
+     window.draftWrites.push(message);
+     if(window.holdDraft)await new Promise(done=>window.releaseDraft=done);
+     window.tgDraft=message?{_:'draftMessage',date:1710100000,message}:undefined
+    },
     async sendText(peer,text,options){
      if(peer.userId===42&&text==='approved'&&options.disableWebPreview)window.sent++;
      if(options.replyTo)window.replies.push([peer.userId||-peer.chatId,options.replyTo]);
@@ -110,7 +116,9 @@ async function run(){
    const latest={_:'message',peerId:peer,id:71,date:1710100000,message:'Fixture text',
     entities:[{_:'messageEntitySpoiler',offset:0,length:7}]};
    const result={users:[user],chats:[],messages:[latest],dialogs:[{_:'dialog',peer,topMessage:71,readOutboxMaxId:64}]};
+   const draftCalls=[];
    client._client.call=async q=>{
+    if(q._==='messages.saveDraft'){draftCalls.push([q.peer.userId,q.message,q.noWebpage]);return true}
     if(q._==='messages.getDialogs')return {...result,_:'messages.dialogs',dialogs:q.offsetId?[]:result.dialogs};
     if(q._==='messages.getPeerDialogs')return {...result,_:'messages.peerDialogs'};
     if(q._==='messages.getHistory'&&q.offsetId===0&&q.offsetDate===0)return {...result,_:'messages.messages'};
@@ -118,8 +126,16 @@ async function run(){
    };
    const request=lib.feed(client,41,()=>true,'Attachment');
    const {chats}=await request('list'),{messages}=await request('thread',{jid:chats[0].jid});
+   const target={jid:chats[0].jid,address:'#52',account:'41',text:'Plain',expected:'',current:()=>true};
+   const saved=await request('draft',target);
+   const original=result.dialogs[0].draft={_:'draftMessage',date:1710100000,message:'New remote version'};
+   const conflict=await request('draft',target);
+   original.entities=[{_:'messageEntitySpoiler',offset:0,length:5}];
+   const protectedSlot=await request('draft',{...target,expected:original.message});
+   const invalid=await request('draft',{...target,account:'42'});
    await client.destroy();
-   return chats[0].identityPhone==='+15550100052'&&chats[0].address==='#52'&&
+   return saved.saved&&conflict.error==='draft_changed'&&protectedSlot.error==='draft_changed'&&invalid.error==='scope'&&
+    JSON.stringify(draftCalls)==='[[52,"Plain",true]]'&&chats[0].identityPhone==='+15550100052'&&chats[0].address==='#52'&&
     chats[0].text==='••••'&&!chats[0].entities&&messages[0].text==='Fixture text'&&messages[0].entities[0].type==='spoiler'&&
     !lib.app&&['getHistory','signIn','sendCode','signInQr','checkPassword','destroy','logOut',
     'readHistory','sendReaction','getMessages'].every(k=>typeof client[k]==='function')
@@ -265,6 +281,33 @@ async function run(){
   await p.locator('#history [data-feed=telegram] .caption').first().waitFor();
   const posts=p.locator('#history [data-feed=telegram]');
   assert.equal(await posts.count(),40);
+  // Import a remote draft. A slow first write cannot overwrite a new edit,
+  // even if Telegram refreshes the open room during the first request.
+  const field=p.locator('#draft');
+  await p.evaluate(()=>{
+   window.tgDraft={_:'draftMessage',date:1710100000,message:'Remote draft'};
+   rawUpdate({update:{_:'updateDraftMessage'}})
+  });
+  await p.waitForFunction(()=>document.querySelector('#draft').value==='Remote draft');
+  await p.evaluate(()=>window.holdDraft=true);
+  await field.fill('First edit');await p.waitForFunction(()=>!!window.releaseDraft);
+  await field.fill('Revised draft');
+  await p.evaluate(()=>chatFeeds.changed('telegram'));
+  assert.equal(await field.inputValue(),'Revised draft');
+  await p.evaluate(()=>{window.holdDraft=false;releaseDraft()});
+  await p.waitForFunction(()=>tgDraft?.message==='Revised draft');
+  await field.fill('');
+  await p.waitForFunction(()=>!window.tgDraft);
+  assert.deepEqual(await p.evaluate(()=>draftWrites),['First edit','Revised draft','']);
+  assert(!await p.evaluate(()=>/Remote draft|Revised draft/.test(JSON.stringify([sessionStorage,localStorage]))));
+  // Returning to normal mode and refreshing must not upload an incognito edit.
+  await p.evaluate(()=>geniePrivacy.controls()[0].click());
+  await field.fill('Private edit');
+  await p.evaluate(()=>{geniePrivacy.controls()[0].click();return chatFeeds.changed('telegram')});
+  await p.waitForTimeout(750);
+  assert.deepEqual(await p.evaluate(()=>draftWrites),['First edit','Revised draft','']);
+  assert.equal(await field.inputValue(),'Private edit');
+  await field.fill('');
   await p.locator('#history .feedEarlier').tap();
   await p.waitForFunction(()=>document.querySelectorAll('#history [data-feed=telegram]').length===41);
   await p.evaluate(()=>{window.editText='Edited in Telegram';window.edit()});

@@ -1,6 +1,6 @@
 // Only the linked account's New Chat screen holds the synced address book.
  let book=null;
- const drafts=new Map();
+ const drafts=new Map(),draftTimes=new Map();
  // Keep a submitted draft privately recoverable while the editor is free.
  // Distinct revisions stay distinct even when their text is identical.
  const submissions=new Set();
@@ -19,7 +19,7 @@
  const interruptedDrafts=new Set();
  let lastDraftPause=-1;
  function forgetContacts(){
-  book=null;resetSubmissions();drafts.clear();tagging.forget();
+  book=null;resetSubmissions();drafts.clear();draftTimes.clear();tagging.forget();
   for(const state of draftWrites.values())clearTimeout(state.timer);
   draftWrites.clear();interruptedDrafts.clear()
  }
@@ -57,11 +57,12 @@
  },true);
  function clearSentDraft(t,submission,reply){
   const {jid,original,edited}=submission;
+  t.draftSentAt=Date.now();
   const current=active?.wa&&active.jid===jid&&!window.chatFeeds?.external()?active:null;
   if(edited||drafts.get(jid)!==original||(current&&draft.value&&draft.value!==original))return;
   t.draft='';rememberDraft(t,true);
   const listed=rows.find(row=>row.jid===jid);
-  if(listed)listed.draft=listed.draftPreview='';
+  if(listed){listed.draft=listed.draftPreview='';listed.draftAt=0;listed.draftSentAt=t.draftSentAt}
   if(current){
    if(!by('dictationBar').hidden)endDictation();
    current.draft=current.draftPreview=draft.value='';
@@ -75,6 +76,10 @@
   const s=pendingText(t);if(s&&text!==s.original)s.edited=true;
   const changed=tagging.reconcile(t,text)||force||(drafts.get(jid)??'')!==text;
   t.draftPreview=text;
+  if(changed){
+   t.draftAt=text?Date.now():0;
+   if(text)draftTimes.set(jid,t.draftAt);else draftTimes.delete(jid)
+  }
   if(!changed&&!draftWrites.has(jid))return;
   drafts.set(jid,text);
   const state=draftWrites.get(jid)||{account:workStatus.account};

@@ -12,6 +12,7 @@ import (
 // under this session so a late action can never target a newer link or message.
 type notificationAction struct {
 	Action, Ticket, Version, Text string
+	SkipRead                      bool
 }
 
 func (s *session) notificationAction(raw string) object {
@@ -53,9 +54,14 @@ func (s *session) notificationAction(raw string) object {
 		_ = s.save(jid, res.ID, res.Timestamp.Unix(), true, "", a.Text, "text", nil, false)
 		s.rev.Add(1)
 		// A receipt error must not cause an acknowledged reply to be sent twice.
-		_, _ = s.visibleRead(ctx, request{Op: "readThrough", JID: jid, ID: id})
+		if !a.SkipRead {
+			_, _ = s.visibleRead(ctx, request{Op: "readThrough", JID: jid, ID: id})
+		}
 		return object{"ok": true}
 	case "read":
+		if a.SkipRead {
+			return object{}
+		}
 		out, _ := s.visibleRead(ctx, request{Op: "readThrough", JID: jid, ID: id})
 		return out
 	}

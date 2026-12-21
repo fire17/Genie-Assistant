@@ -120,7 +120,7 @@ function openAvatarPreview(person,source){
 // stays on the native button, with a keyboard shortcut for the secondary tap.
 chatRows.addEventListener('click',e=>{
  const row=e.target.closest('.face')?.closest('.contact');
- if(!row?.chatPerson||row.closest('[inert]'))return;
+ if(!row?.chatPerson||row.chatPerson.lab||row.closest('[inert]'))return;
  e.preventDefault();e.stopPropagation();openAvatarPreview(row.chatPerson,row)
 },true);
 who.onclick=e=>active?.feed?window.chatFeeds.choose():e.target.closest('.face')?openAvatarPreview(active,who):openChatInfo();

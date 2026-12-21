@@ -26,6 +26,25 @@ final class ChatNotifications {
         return !"he".equals(language)&&!"iw".equals(language);
     }
     static String label(String en,String he){return english()?en:he;}
+    // Bit 0 disables read and play reports, bit 1 shares reads on reply.
+    // A single private visit dies with its page. Never persist its chat ID
+    // or keep an Activity reference in the background service.
+    private static volatile Object privateVisit;
+    static int savedReceiptMode(Context c){
+        return c.getSharedPreferences("chat.privacy",Context.MODE_PRIVATE).getInt("receipts",0);
+    }
+    static int receiptMode(Context c){return savedReceiptMode(c)|(privateVisit!=null?1:0);}
+    static synchronized void visit(Object owner,boolean active){
+        if(active)privateVisit=owner;
+        else if(privateVisit==owner)privateVisit=null;
+    }
+    static void setReceiptMode(Context c,Object owner,int mode,boolean active){
+        if(mode<0||mode>3)return;
+        if(active)visit(owner,true);
+        if(mode!=savedReceiptMode(c))
+            c.getSharedPreferences("chat.privacy",Context.MODE_PRIVATE).edit().putInt("receipts",mode).apply();
+        if(!active)visit(owner,false);
+    }
     static boolean enabled(Context c){return options(c).getBoolean("enabled",false);}
     static boolean allowed(Context c){
         if(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return false;

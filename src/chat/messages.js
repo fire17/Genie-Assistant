@@ -206,6 +206,7 @@ const agentImages={
 const initials=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
 function avatar(t,deferDetail=false){
  const a=node('div','face'+(t.online?' online':''));
+ if(t.lab){a.classList.add('labFace');a.append(iconEl('agents'));return a}
  a.setAttribute('aria-hidden','true');
  const src=t.peer?t.avatar:t.agent?agentImages[t.id]:photos[t.id];
  if(src){const image=new Image();image.src=src;image.alt='';a.append(image)}
@@ -318,13 +319,19 @@ function inboxSource(all=false){
  const rows=feeds?.rows(wa,scope)||(wa?.live?wa.rows.filter(scope.includes):[]);
  const local=chats.filter(t=>(t.agent||!wa?.live&&!feeds?.standalone)&&scope.includes(t));
  const result=[...rows,...local,...peers.filter(scope.includes)];
- scope.finish();return result
+ const report=window.genieLab?.row();
+ if(report&&mode!=='new'&&scope.includes(report))result.push(report);
+ scope.finish();return savedNotes.size?result.map(draftInboxPreview):result
 }
 // A linked inbox search replaces the host's loaded page. Keep just the
 // identities for the independent list picker until the unfiltered page returns.
 let listRoster=null;
+DRAFT_INBOX
 INBOX_ARCHIVE
+RECEIPT_PRIVACY
 INBOX_SOURCES
+INBOX_LAYOUT
+LAB_CHAT
 NAME_HINTS
 // Track contacts, not a fixed pixel offset. A sync may promote one of the
 // anchors itself, so follow the median movement of up to three nearby rows.
@@ -349,13 +356,14 @@ function inboxAnchor(rows){
  }
 }
 function inboxOrder(a,b){
- return Number(!!b.pinned)-Number(!!a.pinned)||(a.pinned&&b.pinned&&((b.pinRank||0)-(a.pinRank||0)))||(b.posts?.at(-1)?.at||0)-(a.posts?.at(-1)?.at||0)
+ return Number(!!b.pinned)-Number(!!a.pinned)||(a.pinned&&b.pinned&&((b.pinRank||0)-(a.pinRank||0)))||draftInboxOrder(a,b)||(b.posts?.at(-1)?.at||0)-(a.posts?.at(-1)?.at||0)
 }
 // A closure created inside makeList must never retain the prior DOM.
 // Live buttons would otherwise keep every row from earlier refreshes.
+const inboxRowID=row=>row.dataset.contact||row.dataset.stack;
 function sameInboxOrder(visible,prior){
  if(visible.length!==prior.length)return false;
- for(let i=0;i<visible.length;i++)if(visible[i].id!==prior[i].dataset.contact)return false;
+ for(let i=0;i<visible.length;i++)if(visible[i].id!==inboxRowID(prior[i]))return false;
  return true
 }
 function sameInboxPerson(row,t){
@@ -394,39 +402,46 @@ function makeList(){
  const normalized=t=>(t??'').trim().toLocaleLowerCase().replace(/[׳’']/g,'');
  const query=normalized(search.value);
  const showArchive=mode==='inbox'&&filter==='all'&&!query&&inboxMain.anyArchived;
- const visible=source.filter(t=>inAudience(t)&&(mode==='new'||((mode==='archive')===archived.has(t))))
+ let visible=source.filter(t=>inAudience(t)&&(mode==='new'||((mode==='archive')===archived.has(t))))
  .filter(t=>mode!=='inbox'||filter==='all'||(filter==='unread'&&t.unread)||(filter==='fav'&&t.fav)||(filter==='groups'&&t.group&&!t.broadcast)||inboxMain.matches(t,filter)||members?.has(t.id))
  .filter(t=>!query||(t.wa&&wa.query===search.value.trim())||normalized(t.name).includes(query)||t.feedTerms?.some(term=>normalized(term).includes(query))||agentProfiles[t.id]?.role.includes(query)||(mode!=='new'&&t.posts.some(p=>normalized(p.text).includes(query))));
  if(mode==='new')visible.sort((a,b)=>a.name.localeCompare(b.name,inboxLabel('he','en')));
- else if(mode==='inbox'&&list?.rank)visible.sort((a,b)=>list.rank.get(a.id)-list.rank.get(b.id));
+ else if(mode==='inbox'&&list?.rank)sortDraftList(visible,list);
  else visible.sort(inboxOrder);
+ visible=inboxLayout.arrange(visible,states);
  // Keep decoded portraits and scroll anchors alive across sync and back.
- const prior=[...chatRows.children],current=new Map(prior.map(row=>[row.dataset.contact,row]));
+ const prior=[...chatRows.children],current=new Map(prior.map(row=>[inboxRowID(row),row]));
  // Capture positions before a sync can insert or remove the archive row.
  const archiveChanged=by('archiveEntry').hidden===showArchive;
- const restore=archiveChanged||!sameInboxOrder(visible,prior)?inboxAnchor(prior):null;
+ const restore=!inboxLayout.changing&&(archiveChanged||!sameInboxOrder(visible,prior))?inboxAnchor(prior):null;
  inboxArchive.shortcut(showArchive);
  // Invalidate row labels on a new local day or after a possible time
  // zone change. No global cache of contacts or their timestamps.
  const today=new Date().setHours(0,0,0,0);
- const desired=[],focused=chatRows.contains(document.activeElement)?document.activeElement.dataset.contact:null;
- for(const t of visible){
+ const desired=[],focused=chatRows.contains(document.activeElement)?inboxRowID(document.activeElement):null;
+ for(const item of visible){
+  const t=item.stackLayout?item.items[0]:item;
   const match=query&&!normalized(t.name).includes(query)?t.posts.findLast(m=>normalized(m.text).includes(query)):null;
-  const last=match||t.posts.at(-1),old=current.get(t.id);
-  const same=sameInboxPerson(old,t);
-  const reuseTime=same&&old.timeAt===last?.at&&old.timeDay===today&&old.timeDir===stage.dir&&old.timeZoneRev===zoneRevision;
-  const timeLabel=last&&(reuseTime?old.timeLabel:dayLabel(last.at,null));
+  const last=match||t.posts.at(-1),old=current.get(item.id);
+  const same=item.stackLayout?old?.dataset.stack===item.id:sameInboxPerson(old,t);
+  const timeAt=t.draftAt>1?t.draftAt:last?.at;
+  const reuseTime=same&&old.timeAt===timeAt&&old.timeDay===today&&old.timeDir===stage.dir&&old.timeZoneRev===zoneRevision;
+  const timeLabel=timeAt&&(reuseTime?old.timeLabel:dayLabel(timeAt,null));
   // Typing another letter of a contact's name doesn't change its row.
   // Keep the query for body matches, where the captured target can change.
   // Retain only the visible row's comparison fields. Avoid serializing
   // drafts, long previews or profile images into a second string.
   const archive=states.get(t);
-  const key=(t.wa||t.feed||t.peer)&&[stage.dir,mode,archive.scope,archive.target,match?query:'',t.name,t.group,t.friend,t.draft,t.draftPreview,
+  const key=(item.stackLayout||t.wa||t.feed||t.peer)&&[stage.dir,mode,archive.scope,archive.target,match?query:'',t.name,t.group,t.friend,t.draft,t.draftPreview,t.draftFeed,
    t.unread,t.fav,t.pinned,t.muted,t.online,t.avatar,t.portrait?.rev,last?.text,last?.kind,last?.at,last?.mine,last?.id,last?.wa,
    last?.receipt?.status,last?.feed,t.feedLabels,feeds?.unified,timeLabel,last?.seconds,last?.fileAudio,last?.once,last?.incomingPlayed,
    !!last?.voice,last?.audio instanceof Blob,last?.entities?JSON.stringify(last.entities):'',!!last?.note,!!(last?.photo||last?.upload||last?.placeholder)];
+  if(item.stackLayout){
+   key.push(item.open,item.pinned,item.items.length);
+   for(const member of item.items)key.push(member.id,member.name,member.unread,member.avatar,member.portrait?.rev,member.online)
+  }
   if(same&&unchangedPreview(key,old.signature)){
-   old.chatPerson=t.root||t;old.chatMatch=match;old.chatArchive=archive;
+   if(!item.stackLayout){old.chatPerson=t.root||t;old.chatMatch=match;old.chatArchive=archive}
    old.timeDay=today;old.timeZoneRev=zoneRevision;desired.push(old);continue
   }
   const row=btn(null,'contact'+(t.unread?' unseen':''),()=>openRoom(row.chatPerson,row.chatMatch));
@@ -439,9 +454,12 @@ function makeList(){
    if(archive.scope)meta.append(inboxArchive.badge(archive));
    if(t.pinned)meta.append(iconEl('selPin','selPinMark'));
    if(t.muted)meta.append(iconEl('selMute','selPinMark'));
-   if(last)meta.append(node('time','',timeLabel));
-   if(t.draft||t.draftPreview)summary.append(node('small','',(stage.dir==='ltr'?'Draft':'טיוטה')+' · '+(t.draft||t.draftPreview)));
-   else if(last){
+   if(timeLabel)meta.append(node('time','',timeLabel));
+   if(t.draft||t.draftPreview){
+    const route=t.draftFeed||(t.wa&&!feeds.unified?'whatsapp':null);
+    if(route)summary.append(feeds.icon(route));
+    summary.append(node('small','',inboxLabel('טיוטה','Draft')+' · '+(t.draft||t.draftPreview)))
+   }else if(last){
     if(last.feed||last.wa&&(t.feedLabels||!feeds.unified))summary.append(feeds.icon(last.feed||'whatsapp'));
     if(last.mine&&last.feed==='telegram'&&last.receipt)summary.append(window.waReceipts.mark(last));
     else if(last.mine&&!last.feed&&!t.peer&&(!last.wa||last.receipt||last.id&&last.kind!=='deleted'))summary.append(last.wa?window.waReceipts.mark(last):iconEl(last.local?'local':'seen'));
@@ -462,9 +480,12 @@ function makeList(){
   label.append(meta);
   if(t.peer&&mode!=='new'&&t.feedLabels)label.append(node('small','gcIdentity',t.feedLabels));
   label.append(summary);
-  if(key)Object.assign(row,{signature:key,timeLabel,timeAt:last?.at,timeDay:today,timeDir:stage.dir,timeZoneRev:zoneRevision});
-  row.append(t.wa&&same&&old.querySelector('.face')||avatar(t,desired.length>=14),label);desired.push(row)
+  if(key)Object.assign(row,{signature:key,timeLabel,timeAt,timeDay:today,timeDir:stage.dir,timeZoneRev:zoneRevision});
+  row.append(t.wa&&same&&!item.stackLayout&&old.querySelector('.face')||avatar(t,desired.length>=14),label);
+  if(item.stackLayout)inboxLayout.header(row,item,desired.length>=14);
+  desired.push(row)
  }
+ inboxLayout.members(desired);
  // Retire replaced previews before ordering. A stale first child would
  // otherwise move every following contact, including the focused one.
  const keep=new Set(desired);
@@ -474,7 +495,7 @@ function makeList(){
   if(row===cursor)cursor=cursor.nextElementSibling;
   else chatRows.insertBefore(row,cursor)
  }
- if(focused&&document.activeElement===document.body)desired.find(row=>row.dataset.contact===focused)?.focus({preventScroll:true});
+ if(focused&&document.activeElement===document.body)desired.find(row=>inboxRowID(row)===focused)?.focus({preventScroll:true});
  if(!wa?.live&&!feeds?.standalone&&mode==='new'&&chatKind!=='agents'&&query&&!chats.some(t=>!t.agent&&normalized(t.name)===query)){
   const name=search.value.trim().slice(0,48);
   const add=btn(null,'contact',()=>{
@@ -587,7 +608,7 @@ function inboxList(name,members,ordered){
  // Build the index only when opening storage or saving the editor. A list
  // order is private to this filter and never mutates a provider's pins.
  const rank=ordered?new Map(Array.from(members,(id,i)=>[id,i])):null;
- return {name,members,rank}
+ return {name,members,rank,orderedAt:Date.now()}
 }
 const storedLists=localRead(listKey,[]);
 if(Array.isArray(storedLists))for(const entry of storedLists){
@@ -595,6 +616,7 @@ if(Array.isArray(storedLists))for(const entry of storedLists){
   inboxLists.set(entry.id,inboxList(entry.name,new Set(entry.members),entry.ordered===true))
 }
 function clearInboxLists(){
+ inboxLayout.clear();
  listRoster=null;inboxLists.clear();kindViews={};filter='all';
  try{localStorage.removeItem(listKey)}catch{}
  renderInboxLists()
@@ -867,6 +889,8 @@ function editInboxList(trigger,id){
   if(remove)updated.delete(key);else updated.set(key,inboxList(name.value.trim(),selected,ordered));
   try{localStorage.setItem(listKey,JSON.stringify(Array.from(updated,([id,v])=>({id,name:v.name,members:[...v.members],ordered:!!v.rank}))))}
   catch{error.textContent=l('לא ניתן לשמור במכשיר','Could not save on this device');return}
+  if(remove)inboxLayout.clear(key);
+  else if(list&&(ordered!==!!list.rank||ordered&&JSON.stringify([...list.members])!==JSON.stringify([...selected])))inboxLayout.clear(key,true);
   if(remove){
    inboxLists.delete(key);
    for(const view of Object.values(kindViews))if(view.filter===key)view.filter='all'
@@ -904,6 +928,7 @@ function popMenu(trigger,actions){
   const [symbol,text,action,reason]=entry;
   const n=btn(text,'',()=>{hideMenu();reason?notice(reason):action()});
   if(reason)chatControls.explain(n,reason);
+  if(symbol==='seen'){n.dataset.markListed='';n.disabled=receiptPrivacy.protectedMode()}
   n.prepend(iconEl(symbol));menu.append(n)
  }
  menu.hidden=veil.hidden=false;menu.scrollTop=0
@@ -926,6 +951,7 @@ function markReadItem(){
   search.value.trim()||filter!=='all'?inboxLabel('סימון השיחות המוצגות כנקראו','Mark listed chats as read'):
   inboxLabel('סימון הכול כנקרא','Mark all as read');
  return [['seen',label,async()=>{
+  if(receiptPrivacy.protectedMode())return notice(receiptPrivacy.description());
   const refs=[],wa=[];
   for(const row of chatRows.children){
    const t=row.chatPerson,snapshot=listed.get(t?.id);
@@ -957,10 +983,12 @@ function unifiedSwitch(){
 function inboxSettings(){runQuick({kind:'settings'})}
 by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  unifiedSwitch(),
+ ...receiptPrivacy.controls(),
  ...window.waChat.menuItems(),
  ['bubble',stage.dir==='ltr'?'Message sources':'מקורות הודעות',()=>window.chatFeeds.sources()],
  ...markReadItem(),
  ['archive',inboxLabel('ארכיון','Archive'),()=>setMode('archive')],
+ ...(window.genieLab?[['agents',inboxLabel('מעבדת ג׳יני','Genie Lab'),()=>window.genieLab.open()]]:[]),
  ['agents',inboxLabel('גרסאות ועדכונים','Releases'),()=>window.genieReleases.open()],
  ['settings',inboxLabel('הגדרות ג׳יני','Settings'),inboxSettings],
  ['phone',inboxLabel('חזרה למסך הבית','Back to home screen'),closeMessages]]);
@@ -985,7 +1013,7 @@ by('roomMore').onclick=()=>active?.feed||window.chatFeeds?.telegramLibrary(activ
  ]:[]),
  favoriteOption(),
  ...(window.chatFeeds?.external()?[]:[['agents',inboxLabel('כתיבה קולית חכמה','Smart dictation'),()=>startDictation(active,'',true)]]),
- ['bubble',inboxLabel('סימון כלא נקרא','Mark as unread'),()=>{active.unread=1;window.waChat.change(active,'seen',true);leaveRoom()}],
+ ...(receiptPrivacy.protectedMode()?[]:[['bubble',inboxLabel('סימון כלא נקרא','Mark as unread'),()=>{active.unread=1;window.waChat.change(active,'seen',true);leaveRoom()}]]),
  ...inboxArchive.roomOptions(active)
 ]);
 function favoriteOption(){
@@ -1237,12 +1265,13 @@ function replaceRoomTimeline(t,match=null){
  return scrollTo
 }
 function openRoom(t,match=null,loaded=false){
+ if(t.lab)return window.genieLab.open();
  window.chatSelection?.resetSwipe();
  if(t.peer)return window.agentPeer.open(t,!t.providerRoom&&mode!=='new'&&match?.id?{id:match.id,term:search.value.trim()}:null);
  if(t.wa&&!loaded)return window.waChat.open(t);
  if(active&&active!==t)leaveRoom();
  if(!inAudience(t))defaultChatKind(kindFor(t));
- clearTimeout(retireHistory);hideMenu();active=t;if(!t.feed&&!t.wa)t.unread=0;
+ clearTimeout(retireHistory);hideMenu();active=t;if(!t.feed&&!t.wa&&!receiptPrivacy.incognito())t.unread=0;
  who.replaceChildren(avatar(t));const name=node('div');
  const subtitle=t.feed?t.feedLabels:t.wa?t.group||'WhatsApp':t.agent?agentProfiles[t.id].role+' · הדגמה':t.group||(t.online?t.id==='daniel'?'מחובר כעת':'מחוברת כעת':'הודעה פרטית');
  name.append(node('strong','',t.name),node('small','',subtitle));who.append(name);updateFav();
@@ -1276,7 +1305,8 @@ function leaveRoom(){
   active.historical=false;
   retireHistory=setTimeout(()=>{if(!active){stream.replaceChildren();who.replaceChildren()}},360)
  }
- active=null;window.waChat?.bind(null);hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
+ const previous=active;
+ active=null;window.waChat?.bind(null);receiptPrivacy.leave(previous);hideMenu();hideEmojis();clearAttachment();by('picture').hidden=true;
  by('room').inert=true;by('inbox').inert=false;glass.classList.remove('thread');
  makeList();if(!linkedRoom)saveChat();
  if(!glass.inert)focusInbox()
@@ -1318,6 +1348,7 @@ function sizeMessageDraft(){
 stage.addEventListener('deviceviewport',()=>{if(draftHeld)sizeMessageDraft()},true);
 function storeDraft(flush=false){
  if(!active||window.chatFeeds?.keepDraft(active)||window.waChat?.holdSubmittedDraft(active,flush))return;
+ if(!active.wa&&active.draft!==draft.value)active.draftAt=draft.value?Date.now():0;
  active.draft=draft.value;window.waChat?.rememberDraft(active,flush)
 }
 function updateDraft(){
@@ -1345,7 +1376,7 @@ by('sendForm').onsubmit=e=>{
  const msg={text,at:Date.now(),mine:true,local:true,reply:quote};
  if(!by('dictationBar').hidden)endDictation();
  if(previewURL){msg.upload=crypto.randomUUID();localPhotos.set(msg.upload,previewURL);previewURL=null}
- active.posts.push(msg);active.archived=false;active.draft='';chats.splice(chats.indexOf(active),1);chats.unshift(active);
+ active.posts.push(msg);active.archived=false;active.draft='';active.draftAt=0;active.draftSentAt=msg.at;chats.splice(chats.indexOf(active),1);chats.unshift(active);
  stream.querySelector('[data-jump]')?.removeAttribute('data-jump');
  draft.value='';clearAttachment();hideEmojis();const el=addPost(msg);saveChat();stream.scrollTop=stream.scrollHeight;
  window.outgoingUI.pop(el);
@@ -1369,7 +1400,7 @@ EMOJI_PICKER
 SELECTION_ACTIONS
 DOCK_LOGIC
 function goBack(){
- if(window.genieConsent.back())return;
+ if(window.genieConsent.back()||window.genieLab?.back())return;
  if(window.agentPeer?.back())return;
  if(window.genieCamera?.back())return;
  if(window.waUpload?.back())return;
@@ -1467,6 +1498,7 @@ function openMessages(){
  focusInbox()
 }
 function closeMessages(){
+ window.genieLab?.close();
  window.chatSelection?.close();
  releaseCallAudio();dismissChatExtras();
  if(!by("utilities").hidden)leaveWidgetInPlace();

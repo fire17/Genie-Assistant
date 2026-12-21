@@ -110,6 +110,11 @@ final class WhatsApp {
         });
     }
     @JavascriptInterface public boolean alertsEnabled(){return ChatNotifications.enabled(host);}
+    private final Object receiptOwner=new Object();
+    @JavascriptInterface public int savedReceiptMode(){return ChatNotifications.savedReceiptMode(host);}
+    @JavascriptInterface public void setReceiptMode(int mode,boolean privateVisit){
+        if(!destroyed)ChatNotifications.setReceiptMode(host,receiptOwner,mode,privateVisit);
+    }
     @JavascriptInterface public void alertFocus(String jid){ChatNotifications.focus(jid);}
     private void changeAlerts(int id){
         if(prompting){error(id);return;}
@@ -147,6 +152,10 @@ final class WhatsApp {
                 JSONObject r=new JSONObject(data);
                 String op=r.getString("op");
                 if("alertSettings".equals(op)){changeAlerts(id);return;}
+                if("readThrough".equals(op)||"played".equals(op)||"sendReadReceipt".equals(op)||"seen".equals(op)){
+                    int privacy=ChatNotifications.receiptMode(host);
+                    if((privacy&1)!=0||privacy!=0&&!"readThrough".equals(op)){error(id);return;}
+                }
                 if("number".equals(op)){
                     if(prompting){error(id);return;}
                     if(granted(Manifest.permission.READ_PHONE_NUMBERS))number(id);
@@ -1018,7 +1027,7 @@ final class WhatsApp {
             web.postDelayed(()->{if(!visible&&permissionHold==token)endPermissionHold();},30000);
         }else if(dialing||sound!=null)hangup();
     }
-    void destroy(){clearActions();endPermissionHold();video.pause();files.discard();destroyed=true;handoff++;heldApproval=null;call=null;if(dialing||sound!=null)hangup();web.removeJavascriptInterface("GenieWhatsApp");}
+    void destroy(){clearActions();endPermissionHold();video.pause();files.discard();destroyed=true;ChatNotifications.visit(receiptOwner,false);handoff++;heldApproval=null;call=null;if(dialing||sound!=null)hangup();web.removeJavascriptInterface("GenieWhatsApp");}
 
     static byte[] callControl(android.content.Context c,byte[] packet){
         String path=new File(c.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();

@@ -1,0 +1,67 @@
+#waGate .labPrivacy{display:grid;gap:4px;text-align:start;width:min(310px,100%);margin:15px auto 2px;padding:14px 16px;border:1px solid #a8f3ef38;border-radius:20px;background:linear-gradient(115deg,#9ffff41a,#aba4ff0d)}
+#waGate .labPrivacy strong{font-size:15px;color:#a6fff2}
+#waGate .labPrivacy small{font-size:13px;line-height:1.43;color:#dce6f6}
+.labFace svg{width:29px;height:29px;color:#b0fff7}
+.labPanel,.labTools{color:#f6f9ff;font:16px/1.42 Heebo,system-ui,sans-serif;box-sizing:border-box}
+.labPanel::backdrop{background:#080f24aa;backdrop-filter:blur(13px)}
+.labPanel[open]{position:fixed;inset:0;width:min(100%,570px);max-width:100%;height:min(100dvh,920px);max-height:100%;margin:auto;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 0 max(10px,env(safe-area-inset-bottom));border:0;background:radial-gradient(ellipse at 98% 10%,#403c68,transparent 55%),linear-gradient(155deg,#1c4257,#1e2741 58%,#1b1c33);overflow:hidden;animation:gcIn .2s ease-out}
+.labPanel :is(header,footer,.labMeta,.labActions,.labTypes),.labTools>div:not([hidden]){display:flex;align-items:center;gap:8px}
+.labPanel header,.labPanel footer{flex:none;padding:9px 14px;gap:12px}
+.labPanel header{border-bottom:1px solid #dbefff22}
+.labPanel header div{flex:1;min-width:0}
+.labPanel header strong{font-size:19px}
+.labPanel small{display:block;color:#ccdaef;font-size:14px}
+.labPanel header small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.labPanel button,.labTools button,.labPanel :is(select,textarea){border:1px solid #ecf3ff26;background:#dfeaff10;min-height:44px;border-radius:24px;color:inherit;font:inherit;font-size:15px;font-weight:560;padding:6px 13px;cursor:pointer}
+.labPanel :is(button,select,textarea):focus-visible,.labTools button:focus-visible{outline:2px solid #9efff0;outline-offset:1px}
+.labPanel button:active,.labTools button:active{background-color:#dfeaff33}
+.labPanel button:disabled,.labTools button:disabled{opacity:.48}
+.labPanel .labIcon{width:44px;height:44px;display:grid;place-items:center;padding:0}
+.labIcon span{display:flex}
+.labIcon svg{width:22px;height:22px}
+.labPanel[dir=ltr] .next{transform:scaleX(-1)}
+.labPanel footer{border-top:1px solid #ffffff21}
+.labPanel footer button,.labTypes button{flex:1}
+.labPanel .labPrimary,.labPanel .labTypes [aria-pressed=true],.labTools .labDone,.labTools [aria-pressed=true]{color:#16283f;font-weight:680;background:linear-gradient(110deg,#9df5e8,#bce3ff 58%,#e4cefb)}
+.labBody{flex:1;overflow:auto;overscroll-behavior:contain;min-height:0;padding:16px;scrollbar-width:thin}
+.labPanel .labWarning{color:#ffdbbb;padding:8px 16px;margin:0}
+.labBody h3{font-size:18px;margin:24px 0 4px}
+.labBody h3:first-child{margin-top:0}
+.labBody .labHint,.labIntro p{font-size:15px;color:#c9d9ee;margin:5px 0 12px;line-height:1.47}
+.labBody label{display:block;margin:16px 0 6px;color:#a6fff1;font-size:14px}
+.labBody :is(select,textarea){display:block;width:100%;box-sizing:border-box;font-size:16px;font-weight:450;margin:6px 0 16px;background:#12243c9c;color:#f6fcff;padding:10px 15px}
+.labBody textarea{min-height:108px;margin:12px 0;border-radius:19px;resize:vertical;cursor:text;user-select:text}
+.labBody textarea::placeholder{color:#dbe9f3bd}
+.labBody .labSwitch{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:10px 0;width:100%;text-align:start;overflow-wrap:anywhere;padding:12px 15px;border-radius:18px}
+.labSwitch::after{content:"";flex:none;width:40px;height:24px;border-radius:16px;background:radial-gradient(circle at 12px 50%,#b7cbe0 8px,transparent 9px),#111d33}
+.labSwitch[aria-checked=true]::after{background:radial-gradient(circle at 28px 50%,#1d4051 8px,transparent 9px),#9ff8e9}
+.labPanel[dir=rtl] .labSwitch::after{transform:scaleX(-1)}
+.labBody .labGrant{width:94%;margin-inline-start:auto;color:#aaffed;font-size:14px}
+.labStream article{width:fit-content;max-width:88%;margin:0 auto 12px 0;padding:12px 15px;border-radius:21px 21px 21px 5px;background:#edf6ff1a;border:1px solid #edf6ff26;overflow-wrap:anywhere}
+.labStream article.mine{margin:0 0 12px auto;border-radius:21px 21px 5px 21px;color:#15253c;background:linear-gradient(118deg,#aaf6ee,#c8defd 60%,#d7d3fe)}
+.labPanel[dir=rtl] article{transform:none;margin-inline:0 auto;border-radius:21px 21px 5px 21px}
+.labPanel[dir=rtl] article.mine{margin-inline:auto 0;border-radius:21px 21px 21px 5px}
+.labStream .mine small{color:#394f69}
+.labMeta{justify-content:space-between;margin-bottom:5px}
+.labMeta time{font-size:13px;opacity:.8}
+.labStream article p{white-space:pre-wrap;margin:6px 0;user-select:text}
+.labActions{flex-wrap:wrap}
+.labActions button,.labBody .labWatch{padding:6px 0;border:0;background:none;color:#a0f7ed;text-align:start;font-size:14px}
+.labActions button:last-child{opacity:.8;font-size:13px}
+.mine button,.mine .labWatch{color:#174a63}
+.labBody video{display:block;width:100%;max-height:37dvh;border-radius:18px;background:#0e1425;margin-bottom:14px}
+.labIntro{text-align:center;margin:clamp(16px,11vh,130px) auto 20px;max-width:300px}
+.labIntro strong{display:block;font-size:21px}
+.labIntro svg{height:46px;width:46px;margin-bottom:8px;color:#a2fff3}
+.labInk,.labTools{position:fixed;z-index:2147483646}
+.labInk{inset:0;width:100%;height:100%;pointer-events:none}
+.labInk.drawing{pointer-events:auto;touch-action:none;cursor:crosshair}
+.labTools{top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);border:1px solid #d5eaff40;border-radius:25px;background:#122239f7;padding:4px 8px;box-shadow:0 8px 22px #09102155}
+.labTools>div{justify-content:center;gap:4px}
+.labTools strong{direction:ltr;padding:0 5px;font-variant-numeric:tabular-nums}
+.labTools strong::before{content:"";display:inline-block;background:#ff6675;width:10px;height:10px;border-radius:50%;margin-inline-end:7px}
+.labTools button{width:40px;min-height:40px;padding:0;font-size:22px}
+.labTools input[type=range]{width:68px;accent-color:#adffed}
+.labTools input[type=color]{width:32px;height:34px;border:0;background:none;padding:0}
+@media (max-height:480px){.labPanel[open]{width:100%;padding-block:0}.labPanel :is(header,footer){padding-block:4px}.labBody{padding-block:10px}.labTools{left:auto;right:8px;transform:none}}
+@media (prefers-reduced-motion:reduce){.labPanel[open]{animation:none}}

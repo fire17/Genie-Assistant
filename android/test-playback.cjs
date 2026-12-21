@@ -192,6 +192,20 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
    assert.deepEqual((await played()).map(r=>r.id),['A'],'interrupted queued note must remain unheard');
    await p.evaluate(()=>document.querySelector('#room').removeAttribute('data-recording'))
   }
+  // Incognito keeps the same player and queue, but neither a primary play
+  // nor an automatic handoff may notify the sender or mark the room read.
+  await p.tap('#leaveRoom');
+  await p.tap('#inboxMore');
+  await p.tap('#menu [data-receipts=private]');
+  await p.locator('#veil').evaluate(v=>v.click());
+  await thread({},{});
+  await button('A').click();await playing('A');
+  await finish();await playing('B');await finish();await stopped();
+  assert.deepEqual(await played(),[]);
+  assert.equal(await p.evaluate(()=>ops.some(o=>o.op==='readThrough')),false);
+  await p.tap('#leaveRoom');await p.tap('#inboxMore');
+  await p.tap('#menu [data-receipts=private]');
+  await p.locator('#veil').evaluate(v=>v.click());
   // Hundreds of seeks across different notes retain only the most recent
   // offsets, independent of recording length and without loading any audio.
   const offsets=await p.evaluate(()=>{

@@ -60,3 +60,39 @@ func TestLocalDraftIsolation(t *testing.T) {
 		t.Fatal("account logout")
 	}
 }
+
+func TestDraftRanksBeforePagingAndDropsOnClear(t *testing.T) {
+	_, s := local(t)
+	_, err := s.db.Exec(`
+ WITH RECURSIVE series(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM series WHERE i<205)
+ INSERT INTO conversations(jid,name,ts) SELECT printf('%d@s.whatsapp.net',i),'Example',i FROM series;
+ INSERT INTO chat_flags(jid,pinned) SELECT jid,1 FROM conversations WHERE ts=2;`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jid := "1@s.whatsapp.net"
+	top := func() []object {
+		t.Helper()
+		out, err := s.list(request{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out["chats"].([]object)
+	}
+	if _, err = s.saveDraft(s.ctx, request{JID: jid, Text: "local"}); err != nil {
+		t.Fatal(err)
+	}
+	if rows := top(); rows[0]["pinned"] != true || rows[1]["jid"] != jid || rows[1]["draftAt"].(int64) <= 1 || rows[1]["at"] != int64(1000) {
+		t.Fatal(rows[:2])
+	}
+	if _, err = s.saveDraft(s.ctx, request{JID: jid}); err != nil {
+		t.Fatal(err)
+	}
+	if rows := top(); rows[1]["jid"] != "205@s.whatsapp.net" {
+		t.Fatal(rows[:2])
+	}
+	var count int
+	if err = s.db.QueryRow("SELECT count(*) FROM draft_activity").Scan(&count); err != nil || count != 0 {
+		t.Fatal(count, err)
+	}
+}

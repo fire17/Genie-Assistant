@@ -54,18 +54,18 @@
 #glass[data-standalone] #appDock{display:none}
 #stage[data-wa-screen=welcome] .waPage:has(.waText+.waText) .waFoot{margin-top:12px}
 
-#glass #menu button.unifiedSwitch{gap:9px}
-#menu .unifiedSwitch .switchTrack{
+#glass #menu button:is(.unifiedSwitch,.receiptSwitch){gap:9px}
+#menu :is(.unifiedSwitch,.receiptSwitch) .switchTrack{
  flex:none;display:flex;align-items:center;box-sizing:border-box;margin-inline-start:auto;
  background:#62708a;border-radius:12px;width:36px;height:21px;padding:3px
 }
-#menu .unifiedSwitch .switchTrack::before{content:"";width:15px;height:15px;background:white;border-radius:50%}
-#menu .unifiedSwitch[aria-checked=true] .switchTrack{background:#a4fff0}
-#menu .unifiedSwitch[aria-checked=true] .switchTrack::before{transform:translateX(15px);background:#103948}
-#menu .unifiedSwitch[aria-checked=true]:dir(rtl) .switchTrack::before{transform:translateX(-15px)}
-#menu .unifiedSwitch:focus-visible{outline:2px solid #a4fff0}
+#menu :is(.unifiedSwitch,.receiptSwitch) .switchTrack::before{content:"";width:15px;height:15px;background:white;border-radius:50%}
+#menu :is(.unifiedSwitch,.receiptSwitch)[aria-checked=true] .switchTrack{background:#a4fff0}
+#menu :is(.unifiedSwitch,.receiptSwitch)[aria-checked=true] .switchTrack::before{transform:translateX(15px);background:#103948}
+#menu :is(.unifiedSwitch,.receiptSwitch)[aria-checked=true]:dir(rtl) .switchTrack::before{transform:translateX(-15px)}
+#menu :is(.unifiedSwitch,.receiptSwitch):focus-visible{outline:2px solid #a4fff0}
 @media(prefers-reduced-motion:no-preference){
- #menu .unifiedSwitch .switchTrack,#menu .unifiedSwitch .switchTrack::before{transition:transform .15s,background-color .15s}
+ #menu :is(.unifiedSwitch,.receiptSwitch) .switchTrack,#menu :is(.unifiedSwitch,.receiptSwitch) .switchTrack::before{transition:transform .15s,background-color .15s}
 }
 /* The WhatsApp history engine keeps its own DOM index for paging and
    receipts. Keep its nodes mounted when filtering the mixed timeline. */

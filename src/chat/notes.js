@@ -299,8 +299,8 @@ function parkNote(){
  // Drop the room object and its history. Expire inactive drafts just like
  // the other session-only attachments.
  s.contact=null;
- savedNotes.set(s.key,s);
- s.expire=setTimeout(()=>{if(savedNotes.get(s.key)===s)savedNotes.delete(s.key)},30*60*1000)
+ s.draftAt=Date.now();savedNotes.set(s.key,s);
+ s.expire=setTimeout(()=>{if(savedNotes.get(s.key)===s){savedNotes.delete(s.key);if(!active)makeList()}},30*60*1000)
 }
 function restoreNote(t){
  const s=savedNotes.get(noteKey(t));

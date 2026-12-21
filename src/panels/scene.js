@@ -378,7 +378,7 @@ function geniePanels(host){
     Math.abs(frame(sheet).left-frame(glass).left)>.45||Number(style(sheet).opacity)<.995;
    if(moving)setTimeout(schedule,48)
   }
-  const gated=stage.hasAttribute('data-wa-screen')||moving||floatLayer.hasAttribute('data-arriving')||floatLayer.hasAttribute('data-motion')||floatLayer.hasAttribute('data-leaving')||document.hidden||stage.hasAttribute('data-setup')||!hidden('phoneToast')||!hidden('clockAlert')||
+  const gated=document.body.hasAttribute('data-lab')||glass.hasAttribute('data-reordering')||stage.hasAttribute('data-wa-screen')||moving||floatLayer.hasAttribute('data-arriving')||floatLayer.hasAttribute('data-motion')||floatLayer.hasAttribute('data-leaving')||document.hidden||stage.hasAttribute('data-setup')||!hidden('phoneToast')||!hidden('clockAlert')||
    !hidden('menu')||!hidden('picture')||!hidden('pickBar')||!hidden('localHideUndo')||!hidden('waUpload')||!hidden('chatActions')||!hidden('emojis')||!hidden('chatInfo')||!hidden('agentPanel')||!hidden('notice')||!hidden('gcLayer');
   if(!gated&&performance.now()>=settling){
    if(!hidden('floatLayer')&&!floatLayer.hasAttribute('data-motion')){
@@ -434,7 +434,11 @@ function geniePanels(host){
      // browser for a horizontal rail, editable lists or rich-text ellipsis.
      const rail=q('#inbox .filters');
      const interactiveRail=rail.clientWidth&&(rail.scrollWidth>rail.clientWidth||rail.querySelector('.customFilter'));
-     if(!interactiveRail&&hidden('quickChatAction')&&hidden('quickChatUndo')&&!by('contacts').querySelector('.waFormatted'))layer(by('contacts'),'contacts',true,true);
+     // A native long-click callback has already consumed the finger when
+     // the hold becomes a drag. Keep contact gestures on the same surface
+     // as their drag preview. Legacy hosts can still use native row taps.
+     const shared=host.rawInbox&&mode!=='new'||by('contacts').querySelector('.waFormatted,.stackHeader');
+     if(!interactiveRail&&!shared&&hidden('quickChatAction')&&hidden('quickChatUndo'))layer(by('contacts'),'contacts',true,true);
      if(hidden('quickChatAction'))layer(by('compose'),'compose');
      layer(q('#appDock .dockTabs'),'dock')
     }
@@ -548,7 +552,8 @@ function geniePanels(host){
     if(m.attributeName==='class'&&m.oldValue?.includes('in-chat')!==stage.classList.contains('in-chat')){settle(365);return}
    }
    if(m.target===glass&&m.attributeName==='class'&&m.oldValue?.split(/\s+/).includes('thread')!==glass.classList.contains('thread')){settle(250);return}
-   if((m.target===glass&&m.attributeName==='data-page')||
+   if((m.target===document.body&&m.attributeName==='data-lab')||
+      (m.target===glass&&(m.attributeName==='data-page'||m.attributeName==='data-reordering'))||
       (m.target===stage&&m.attributeName==='data-wa-screen')||
       (m.attributeName==='hidden'&&!m.target.hidden&&m.target.matches('#pickBar,#localHideUndo,#picture,#chatActions,#emojis,#waUpload'))){settle(0);return}
    if(m.target===by('opalFace')&&m.attributeName==='style'||m.target.closest?.('.awDigit'))continue;
@@ -557,9 +562,10 @@ function geniePanels(host){
   if(dirty)schedule()
  });
  observer.observe(stage,{attributes:true,attributeOldValue:true});
+ observer.observe(document.body,{attributes:true,attributeOldValue:true,attributeFilter:['data-lab']});
  for(const el of [glass,floatLayer,by('clockAlert'),by('phoneToast'),by('gcLayer')]){
   if(el)observer.observe(el,{attributes:true,childList:true,characterData:true,subtree:true,attributeOldValue:true,
-   attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-arriving','data-leaving','data-expanded','data-page','data-jump','data-quote-focus','data-write','data-recording','inert','placeholder','aria-valuenow','src','data-wa','data-feed-route']})
+   attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-arriving','data-leaving','data-expanded','data-page','data-reordering','data-jump','data-quote-focus','data-write','data-recording','inert','placeholder','aria-valuenow','src','data-wa','data-feed-route']})
  }
  function remeasure(){trayCache=null;listCache=null;schedule()}
  // A keyboard inset can settle after the last animation frame. Commit

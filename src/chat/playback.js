@@ -219,7 +219,7 @@ window.waPlayback=(()=>{
   // actual playback event, once per live transfer, including queue handoffs.
   el.onplaying=async()=>{
    const p=clip.ui.post;
-   if(!p||p.incomingPlayed||clip.reported||!current(clip)||el.paused||!clip.token)return;
+   if(!p||p.incomingPlayed||clip.privatePlay||window.geniePrivacy?.protectedMode()||clip.reported||!current(clip)||el.paused||!clip.token)return;
    clip.reported=true;
    const result=await clip.ask('played',{jid:p.jid,id:p.id,transfer:clip.token});
    if(!result.ok||!clip.ui.post)return;
@@ -284,7 +284,7 @@ window.waPlayback=(()=>{
   if(cancel||!key.isConnected||document.hidden||ui&&interrupted(key))return;
   const telegram=ui?.telegram||visual?.telegram;
   const progress=node('bdi','','…');
-  const clip=active={key,label:key.getAttribute('aria-label'),ask,visual,ui,recover,progress,queue};
+  const clip=active={key,label:key.getAttribute('aria-label'),ask,visual,ui,recover,progress,queue,privatePlay:window.geniePrivacy?.protectedMode()};
   if(ui)display(ui,clip);
   else if(!visual.local){
    key.setAttribute('aria-label',tr('Cancel download','ביטול הורדת מדיה'));key.setAttribute('aria-busy','true');
@@ -384,5 +384,5 @@ window.waPlayback=(()=>{
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  window.addEventListener('pagehide',stop);
- return {wave,clock,start,stop,pause,render,clearAccount(){stop();positions.clear();rate=1},closeViewer(){if(active?.visual&&active.opened)stop()}}
+ return {wave,clock,start,stop,pause,render,privateClip:()=>!!active?.ui?.once,clearAccount(){stop();positions.clear();rate=1},closeViewer(){if(active?.visual&&active.opened)stop()}}
 })();

@@ -330,6 +330,7 @@ object FriendLink {
                 it.bindLong(1, grant.lease)
                 if (it.executeUpdateDelete() > 0) changed.run()
             }
+            "labReports" -> return reports(grant, r.optLong("after", 0), r.optString("report"))
             "thread" -> return thread(grant, r.optLong("before").takeIf { it > 0 } ?: Long.MAX_VALUE)
             "mediaStart", "mediaPart", "mediaSend", "mediaCancel" -> return upload(grant, op, r)
             "mediaPlay" -> return play(grant, r.getString("token"))
@@ -563,6 +564,34 @@ object FriendLink {
             }
         }
         return JSONObject().put("peers", peers)
+    }
+
+    // Fetch only explicit reports on an existing grant. This never changes read state.
+    private fun reports(grant: Grant, after: Long, id: String): JSONObject {
+        val batch = JSONArray()
+        val single = id.isNotEmpty()
+        val where = if (single) "m.id=?" else "m.seq>?"
+        db.rawQuery("""SELECT m.seq,m.id,m.text,m.at,a.info FROM messages m
+            LEFT JOIN attachments a ON a.lease=m.lease AND a.id=m.id
+            WHERE m.lease=? AND $where AND m.mine=0 AND length(m.text)<=2400
+            AND m.text GLOB 'Genie Lab v1 *' ORDER BY m.seq LIMIT 16""",
+            arrayOf(grant.lease.toString(), if (single) id else after.coerceAtLeast(0).toString())).use { c ->
+            while (c.moveToNext()) {
+                val report = JSONObject().put("seq", c.getLong(0)).put("id", c.getString(1))
+                    .put("text", c.getString(2)).put("at", c.getLong(3))
+                if (!c.isNull(4)) {
+                    val info = JSONObject(c.getString(4))
+                    report.put("media", true)
+                    if (single && !info.optBoolean("once") && info.optString("mime") == "video/webm"
+                        && info.optString("kind") == "video" && info.optLong("size") in 1L..12582912L) {
+                        readers[grant.access] = grant
+                        report.put("token", grant.access + c.getString(1))
+                    }
+                }
+                batch.put(report)
+            }
+        }
+        return JSONObject().put("reports", batch)
     }
 
     private fun thread(grant: Grant, before: Long): JSONObject {

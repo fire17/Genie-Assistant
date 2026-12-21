@@ -24,7 +24,7 @@
    // deliberate local override. Preserve the labelled source swipe for
    // ordinary linked chats, including its remote undo and pin restoration.
    const local=archive&&(!t.wa||state.local||state.merged);
-   if(!archive&&(t.peer||t.feed))return;
+   if(!archive&&(t.peer||t.feed||window.geniePrivacy?.protectedMode()))return;
    return {element,t,direction,archive,state,local,from:archive?state.here:t.unread||0,
     to:archive?!state.here:t.unread?0:1,pinned:!!t.pinned,at:stamp(t)}
   }
@@ -62,6 +62,7 @@
    if(!s||!canSwipe()||!reverting&&(!s.element.isConnected||button.disabled))return;
    const {t,archive,from,to,at}=s,ticket=epoch;
    clear();forget();
+   if(!archive&&window.geniePrivacy?.protectedMode())return notice(window.geniePrivacy.description());
    if(!fresh(s,reverting))return notice(l('השיחה השתנתה. אפשר לנסות שוב','Chat changed. Try again.'));
    busy=true;
    try{

@@ -177,6 +177,10 @@ func TestNotificationRevision(t *testing.T) {
 	if len(run(a, "read")) > 0 || len(run(a, "preview")) > 0 || len(run(b, "reply")) > 0 || len(run(b, "logout")) > 0 {
 		t.Fatal("invalid action accepted")
 	}
+	private, _ := json.Marshal(notificationAction{Ticket: b["ticket"].(string), Version: b["version"].(string), Action: "read", SkipRead: true})
+	if len(e.alertCommand(string(private))) != 0 || run(b, "preview")["text"] != "sample" {
+		t.Fatal("private notification action acknowledged a message")
+	}
 	if run(b, "read")["ok"] != true || len(run(b, "read")) > 0 || len(run(b, "preview")) > 0 {
 		t.Fatal("read revision")
 	}

@@ -201,6 +201,9 @@ jobs:
           node android/test-receipt-details.cjs
           node android/test-find.cjs
           node android/test-receipts.cjs
+          node android/test-receipt-privacy.cjs
+          node android/test-inbox-layout.cjs
+          node android/test-lab-chat.cjs
           node android/test-groups.cjs
   chat-media:
     runs-on: ubuntu-24.04

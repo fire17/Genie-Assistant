@@ -63,7 +63,31 @@ window.genieFriends=(()=>{
   })
  }
  async function sendAttachment(t,peer,blob,meta,{signal,onProgress,retrySource=blob}={}){
-  const s=session,valid=()=>!signal?.aborted&&session===s&&matches(t,peer);
+  const s=session;
+  return transfer(s,peer,blob,meta,{signal,onProgress,retrySource},()=>session===s&&matches(t,peer))
+ }
+ // A report is bound to the approved recipient and account even while the
+ // owner browses a different thread. Never consult the composer route here.
+ function labContacts(){
+  if(!session||!live)return [];
+  return [...session.records].filter(([,v])=>keyOK(v.peer)).map(([jid,v])=>({
+   key:v.peer,name:rows.find(t=>t.jid===jid)?.name||'Genie · '+v.peer.slice(0,8)
+  }))
+ }
+ async function labRequest(account,peer,options){
+  const s=session;
+  const valid=()=>s&&session===s&&s.account===account&&keyOK(peer)&&live&&(!options.id||options.current?.())&&
+    [...s.records.values()].some(v=>v.peer===peer);
+  if(!valid()||!await start(s)||!valid())return {error:'cancelled'};
+  const {id,after,report,blob,text,seconds}=options;
+  if(!id)return native(s,'labReports',{peer,after,report});
+  if(!/^[a-f0-9]{32}$/.test(id)||!/^Genie Lab v1 (Bug|Change|Idea)\n/.test(text)||text.length>2400)return {error:'invalid'};
+  if(!blob)return native(s,'send',{peer,id,text});
+  return transfer(s,peer,blob,{kind:'video',filename:'genie-lab.webm',seconds,text,mime:'video/webm'},
+    {retrySource:blob},valid,id)
+ }
+ async function transfer(s,peer,blob,meta,{signal,onProgress,retrySource},allowed,reportId){
+  const valid=()=>!signal?.aborted&&allowed();
   if(!valid())return {error:'cancelled'};
   if(!Number.isSafeInteger(blob?.size)||blob.size<=0||meta.once&&meta.kind!=='audio'||meta.flag)return {error:'invalid'};
   const {kind,filename,seconds,width,height,fileAudio,waveform}=meta;
@@ -72,7 +96,7 @@ window.genieFriends=(()=>{
   // Retrying an unconfirmed send reuses the receiver's deduplication key.
   // The weak key releases the draft as soon as the review is discarded.
   const fingerprint=JSON.stringify([s.account,peer,fields]),previous=retries.get(retrySource);
-  const id=previous?.fingerprint===fingerprint?previous.id:random();
+  const id=reportId||(previous?.fingerprint===fingerprint?previous.id:random());
   retries.set(retrySource,{id,fingerprint});
   const request=(op,data)=>native(s,op,{peer,id,...data});
   let cancelled,delivered=false;
@@ -110,6 +134,7 @@ window.genieFriends=(()=>{
   else if(r.error!=='cancelled')notice(l('לא ניתן לשמור את הקובץ','Couldn’t save this file'))
  }
  window.friendChanged=()=>{
+  window.genieLab?.refresh();
   const s=session;
   if(!s||s.update)return;
   s.update=setTimeout(()=>{s.update=null;if(s===session)refresh()},60)
@@ -123,7 +148,7 @@ window.genieFriends=(()=>{
  });
  function stop(){
   const old=session;
-  if(old){session=panel=null;clearTimeout(old.update);native(old,'stop')}
+  if(old){session=panel=null;window.genieLab?.account('');clearTimeout(old.update);native(old,'stop')}
  }
  const eligible=t=>!!(session&&live&&t?.wa&&!t.group&&validJid(t.jid));
  function save(s,jid,next){
@@ -170,6 +195,7 @@ window.genieFriends=(()=>{
     }
    }
   }catch{s.records.clear()}
+  window.genieLab?.account(s.account);
   if(s.records.size)start(s).then(ok=>{if(ok&&s===session)refresh()});
  }
  // Both identifiers are salted with the random challenge. They are only
@@ -276,6 +302,8 @@ window.genieFriends=(()=>{
   }
   const {jid,address:peer}=data;
   if(!keyOK(peer)||s.records.get(jid)?.peer!==peer)return {error:'cancelled'};
+  // The direct read operation only updates this device's inbox.
+  if(op==='read'&&window.geniePrivacy?.incognito())return {error:'privacy'};
   if(op==='thread'||op==='read')return native(s,op,{peer,before:data.before});
   if(op!=='send'||!data.confirmed||!data.text?.trim())return {error:'invalid'};
   // An ACK can be lost after durable receipt. Retry the identical draft with
@@ -529,5 +557,5 @@ window.genieFriends=(()=>{
   area.append(node('small','friendNote',l('ההזמנה תקפה לשבעה ימים. היא כוללת מפתח ציבורי לחיבור בין המכשירים.',
    'Invitations last seven days and include a public key for the device connection.')))
  }
- return {bind,stop,check,eligible,render,preview,open,title,label,shared,sendAttachment,sendText,sendPollVote,saveAttachment,playOnce}
+ return {labContacts,labRequest,bind,stop,check,eligible,render,preview,open,title,label,shared,sendAttachment,sendText,sendPollVote,saveAttachment,playOnce}
 })();

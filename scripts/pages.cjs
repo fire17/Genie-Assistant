@@ -19,6 +19,8 @@ module.exports=function pages(html) {
  patch('פתיחת שיחה חיה עם ג׳יני','ניגון שיחה לדוגמה');
  patch(":'APIPlan · Realtime 2.1';wakeUI()",":'Genie · Demo';wakeUI()");
  patch("toggle('live',e.detail?","toggle('demo',e.detail?");
+ // The beta queue and Android surface capture belong only to the linked phone.
+ patch(/^\/\/ Lab is a local review queue[\s\S]*?^\/\/ End of phone Lab\.$/m,'// Android feedback slot');
  // Leave no loopback sockets, archive access or remote control paths in Pages.
  patch(/^function enableDictation\(\)\{[\s\S]*?^\}/m,"function enableDictation(){phoneToast('הכתבה חיה זמינה בגרסה המחוברת למחשב')}");
  patch(/^async function toggle\(kind,[\s\S]*?^\}/m,`async function toggle(kind,origin=195){

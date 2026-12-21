@@ -33,7 +33,35 @@ window.chatFeeds=(()=>{
  // The token rotates with the linked account. Standalone sources have no
  // WhatsApp session and still require the exact provider account and ID.
  const scope=()=>window.waChat.live?window.waChat.draftScope:true;
- const revision=r=>({value:draft.value,scope:r.scope,account:r.route?.account});
+ const revision=r=>({value:draft.value,at:Date.now(),scope:r.scope,feed:r.route?.feed,account:r.route?.account});
+ const telegramDrafts=createTelegramDrafts({
+  ask,scope,drafts,lookup:id=>providers.get('telegram')?.rows.find(t=>t.id===id),
+  editor(t,previous,next){
+   if(!room||room.scope!==scope()||room.review||room.submission||room.route?.id!==t.id||
+      room.route.account!==t.account||room.route.identityPhone!==t.identityPhone||draft.value!==(previous?.value||'')||replyTarget)return;
+   room.draft=next;draft.value=next?.value||'';
+   sizeMessageDraft();chatControls.syncRoom()
+  }
+ });
+ // Scope the projection just like the composer. Hidden routes and drafts
+ // retained during handoff to another account never contribute a preview.
+ function projectDraft(group,root){
+  let draftAt=0,draftSentAt=0,draftFeed,preview='';
+  for(const t of group){
+   const local=t.feed&&drafts.get(t.id);
+   const saved=local?.scope&&local.scope===scope()&&local.account===t.account?local:null;
+   const text=t.wa?t.draft||t.draftPreview:saved?.value;
+   const at=t.wa?t.draftAt:saved?.at;
+   if(text&&(!preview||at>draftAt)){preview=text;draftAt=at||0;draftFeed=channel(t)}
+   draftSentAt=Math.max(draftSentAt,t.draftSentAt||0)
+  }
+  const parked=reviews.get(root.id);
+  if(parked?.scope===scope()&&parked?.draft?.value&&parked.members.length===group.length&&
+     parked.members.every(m=>group.some(t=>m.id===t.id&&m.account===t.account))){
+   preview=parked.draft.value;draftAt=parked.draft.at;draftFeed=undefined
+  }
+  return {draft:'',draftPreview:preview,draftAt,draftSentAt,draftFeed}
+ }
  function forgetReviews(feed,id){
   for(const [key,r] of reviews)if(r.members.some(m=>m.feed===feed&&(!id||id===m.id)))reviews.delete(key)
  }
@@ -139,7 +167,7 @@ window.chatFeeds=(()=>{
   if(id==='genie'&&(!/^[a-f0-9]{64}$/.test(address)||typeof c.jid!=='string'||!/@(?:lid|s\.whatsapp\.net)$/.test(c.jid)))return;
   const key=JSON.stringify(id==='genie'?[id,account,c.jid,address]:isMeta(id)?[id,account,c.jid]:[id,c.jid,address]);
   return {id:key,feed:id,sourceID:c.jid,name:id==='genie'?'':c.name||address,address,account,pending:false,unread:c.unread||0,canSend:c.canSend===true,
-   ...(id==='telegram'?{group:!!c.group,broadcast:!!c.broadcast,portrait:c.portrait,identityPhone:phone(c.identityPhone)}:
+   ...(id==='telegram'?{pinned:!!c.pinned,pinRank:Number(c.pinRank)||0,group:!!c.group,broadcast:!!c.broadcast,portrait:c.portrait,identityPhone:phone(c.identityPhone)}:
        isMeta(id)?{group:!!c.group}:{}),
    lastInbound:c.lastInbound??(!c.mine?c.at:0),posts:[],feedLabels:labels[id],
    preview:{...(id==='telegram'?{entities:c.entities,receipt:c.receipt,sender:c.sender}:{}),
@@ -199,7 +227,7 @@ window.chatFeeds=(()=>{
    // Direct always opens through its exact linked contact. Do not borrow
    // that contact's WhatsApp draft or last message for the Direct view.
    result.push({...t,root:t,archiveMembers:archiveMembers.length?archiveMembers:[t],mainMembers:group,
-    ...(direct?{draft:'',draftPreview:'',pinned:false}:{}),
+    ...projectDraft(group,t),...(direct?{pinned:false}:{}),
     friend:group.some(r=>r.feed==='genie'),posts:latest?[latest]:[],unread:group.reduce((n,r)=>n+(r.unread||0),0),
     feedLabels:group.map(r=>labels[channel(r)]).join(' · '),
     feedTerms:group.flatMap(r=>[r.name,destination(r),post(r)?.text])})
@@ -233,7 +261,7 @@ window.chatFeeds=(()=>{
  function reset(){
   glass.removeAttribute('data-standalone');
   window.telegramPortrait?.clear();
-  forgetOutgoing();providers.clear();waiting.clear();links.clear();choices.clear();drafts.clear();started=false;bind(null);reviews.clear()
+  telegramDrafts.reset();forgetOutgoing();providers.clear();waiting.clear();links.clear();choices.clear();drafts.clear();started=false;bind(null);reviews.clear()
  }
  function start(){
   glass.toggleAttribute('data-standalone',!window.waChat.live);
@@ -243,7 +271,7 @@ window.chatFeeds=(()=>{
   for(const id of ids)if(driver(id))changed(id)
  }
  function drop(id){
-  if(id==='telegram')window.telegramPortrait?.clear();
+  if(id==='telegram'){window.telegramPortrait?.clear();telegramDrafts.reset()}
   if(id==='gmail'&&chatInfo.querySelector('[data-gmail-search]'))closeChatInfo();
   const state=providers.get(id);
   if(!state)return;
@@ -252,6 +280,7 @@ window.chatFeeds=(()=>{
   else if(room?.members.some(t=>t.feed===id)){closeChatInfo();leaveRoom();stream.replaceChildren();draft.value=''}
   forgetReviews(id);forgetOutgoing(id);
   for(const t of state.rows){links.delete(t.id);drafts.delete(t.id)}
+  for(const [key,d] of drafts)if(d.feed===id)drafts.delete(key)
   for(const [key,c] of choices)if(c.feed===id)choices.delete(key);
   if(!active&&state.rows.length)makeList()
  }
@@ -302,8 +331,10 @@ window.chatFeeds=(()=>{
    drop(id);return changed(id)
   }
   if(id==='telegram'&&state.rows.some(r=>r.account!==status.account)){
-   window.telegramPortrait?.clear();forgetOutgoing(id);append=false
+   window.telegramPortrait?.clear();telegramDrafts.reset();forgetOutgoing(id);append=false;
+   for(const [key,d] of drafts)if(d.feed===id)drafts.delete(key)
   }
+  const draftSnapshot=telegramDrafts.snapshot();
   const list=append?state.rows.slice():[];
   const seen=id==='sms'||isMeta(id)?new Set(list.map(t=>t.id)):null;
   let pages=0;
@@ -332,7 +363,11 @@ window.chatFeeds=(()=>{
    if(id==='sms'){smsProblem=false;renderSms()}
    for(const c of data.chats){
     const t=normalize(id,c,status.account);
-    if(t&&id==='telegram')t.telegramMedia=status.telegramMedia===true;
+    if(t&&id==='telegram'){
+     t.telegramMedia=status.telegramMedia===true;
+     t.telegramDrafts=status.telegramDrafts===true;
+     if(t.telegramDrafts)t.savedDraft=c.savedDraft
+    }
     if(t&&!seen?.has(t.id)){seen?.add(t.id);list.push(t)}
    }
    if(before===data.before||!data.chats.length){before=null;break}
@@ -340,6 +375,14 @@ window.chatFeeds=(()=>{
   }while(before&&list.length<state.rows.length&&(!seen||pages<(state.pages||1)));
   if(seen)state.pages=append?(state.pages||1)+pages:pages;
   Object.assign(state,{before,contacts:status.contacts,rows:[...new Map(list.map(t=>[t.id,t])).values()]});
+  if(previous?.rows?.length){
+   const sent=new Map(previous.rows.filter(t=>t.draftSentAt).map(t=>[t.id,t]));
+   if(sent.size)for(const t of state.rows){
+    const prior=sent.get(t.id);
+    if(prior&&prior.account===t.account)t.draftSentAt=prior.draftSentAt
+   }
+  }
+  if(id==='telegram')for(const t of state.rows)if(t.telegramDrafts)telegramDrafts.receive(t,draftSnapshot);
   if(isMeta(id))meta.listed(id,null,state.rows.length);
   if(state.rows.length)inboxMain.standalone(id);
   if(id==='genie'){
@@ -539,6 +582,7 @@ window.chatFeeds=(()=>{
   if(!telegramRoom(t)||attachmentRoute(contact)!==destination||signal?.aborted||!acceptsReply(reply,t))return {error:'cancelled'};
   const q={...meta,blob,signal,onProgress,jid:t.sourceID,address:t.address,confirmed:true,
    text:meta.text||'',filename:meta.filename||meta.name,replyTo:reply?.key};
+  const release=replyRead(t);
   let r;
   if(reserveTelegramMedia&&meta.kind!=='sticker'){
    const upload=owner.upload;
@@ -547,6 +591,7 @@ window.chatFeeds=(()=>{
    try{r=await submit(q)}finally{upload.clear()}
   }else r=await ask('telegram','send',q);
   if(r.sent&&r.id){
+   if(!r.error)release?.();
    if(owner===room&&reply&&reply===replyTarget)setReply();
    changed('telegram')
   }
@@ -747,18 +792,34 @@ window.chatFeeds=(()=>{
  }
  async function readTelegram(){
   const owner=room;
-  if(!owner||!shows('telegram')||owner.t.historical||document.hidden||glass.inert||by('room').inert||!chatInfo.hidden||!stream.clientHeight)return;
+  if(window.geniePrivacy?.incognito()||!owner||!shows('telegram')||owner.t.historical||document.hidden||glass.inert||by('room').inert||!chatInfo.hidden||!stream.clientHeight)return;
   const t=owner.members.find(t=>t.feed==='telegram');
   if(!t?.unread||!telegramRoom(t))return;
   const page=owner.pages.get(t);
   if(!page?.loaded||page.error||page.dirty||page.busy||page.reading)return;
   const latest=visibleTelegram(owner,t,page.read||0);
   if(!latest)return;
+  if(window.geniePrivacy?.protectedMode()){
+   if(!page.deferred||Number(latest.key)>Number(page.deferred.key))page.deferred=latest;
+   return
+  }
+  return markTelegram(owner,t,page,latest)
+ }
+ function replyRead(t){
+  if(!window.geniePrivacy?.protectedMode()||window.geniePrivacy.incognito()||!room||!telegramRoom(t))return;
+  const owner=room,page=owner.pages.get(t);
+  if(!page?.loaded||page.error||page.dirty||owner.t.historical)return;
+  const current=shows('telegram')&&chatInfo.hidden?visibleTelegram(owner,t,page.read||0):null;
+  const latest=current&&(!page.deferred||Number(current.key)>Number(page.deferred.key))?current:page.deferred;
+  if(latest)return window.geniePrivacy.onReply(()=>markTelegram(owner,t,page,latest))
+ }
+ async function markTelegram(owner,t,page,latest){
+  if(owner!==room||!telegramRoom(t)||document.hidden||page!==owner.pages.get(t)||Number(latest.key)<=(page.read||0))return;
   page.reading=true;
   const result=await ask('telegram','read',{jid:t.sourceID,maxId:latest.key});
   page.reading=false;
   if(!result.read||owner!==room||!telegramRoom(t))return;
-  page.read=Number(latest.key);
+  page.read=Math.max(page.read||0,Number(latest.key));
   if(page.items.findLast(p=>!p.mine)?.key!==latest.key){scheduleRead();return}
   if(t.lastInbound>latest.at)return;
   const peer=providers.get('telegram').rows.find(r=>r.id===t.id&&r.account===t.account);
@@ -894,7 +955,7 @@ window.chatFeeds=(()=>{
   page.loaded=true;page.error=false;page.before=before;page.items=unique;
   for(const p of page.items)if(!p.mine)t.lastInbound=Math.max(inbound(t),p.at);
   route();if(repaint)merge(update);
-  if(t.feed==='genie'&&shows('genie')&&t.unread>0&&!document.hidden&&!glass.inert&&!owner.t.historical&&chatInfo.hidden&&page.items.length){
+  if(!window.geniePrivacy?.incognito()&&t.feed==='genie'&&shows('genie')&&t.unread>0&&!document.hidden&&!glass.inert&&!owner.t.historical&&chatInfo.hidden&&page.items.length){
    const result=await ask('genie','read',request);
    const peer=pair(owner.t);
    if(!result.error&&page.ticket===ticket&&peer?.id===t.id)peer.unread=t.unread=0
@@ -1017,8 +1078,11 @@ window.chatFeeds=(()=>{
  // Reopening a room can restore a still-pending submission. A fresh edit
  // owns a new revision even when the user types the same text again.
  draft.addEventListener('input',()=>{
-  if(room?.review)room.draft={value:draft.value};
-  else if(room?.draft&&sending(room.route?.id))room.draft.edited=true
+  if(room?.review)room.draft={value:draft.value,at:Date.now()};
+  else if(room&&room.scope===scope()){
+   if(room.draft&&sending(room.route?.id))room.draft.edited=true;
+   if(!room.needsChoice&&!draft.readOnly&&!replyTarget)telegramDrafts.update(room.route,draft.value)
+  }
  });
  function keepDraft(t){
   if(!room||room.t!==t)return !!t.feed;
@@ -1029,7 +1093,7 @@ window.chatFeeds=(()=>{
   // revision available for Back, cancellation and failure recovery.
   if(room.submission===room.draft&&room.submission&&!room.submission.edited&&!draft.value)return true;
   if(room.review){
-   if(room.draft?.value!==draft.value)room.draft={value:draft.value};
+   if(room.draft?.value!==draft.value)room.draft={value:draft.value,at:Date.now()};
    return true
   }
   if(room.submission&&draft.value!==room.submission.value)room.submission.edited=true;
@@ -1254,7 +1318,7 @@ window.chatFeeds=(()=>{
   if(sending(t.id)&&(!telegramRoom(t)&&!isMeta(t.feed)||owner.draft?.pending&&!owner.draft.edited)){
    return busyNotice()
   }
-  const attempt=owner.submission=owner.draft={...revision(owner),pending:true};
+  const attempt=owner.submission=owner.draft={...revision(owner),pending:true,privateSend:!!window.geniePrivacy?.incognito()};
   drafts.set(t.id,attempt);
   const post={at:Date.now(),mine:true,feed:t.feed,text,key:'local:'+ ++serial,outgoingState:'pending'};
   if(t.telegramMedia)Object.assign(post,{sourceID:t.sourceID,kind:'text',replyTo:reply?.key,reply:reply?quote:undefined});
@@ -1271,7 +1335,9 @@ window.chatFeeds=(()=>{
   const row=owner.rendered.get(post);
   if(row){window.outgoingUI.pop(row);stream.scrollTop=stream.scrollHeight}
   if(!draft.hasAttribute('data-platform-paint'))draft.focus({preventScroll:true});
+  const release=replyRead(t);
   const result=await ask(t.feed,'send',t.feed==='sms'?{jid:t.sourceID,phone:t.address,text}:{jid:t.sourceID,...(isMeta(t.feed)?{account:t.account}:{address:t.address}),text,confirmed:true,...(reply?{replyTo:reply.key}:{})});
+  if(result.sent&&!result.error)release?.();
   attempt.pending=false;
   if(owner.submission===attempt)owner.submission=null;
   if(!outbox.has(item)||item.scope!==scope()){retire(item);return}
@@ -1306,7 +1372,10 @@ window.chatFeeds=(()=>{
   }
   // Retire the exact submitted revision even if an inbound message moved
   // it into review. Any edit, including retyping the same text, survives.
+  const listed=providers.get(t.feed)?.rows.find(r=>r.id===t.id&&r.account===t.account);
+  if(listed)listed.draftSentAt=post.at;
   if(ownDraft){
+   if(t.telegramDrafts)telegramDrafts.update(t,'',attempt);
    drafts.delete(t.id);
    if(reviews.get(owner.t.id)?.draft===attempt)reviews.delete(owner.t.id);
    if(visible){
