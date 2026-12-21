@@ -37,20 +37,68 @@ const callSurface=(()=>{
   if(info.phase==='connecting')return l('מתחבר…','Connecting…');
   return l('מחייג…','Calling…')
  }
+ // One independently addressable control per session. Keep the same nodes
+ // through heartbeat updates so a second offer never steals a pending tap.
+ const strip=node('div','callStrip');
+ strip.hidden=true;stage.append(strip);
+ let genie,genieSession,other,cellular,miniEnd;
+ function refresh(){
+  const assistant=call?.kind==='live'?call:null;
+  if(assistant!==genieSession){
+   genie?.remove();genie=null;genieSession=assistant;
+   if(assistant){
+    genie=button('',()=>{if(call===assistant)stop(null,true)},'genieCallStop');
+    genie.append(iconEl('mic'),node('bdi','','Genie'),glyph('callEnd'));
+    genie.setAttribute('aria-label',l('סיום השיחה עם ג׳יני','End Genie voice'));
+    strip.append(genie)
+   }
+  }
+  if(cellular?.count&&typeof window.GeniePhone?.openCalls==='function'){
+   if(!other){
+    other=button('',()=>GeniePhone.openCalls(),'phoneCallOpen');
+    other.append(iconEl('waPhone'),node('bdi'));
+    strip.append(other)
+   }
+   set(other.lastChild,(cellular.ringing?l('שיחה נכנסת','Ringing'):l('טלפון','Phone'))+' · '+cellular.count);
+  }else{other?.remove();other=null}
+  const count=Number(!!lastCall)+Number(!!assistant)+(cellular?.count||0);
+  strip.dir=stage.dir;
+  strip.hidden=!strip.childElementCount;
+  strip.setAttribute('aria-label',count+' '+l('שיחות','calls'));
+  strip.setAttribute('role','group');
+  stage.toggleAttribute('data-call-strip',!strip.hidden);
+  if(view?.answer){
+   const label=assistant?l('סיום ג׳יני ומענה','End Genie & answer'):l('מענה','Answer');
+   set(view.answer.lastChild,label)
+  }
+ }
+ window.geniePhoneChanged=state=>{
+  cellular=state&&Number.isSafeInteger(state.count)&&state.count>0?state:null;refresh()
+ };
+ function removeMini(){
+  mini?.remove();miniEnd?.remove();mini=miniEnd=null
+ }
  function minimize(){
-  if(!lastCall||screen!=='calling')return;
+  if(!lastCall||screen!=='calling'||mini)return;
+  const target=lastCall;
   view=null;dismiss();
-  mini=button('',resume,'waReturnCall');
+  mini=button('',()=>{if(same(target,lastCall))resume()},'waReturnCall');
   mini.append(iconEl('waPhone'),node('bdi'));
-  stage.append(mini);paint()
+  miniEnd=button('',()=>{
+   if(same(target,lastCall))act(offer(lastCall)?'reject':'hangup')
+  },'miniCallEnd');
+  miniEnd.append(glyph('callEnd'));
+  bindWhatsAppTap?.(miniEnd,()=>same(target,lastCall)&&offer(lastCall)&&{op:'reject',id:target.id,jid:target.jid});
+  strip.prepend(mini,miniEnd);paint()
  }
  function resume(){
-  if(!live||!lastCall||!mini)return;
-  mini.remove();mini=null;paint()
+  if(!lastCall||!mini)return;
+  removeMini();paint()
  }
  function clear(){
-  revision++;pending.clear();view=null;mini?.remove();mini=null;
-  if(screen==='calling')dismiss()
+  revision++;pending.clear();view=null;removeMini();lastCall=null;
+  if(screen==='calling')dismiss();
+  refresh()
  }
  function sync(info,polled){
   if(!info){
@@ -60,34 +108,41 @@ const callSurface=(()=>{
    notice(l('WhatsApp · השיחה הסתיימה','WhatsApp · Call ended'));return
   }
   if(!same(lastCall,info))clear();
+  else if(offer(lastCall)!==offer(info))pending.clear();
   if(!polled)revision++;
   lastCall=info;paint()
  }
  function fail(text){
-  if(!view)return;
+  if(!view){if(mini)notice(text);return}
   view.error.hidden=false;set(view.error,text)
  }
  async function act(op){
   const info=lastCall;
-  if(!info||!view||pending.has(op)||pending.has('hangup'))return;
+  if(!info||(!mini&&!view)||pending.has(op)||pending.has('hangup'))return;
   const responding=op==='answer'||op==='reject';
   if(offer(info)!==responding||responding&&pending.size)return;
   const params={id:info.id};
   if(responding)Object.assign(params,{jid:info.jid,name:info.name});
   if(op==='mute')params.flag=!info.muted;
   if(op==='speaker')params.flag=!info.speaker;
-  pending.add(op);view.error.hidden=true;paint();
+  if(op==='answer'&&call?.kind==='live')stop(null,true);
+  revision++;
+  pending.add(op);if(view)view.error.hidden=true;paint();
   const result=await ask(op,params);
-  if(!same(lastCall,info))return;
-  pending.delete(op);
+  if(!same(lastCall,info)||!pending.delete(op))return;
+  // A delayed mute or answer acknowledgement can predate a newer state.
+  // A completed hangup can also return the *next* caller.
   if(result.error){
-   if(result.error!=='cancelled')fail(result.error==='microphone'?l('נדרשת גישה למיקרופון','Allow microphone access to answer.'):
+   if(result.error==='timeout')fail(l('אין אישור מהשירות. אפשר לנסות שוב','No response yet. Try again.'));
+   else if(result.error!=='cancelled')fail(result.error==='microphone'?l('נדרשת גישה למיקרופון','Allow microphone access to answer.'):
     l('הפעולה לא הצליחה. נסו שוב.','Couldn’t complete this action. Try again.'));
    paint()
   }else if(!result.call&&op!=='reject'&&op!=='hangup'){
    // A missing acknowledgement cannot be interpreted as a hangup.
    paint()
-  }else if(!result.call||same(info,result.call))sync(result.call);
+  }else if(!result.call)sync(null);
+  else if(same(info,result.call)&&!pending.has('hangup')&&
+   (info.phase===lastCall.phase||result.call.phase===lastCall.phase))sync(result.call);
   else paint();
   schedule(90)
  }
@@ -125,7 +180,7 @@ const callSurface=(()=>{
   identity.append(name,state);
   const tray=node('div','waCallTray '+(incoming?'waIncoming':'waLiveControls'));
   function key(cls,symbol,label,run,top=false){
-   const b=button('',run,cls);
+   const b=button('',run?()=>{if(b.isConnected&&same(info,lastCall))run()}:null,cls);
    b.append(glyph(symbol));b.disabled=!run;
    if(top)b.setAttribute('aria-label',label);
    else{b.append(node('span','waKeyName',label));tray.append(b)}
@@ -173,12 +228,15 @@ const callSurface=(()=>{
  function paint(){
   const info=lastCall,description=status(info);
   if(mini){
-   set(mini.lastChild,description);
-   mini.setAttribute('aria-label',l('חזרה לשיחה','Return to call')+' · '+description);
-   return
+   const text='WhatsApp · '+(info.name?info.name+' · ':'')+description;
+   set(mini.lastChild,text);
+   mini.setAttribute('aria-label',l('חזרה לשיחה','Return to call')+' · '+text);
+   miniEnd.setAttribute('aria-label',(offer(info)?l('דחייה','Decline'):l('סיום שיחה','End call'))+' · WhatsApp');
+   miniEnd.disabled=offer(info)?!!pending.size:pending.has('hangup');
+   refresh();return
   }
   if(!view?.root.isConnected||view.incoming!==offer(info)||view.root.dir!==stage.dir)view=mount(info);
-  const v=view;
+  const v=view;refresh();
   set(v.name,info.name||'WhatsApp');
   set(v.state,'WhatsApp · '+description);
   v.invited.hidden=!info.invited?.length;
@@ -201,7 +259,7 @@ const callSurface=(()=>{
   set(v.video.lastChild,incoming?l('קבלת וידאו','Accept video'):l('וידאו','Video'));
   v.video.setAttribute('aria-description',l('שיתוף המצלמה הקדמית','Share front camera'))
  }
- return {sync,clear,resume,get revision(){return revision},back(){
+ return {sync,clear,resume,refresh,get revision(){return revision},back(){
   if(view?.details&&!view.details.hidden)details(false);
   else minimize()
  }}

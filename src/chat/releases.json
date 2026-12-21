@@ -1,5 +1,13 @@
 [
   {
+    "version": 214,
+    "title": {"he": "סיום שיחה מכל מסך", "en": "End calls from any screen"},
+    "changes": {
+      "he": ["כפתור הסיום נשאר נגיש גם אחרי מזעור שיחת WhatsApp. לשיחה עם ג׳יני יש כפתור סיום נפרד.", "אם אין תגובה לבקשת סיום אפשר לנסות שוב אחרי כמה שניות."],
+      "en": ["End a minimized WhatsApp call directly. A live Genie session has its own End button.", "If a hangup goes unanswered, retry after a few seconds."]
+    }
+  },
+  {
     "version": 213,
     "title": {"he": "סידור שיחות, פרטיות ודיווח בניעור", "en": "Chat stacks, privacy and shake reporting"},
     "changes": {

@@ -22,6 +22,7 @@ function label(name,color){
  if(status.textContent!==name){status.textContent=name;status.style.setProperty('--ink',color||'#aeb0c9')}
 }
 function ui(){
+ window.waChat?.refreshCallStrip?.();
  for(const b of [line,live,demo])b.setAttribute('aria-pressed',String(!!call&&(b===line||b.id===call.kind)));
  updateLine();
  live.querySelector('span').textContent=call?.kind==='live'?'סיום שיחה':'שיחה חיה';

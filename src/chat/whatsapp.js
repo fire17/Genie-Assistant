@@ -44,7 +44,7 @@ window.waChat=(()=>{
   const release=replies.has(op)&&window.geniePrivacy?.protectedMode()?catchUp.onReply(params.jid):null;
   return new Promise(resolve=>{
    // A confirmed media upload can run for the entire linked session.
-   const id=++serial,timer=op==='upload'||op==='uploadVisualOnce'||op==='sendMention'||op==='sendPlace'||op==='sendContact'||op==='forwardMedia'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},op==='number'?120000:op==='watchPair'?20000:90000);
+   const id=++serial,timer=op==='upload'||op==='uploadVisualOnce'||op==='sendMention'||op==='sendPlace'||op==='sendContact'||op==='forwardMedia'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},['hangup','reject','mute','speaker'].includes(op)?4000:op==='answer'?12000:op==='state'&&lastCall?5500:op==='number'?120000:op==='watchPair'?20000:90000);
    pending.set(id,{resolve:release?result=>{
     resolve(result);
     if(result?.id&&!result.error)release()
@@ -564,6 +564,7 @@ window.waChat=(()=>{
    chatActivity.update(activity,state);
    if(pairWatch&&document.hidden)return;
    if(state.error){
+    if(lastCall)retry=850;
     if(pairWatch){
      if(state.error==='cancelled'){retry=500;return}
      linkFailure();return
@@ -2250,7 +2251,7 @@ window.waChat=(()=>{
   }catch{if(current())notice(inboxLabel('לא ניתן לשמור עותק','Couldn’t save a copy'))}
   finally{if(token)ask('closeAudio',{id:token});copying=false}
  }
- return {start,back,trimImages,previewBytes,clearPreviewCache,refreshMediaRules,saveSelectedMedia,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,pendingText,holdSubmittedDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,fitMedia,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
+ return {start,back,refreshCallStrip:callSurface.refresh,trimImages,previewBytes,clearPreviewCache,refreshMediaRules,saveSelectedMedia,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,pendingText,holdSubmittedDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,fitMedia,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
   beginUpload,cancelInboxOpen,callHeader,
   get draftScope(){return live&&workStatus.account?draftScope:null},
   get archiveOwner(){return live?workStatus.account:null},

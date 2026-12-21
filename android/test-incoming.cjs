@@ -6,12 +6,17 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
  const browser=await chromium.launch({channel:'chrome'});
  try{
   execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
+  // Exercise the actual Android voice toggle against an offline microphone.
+  const fixture=fs.readFileSync(file,'utf8').replace('function ui(){','window.testToggle=toggle;function ui(){');
+  fs.writeFileSync(file,fixture);
   const p=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
   const errors=[];p.on('pageerror',err=>errors.push(err.message));p.setDefaultTimeout(4100);
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',path:file}):r.abort());
   await p.addInitScript(()=>{
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){}};
-   window.requests=[];
+   window.requests=[];window.listening=[];
+   GenieHost.listen=on=>listening.push(on);
+   window.GeniePhone={openCalls:()=>window.opened=true};
    window.current={jid:'peer@example',name:'אורי',id:'offer-a',phase:'incoming'};
    window.reviews=[];window.videoActions=[];
    window.GenieWhatsApp={canUpgradeVideo:()=>true,videoUpgrade:id=>reviews.push(id),request(id,raw){
@@ -29,7 +34,8 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
      case 'answer':
       if(!window.accept){v.error='cancelled';break}
       v.call=window.current={...current,phase:'active',videoAvailable:true,since:Date.now(),speaker:false};break;
-     case 'hangup':case 'reject':window.current=null;break;
+     case 'hangup':if(window.deferEnd){window.held=id;return}
+     case 'reject':window.current=null;break;
      case 'mute':current.muted=r.flag;v.call=current;break;
      case 'speaker':current.speaker=r.flag;v.call=current;break
     }
@@ -120,6 +126,40 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await p.locator('#waGate').waitFor({state:'hidden'});
   assert.equal((await ops('reject'))[0].id,'offer-b');
   assert.equal((await ops('reject'))[0].jid,'two@example');
+  await p.evaluate(()=>{window.current={jid:'three@example',name:'C',id:'offer-c',phase:'incoming'};return testToggle('live')});
+  await click('End Genie & answer');
+  assert.deepEqual(await p.evaluate(()=>listening),[true,false]);
+  await gate.locator('.waCallMin').tap();
+  await p.evaluate(()=>{
+   window.deferEnd=true;document.querySelector('#stage').classList.remove('in-chat');
+   geniePhoneChanged({count:2,ringing:true});
+   return testToggle('live')
+  });
+  const end=p.locator('.miniCallEnd');
+  await p.locator('.phoneCallOpen').tap();assert(await p.evaluate(()=>window.opened));
+  assert(await p.locator('.genieCallStop').isVisible());
+  assert(await p.locator('.waReturnCall').isVisible());
+  await end.tap();
+  assert(await end.isDisabled());
+  await p.waitForFunction(()=>!document.querySelector('.miniCallEnd')?.disabled,null,{timeout:6000});
+  assert(await end.isVisible(),'no acknowledgement is not an end event');
+  await p.evaluate(()=>{
+   window.previousEnd=document.querySelector('.miniCallEnd');
+   window.current={jid:'next@example',id:'offer-d',name:'D',phase:'incoming'}
+  });
+  await gate.locator('.waAnswer').waitFor();
+  await p.evaluate(()=>{previousEnd.click();waReply(held,'{}')});
+  assert.equal((await ops('hangup')).length,2);
+  assert.equal(await gate.locator('#waCallName').textContent(),'D');
+  await p.locator('.genieCallStop').tap();
+  assert.deepEqual(await p.evaluate(()=>listening),[true,false,true,false]);
+  await gate.locator('.waCallMin').tap();
+  await end.tap();
+  await end.waitFor({state:'detached'});
+  assert.equal((await ops('reject')).at(-1).id,'offer-d');
+  assert(await p.locator('.phoneCallOpen').isVisible());
+  await p.evaluate(()=>geniePhoneChanged({count:0}));
+  assert(await p.locator('.callStrip').isHidden());
   assert.deepEqual(errors,[]);
   console.log('Incoming prompts, cancellation, acceptance, mute, hangup and distinct second offer passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}

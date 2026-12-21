@@ -2077,7 +2077,7 @@
               "progress": 94,
               "quality": "test",
               "priority": 1,
-              "note": "Packaged tests cover portrait, compact landscape, Hebrew and English, avatar fallback, keyboard dismissal, minimize, return and call controls. Stale taps cannot control a replacement call. Add participant and screen sharing remain disabled. Verify real audio routes and live video."
+              "note": "Packaged tests cover portrait, compact landscape, Hebrew and English, avatar fallback, keyboard dismissal, minimize, return and call controls. Stale taps cannot control a replacement call. Add participant and screen sharing remain disabled. Verify real audio routes and live video. Minimized calls have their own End control outside chat."
             },
             {
               "id": "R414",
@@ -2086,6 +2086,22 @@
               "quality": "verified",
               "priority": 1,
               "note": "Onboarding explains Incognito and Read on reply, provider limits and the effect of other clients. A packed compact-screen test checks the demo button is a real tap target alongside the disclosure."
+            },
+            {
+              "id": "R425",
+              "request": "Keep each call reachable and separately controllable when Genie, WhatsApp and device calls overlap. Recover from stale or missing acknowledgements.",
+              "progress": 76,
+              "quality": "test",
+              "priority": 0,
+              "note": "Offline Android page tests cover Genie plus WhatsApp, an additional simulated device indicator, direct minimized End, timeouts and stale taps. Verify native audio focus and background transitions."
+            },
+            {
+              "id": "R426",
+              "request": "Offer Genie as the default Android phone with device call controls, an enabled setup option and a way to opt out.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 1,
+              "note": "Android requires an approved default dialer role and a native app update."
             }
           ]
         },
