@@ -1,5 +1,13 @@
 [
   {
+    "version": 209,
+    "title": {"he": "סידור ערוצים בגרירה או בלחיצה", "en": "Arrange channels by dragging or tapping"},
+    "changes": {
+      "he": ["במסך ״ערוצים וחיבורים״ גררו את הנקודות או לחצו עליהן כדי להזיז ערוץ בעזרת חצים. ארבעת הראשונים יופיעו לצד ״ראשי״."],
+      "en": ["In Channels and connections, drag the dots or tap them for up and down arrows. The first four channels appear beside Main."]
+    }
+  },
+  {
     "version": 208,
     "title": {"he": "תכנון הודעות דרך רשת סלולרית ורדיו", "en": "Explore mobile data and LoRa"},
     "changes": {

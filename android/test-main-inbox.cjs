@@ -131,9 +131,18 @@ async function exercise(browser,dir,smsOnly=false){
    assert.deepEqual(await order(),['telegram','whatsapp','sms',...original.slice(3)]);
    assert.equal(await handle('telegram').getAttribute('aria-expanded'),'false');
    assert.equal(await toggle('telegram').getAttribute('aria-checked'),'false');
-   await handle('messenger').tap();
-   await el('#chatInfo .sourceMove:visible').first().tap();
-   await handle('messenger').tap();
+   const grip=handle('messenger');
+   await grip.evaluate(h=>h.scrollIntoView({block:'center',behavior:'instant'}));
+   await grip.tap();
+   assert.equal(await grip.getAttribute('aria-expanded'),'true','One touch after a drag should expose movement buttons');
+   const moveUp=el('.sourceSetting:has([data-reorder=messenger])').locator('.sourceMove').first();
+   await moveUp.tap();
+   await grip.tap();
+   assert.equal(await grip.getAttribute('aria-expanded'),'false');
+   await grip.press('Enter');
+   await moveUp.waitFor();
+   await grip.press('Space');
+   await moveUp.waitFor({state:'hidden'});
    assert.equal(await toggle('messenger').getAttribute('aria-checked'),'true');
    // Drag from the bottom past the top of the viewport. Scrolling should
    // continue with a stationary finger and stop on release.

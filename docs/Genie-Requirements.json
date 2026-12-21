@@ -330,7 +330,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 2,
-              "note": "Android test-main-inbox covers English and Hebrew touch dragging, edge scrolling, cancellation, tap arrows, keyboard movement, reload, the active overflow shortcut and isolation from connection actions. Settings are local to the device."
+              "note": "Android test-main-inbox covers English and Hebrew touch dragging, edge scrolling, cancellation, tap arrows, keyboard movement, reload, the active overflow shortcut and isolation from connection actions. Settings are local to the device. After a hosted tap failed to expose the arrows, the grip handles touch release directly. The regression checks activation after dragging and with Enter and Space."
             },
             {
               "id": "R402",

@@ -66,10 +66,11 @@ function channelCenter(body,focus){
  }
  function grip(id,name,row){
   let moved=false;
-  const handle=btn(null,'sourceGrip',e=>{
-   if(moved&&e.detail)return;
-   expand(expanded===id?null:id)
-  });
+  const toggle=()=>expand(expanded===id?null:id);
+  // A browser can suppress the compatibility click after a touch drag.
+  // Use one captured pointer sequence per gesture and keep native keyboard
+  // and accessibility activation on the button's non-pointer click.
+  const handle=btn(null,'sourceGrip',e=>{if(!e.detail)toggle()});
   handle.dataset.reorder=id;
   handle.setAttribute('aria-label',l('שינוי סדר','Reorder')+' · '+name);
   handle.setAttribute('aria-expanded','false');
@@ -96,7 +97,11 @@ function channelCenter(body,focus){
    }
    drag.y=e.clientY;drawDrag()
   };
-  handle.onpointerup=e=>{if(drag?.pointer===e.pointerId)finish(moved)};
+  handle.onpointerup=e=>{
+   if(drag?.pointer!==e.pointerId)return;
+   finish(moved);
+   if(!moved&&handle.contains(document.elementFromPoint(e.clientX,e.clientY)))toggle()
+  };
   handle.onlostpointercapture=handle.onpointercancel=e=>{if(drag?.pointer===e.pointerId)finish(false)};
   handle.oncontextmenu=e=>e.preventDefault();
   return handle
