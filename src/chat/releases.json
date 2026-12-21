@@ -1,5 +1,13 @@
 [
   {
+    "version": 235,
+    "title": {"he": "כותרת נקייה יותר", "en": "A simpler header"},
+    "changes": {
+      "he": ["כפתור הקסם הוסתר מראש המסך הראשי. פס הקסם ממשיך לפעול כרגיל."],
+      "en": ["The Magic button is hidden at the top of Main. The Magic Line still works as before."]
+    }
+  },
+  {
     "version": 234,
     "title": {"he":"בחירת חיווי לכל מקור","en":"Choose unread indicators by source"},
     "changes": {

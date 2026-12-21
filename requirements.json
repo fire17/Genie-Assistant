@@ -496,11 +496,11 @@
             },
             {
               "id": "R442",
-              "request": "Place a Magic button at the top of Main with a sense of anticipation and an animated response to a tap. Reserve the action for later.",
+              "request": "Hide the Magic button from the top of Main, including its touch target. Keep its animation and future action reserved.",
               "progress": 100,
               "quality": "verified",
               "priority": 2,
-              "note": "QA 223 includes Magic. Tests on the signed public UI cover tapping, rapid replay, reduced motion and switching sources. Packed phone checks cover English, Hebrew and landscape. The preview triggers no provider or assistant action. Its future function is intentionally deferred."
+              "note": "QA 223 introduced an animated placeholder. The latest design hides it. Packed Android checks cover the native header, both motion settings, switching sources, English, Hebrew and rotation. The Magic Line is unchanged."
             }
           ]
         },

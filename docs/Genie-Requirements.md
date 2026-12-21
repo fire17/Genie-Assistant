@@ -157,8 +157,8 @@ Rank 4 · P0 · 24/34 done · 97% complete · 30/34 good or verified
   - Draft, recording, agent, Telegram, list and WhatsApp database tests cover order, restoration and pins. Check across real accounts and a long mixed inbox.
 - [x] **R419 · P2 · #32 · 100% · Verified** — Use WhatsApp-style Android system typography for conversation text. Keep inbox names for chats and groups at regular weight, including unread rows.
   - The packed Android layout test checks regular names in both directions, Hebrew and English group text, collapsed stacks, unread counts and open messages. Preview formatting keeps explicit bold text. System font fallback varies by device.
-- [x] **R442 · P2 · #33 · 100% · Verified** — Place a Magic button at the top of Main with a sense of anticipation and an animated response to a tap. Reserve the action for later.
-  - QA 223 includes Magic. Tests on the signed public UI cover tapping, rapid replay, reduced motion and switching sources. Packed phone checks cover English, Hebrew and landscape. The preview triggers no provider or assistant action. Its future function is intentionally deferred.
+- [x] **R442 · P2 · #33 · 100% · Verified** — Hide the Magic button from the top of Main, including its touch target. Keep its animation and future action reserved.
+  - QA 223 introduced an animated placeholder. The latest design hides it. Packed Android checks cover the native header, both motion settings, switching sources, English, Hebrew and rotation. The Magic Line is unchanged.
 
 ### Inside a conversation
 

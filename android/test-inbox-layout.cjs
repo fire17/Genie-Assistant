@@ -79,26 +79,18 @@ async function exercise(browser,dir){
   assert.equal((await type(group.locator('.summary small')))[0][1],titles[0][1]);
   assert((await type(rows.locator('.summary .count'))).some(([w])=>+w>500));
   await p.waitForFunction(()=>layers.some(l=>l.kind==='header'));
-  // The native header owns the tap, but the moving light stays on the page.
-  const magic=el('#magicButton'),label=dir==='rtl'?'קסם':'Magic';
-  await p.waitForFunction(label=>layers.some(l=>l.kind==='header'&&l.taps.some(t=>t.label===label)),label);
-  const bounds=await magic.boundingBox();
-  assert.deepEqual(await magic.evaluate((button,label)=>{
-   const target=layers.find(l=>l.kind==='header').taps.find(t=>t.label===label);
-   panelClient.action(target.id,'tap',0);
-   return button.getAnimations({subtree:true}).map(a=>[a.id,a.effect.getKeyframes().some(f=>'transform' in f)])
-  },label),[['magicTap',false]],'Reduced motion should only fade');
+  // A hidden control must also disappear from Android's native tap map.
+  const magic=el('#magicButton');
+  async function checkMagicHidden(){
+   assert(await magic.isHidden());
+   assert.equal(await magic.boundingBox(),null);
+   assert.equal(await magic.evaluate(button=>button.getAnimations({subtree:true}).length),0);
+   assert(!await p.evaluate(()=>layers.some(l=>l.kind==='header'&&l.taps.some(t=>['Magic','קסם'].includes(t.label)))));
+   assert(await el('#inboxMore').isVisible())
+  }
+  await checkMagicHidden();
   await p.emulateMedia({reducedMotion:'no-preference'});
-  await p.waitForFunction(()=>document.querySelector('#magicButton').getAnimations({subtree:true}).some(a=>a.animationName==='genieGlimmer'));
-  await magic.tap();
-  assert(await magic.evaluate(button=>{
-   const taps=()=>button.getAnimations({subtree:true}).filter(a=>a.id==='magicTap');
-   const first=taps().length;
-   for(let i=0;i<8;i++)button.click();
-   return first>1&&taps().length===first
-  }),'Rapid tapping must replace the previous burst');
-  await p.waitForFunction(()=>!document.querySelector('#magicButton').getAnimations({subtree:true}).some(a=>a.id==='magicTap'));
-  assert.deepEqual(await magic.boundingBox(),bounds);
+  await checkMagicHidden();
   assert.deepEqual(await p.evaluate(()=>callsMade),[]);
   await p.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await p.evaluate(()=>layers.some(l=>l.kind==='contacts')),false,'Native taps must not swallow drag gestures');
@@ -181,7 +173,7 @@ async function exercise(browser,dir){
   assert(await magic.isHidden());
   assert.deepEqual(await names(),original);
   await el('#sourceStrip [data-inbox-source=main]').tap();
-  assert(await magic.isVisible());
+  await checkMagicHidden();
   await stack.tap();
   await row('Second').dispatchEvent('contextmenu',{bubbles:true,cancelable:true});
   await el('#pickBar [data-act=more]').tap();
