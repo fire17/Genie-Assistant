@@ -97,7 +97,11 @@ def check(device):
 
 def main():
     print("Creating a fresh simulator on the newest available iOS runtime", flush=True)
-    device = str(UUID(simctl("create", "Genie-Smoke-" + uuid4().hex, *iphone(), timeout=120))).upper()
+    model, runtime = iphone()
+    match = re.fullmatch(r"com.apple.CoreSimulator.SimRuntime.iOS-([0-9-]+)", runtime)
+    if match:
+        print("iOS", match.group(1).replace("-", "."), flush=True)
+    device = str(UUID(simctl("create", "Genie-Smoke-" + uuid4().hex, model, runtime, timeout=120))).upper()
     try:
         print("Starting simulator", flush=True)
         simctl("bootstatus", device, "-b", timeout=240)

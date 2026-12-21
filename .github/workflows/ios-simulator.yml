@@ -1,15 +1,22 @@
 name: iPhone Simulator · Safari smoke
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS simulator host
+        type: choice
+        options: [macos-26, macos-15]
+        default: macos-26
+        required: true
 
 permissions:
   contents: read
 
-concurrency: ios-simulator
+concurrency: ios-simulator-${{ inputs.runner }}
 jobs:
   safari:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner == 'macos-15' && 'macos-15' || 'macos-26' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
