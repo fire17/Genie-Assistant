@@ -2090,18 +2090,18 @@
             {
               "id": "R425",
               "request": "Keep each call reachable and separately controllable when Genie, WhatsApp and device calls overlap. Recover from stale or missing acknowledgements.",
-              "progress": 93,
+              "progress": 94,
               "quality": "test",
               "priority": 0,
-              "note": "Packaged tests cover overlapping Genie and WhatsApp, minimized End, late taps and timeout recovery. The signed app showed two Android calls, cleared only the chosen one and removed its indicator after the last call. Verify live cross-provider audio focus."
+              "note": "Published build 218. Packaged tests covered the independent Genie and WhatsApp controls, stale taps, missing acknowledgements and RTL and LTR layouts. The Android 15 emulator showed two callers and cleared each independently. Verify live cross-provider audio focus and headset interruptions on hardware."
             },
             {
               "id": "R426",
               "request": "Offer Genie as the default Android phone with device call controls, an enabled setup option and a way to opt out.",
-              "progress": 91,
+              "progress": 93,
               "quality": "test",
               "priority": 1,
-              "note": "Android 15 emulator exercised role consent, opt-out and re-enable, Hold, Resume, mute, second Answer, Decline, End from notifications, and a single-tap return after ending a minimized call. Verify real SIMs, headsets and lock-screen delivery on hardware. A native install is required."
+              "note": "Verified the signed 218 update and identical Android bytecode to the emulator-tested 217. The emulator passed role opt-in, opt-out back to Android Phone, call waiting, hold, mute and first-tap reopen after remote or notification hangup. Requires native installation and role approval. Verify multi-SIM, lock-screen behavior and audio on hardware."
             }
           ]
         },

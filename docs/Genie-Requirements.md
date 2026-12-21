@@ -569,10 +569,10 @@ Rank 1 · P0 · 19/153 done · 90% complete · 56/152 good or verified
   - Packaged tests cover portrait, compact landscape, Hebrew and English, avatar fallback, keyboard dismissal, minimize, return and call controls. Stale taps cannot control a replacement call. Add participant and screen sharing remain disabled. Verify real audio routes and live video. Minimized calls have their own End control outside chat.
 - [x] **R414 · P1 · #143 · 100% · Verified** — Introduce privacy and receipt controls during onboarding. Explain private group browsing and playback, incoming checks and limits of other linked clients.
   - Onboarding explains Incognito and Read on reply, provider limits and the effect of other clients. A packed compact-screen test checks the demo button is a real tap target alongside the disclosure.
-- [ ] **R425 · P0 · #24 · 93% · Needs testing** — Keep each call reachable and separately controllable when Genie, WhatsApp and device calls overlap. Recover from stale or missing acknowledgements.
-  - Packaged tests cover overlapping Genie and WhatsApp, minimized End, late taps and timeout recovery. The signed app showed two Android calls, cleared only the chosen one and removed its indicator after the last call. Verify live cross-provider audio focus.
-- [ ] **R426 · P1 · #112 · 91% · Needs testing** — Offer Genie as the default Android phone with device call controls, an enabled setup option and a way to opt out.
-  - Android 15 emulator exercised role consent, opt-out and re-enable, Hold, Resume, mute, second Answer, Decline, End from notifications, and a single-tap return after ending a minimized call. Verify real SIMs, headsets and lock-screen delivery on hardware. A native install is required.
+- [ ] **R425 · P0 · #24 · 94% · Needs testing** — Keep each call reachable and separately controllable when Genie, WhatsApp and device calls overlap. Recover from stale or missing acknowledgements.
+  - Published build 218. Packaged tests covered the independent Genie and WhatsApp controls, stale taps, missing acknowledgements and RTL and LTR layouts. The Android 15 emulator showed two callers and cleared each independently. Verify live cross-provider audio focus and headset interruptions on hardware.
+- [ ] **R426 · P1 · #112 · 93% · Needs testing** — Offer Genie as the default Android phone with device call controls, an enabled setup option and a way to opt out.
+  - Verified the signed 218 update and identical Android bytecode to the emulator-tested 217. The emulator passed role opt-in, opt-out back to Android Phone, call waiting, hold, mute and first-tap reopen after remote or notification hangup. Requires native installation and role approval. Verify multi-SIM, lock-screen behavior and audio on hardware.
 
 ### AI provider chats
 
