@@ -49,8 +49,12 @@ async function page(browser,width,height,locale='en-US',installed=true){
    postMessage({id,request}){
     const {op}=JSON.parse(request);
     window.operations.push(op);
-    if(op==='watchPair'&&window.operations.filter(a=>a===op).length>1)return;
+    const watched=window.operations.filter(a=>a==='watchPair').length;
+    if(op==='watchPair'&&watched>1&&!(watched===2&&window.issue==='finish'))return;
     const value=window.fault&&['state','pair','pairQR'].includes(op)?{error:window.fault}:
+     op==='watchPair'&&window.issue==='suspended'?{error:'timeout'}:
+     op==='state'&&window.issue==='suspended'?{phase:'code',code:'TEST-TEST'}:
+     op==='watchPair'&&window.issue&&(window.issue!=='finish'||watched===2)?{phase:'error',phoneIssue:window.issue}:
      op==='watchPair'?window.qr?{phase:'qr'}:{phase:'code',code:'TEST-TEST'}:
      op==='qrImage'?{png:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='}:
      op==='pairQR'&&!window.qr?{error:'unavailable'}:{};
@@ -102,7 +106,7 @@ async function run(browser){
  await he.getByRole('button',{name:'המשך',exact:true}).tap();
  assert.match(await he.locator('.waWarning').innerText(),/קידומת המדינה/);
  await he.evaluate(()=>{window.fault='storage'});
- await he.locator('.waNumber').fill('+1 202 555 0123');
+ await he.locator('.waNumber').fill('\u200e001 202–555–0123\u200f');
  await he.getByRole('button',{name:'המשך',exact:true}).tap();
  await he.locator('.webRecoveryBack').waitFor();
  assert.match(await he.locator('.waCopy').innerText(),/מקום פנוי/);
@@ -156,13 +160,34 @@ async function run(browser){
  await p.locator('#menu').getByText('Connect WhatsApp',{exact:true}).tap();
  await primary.waitFor();await p.close();
 
+ for(const [issue,heading] of Object.entries({
+  limited:'Too many code requests',rejected:'WhatsApp declined the request',timeout:'Code request timed out',
+  unavailable:'No code received',finish:'Couldn’t finish linking',suspended:'Approve in WhatsApp'
+ })){
+  const retry=await page(browser,390,844);
+  await retry.evaluate(value=>{window.issue=value},issue);
+  await retry.locator('.webWelcome .waAction').tap();
+  await retry.locator('.waNumber').fill('+1 202 555 0123');
+  await retry.locator('#waGate .waAction').tap();
+  await retry.waitForFunction(title=>document.querySelector('#waGate h1')?.innerText===title,heading);
+  if(issue==='suspended'){
+   assert.equal(await retry.evaluate(()=>window.operations.filter(op=>op==='state').length),1);
+   await retry.getByRole('button',{name:'Cancel',exact:true}).tap()
+  }else{
+   await retry.getByRole('button',{name:'Check your number'}).tap()
+  }
+  assert.equal(await retry.locator('.waNumber').inputValue(),'+12025550123');
+  assert.equal(await retry.evaluate(()=>window.operations.filter(op=>op==='pair').length),1);
+  await retry.close()
+ }
+
  const pc=await page(browser,1366,768);
  await layout(pc);
  await pc.locator('.webWelcome .waAction').click();
  await pc.waitForFunction(()=>window.operations.includes('pairQR'));
  assert.equal(await pc.evaluate(()=>window.waChat.live),false);
  await pc.locator('.webRecoveryBack').waitFor();
- assert.match(await pc.locator('#waGate h1').innerText(),/QR link unavailable/);
+ assert.match(await pc.locator('#waGate h1').innerText(),/Couldn’t start WhatsApp linking/);
  await pc.keyboard.press('Escape');
  await pc.locator('.webWelcome').waitFor();
  await pc.evaluate(()=>{window.qr=true});

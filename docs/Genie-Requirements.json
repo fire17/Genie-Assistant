@@ -3335,7 +3335,7 @@
               "progress": 71,
               "quality": "test",
               "priority": 0,
-              "note": "Real agent conversations, local notes, voice storage, projects and drafts were checked in browsers. The local WhatsApp worker reached a live linking screen. Verify account sync on a phone. Telegram and Gmail need connectors. Meta linking, native calls and SMS remain open."
+              "note": "Agent conversations, local notes, voice storage, projects and drafts were checked in browsers. The local WhatsApp worker reached both live linking methods. Verify account sync on a phone. Telegram and Gmail need connectors. Meta linking, native calls and SMS remain open."
             },
             {
               "id": "R445",
@@ -3404,18 +3404,18 @@
             {
               "id": "R453",
               "request": "Match Android WhatsApp onboarding on iPhone, from the welcome and phone number through code handoff, cancel, retry, approval and return to the inbox.",
-              "progress": 87,
+              "progress": 86,
               "quality": "test",
               "priority": 0,
-              "note": "The shared Android flow and bilingual web controls passed simulated clipboard, handoff, cancel, approval and restart tests. iOS may require a tap to copy or open the app. Verify switching apps and pasting on a physical iPhone."
+              "note": "Fixed the phone-code rejection in WebKit. Simulated approval, clipboard handoff, directional marks, timeout recovery without another request, retry and local restart passed. Check the app switch, paste and inbox on a physical iPhone. iOS may require a tap to open WhatsApp."
             },
             {
               "id": "R454",
               "request": "Link WhatsApp directly in the installed browser app and keep the session and synced history locally without a computer or hosted companion.",
-              "progress": 68,
+              "progress": 76,
               "quality": "test",
               "priority": 0,
-              "note": "The shared Go engine runs in a WebAssembly worker with origin-private SQLite. WebKit and Chromium produced a live QR from the public site. Tested local restart, rollback, exclusive access, media staging, logout and synthetic chat delivery. Real account approval, history, media and message delivery need a linked-device check. Browser voice calls and background delivery remain open."
+              "note": "Use direct WebAssembly with local SQLite when functional. Keep an in-browser Linux runtime as a fallback to evaluate if necessary. A live WebKit comparison with a reserved test number and notifications disabled reproduced rejection with the old browser label and reached an eight-character code with the corrected one. QR, local restart, rollback, isolation and synthetic delivery were checked. Verify real account approval, history and delivery on iPhone. Browser calls and background delivery remain open."
             }
           ]
         }

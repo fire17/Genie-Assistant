@@ -78,6 +78,22 @@ test('cancel races long poll safely, resolving it and discarding stale worker re
  worker.answer(1,{linked:true,phase:'online'});
  assert(!host.hasSession());assert.equal(storage.size,0)
 });
+test('a cached page keeps the pending phone handoff and never resends a request',async()=>{
+ const {workers,send,events}=setup();
+ const start=send({op:'pair',phone:'+12025550123'}),worker=workers[0];
+ worker.answer(0,{phase:'pairing'});
+ await start;
+ const watch=send({op:'watchPair',phase:'pairing'});
+ events.pagehide({persisted:true});
+ assert(!worker.closed);
+ events.pageshow({persisted:true});
+ worker.answer(1,{phase:'online',linked:true});
+ assert((await watch).linked);
+ assert.equal(workers.length,1);
+ assert.deepEqual(worker.calls.map(x=>x.op),['pair','watchPair']);
+ events.pagehide({persisted:false});
+ assert(worker.closed)
+});
 test('store only the resume bit, restore on demand and unlink only on confirmation',async()=>{
  const {storage,link,events}=setup(),worker=await link();
  assert.deepEqual([...storage.values()],['1']);

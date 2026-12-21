@@ -216,8 +216,8 @@ func (s *session) connect() {
 func (s *session) set(phase, code string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	// The QR listener can still report a disconnect after a failed finish.
-	if phase == "expired" && s.phase == "error" && s.phoneIssue == "finish" {
+	// A late QR disconnect must not erase a more specific phone-code error.
+	if phase == "expired" && s.phase == "error" && s.phoneIssue != "" {
 		return
 	}
 	if s.linked && (phase == "expired" || phase == "code" || phase == "error") {

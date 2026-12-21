@@ -1477,7 +1477,13 @@ window.geniePush=(()=>{
   return true
  };
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearGrants()});
- window.addEventListener('pagehide',()=>{leaving=true;stop()});
+ // A frozen page can return immediately after approval in WhatsApp. Keep
+ // the worker and its in-flight handshake, never a previous tap grant.
+ window.addEventListener('pagehide',event=>{
+  leaving=true;
+  if(event?.persisted)clearGrants();
+  else stop()
+ });
  window.addEventListener('pageshow',()=>{leaving=false;retryAt=0});
  window.addEventListener('online',()=>{retryAt=0})
 })();
@@ -24955,7 +24961,7 @@ window.waChat=(()=>{
   page.append(button(inboxLabel("חזרה","Back"),back,'waText'))
  }
  function normalize(raw=''){
-  const digits=String(raw).replace(/[\s().-]/g,'');
+  const digits=String(raw).replace(/[\s().\u200e\u200f\u061c\u2066-\u2069\u2010-\u2015-]/g,'').replace(/^00/,'+');
   return /^\+?[1-9]\d{6,14}$/.test(digits)?'+'+digits.replace(/^\+/,''):''
  }
  function numberScreen(cancelled=false,combined=false,recover=false){
@@ -25091,7 +25097,7 @@ window.waChat=(()=>{
   };
   pairWatch='';autoOpen=false;
   show('webRecovery');
-  window.genieWelcome.recover(page,error,{resume,phoneMode,retry,back:resume?dismiss:intro})
+  window.genieWelcome.recover(page,error,{resume,retry,back:resume?dismiss:intro})
  }
  async function startTransport(id){
   const phone=attemptPhone;
@@ -25101,6 +25107,10 @@ window.waChat=(()=>{
   if(id!==attempt)return;
   if(result.error){webRecovery(result.error);return}
   pairWatch='pairing';schedule(0)
+ }
+ function codeHeading(issue){
+  return issue==='limited'?inboxLabel("יותר מדי בקשות לקוד","Too many code requests"):issue==='rejected'?inboxLabel("וואטסאפ דחתה את הבקשה","WhatsApp declined the request"):
+   issue==='timeout'?inboxLabel("זמן ההמתנה לקוד הסתיים","Code request timed out"):inboxLabel("לא התקבל קוד","No code received")
  }
  function codeIssue(issue){
   return ({
@@ -25114,7 +25124,7 @@ window.waChat=(()=>{
   const hadCode=pairWatch==='code';
   failure(expired?'expired':issue);
   pairWatch='';autoOpen=false;show('qrRetry');
-  if(!host.desktop&&(issue==='finish'||(qrWithCode&&phoneCode==='ready')||hadCode)){
+  if(issue==='finish'||hadCode){
    title(expired?inboxLabel("תוקף הקישור פג","Link expired"):inboxLabel("לא ניתן להשלים את הקישור","Couldn’t finish linking"),inboxLabel("ודאו שהמספר תואם לחשבון הוואטסאפ שלכם. בניסיון הבא השתמשו בקוד חדש.","Check that the number matches your WhatsApp account. Use a new code for your next attempt."));
    page.append(button(inboxLabel("בדיקת מספר הטלפון","Check your number"),recoverCode),button(inboxLabel("ביטול","Cancel"),cancelPair,'waText'));
    return
@@ -25122,7 +25132,7 @@ window.waChat=(()=>{
   if(expired)title(inboxLabel("תוקף הקישור פג","Link expired"),inboxLabel("צרו קישור חדש כדי להמשיך.","Create a fresh link to continue."));
   else if(issue==='interrupted'||issue==='awaiting_code')
    title(inboxLabel("החיבור נקטע","Connection interrupted"),issue==='interrupted'?inboxLabel("לא הצלחנו להתחבר לוואטסאפ. נסו שוב כשהחיבור לאינטרנט יהיה יציב.","Couldn’t reach WhatsApp. Try again when your connection is stable."):inboxLabel("החיבור נקטע בזמן ההמתנה לקוד. נסו שוב כדי לקבל קוד חדש.","The connection dropped while waiting for a code. Try again to request a fresh one."));
-  else if(phoneMode)title(inboxLabel("הקוד אינו זמין","Code unavailable"),codeIssue(issue));
+  else if(phoneMode)title(codeHeading(issue),codeIssue(issue));
   else title(inboxLabel("קוד ה־QR אינו זמין","QR link unavailable"),inboxLabel("נסו לסרוק קוד QR חדש או להתחבר עם מספר טלפון.","Try a new QR link or use a phone code."));
   if(phoneMode){
    page.append(button(inboxLabel("בדיקת מספר הטלפון","Check your number"),()=>numberScreen()),button(inboxLabel("שימוש בקוד QR","Use QR instead"),()=>beginQR(),'waText'),button(inboxLabel("ביטול","Cancel"),cancelPair,'waText'))
@@ -25212,7 +25222,7 @@ window.waChat=(()=>{
    if(phoneCode!=='ready'){
     autoOpen=false;failure(state.phoneIssue);story('screen','wa_error');
     page.querySelector('.waSpinner').classList.remove('waPreparing');
-    heading.textContent=inboxLabel("הקוד אינו זמין","Code unavailable");
+    heading.textContent=codeHeading(state.phoneIssue);
     guide.textContent=codeIssue(state.phoneIssue);
     group.before(button(inboxLabel("בדיקת מספר הטלפון","Check your number"),()=>stopPair(true)));
     group.append(button(inboxLabel("שימוש בקוד QR","Use QR instead"),()=>openQR(true),'waText'),node('small','','Use the current QR link without a phone code.'));
@@ -26487,7 +26497,8 @@ window.genieFriends=(()=>{
    const watch={phase:pairWatch};
    if(pairWatch==='qr'&&qrWithCode&&phoneCode==='pending')watch.phoneCode=phoneCode;
    const activity=chatActivity.watch(),callRevision=callSurface.revision;
-   const state=pairWatch?await ask('watchPair',watch):await ask('state',activity.params);
+   let state=pairWatch?await ask('watchPair',watch):await ask('state',activity.params);
+   if(id===attempt&&pairWatch&&!document.hidden&&state.error==='timeout')state=await ask('state');
    if(id!==attempt)return;
    chatActivity.update(activity,state);
    if(pairWatch&&document.hidden)return;
@@ -26590,6 +26601,7 @@ window.genieFriends=(()=>{
   }
  }
  document.addEventListener('visibilitychange',()=>{if(enabled)schedule(document.hidden?0:100)});
+ window.addEventListener('pageshow',e=>{if(e.persisted&&enabled)schedule(0)});
  const inboxQuery=()=>inboxMain.searchesWhatsApp()?search.value.trim():'';
  async function refresh(append=false,restore=false){
   if(!live||fetching)return false;
@@ -34575,7 +34587,7 @@ window.genieWelcome=(()=>{
   page.append(intro);choices();
   title.focus({preventScroll:true})
  }
- function recover(page,error,{resume,phoneMode,retry,back}){
+ function recover(page,error,{resume,retry,back}){
   let title,copy;
   switch(error){
    case 'busy':
@@ -34600,11 +34612,11 @@ window.genieWelcome=(()=>{
     break;
    default:
     title=resume?l('לא ניתן לחדש את החיבור','Couldn’t restore WhatsApp'):
-     phoneMode?l('הקוד אינו זמין','Code unavailable'):l('קוד ה־QR אינו זמין','QR link unavailable');
+     l('לא ניתן להפעיל את החיבור לוואטסאפ','Couldn’t start WhatsApp linking');
     copy=resume?l('לא ניתן לפתוח את השירות המקומי. פתחו שוב את ג׳יני כדי לנסות מחדש.',
      'Can’t open the local chat service. Reopen Genie Chat to retry.'):
-     l('בדקו את החיבור לאינטרנט ונסו שוב. אפשר לחזור ולבחור בדרך קישור אחרת.',
-     'Check your internet connection and try again. Go back to choose another linking method.')
+     l('בדקו את החיבור לאינטרנט. אם ג׳יני עודכנה, סגרו את כל החלונות שלה ופתחו אותה שוב. אין צורך למחוק נתונים.',
+     'Check your connection. If Genie was updated, close all Genie windows and reopen the app. Keep your site data.')
   }
   const heading=node('h1','',title);
   heading.tabIndex=-1;

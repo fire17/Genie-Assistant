@@ -142,7 +142,13 @@
   return true
  };
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearGrants()});
- window.addEventListener('pagehide',()=>{leaving=true;stop()});
+ // A frozen page can return immediately after approval in WhatsApp. Keep
+ // the worker and its in-flight handshake, never a previous tap grant.
+ window.addEventListener('pagehide',event=>{
+  leaving=true;
+  if(event?.persisted)clearGrants();
+  else stop()
+ });
  window.addEventListener('pageshow',()=>{leaving=false;retryAt=0});
  window.addEventListener('online',()=>{retryAt=0})
 })();

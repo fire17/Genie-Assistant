@@ -21,6 +21,19 @@ module.exports=function webPairing(html){
  patch("const phoneGuide='Go to Linked devices → Link a device → Link with phone number instead → '+(host?.desktop?'Enter code.':'Paste.');",
   `const phoneGuide=()=>inboxLabel('בוואטסאפ פתחו את ההגדרות, בחרו ״מכשירים מקושרים״, ״קישור מכשיר״ ואז ״קישור באמצעות מספר טלפון״ והזינו את הקוד.','In WhatsApp, go to Settings → Linked Devices → Link a Device → Link with phone number and enter the code.');`);
  patch("title('Approve in WhatsApp',phoneGuide);","title('Approve in WhatsApp',phoneGuide());");
+ // Handle direction marks from a contact card and international 00
+ // prefixes. Keep local numbers invalid instead of guessing a country.
+ patch("const digits=String(raw).replace(/[\\s().-]/g,'');",
+  String.raw`const digits=String(raw).replace(/[\s().\u200e\u200f\u061c\u2066-\u2069\u2010-\u2015-]/g,'').replace(/^00/,'+');`);
+ patch("if(!host.desktop&&(issue==='finish'||(qrWithCode&&phoneCode==='ready')||hadCode)){",
+  "if(issue==='finish'||hadCode){");
+ patch(" function codeIssue(issue){",` function codeHeading(issue){
+  return issue==='limited'?'Too many code requests':issue==='rejected'?'WhatsApp declined the request':
+   issue==='timeout'?'Code request timed out':'No code received'
+ }
+ function codeIssue(issue){`);
+ patch("title('Code unavailable',codeIssue(issue))","title(codeHeading(issue),codeIssue(issue))");
+ patch("heading.textContent='Code unavailable';","heading.textContent=codeHeading(state.phoneIssue);");
  const labels={
   'After cancelling a link':'לאן לחזור אחרי ביטול הקישור',
   'Phone number':'מספר הטלפון',
@@ -61,7 +74,10 @@ module.exports=function webPairing(html){
   'Connection interrupted':'החיבור נקטע',
   'Couldn’t reach WhatsApp. Try again when your connection is stable.':'לא הצלחנו להתחבר לוואטסאפ. נסו שוב כשהחיבור לאינטרנט יהיה יציב.',
   'The connection dropped while waiting for a code. Try again to request a fresh one.':'החיבור נקטע בזמן ההמתנה לקוד. נסו שוב כדי לקבל קוד חדש.',
-  'Code unavailable':'הקוד אינו זמין',
+  'Too many code requests':'יותר מדי בקשות לקוד',
+  'WhatsApp declined the request':'וואטסאפ דחתה את הבקשה',
+  'Code request timed out':'זמן ההמתנה לקוד הסתיים',
+  'No code received':'לא התקבל קוד',
   'QR link unavailable':'קוד ה־QR אינו זמין',
   'Try a new QR link or use a phone code.':'נסו לסרוק קוד QR חדש או להתחבר עם מספר טלפון.',
   'Try again':'ניסיון נוסף',
@@ -91,7 +107,7 @@ module.exports=function webPairing(html){
   };
   pairWatch='';autoOpen=false;
   show('webRecovery');
-  window.genieWelcome.recover(page,error,{resume,phoneMode,retry,back:resume?dismiss:intro})
+  window.genieWelcome.recover(page,error,{resume,retry,back:resume?dismiss:intro})
  }
  async function startTransport(id){`);
  patch("if(result.error){linkFailure();return}\n  pairWatch='pairing';schedule(0)",
@@ -100,5 +116,13 @@ module.exports=function webPairing(html){
   "if(screen==='loading'&&state.error!=='cancelled')webRecovery(state.error,true);");
  patch("if(state.error==='cancelled'){retry=500;return}\n     linkFailure();return",
   "if(state.error==='cancelled'){retry=500;return}\n     webRecovery(state.error);return");
+ // A suspended WebKit timer may fire before the worker's reply. Re-read
+ // local state once after a lost watch. Never re-submit a pairing request.
+ patch("const state=pairWatch?await ask('watchPair',watch):await ask('state',activity.params);",
+  `let state=pairWatch?await ask('watchPair',watch):await ask('state',activity.params);
+   if(id===attempt&&pairWatch&&!document.hidden&&state.error==='timeout')state=await ask('state');`);
+ patch("document.addEventListener('visibilitychange',()=>{if(enabled)schedule(document.hidden?0:100)});",
+  `document.addEventListener('visibilitychange',()=>{if(enabled)schedule(document.hidden?0:100)});
+ window.addEventListener('pageshow',e=>{if(e.persisted&&enabled)schedule(0)});`);
  return html.slice(0,begin)+source+html.slice(end)
 };

@@ -72,7 +72,7 @@ window.genieWelcome=(()=>{
   page.append(intro);choices();
   title.focus({preventScroll:true})
  }
- function recover(page,error,{resume,phoneMode,retry,back}){
+ function recover(page,error,{resume,retry,back}){
   let title,copy;
   switch(error){
    case 'busy':
@@ -97,11 +97,11 @@ window.genieWelcome=(()=>{
     break;
    default:
     title=resume?l('לא ניתן לחדש את החיבור','Couldn’t restore WhatsApp'):
-     phoneMode?l('הקוד אינו זמין','Code unavailable'):l('קוד ה־QR אינו זמין','QR link unavailable');
+     l('לא ניתן להפעיל את החיבור לוואטסאפ','Couldn’t start WhatsApp linking');
     copy=resume?l('לא ניתן לפתוח את השירות המקומי. פתחו שוב את ג׳יני כדי לנסות מחדש.',
      'Can’t open the local chat service. Reopen Genie Chat to retry.'):
-     l('בדקו את החיבור לאינטרנט ונסו שוב. אפשר לחזור ולבחור בדרך קישור אחרת.',
-     'Check your internet connection and try again. Go back to choose another linking method.')
+     l('בדקו את החיבור לאינטרנט. אם ג׳יני עודכנה, סגרו את כל החלונות שלה ופתחו אותה שוב. אין צורך למחוק נתונים.',
+     'Check your connection. If Genie was updated, close all Genie windows and reopen the app. Keep your site data.')
   }
   const heading=node('h1','',title);
   heading.tabIndex=-1;

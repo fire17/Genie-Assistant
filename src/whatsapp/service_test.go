@@ -261,6 +261,7 @@ func TestCodeFailure(t *testing.T) {
 		_, manual := local(t)
 		manual.set("pairing", "")
 		manual.finishCode(false, "", tc.err)
+		manual.set("expired", "") // late QR listener disconnect
 		if v := manual.state(); v["phase"] != "error" || v["phoneIssue"] != tc.issue {
 			t.Fatal("missing manual error category")
 		}
