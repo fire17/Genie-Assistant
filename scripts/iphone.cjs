@@ -101,9 +101,11 @@ ${meta}
  if(!sheet)throw Error('Missing Genie stylesheet');
  const format=src('push.js').match(/\/\/ BEGIN genieWaCard[\s\S]*?\/\/ END genieWaCard/);
  if(!format)throw Error('Missing WhatsApp preview formatter');
+ const publicFiles=src('sw.js').match(/\/\/ BEGIN publicFiles[\s\S]*?\/\/ END publicFiles/);
+ if(!publicFiles)throw Error('Missing verified public cache helper');
  const wakeAssets=Object.fromEntries(['engine.wasm.gz','sqlite3.wasm'].map(file=>
   [file,hash(fs.readFileSync(path.join(dir,'wa',file)))]));
- put('wa-push-sw.js',[src('wa-receipt.js'),format[0],src('wa-wake.js')
+ put('wa-push-sw.js',[src('wa-receipt.js'),format[0],publicFiles[0],src('wa-wake.js')
   .replace('/*WA_WAKE_ASSETS*/{}',JSON.stringify(wakeAssets)),src('wa-push-sw.js')].join('\n'));
  put('app.css',sheet[1].trim()+'\n');
  patch(sheet[0],'<link rel="stylesheet" href="./app.css">');

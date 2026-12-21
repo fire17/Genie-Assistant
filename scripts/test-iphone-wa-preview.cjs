@@ -12,7 +12,16 @@ const fixture=script.replaceAll('self.registration.','registrationFixture.')+Str
 let result,number=1;
 const registrationFixture={
  scope:self.registration.scope,
- pushManager:{getSubscription:async()=>({options:{applicationServerKey:new Uint8Array(65).fill(number)}})},
+ pushManager:{async getSubscription(){
+  // Change a persisted choice after the initial snapshot but before
+  // accepting the provider's response. The subscription itself is valid.
+  if(number===3)await genieWaReceipt('hide');
+  if(number===4){
+   const config=await genieWaReceipt('config');
+   await genieWaReceipt('bind',{key:config.provider,locale:config.locale,account:'c'.repeat(64)})
+  }
+  return {options:{applicationServerKey:new Uint8Array(65).fill(number>=3?1:number)}}
+ }},
  async showNotification(title,options){result={title,options}}
 };
 self.addEventListener('message',event=>{
@@ -79,7 +88,17 @@ async function automaticSetup(page,granted){
   assert.equal(await page.evaluate(()=>setupTest.requests),0);
   await offer.tap()
  }
- await page.waitForFunction(async()=>await genieWaPush.status()==='enabled'&&await genieWaReceipt('previews'));
+ // Do not use an async predicate as a truthy polling signal. Wait for the
+ // persisted grant, including the message from the IndexedDB commit.
+ const settled=expected=>page.evaluate(async expected=>{
+  for(let i=0;i<120;i++){
+   if(await genieWaPush.status()==='enabled'&&await genieWaReceipt('previews')===expected&&
+      genieWaPreview.enabled()===expected&&!!await genieWaReceipt('account'))return;
+   await new Promise(resolve=>setTimeout(resolve,25))
+  }
+  throw Error('Background alert setup did not settle')
+ },expected);
+ await settled(true);
  await offer.waitFor({state:'detached',timeout:4000}).catch(async e=>{
   console.error('Offer status',await page.evaluate(async()=>[await genieWaPush.status(),setupTest.posts,setupTest.requests,document.getElementById('waAlertOffer')?.textContent]));
   throw e
@@ -100,7 +119,7 @@ async function automaticSetup(page,granted){
   genieWaPush.offline();setupTest.link()
  });
  await page.waitForFunction(()=>setupTest.posts===2);
- await page.waitForFunction(async()=>!genieWaPreview.enabled()&&await genieWaPush.status()==='enabled');
+ await settled(false);
  assert.equal(await page.evaluate(()=>genieWaReceipt('previews')),false,'Automatic renewal respects hidden previews');
  await page.evaluate(async()=>{
   await genieWaPush.disable();genieWaPush.offline();setupTest.link();genieWaPush.repair()
@@ -136,7 +155,7 @@ async function check(entry,he){
    await p.evaluate(()=>window.geniePermissions.open())
   }
   const toggle=p.locator((feature?'#releaseSheet':'#geniePermissions')+' .waPreviewToggle');
-  const enabled=on=>p.waitForFunction(on=>window.genieWaPreview.enabled()===on,on);
+  const enabled=on=>p.waitForFunction(on=>window.genieWaPreview.enabled()===on&&!document.querySelector('.waPreviewToggle:disabled'),on);
   await enabled(true);
   assert.equal(await toggle.getAttribute('aria-checked'),'true');
   await toggle.evaluate(el=>el.click());await enabled(true);
@@ -210,7 +229,15 @@ async function check(entry,he){
   privateAlert(await send(fixture,2));privateAlert(await send(fixture,1,false));
   privateAlert(await send({text:'Missing name'}));privateAlert(await send());
   assert.equal((await last()).kind,'unavailable');
-  await p.goto(origin+entry);await enabled(true);
+  privateAlert(await send(fixture,4));
+  assert((await last()).values.includes('c'.repeat(64)));
+  privateAlert(await send(fixture,3));
+  privateAlert(await send(fixture));
+  await p.goto(origin+entry);await enabled(false);
+  await p.evaluate(()=>{window.geniePermissions.open()});
+  await p.locator('#geniePermissions .waPreviewToggle').tap();await enabled(true);
+  await p.locator('#geniePermissions .gpDone').tap();
+  await p.reload();await enabled(true);
   await p.evaluate(()=>{window.geniePermissions.open()});
   const setting=p.locator('#geniePermissions .waPreviewToggle');
   assert.equal(await setting.getAttribute('aria-checked'),'true');

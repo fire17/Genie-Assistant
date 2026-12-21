@@ -170,8 +170,93 @@ const server=http.createServer((req,res)=>{
      await primary(p).tap();await panel(p).locator('.gdMine').filter({hasText:'Hello'}).waitFor()
     }
    }
+   // Simulate local storage loss in the same turn that the sender starts
+   // another message. No network or remote account is involved.
+   async function interrupted(p,he,desktop){
+    const input=panel(p).locator('textarea'),failed=panel(p).locator('.gdUnsent');
+    if(desktop)await p.evaluate(()=>window.genieDirect.open('direct-0'));
+    else await p.setViewportSize({width:he?390:320,height:he?844:568});
+    await p.context().setOffline(true);
+    await p.emulateMedia({reducedMotion:he?'reduce':'no-preference'});
+    await p.waitForFunction(()=>genieDirect.rows()[0]?.posts[0]?.receipt?.status===1);
+    await input.fill('First attempt');
+    assert(await p.evaluate(switchRoom=>{
+     const put=IDBObjectStore.prototype.put;
+     IDBObjectStore.prototype.put=function(value,...args){
+      const request=put.call(this,value,...args);
+      if(this.name==='records'&&value.posts?.at(-1)?.text==='First attempt'){
+       IDBObjectStore.prototype.put=put;this.transaction.abort()
+      }
+      return request
+     };
+     const field=document.querySelector('#genieDirect textarea');
+     document.querySelector('.gdCompose button').click();
+     const bubble=document.querySelector('.gdMine:last-child');
+     const he=document.documentElement.lang==='he';
+     const immediate=bubble?.textContent.includes('First attempt')&&
+      bubble.querySelector('small')?.title===(he?'בשמירה':'Saving')&&
+      getComputedStyle(bubble).animationName===(he?'none':'gdEnter');
+     field.value='Next draft';field.dispatchEvent(new Event('input'));
+     if(switchRoom)genieDirect.open('direct-1');
+     return immediate
+    },desktop),'Outgoing text is visible before storage resolves');
+    if(desktop){
+     assert.equal(await input.inputValue(),'Other conversation');
+     assert.equal(await failed.count(),0);
+     await p.evaluate(()=>window.genieDirect.open('direct-0'))
+    }
+    await failed.waitFor();
+    await composerFits(p);
+    assert.equal(await input.inputValue(),'Next draft');
+    assert.equal(await failed.locator('span').first().textContent(),'First attempt');
+    assert.equal(await failed.locator('.gdMark').count(),0);
+    assert(!(await rows(p)).some(c=>c.posts[0]?.text==='First attempt'));
+    if(desktop)await p.evaluate(()=>genieDirect.open());
+    else await panel(p).locator('.gdRound').first().tap();
+    await view(p,'list');
+    await panel(p).locator('.gdPerson').first().locator('.gdAttention').waitFor();
+    if(desktop)await panel(p).locator('.gdPerson').nth(1).locator('.gdDraft').waitFor();
+    assert(!(await panel(p).textContent()).includes('Next draft'));
+    await panel(p).locator('.gdPerson').first().click();await view(p,'room');
+    assert.equal(await input.inputValue(),'Next draft');
+    if(he){
+     await failed.getByRole('button',{name:'מחיקה'}).tap();
+     assert.equal(await failed.count(),0);
+     assert.equal(await input.inputValue(),'Next draft');
+     assert(!(await rows(p)).some(c=>c.posts[0]?.text==='First attempt'));
+     await p.context().setOffline(false);return
+    }
+    await failed.getByRole('button',{name:'Retry'}).evaluate(b=>{b.click();b.click()});
+    await p.waitForFunction(()=>genieDirect.rows()[0].posts[0].text==='First attempt');
+    assert.equal(await failed.count(),0);
+    assert.equal(await input.inputValue(),'Next draft');
+    assert.equal(await panel(p).locator('.gdMine').filter({hasText:'First attempt'}).count(),1);
+    assert.equal((await rows(p))[0].posts[0].receipt.status,1);
+    await p.context().setOffline(false)
+   }
+   await interrupted(pc,false,true);
+   await interrupted(a,true,false);
+   await interrupted(b,false,false);
+   // Two items are already queued. A burst of taps must reserve the
+   // remaining places before IndexedDB finishes, keeping item 21 editable.
+   await b.context().setOffline(true);
+   assert.deepEqual(await b.evaluate(()=>{
+    const input=document.querySelector('.gdCompose textarea'),send=document.querySelector('.gdCompose button');
+    for(let i=3;i<=21;i++){
+     input.value='Queued '+i;input.dispatchEvent(new Event('input'));send.click()
+    }
+    return [input.value,send.disabled]
+   }),['Queued 21',true]);
+   await b.waitForFunction(()=>genieDirect.rows()[0].posts[0]?.text==='Queued 20');
+   assert.equal(await panel(b).locator('.gdMine small[title="Queued"]').count(),20);
+   assert.equal(await panel(b).locator('.gdUnsent').count(),0);
+   await b.context().setOffline(false);
+   await b.reload();await b.evaluate(()=>genieDirect.open('direct-0'));
+   await view(b,'room');
+   assert.equal(await panel(b).locator('.gdMine small[title="Queued"]').count(),20);
+   assert.equal(await panel(b).locator('textarea').inputValue(),'');
    assert.deepEqual(errors,[]);
-   console.log('Direct contacts, invitation, keyboard, composer and responsive layouts passed');return
+   console.log('Direct contacts, keyboard, layouts, interrupted saves, draft isolation and offline queue passed');return
   }
   await primary(a).tap();await view(a,'invite');
   const code=await panel(a).locator('.gdCode').textContent();

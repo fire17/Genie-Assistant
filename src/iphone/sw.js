@@ -14,25 +14,59 @@ const family=path=>modules+path+':';
 const bucket=path=>optional[path]?family(path)+optional[path]:cacheName;
 const shellName=name=>name.startsWith(prefix)&&/^[a-f0-9]{20}$/.test(name.slice(prefix.length));
 const moduleName=name=>name.startsWith(modules)&&/^[-./\w]+:[a-f0-9]{64}$/.test(name.slice(modules.length));
-// Some persistent WebKit profiles accept Cache.put and subsequently
-// return a miss. Only in that case, store verified public bytes in
-// IndexedDB. Keep this distinct from all chat and pairing databases.
-async function backup(mode,run){
- const db=await new Promise((resolve,reject)=>{
-  const open=indexedDB.open(prefix+'offline-shell',1);
-  open.onupgradeneeded=()=>open.result.createObjectStore('files');
-  open.onerror=()=>reject(open.error);
-  open.onsuccess=()=>resolve(open.result)
- });
- try{
-  return await new Promise((resolve,reject)=>{
-   const tx=db.transaction('files',mode);
-   tx.onabort=()=>reject(tx.error);
-   const request=run(tx.objectStore('files'));
-   tx.oncomplete=()=>resolve(request?.result)
-  })
- }finally{db.close()}
+// BEGIN publicFiles
+function publicFiles(prefix){
+ // Some persistent WebKit profiles accept Cache.put and subsequently
+ // return a miss. Only in that case, store verified public bytes in
+ // IndexedDB. Keep this distinct from all chat and pairing databases.
+ async function backup(mode,run){
+  const db=await new Promise((resolve,reject)=>{
+   const open=indexedDB.open(prefix+'offline-shell',1);
+   open.onupgradeneeded=()=>open.result.createObjectStore('files');
+   open.onerror=()=>reject(open.error);
+   open.onsuccess=()=>resolve(open.result)
+  });
+  try{
+   return await new Promise((resolve,reject)=>{
+    const tx=db.transaction('files',mode);
+    tx.onabort=()=>reject(tx.error);
+    const request=run(tx.objectStore('files'));
+    tx.oncomplete=()=>resolve(request?.result)
+   })
+  }finally{db.close()}
+ }
+ async function matches(file,expected){
+  const digest=await crypto.subtle.digest('SHA-256',file.bytes);
+  return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')===expected
+ }
+ function restore(file){
+  return new Response(file.bytes,{headers:{'Content-Type':file.type}})
+ }
+ async function save(name,url,file,replacing=false){
+  let cache;
+  try{
+   cache=await caches.open(name);
+   await cache.put(url,restore(file));
+   if(await cache.match(url)){
+    // Never let a stale fallback undo a repair after cache eviction.
+    if(replacing)await backup('readwrite',s=>s.delete([name,url])).catch(()=>{});
+    return
+   }
+  }catch{}
+  await backup('readwrite',store=>store.put(file,[name,url]));
+  // Avoid duplicate copies on disk if this cache claims to accept writes.
+  if(cache)await cache.delete(url).catch(()=>{})
+ }
+ async function read(name,url){
+  const saved=await caches.match(url,{cacheName:name}).catch(()=>null);
+  if(saved)return saved;
+  const copy=await backup('readonly',store=>store.get([name,url])).catch(()=>null);
+  if(copy)return restore(copy)
+ }
+ return {backup,save,read,matches,restore}
 }
+// END publicFiles
+const {backup,save,read,matches,restore}=publicFiles(prefix);
 async function versions(){
  const names=new Set(await caches.keys());
  // WebKit may have discarded the empty Cache entry while our copy survives.
@@ -67,34 +101,6 @@ async function verified(url,expected){
   if(await matches(file,expected))return file
  }catch{}
  throw Object.assign(Error('Incomplete site deployment'),{mismatch:true})
-}
-async function matches(file,expected){
- const digest=await crypto.subtle.digest('SHA-256',file.bytes);
- return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')===expected
-}
-function restore(file){
- return new Response(file.bytes,{headers:{'Content-Type':file.type}})
-}
-async function save(name,url,file,replacing=false){
- let cache;
- try{
-  cache=await caches.open(name);
-  await cache.put(url,restore(file));
-  if(await cache.match(url)){
-   // Never let a stale fallback undo a repair after cache eviction.
-   if(replacing)await backup('readwrite',s=>s.delete([name,url])).catch(()=>{});
-   return
-  }
- }catch{}
- await backup('readwrite',store=>store.put(file,[name,url]));
- // Avoid duplicate copies on disk if this cache claims to accept writes.
- if(cache)await cache.delete(url).catch(()=>{})
-}
-async function read(name,url){
- const saved=await caches.match(url,{cacheName:name}).catch(()=>null);
- if(saved)return saved;
- const copy=await backup('readonly',store=>store.get([name,url])).catch(()=>null);
- if(copy)return restore(copy)
 }
 // Verify even apparently complete entries during an update or repair. Only
 // the fixed shell and previously downloaded optional assets are eligible.

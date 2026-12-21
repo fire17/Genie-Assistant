@@ -1333,7 +1333,7 @@
               "progress": 97,
               "quality": "verified",
               "priority": 1,
-              "note": "Held acknowledgements in packaged tests cover text, media, voice, sticker creation, agent turns, reversed replies, early history updates, errors and newer drafts. Four layouts retained bubble dimensions across confirmation. Check perceived timing on physical phones."
+              "note": "Packaged tests cover delayed confirmations for text, media, voice, stickers and agents, reversed replies, errors and newer drafts. Chrome and WebKit also checked instant Direct bubbles, reduced motion, retry and discard after failed writes. Check physical phone timing."
             },
             {
               "id": "R314",
@@ -3364,10 +3364,10 @@
             {
               "id": "R444",
               "request": "Match Android on iPhone across features, appearance, interactions and reliability, including the shared inbox, conversation controls, real chats, notes and provider connections.",
-              "progress": 85,
+              "progress": 86,
               "quality": "test",
               "priority": 0,
-              "note": "Shared Calls history, filters and contact navigation now work on the web. Direct uses a full phone screen, formatted messages and inline delivery indicators. Browser checks cover WhatsApp, Telegram, Direct, notes and layout transitions. Live calling, device SMS, Meta sync, Google writes, local AI and Direct media still need work."
+              "note": "The shared web inbox, Calls and Direct layouts are in place. Chrome and WebKit checked notes on page hide, drafts during photo loading, aborted writes and removed files. Verify iPhone suspension. Live calls, device SMS, Meta sync, Google writes, local AI and Direct media still need work."
             },
             {
               "id": "R445",
@@ -3391,7 +3391,7 @@
               "progress": 96,
               "quality": "verified",
               "priority": 1,
-              "note": "Two browsers exchanged text over the real transport. WebKit and Chrome also checked immediate pending bubbles, recovery after failed storage, formatting, narrow layouts, rotation, persistence and queued delivery. Confirm on two physical phones. Android Direct uses a separate identity."
+              "note": "Two browsers exchanged text over the real transport. Chrome and WebKit also checked failed saves with a newer draft, switching rooms, single retry, discard and offline queue limits. Recovery of failed writes lasts only in the current tab. Test on two physical iPhones. Android uses a separate identity."
             },
             {
               "id": "R448",
@@ -3444,10 +3444,10 @@
             {
               "id": "R454",
               "request": "Link WhatsApp directly in the installed browser app and keep the session and synced history locally without a computer or hosted companion.",
-              "progress": 91,
+              "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "An on-device WebAssembly session reached the linked inbox on iPhone. Chrome and WebKit now recover missed thread reads with backoff, retain focus and avoid replaying writes. WebKit also tested offline restart, active uploads and release of a conflicting database lock. Check real suspension and delivery."
+              "note": "A local WebAssembly session reached the iPhone inbox. Simulated resume checks now time out a stalled list, thread or state read independently after eight seconds. A state timeout leaves an upload running. Browser checks cover offline restart and conflicting locks. Verify real suspension and delivery."
             },
             {
               "id": "R462",
@@ -3468,10 +3468,10 @@
             {
               "id": "R465",
               "request": "Show the WhatsApp sender and message while the iPhone is locked and Genie is fully closed, without a linked computer. Include group senders, media labels and a choice to hide Lock Screen details.",
-              "progress": 94,
+              "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "Web 10 defaults to previews with a verified binding and preserves an explicit choice to hide them. Chrome and WebKit checked both preferences and sender formatting. Fresh WebKit processes displayed two synthetic arrivals with no windows and kept them unread, including after cache eviction. Verify real locked-screen previews."
+              "note": "With a verified subscription, previews default on and a saved opt-out wins. Chrome and WebKit checked changes of account or preference during a push. Closed-window WebKit tests retained unread messages, reused repaired modules after eviction and skipped downloads on a busy database. Real locked-screen previews still require verification."
             },
             {
               "id": "R466",

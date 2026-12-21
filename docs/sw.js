@@ -1,7 +1,7 @@
 // Only versioned public files. Never cache chat requests, invitations or recordings.
 const shell={
-  "index.html": "40d890d4db2513f1b44d4f0592b11729639da9aa43486e8db48277ed6fc57210",
-  "iphone/app.css": "ba47251374337cace02bd09240634e2e070145efce208016c25b4de56b1f4777",
+  "index.html": "e05a3c15205709fda50dd5462416c9df891adff79b28fe9a0017f08835610b60",
+  "iphone/app.css": "9b1f4450581b1fa5a73845a490ed56fda0a6c72b6c134d6aae6d5be00c5d5fab",
   "app.webmanifest": "b1b86c2e30eca090c988b95a517c05a80eacab11f5be9aae4f2d4a1c4af08930",
   "iphone/icon-180.png": "f0e1943df7f368cd6b4fe8eec05fda03acd8e2dbe846f44833a5fce053f0a131",
   "iphone/icon-192.png": "e4255c7d4edeb2acdd2c6346a130d53a8104b1ca24a461881a71dc86575eed2f",
@@ -16,9 +16,9 @@ const shell={
   "iphone/wa/sqlite3.wasm": "179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5",
   "iphone/telegram.js": "130ac374fbcd596111dcedd29e68f104ee370779579d9a8d5f5c55ece21804f7"
 };
-const prefix='genie-root-',cacheName=prefix+'277f6f8f145652f57ab5';
-const release=10;
-const page='eb0d3f8c3a6bb9aa419a';
+const prefix='genie-root-',cacheName=prefix+'a6baaf62442e4fee370a';
+const release=11;
+const page='f0fc54b88b355cd032cf';
 const here=path=>new URL(path,self.registration.scope).href;
 const allow=new Map([...Object.keys(shell),...Object.keys(optional)].map(path=>[here(path),path]));
 // Keep large public connectors in their own content-addressed caches. A
@@ -30,25 +30,59 @@ const family=path=>modules+path+':';
 const bucket=path=>optional[path]?family(path)+optional[path]:cacheName;
 const shellName=name=>name.startsWith(prefix)&&/^[a-f0-9]{20}$/.test(name.slice(prefix.length));
 const moduleName=name=>name.startsWith(modules)&&/^[-./\w]+:[a-f0-9]{64}$/.test(name.slice(modules.length));
-// Some persistent WebKit profiles accept Cache.put and subsequently
-// return a miss. Only in that case, store verified public bytes in
-// IndexedDB. Keep this distinct from all chat and pairing databases.
-async function backup(mode,run){
- const db=await new Promise((resolve,reject)=>{
-  const open=indexedDB.open(prefix+'offline-shell',1);
-  open.onupgradeneeded=()=>open.result.createObjectStore('files');
-  open.onerror=()=>reject(open.error);
-  open.onsuccess=()=>resolve(open.result)
- });
- try{
-  return await new Promise((resolve,reject)=>{
-   const tx=db.transaction('files',mode);
-   tx.onabort=()=>reject(tx.error);
-   const request=run(tx.objectStore('files'));
-   tx.oncomplete=()=>resolve(request?.result)
-  })
- }finally{db.close()}
+// BEGIN publicFiles
+function publicFiles(prefix){
+ // Some persistent WebKit profiles accept Cache.put and subsequently
+ // return a miss. Only in that case, store verified public bytes in
+ // IndexedDB. Keep this distinct from all chat and pairing databases.
+ async function backup(mode,run){
+  const db=await new Promise((resolve,reject)=>{
+   const open=indexedDB.open(prefix+'offline-shell',1);
+   open.onupgradeneeded=()=>open.result.createObjectStore('files');
+   open.onerror=()=>reject(open.error);
+   open.onsuccess=()=>resolve(open.result)
+  });
+  try{
+   return await new Promise((resolve,reject)=>{
+    const tx=db.transaction('files',mode);
+    tx.onabort=()=>reject(tx.error);
+    const request=run(tx.objectStore('files'));
+    tx.oncomplete=()=>resolve(request?.result)
+   })
+  }finally{db.close()}
+ }
+ async function matches(file,expected){
+  const digest=await crypto.subtle.digest('SHA-256',file.bytes);
+  return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')===expected
+ }
+ function restore(file){
+  return new Response(file.bytes,{headers:{'Content-Type':file.type}})
+ }
+ async function save(name,url,file,replacing=false){
+  let cache;
+  try{
+   cache=await caches.open(name);
+   await cache.put(url,restore(file));
+   if(await cache.match(url)){
+    // Never let a stale fallback undo a repair after cache eviction.
+    if(replacing)await backup('readwrite',s=>s.delete([name,url])).catch(()=>{});
+    return
+   }
+  }catch{}
+  await backup('readwrite',store=>store.put(file,[name,url]));
+  // Avoid duplicate copies on disk if this cache claims to accept writes.
+  if(cache)await cache.delete(url).catch(()=>{})
+ }
+ async function read(name,url){
+  const saved=await caches.match(url,{cacheName:name}).catch(()=>null);
+  if(saved)return saved;
+  const copy=await backup('readonly',store=>store.get([name,url])).catch(()=>null);
+  if(copy)return restore(copy)
+ }
+ return {backup,save,read,matches,restore}
 }
+// END publicFiles
+const {backup,save,read,matches,restore}=publicFiles(prefix);
 async function versions(){
  const names=new Set(await caches.keys());
  // WebKit may have discarded the empty Cache entry while our copy survives.
@@ -83,34 +117,6 @@ async function verified(url,expected){
   if(await matches(file,expected))return file
  }catch{}
  throw Object.assign(Error('Incomplete site deployment'),{mismatch:true})
-}
-async function matches(file,expected){
- const digest=await crypto.subtle.digest('SHA-256',file.bytes);
- return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')===expected
-}
-function restore(file){
- return new Response(file.bytes,{headers:{'Content-Type':file.type}})
-}
-async function save(name,url,file,replacing=false){
- let cache;
- try{
-  cache=await caches.open(name);
-  await cache.put(url,restore(file));
-  if(await cache.match(url)){
-   // Never let a stale fallback undo a repair after cache eviction.
-   if(replacing)await backup('readwrite',s=>s.delete([name,url])).catch(()=>{});
-   return
-  }
- }catch{}
- await backup('readwrite',store=>store.put(file,[name,url]));
- // Avoid duplicate copies on disk if this cache claims to accept writes.
- if(cache)await cache.delete(url).catch(()=>{})
-}
-async function read(name,url){
- const saved=await caches.match(url,{cacheName:name}).catch(()=>null);
- if(saved)return saved;
- const copy=await backup('readonly',store=>store.get([name,url])).catch(()=>null);
- if(copy)return restore(copy)
 }
 // Verify even apparently complete entries during an update or repair. Only
 // the fixed shell and previously downloaded optional assets are eligible.

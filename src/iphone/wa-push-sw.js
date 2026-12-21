@@ -32,12 +32,14 @@ async function localCard(views){
  const title=clean(card.title,64),body=clean(card.options.body,270);
  if(title&&body)return {title,body,ticket}
 }
-async function providerCard(event,canWake,he,deadline,state){
+async function providerCard(event,canWake,he,deadline,state,config){
  // No window required. A push may offer a complete notification or
  // simply wake the on-device client. Never accept arbitrary text or IDs.
+ state.wake='unlinked';
  const sub=await self.registration.pushManager?.getSubscription();
  const key=await genieWaProvider(sub);
- if(!key||!await genieWaReceipt('bound',key))return;
+ if(!key||key!==config.provider)return;
+ delete state.wake;
  let notice=event.notification;
  if(!notice){
   let payload;
@@ -49,29 +51,37 @@ async function providerCard(event,canWake,he,deadline,state){
  if(title&&body&&!/^(?:[\d\s()+.-]+|WhatsApp(?: Web)?|Genie(?: Chat)?)$/i.test(title)&&
     !/^(?:new (?:whatsapp )?message|הודעה חדשה(?: ב־WhatsApp)?)[.!]?$/i.test(body))return {title,body}
  if(!canWake)return;
- const binding=await genieWaReceipt('account');
- if(!binding)return;
+ const binding=config.account;
+ if(!binding){state.wake='unlinked';return}
  state.wake='timeout';
- return coldCard(binding,he,deadline,state)
+ return coldCard(binding,he,deadline,state,config.legacy)
 }
 async function display(event){
  const deadline=Date.now()+5800,state={};
  const own=self.registration.scope===self.location.origin+'/iphone/wa-alerts/';
- const locale=own&&await within(genieWaReceipt('locale'),300);
- const he=/^(he|iw)\b/i.test(locale||self.navigator.language);
- const views=await within(self.clients.matchAll({type:'window',includeUncontrolled:true})
-  .then(all=>all.filter(v=>inbox(v.url))),500);
+ // Take one consistent snapshot while the browser locates app windows.
+ const [config,views]=await Promise.all([
+  own&&within(genieWaReceipt('config'),1300),
+  within(self.clients.matchAll({type:'window',includeUncontrolled:true})
+   .then(all=>all.filter(v=>inbox(v.url))),500)
+ ]);
+ const he=/^(he|iw)\b/i.test(config?.locale||self.navigator.language);
  const background=event.isTrusted&&views&&!views.some(v=>v.visibilityState==='visible');
  const options={body:he?'הודעה חדשה ב־WhatsApp':'New WhatsApp message',
   lang:he?'he':'en',dir:he?'rtl':'ltr',icon:'/iphone/icon-192.png',tag:'genie-wa-remote'};
  let card,requested=false;
  if(event.isTrusted&&own){
   card=await within((async()=>{
-   if(!await genieWaReceipt('previews'))return;
+   if(!config?.previews)return;
    requested=true;
    const local=await localCard(views||[]);
-   const result=local||await providerCard(event,background,he,deadline,state);
-   if(result&&await genieWaReceipt('previews'))return result
+   const result=local||await providerCard(event,background,he,deadline,state,config);
+   if(!result)return;
+   // Discard both local and provider details after a pending unsubscribe,
+   // account change or privacy switch, even if the sync itself succeeded.
+   const current=await genieWaReceipt('config');
+   if(current?.previews&&current.provider===config.provider&&current.account===config.account)return result;
+   delete state.wake
   })(),Math.max(0,deadline-Date.now()))
  }
  if(card){

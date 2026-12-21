@@ -5,7 +5,7 @@
  if(window.genieInstall?.shouldShow())return;
  const key='genie.iphone.wa.session.v1';
  let linked=false,worker=null,serial=0,leaving=false,retryAt=0;
- let activeLink=false,remote=null,wakeTimer=0,nextRevision=0;
+ let activeLink=false,remote=null,wake=null,nextRevision=0;
  try{linked=localStorage.getItem(key)==='1'}catch{}
  function remember(value){
   if(linked===value)return;
@@ -56,7 +56,9 @@
  function finish(id,result){
   const job=pending.get(id);
   if(!job)return;
-  clearTimeout(job.timer);pending.delete(id);
+  clearTimeout(job.timer);
+  if(job.wake)clearTimeout(job.wake);
+  pending.delete(id);
   job.resolve(result)
  }
  function stop(error='cancelled',ended=false){
@@ -133,7 +135,8 @@
     if(!result||Array.isArray(result)||typeof result!=='object')throw Error()
    }catch{return fail('connection')}
    if(!ready&&['busy','unsupported','storage','unavailable'].includes(result.error))return fail(result.error);
-   ready=true;clearWake();
+   ready=true;
+   if(wake)wake.answered=true;
    if(job.op==='statusUpdates'&&'revision' in result)result.revision=revision(result.revision);
    const ended=!result.error&&(job.op==='logout'||job.op==='cancel'&&!result.linked);
    if(!result.error){
@@ -175,10 +178,13 @@
    const timer=setTimeout(()=>{
     if(!pending.has(id))return;
     finish(id,{error:'timeout'});
-    if(op==='state'||pair)stop('connection')
+    // A local state probe must never cut short a longer send or upload.
+    if(pair||op==='state'&&readyToUpdate())stop('connection')
    },limit);
    const read=reads.has(op)||op==='browserAlert'&&request.phase!=='disable';
-   pending.set(id,{resolve,timer,op,read});
+   const job={resolve,timer,op,read};
+   pending.set(id,job);
+   guardRead(id,job);
    try{worker.postMessage({id,request:JSON.stringify(request)})}catch{stop('connection')}
   })
  }
@@ -248,7 +254,27 @@
  // foreground state read then used to leave the entire poll waiting 85 s.
  // Only retire an unresponsive established worker waiting on local reads.
  // Never interrupt a pairing handoff or restart a send or other mutation.
- function clearWake(){clearTimeout(wakeTimer);wakeTimer=0}
+ const wakeLimit=8000,wakeReads=new Set(['state','list','thread']);
+ function clearWake(){
+  if(!wake)return;
+  wake=null;
+  for(const job of pending.values())if(job.wake)clearTimeout(job.wake)
+ }
+ // A successful avatar or alert reply proves the worker is alive, but
+ // cannot settle a missing timeline reply. Give each resumed local read
+ // its own deadline, including reads still waiting when the page froze.
+ function guardRead(id,job){
+  const guard=wake;
+  if(!guard||!wakeReads.has(job.op)||Date.now()>=guard.until)return;
+  job.wake=setTimeout(function check(){
+   if(guard!==wake||!pending.has(id)||leaving||document.hidden||!activeLink)return;
+   if(guard.answered)return finish(id,{error:'timeout'});
+   // A slow write may be occupying the worker. Keep its original timeout.
+   if(!readyToUpdate()){job.wake=setTimeout(check,wakeLimit);return}
+   stop('connection');
+   window.waChat?.activity?.wake?.()
+  },wakeLimit)
+ }
  function suspend(){
   clearWake();clearGrants();
   if(activeLink)for(const [id,job] of pending){
@@ -260,15 +286,11 @@
   retryAt=0;
   if(!linked)return;
   window.waChat?.activity?.wake?.();
-  if(!activeLink||wakeTimer)return;
-  window.geniePush?.wa?.refresh?.();
-  wakeTimer=setTimeout(()=>{
-   wakeTimer=0;
-   if(leaving||document.hidden||!activeLink)return;
-   if(!readyToUpdate()||![...pending.values()].some(({op})=>op==='state'||op==='list'||op==='thread'))return;
-   stop('connection');
-   window.waChat?.activity?.wake?.()
-  },8000)
+  if(!activeLink||wake&&Date.now()<wake.until)return;
+  clearWake();
+  wake={until:Date.now()+wakeLimit,answered:false};
+  for(const [id,job] of pending)guardRead(id,job);
+  window.geniePush?.wa?.refresh?.()
  }
  document.addEventListener('visibilitychange',()=>document.hidden?suspend():resume());
  // A frozen page can return immediately after approval in WhatsApp. Keep

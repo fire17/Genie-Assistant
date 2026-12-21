@@ -197,6 +197,57 @@ test('resume and updates protect pending sends and uploads, allow polling and ne
  assert.equal(host.readyToUpdate(),false);await save;
  assert.equal(host.readyToUpdate(),true)
 });
+test('unrelated replies do not strand a resumed timeline or kill a responding worker',async()=>{
+ const app=suspendable(),worker=await app.link();
+ const room={op:'thread',jid:'synthetic'};
+ const stale=app.send(room);
+ app.hide();app.show();app.events.pageshow({persisted:true});
+ const avatar=app.send({op:'avatar',jid:'synthetic'});
+ worker.answer(2,{});await avatar;
+ assert.equal(app.tick(8000),1);
+ assert.equal((await stale).error,'timeout');
+ assert(!worker.closed);
+ const fresh=app.send(room);
+ worker.answer(1,{messages:[{id:'obsolete'}]});
+ worker.answer(3,{messages:[{id:'fresh'}]});
+ assert.deepEqual((await fresh).messages,[{id:'fresh'}]);
+ assert.equal(app.tick(8000),0);
+ assert.equal(app.tick(85000),0)
+});
+test('suspending again disarms wake checks and keeps pending inbox reads safe',async()=>{
+ const app=suspendable(),worker=await app.link();
+ app.hide();app.show();
+ const list=app.send({op:'list'});
+ app.hide();assert.equal(app.tick(8000),0);
+ app.show();
+ const poll=app.send({op:'state'});
+ worker.answer(2,{linked:true,phase:'online'});
+ await poll;
+ assert.equal(app.tick(8000),1);
+ assert.equal((await list).error,'timeout');
+ assert(!worker.closed);
+ assert.equal(app.tick(85000),0)
+});
+test('a state timeout cannot terminate an authorized upload midway or replay it',async()=>{
+ const app=suspendable(),worker=await app.link();
+ const begin={op:'beginUpload',kind:'upload',jid:'synthetic'},transfer='a'.repeat(36);
+ app.tap(begin);
+ assert.deepEqual(await app.send({...begin,transfer}),{});
+ const upload=app.send({op:'upload',transfer,jid:begin.jid});
+ app.hide();app.show();
+ const poll=app.send({op:'state'});
+ assert.equal(app.tick(8000),1);assert(!worker.closed);
+ assert.equal(app.tick(85000),1);
+ assert.equal(app.tick(8000),0);
+ assert.equal((await poll).error,'timeout');
+ assert(!worker.closed);
+ assert.equal(app.host.readyToUpdate(),false);
+ worker.answer(1,{id:'delivered'});
+ assert.equal((await upload).id,'delivered');
+ assert.equal(app.host.readyToUpdate(),true);
+ assert.deepEqual(worker.calls.map(c=>c.op),['pairQR','upload','state']);
+ assert.equal(app.tick(900000),0)
+});
 test('a manual restore after a startup failure is immediate and revocation clears the resume bit',async()=>{
  const storage=new Map(),app=setup(storage);
  const old=await app.link();app.events.pagehide();assert(old.closed);

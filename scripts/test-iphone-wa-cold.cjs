@@ -69,6 +69,7 @@ self.addEventListener('message', e => {
       const started = Date.now()
       await display({isTrusted:true,data:mode === 'timeout' ? {json:()=>({notification:{title:'WhatsApp',body:'New message'}})} : null})
       response.elapsed = Date.now() - started
+      response.compiled = !!(sqlite || engineModule)
       response.closed = fixtureClose
       response.released = !self.genieStore && !self.genieWake
       response.dials = fixtureDials - start
@@ -152,6 +153,7 @@ async function wake(page, mode, account, {reboot, downloads = 0} = {}) {
   assert.equal(reply.error, undefined)
   if (mode !== 'busy') assert.equal(reply.windows, 0)
   if (reboot) assert.equal(reply.cold, true, 'Start without loaded modules')
+  if (mode === 'busy' && apple) assert.equal(reply.compiled, false, 'Do not load the engine when the database is already in use')
   assert.equal(reply.downloads, downloads, 'Fetch public modules only after eviction')
   assert.equal(reply.cards.length, 1)
   const [{title, options}] = reply.cards
@@ -229,21 +231,45 @@ async function run() {
     // /control is outside the inbox and holds the real foreground lock.
     await wake(page, 'busy', account)
     let current = page
-    for (const body of ['Old body', 'Edited while open']) {
+    const rounds = apple ? ['cached', 'evicted', 'recovered', 'damaged'] : ['cached', 'warm']
+    for (const round of rounds) {
+      const body = round === 'cached' ? 'Old body' : 'Edited while open'
       // Preserve the registration, consent, binding and SQLite profile through
       // a full WebKit restart. On the second restart only public assets are gone.
-      const evict = apple && body === 'Edited while open'
+      const evict = round === 'evicted'
       if (evict) await current.evaluate(() => new Promise((resolve, reject) => {
         const req = indexedDB.deleteDatabase('genie-root-offline-shell')
         req.onsuccess = () => resolve()
         req.onerror = req.onblocked = () => reject(Error('Public cache eviction failed'))
       }))
+      if (round === 'damaged') await current.evaluate(async () => {
+        const url = location.origin + '/iphone/wa/sqlite3.wasm'
+        const bytes = await (await fetch(url)).arrayBuffer()
+        const hash = await crypto.subtle.digest('SHA-256', bytes)
+        const digest = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2,'0')).join('')
+        const name = 'modules-genie-root-iphone/wa/sqlite3.wasm:' + digest
+        const cache = await caches.open(name)
+        await cache.put(url, new Response('damaged'))
+        const request = indexedDB.open('genie-root-offline-shell', 1)
+        request.onupgradeneeded = () => request.result.createObjectStore('files')
+        const db = await new Promise((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        })
+        const tx = db.transaction('files', 'readwrite')
+        tx.objectStore('files').put({bytes:new ArrayBuffer(4)}, [name, url])
+        await new Promise((resolve, reject) => {
+          tx.oncomplete = resolve
+          tx.onabort = () => reject(tx.error)
+        })
+        db.close()
+      })
       if (apple) {
         await context.close()
         context = await launch()
         current = await open()
       }
-      await wake(current, 'offline', undefined, {reboot:apple, downloads:evict ? 2 : 0})
+      await wake(current, 'offline', undefined, {reboot:apple, downloads:evict ? 2 : round === 'damaged' ? 1 : 0})
       current = await open()
       const reopened = await state(current)
       assert.equal(reopened.account, account)

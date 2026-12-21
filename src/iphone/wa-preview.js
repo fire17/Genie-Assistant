@@ -34,7 +34,7 @@ window.genieWaPreview=(()=>{
    const key=await genieWaProvider(sub);
    const digest=await genieWaAccount(account);
    if(!key)return false;
-   const ok=await genieWaReceipt('bind',{key,locale:document.documentElement.lang,account:digest});
+   const ok=await genieWaReceipt('bind',{key,locale:document.documentElement.lang,account:digest,legacy:location.pathname==='/iphone/app.html'});
    if(ok)await refresh();
    return !!(ok&&digest)
   }catch{return false}

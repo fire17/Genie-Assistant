@@ -16,14 +16,24 @@ async function genieWaReceipt(op,value){
    const db=open.result;
    if(done){db.close();return}
    try{
-    const read=['read','choice','previews','bound','locale','lastAlert','account','wake'].includes(op);
+    const read=['read','choice','previews','bound','config','locale','lastAlert','account','wake'].includes(op);
     const tx=db.transaction('flags',read?'readonly':'readwrite');
     const store=tx.objectStore('flags');
+    if(op==='config'){
+     const [preview,provider,account,locale,legacy]=['previews','provider','account','language','legacy'].map(name=>store.get(name));
+     const fixed=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)?v:null;
+     tx.oncomplete=()=>finish({
+      previews:preview.result===true,provider:fixed(provider.result),account:fixed(account.result),
+      locale:['he','en'].includes(locale.result)?locale.result:null,legacy:legacy.result===true
+     });
+     tx.onabort=()=>finish(false);
+     return
+    }
     const key=op==='account'?'account':op==='wake'?'wake':op==='lastAlert'?'lastAlert':op==='locale'?'language':op==='bound'?'provider':
      ['choice','previews','allow','hide','bind'].includes(op)?'previews':'background';
     const get=store.get(key);
     get.onsuccess=()=>{
-     if(op==='forget'){store.delete(key);store.delete('provider');store.delete('language');store.delete('account')}
+     if(op==='forget'){store.delete(key);store.delete('provider');store.delete('language');store.delete('account');store.delete('legacy')}
      if(['forget','arm','allow','hide'].includes(op)){store.delete('lastAlert');store.delete('wake')}
      if(op==='bind'&&/^[a-f0-9]{64}$/.test(value?.key)){
       // Apply the default once, in the same transaction as the verified
@@ -33,6 +43,7 @@ async function genieWaReceipt(op,value){
        if(get.result===undefined)store.put(true,'previews')
       }
       else store.delete('account');
+      store.put(value.legacy===true,'legacy');
       store.put(value.key,'provider');store.put(value.locale==='he'?'he':'en','language')
      }
      if(op==='allow'||op==='hide')store.put(op==='allow',key);
@@ -121,6 +132,58 @@ function genieWaCard(detail,he,plainPreview){
  return {title,body:(detail.group&&sender?sender+': ':'')+body}
 }
 // END genieWaCard
+// BEGIN publicFiles
+function publicFiles(prefix){
+ // Some persistent WebKit profiles accept Cache.put and subsequently
+ // return a miss. Only in that case, store verified public bytes in
+ // IndexedDB. Keep this distinct from all chat and pairing databases.
+ async function backup(mode,run){
+  const db=await new Promise((resolve,reject)=>{
+   const open=indexedDB.open(prefix+'offline-shell',1);
+   open.onupgradeneeded=()=>open.result.createObjectStore('files');
+   open.onerror=()=>reject(open.error);
+   open.onsuccess=()=>resolve(open.result)
+  });
+  try{
+   return await new Promise((resolve,reject)=>{
+    const tx=db.transaction('files',mode);
+    tx.onabort=()=>reject(tx.error);
+    const request=run(tx.objectStore('files'));
+    tx.oncomplete=()=>resolve(request?.result)
+   })
+  }finally{db.close()}
+ }
+ async function matches(file,expected){
+  const digest=await crypto.subtle.digest('SHA-256',file.bytes);
+  return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')===expected
+ }
+ function restore(file){
+  return new Response(file.bytes,{headers:{'Content-Type':file.type}})
+ }
+ async function save(name,url,file,replacing=false){
+  let cache;
+  try{
+   cache=await caches.open(name);
+   await cache.put(url,restore(file));
+   if(await cache.match(url)){
+    // Never let a stale fallback undo a repair after cache eviction.
+    if(replacing)await backup('readwrite',s=>s.delete([name,url])).catch(()=>{});
+    return
+   }
+  }catch{}
+  await backup('readwrite',store=>store.put(file,[name,url]));
+  // Avoid duplicate copies on disk if this cache claims to accept writes.
+  if(cache)await cache.delete(url).catch(()=>{})
+ }
+ async function read(name,url){
+  const saved=await caches.match(url,{cacheName:name}).catch(()=>null);
+  if(saved)return saved;
+  const copy=await backup('readonly',store=>store.get([name,url])).catch(()=>null);
+  if(copy)return restore(copy)
+ }
+ return {backup,save,read,matches,restore}
+}
+// END publicFiles
 // This module is included only in the provider's push service worker.
 // A WebKit worker can use the original SQLite pool directly when the
 // installed browser exposes synchronous OPFS here. Never export the DB,
@@ -129,65 +192,68 @@ import {database, name as storeName, sqliteInit, wakeGate} from './wa/worker.js'
 
 const wakeAssets={"engine.wasm.gz":"b376605cd25d197984ce41fbc3e9e5b2f0e7fba597e3ca65ae4a4b4638b124c7","sqlite3.wasm":"179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5"};
 
-async function storedModule(prefix,name,url){
- const response=await caches.match(url,{cacheName:name}).catch(()=>null);
- if(response)return response.arrayBuffer();
- // Match the installed app's WebKit CacheStorage fallback (public bytes only).
- return new Promise((resolve,reject)=>{
-  const open=indexedDB.open(prefix+'offline-shell',1);
-  open.onupgradeneeded=()=>open.transaction.abort();
-  open.onerror=open.onblocked=()=>reject();
-  open.onsuccess=()=>{
-   const db=open.result;
-   try{
-    const tx=db.transaction('files','readonly');
-    const get=tx.objectStore('files').get([name,url]);
-    tx.oncomplete=()=>resolve(get.result?.bytes);
-    tx.onabort=()=>reject()
-   }catch{reject()}finally{db.close()}
-  }
- })
-}
+// Use the same digest-addressed cache as the app. A cold worker may
+// outlive a cache eviction, so retain only verified public bytes for the
+// next launch. A blocked cache write must not prevent the current wake.
+const wakeCaches=[false,true].map(legacy=>{
+ const prefix=legacy?'genie-iphone-':'genie-root-';
+ return {...publicFiles(prefix),key:(file,digest)=>
+  'modules-'+prefix+(legacy?'':'iphone/')+'wa/'+file+':'+digest}
+});
 
-async function wakeModule(file,signal){
+async function wakeModule(file,signal,legacy){
  const digest=wakeAssets[file];
  const url=new URL('/iphone/wa/'+file,self.location.origin).href;
- let bytes;
- for(const prefix of ['genie-root-','genie-iphone-']){
-  const path=(prefix==='genie-root-'?'iphone/':'')+'wa/'+file;
-  bytes=await storedModule(prefix,'modules-'+prefix+path+':'+digest,url).catch(()=>null);
-  if(bytes)break
+ let bytes,repair=false;
+ const target=wakeCaches[legacy?1:0];
+ for(const cache of [target,wakeCaches[legacy?0:1]]){
+  if(signal.aborted)throw Error('expired');
+  const stored=await cache.read(cache.key(file,digest),url).catch(()=>null);
+  if(!stored)continue;
+  const candidate=await stored.arrayBuffer().catch(()=>null);
+  if(candidate&&await cache.matches({bytes:candidate},digest)){
+   bytes=candidate;break
+  }
+  if(cache===target)repair=true
  }
  if(signal.aborted)throw Error('expired');
+ let saved;
  if(!bytes){
-  // Storage eviction must not allow mixed releases. Only accept this
-  // service worker build's two fixed, digest-pinned public binaries.
   const response=await fetch(url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal});
   if(!response.ok)throw Error('asset');
-  bytes=await response.arrayBuffer()
+  bytes=await response.arrayBuffer();
+  if(!await target.matches({bytes},digest)||signal.aborted)throw Error('asset');
+  const type=file.endsWith('.gz')?'application/gzip':'application/wasm';
+  saved=within(target.save(target.key(file,digest),url,{bytes,type},repair),500)
  }
- const hash=await crypto.subtle.digest('SHA-256',bytes);
- if(signal.aborted||Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')!==digest)throw Error('asset');
- if(!file.endsWith('.gz'))return WebAssembly.compile(bytes);
- const stream=new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'));
- return WebAssembly.compileStreaming(new Response(stream,{headers:{'Content-Type':'application/wasm'}}))
+ if(signal.aborted)throw Error('expired');
+ const wasm=file.endsWith('.gz')?
+  WebAssembly.compileStreaming(new Response(new Response(bytes).body.pipeThrough(new DecompressionStream('gzip')),
+   {headers:{'Content-Type':'application/wasm'}})):
+  WebAssembly.compile(bytes);
+ const [compiled]=await Promise.all([wasm,saved]);
+ return compiled
 }
 
 let sqlite, pool, engineModule, waking;
-async function prepareWake(signal){
+async function prepareWake(signal,legacy){
  if(!sqlite){
   self.sqlite3ApiConfig={disable:{vfs:{opfs:true,'opfs-vfs':true,'opfs-wl':true}}};
-  const module=await wakeModule('sqlite3.wasm',signal);
+  const module=await wakeModule('sqlite3.wasm',signal,legacy);
   sqlite=await sqliteInit({instantiateWasm(imports,done){
    done(new WebAssembly.Instance(module,imports),module)
   }})
  }
 }
 
-async function runWake(binding,until,signal){
+async function runWake(binding,until,signal,legacy){
  let phase='assets';
  try{
-  await Promise.all([prepareWake(signal),engineModule||wakeModule('engine.wasm.gz',signal).then(m=>engineModule=m)]);
+  // A suspended inbox can still hold the database. Avoid tens of MB of
+  // compilation and downloads when it cannot be opened. The real exclusive
+  // lock is acquired separately so foreground startup never waits for I/O.
+  if(!engineModule&&!await navigator.locks.request(storeName,{ifAvailable:true},lock=>!!lock))return {status:'busy'};
+  await Promise.all([prepareWake(signal,legacy),engineModule||wakeModule('engine.wasm.gz',signal,legacy).then(m=>engineModule=m)]);
   if(signal.aborted||Date.now()>=until)return {status:'timeout'};
   phase='storage';
   // The outer lock lets the foreground wait for this short operation
@@ -230,9 +296,10 @@ async function runWake(binding,until,signal){
  }catch{return {status:signal.aborted?'timeout':phase}}
 }
 async function wakeAllowed(binding){
- return await genieWaReceipt('previews')&&await genieWaReceipt('account')===binding
+ const config=await genieWaReceipt('config');
+ return config?.previews&&config.account===binding
 }
-async function coldCard(binding,he,deadline,state){
+async function coldCard(binding,he,deadline,state,legacy=false){
  if(!self.FileSystemFileHandle?.prototype?.createSyncAccessHandle||!navigator.storage?.getDirectory||
     !navigator.locks||!self.WebSocket||!self.DecompressionStream||!self.WebAssembly?.compileStreaming){
   state.wake='unsupported';return
@@ -240,7 +307,7 @@ async function coldCard(binding,he,deadline,state){
  if(!waking){
   const abort=new AbortController();
   const timer=setTimeout(()=>abort.abort(),Math.max(0,deadline-Date.now()-150));
-  const work=runWake(binding,deadline-250,abort.signal).finally(()=>{clearTimeout(timer);waking=null});
+  const work=runWake(binding,deadline-250,abort.signal,legacy).finally(()=>{clearTimeout(timer);waking=null});
   waking={work,binding}
  }
  if(waking.binding!==binding)return;
@@ -287,12 +354,14 @@ async function localCard(views){
  const title=clean(card.title,64),body=clean(card.options.body,270);
  if(title&&body)return {title,body,ticket}
 }
-async function providerCard(event,canWake,he,deadline,state){
+async function providerCard(event,canWake,he,deadline,state,config){
  // No window required. A push may offer a complete notification or
  // simply wake the on-device client. Never accept arbitrary text or IDs.
+ state.wake='unlinked';
  const sub=await self.registration.pushManager?.getSubscription();
  const key=await genieWaProvider(sub);
- if(!key||!await genieWaReceipt('bound',key))return;
+ if(!key||key!==config.provider)return;
+ delete state.wake;
  let notice=event.notification;
  if(!notice){
   let payload;
@@ -304,29 +373,37 @@ async function providerCard(event,canWake,he,deadline,state){
  if(title&&body&&!/^(?:[\d\s()+.-]+|WhatsApp(?: Web)?|Genie(?: Chat)?)$/i.test(title)&&
     !/^(?:new (?:whatsapp )?message|הודעה חדשה(?: ב־WhatsApp)?)[.!]?$/i.test(body))return {title,body}
  if(!canWake)return;
- const binding=await genieWaReceipt('account');
- if(!binding)return;
+ const binding=config.account;
+ if(!binding){state.wake='unlinked';return}
  state.wake='timeout';
- return coldCard(binding,he,deadline,state)
+ return coldCard(binding,he,deadline,state,config.legacy)
 }
 async function display(event){
  const deadline=Date.now()+5800,state={};
  const own=self.registration.scope===self.location.origin+'/iphone/wa-alerts/';
- const locale=own&&await within(genieWaReceipt('locale'),300);
- const he=/^(he|iw)\b/i.test(locale||self.navigator.language);
- const views=await within(self.clients.matchAll({type:'window',includeUncontrolled:true})
-  .then(all=>all.filter(v=>inbox(v.url))),500);
+ // Take one consistent snapshot while the browser locates app windows.
+ const [config,views]=await Promise.all([
+  own&&within(genieWaReceipt('config'),1300),
+  within(self.clients.matchAll({type:'window',includeUncontrolled:true})
+   .then(all=>all.filter(v=>inbox(v.url))),500)
+ ]);
+ const he=/^(he|iw)\b/i.test(config?.locale||self.navigator.language);
  const background=event.isTrusted&&views&&!views.some(v=>v.visibilityState==='visible');
  const options={body:he?'הודעה חדשה ב־WhatsApp':'New WhatsApp message',
   lang:he?'he':'en',dir:he?'rtl':'ltr',icon:'/iphone/icon-192.png',tag:'genie-wa-remote'};
  let card,requested=false;
  if(event.isTrusted&&own){
   card=await within((async()=>{
-   if(!await genieWaReceipt('previews'))return;
+   if(!config?.previews)return;
    requested=true;
    const local=await localCard(views||[]);
-   const result=local||await providerCard(event,background,he,deadline,state);
-   if(result&&await genieWaReceipt('previews'))return result
+   const result=local||await providerCard(event,background,he,deadline,state,config);
+   if(!result)return;
+   // Discard both local and provider details after a pending unsubscribe,
+   // account change or privacy switch, even if the sync itself succeeded.
+   const current=await genieWaReceipt('config');
+   if(current?.previews&&current.provider===config.provider&&current.account===config.account)return result;
+   delete state.wake
   })(),Math.max(0,deadline-Date.now()))
  }
  if(card){

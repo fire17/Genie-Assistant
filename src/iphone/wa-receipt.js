@@ -16,14 +16,24 @@ async function genieWaReceipt(op,value){
    const db=open.result;
    if(done){db.close();return}
    try{
-    const read=['read','choice','previews','bound','locale','lastAlert','account','wake'].includes(op);
+    const read=['read','choice','previews','bound','config','locale','lastAlert','account','wake'].includes(op);
     const tx=db.transaction('flags',read?'readonly':'readwrite');
     const store=tx.objectStore('flags');
+    if(op==='config'){
+     const [preview,provider,account,locale,legacy]=['previews','provider','account','language','legacy'].map(name=>store.get(name));
+     const fixed=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)?v:null;
+     tx.oncomplete=()=>finish({
+      previews:preview.result===true,provider:fixed(provider.result),account:fixed(account.result),
+      locale:['he','en'].includes(locale.result)?locale.result:null,legacy:legacy.result===true
+     });
+     tx.onabort=()=>finish(false);
+     return
+    }
     const key=op==='account'?'account':op==='wake'?'wake':op==='lastAlert'?'lastAlert':op==='locale'?'language':op==='bound'?'provider':
      ['choice','previews','allow','hide','bind'].includes(op)?'previews':'background';
     const get=store.get(key);
     get.onsuccess=()=>{
-     if(op==='forget'){store.delete(key);store.delete('provider');store.delete('language');store.delete('account')}
+     if(op==='forget'){store.delete(key);store.delete('provider');store.delete('language');store.delete('account');store.delete('legacy')}
      if(['forget','arm','allow','hide'].includes(op)){store.delete('lastAlert');store.delete('wake')}
      if(op==='bind'&&/^[a-f0-9]{64}$/.test(value?.key)){
       // Apply the default once, in the same transaction as the verified
@@ -33,6 +43,7 @@ async function genieWaReceipt(op,value){
        if(get.result===undefined)store.put(true,'previews')
       }
       else store.delete('account');
+      store.put(value.legacy===true,'legacy');
       store.put(value.key,'provider');store.put(value.locale==='he'?'he':'en','language')
      }
      if(op==='allow'||op==='hide')store.put(op==='allow',key);

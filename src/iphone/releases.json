@@ -1,5 +1,14 @@
 [
   {
+    "version": 11,
+    "previewSetting": true,
+    "title": {"he": "חזרה מהירה לשיחה ושמירה על טיוטות", "en": "Faster return to chats and safer drafts"},
+    "changes": {
+      "he": ["ג׳יני בודקת אם WhatsApp כבר פתוחה לפני טעינת מנוע ההתראות ומתקנת רק קבצים חסרים או פגומים.", "בחזרה לאפליקציה, רשימת השיחות והשיחה הפתוחה מתאוששות בנפרד מסנכרון שנתקע.", "הטיוטה בפתקים אישיים נשמרת גם במעבר מהיר לרקע ובזמן הוספת תמונה.", "אם שמירת הודעה מג׳יני לג׳יני נכשלה בזמן שכתבתם הודעה נוספת, אפשר לנסות שוב בלי לאבד את הטיוטה החדשה."],
+      "en": ["Genie checks whether WhatsApp is already running before loading the notification engine and repairs only missing or damaged files.", "When you return, your chat list and open conversation recover independently from stalled reads.", "Personal notes save your draft when you leave the app, even while a photo is loading.", "If a Genie to Genie message fails to save as you type the next one, you can retry without losing the new draft."]
+    }
+  },
+  {
     "version": 10,
     "previewSetting": true,
     "title": {"he": "התראות WhatsApp בהגדרה אחת", "en": "One setup for WhatsApp alerts"},

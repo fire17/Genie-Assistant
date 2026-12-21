@@ -6,65 +6,68 @@ import {database, name as storeName, sqliteInit, wakeGate} from './wa/worker.js'
 
 const wakeAssets=/*WA_WAKE_ASSETS*/{};
 
-async function storedModule(prefix,name,url){
- const response=await caches.match(url,{cacheName:name}).catch(()=>null);
- if(response)return response.arrayBuffer();
- // Match the installed app's WebKit CacheStorage fallback (public bytes only).
- return new Promise((resolve,reject)=>{
-  const open=indexedDB.open(prefix+'offline-shell',1);
-  open.onupgradeneeded=()=>open.transaction.abort();
-  open.onerror=open.onblocked=()=>reject();
-  open.onsuccess=()=>{
-   const db=open.result;
-   try{
-    const tx=db.transaction('files','readonly');
-    const get=tx.objectStore('files').get([name,url]);
-    tx.oncomplete=()=>resolve(get.result?.bytes);
-    tx.onabort=()=>reject()
-   }catch{reject()}finally{db.close()}
-  }
- })
-}
+// Use the same digest-addressed cache as the app. A cold worker may
+// outlive a cache eviction, so retain only verified public bytes for the
+// next launch. A blocked cache write must not prevent the current wake.
+const wakeCaches=[false,true].map(legacy=>{
+ const prefix=legacy?'genie-iphone-':'genie-root-';
+ return {...publicFiles(prefix),key:(file,digest)=>
+  'modules-'+prefix+(legacy?'':'iphone/')+'wa/'+file+':'+digest}
+});
 
-async function wakeModule(file,signal){
+async function wakeModule(file,signal,legacy){
  const digest=wakeAssets[file];
  const url=new URL('/iphone/wa/'+file,self.location.origin).href;
- let bytes;
- for(const prefix of ['genie-root-','genie-iphone-']){
-  const path=(prefix==='genie-root-'?'iphone/':'')+'wa/'+file;
-  bytes=await storedModule(prefix,'modules-'+prefix+path+':'+digest,url).catch(()=>null);
-  if(bytes)break
+ let bytes,repair=false;
+ const target=wakeCaches[legacy?1:0];
+ for(const cache of [target,wakeCaches[legacy?0:1]]){
+  if(signal.aborted)throw Error('expired');
+  const stored=await cache.read(cache.key(file,digest),url).catch(()=>null);
+  if(!stored)continue;
+  const candidate=await stored.arrayBuffer().catch(()=>null);
+  if(candidate&&await cache.matches({bytes:candidate},digest)){
+   bytes=candidate;break
+  }
+  if(cache===target)repair=true
  }
  if(signal.aborted)throw Error('expired');
+ let saved;
  if(!bytes){
-  // Storage eviction must not allow mixed releases. Only accept this
-  // service worker build's two fixed, digest-pinned public binaries.
   const response=await fetch(url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal});
   if(!response.ok)throw Error('asset');
-  bytes=await response.arrayBuffer()
+  bytes=await response.arrayBuffer();
+  if(!await target.matches({bytes},digest)||signal.aborted)throw Error('asset');
+  const type=file.endsWith('.gz')?'application/gzip':'application/wasm';
+  saved=within(target.save(target.key(file,digest),url,{bytes,type},repair),500)
  }
- const hash=await crypto.subtle.digest('SHA-256',bytes);
- if(signal.aborted||Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')!==digest)throw Error('asset');
- if(!file.endsWith('.gz'))return WebAssembly.compile(bytes);
- const stream=new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'));
- return WebAssembly.compileStreaming(new Response(stream,{headers:{'Content-Type':'application/wasm'}}))
+ if(signal.aborted)throw Error('expired');
+ const wasm=file.endsWith('.gz')?
+  WebAssembly.compileStreaming(new Response(new Response(bytes).body.pipeThrough(new DecompressionStream('gzip')),
+   {headers:{'Content-Type':'application/wasm'}})):
+  WebAssembly.compile(bytes);
+ const [compiled]=await Promise.all([wasm,saved]);
+ return compiled
 }
 
 let sqlite, pool, engineModule, waking;
-async function prepareWake(signal){
+async function prepareWake(signal,legacy){
  if(!sqlite){
   self.sqlite3ApiConfig={disable:{vfs:{opfs:true,'opfs-vfs':true,'opfs-wl':true}}};
-  const module=await wakeModule('sqlite3.wasm',signal);
+  const module=await wakeModule('sqlite3.wasm',signal,legacy);
   sqlite=await sqliteInit({instantiateWasm(imports,done){
    done(new WebAssembly.Instance(module,imports),module)
   }})
  }
 }
 
-async function runWake(binding,until,signal){
+async function runWake(binding,until,signal,legacy){
  let phase='assets';
  try{
-  await Promise.all([prepareWake(signal),engineModule||wakeModule('engine.wasm.gz',signal).then(m=>engineModule=m)]);
+  // A suspended inbox can still hold the database. Avoid tens of MB of
+  // compilation and downloads when it cannot be opened. The real exclusive
+  // lock is acquired separately so foreground startup never waits for I/O.
+  if(!engineModule&&!await navigator.locks.request(storeName,{ifAvailable:true},lock=>!!lock))return {status:'busy'};
+  await Promise.all([prepareWake(signal,legacy),engineModule||wakeModule('engine.wasm.gz',signal,legacy).then(m=>engineModule=m)]);
   if(signal.aborted||Date.now()>=until)return {status:'timeout'};
   phase='storage';
   // The outer lock lets the foreground wait for this short operation
@@ -107,9 +110,10 @@ async function runWake(binding,until,signal){
  }catch{return {status:signal.aborted?'timeout':phase}}
 }
 async function wakeAllowed(binding){
- return await genieWaReceipt('previews')&&await genieWaReceipt('account')===binding
+ const config=await genieWaReceipt('config');
+ return config?.previews&&config.account===binding
 }
-async function coldCard(binding,he,deadline,state){
+async function coldCard(binding,he,deadline,state,legacy=false){
  if(!self.FileSystemFileHandle?.prototype?.createSyncAccessHandle||!navigator.storage?.getDirectory||
     !navigator.locks||!self.WebSocket||!self.DecompressionStream||!self.WebAssembly?.compileStreaming){
   state.wake='unsupported';return
@@ -117,7 +121,7 @@ async function coldCard(binding,he,deadline,state){
  if(!waking){
   const abort=new AbortController();
   const timer=setTimeout(()=>abort.abort(),Math.max(0,deadline-Date.now()-150));
-  const work=runWake(binding,deadline-250,abort.signal).finally(()=>{clearTimeout(timer);waking=null});
+  const work=runWake(binding,deadline-250,abort.signal,legacy).finally(()=>{clearTimeout(timer);waking=null});
   waking={work,binding}
  }
  if(waking.binding!==binding)return;

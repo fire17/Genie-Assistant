@@ -19,13 +19,17 @@ window.genieIphone=(()=>{
   }).catch(()=>{pending.delete(id);failed()})
  }
  function saveNotes(draftOnly=false){
-  clearTimeout(draftTimer);
   if(active===notes)window.genieWide?.refresh();
+  // Hold the timeline until its files are ready. Text drafts are stored
+  // separately and can still be committed while the picker is reading.
+  if(!draftOnly&&[...pending.values()].some(item=>!item))return;
+  clearTimeout(draftTimer);draftTimer=0;
   if(!db||!chats.includes(notes))return;
   const {posts,draft,draftAt,draftSentAt,fav,archived,unread}=notes;
-  if([...pending.values()].some(item=>!item))return;
+  let tx;
   try{
-   const tx=db.transaction('journal','readwrite'),store=tx.objectStore('journal');
+   tx=db.transaction('journal','readwrite');
+   const store=tx.objectStore('journal');
    writes++;
    for(const name of ['complete','abort'])tx.addEventListener(name,()=>writes--,{once:true});
    tx.onabort=failed;
@@ -34,24 +38,38 @@ window.genieIphone=(()=>{
    // Edits, reactions and listen-once playback can all change the same
    // post in place. Only a draft-only write can omit the timeline.
    store.put(posts,'posts');
-   const sent=new Set(pending.keys());
-   const media=new Set(posts.filter(p=>!(p.played&&p.once)).map(post=>post.upload||post.note).filter(Boolean));
-   for(const id of sent)if(media.has(id))store.put(pending.get(id),id);
-   for(const id of priorMedia)if(!media.has(id))store.delete(id);
+   const sent=new Set(pending.keys()),removed=new Set(),media=new Set();
+   for(const post of posts){
+    const id=post.upload||post.note;
+    if(id&&!(post.played&&post.once))media.add(id)
+   }
+   // A post may have disappeared while its first transaction is still
+   // committing. Its key won't be in priorMedia until that commit finishes.
+   for(const id of sent){
+    if(media.has(id))store.put(pending.get(id),id);
+    else removed.add(id)
+   }
+   for(const id of priorMedia)if(!media.has(id))removed.add(id);
+   for(const id of removed)store.delete(id);
    tx.oncomplete=()=>{
     for(const id of sent)pending.delete(id);
-    for(const id of priorMedia)if(!media.has(id)){
+    for(const id of removed){
      const cache=recordings.has(id)?recordings:localPhotos;
      if(cache.has(id)){URL.revokeObjectURL(cache.get(id));cache.delete(id)}
     }
     priorMedia=media
    }
-  }catch{failed()}
+  }catch{
+   // A synchronous clone failure won't abort earlier puts automatically.
+   if(!tx)return failed();
+   try{tx.abort()}catch{failed()}
+  }
  }
  function draftChanged(flush){
   clearTimeout(draftTimer);
   if(flush)saveNotes(true);else draftTimer=setTimeout(()=>saveNotes(true),240)
  }
+ function flushDraft(){if(draftTimer)saveNotes(true)}
  function journal(){
   return new Promise((resolve,reject)=>{
    const req=indexedDB.open('genie-iphone-notes-v1',1);
@@ -66,7 +84,7 @@ window.genieIphone=(()=>{
     history.onsuccess=()=>{
      for(const post of history.result||[]){
       const id=post.upload||post.note;
-      if(!id||post.once&&post.played)continue;
+      if(!id||priorMedia.has(id)||post.once&&post.played)continue;
       priorMedia.add(id);
       const file=store.get(id);
       file.onsuccess=()=>{
@@ -251,6 +269,8 @@ window.genieIphone=(()=>{
   by('stripe').inert=true;
   viewport();openMessages();window.chatFeeds.start();defaultChatKind('both');setMode('inbox');
   window.addEventListener('geniedirectchange',syncDirect);
+  window.addEventListener('pagehide',flushDraft);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushDraft()});
   syncDirect();
   ready=journal().catch(failed);
   window.agentPeer.resume()
@@ -281,7 +301,7 @@ window.genieIphone=(()=>{
   return formatLinkedPreview(el,text)?el.textContent:text
  }
  return {start,decorate,calls,saveDesk,saveNotes,draftChanged,openAlert,plainPreview,formatLinkedPreview,
-  readyToUpdate:()=>!pending.size&&!writes&&window.GenieWhatsApp?.readyToUpdate?.()!==false,
+  readyToUpdate:()=>!draftTimer&&!pending.size&&!writes&&window.GenieWhatsApp?.readyToUpdate?.()!==false,
   keepFile,pickPhoto:(url,file)=>{photo=file?{url,file}:null},
   keepPhoto(id,url){if(photo?.url===url)keepFile(id,photo.file);photo=null}
  }

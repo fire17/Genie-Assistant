@@ -66,6 +66,64 @@ async function audio(p){
  assert.deepEqual(await p.evaluate(()=>window.audioTest),['voice test','audio/mp4',['p:one']])
 }
 
+// A photo read and an inbox transaction may both outlive the editing
+// session. Check IndexedDB itself before any further UI event can save it.
+async function journal(p){
+ await p.waitForFunction(()=>window.genieIphone.readyToUpdate());
+ const result=await p.evaluate(async()=>{
+  const app=window.genieIphone;
+  const db=await new Promise((resolve,reject)=>{
+   const req=indexedDB.open('genie-iphone-notes-v1',1);
+   req.onsuccess=()=>resolve(req.result);req.onerror=reject
+  });
+  const get=key=>new Promise((resolve,reject)=>{
+   const req=db.transaction('journal').objectStore('journal').get(key);
+   req.onsuccess=()=>resolve(req.result);req.onerror=reject
+  });
+  const notes=document.querySelector('#chatRows .contact').chatPerson;
+  const field=document.querySelector('#draft');
+  const writes=[],put=IDBObjectStore.prototype.put;
+  let fail=false,finish;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='journal'){
+    if(fail&&key==='posts')throw new DOMException('Synthetic write failure','DataCloneError');
+    writes.push(key)
+   }
+   return put.apply(this,arguments)
+  };
+  try{
+   field.value='Last edit';field.dispatchEvent(new Event('input'));
+   const safeBeforeFlush=app.readyToUpdate();
+   window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+   const hiddenDraft=(await get('state')).draft;
+   const id='fixture-photo';
+   const bytes=new Promise(resolve=>{finish=resolve});
+   app.keepFile(id,{type:'image/png',arrayBuffer:()=>bytes});
+   field.value='Still typing';field.dispatchEvent(new Event('input'));
+   Object.defineProperty(document,'hidden',{configurable:true,value:true});
+   document.dispatchEvent(new Event('visibilitychange'));
+   delete document.hidden;
+   window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+   const waitingDraft=(await get('state')).draft;
+   const flushes=writes.splice(0);
+   // Remove an attachment after its transaction is submitted, before
+   // the completion callback runs. No unattached bytes should remain.
+   notes.posts.push({upload:id,at:Date.now(),mine:true});
+   finish(new Uint8Array([1]).buffer);await Promise.resolve();
+   notes.posts.pop();app.saveNotes();
+   const orphan=await get(id);
+   // A synchronous error writing the timeline must roll back the draft
+   // in that same transaction, leaving the previous complete pair intact.
+   notes.draft='Failed change';fail=true;app.saveNotes();fail=false;
+   notes.draft=field.value;
+   const rolledBack=(await get('state')).draft;
+   return {safeBeforeFlush,hiddenDraft,waitingDraft,flushes,orphan:!!orphan,rolledBack}
+  }finally{IDBObjectStore.prototype.put=put;db.close()}
+ });
+ assert.deepEqual(result,{safeBeforeFlush:false,hiddenDraft:'Last edit',waitingDraft:'Still typing',
+  flushes:['state','state'],orphan:false,rolledBack:'Still typing'})
+}
+
 async function test(b){
  const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'en-US',serviceWorkers:'block'});
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
@@ -118,13 +176,29 @@ async function test(b){
  await p.locator('#attach').setInputFiles(path.join(__dirname,'../docs/iphone/icon-180.png'));
  await click('#send');await p.fill('#draft','Unsent draft');await click('#leaveRoom');
  await p.locator('#chatRows :text("Unsent draft")').first().waitFor();
- await p.locator('#chatRows .contact').first().evaluate(row=>{
-  row.chatPerson.posts[0].text='Changed note';window.genieIphone.saveNotes()
+ const image=await p.locator('#chatRows .contact').first().evaluate(row=>{
+  const posts=row.chatPerson.posts;
+  posts[0].text='Changed note';
+  const photo=posts.find(post=>post.upload);
+  posts.push({...photo,at:photo.at+1});
+  window.genieIphone.saveNotes();
+  return photo.upload
  });
+ await p.waitForFunction(()=>window.genieIphone.readyToUpdate());
+ await p.addInitScript(id=>{
+  window.imageReads=0;
+  const get=IDBObjectStore.prototype.get;
+  IDBObjectStore.prototype.get=function(key){
+   if(this.name==='journal'&&key===id)window.imageReads++;
+   return get.apply(this,arguments)
+  }
+ },image);
  await p.reload();await click('#chatRows .contact');
  assert.equal(await p.locator('#draft').inputValue(),'Unsent draft');
- await p.waitForFunction(()=>document.querySelector('#history img')?.naturalWidth===180);
+ await p.waitForFunction(()=>[...document.querySelectorAll('#history img')].filter(i=>i.naturalWidth===180).length===2);
+ assert.equal(await p.evaluate(()=>window.imageReads),1,'Two references share one restored image');
  await p.locator('#history :text("Changed note")').first().waitFor();
+ await journal(p);
  await click('#leaveRoom');
  await click('[data-dock=projects]');await p.locator('#dockPage :text("Offline project")').first().waitFor();
  await click('[data-dock=wishes]');await p.locator('#dockPage :text("Offline wish")').first().waitFor();
