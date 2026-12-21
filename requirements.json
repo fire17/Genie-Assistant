@@ -3364,10 +3364,10 @@
             {
               "id": "R444",
               "request": "Match Android on iPhone across features, appearance, interactions and reliability, including the shared inbox, conversation controls, real chats, notes and provider connections.",
-              "progress": 86,
+              "progress": 87,
               "quality": "test",
               "priority": 0,
-              "note": "The shared web inbox, Calls and Direct layouts are in place. Chrome and WebKit checked notes on page hide, drafts during photo loading, aborted writes and removed files. Verify iPhone suspension. Live calls, device SMS, Meta sync, Google writes, local AI and Direct media still need work."
+              "note": "The shared inbox, Calls history, Direct media and message search work in browser checks. Chrome and WebKit covered recovery of drafts, interrupted writes and file delivery. Verify physical iPhone suspension. Live calls, SMS, Meta sync, Google writes, local AI and native Android Direct interoperability remain open."
             },
             {
               "id": "R445",
@@ -3391,7 +3391,15 @@
               "progress": 96,
               "quality": "verified",
               "priority": 1,
-              "note": "Two browsers exchanged text over the real transport. Chrome and WebKit also checked failed saves with a newer draft, switching rooms, single retry, discard and offline queue limits. Recovery of failed writes lasts only in the current tab. Test on two physical iPhones. Android uses a separate identity."
+              "note": "Two browsers exchanged text over the real transport. WebKit and Chrome checked draft isolation, failed saves, retry, discard, offline queues and compatibility with an older text-only peer. Failed writes remain in the current tab only. Test on two physical iPhones. Android uses a separate identity."
+            },
+            {
+              "id": "R467",
+              "request": "Match Direct chat interactions on iPhone for sending and reviewing voice notes, sharing photos, video and files with captions, and searching messages and attachments.",
+              "progress": 80,
+              "quality": "test",
+              "priority": 1,
+              "note": "Two isolated browser profiles exercised both directions over a simulated byte stream. Tests cover file integrity, a synthetic voice player, interrupted delivery, retry, mixed versions, search and clearing stored files. Verify real iPhone capture and media over live relays. Transfers require two updated web clients and support up to 16 MB per file."
             },
             {
               "id": "R448",

@@ -1,5 +1,13 @@
 [
   {
+    "version": 12,
+    "title": {"he": "הקלטות וקבצים בשיחות ישירות", "en": "Voice and files in Direct"},
+    "changes": {
+      "he": ["שני הצדדים יכולים להקליט, להאזין לפני השליחה ולשתף תמונות, סרטונים או קבצים עם כיתוב עד 16 מ״ב לקובץ. אפשר לחפש בשיחה לפי הודעה, כיתוב או שם קובץ.", "יש לפתוח את גרסת הווב העדכנית בשני המכשירים. בשיחה נשמרות עד 100 הודעות ועד 64 מ״ב של קבצים."],
+      "en": ["Record, review and send voice messages, photos, videos and files with optional captions. Search your chat by message, caption or filename. The limit is 16 MB per file.", "Open the updated web app on both devices to connect. Each chat keeps up to 100 messages and 64 MB of attachments."]
+    }
+  },
+  {
     "version": 11,
     "previewSetting": true,
     "title": {"he": "חזרה מהירה לשיחה ושמירה על טיוטות", "en": "Faster return to chats and safer drafts"},

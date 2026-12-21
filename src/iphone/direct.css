@@ -16,7 +16,8 @@ html:has(#genieDirect[open]){overflow:hidden}
 #genieDirect *{box-sizing:border-box;min-width:0}
 #genieDirect .gdHead{display:flex;flex:none;align-items:center;gap:8px;padding:12px 15px;border-bottom:1px solid #d9eeff20}
 #genieDirect .gdIdentity{flex:1}
-#genieDirect:not([data-pane]) .gdHead .gdMore{display:none}
+#genieDirect .gdHead .gdMore svg{stroke-width:3.25}
+#genieDirect:not([data-pane]) .gdHead .gdMore svg{transform:rotate(90deg)}
 #genieDirect .gdBadge{display:grid;place-items:center;width:42px;height:42px;border-radius:15px;color:#13283d;background:var(--gdTint)}
 #genieDirect svg{flex:none;width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #genieDirect .gdBadge svg{width:26px;height:26px}
@@ -75,11 +76,23 @@ html:has(#genieDirect[open]){overflow:hidden}
 #genieDirect .gdCompose textarea::placeholder{color:#c1cbe0}
 #genieDirect .gdCompose button{width:48px;min-height:48px;border-radius:50%}
 #genieDirect .gdCompose button:disabled{background:#dce9ff20;color:#d1daf0}
-#genieDirect .gdOptions summary{width:fit-content;margin-inline:auto;padding:12px;color:#c2cfe5;font-size:.9em}
-#genieDirect .gdOptions[open]{max-height:min(220px,45dvh);overflow-y:auto;padding:0 5px 5px}
-#genieDirect .gdOptions summary:focus-visible{outline-offset:-2px}
+#genieDirect .gdOptions:not([open]),#genieDirect .gdOptions summary{display:none}
+#genieDirect .gdOptions[open]{
+ display:block;position:absolute;inset-inline-end:calc(10px + max(var(--gdLeft),var(--gdRight)));
+ top:calc(55px + var(--gdTop));z-index:2;width:min(312px,88%);padding:15px;
+ border:1px solid #d3e4ff36;border-radius:18px;background:#202d46;
+ box-shadow:0 12px 38px #070f2866;max-height:calc(100% - 64px - var(--gdTop));overflow-y:auto
+}
 #genieDirect .gdOptions p{margin-block:10px}
 #genieDirect .gdOptions button{width:100%;color:#ffd4c6}
+#genieDirect .gdOptions .gdFindAction{color:#9ff2e9;background:#a1ffeb12;margin-block-end:10px}
+#genieDirect .gdFind{display:flex;align-items:center;gap:3px}
+#genieDirect .gdFind input{flex:1;padding-inline:10px}
+#genieDirect .gdFind bdi{font-size:12px;flex:none}
+#genieDirect .gdHit{outline:2px solid #ffdb84;outline-offset:-2px}
+#glass #genieDirect .gdFind{padding:5px var(--web-pad)}
+#genieDirect:has(.gdFind:not([hidden])) .gdStatus{display:none}
+#genieDirect[data-compact-ime]:has(.gdFind:not([hidden])) :is(.gdHead,.gdCompose,.gdStage,.gdTray){display:none}
 @media(min-width:480px){
  #genieDirect .gdActions{grid-template-columns:1fr 1fr}
  #genieDirect .gdActions button{padding-inline:8px}
@@ -107,7 +120,6 @@ html:has(#genieDirect[open]){overflow:hidden}
  #genieDirect[data-view=room]{height:100dvh}
  #genieDirect[data-view=room] .gdContent{padding-block:3px}
  #genieDirect .gdCompose{padding-top:5px}
- #genieDirect .gdOptions[open]{max-height:38dvh}
 }
 @media(hover:hover) and (pointer:fine){
  #genieDirect .gdPerson:hover,#genieDirect .gdRound:hover,#genieDirect summary:hover{background:#e5efff13}
@@ -126,7 +138,6 @@ html:has(#genieDirect[open]){overflow:hidden}
 #genieDirect[data-ime] .gdCompose textarea{max-height:calc(var(--gdH) * .24)}
 #genieDirect[data-ime] .gdStream{min-height:0}
 #genieDirect[data-ime] .gdHead{padding-block:2px}
-#genieDirect[data-ime] .gdOptions{display:none}
 #genieDirect[data-compact-ime] :is(.gdOnline,.gdAway){display:none}
 #genieDirect[data-compact-ime] .gdHead{padding-block:0}
 #genieDirect[data-compact-ime] .gdCompose{padding-block:0;border:none}
@@ -159,7 +170,6 @@ html:has(#genieDirect[open]){overflow:hidden}
 #glass #genieDirect .gdHead .gdRound:first-child{display:none}
 #glass #genieDirect .gdHead .gdRound{background:transparent}
 #glass #genieDirect .gdHead .gdRound:is(:hover,[aria-expanded=true]){background:#dce9ff17}
-#glass #genieDirect .gdHead .gdMore svg{stroke-width:3.25}
 #glass #genieDirect .gdAvatar{width:41px;height:41px;background:var(--gdTint);font-weight:650;color:#17283d}
 #glass #genieDirect h2{padding:0;font-size:18px;letter-spacing:0}
 #glass #genieDirect .gdStatus{font-size:13px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-wrap:nowrap}
@@ -177,9 +187,57 @@ html:has(#genieDirect[open]){overflow:hidden}
 #glass #genieDirect textarea{min-height:44px;max-height:min(140px,20dvh);padding:10px 16px;line-height:22px;background:#cde4ff11}
 #glass #genieDirect textarea:focus-visible{outline-offset:0;outline-width:1px}
 #glass #genieDirect .gdCompose button{min-height:44px;height:44px;width:44px}
-#glass #genieDirect .gdOptions:not([open]),#glass #genieDirect .gdOptions summary{display:none}
 #glass #genieDirect .gdOptions[open]{
- display:block;position:absolute;inset-inline-end:var(--web-pad);top:calc(var(--web-head) - 1px);
- width:min(312px,90%);padding:15px;border:var(--web-rule);border-radius:18px;
- background:#202d46;box-shadow:0 12px 38px #070f2866;max-height:calc(100% - var(--web-head) - 10px)
+ inset-inline-end:var(--web-pad);top:calc(var(--web-head) - 1px);
+ border:var(--web-rule);max-height:calc(100% - var(--web-head) - 10px)
+}
+/* Direct uses the same compact action targets on phones and in the second pane. */
+#genieDirect [hidden]{display:none!important}
+#genieDirect .gdCompose .gdAttach{order:-1;background:#dce9ff12;color:#d5e5ff;padding:0}
+#genieDirect .gdCompose button{flex:none;padding:0}
+#genieDirect .gdCompose button[data-mode=stop]{color:white;background:#d44561}
+#genieDirect button[data-mode=stop] svg{fill:currentColor}
+#genieDirect :is(.gdTray,.gdStage){display:flex;gap:6px;align-items:center;background:#c8deff12;padding:5px;border-radius:20px}
+#genieDirect .gdPick{flex:1;display:flex;flex-direction:column;padding:8px 3px;gap:5px;background:#13203970;color:#a9f7ea;font-size:14px}
+#genieDirect .gdPick span{color:#f3f8ff}
+#genieDirect .gdStage>bdi{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:5px;font-size:14px}
+#genieDirect .gdStage img{object-fit:cover;width:44px;height:44px;border-radius:14px}
+#genieDirect .gdStage audio{flex:1;width:100%;height:42px}
+#genieDirect .gdTimer{font-variant-numeric:tabular-nums}
+#genieDirect .gdTimer::before{content:'';display:inline-block;background:#ff7a94;width:10px;height:10px;border-radius:50%;margin-inline-end:8px}
+#genieDirect .gdAttachment{width:min(290px,100%);flex-basis:100%}
+#genieDirect .gdAttachment .face{display:grid;place-items:center;border-radius:50%;background:#455d78;color:#fff;font-size:20px}
+#genieDirect .gdAttachment .waTrack input{padding:0;border:0}
+#genieDirect .gdAttachment .waRate{background:none}
+#genieDirect .gdStage .gdAttachment{flex:1}
+#genieDirect .gdAttachment .waPlayedMic{position:relative;z-index:1}
+#genieDirect .gdAttachment .waPlayedMic svg{fill:currentColor;stroke:none}
+#genieDirect .gdAttachment .waTrack svg{width:100%;position:absolute}
+#genieDirect .gdStream>div:has(.waVoiceNote){width:320px;max-width:94%;padding:8px 12px}
+#genieDirect .gdStream .gdAttachment.waVoiceNote{width:100%}
+#genieDirect .gdOpenMedia{width:100%;color:inherit;background:#17294d1c;padding:8px 10px;text-align:start;font-size:14px}
+#genieDirect .gdOpenMedia bdi:first-of-type{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#genieDirect .gdOpenMedia bdi:last-of-type{font-size:12px;opacity:.8;flex:none}
+#genieDirect .gdOpenMedia:has(.gdThumb){display:grid;grid-template-columns:minmax(0,1fr) auto}
+#genieDirect .gdOpenMedia:has(.gdThumb) svg{display:none}
+#genieDirect .gdThumb{grid-column:1/-1;width:100%;height:clamp(80px,23dvh,230px);object-fit:contain;border-radius:12px;background:#0b172138}
+#genieDirect .gdThumb:not([src]){visibility:hidden}
+#genieDirect .gdPlayer{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+#genieDirect .gdPlayer>span{flex:1 1 150px}
+#genieDirect .gdPlayer :is(img,video,audio){display:block;object-fit:contain;max-height:min(35dvh,320px);width:100%;border-radius:14px}
+#genieDirect .gdPlayer :is(img,video){height:min(35dvh,235px)}
+#genieDirect .gdPlayer :is(a,button){color:inherit}
+#genieDirect .gdPlayer a{display:inline-flex;align-items:center;min-height:44px}
+#glass #genieDirect :is(.gdTray,.gdStage){margin-inline:var(--web-pad)}
+#genieDirect[data-compact-ime] .gdStage{padding:0}
+#genieDirect[data-compact-ime] .gdPick{flex-direction:row;font-size:12px;padding:2px}
+@media(prefers-reduced-motion:no-preference){
+ #genieDirect .gdStage,#genieDirect .gdTray{animation:gdLift .15s ease-out}
+ @keyframes gdLift{from{opacity:0;transform:translateY(6px)}}
+}
+@media(max-width:359px){
+ #genieDirect[data-view=room] .gdContent{padding-inline:5px}
+ #genieDirect .gdCompose{gap:2px}
+ #genieDirect .gdCompose button{width:44px}
+ #genieDirect .gdCompose textarea{padding-inline:10px}
 }

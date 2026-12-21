@@ -172,5 +172,28 @@ function measureThread(){
  }));
  html=html.replace(/^function pageTitle\(title\)[\s\S]*?^function renderDock\(\)/m,section=>
   section.replace(/'([א-ת׳ .?]+)'/g,(literal,text)=>labels.has(text)?'inboxLabel('+literal+','+JSON.stringify(labels.get(text))+')':literal));
+ // Direct phone dialogs live outside #glass. Reuse the shared voice note
+ // player, including speed, scrubbing, progress and the active audio owner.
+ for(const block of [/#glass \.voiceBubble\{[\s\S]*?(?=\/\* Keep every edge)/,
+  /#glass \.post:has\(>\.waVoiceNote\)[\s\S]*?(?=#glass \.waReceipt\[data-status="0"\])/]){
+  const css=html.match(block)?.[0];
+  if(!css)throw Error('Missing shared playback styles');
+  patch(css,css.replaceAll('#glass ',':is(#glass,#genieDirect) ').replaceAll(' .mine ',' :is(.mine,.gdMine) '))
+ }
+ patch("for(const b of by('history').querySelectorAll('.waRate'))showRate(b)",
+  "for(const b of document.querySelectorAll('#history .waRate,#genieDirect .waRate'))showRate(b)");
+ patch('if(clip.ui?.local){attach(clip,fail);return}',`if(clip.ui?.local){
+   if(typeof clip.ui.local==='function'){
+    try{
+     const blob=await clip.ui.local();
+     if(!current(clip))return;
+     clip.objectURL=URL.createObjectURL(blob)
+    }catch{return fail()}
+   }
+   attach(clip,fail);return
+  }`);
+ patch("return {get busy(){return !!active},wave,clock,start,stop,pause,render,",`return {
+  stopWithin(parent){if(active&&parent.contains(active.key))stop()},
+  get busy(){return !!active},wave,clock,start,stop,pause,render,`);
  return html
 }
