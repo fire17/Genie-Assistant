@@ -33,6 +33,7 @@ jobs:
           node scripts/test-iphone-permissions.cjs
           node scripts/test-iphone-direct.cjs
           node scripts/test-iphone-connectors.cjs
+          node scripts/test-github-pm.cjs
           node scripts/test-iphone-meta.cjs
           node scripts/test-iphone-telegram.cjs
           node scripts/test-iphone-chats.cjs

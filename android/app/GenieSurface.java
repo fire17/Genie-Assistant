@@ -350,6 +350,9 @@ final class GenieSurface extends ContextWrapper {
                 String host=req.getUrl().getHost();
                 if(!req.isForMainFrame()&&"https".equals(req.getUrl().getScheme())&&host!=null&&
                    (host.endsWith(".iroh.link")||host.endsWith(".iroh.link.")||host.endsWith(".iroh.computer")||host.endsWith(".n0.computer")))return null;
+                // GitHub is a read-only, opt-in public profile directory for this chat task.
+                if (whatsapp!=null && overlay==null && !req.isForMainFrame() && "GET".equals(req.getMethod())
+                        && url.matches("https://api[.]github[.]com/users/[a-z0-9][a-z0-9-]{0,38}")) return null;
                 if (url.startsWith("https://api.open-meteo.com/") ||
                     url.startsWith("https://geocoding-api.open-meteo.com/")) return null;
                 return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
@@ -798,6 +801,15 @@ final class GenieSurface extends ContextWrapper {
         }
         @JavascriptInterface public void labFrame(int ticket){
             runOnUiThread(()->{if(feedback!=null&&ticket>0)feedback.frame(ticket);});
+        }
+        // Fixed destination only. The signed-in browser owns the edit and save.
+        @JavascriptInterface public void openGitHubProfile(){
+            runOnUiThread(()->{
+                if(destroyed||!chatTask()||!foreground||!chatOrigin())return;
+                try{
+                    startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/settings/profile")));
+                }catch(ActivityNotFoundException|SecurityException ignored){}
+            });
         }
         @JavascriptInterface public void friendRequest(int ticket,String json){
             if(ticket<1||json==null)return;

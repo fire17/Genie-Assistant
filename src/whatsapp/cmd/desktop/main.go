@@ -46,7 +46,7 @@ func desktopPage(page []byte, addr string) []byte {
 	// Iroh's built-in relay hostnames end in a DNS root dot.
 	for name, sources := range map[string]string{
 		"script-src":  "'unsafe-inline' 'wasm-unsafe-eval' http://" + addr + peerModule,
-		"connect-src": "'self' ws://" + addr + "/audio https://api.open-meteo.com https://geocoding-api.open-meteo.com https://dns.iroh.link/pkarr/ https://*.relay.n0.iroh.link. wss://*.relay.n0.iroh.link.",
+		"connect-src": "'self' ws://" + addr + "/audio https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.github.com/users/ https://dns.iroh.link/pkarr/ https://*.relay.n0.iroh.link. wss://*.relay.n0.iroh.link.",
 	} {
 		before, rest, found := bytes.Cut(page, []byte(name+" "))
 		_, after, end := bytes.Cut(rest, []byte(";"))

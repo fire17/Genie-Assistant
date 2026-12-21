@@ -36,9 +36,10 @@ func TestPeerStorageRelaunch(t *testing.T) {
 	h := storageHost(t, dir, "127.0.0.1:2101", "first")
 	key := strings.Repeat("a", 64)
 	items := map[string]string{
-		"identity": `"synthetic"`,
-		"contacts": `["` + key + `"]`,
-		"p:" + key: `{"key":"` + key + `","posts":[]}`,
+		"identity":  `"synthetic"`,
+		"gh:" + key: `{"posts":[]}`,
+		"contacts":  `["` + key + `"]`,
+		"p:" + key:  `{"key":"` + key + `","posts":[]}`,
 	}
 	for name, value := range items {
 		storageRequest(t, h, `{"key":"`+name+`"}`, 200, "null")
@@ -89,7 +90,7 @@ func TestPeerStorageBoundaries(t *testing.T) {
 			t.Fatal(tc, rec.Code)
 		}
 	}
-	for _, key := range []string{"", "../chat.db", "identity.json", "p:short", "p:" + strings.Repeat("a", 65), "p:" + strings.Repeat("z", 64)} {
+	for _, key := range []string{"", "../chat.db", "identity.json", "p:short", "gh:short", "gh:../identity", "gh:" + strings.Repeat("a", 65), "p:" + strings.Repeat("a", 65), "p:" + strings.Repeat("z", 64)} {
 		storageRequest(t, h, `{"key":"`+key+`","value":true}`, 400, "")
 	}
 	storageRequest(t, h, `{"key":"identity","value":1}{}`, 400, "")

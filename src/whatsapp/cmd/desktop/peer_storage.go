@@ -34,7 +34,7 @@ func openPeerStorage(data string) (*os.Root, error) {
 
 const maxPeerValue = 8 << 20
 
-var peerItemKey = regexp.MustCompile(`^(identity|contacts|p:[a-f0-9]{64})$`)
+var peerItemKey = regexp.MustCompile(`^(identity|contacts|(p|gh):[a-f0-9]{64})$`)
 
 func (h *host) peerStorage(w http.ResponseWriter, r *http.Request) {
 	if h.peers == nil {

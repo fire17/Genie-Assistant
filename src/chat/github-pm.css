@@ -1,0 +1,15 @@
+.feedMark[data-source=github]{color:#e4dcff}
+.mine .feedMark[data-source=github]{color:#403660}
+#glass [data-github-pm] .ghIntro{display:flex;align-items:center;gap:12px;margin:6px;font-size:18px;overflow-wrap:anywhere}
+#glass .ghIntro .feedMark{width:42px;height:42px;border-radius:50%;background:#b5a3ff24}
+#glass .ghIntro .feedMark svg{width:24px;height:24px}
+#glass [data-github-pm] .ghContact{display:flex;gap:4px;align-items:center}
+#glass [data-github-pm] .ghContact .feedItem{flex:1;min-width:0}
+#glass [data-github-pm] .lookup{display:flex;align-items:center;gap:5px;padding:0 14px;margin:8px 0;width:100%;min-height:48px;direction:ltr;background:#0f182e4d;border:1px solid #ceddff43;border-radius:18px}
+#glass [data-github-pm] .lookup:focus-within{border-color:var(--ice)}
+#glass [data-github-pm] .lookup input{flex:1;min-width:0;width:100%;font-size:16px;line-height:1.4;user-select:text;-webkit-user-select:text}
+#glass [data-github-pm] .lookup input[readonly]{font-family:monospace}
+#glass [data-github-pm] :is([data-gh-lookup],[data-gh-copy]){background:linear-gradient(115deg,#92f4ef25,#ffdfce1c);color:#a5ffef;justify-content:center;text-align:center}
+#glass [data-github-pm] .ghStatus:empty{display:none}
+#glass [data-github-pm] .ghWarning{color:#ffdc9d}
+#chatInfo:has([data-github-pm]){bottom:var(--keyboard,0px)}

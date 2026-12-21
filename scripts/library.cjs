@@ -27,7 +27,8 @@ for(const item of catalog){
 for(const name of files){
  if(!name.endsWith('.html')&&(!previewFiles.includes(name)||/\.(jpg|png)$/.test(name)))continue;
  const html=fs.readFileSync(path.join(docs,name),'utf8');
- assert(!/localhost|127\.0\.0\.1|\/Users\/|\/live-calls|new WebSocket|local-replay|local-ideas|[A-Za-z0-9_]+_API_KEY|BEGIN PRIVATE KEY/i.test(html),name);
+ // GitHub's public directory has a /users/ path. Keep rejecting local home directories.
+ assert(!/localhost|127\.0\.0\.1|(?<!https:\/\/api\.github\.com)\/Users\/|\/live-calls|new WebSocket|local-replay|local-ideas|[A-Za-z0-9_]+_API_KEY|BEGIN PRIVATE KEY/i.test(html),name);
  if(name==='demo/index.html'){
   assert(html.includes('id="more"')&&html.includes('id="library"'));
   for(const item of catalog)assert(html.includes('"id": "'+item.id+'"'),item.id)

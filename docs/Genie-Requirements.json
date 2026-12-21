@@ -2174,6 +2174,14 @@
               "quality": "test",
               "priority": 1,
               "note": "Verified the signed 218 update and identical Android bytecode to the emulator-tested 217. The emulator passed role opt-in, opt-out back to Android Phone, call waiting, hold, mute and first-tap reopen after remote or notification hangup. Requires native installation and role approval. Verify multi-SIM, lock-screen behavior and audio on hardware."
+            },
+            {
+              "id": "R-GH-PM",
+              "request": "Offer Connect to GitHub in Channels and connections on Android, iPhone, web and desktop. Verify a username automatically after the owner saves a public device code. Exchange private text through Genie with mutually approved contacts.",
+              "progress": 90,
+              "quality": "test",
+              "priority": 2,
+              "note": "scripts/test-github-pm.cjs covers the shared channel, return from profile settings, lookup throttling, two-way text, changed IDs and revocation in simulated sessions. Chromium and WebKit passed. Android host compiled and the desktop store passed relaunch tests. Verify live delivery on physical devices. Both people must keep Genie open."
             }
           ]
         },

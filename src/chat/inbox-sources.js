@@ -3,6 +3,7 @@
 const inboxMain=window.inboxSources=(()=>{
  const store='genie.inbox.sources.v1',l=inboxLabel;
  const ids=['whatsapp','sms','telegram','instagram','messenger','gmail','genie','agents'];
+ ids.splice(ids.indexOf('telegram')+1,0,'github');
  const source=t=>t.wa?'whatsapp':t.agent?'agents':t.feed||'whatsapp';
  const key=t=>t.feed==='genie'?t.id:inboxArchive.key(t);
  const defaultOn=p=>p!=='sms'&&p!=='telegram';

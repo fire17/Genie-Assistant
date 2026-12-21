@@ -185,7 +185,7 @@ async function exercise(browser,dir,smsOnly=false){
    const ids=sel=>el(sel+' [data-inbox-source]:visible').evaluateAll(a=>a.map(b=>b.dataset.inboxSource));
    const order=()=>el('#chatInfo [data-reorder]').evaluateAll(a=>a.map(b=>b.dataset.reorder));
    const handle=id=>el('#chatInfo [data-reorder='+id+']');
-   const original=['whatsapp','sms','telegram','instagram','messenger','gmail','genie','agents'];
+   const original=['whatsapp','sms','telegram','github','instagram','messenger','gmail','genie','agents'];
    const settings=()=>p.evaluate(()=>localStorage.getItem('genie.inbox.sources.v1'));
    const point=async id=>{
     const r=await handle(id).boundingBox();
@@ -235,7 +235,7 @@ async function exercise(browser,dir,smsOnly=false){
    await handle('agents').press('Home');
    assert(await handle('agents').evaluate(h=>h===document.activeElement));
    await handle('agents').press('ArrowDown');
-   const custom=['telegram','agents','whatsapp','sms','messenger','instagram','gmail','genie'];
+   const custom=['telegram','agents','whatsapp','sms','github','messenger','instagram','gmail','genie'];
    assert.deepEqual(await order(),custom);
    assert(await preview.evaluate(page=>page.isConnected&&page.querySelector('.feedMark').dataset.source==='telegram'));
    await handle('telegram').press('Enter');
@@ -331,7 +331,7 @@ async function exercise(browser,dir,smsOnly=false){
   assert(await el('#archiveEntry').isHidden());
   await el('#sourceSettings').tap();
   const preview=id=>el('#chatInfo .mainIcons [data-source='+id+']');
-  for(const id of ['whatsapp','sms','telegram','gmail','agents','genie','instagram','messenger']){
+  for(const id of ['whatsapp','sms','telegram','gmail','agents','genie','instagram','messenger','github']){
    const enabled=!['sms','telegram'].includes(id);
    await toggle(id).waitFor();
    assert(await toggle(id).isEnabled());

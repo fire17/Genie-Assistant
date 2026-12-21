@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-21 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 171/465 done · 90% complete · 257/460 good or verified
+**Current work** · 171/466 done · 90% complete · 257/461 good or verified
 
 **Future scope** · 20 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 68/266 done · 91% complete · 130/264 good or verified
+Rank 10 · P0 · 68/267 done · 91% complete · 130/265 good or verified
 
 ### Navigation and lists
 
@@ -279,7 +279,7 @@ Rank 6 · P1 · 1/3 done · 70% complete · 1/3 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 19/155 done · 90% complete · 59/154 good or verified
+Rank 1 · P0 · 19/156 done · 90% complete · 59/155 good or verified
 
 - [ ] **V001 · P0 · #2 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
@@ -317,7 +317,7 @@ Rank 1 · P0 · 19/155 done · 90% complete · 59/154 good or verified
   - Build 118 verified its own sensitive clip before handing off to WhatsApp on hardware. Tests also cover blocked copies and manual retry. On a slow return the copied label can outlast the temporary clip. Use Copy code again if needed.
 - [ ] **R193 · P1 · #55 · 92% · Needs testing** — Automatically hand off to WhatsApp. Allow explicit reopen and show success after approval.
   - The combined Android handoff verifies the code before launching the QR intent. The same session can be reopened. The check waits for approval.
-- [ ] **R194 · P3 · #155 · 0% · Unrated** — Explore opening the phone-code entry screen directly and prefilling the code while preserving explicit approval inside WhatsApp.
+- [ ] **R194 · P3 · #156 · 0% · Unrated** — Explore opening the phone-code entry screen directly and prefilling the code while preserving explicit approval inside WhatsApp.
   - The current handoff opens WhatsApp and prepares the clipboard. WhatsApp controls the choice of linking method, pasting and approval. No supported direct input handoff was found in the integration.
 - [x] **R195 · P1 · #142 · 100% · Verified** — Make Cancel return to an editable number by default on Android, with a persistent switch to the welcome screen.
   - Packaged tests exercised both choices on More and number entry. The default restores an editable number. Changing the preference keeps edits intact and persists across reload. Late SIM callbacks cannot overwrite edits. Desktop keeps welcome.
@@ -369,7 +369,7 @@ Rank 1 · P0 · 19/155 done · 90% complete · 59/154 good or verified
   - Recording, staged send and incoming audio have no Genie size or duration cap. Synthetic tests include a 2,500-second WebM over 10 MB, UI timing beyond one hour, and playback and seeking on a 9 MiB recording. Incoming files are verified before playback and require free local storage. Pending live device validation.
 - [ ] **R218 · P0 · #27 · 97% · Looks good** — Show delivery and read times, grey double checks for delivered messages, blue double checks for reads, and a blue microphone for played voice notes. Place checks at the outer edge, followed inward by the time and a centered miniature platform logo.
   - Go tests cover group sends mirrored from another linked device and receipt-only history updates. Group checks require the full known audience at send time or WhatsApp confirmation. Older incomplete history can stay unconfirmed. Packaged tests check the edge, color and separate played state in both directions. Verify live group and voice receipts on phones.
-- [x] **R324 · P2 · #153 · 100% · Verified** — Show Android-style file and media icons beside inbox previews and align the delivery checks. Keep the existing WhatsApp route icon.
+- [x] **R324 · P2 · #154 · 100% · Verified** — Show Android-style file and media icons beside inbox previews and align the delivery checks. Keep the existing WhatsApp route icon.
   - Tests cover file icons, captions, read indicators, music versus voice, hidden messages and the Telegram mark. The inbox uses typed descriptors without downloading recordings. Voice labeling and duration are tracked in R393.
 - [ ] **R393 · P1 · #120 · 96% · Verified** — Recognize voice messages across conversations, including Genie Direct and agents. Show a microphone, localized label and available duration in previews. Keep a playable recording distinct from a music file or typed filename.
   - Synthetic tests cover direct recording, playback and returning to the inbox, both layout directions, delayed duration, local notes, Telegram, WhatsApp replies, played indicators and music versus plain text. An unavailable duration is omitted. Provider rows keep pending and privacy labels where the last event is not a recording. Confirm both devices after the native update. Existing Direct history uses stored descriptors. Old provider audio without a recording flag keeps its file label to avoid misidentifying music.
@@ -447,7 +447,7 @@ Rank 1 · P0 · 19/155 done · 90% complete · 59/154 good or verified
   - Local editor supports padding, three shapes, color removal and reset. Only a static 512 px WebP crosses the bridge. Check detailed photos, transparency, and real recipient delivery. Animated creation remains open.
 - [ ] **R248 · P1 · #90 · 89% · Needs testing** — Share a contact from the attachment tray after reviewing the exact number and recipient.
   - The searchable picker uses only synced WhatsApp contacts. Android and desktop recheck the destination, name and phone before sending a minimal contact card. Real delivery remains unverified.
-- [ ] **R249 · P2 · #152 · 96% · Verified** — Swipe a chat to reveal read and archive actions in either layout direction.
+- [ ] **R249 · P2 · #153 · 96% · Verified** — Swipe a chat to reveal read and archive actions in either layout direction.
   - Swipe only reveals a named action. Telegram, SMS, agents and merged conversations use Genie-only archiving with Undo. Standard WhatsApp rows retain their labelled WhatsApp action, with guarded reversal. Isolated touch and native panel tests cover both directions, cancellation and stale rows. Verify gestures on physical phones.
 - [ ] **R250 · P1 · #91 · 85% · Needs testing** — Send a static place from the attachment tray with explicit recipient and coordinate review.
   - Enter coordinates or paste a pair and label the location. Supported secure desktop hosts allow one manual location fix. No Android GPS permission added. Confirm recipient display and device support. No live tracking.
@@ -515,7 +515,7 @@ Rank 1 · P0 · 19/155 done · 90% complete · 59/154 good or verified
   - Isolated Instagram sign-in and inbox validation. Synthetic tests cover startup, paging, text sends, account boundaries, re-entry and disconnect. Android 200 built for four ABIs. Packaged sign-in choices reviewed in Hebrew in portrait and landscape. Android Checks 295 passed. Check live sign-in, incoming events and sending on a phone. Attachments currently use descriptions.
 - [ ] **R388 · P1 · #114 · 88% · Looks good** — Use the same chat surface and controls for Telegram as for WhatsApp in Genie. Show the conversation behind a live preview, including history, media, replies, reactions and current delivery state. Keep Telegram actions on the intended chat.
   - Shared chat, album, media and composer checks passed in Chromium. Fixtures covered groups, private chats, channels, voice recording and playback, images, files, captions, quotes, reactions, profile previews and read receipts. Search, earlier pages, hidden spoilers, gallery jumps and static sticker creation passed UI checks. Read acknowledgements use the latest visible incoming row. Older edits and deletions refresh history. At the bottom, live updates retain 80 rows plus requested depth. Android 189 passed all six check jobs and device lab. APK 188 activated UI 189 offline after separate Wi-Fi and cellular downloads. Live account verification remains open. Polls, channels and forums are read-only. TGS uses still previews. Topic handling, message management, sharing and provider-specific actions remain partial. Telegram list previews now retain voice duration and text styles without fetching media.
-- [x] **R392 · P2 · #154 · 100% · Verified** — Show the official Telegram logo consistently wherever Telegram is identified as a message source. Keep the WhatsApp mark and the Send control unchanged.
+- [x] **R392 · P2 · #155 · 100% · Verified** — Show the official Telegram logo consistently wherever Telegram is identified as a message source. Keep the WhatsApp mark and the Send control unchanged.
   - The bundled blue circle and white plane replace the generic send glyph. Offline tests check the exact SVG, accessible label and sizes in Hebrew and English. Reviewed the packaged source list, channel chooser, conversation header and timestamp. Shared route, media and sticker tests passed. A packaged inbox assertion verifies the same mark at 15 px in both directions.
 - [ ] **R278 · P1 · #103 · 94% · Needs testing** — Connect Gmail using Google sign-in on the phone, without computer setup for users. Show inbox conversations, contact links and replies.
   - Google registered the signed Android client in the dedicated test project. Gmail Inbox search and read-only access, optional replies with a visible destination and one Send action and named attachment labels are implemented. Verify sign-in and Google consent on the phone, including one account with a conflicting Console warning.
@@ -591,6 +591,8 @@ Rank 1 · P0 · 19/155 done · 90% complete · 59/154 good or verified
   - Published build 218. Packaged tests covered the independent Genie and WhatsApp controls, stale taps, missing acknowledgements and RTL and LTR layouts. The Android 15 emulator showed two callers and cleared each independently. Verify live cross-provider audio focus and headset interruptions on hardware.
 - [ ] **R426 · P1 · #112 · 93% · Needs testing** — Offer Genie as the default Android phone with device call controls, an enabled setup option and a way to opt out.
   - Verified the signed 218 update and identical Android bytecode to the emulator-tested 217. The emulator passed role opt-in, opt-out back to Android Phone, call waiting, hold, mute and first-tap reopen after remote or notification hangup. Requires native installation and role approval. Verify multi-SIM, lock-screen behavior and audio on hardware.
+- [ ] **R-GH-PM · P2 · #152 · 90% · Needs testing** — Offer Connect to GitHub in Channels and connections on Android, iPhone, web and desktop. Verify a username automatically after the owner saves a public device code. Exchange private text through Genie with mutually approved contacts.
+  - scripts/test-github-pm.cjs covers the shared channel, return from profile settings, lookup throttling, two-way text, changed IDs and revocation in simulated sessions. Chromium and WebKit passed. Android host compiled and the desktop store passed relaunch tests. Verify live delivery on physical devices. Both people must keep Genie open.
 
 ### AI provider chats
 

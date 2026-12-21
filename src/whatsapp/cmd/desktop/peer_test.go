@@ -60,7 +60,7 @@ func TestDesktopPeerPolicy(t *testing.T) {
 	head, _, _ := bytes.Cut(html, []byte("</head>"))
 	for _, want := range []string{
 		"script-src 'unsafe-inline' 'wasm-unsafe-eval' http://127.0.0.1:3210/device/irohman_web.js;",
-		"connect-src 'self' ws://127.0.0.1:3210/audio https://api.open-meteo.com https://geocoding-api.open-meteo.com https://dns.iroh.link/pkarr/ https://*.relay.n0.iroh.link. wss://*.relay.n0.iroh.link.;",
+		"connect-src 'self' ws://127.0.0.1:3210/audio https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.github.com/users/ https://dns.iroh.link/pkarr/ https://*.relay.n0.iroh.link. wss://*.relay.n0.iroh.link.;",
 		"default-src 'none';", "base-uri 'none';", "form-action 'none'",
 	} {
 		if !strings.Contains(string(head), want) {

@@ -1,5 +1,9 @@
 // Chat transport has no access to Genie Link credentials, device controls or
 // any inbox. Only the pairing window can authorize a new endpoint and scope.
+function loadChatTransport(){
+ const platform=location.hostname==='appassets.androidplatform.net';
+ return import(platform?'./irohman_web.js':'./device/irohman_web.js')
+}
 function createChatLink(events){
  // Android renders setup and assistant windows at the same origin. Only
  // the dedicated chat task may use the shared identity and write its outbox.
@@ -218,8 +222,7 @@ function createChatLink(events){
   return binding=(async()=>{
    let key=await item('identity');
    if(!key){key=random(32);await item('identity',key)}
-   const platform=location.hostname==='appassets.androidplatform.net';
-   const mod=await import(platform?'./irohman_web.js':'./device/irohman_web.js');
+   const mod=await loadChatTransport();
    await mod.default();
    const ep=await opening(mod.IrohLink.bind(key,JSON.stringify({alpns:[ALPN],publish:true})),30000);
    if(serial!==epoch){ep.close();throw Error('closed')}

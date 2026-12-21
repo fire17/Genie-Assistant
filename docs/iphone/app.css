@@ -4256,6 +4256,21 @@ audio.waMedia[hidden]{display:none!important}
 #glass[data-room-channel]:not([data-room-channel=whatsapp]) #history > :is(.post[data-wa-id],.mediaAlbum:not([data-telegram-album]),.waLoad,.waNextPage,.waUnread,.callEvent),
 #glass[data-room-channel]:not([data-room-channel=whatsapp]) :is(#waPinned,#waScrollDate),
 #glass[data-room-channel] #history .tgLoading{display:none!important}
+.feedMark[data-source=github]{color:#e4dcff}
+.mine .feedMark[data-source=github]{color:#403660}
+#glass [data-github-pm] .ghIntro{display:flex;align-items:center;gap:12px;margin:6px;font-size:18px;overflow-wrap:anywhere}
+#glass .ghIntro .feedMark{width:42px;height:42px;border-radius:50%;background:#b5a3ff24}
+#glass .ghIntro .feedMark svg{width:24px;height:24px}
+#glass [data-github-pm] .ghContact{display:flex;gap:4px;align-items:center}
+#glass [data-github-pm] .ghContact .feedItem{flex:1;min-width:0}
+#glass [data-github-pm] .lookup{display:flex;align-items:center;gap:5px;padding:0 14px;margin:8px 0;width:100%;min-height:48px;direction:ltr;background:#0f182e4d;border:1px solid #ceddff43;border-radius:18px}
+#glass [data-github-pm] .lookup:focus-within{border-color:var(--ice)}
+#glass [data-github-pm] .lookup input{flex:1;min-width:0;width:100%;font-size:16px;line-height:1.4;user-select:text;-webkit-user-select:text}
+#glass [data-github-pm] .lookup input[readonly]{font-family:monospace}
+#glass [data-github-pm] :is([data-gh-lookup],[data-gh-copy]){background:linear-gradient(115deg,#92f4ef25,#ffdfce1c);color:#a5ffef;justify-content:center;text-align:center}
+#glass [data-github-pm] .ghStatus:empty{display:none}
+#glass [data-github-pm] .ghWarning{color:#ffdc9d}
+#chatInfo:has([data-github-pm]){bottom:var(--keyboard,0px)}
 #glass #who .waActivity,#glass .summary .waActivity{
  display:flex;align-items:center;min-width:0;white-space:pre;pointer-events:none;
  color:#a9fff1;font-weight:560
@@ -6427,7 +6442,7 @@ html:has(#genieDirect[open]){overflow:hidden}
  /* The source bar includes linked providers. Fit their names
     beside the glyphs when the safe width permits it. */
  #stage #sourceStrip{container:mobile-sources / inline-size}
- /* Keep all five browser sources between Main and the grid toggle. */
+ /* Give the browser sources equal space between Main and the grid toggle. */
  #stage #glass #sourceStrip .sourceRail button[aria-pressed=false]{flex:1 1 42px;min-width:39px}
  @container mobile-sources (min-width:530px){
   #stage #glass #sourceStrip .sourceName{display:block;min-width:0;font-size:14px}
@@ -6436,6 +6451,14 @@ html:has(#genieDirect[open]){overflow:hidden}
  }
  #stage #glass .sourceSetting :is(.feedItem,.feedText){min-width:0}
  #stage #glass .sourceSetting .feedItem bdi{overflow-wrap:anywhere}
+ /* The sixth connection must stay clear of bottom navigation on small phones. */
+ @media (max-height:640px) and (orientation:portrait){
+  #stage #glass .sourceSetting .feedItem{padding-block:6px}
+  #stage #glass .sourceSetting .feedItem bdi:first-child{font-size:16px}
+  #stage #glass .sourceSetting .feedItem bdi+bdi{line-height:1.25}
+  #stage #glass .mainPreview button{min-height:68px;padding-block:8px;gap:5px}
+  #stage #glass .mainPreview .mainSide{min-height:55px}
+ }
  #stage[data-ime] #glass #inbox:has(#searchBox:focus) .filters{display:none}
  #stage[data-ime] #glass #inbox:has(#searchBox:focus) #compose{display:none}
  #stage[data-ime] #glass #inbox:has(#searchBox:focus) #sourceStrip{display:none}

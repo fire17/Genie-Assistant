@@ -6,9 +6,12 @@ let beginTelegramUpload,reserveTelegramMedia;
 // an explicit session link can associate accounts. Never route by name.
 window.chatFeeds=(()=>{
  const l=(he,en)=>stage.dir==='ltr'?en:he;
- const labels={agents:'Agents',whatsapp:'WhatsApp',genie:'Genie',sms:'SMS',telegram:'Telegram',gmail:'Gmail',messenger:'Messenger',instagram:'Instagram'};
+ const labels={agents:'Agents',whatsapp:'WhatsApp',genie:'Genie',sms:'SMS',telegram:'Telegram',gmail:'Gmail',github:'GitHub',messenger:'Messenger',instagram:'Instagram'};
  const metaIDs=['messenger','instagram'],isMeta=id=>metaIDs.includes(id);
  const ids=['sms','telegram','gmail',...metaIDs],providers=new Map(),pending=new Map();
+ GITHUB_PM
+ const github=(!window.GenieHost||window.GenieHost.chatTask?.()===true)?githubPM(()=>changed('github')):null;
+ ids.push('github');
  const choices=new Map(),links=new Map(),drafts=new Map();
  // Memory only. Never mix local IDs into provider pages, cursors, reply
  // targets or receipt lookups. An entry holds no DOM or room references.
@@ -78,7 +81,7 @@ window.chatFeeds=(()=>{
   pending.delete(id);
   try{done(JSON.parse(json))}catch{done({error:'invalid'})}
  };
- const driver=id=>id==='sms'?sms:isMeta(id)?meta?.drivers[id]:window.genieProviders?.[id];
+ const driver=id=>id==='github'?github:id==='sms'?sms:isMeta(id)?meta?.drivers[id]:window.genieProviders?.[id];
  async function ask(id,op,data={}){
   try{
    if(id!=='sms')return await driver(id).request(op,data)||{error:'missing'};
@@ -247,7 +250,7 @@ window.chatFeeds=(()=>{
  function icon(id){
   const src=id==='telegram'?telegramLogo:metaLogos[id];
   const mark=src?node('span','feedMark'):
-   iconEl(({sms:'bubble',whatsapp:'feedWhatsApp',genie:'agents',agents:'agentSource',gmail:'feedMail'})[id],'feedMark');
+   iconEl(({sms:'bubble',whatsapp:'feedWhatsApp',genie:'agents',agents:'agentSource',gmail:'feedMail',github:'feedGitHub'})[id],'feedMark');
   if(src){
    const logo=node('img');logo.alt='';logo.draggable=false;logo.src=src;
    mark.append(logo)
@@ -255,6 +258,7 @@ window.chatFeeds=(()=>{
   mark.dataset.source=id;mark.title=labels[id];mark.setAttribute('role','img');mark.setAttribute('aria-label',labels[id]);return mark
  }
  lineArt.agentSource='M12 3v3M10.5 2.5h3M6 6h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3ZM8 11v2m8-2v2m-6 3h4M1 11v4m22-4v4';
+ lineArt.feedGitHub='M8 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm12 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM8 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM6 8v8m12-8c0 7-8 2-12 8';
  lineArt.feedMail='M3 5h18v14H3ZM3 5l9 8 9-8';
  // One filled silhouette keeps the handset legible even in a 13px stamp.
  lineArt.feedWhatsApp='M12 1.2a10.7 10.7 0 1 1-5.1 20.1L1 22.9l1.55-5.7A10.7 10.7 0 0 1 12 1.2Zm0 1.9a8.8 8.8 0 0 0-7.52 13.4l.22.36-.95 3.36 3.47-.91.33.2A8.8 8.8 0 1 0 12 3.1ZM8.1 6.8c-.66.04-1.65 1.1-1.82 2.17-.2 1.32.36 2.43 1.36 3.79 1.77 2.43 4 4 6.57 4.54 1.51.32 2.92-.49 3.22-1.4l.16-.94q.04-.35-.33-.54l-2.41-1.15q-.43-.19-.7.2l-.97 1.17q-.24.29-.62.12a8.1 8.1 0 0 1-3.51-3.08q-.2-.32.05-.6l.74-.94q.22-.3.09-.62L8.96 7.2Q8.8 6.8 8.5 6.8Z';
@@ -958,6 +962,10 @@ window.chatFeeds=(()=>{
   page.loaded=true;page.error=false;page.before=before;page.items=unique;
   for(const p of page.items)if(!p.mine)t.lastInbound=Math.max(inbound(t),p.at);
   route();if(repaint)merge(update);
+  if(!window.geniePrivacy?.incognito()&&!owner.t.historical&&t.feed==='github'&&t.unread&&shows('github')&&!document.hidden&&!glass.inert&&chatInfo.hidden&&page.items.length){
+   // Only clear this device's exact snapshot. No remote read receipt.
+   await ask('github','read',{jid:t.sourceID,id:page.items.at(-1).key})
+  }
   if(!window.geniePrivacy?.incognito()&&t.feed==='genie'&&shows('genie')&&t.unread>0&&!document.hidden&&!glass.inert&&!owner.t.historical&&chatInfo.hidden&&page.items.length){
    const result=await ask('genie','read',request);
    const peer=pair(owner.t);
@@ -1166,6 +1174,10 @@ window.chatFeeds=(()=>{
   }
   for(const id of ids.slice(1)){
    const adapter=driver(id);
+   if(id==='github'){
+    githubRow(body);
+    continue
+   }
    if(isMeta(id)){
     option(body,id,labels[id],adapter?meta.detail(id):missing,adapter?.open);
     continue
@@ -1388,6 +1400,10 @@ window.chatFeeds=(()=>{
     if(t.feed==='genie'&&result.error==='send_unconfirmed'){
      owner.unconfirmed=l('לא התקבל אישור מסירה. אפשר לבדוק כששניכם מחוברים.','Could not confirm receipt. Check when you’re both online.');
      notice(owner.unconfirmed)
+    }else if(t.feed==='github'&&!uncertain){
+     notice(result.error==='changed'?l('זהות GitHub השתנתה. השליחה נעצרה.','GitHub identity changed. Delivery stopped.'):
+      result.error==='limited'?githubLimit():
+      l('שני הצדדים צריכים להוסיף זה את זה ולהיות מחוברים.','Both people must add each other and have Genie open.'))
     }else notice(uncertain?
      l('לא ברור אם ההודעה נשלחה. יש לבדוק לפני ניסיון נוסף.','Delivery uncertain. Check before retrying.'):
      l('ההודעה לא נשלחה.','Message not sent.'))

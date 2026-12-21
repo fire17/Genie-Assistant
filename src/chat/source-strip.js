@@ -5,7 +5,7 @@ window.sourceStrip=(()=>{
  const order=()=>['main',...inboxMain.ids];
  const labels={main:['ראשי','Main'],whatsapp:['וואטסאפ','WhatsApp'],sms:['SMS','SMS'],
   telegram:['טלגרם','Telegram'],instagram:['אינסטגרם','Instagram'],messenger:['מסנג׳ר','Messenger'],
-  gmail:['Gmail','Gmail'],genie:['ג׳יני','Genie'],agents:['סוכנים','Agents']};
+  gmail:['Gmail','Gmail'],github:['GitHub','GitHub'],genie:['ג׳יני','Genie'],agents:['סוכנים','Agents']};
  const label=id=>labels[id]?l(...labels[id]):id;
  lineArt.sourceHome='M3 10 12 2.8 21 10v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2Z';
  lineArt.sourceTiles='M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z';

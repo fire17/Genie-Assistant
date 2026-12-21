@@ -20,7 +20,7 @@
  /* The source bar includes linked providers. Fit their names
     beside the glyphs when the safe width permits it. */
  #stage #sourceStrip{container:mobile-sources / inline-size}
- /* Keep all five browser sources between Main and the grid toggle. */
+ /* Give the browser sources equal space between Main and the grid toggle. */
  #stage #glass #sourceStrip .sourceRail button[aria-pressed=false]{flex:1 1 42px;min-width:39px}
  @container mobile-sources (min-width:530px){
   #stage #glass #sourceStrip .sourceName{display:block;min-width:0;font-size:14px}
@@ -29,6 +29,14 @@
  }
  #stage #glass .sourceSetting :is(.feedItem,.feedText){min-width:0}
  #stage #glass .sourceSetting .feedItem bdi{overflow-wrap:anywhere}
+ /* The sixth connection must stay clear of bottom navigation on small phones. */
+ @media (max-height:640px) and (orientation:portrait){
+  #stage #glass .sourceSetting .feedItem{padding-block:6px}
+  #stage #glass .sourceSetting .feedItem bdi:first-child{font-size:16px}
+  #stage #glass .sourceSetting .feedItem bdi+bdi{line-height:1.25}
+  #stage #glass .mainPreview button{min-height:68px;padding-block:8px;gap:5px}
+  #stage #glass .mainPreview .mainSide{min-height:55px}
+ }
  #stage[data-ime] #glass #inbox:has(#searchBox:focus) .filters{display:none}
  #stage[data-ime] #glass #inbox:has(#searchBox:focus) #compose{display:none}
  #stage[data-ime] #glass #inbox:has(#searchBox:focus) #sourceStrip{display:none}
