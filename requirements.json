@@ -330,7 +330,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 2,
-              "note": "Android test-main-inbox checks swipes, stationary holds, dragging to both ends, cancellation, Back, arrows, reload and grid selection in Hebrew and English. The compact bar now scrolls to a selected source instead of borrowing the fourth slot. Unread updates preserve the scroll position. No connection or messaging actions fired. Settings are local to the device. Android Checks 308 passed after the grip began handling touch release directly. Order controls shipped in 216. Android Checks 320 and Device lab 243 passed for 218. Preview cards stay mounted after a move and reveal the correct switch without changing it. UI update proof 31 verified tap-to-install over cellular from APK 217 to UI 218, release notes and offline restart without replacing the APK."
+              "note": "Android test-main-inbox checks swipes, stationary holds, dragging to both ends, cancellation, Back, arrows, reload and grid selection in Hebrew and English. The compact bar now scrolls to a selected source instead of borrowing the fourth slot. Unread updates preserve the scroll position. Reordering is local and leaves connection and visibility controls alone. The settings controls shipped in 216, the steady preview in 218 and direct swiping and reordering in 223. Packaged tests reached the last channel without the grid at five portrait and landscape sizes in both directions. Android Checks 331 and Device lab 248 passed on retry. UI update proof 34 verified a cellular upgrade from APK 222 to UI 223 and offline restart with the same APK."
             },
             {
               "id": "R402",
