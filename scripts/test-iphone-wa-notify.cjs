@@ -6,7 +6,7 @@ const path=require('node:path');
 const src=file=>path.resolve(__dirname,'../src/iphone',file);
 async function bridge(){
  const vm=require('node:vm'),fs=require('node:fs');
- const listeners={},clients={},messages=[],records=[],operations=[];
+ const listeners={},swListeners={},clients={},messages=[],records=[],operations=[];
  const controller={},ticket='a'.repeat(32);
  let phase='offline',linked=null,local,reply,offline=0;
  const document={hidden:false,addEventListener(){}};
@@ -35,7 +35,7 @@ async function bridge(){
  for(const op of ['browserAlert','browserPushKey','browserPushRegister'])assert.equal((await send(op)).error,'unsupported');
  assert.equal(operations.length,0);
  const scope='https://genie.invalid/iphone/';
- const self={registration:{scope},clients,addEventListener(type,fn){listeners[type]=fn}};
+ const self={registration:{scope},clients,addEventListener(type,fn){swListeners[type]=fn}};
  vm.runInNewContext(fs.readFileSync(src('sw.js'),'utf8'),{self,URL,MessageChannel,setTimeout,clearTimeout});
  const target=scope+'app.html',opened=[];
  const view={url:target,focus:async()=>view,postMessage(data,ports){
@@ -45,7 +45,7 @@ async function bridge(){
  clients.openWindow=async url=>{opened.push(url);return view};
  async function click(value){
   let done;
-  listeners.notificationclick({waitUntil(task){done=task},
+  swListeners.notificationclick({waitUntil(task){done=task},
    notification:{data:{waTicket:value},tag:'genie-wa-'+value,close(){}}});
   await done
  }
@@ -71,9 +71,18 @@ async function bridge(){
  assert.deepEqual(operations.at(-1),{op:'browserPushKey',account:'synthetic'});
  clients.matchAll=async()=>[view];await click(ticket);assert.equal(opened.length,2);
  assert.equal((await host.takeAlert()).jid,'test');
+ let task;
+ const tag='genie-local-'+ticket;
+ swListeners.notificationclick({waitUntil(promise){task=promise},notification:{tag,close(){}}});
+ await task;
+ assert.deepEqual({...messages.at(-1)},{kind:'genie-local-open',tag});
  phase='offline';await send('state');assert.equal(offline,1);
  assert.equal((await linked({op:'browserPushRegister'})).error,'unavailable');
- phase='online';await send('state');await send('logout');
+ const previous=linked;
+ phase='online';await send('state');
+ assert.equal((await previous({op:'browserPushKey'})).error,'unavailable');
+ assert.equal((await linked({op:'browserPushKey'})).ok,true);
+ await send('logout');
  assert.equal(local,null);assert.equal(linked,null);
  console.log('Cold and warm notification clicks, source checks, private worker scope and unlink passed')
 }

@@ -1,0 +1,26 @@
+[
+  {
+    "version": 3,
+    "title": {"he": "חוזרים לשיחות גם בלי קליטה", "en": "Reopen chats offline"},
+    "changes": {
+      "he": ["בעדכון הבא ג׳יני תשמור במכשיר את רכיבי WhatsApp וטלגרם שכבר הורדתם.", "כשהעדכון מוכן, אפשר להתקין אותו מרשימת השיחות או לבדוק ידנית במסך הזה.", "בהרשאות והתראות אפשר להפעיל התראות מטלגרם ומשיחות ג׳יני כל עוד האפליקציה פעילה."],
+      "en": ["Updates now keep previously downloaded WhatsApp and Telegram components available on this device.", "Install a ready update from the inbox or check for one here.", "Turn on Telegram and Genie Direct alerts in Permissions and notifications while Genie is running."]
+    }
+  },
+  {
+    "version": 2,
+    "title": {"he": "אנשי קשר והתראות", "en": "Contacts and alerts"},
+    "changes": {
+      "he": ["שמות מאנשי הקשר מתעדכנים גם אחרי שהשיחה נטענה.", "אפשר להפעיל ולבדוק התראות WhatsApp דרך הרשאות והתראות."],
+      "en": ["Saved WhatsApp names refresh after a chat has loaded.", "Turn on and test WhatsApp alerts in Permissions and notifications."]
+    }
+  },
+  {
+    "version": 1,
+    "title": {"he": "ג׳יני במסך הבית", "en": "Genie on your Home Screen"},
+    "changes": {
+      "he": ["הוסיפו את ג׳יני למסך הבית דרך תפריט השיתוף של Safari.", "אפשר לחבר WhatsApp במכשיר הזה ולשמור הודעות לעצמכם."],
+      "en": ["Add Genie to your Home Screen from Safari’s Share menu.", "Connect WhatsApp on this device and save private notes."]
+    }
+  }
+]

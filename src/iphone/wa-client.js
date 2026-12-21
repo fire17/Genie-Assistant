@@ -5,6 +5,7 @@
  if(window.genieInstall?.shouldShow())return;
  const key='genie.iphone.wa.session.v1';
  let linked=false,worker=null,serial=0,leaving=false,retryAt=0;
+ let activeLink=false,remote=null,wakeTimer=0,nextRevision=0;
  try{linked=localStorage.getItem(key)==='1'}catch{}
  function remember(value){
   if(linked===value)return;
@@ -12,6 +13,16 @@
   try{if(value)localStorage.setItem(key,'1');else localStorage.removeItem(key)}catch{}
  }
  const pending=new Map();
+ // Treat new commands as writes until they are explicitly reviewed.
+ const reads=new Set(['state','watchPair','qrImage','list','thread','addressBook','group','calls','channels',
+  'channelPosts','findPosts','quoteWindow','around','mentionRoster','pickGroupPeople','reactionPeople',
+  'receiptPeople','stickers','avatar','preview','pollAudio','pollDocument','documentText','noteBytes',
+  'statusUpdates','friendSignals','browserPushKey']);
+ function readyToUpdate(){
+  if(upload&&upload.expires>Date.now())return false;
+  for(const job of pending.values())if(!job.read)return false;
+  return true
+ }
  const unsupported=new Set(['dial','dialGroup','reviewConference','describeConference','cancelConference',
   'answer','reject','mute','speaker','hangup','noteBytes','browserAlert','browserPushKey','browserPushRegister']);
  const ticketPattern=/^[a-f0-9]{32}$/;
@@ -33,8 +44,11 @@
   alertTap={ticket:waTicket,until:Date.now()+60000,timer:setTimeout(clearTap,60000)};
   window.dispatchEvent(new Event('geniewaalert'))
  });
+ function offline(){
+  if(remote){remote=null;window.genieWaPush?.offline?.()}
+ }
  function unlinkAlerts(){
-  clearTap();
+  activeLink=false;remote=null;clearWake();clearTap();
   window.geniePush?.whatsapp?.(null);
   window.genieWaPush?.linked?.(null)
  }
@@ -45,35 +59,44 @@
   job.resolve(result)
  }
  function stop(error='cancelled',ended=false){
-  const current=worker;worker=null;
+  const current=worker;worker=null;activeLink=false;clearWake();
   current?.terminate();
   if(current&&!ended){
    window.geniePush?.whatsapp?.(null,false);
-   window.genieWaPush?.offline?.()
+   offline()
   }
   clearGrants();
   for(const id of pending.keys())finish(id,{error})
  }
  function launch(){
   const owner=worker=new Worker('/iphone/wa/worker.js',{type:'module'});
-  let ready=false,requestedPersistence=false,watching=false,onlineAccount='';
+  let ready=false,requestedPersistence=false;
+  // All local change counters restart with the worker. Give a replacement
+  // worker a distinct range, even when its first revision equals the old
+  // one. A gap forces a complete privacy, avatar and address book refresh.
+  const base=nextRevision;
+  function revision(value){
+   if(!Number.isSafeInteger(value))return value;
+   nextRevision=Math.max(nextRevision,base+value+2);
+   return base+value
+  }
   function startAlerts(result){
-   if(!watching){
-    watching=true;
+   for(const field of ['rev','privacyRev','contactRev','avatarRev','statusRev']){
+    if(field in result)result[field]=revision(result[field])
+   }
+   if(!activeLink){
+    activeLink=true;
     const read=async phase=>worker===owner&&['start','watch','disable'].includes(phase)?
      post({op:'browserAlert',phase}):{unlinked:true};
     read.isOpen=jid=>window.waChat?.reading?.(jid);
     window.geniePush?.whatsapp?.(read)
    }
-   if(result.phase!=='online'||!result.account){
-    if(onlineAccount){onlineAccount='';window.genieWaPush?.offline?.()}
-    return
-   }
+   if(result.phase!=='online'||!result.account||globalThis.navigator?.onLine===false)return offline();
    const account=result.account;
-   if(onlineAccount===account)return;
-   onlineAccount=account;
+   if(remote?.account===account)return;
+   const scope=remote={account};
    const submit=async request=>{
-    if(worker!==owner||onlineAccount!==account||!request)return {error:'unavailable'};
+    if(worker!==owner||scope!==remote||!request)return {error:'unavailable'};
     // Copy only JSON data, rejecting case-insensitive aliases before Go decoding.
     const payload=JSON.parse(JSON.stringify(request));
     if(!['browserPushKey','browserPushRegister'].includes(payload?.op)||
@@ -84,7 +107,8 @@
   }
   function fail(error){
    if(owner!==worker)return;
-   retryAt=Date.now()+5000;
+   // Do not throttle an explicit Try again on the recovery screen.
+   retryAt=window.waChat?.live?Date.now()+5000:0;
    stop(error)
   }
   owner.onerror=owner.onmessageerror=()=>fail('connection');
@@ -101,7 +125,8 @@
     if(!result||Array.isArray(result)||typeof result!=='object')throw Error()
    }catch{return fail('connection')}
    if(!ready&&['busy','unsupported','storage','unavailable'].includes(result.error))return fail(result.error);
-   ready=true;
+   ready=true;clearWake();
+   if(job.op==='statusUpdates'&&'revision' in result)result.revision=revision(result.revision);
    const ended=!result.error&&(job.op==='logout'||job.op==='cancel'&&!result.linked);
    if(!result.error){
     if(result.linked&&!requestedPersistence){
@@ -112,8 +137,8 @@
     if(ended){remember(false);unlinkAlerts()}
     else if(['state','watchPair','pair','pairQR','cancel'].includes(job.op)){
      if(result.linked||['pairing','code','qr'].includes(result.phase))remember(true);
-     else if(['idle','expired','error'].includes(result.phase)){
-      if((watching||linked&&job.op==='state')&&result.phase==='idle'){watching=false;onlineAccount='';unlinkAlerts()}
+     else if(['idle','revoked','expired','error'].includes(result.phase)){
+      if((activeLink||linked&&job.op==='state')&&(result.phase==='idle'||result.phase==='revoked'))unlinkAlerts();
       remember(false)
      }
      if(result.linked)startAlerts(result)
@@ -144,7 +169,8 @@
     finish(id,{error:'timeout'});
     if(op==='state'||pair)stop('connection')
    },limit);
-   pending.set(id,{resolve,timer,op});
+   const read=reads.has(op)||op==='browserAlert'&&request.phase!=='disable';
+   pending.set(id,{resolve,timer,op,read});
    try{worker.postMessage({id,request:JSON.stringify(request)})}catch{stop('connection')}
   })
  }
@@ -187,6 +213,7 @@
  }
  const host=window.GenieWhatsApp;
  host.hasSession=()=>linked;
+ host.readyToUpdate=readyToUpdate;
  host.takeAlert=async()=>{
   const owner=worker,tap=alertTap;
   if(!tap||tap.busy||!owner||!linked||document.hidden||leaving||Date.now()>=tap.until)return null;
@@ -209,14 +236,41 @@
   }finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
   return true
  };
- document.addEventListener('visibilitychange',()=>{if(document.hidden)clearGrants()});
+ // WebKit can evict a suspended worker without delivering an error. A
+ // foreground state read then used to leave the entire poll waiting 85 s.
+ // Only retire an unresponsive established worker waiting on local reads.
+ // Never interrupt a pairing handoff or restart a send or other mutation.
+ function clearWake(){clearTimeout(wakeTimer);wakeTimer=0}
+ function suspend(){
+  clearWake();clearGrants();
+  if(activeLink)for(const [id,job] of pending){
+   if(job.op==='state')finish(id,{error:'cancelled'})
+  }
+ }
+ function resume(){
+  if(leaving||document.hidden)return;
+  retryAt=0;
+  if(!linked)return;
+  window.waChat?.activity?.wake?.();
+  if(!activeLink||wakeTimer)return;
+  window.geniePush?.wa?.refresh?.();
+  wakeTimer=setTimeout(()=>{
+   wakeTimer=0;
+   if(leaving||document.hidden||!activeLink)return;
+   if(!readyToUpdate()||![...pending.values()].some(({op})=>op==='state'||op==='list'||op==='thread'))return;
+   stop('connection');
+   window.waChat?.activity?.wake?.()
+  },8000)
+ }
+ document.addEventListener('visibilitychange',()=>document.hidden?suspend():resume());
  // A frozen page can return immediately after approval in WhatsApp. Keep
  // the worker and its in-flight handshake, never a previous tap grant.
  window.addEventListener('pagehide',event=>{
   leaving=true;
-  if(event?.persisted)clearGrants();
+  if(event?.persisted)suspend();
   else stop()
  });
- window.addEventListener('pageshow',()=>{leaving=false;retryAt=0});
- window.addEventListener('online',()=>{retryAt=0})
+ window.addEventListener('pageshow',()=>{leaving=false;resume()});
+ window.addEventListener('offline',offline);
+ window.addEventListener('online',resume)
 })();

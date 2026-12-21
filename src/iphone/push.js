@@ -229,6 +229,100 @@ window.geniePush=(()=>{
   window.addEventListener?.('storage',e=>{if(e.key===pref){off=e.newValue==='0';refresh()}});
   return {connect,refresh,status,enable,disable,test}
  })();
- return {supported,frame,disconnect,unlink,senderName:()=>saved()?.name||offered?.name,status,enable,disable,test,
+ // Telegram and Genie Direct have a live client, not a remote push sender.
+ // Use a separate opt-in. The opaque tags never reveal a chat or contact.
+ const inbox=(()=>{
+  const pref='genie.iphone.inbox.alerts.v1',prefix='genie-local-';
+  const seen=new Set(),active=new Map();
+  function status(){
+   if(!isSecureContext||!navigator.serviceWorker||typeof window.Notification?.requestPermission!=='function')return 'unavailable';
+   if(Notification.permission==='denied')return 'denied';
+   try{return Notification.permission==='granted'&&localStorage.getItem(pref)==='1'?'enabled':'off'}catch{return 'unavailable'}
+  }
+  function save(on){
+   localStorage.setItem(pref,on?'1':'0');
+   window.dispatchEvent(new Event('geniepushchange'))
+  }
+  function options(kind,tag){
+   const he=/^(he|iw)\b/i.test(document.documentElement.lang);
+   const body=kind==='telegram'?(he?'הודעה חדשה בטלגרם':'New message on Telegram'):
+    kind==='direct'?(he?'הודעה חדשה בג׳יני':'New message in Genie'):
+     (he?'התראות השיחות פעילות':'Chat alerts are on');
+   return {body,lang:he?'he':'en',dir:he?'rtl':'ltr',icon:'/iphone/icon-192.png',tag}
+  }
+  async function close(tags){
+   try{
+    const reg=await ready();
+    for(const alert of await reg.getNotifications?.()||[]){
+     if(tags?tags.has(alert.tag):alert.tag?.startsWith(prefix))alert.close()
+    }
+   }catch{}
+  }
+  function clear(kind,jid){
+   const tags=new Set();
+   for(const [key,slot] of active){
+    if(slot.kind===kind&&(jid===undefined||slot.jid===jid)){
+     tags.add(slot.tag);active.delete(key)
+    }
+   }
+   if(tags.size)return close(tags)
+  }
+  async function notify(kind,jid,id,stillUnread){
+   if(!['telegram','direct'].includes(kind)||status()!=='enabled'||!jid||!id||typeof stillUnread!=='function')return;
+   const key=JSON.stringify([kind,jid]),event=JSON.stringify([key,id]);
+   if(seen.has(event))return;
+   seen.add(event);if(seen.size>320)seen.delete(seen.values().next().value);
+   try{
+    if(!stillUnread())return;
+    const tag=active.get(key)?.tag||prefix+Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+    const slot={tag,kind,jid};
+    active.delete(key);active.set(key,slot);
+    if(active.size>64){
+     const oldest=active.values().next().value;
+     clear(oldest.kind,oldest.jid)
+    }
+    const reg=await ready();
+    const valid=()=>status()==='enabled'&&active.get(key)===slot&&stillUnread();
+    if(!valid())return;
+    await reg.showNotification('Genie',options(kind,tag));
+    if(!valid()){
+     if(active.get(key)?.tag!==tag||active.get(key)===slot)await close(new Set([tag]))
+    }else if(document.hidden)navigator.setAppBadge?.().catch(()=>{})
+   }catch{seen.delete(event)}
+  }
+  async function enable(){
+   if(status()==='unavailable'||Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return false;
+   if(typeof (await ready()).showNotification!=='function')return false;
+   save(true);return true
+  }
+  let deferred=null;
+  function reveal(){
+   if(document.hidden||!deferred)return;
+   const {tag,expires}=deferred;
+   deferred=null;
+   if(Date.now()>=expires||status()!=='enabled')return;
+   for(const [key,slot] of active){
+    if(slot.tag!==tag)continue;
+    active.delete(key);
+    window.genieIphone?.openAlert(slot.kind,slot.jid);
+    break
+   }
+  }
+  navigator.serviceWorker?.addEventListener?.('message',event=>{
+   if(!event.isTrusted||!event.source||event.source!==navigator.serviceWorker.controller||
+    event.data?.kind!=='genie-local-open'||!/^genie-local-[a-f0-9]{32}$/.test(event.data.tag))return;
+   deferred={tag:event.data.tag,expires:Date.now()+5000};
+   reveal()
+  });
+  document.addEventListener('visibilitychange',reveal);
+  async function disable(){save(false);active.clear();deferred=null;await close();return true}
+  async function test(){
+   const reg=await ready();
+   if(status()!=='enabled')return false;
+   await reg.showNotification('Genie',options('test',prefix+'test'));return true
+  }
+  return Object.freeze({status,enable,disable,test,notify,clear})
+ })();
+ return {inbox,supported,frame,disconnect,unlink,senderName:()=>saved()?.name||offered?.name,status,enable,disable,test,
   wa,whatsapp:wa.connect}
 })();

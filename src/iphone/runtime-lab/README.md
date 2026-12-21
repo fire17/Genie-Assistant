@@ -39,6 +39,7 @@ Set `GENIE_TEST_WEBKIT=1` for an installed Playwright WebKit build. Exit 77 indi
 | Chromium 159 | 160 MiB | Alpine shell active with only loopback |
 | Chromium 159 | 160 MiB | Codex 0.179.0 initialized, confirmed signed-out state, listed 12 offline entries with effort choices and read the fixture |
 | Chromium 159 | 640 MiB | Antigravity ACP exited with signal 4 before replying |
+| [WebKit 27.2](https://github.com/fire17/Genie-Assistant/actions/runs/50875904899) on Linux | 160 MiB | Worker resumed, ARM64 Alpine booted, signed-out Codex listed 12 offline entries with effort choices and read the binary fixture |
 | Playwright WebKit 26.0 | None | JSPI unavailable, skipped before fetching the kernel |
 
 The previous copy into guest temporary storage used 512 MiB of guest RAM for Codex. The new mount reads slices of a browser Blob as requested. Guest allocations exclude the browser, its storage and the 225 MiB executable. Offline model entries establish the protocol shape only. Account availability still needs a signed-in test.

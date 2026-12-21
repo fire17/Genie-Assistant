@@ -3,6 +3,7 @@ window.genieIphone=(()=>{
  const l=inboxLabel,deskKey='genie.iphone.desk.v1';
  const notes={id:'iphone-notes',personal:true,name:'',posts:[],unread:0};
  const pending=new Map();
+ let writes=0;
  let started=false,db,ready,draftTimer,photo,priorMedia=new Set();
  const failed=()=>notice(l('לא ניתן לשמור במכשיר הזה','Couldn’t save on this device'));
  function saveDesk(){
@@ -25,6 +26,8 @@ window.genieIphone=(()=>{
   if([...pending.values()].some(item=>!item))return;
   try{
    const tx=db.transaction('journal','readwrite'),store=tx.objectStore('journal');
+   writes++;
+   for(const name of ['complete','abort'])tx.addEventListener(name,()=>writes--,{once:true});
    tx.onabort=failed;
    store.put({draft,draftAt,draftSentAt,fav,archived,unread},'state');
    if(draftOnly)return;
@@ -158,6 +161,7 @@ window.genieIphone=(()=>{
  function options(){
   popMenu(by('inboxMore'),[
    ['settings',l('הרשאות והתראות','Permissions and notifications'),()=>window.geniePermissions.open()],
+   ['updates',l('גרסאות ועדכונים','Releases'),()=>window.genieReleases.open()],
    ['bubble',l('ערוצים וחיבורים','Channels and connections'),channels],
    ...window.waChat.menuItems(),
    ...(direct()?[['bubble',l('מג׳יני לג׳יני','Genie to Genie'),()=>window.genieDirect.open()]]:[]),
@@ -229,7 +233,28 @@ window.genieIphone=(()=>{
   ready=journal().catch(failed);
   window.agentPeer.resume()
  }
- return {start,decorate,calls,saveDesk,saveNotes,draftChanged,
+ function openAlert(kind,jid){
+  // Keep unfinished work in place, including active media and modal editors.
+  if(document.hidden||voiceNote||previewURL||replyTarget||dictate?.on||glass.dataset.picking||
+   !chatInfo.hidden||glass.inert||stage.matches('[data-wa-screen],[data-peer],[data-setup],[data-ringing]')||
+   document.querySelector('dialog[open]')||by('send').getAttribute('aria-busy')==='true'||
+   ['waUpload','agentPanel','chatActions'].some(id=>by(id)?.hidden===false))return false;
+  if(kind==='direct'){
+   if(!window.genieDirect?.rows().some(t=>t.id===jid&&t.unread>0))return false;
+   window.genieDirect.open(jid);return true
+  }
+  if(kind!=='telegram')return false;
+  const matches=window.chatFeeds.rows(window.waChat).flatMap(t=>t.mainMembers||[t])
+   .filter(t=>t.feed==='telegram'&&t.sourceID===jid);
+  if(matches.length!==1)return false;
+  const target=matches[0];
+  if(inboxArchive.archived(target))return false;
+  if(window.chatFeeds.mediaRooms().includes(target)&&window.chatFeeds.shows('telegram'))return true;
+  window.chatSelection?.close();openMessages();switchDock('chat',true);setMode('inbox');
+  openRoom(target);return true
+ }
+ return {start,decorate,calls,saveDesk,saveNotes,draftChanged,openAlert,
+  readyToUpdate:()=>!pending.size&&!writes&&window.GenieWhatsApp?.readyToUpdate?.()!==false,
   keepFile,pickPhoto:(url,file)=>{photo=file?{url,file}:null},
   keepPhoto(id,url){if(photo?.url===url)keepFile(id,photo.file);photo=null}
  }

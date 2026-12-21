@@ -935,7 +935,7 @@ Rank 2 · P1 · 5/5 done · 100% complete · 5/5 good or verified
 
 ## Standalone Composer and shared editing
 
-Rank 5 · P0 · 7/29 done · 82% complete · 14/28 good or verified
+Rank 5 · P0 · 7/29 done · 83% complete · 14/28 good or verified
 
 ### One editor, multiple hosts
 
@@ -952,7 +952,7 @@ Rank 3 · P0 · 2/4 done · 71% complete · 2/3 good or verified
 
 ### Mac widget and input integration
 
-Rank 1 · P0 · 1/3 done · 92% complete · 2/3 good or verified
+Rank 2 · P0 · 1/3 done · 92% complete · 2/3 good or verified
 
 - [x] **R118 · P1 · #3 · 100% · Verified** — Open a borderless floating Mac widget from any app, move it, dictate, edit, and fold it back into the line.
   - AppKit panel and native hotkey built. A synthetic three-turn run through WebKit and the local Realtime service saved three timed clips. Physical microphone testing is still useful.
@@ -974,44 +974,44 @@ Rank 4 · P1 · 3/3 done · 100% complete · 3/3 good or verified
 
 ### Web app and iPhone Home Screen beta
 
-Rank 2 · P0 · 1/19 done · 80% complete · 7/19 good or verified
+Rank 1 · P0 · 1/19 done · 81% complete · 7/19 good or verified
 
-- [ ] **R443 · P0 · #9 · 97% · Verified** — Offer an installable Genie Chat beta on iPhone with Safari instructions for Share, Add to Home Screen and launching the installed app, without the App Store.
+- [ ] **R443 · P0 · #10 · 97% · Verified** — Offer an installable Genie Chat beta on iPhone with Safari instructions for Share, Add to Home Screen and launching the installed app, without the App Store.
   - The live root showed installation guidance and the installed welcome. Chrome and WebKit reopened both entry points with the test server off. Persistent WebKit needed an IndexedDB fallback for public files when the cache returned empty. Verify the Home Screen launch on a physical phone.
-- [ ] **R444 · P0 · #1 · 77% · Needs testing** — Use the shared Genie inbox and conversation controls in the iPhone browser app, with real chats, notes and provider connections wherever supported.
-  - The web inbox uses local WhatsApp and Telegram clients and a local WebAssembly transport for Direct and peer conversations. Browser tests checked the channel controls and handoffs in both entry points. A failed first fetch of a public connector module can recover without replaying any account request. Verify on physical devices. Gmail, AI runtimes, Meta sync, device access and calls remain partial.
+- [ ] **R444 · P0 · #2 · 82% · Needs testing** — Use the shared Genie inbox and conversation controls in the iPhone browser app, with real chats, notes and provider connections wherever supported.
+  - WhatsApp, Telegram and Direct run locally. The web inbox now includes release controls, alert routing and readable sources in short windows. Browser checks cover both entry points, first-fetch recovery and retaining installed connectors offline after an update. Google access is read-only. Device controls, calls, Meta sync and local AI remain partial.
 - [ ] **R445 · P1 · #15 · 88% · Verified** — Let iPhone testers grant only the permissions they need from the installed app, with useful guidance for unavailable or blocked access.
   - Individual user actions for microphone, camera, location and notifications. Synthetic permission tests cover denial, missing APIs, offline unsubscribe and closing during a media prompt. Verify the system prompts and captures on an iPhone.
-- [ ] **R446 · P0 · #2 · 83% · Needs testing** — Receive opt-in Web Push alerts for new messages on installed iPhones and return to Genie from the notification.
-  - The installed app can receive agent pushes and local WhatsApp alerts. Separate direct WhatsApp subscription registration and generic notifications are tested with simulated endpoints. Confirm physical Apple delivery while suspended. Keep registration and delivery distinct.
-- [ ] **R447 · P1 · #16 · 92% · Verified** — Allow iPhone testers to start a private Genie text conversation with one another using only the installed web app.
-  - First invitations retain their original identity and expiry after offline recovery or switching apps. WebKit and Chrome tested both entry points with the real transport module and simulated endpoint binding. Earlier browser tests covered two-way text, reload, offline queue, delivery acknowledgement and unlink. Verify on two phones. Android Direct uses a separate identity.
+- [ ] **R446 · P0 · #3 · 86% · Needs testing** — Receive opt-in Web Push alerts for new messages on installed iPhones and return to Genie from the notification.
+  - Separate opt-ins cover agent Web Push, local WhatsApp alerts, direct WhatsApp subscription and live Telegram and Genie Direct alerts. Tests cover private tags, tap routing and opt-out. Verify Apple delivery on a locked device. Telegram and Direct require a running client.
+- [ ] **R447 · P1 · #16 · 94% · Verified** — Allow iPhone testers to start a private Genie text conversation with one another using only the installed web app.
+  - Two browser clients exchanged text over the real transport. Tests checked consent, delivery acknowledgement, opening an unread conversation from a local alert, offline queue, reload, reconnect and unlink. First invitations retain identity and expiry. Check on two physical phones. Android Direct uses a separate identity.
 - [ ] **R448 · P1 · #17 · 98% · Verified** — Make Genie Chat on the web comfortable on PCs with a live conversation list beside the open chat, proportionate reading and writing areas, and desktop keyboard and pointer controls in both directions.
   - WebKit and Chrome checked live conversation selection, unread badges, drafts, direct chat focus, keyboard search and layout switches at 900–1920 pixels in both directions. Check more PC zoom settings.
-- [ ] **R449 · P0 · #3 · 93% · Needs testing** — Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens.
-  - The viewport and dock extend behind the home indicator, with touch controls above the safe area. Checked bottom edges, five sources, rotation and keyboard simulations in WebKit and Chrome. Verify the reported gap on a physical iPhone.
+- [ ] **R449 · P0 · #4 · 95% · Needs testing** — Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens.
+  - Safe-area insets, keyboard simulations, source labels, search, archive and the update banner were checked in both languages in Chrome and WebKit, including 320 × 480 and 568 × 320. Verify the lower edge and rotation in a Home Screen install on hardware.
 - [ ] **R450 · P2 · #19 · 95% · Verified** — Show a branded link preview with a clear image, title and short description when sharing the Genie web app on WhatsApp.
   - The root and both older entry pages share the static Open Graph card. Checked the 1200 × 630 JPEG and page metadata size. Confirm final rendering in WhatsApp on a phone.
 - [ ] **R451 · P1 · #18 · 98% · Verified** — Use a desktop layout with a search field and conversation list above a horizontal navigation bar, and a full-height conversation with a fixed header and composer beside it.
   - Tested direct chats, personal notes and linked agents in mirrored panes on Chrome and WebKit. Sources and filters expand from search. Direct conversations retain in-memory drafts across resizes. Invitations and account setup still use dialogs. Check with more physical displays.
-- [x] **R452 · P0 · #10 · 100% · Verified** — Open Genie Chat at the site root and keep the interactive phone demo at /demo/ with its own data, library and navigation.
+- [x] **R452 · P0 · #11 · 100% · Verified** — Open Genie Chat at the site root and keep the interactive phone demo at /demo/ with its own data, library and navigation.
   - The root manifest starts at /. Tests checked both offline entry points and verified the previous library link opens the demo requirements view. Native packages still consume the shared phone renderer.
-- [ ] **R453 · P0 · #4 · 96% · Needs testing** — Match Android WhatsApp onboarding on iPhone, from the welcome and phone number through code handoff, cancel, retry, approval and return to the inbox.
+- [ ] **R453 · P0 · #5 · 96% · Needs testing** — Match Android WhatsApp onboarding on iPhone, from the welcome and phone number through code handoff, cancel, retry, approval and return to the inbox.
   - Phone-code approval and entry into a linked inbox confirmed on iPhone. WebKit checked retries, clipboard and cached upgrades. Verify repeat installs, app switching and cancellation on more devices.
-- [ ] **R454 · P0 · #5 · 85% · Needs testing** — Link WhatsApp directly in the installed browser app and keep the session and synced history locally without a computer or hosted companion.
-  - Direct WebAssembly and OPFS SQLite reached a linked inbox on iPhone. Offline tests cover restoring an existing link, delayed names and overlapping history. Verify live message delivery and storage recovery on the phone. Background alerts are tracked separately.
-- [ ] **R462 · P0 · #6 · 91% · Needs testing** — Restore synced WhatsApp contact names on iPhone, including chats that loaded before names, and combine duplicated histories for the same verified account identity.
+- [ ] **R454 · P0 · #6 · 88% · Needs testing** — Link WhatsApp directly in the installed browser app and keep the session and synced history locally without a computer or hosted companion.
+  - Direct WebAssembly with local SQLite reached a linked inbox on iPhone. Worker tests cover waking after a stalled read, retaining active uploads and never replaying writes. Browser upgrades preserve cached connectors and restore offline. Verify live delivery and storage recovery after suspension on hardware.
+- [ ] **R462 · P0 · #7 · 91% · Needs testing** — Restore synced WhatsApp contact names on iPhone, including chats that loaded before names, and combine duplicated histories for the same verified account identity.
   - WebKit and Chrome restored a synthetic OPFS link, combined mapped histories and resolved a late Hebrew name on notification tap. Checks cover search, New chat refresh, group senders, recipient checks, drafts, replies and account isolation. Conflicting drafts stay separate. Verify on a linked iPhone.
-- [ ] **R463 · P0 · #7 · 80% · Needs testing** — Notify immediately about new WhatsApp messages on iPhone, including an opt-in route while Genie is closed, without a connected computer.
+- [ ] **R463 · P0 · #8 · 80% · Needs testing** — Notify immediately about new WhatsApp messages on iPhone, including an opt-in route while Genie is closed, without a connected computer.
   - The deployed PWA displayed a local test and simulated Push event in isolated Chrome. Both used separate workers without message text. WebKit and Chrome checked tap routing, opt-out, muted chats and retry after failed renewal using fixtures. Live registration with WhatsApp and delivery to a locked iPhone are unverified.
-- [ ] **R455 · P0 · #8 · 84% · Needs testing** — Connect Telegram directly on iPhone using WebAssembly with the same account, inbox and chat controls as Android.
-  - The optional Telegram client uses the Android SDK and feed, with an encrypted local session and exclusive browser lock. WebKit and Chrome ran the real module and simulated phone, QR, two-step login, reload, history, incognito, send and logout. A data-center WebSocket opened without authentication. Check actual delivery, media and recovery on a signed-in phone.
-- [ ] **R456 · P1 · #11 · 10% · Needs a fix** — Support the same personal Instagram and Messenger inboxes on iPhone as on Android, without a computer.
+- [ ] **R455 · P0 · #9 · 87% · Needs testing** — Connect Telegram directly on iPhone using WebAssembly with the same account, inbox and chat controls as Android.
+  - The Android client runs locally with encrypted storage and a browser lock. Chrome and WebKit ran the real module with simulated authentication, history, incognito, sends, private alerts, notification taps, read and mute races and logout. Verify a signed-in phone, media and recovery. Alerts require an active client.
+- [ ] **R456 · P1 · #12 · 10% · Needs a fix** — Support the same personal Instagram and Messenger inboxes on iPhone as on Android, without a computer.
   - The web UI distinguishes explicit external links from synced accounts. Both languages and trusted taps passed. The current native sign-in and transport depend on facilities missing in browsers. External inboxes do not supply Genie history, notifications or replies.
 - [ ] **R457 · P1 · #14 · 66% · Needs testing** — Match phone-based Google account access on iPhone for Gmail, Calendar and Drive.
   - On-device read-only Google Identity Services code covers Gmail Inbox and search, primary calendar events and Drive file metadata. Separate temporary grants, dismissal, revocation, Hebrew and English, and the existing Gmail computer option were checked with simulated services. Live consent requires an authorized Web client ID and enabled Google APIs. Verify on physical iPhone.
-- [ ] **R458 · P1 · #12 · 45% · Needs a fix** — Offer agent and AI provider connections on iPhone with the same local capabilities as Android.
-  - A separate network-isolated Linux WebAssembly probe initialized the unmodified Codex app-server over stdio on Chromium. The tested WebKit build lacked JSPI and Antigravity exited during initialization. Sign-in, execution and provider access on iPhone still require a paired host. Keep the guest out of the standard download.
+- [ ] **R458 · P0 · #1 · 55% · Needs a fix** — Offer agent and AI provider connections on iPhone with the same local capabilities as Android.
+  - The isolated Linux experiment ran unmodified Codex in WebKit 27.2 with 160 MiB of guest RAM. It returned a signed-out account, models, effort levels and a read-only file. Older WebKit lacked JSPI. Antigravity exited during startup. Secure networking, subscription login and physical iPhone execution remain open. The shipping app uses a paired host.
 - [ ] **R459 · P1 · #13 · 35% · Needs a fix** — Identify which native phone connections and device controls are usable from an installed iPhone web app.
   - The browser identifies Android-only SMS and does not offer a false connection. Device control, native calling and access to the phone message store have no equivalent web adapter here. Keep those limits visible in the connection inventory.
 
@@ -1038,7 +1038,7 @@ Rank 2 · P0 · 4/10 done · 98% complete · 7/10 good or verified
 - [ ] **R308 · P0 · #3 · 98% · Verified** — Check for Android updates by default on mobile data and Wi-Fi every minute while active and periodically in the background. Offer the exact release in a small top banner and wait for a tap before transferring or installing.
   - Foreground and scheduled checks fetch only metadata. The welcome screen and Releases work before pairing. Check now respects opt-out. Tests cover persisted offers, offline restart, stale releases, cancellation and permission return. Lab 50826526465 verified APK 220 waited for a tap on cellular, checked 223 against the public digest and reached Android approval without installing. Verify approval and return on physical phones.
 - [ ] **R391 · P1 · #7 · 99% · Verified** — Show a compact, cheerful update banner in the inbox, a browsable release history, and a one-time summary of changes after the new version becomes active.
-  - Releases opens from Settings and the inbox menu. Bilingual notes separate the Android base from the active UI. Packaged tests cover real versus scripted taps, expanded versions, progress, retry and summary readiness. Signed emulator runs on both transports verified the banner and notes after activation. Check the first post-upgrade launch on a physical device.
+  - The Android and browser inboxes share a banner and bilingual release sheet. Signed emulators covered Android activation. Chrome and WebKit covered a web update, damaged download, second window, offline restart and one-time notes. Check the first post-upgrade launch on physical devices.
 - [ ] **R309 · P0 · #2 · 97% · Needs testing** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
   - Lab 50823753848 published the signed 1,017,848-byte UI for Android 223 and both APKs. Unpaired guests upgraded from 219 to UI 220 and from 222 to UI 223 over cellular. Offline tests cover signature, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. Verify interrupted updates on physical phones and distribution to native desktop clients.
 - [x] **R441 · P0 · #4 · 100% · Verified** — Publish signed OTA and full APK updates once for all Android QA clients. Allow discovery and download without an account, a Genie Link pairing or an online owner system.

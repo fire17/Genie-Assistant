@@ -4,11 +4,12 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {chromium,webkit}=require('playwright-core');
 const read=n=>fs.readFileSync(path.join(__dirname,'..',n),'utf8');
-const {routeApp}=require('./test-iphone-chats.cjs');
+const {routeApp,seed}=require('./test-iphone-chats.cjs');
 assert(read('docs/iphone/app.css').includes(read('src/iphone/mobile.css')),'Rebuild the installed app first');
 const phones=[
  [320,480],[320,568],[375,667],[390,844,47,34],[430,932,59,34],
- [768,1024,24,20],[899,1100],[480,300],[568,320],[667,375],[844,390,0,21,47],[932,430,0,21,59]
+ [768,1024,24,20],[899,1100],[480,300],[568,320],[568,320,0,20,44],
+ [667,375],[667,375,0,21,47],[812,375,0,21,44],[844,390,0,21,47],[932,430,0,21,59]
 ];
 async function exercise(browser,locale){
  const p=await browser.newPage({locale,viewport:{width:390,height:844},isMobile:true,hasTouch:true,
@@ -26,13 +27,13 @@ async function exercise(browser,locale){
  let device;
  const tap=sel=>p.locator(sel).first().tap();
  const settle=()=>p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
- async function resize([width,height,top=0,bottom=0,side=0]){
-  device=locale+' '+width+'×'+height;
+ async function resize([width,height,top=0,bottom=0,left=0,right=left]){
+  device=locale+' '+width+'×'+height+' insets '+left+'/'+right;
   await p.setViewportSize({width,height});
-  await p.evaluate(({top,bottom,side})=>{
-   document.querySelector('.iphoneInsets').style.padding=top+'px '+side+'px '+bottom+'px';
+  await p.evaluate(({top,bottom,left,right})=>{
+   document.querySelector('.iphoneInsets').style.padding=top+'px '+right+'px '+bottom+'px '+left+'px';
    window.dispatchEvent(new Event('resize'))
-  },{top,bottom,side});
+  },{top,bottom,left,right});
   await settle()
  }
  async function keyboard(height=0,y=0){
@@ -70,13 +71,38 @@ async function exercise(browser,locale){
   assert(count,device+' missing '+selector);
   assert.deepEqual(issues,[],device+' '+issues.join(', '))
  }
+ async function sourceFit(){
+  const details=await p.evaluate(()=>{
+   const visible=[...document.querySelectorAll('#sourceStrip .sourceName')].filter(n=>n.offsetWidth);
+   const active=document.querySelector('#sourceStrip button[aria-pressed=true] .sourceName');
+   const search=document.querySelector('#searchBox'),style=getComputedStyle(search);
+   const textWidth=search.offsetWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+   return {textWidth,visible:visible.length,active:visible.includes(active),clipped:visible.filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.textContent)}
+  });
+  assert(details.textWidth>=76,device+' usable search width '+details.textWidth);
+  assert(details.active,device+' missing active channel');
+  assert.deepEqual(details.clipped,[],device+' abbreviated channel labels');
+  if(p.viewportSize().width>=812)assert(details.visible>1,device+' missing wide channel labels')
+ }
  for(const phone of phones){
   await resize(phone);
-  await fit('#inbox .lookup,#compose,#chatKinds,#sourceSettings,#inboxMore,.iphoneWelcome button,#appDock button');
+  await fit('#inbox .lookup,#magicButton,#compose,#chatKinds,#sourceSettings,#inboxMore,.iphoneWelcome button,#appDock button');
   await fit('#sourceStrip .sourceChoice,#sourceGridKey');
+  await sourceFit();
   assert(await p.evaluate(()=>['#stage','#glass','#appDock'].every(sel=>
    Math.abs(document.querySelector(sel).getBoundingClientRect().bottom-innerHeight)<1)),device+' full height')
  }
+ await p.evaluate(()=>window.genieReleases.update({current:1,available:2,phase:'available'}));
+ for(const phone of [[320,480],[480,300],[568,320,0,20,44],[844,390,0,21,47]]){
+  await resize(phone);
+  assert(await p.locator('#releaseBanner').isVisible(),device+' update unavailable');
+  await fit('#releaseBanner,#inbox .lookup,#compose,#chatKinds,#sourceSettings,#inboxMore,.iphoneWelcome button,#appDock button');
+  assert(await p.evaluate(()=>{
+   const bottom=document.querySelector('#contacts').getBoundingClientRect().bottom;
+   return [...document.querySelectorAll('.iphoneWelcome button')].every(b=>b.getBoundingClientRect().bottom<=bottom+1)
+  }),device+' update clipped a welcome action')
+ }
+ await p.evaluate(()=>window.genieReleases.update({current:1,phase:'idle'}));
  await resize([568,320]);
  await tap('#compose');
  for(const phone of [[480,300],[568,320],[844,390,0,21,47]]){
@@ -87,6 +113,12 @@ async function exercise(browser,locale){
  await resize([568,320]);
  await tap('#inbox [data-inbox-source=telegram]');
  await fit('#chatRows .empty>button,#appDock button');
+ for(const phone of [[568,320],[667,375,0,21,47,0],[844,390,0,21,47],[932,430,0,21,0,59]]){
+  await resize(phone);
+  await sourceFit();
+  await fit('#inbox .lookup,#compose,#chatKinds,#sourceSettings,#inboxMore,#inbox .filters button,#appDock button')
+ }
+ await resize([568,320]);
  await tap('#inbox [data-inbox-source=main]');
  await tap('#sourceGridKey');
  await fit('#sourceGrid .sourceChoice,#sourceGridManage');
@@ -122,6 +154,22 @@ async function exercise(browser,locale){
  await keyboard(142);await fit('#draft,#send');
  await keyboard();await resize([390,844,47,34]);await keyboard(454,32);
  await fit('#draft,#send');
+ await keyboard();await seed(p);
+ await p.reload();await p.locator('#chatRows .contact').first().waitFor();
+ // The opt-in prompt sits above conversations and should return when search ends.
+ await p.evaluate(()=>{
+  const offer=document.createElement('div');offer.id='waAlertOffer';
+  const button=document.createElement('button');button.textContent='Enable alerts';offer.append(button);
+  document.querySelector('#chatRows').before(offer)
+ });
+ for(const phone of [[568,320,0,20,44],[667,375,0,21,47],[844,390,0,21,47]]){
+  await resize(phone);await tap('#searchBox');await keyboard(157,10);
+  assert(await p.locator('#waAlertOffer').isHidden(),device+' prompt overlaps search results');
+  await fit('#inbox .lookup,#chatKinds,#sourceSettings,#inboxMore,#chatRows .contact:first-child');
+  await keyboard();await p.locator('#searchBox').blur();await settle();
+  assert(await p.locator('#waAlertOffer').isVisible(),device+' missing opt-in prompt');
+  await sourceFit()
+ }
  assert.deepEqual(errors,[]);await p.close()
 }
 (async()=>{

@@ -26,6 +26,8 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/iphone" --no-fund --no-audit --ignore-scripts playwright-core@1.58.2
           export NODE_PATH="$RUNNER_TEMP/iphone/node_modules"
           node scripts/test-iphone.cjs
+          node scripts/test-iphone-updates.cjs
+          node scripts/test-iphone-local-alerts.cjs
           node scripts/test-web-welcome.cjs
           GENIE_TEST_WA_UI=1 node --test scripts/test-wa-client.cjs
           CHROME_CHANNEL=chrome node src/iphone/whatsapp/test.cjs chromium

@@ -10,7 +10,14 @@ module.exports=function iphoneTelegram(app){
  let ui=read('android/app/telegram.js');
  const patch=(before,after)=>{ui=replace(ui,before,after)};
  patch('// Android-only Telegram adapter. The public preview never loads this code.','// Direct Telegram adapter for the installed web app.');
- patch('const vault=window.GenieTelegram;',read('src/iphone/telegram/vault.js')+'\n const vault=browserTelegramVault();');
+ patch('const vault=window.GenieTelegram;',read('src/iphone/telegram/vault.js')+'\n'+read('src/iphone/telegram/alerts.js')+'\n const vault=browserTelegramVault();');
+ patch("s.request=lib.feed(reader,account,valid,t('קובץ מצורף','Attachment'));",`const alerts=telegramAlerts(reader,account,valid);
+  const feed=lib.feed(alerts.reader,account,valid,t('קובץ מצורף','Attachment'));
+  s.request=async(op,q)=>{
+   const result=await feed(op,q);
+   alerts.result(op,q,result);
+   return result
+  };`);
  patch("const library=()=>import('/telegram.js');","const library=()=>import('/iphone/telegram.js');");
  // A previously paired computer remains a choice on the setup form.
  // Do not let that older connection hide direct sign-in on the phone.
@@ -19,7 +26,7 @@ module.exports=function iphoneTelegram(app){
   "if(legacy?.open)action(legacy.paired?.()?t('ניהול החיבור למחשב','Manage computer connection'):t('חיבור דרך מחשב (אופציונלי)','Connect by computer (optional)'),");
  patch("q.confirmed!==true||document.hidden||!vault.approveSend()","q.confirmed!==true||document.hidden||!vault.approveSend(op,q)");
  patch("window.chatFeeds.drop('telegram');vault.clear();\n  old?.client.destroy().catch(()=>{});\n  changed()",
-  `window.chatFeeds.drop('telegram');
+  `window.chatFeeds.drop('telegram');window.geniePush?.inbox?.clear('telegram');
   old?.client.destroy().catch(()=>{});
   vault.clear().then(ok=>{vault.release();if(ok)changed()})`);
  patch('const saved=JSON.parse(vault.load()),lib=await library();',`if(!await vault.acquire())return null;
@@ -50,7 +57,7 @@ module.exports=function iphoneTelegram(app){
    if(!valid()){if(!live&&!restoring)vault.release();return}
    const client=live?.client;
    restoring=null;live=null;
-   window.chatFeeds.drop('telegram');
+   window.chatFeeds.drop('telegram');window.geniePush?.inbox?.clear('telegram');
    const ok=await vault.clear();vault.release();end();`);
  patch('  function manage(){',`  function busy(){
    if(valid())title(t('טלגרם פתוח בחלון אחר','Telegram is open in another window'),

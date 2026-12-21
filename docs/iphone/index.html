@@ -341,14 +341,13 @@ window.genieInstall = (() => {
  if(!root&&html.dataset.iphone!=='app'){location.replace('./app.html');return}
  if(location.search||location.hash)history.replaceState(null,'',root?'./':'./app.html');
  if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(reg=>{
-   let last=Date.now();
+  window.genieWebRegistration=navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(reg=>{
    const refresh=()=>{
     if(document.hidden)return;
     navigator.clearAppBadge?.().catch(()=>{});
-    if(Date.now()-last>60000){last=Date.now();reg.update().catch(()=>{})}
+
    };
-   document.addEventListener('visibilitychange',refresh);refresh()
+   document.addEventListener('visibilitychange',refresh);refresh();return reg
   }).catch(()=>{})
  }
 })();

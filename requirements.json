@@ -3356,10 +3356,10 @@
             {
               "id": "R444",
               "request": "Use the shared Genie inbox and conversation controls in the iPhone browser app, with real chats, notes and provider connections wherever supported.",
-              "progress": 77,
+              "progress": 82,
               "quality": "test",
               "priority": 0,
-              "note": "The web inbox uses local WhatsApp and Telegram clients and a local WebAssembly transport for Direct and peer conversations. Browser tests checked the channel controls and handoffs in both entry points. A failed first fetch of a public connector module can recover without replaying any account request. Verify on physical devices. Gmail, AI runtimes, Meta sync, device access and calls remain partial."
+              "note": "WhatsApp, Telegram and Direct run locally. The web inbox now includes release controls, alert routing and readable sources in short windows. Browser checks cover both entry points, first-fetch recovery and retaining installed connectors offline after an update. Google access is read-only. Device controls, calls, Meta sync and local AI remain partial."
             },
             {
               "id": "R445",
@@ -3372,18 +3372,18 @@
             {
               "id": "R446",
               "request": "Receive opt-in Web Push alerts for new messages on installed iPhones and return to Genie from the notification.",
-              "progress": 83,
+              "progress": 86,
               "quality": "test",
               "priority": 0,
-              "note": "The installed app can receive agent pushes and local WhatsApp alerts. Separate direct WhatsApp subscription registration and generic notifications are tested with simulated endpoints. Confirm physical Apple delivery while suspended. Keep registration and delivery distinct."
+              "note": "Separate opt-ins cover agent Web Push, local WhatsApp alerts, direct WhatsApp subscription and live Telegram and Genie Direct alerts. Tests cover private tags, tap routing and opt-out. Verify Apple delivery on a locked device. Telegram and Direct require a running client."
             },
             {
               "id": "R447",
               "request": "Allow iPhone testers to start a private Genie text conversation with one another using only the installed web app.",
-              "progress": 92,
+              "progress": 94,
               "quality": "verified",
               "priority": 1,
-              "note": "First invitations retain their original identity and expiry after offline recovery or switching apps. WebKit and Chrome tested both entry points with the real transport module and simulated endpoint binding. Earlier browser tests covered two-way text, reload, offline queue, delivery acknowledgement and unlink. Verify on two phones. Android Direct uses a separate identity."
+              "note": "Two browser clients exchanged text over the real transport. Tests checked consent, delivery acknowledgement, opening an unread conversation from a local alert, offline queue, reload, reconnect and unlink. First invitations retain identity and expiry. Check on two physical phones. Android Direct uses a separate identity."
             },
             {
               "id": "R448",
@@ -3396,10 +3396,10 @@
             {
               "id": "R449",
               "request": "Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens.",
-              "progress": 93,
+              "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "The viewport and dock extend behind the home indicator, with touch controls above the safe area. Checked bottom edges, five sources, rotation and keyboard simulations in WebKit and Chrome. Verify the reported gap on a physical iPhone."
+              "note": "Safe-area insets, keyboard simulations, source labels, search, archive and the update banner were checked in both languages in Chrome and WebKit, including 320 × 480 and 568 × 320. Verify the lower edge and rotation in a Home Screen install on hardware."
             },
             {
               "id": "R450",
@@ -3436,10 +3436,10 @@
             {
               "id": "R454",
               "request": "Link WhatsApp directly in the installed browser app and keep the session and synced history locally without a computer or hosted companion.",
-              "progress": 85,
+              "progress": 88,
               "quality": "test",
               "priority": 0,
-              "note": "Direct WebAssembly and OPFS SQLite reached a linked inbox on iPhone. Offline tests cover restoring an existing link, delayed names and overlapping history. Verify live message delivery and storage recovery on the phone. Background alerts are tracked separately."
+              "note": "Direct WebAssembly with local SQLite reached a linked inbox on iPhone. Worker tests cover waking after a stalled read, retaining active uploads and never replaying writes. Browser upgrades preserve cached connectors and restore offline. Verify live delivery and storage recovery after suspension on hardware."
             },
             {
               "id": "R462",
@@ -3460,10 +3460,10 @@
             {
               "id": "R455",
               "request": "Connect Telegram directly on iPhone using WebAssembly with the same account, inbox and chat controls as Android.",
-              "progress": 84,
+              "progress": 87,
               "quality": "test",
               "priority": 0,
-              "note": "The optional Telegram client uses the Android SDK and feed, with an encrypted local session and exclusive browser lock. WebKit and Chrome ran the real module and simulated phone, QR, two-step login, reload, history, incognito, send and logout. A data-center WebSocket opened without authentication. Check actual delivery, media and recovery on a signed-in phone."
+              "note": "The Android client runs locally with encrypted storage and a browser lock. Chrome and WebKit ran the real module with simulated authentication, history, incognito, sends, private alerts, notification taps, read and mute races and logout. Verify a signed-in phone, media and recovery. Alerts require an active client."
             },
             {
               "id": "R456",
@@ -3484,10 +3484,10 @@
             {
               "id": "R458",
               "request": "Offer agent and AI provider connections on iPhone with the same local capabilities as Android.",
-              "progress": 45,
+              "progress": 55,
               "quality": "issue",
-              "priority": 1,
-              "note": "A separate network-isolated Linux WebAssembly probe initialized the unmodified Codex app-server over stdio on Chromium. The tested WebKit build lacked JSPI and Antigravity exited during initialization. Sign-in, execution and provider access on iPhone still require a paired host. Keep the guest out of the standard download."
+              "priority": 0,
+              "note": "The isolated Linux experiment ran unmodified Codex in WebKit 27.2 with 160 MiB of guest RAM. It returned a signed-out account, models, effort levels and a read-only file. Older WebKit lacked JSPI. Antigravity exited during startup. Secure networking, subscription login and physical iPhone execution remain open. The shipping app uses a paired host."
             },
             {
               "id": "R459",
@@ -3574,7 +3574,7 @@
               "progress": 99,
               "quality": "verified",
               "priority": 1,
-              "note": "Releases opens from Settings and the inbox menu. Bilingual notes separate the Android base from the active UI. Packaged tests cover real versus scripted taps, expanded versions, progress, retry and summary readiness. Signed emulator runs on both transports verified the banner and notes after activation. Check the first post-upgrade launch on a physical device."
+              "note": "The Android and browser inboxes share a banner and bilingual release sheet. Signed emulators covered Android activation. Chrome and WebKit covered a web update, damaged download, second window, offline restart and one-time notes. Check the first post-upgrade launch on physical devices."
             },
             {
               "id": "R309",

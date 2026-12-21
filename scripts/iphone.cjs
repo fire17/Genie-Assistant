@@ -3,6 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const src=name=>fs.readFileSync(path.join(__dirname,'../src/iphone',name),'utf8');
 const dir=path.join(__dirname,'../docs/iphone');
+const webNotes=JSON.parse(src('releases.json'));
 const put=(name,data)=>fs.writeFileSync(path.join(dir,name),data);
 const hash=data=>crypto.createHash('sha256').update(data).digest('hex');
 // Both the installation link and the address copied after launch share the
@@ -64,6 +65,15 @@ ${meta}
   if(app.split(from).length!==2)throw Error('Expected one iPhone hook: '+from.slice(0,80));
   app=app.replace(from,()=>to)
  }
+ // Bind the shared release UI to the installed web app. Its versions and
+ // availability are independent of Android APK or Composer releases.
+ patch(app.match(/^const releaseNotes=.*;$/m)?.[0]||'missing notes','const releaseNotes='+JSON.stringify(webNotes)+';');
+ patch("const version=n=>'Genie '+n;","const version=n=>'Genie Web '+n;");
+ patch("state.available>state.current&&","state.available>=state.current&&");
+ patch('window.installGenieRelease(state.available)','window.genieWebRelease.install()');
+ patch('window.readGenieRelease(read)','window.genieWebRelease.read()');
+ patch("typeof window.GenieHost?.checkUpdates==='function'","!!window.genieWebRelease");
+ patch('window.GenieHost.checkUpdates()','window.genieWebRelease.check()');
  patch("function cancelPreference(){\n  if(host.desktop)return;","function cancelPreference(){\n  if(!phoneLink.mobile())return;");
  patch("stopPair(!host.desktop&&cancelToNumber)","stopPair(phoneMode&&phoneLink.mobile()&&cancelToNumber)");
  patch('if(!recover)cancelPreference();','phoneLink.hint(page,next);if(!recover)cancelPreference();');
@@ -96,7 +106,7 @@ ${meta}
  patch("if(m.kind==='pong')continue;","if(window.geniePush.frame(peer,conn,m))continue;\n    if(m.kind==='pong')continue;");
  patch("function release(peer,conn){","function release(peer,conn){\n  window.geniePush.disconnect(peer,conn);");
  patch('peers.delete(p.key);','window.geniePush.unlink(p);peers.delete(p.key);');
- patch('})();\n</script>\n</body>',`\n;${src('chats.js')}\n;${src('desktop.js')}\n;${src('welcome.js')}\n;window.genieIphone.start();\nif(window.GenieWhatsApp?.hasSession())window.waChat.start();else window.genieWelcome.start();\n})();\n</script>\n</body>`);
+ patch('})();\n</script>\n</body>',`\n;${src('chats.js')}\n;${src('desktop.js')}\n;${src('welcome.js')}\n;window.genieIphone.start();\n${src('updates.js')}\nif(window.GenieWhatsApp?.hasSession())window.waChat.start();else window.genieWelcome.start();\n})();\n</script>\n</body>`);
  app=app.replace(/^[ \t]+$/gm,'');
  app=require('./iphone-telegram.cjs')(app);
  for(const match of app.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(match[1]);
@@ -125,14 +135,14 @@ ${meta}
   const optional=Object.fromEntries(companion.map(file=>[(base?'iphone/':'')+'wa/'+file,
    hash(fs.readFileSync(path.join(dir,'wa',file)))]));
   optional[(base?'iphone/':'')+'telegram.js']=hash(fs.readFileSync(path.join(dir,'telegram.js')));
-  const worker=source.replace('/*FILES*/{}',JSON.stringify(files,null,2)).replace('/*WA*/{}',JSON.stringify(optional,null,2));
+  const worker=source.replace('/*WEB_RELEASE*/0',String(webNotes[0].version)).replace('/*FILES*/{}',JSON.stringify(files,null,2)).replace('/*WA*/{}',JSON.stringify(optional,null,2));
   put(base+'sw.js',worker.replace('/*VERSION*/',hash(worker).slice(0,20)))
  }
  serviceWorker('',assets,src('sw.js'));
  const rootAssets=assets.filter(name=>name!=='app.html').map(name=>
   ['index.html','app.webmanifest'].includes(name)?name:path.posix.normalize('iphone/'+name));
  serviceWorker('../',rootAssets,src('sw.js').replace('genie-iphone-','genie-root-')
-  .replace("here('icon-192.png')","here('iphone/icon-192.png')").replace("here('app.html')","here('./')"));
+  .replace("here('icon-192.png')","here('iphone/icon-192.png')").replaceAll("here('app.html')","here('./')"));
 }
 module.exports=build;
 if(require.main===module)build(fs.readFileSync(path.join(dir,'../demo/index.html'),'utf8'));

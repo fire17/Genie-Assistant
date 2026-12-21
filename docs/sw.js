@@ -1,7 +1,7 @@
 // Only versioned public files. Never cache chat requests, invitations or recordings.
 const shell={
-  "index.html": "c398c8c0651029aecd9513f2149d942af45b3dd6810089331b0575e52cad2db1",
-  "iphone/app.css": "c298606879528384c086f28e0a71db7d651afbc4a4b28016ccf87989ca631af9",
+  "index.html": "8de9afffbcf75cb9b9d3e10701f6ca19f5442d2b952084fa1875a4cb7c203f7c",
+  "iphone/app.css": "6475e6aef54571b156c10b0c072cb79fbd730168351e65ed187a2c401e831229",
   "app.webmanifest": "b1b86c2e30eca090c988b95a517c05a80eacab11f5be9aae4f2d4a1c4af08930",
   "iphone/icon-180.png": "f0e1943df7f368cd6b4fe8eec05fda03acd8e2dbe846f44833a5fce053f0a131",
   "iphone/icon-192.png": "e4255c7d4edeb2acdd2c6346a130d53a8104b1ca24a461881a71dc86575eed2f",
@@ -16,7 +16,8 @@ const shell={
   "iphone/wa/sqlite3.wasm": "179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5",
   "iphone/telegram.js": "130ac374fbcd596111dcedd29e68f104ee370779579d9a8d5f5c55ece21804f7"
 };
-const prefix='genie-root-',cacheName=prefix+'fa0d8ab3fe09f5e3b809';
+const prefix='genie-root-',cacheName=prefix+'cf108eadb10a1c94235c';
+const release=3;
 const here=path=>new URL(path,self.registration.scope).href;
 const allow=new Map([...Object.keys(shell),...Object.keys(optional)].map(path=>[here(path),path]));
 // Some persistent WebKit profiles accept Cache.put and subsequently
@@ -51,10 +52,13 @@ async function prune(active){
 async function verified(url,expected){
  const response=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error'});
  if(!response.ok)throw Error('Missing public app file');
- const bytes=await response.arrayBuffer();
- const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
- if(sha!==expected)throw Error('Incomplete site deployment');
- return {bytes,type:response.headers.get('Content-Type')||'application/octet-stream'}
+ const file={bytes:await response.arrayBuffer(),type:response.headers.get('Content-Type')||'application/octet-stream'};
+ if(!await matches(file,expected))throw Error('Incomplete site deployment');
+ return file
+}
+async function matches(file,expected){
+ const digest=await crypto.subtle.digest('SHA-256',file.bytes);
+ return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')===expected
 }
 function restore(file){
  return new Response(file.bytes,{headers:{'Content-Type':file.type}})
@@ -68,12 +72,34 @@ async function save(cache,url,file){
  // Avoid duplicate copies on disk if this cache claims to accept writes.
  await cache.delete(url).catch(()=>{})
 }
+// Reuse only public assets with a matching digest. Carry previously loaded
+// connectors into the new cache before the old worker and cache go away.
+// A partially published update must leave the working installation intact.
+async function previous(names,url){
+ for(const name of names){
+  const cached=await (await caches.open(name)).match(url).catch(()=>null);
+  if(cached)return {bytes:await cached.arrayBuffer(),type:cached.headers.get('Content-Type')};
+  const stored=await backup('readonly',s=>s.get([name,url])).catch(()=>null);
+  if(stored)return stored
+ }
+}
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(cacheName);
  try{
-  for(const [url,path] of allow){
-   if(shell[path])await save(cache,url,await verified(url,shell[path]))
+  const names=(await caches.keys()).filter(k=>k.startsWith(prefix)&&k!==cacheName).reverse();
+  const pending=allow.entries();
+  async function populate(){
+   for(const [url,path] of pending){
+    const prior=await previous(names,url);
+    if(!prior&&!shell[path])continue;
+    const expected=shell[path]||optional[path];
+    const file=prior&&await matches(prior,expected)?prior:await verified(url,expected);
+    await save(cache,url,file)
+   }
   }
+  // Keep memory bounded on mobile. Drain both writers before rollback.
+  const results=await Promise.allSettled([populate(),populate()]);
+  for(const result of results)if(result.status==='rejected')throw result.reason
  }catch(error){await prune(false);await caches.delete(cacheName);throw error}
  // Let the previous app finish. Never reload an active conversation or recording.
 })()));
@@ -82,6 +108,23 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
  await prune(true);
  await self.clients.claim()
 })()));
+// Only an installed shell can activate its own waiting update. Do not
+// replace another open copy or interrupt work in a different window.
+self.addEventListener('message',event=>{
+ const client=event.source,port=event.ports?.[0],op=event.data?.op;
+ if(!port||client?.type!=='window'||!['webVersion','applyWebUpdate'].includes(op))return;
+ const entry=here('./');
+ const isEntry=url=>url===entry||url===here('./')||url===here('index.html');
+ if(!isEntry(client.url))return;
+ if(op==='webVersion'){port.postMessage({build:cacheName,release});return}
+ if(event.data.build!==cacheName)return;
+ event.waitUntil((async()=>{
+  const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  if(windows.some(w=>w.id!==client.id&&isEntry(w.url))){port.postMessage({busy:true});return}
+  await self.skipWaiting();
+  port.postMessage({ok:true})
+ })().catch(()=>port.postMessage({ok:false})))
+});
 self.addEventListener('fetch',event=>{
  const r=event.request;
  if(r.method!=='GET'||r.headers.has('range'))return;
@@ -145,6 +188,12 @@ self.addEventListener('notificationclick',event=>{
   const target=here('./'),windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
   const existing=windows.find(w=>w.url===target);
   const client=existing?await existing.focus().catch(()=>existing):await self.clients.openWindow(target);
+  // Only the live window has the in-memory tag mapping. On a cold
+  // launch the safe destination is the inbox, never a guessed contact.
+  const tag=event.notification.tag;
+  if(existing&&client?.url===target&&/^genie-local-[a-f0-9]{32}$/.test(tag)){
+   client.postMessage({kind:'genie-local-open',tag});return
+  }
   const ticket=event.notification.data?.waTicket;
   if(client?.url===target&&typeof ticket==='string'&&/^[a-f0-9]{32}$/.test(ticket)&&event.notification.tag==='genie-wa-'+ticket)
    await offerAlert(client,ticket)

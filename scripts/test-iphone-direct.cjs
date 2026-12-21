@@ -190,12 +190,24 @@ const server=http.createServer((req,res)=>{
   assert.equal(await panel(b).locator('.gdTheirs b').count(),0);
   assert.equal(await panel(b).locator('.gdTheirs span').textContent(),'שלום <b>world</b>');
   await panel(a).locator('.gdMine small').filter({hasText:'נמסר'}).waitFor();
+  await a.evaluate(()=>{
+   window.fixtureAlerts=[];
+   window.geniePush={...window.geniePush,inbox:{
+    notify(source,jid,id,valid){if(valid())fixtureAlerts.push({source,jid})},
+    clear(){}
+   }}
+  });
   await close(a);await send(b,'Test reply');
   await panel(b).locator('.gdMine small').filter({hasText:'Delivered'}).waitFor();
   const [saved]=await rows(a);
+  assert.deepEqual(await a.evaluate(()=>fixtureAlerts),[{source:'direct',jid:saved.id}]);
   assert.equal(saved.name,'Example B');assert.equal(saved.unread,1);assert.equal(saved.posts[0].text,'Test reply');
   assert.deepEqual(Object.keys(saved).sort(),['id','name','posts','unread']);
   await a.locator('#chatRows .contact').filter({hasText:'Test reply'}).waitFor();
+  assert.equal(await a.evaluate(()=>genieIphone.openAlert('direct',fixtureAlerts[0].jid)),true);
+  await view(a,'room');await panel(a).locator('.gdTheirs').waitFor();
+  await a.waitForFunction(()=>window.genieDirect.rows()[0]?.unread===0);
+  await close(a);
   await a.reload();
   await a.waitForFunction(()=>window.genieDirect.rows().length===1);
   await a.locator('#chatRows .contact').filter({hasText:'Example B'}).tap();await view(a,'room');

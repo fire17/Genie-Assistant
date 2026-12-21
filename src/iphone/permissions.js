@@ -24,6 +24,7 @@
   path.setAttribute('d',iconPaths[name]);svg.append(path);parent.append(svg)
  }
  function supported(name){
+  if(name==='inbox')return !!window.geniePush?.inbox;
   if(name==='wa')return !!window.geniePush?.wa;
   if(name==='waClosed')return !!window.genieWaPush;
   if(name==='push')return !!window.geniePush;
@@ -31,6 +32,7 @@
  }
  function notificationChannel(name){
   if(name==='push')return window.geniePush;
+  if(name==='inbox')return window.geniePush?.inbox;
   if(name==='wa')return window.geniePush?.wa;
   if(name==='waClosed')return window.genieWaPush
  }
@@ -71,6 +73,9 @@
    ...(window.genieWaPush?{waClosed:[l('WhatsApp when closed','WhatsApp כשהאפליקציה סגורה'),
     l('Send this device’s push subscription directly to WhatsApp. No computer required.',
      'שליחת פרטי המינוי להתראות מהמכשיר הזה ישירות ל־WhatsApp. אין צורך במחשב.')]}:{}),
+   ...(window.geniePush?.inbox?{inbox:[l('Telegram and Genie Direct','טלגרם ושיחות ג׳יני'),
+    l('Private alerts while Genie runs. iPhone may pause them in the background.',
+     'התראות ללא תוכן כל עוד ג׳יני פועלת. האייפון עשוי להשהות אותן ברקע.')]}:{}),
    push:[l('Agent alerts','התראות מסוכנים'),l('Get alerts from your connected agent.','קבלת התראות מהסוכן המחובר.')],
    microphone:[l('Microphone','מיקרופון'),l('For voice notes. No audio is recorded here.','להודעות קוליות. הבדיקה לא מקליטה קול.')],
    camera:[l('Camera','מצלמה'),l('For photos and videos. No images are saved here.','לתמונות ולסרטונים. הבדיקה לא שומרת תמונות.')],
@@ -94,7 +99,7 @@
   for(const [name,[label,description]] of Object.entries(options)){
    const row=add(list,'div','gpRow');
    row.dataset.permission=name;row.setAttribute('role','group');row.setAttribute('aria-label',label);
-   icon(add(row,'span','gpIcon'),name==='waClosed'?'push':name);
+   icon(add(row,'span','gpIcon'),name==='waClosed'||name==='inbox'?'push':name);
    const info=add(row,'div','gpInfo');
    add(info,'strong','',label);
    const hint=add(info,'p','gpHint',description);

@@ -6521,6 +6521,8 @@ html:has(#genieDirect[open]){overflow:hidden}
   scroll-margin-block:10px
  }
  #stage #glass :is(.pageList,.infoBody,#contacts){scroll-padding-block:10px}
+ #stage:not(.landscape) #glass #inbox .titlebar .icon{min-width:44px}
+ #stage:not(.landscape) #glass #inbox .filters button{min-height:max(38px,calc(33px / var(--ratio)))}
  #stage #glass .newEntry button{width:40px;height:40px}
  #stage #glass #dockPage .newEntry{padding-block:4px;padding-inline:14px 6px}
  #stage #glass #dockPage .projectBox{min-width:0}
@@ -6536,10 +6538,17 @@ html:has(#genieDirect[open]){overflow:hidden}
  #stage #sourceStrip{container:mobile-sources / inline-size}
  /* Give the browser sources equal space between Main and the grid toggle. */
  #stage #glass #sourceStrip .sourceRail button[aria-pressed=false]{flex:1 1 42px;min-width:39px}
- @container mobile-sources (min-width:530px){
+ /* Use icons and the selected name through compact landscape. Equal
+    widths otherwise reduce longer channel names to their first letter.
+    Let names determine the width and keep the rail scrollable. */
+ @container mobile-sources (min-width:622px){
   #stage #glass #sourceStrip .sourceName{display:block;min-width:0;font-size:14px}
-  #stage #glass #sourceStrip .sourceRail .sourceChoice{flex:1 1 auto;padding-inline:6px;gap:5px}
+  #stage #glass #sourceStrip .sourceRail button.sourceChoice[aria-pressed]{flex:1 0 auto;padding-inline:6px;gap:5px}
   #stage #glass #sourceStrip>.sourceChoice{flex-basis:auto;padding-inline:10px}
+ }
+ @container mobile-sources (min-width:622px) and (max-width:678px){
+  #stage #glass #sourceStrip .sourceName{font-size:13px}
+  #stage #glass #sourceStrip .sourceRail button.sourceChoice[aria-pressed]{padding-inline:4px;gap:4px}
  }
  #stage #glass .sourceSetting :is(.feedItem,.feedText){min-width:0}
  #stage #glass .sourceSetting .feedItem bdi{overflow-wrap:anywhere}
@@ -6551,9 +6560,7 @@ html:has(#genieDirect[open]){overflow:hidden}
   #stage #glass .mainPreview button{min-height:68px;padding-block:8px;gap:5px}
   #stage #glass .mainPreview .mainSide{min-height:55px}
  }
- #stage[data-ime] #glass #inbox:has(#searchBox:focus) .filters{display:none}
- #stage[data-ime] #glass #inbox:has(#searchBox:focus) #compose{display:none}
- #stage[data-ime] #glass #inbox:has(#searchBox:focus) #sourceStrip{display:none}
+ #stage[data-ime] #glass #inbox:has(#searchBox:focus) :is(.filters,#compose,#sourceStrip,#waAlertOffer){display:none}
 
  /* Adapt the first-run actions to the actual list height. Never place
     the floating compose key over a welcome action on a short phone. */
@@ -6587,6 +6594,10 @@ html:has(#genieDirect[open]){overflow:hidden}
   }
   #stage #glass #contacts .iphoneWelcome strong{grid-column:1/-1}
   #stage #glass #contacts .iphoneWelcome button{height:100%;padding:6px;font-size:15px}
+ }
+ @container mobile-welcome (max-height:290px){
+  /* Reserve the compose target below a two-row welcome and an update. */
+  #stage:not(.landscape) #glass #contacts .iphoneWelcome strong{display:none}
  }
  @container mobile-welcome (max-height:168px){
   #stage #glass #contacts .iphoneWelcome strong{display:none}
@@ -6633,14 +6644,36 @@ html:has(#genieDirect[open]){overflow:hidden}
  #stage.landscape[data-ime] #glass #dockPage .workForm label{font-size:13px}
  #stage.landscape[data-ime] #glass #dockPage .workForm :is(input,select){padding-inline:7px}
 
- @media (max-width:560px){
-  #stage.landscape[dir] #glass #inbox:has(#exitChat:not([hidden])) .lookup{inset:auto}
-  #stage.landscape #glass #inbox:has(.iphoneWelcome) .filters{display:none}
-  #stage.landscape #glass #inbox:has(#magicButton:not([hidden])) #chatKinds{width:76px;font-size:0}
-  #stage.landscape #glass #inbox:has(#sourceSettings:not([hidden])) #compose{inset-inline-end:182px}
-  #stage.landscape #glass #inbox:has(#searchBox:focus) .lookup{margin-block:4px}
+ /* The header has less space than the window on phones with a cutout.
+    Measure the inset content box, even with unequal left/right insets. */
+ #stage.landscape #glass #inbox{container:mobile-inbox / inline-size}
+ #stage.landscape[data-ime] #glass #inbox:has(#searchBox:focus){--search-reclaim:51px}
+ #stage.landscape #glass #inbox:has(#sourceSettings:not([hidden])) .lookup{
+  inset-inline-end:calc(var(--search-end,288px) - var(--search-reclaim,0px))
+ }
+ @container mobile-inbox (max-width:635px){
+  #stage.landscape #glass #inbox:has(#sourceSettings:not([hidden])) #chatKinds{width:76px;font-size:0;gap:4px}
+  #stage.landscape #glass #inbox:has(#sourceSettings:not([hidden])) #compose{inset-inline-end:184px}
+  #stage.landscape #glass #inbox .lookup{--search-end:235px}
   #stage.landscape #glass #inbox .filters button:not(.listAdd){padding-inline:12px}
   #stage.landscape #glass #inbox .filters{gap:6px}
+ }
+ @container mobile-inbox (max-width:560px){
+  #stage.landscape #glass #inbox .sourceShelf{display:contents}
+  #stage.landscape #glass #inbox #sourceStrip{flex:none}
+  #stage.landscape #glass #inbox .releaseTop{display:flex;align-items:center;flex:none}
+  #stage.landscape #glass #inbox .releaseTop .lookup{flex:1;min-width:0}
+  #stage.landscape #glass #inbox #releaseBanner{order:1;margin-inline:0 14px}
+  #stage.landscape #glass #inbox #releaseBanner:not([data-phase=installing]) strong{display:none}
+  #stage.landscape[dir] #glass #inbox:has(#sourceSettings:not([hidden])) .lookup,
+  #stage.landscape[dir] #glass #inbox:has(#exitChat:not([hidden])) .lookup{
+   position:relative;inset:auto;margin:1px 14px 5px
+  }
+  #stage.landscape[data-ime] #glass #inbox:has(#searchBox:focus)>.titlebar{display:none}
+  #stage.landscape #glass #inbox:has(.iphoneWelcome) .filters{display:none}
+  #stage.landscape #glass #inbox:has(#searchBox:focus) .lookup{margin-block:4px}
+ }
+ @media (max-width:560px){
   #stage.landscape #glass #dockPage .workForm:not(.billForm){gap:6px}
  }
  @media (max-height:530px){
@@ -6648,10 +6681,9 @@ html:has(#genieDirect[open]){overflow:hidden}
  }
  @media (max-width:374px){
   #stage #glass #inbox .lookup{min-height:47px}
-  #stage #glass #inbox .filters button{min-height:38px;font-size:14px}
+  #stage #glass #inbox .filters button{font-size:14px}
   #stage #glass .contact .about{font-size:17px}
   #stage #glass #sourceStrip button{height:45px}
-  #stage #glass #inbox .titlebar .icon{min-width:44px}
   #stage:not(.landscape) #appDock button{height:51px;font-size:15px}
  }
 }

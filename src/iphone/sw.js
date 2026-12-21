@@ -1,6 +1,7 @@
 // Only versioned public files. Never cache chat requests, invitations or recordings.
 const shell=/*FILES*/{},optional=/*WA*/{};
 const prefix='genie-iphone-',cacheName=prefix+'/*VERSION*/';
+const release=/*WEB_RELEASE*/0;
 const here=path=>new URL(path,self.registration.scope).href;
 const allow=new Map([...Object.keys(shell),...Object.keys(optional)].map(path=>[here(path),path]));
 // Some persistent WebKit profiles accept Cache.put and subsequently
@@ -35,10 +36,13 @@ async function prune(active){
 async function verified(url,expected){
  const response=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error'});
  if(!response.ok)throw Error('Missing public app file');
- const bytes=await response.arrayBuffer();
- const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
- if(sha!==expected)throw Error('Incomplete site deployment');
- return {bytes,type:response.headers.get('Content-Type')||'application/octet-stream'}
+ const file={bytes:await response.arrayBuffer(),type:response.headers.get('Content-Type')||'application/octet-stream'};
+ if(!await matches(file,expected))throw Error('Incomplete site deployment');
+ return file
+}
+async function matches(file,expected){
+ const digest=await crypto.subtle.digest('SHA-256',file.bytes);
+ return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')===expected
 }
 function restore(file){
  return new Response(file.bytes,{headers:{'Content-Type':file.type}})
@@ -52,12 +56,34 @@ async function save(cache,url,file){
  // Avoid duplicate copies on disk if this cache claims to accept writes.
  await cache.delete(url).catch(()=>{})
 }
+// Reuse only public assets with a matching digest. Carry previously loaded
+// connectors into the new cache before the old worker and cache go away.
+// A partially published update must leave the working installation intact.
+async function previous(names,url){
+ for(const name of names){
+  const cached=await (await caches.open(name)).match(url).catch(()=>null);
+  if(cached)return {bytes:await cached.arrayBuffer(),type:cached.headers.get('Content-Type')};
+  const stored=await backup('readonly',s=>s.get([name,url])).catch(()=>null);
+  if(stored)return stored
+ }
+}
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(cacheName);
  try{
-  for(const [url,path] of allow){
-   if(shell[path])await save(cache,url,await verified(url,shell[path]))
+  const names=(await caches.keys()).filter(k=>k.startsWith(prefix)&&k!==cacheName).reverse();
+  const pending=allow.entries();
+  async function populate(){
+   for(const [url,path] of pending){
+    const prior=await previous(names,url);
+    if(!prior&&!shell[path])continue;
+    const expected=shell[path]||optional[path];
+    const file=prior&&await matches(prior,expected)?prior:await verified(url,expected);
+    await save(cache,url,file)
+   }
   }
+  // Keep memory bounded on mobile. Drain both writers before rollback.
+  const results=await Promise.allSettled([populate(),populate()]);
+  for(const result of results)if(result.status==='rejected')throw result.reason
  }catch(error){await prune(false);await caches.delete(cacheName);throw error}
  // Let the previous app finish. Never reload an active conversation or recording.
 })()));
@@ -66,6 +92,23 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
  await prune(true);
  await self.clients.claim()
 })()));
+// Only an installed shell can activate its own waiting update. Do not
+// replace another open copy or interrupt work in a different window.
+self.addEventListener('message',event=>{
+ const client=event.source,port=event.ports?.[0],op=event.data?.op;
+ if(!port||client?.type!=='window'||!['webVersion','applyWebUpdate'].includes(op))return;
+ const entry=here('app.html');
+ const isEntry=url=>url===entry||url===here('./')||url===here('index.html');
+ if(!isEntry(client.url))return;
+ if(op==='webVersion'){port.postMessage({build:cacheName,release});return}
+ if(event.data.build!==cacheName)return;
+ event.waitUntil((async()=>{
+  const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  if(windows.some(w=>w.id!==client.id&&isEntry(w.url))){port.postMessage({busy:true});return}
+  await self.skipWaiting();
+  port.postMessage({ok:true})
+ })().catch(()=>port.postMessage({ok:false})))
+});
 self.addEventListener('fetch',event=>{
  const r=event.request;
  if(r.method!=='GET'||r.headers.has('range'))return;
@@ -129,6 +172,12 @@ self.addEventListener('notificationclick',event=>{
   const target=here('app.html'),windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
   const existing=windows.find(w=>w.url===target);
   const client=existing?await existing.focus().catch(()=>existing):await self.clients.openWindow(target);
+  // Only the live window has the in-memory tag mapping. On a cold
+  // launch the safe destination is the inbox, never a guessed contact.
+  const tag=event.notification.tag;
+  if(existing&&client?.url===target&&/^genie-local-[a-f0-9]{32}$/.test(tag)){
+   client.postMessage({kind:'genie-local-open',tag});return
+  }
   const ticket=event.notification.data?.waTicket;
   if(client?.url===target&&typeof ticket==='string'&&/^[a-f0-9]{32}$/.test(ticket)&&event.notification.tag==='genie-wa-'+ticket)
    await offerAlert(client,ticket)

@@ -6,6 +6,7 @@ const docs=path.resolve(__dirname,'../docs'),root='https://test.invalid/';
 const read=name=>fs.readFileSync(path.join(docs,name),'utf8');
 const app=read('index.html'),bundle=read('iphone/telegram.js');
 assert(app.includes('browserTelegramVault')&&app.includes(read('../src/iphone/telegram/vault.js')),'Rebuild the web app first');
+assert(app.includes(read('../src/iphone/telegram/alerts.js')),'Rebuild the Telegram alert adapter first');
 assert(bundle.includes('@mtcute/web')&&bundle.includes('@mtcute/wasm'));
 for(const base of ['','iphone/'])assert(read(base+'sw.js').includes('"'+(base?'':'iphone/')+'telegram.js"'));
 async function test(browser){
@@ -34,10 +35,28 @@ async function test(browser){
    open(){window.legacyOpened=true},paired:()=>true,request:async()=>({enabled:false})
   }};
   window.sent=[];window.restored=false;window.reads=[];window.writes=[];
-  const event={add(){}},me={id:41,raw:{}},message={date:new Date(),id:42,isOutgoing:false,text:'Fixture message'};
-  const dialog={raw:{},unreadCount:1,peer:{type:'user',id:43,displayName:'Example',inputPeer:{userId:43}},lastMessage:message};
+  const me={id:41,raw:{}},message={date:new Date(),id:42,isOutgoing:false,text:'Fixture message'};
+  const dialog={raw:{},isMuted:false,lastReadIngoing:41,unreadCount:1,peer:{type:'user',id:43,displayName:'Example',inputPeer:{userId:43}},lastMessage:message};
+  const hooks={},event=key=>({add(fn){(hooks[key]??=[]).push(fn)}});
+  window.tg={
+   dialog,alerts:[],clears:[],enabled:false,lookups:0,
+   emit(key,value){for(const action of hooks[key]||[])action(value)},
+   incoming(id,fields={}){this.emit('new',{id,date:new Date(),chat:dialog.peer,isOutgoing:false,isSilent:false,...fields})},
+   settings(notifySettings){this.emit('raw',{update:{_:'updateNotifySettings',peer:{_:'notifyPeer',peer:{userId:43}},notifySettings}})},
+   install(){
+    window.geniePush.inbox={status:()=>this.enabled?'enabled':'off',
+     notify:(...args)=>this.alerts.push(args),clear:(...args)=>this.clears.push(args)}
+   }
+  };
   window.fixture=()=>({
-   onEditMessage:event,onDeleteMessage:event,onNewMessage:event,onError:event,onHistoryRead:event,onRawUpdate:event,
+   onEditMessage:event('edit'),onDeleteMessage:event('delete'),onNewMessage:event('new'),onError:event('error'),
+   onHistoryRead:event('read'),onRawUpdate:event('raw'),
+   async call(q){
+    tg.lookups++;
+    if(q._!=='account.getNotifySettings'||q.peer?._!=='inputNotifyUsers')throw Error();
+    if(tg.defer)await new Promise(resolve=>{tg.resume=resolve});
+    return {_:'peerNotifySettings',muteUntil:0}
+   },
    async destroy(){},async logOut(){window.loggedOut=true},
    async exportSession(){return 'fixture-session'},async importSession(x){if(x!=='fixture-session')throw Error()},
    async getMe(){return me},async notifyLoggedIn(){window.restored=true},
@@ -122,9 +141,50 @@ async function test(browser){
  assert.deepEqual(await p.evaluate(()=>[sent,reads,writes]),[[[43,'Hi Example, Broadcast']],[],[]]);
  await p.evaluate(()=>{sent.length=0});
  await p.reload();await selectTelegram();await row.waitFor();
+ // Only new inbound, non-silent events for a linked dialog can notify.
+ // The driver receives IDs and a synchronous re-check, never message text.
+ assert.deepEqual(await p.evaluate(()=>{
+  tg.install();tg.incoming(43);tg.enabled=true;
+  tg.emit('edit',{id:44,chat:tg.dialog.peer});tg.incoming(45,{isOutgoing:true});
+  tg.incoming(46,{isSilent:true});tg.incoming(47,{date:new Date(Date.now()-120000)});
+  tg.incoming(48,{chat:{id:999}});tg.incoming(49,{isService:true});
+  tg.incoming(50,{editDate:new Date()});tg.incoming(41);
+  tg.settings({muteUntil:2147483647});tg.incoming(51);tg.settings({muteUntil:0});
+  tg.incoming(52,{text:'Private'});tg.incoming(52);
+  const before=tg.alerts.map(([kind,key,id,check])=>[kind,key,id,check()]);
+  tg.emit('read',{chatId:43,isOutbox:true,maxReadId:52});
+  const outgoingReceipt=tg.alerts[0][3]();
+  tg.emit('read',{chatId:43,isOutbox:false,maxReadId:52});
+  return [before,outgoingReceipt,tg.alerts[0][3](),tg.clears.at(-1),tg.lookups]
+ }),[[['telegram','tg.41.43','52',true]],true,false,['telegram','tg.41.43'],0]);
+ // Re-check a remote mute that wins the race with inherited settings.
+ await p.evaluate(async()=>{
+  tg.defer=true;tg.settings({});tg.incoming(53);
+  await Promise.resolve();tg.settings({muteUntil:2147483647});tg.resume();
+ });
+ assert.deepEqual(await p.evaluate(()=>tg.alerts.map(a=>a[2])),['52']);
+ await p.evaluate(()=>{tg.settings({});tg.incoming(54)});
+ await p.waitForFunction(()=>tg.alerts.at(-1)?.[2]==='54');
+ assert.deepEqual(await p.evaluate(()=>{
+  tg.emit('raw',{update:{_:'updateFolderPeers',folderPeers:[{peer:{userId:43},folderId:1}]}});
+  tg.incoming(55);
+  return [tg.alerts.map(a=>a[2]),tg.alerts.at(-1)[3](),tg.lookups]
+ }),[['52','54'],false,1]);
+ await p.evaluate(async()=>{
+  tg.dialog.isMuted=true;await chatFeeds.changed('telegram');tg.incoming(56);
+  tg.dialog.isMuted=false;tg.dialog.isArchived=true;await chatFeeds.changed('telegram');tg.incoming(57);
+  tg.dialog.isArchived=false;await chatFeeds.changed('telegram');tg.incoming(58);
+ });
+ await row.waitFor();
+ assert.deepEqual(await p.evaluate(()=>tg.alerts.map(a=>a[2])),['52','54','58']);
  await p.evaluate(()=>{if(!geniePrivacy.incognito())geniePrivacy.controls()[0].click()});
  assert(await p.evaluate(()=>geniePrivacy.incognito()));
- await row.tap();await p.locator('#history [data-feed=telegram] .caption').first().waitFor();
+ assert.equal(await p.evaluate(()=>genieIphone.openAlert('telegram','tg.other.43')),false);
+ assert.equal(await p.evaluate(()=>genieIphone.openAlert('telegram',tg.alerts.at(-1)[1])),true);
+ await p.locator('#history [data-feed=telegram] .caption').first().waitFor();
+ assert.deepEqual(await p.evaluate(()=>{
+  tg.incoming(59);return [tg.alerts.at(-1)[3](),tg.alerts.length]
+ }),[false,3],'An open visible room suppresses even a pending alert without a receipt');
  await p.locator('#draft').fill('Hello');
  await p.waitForTimeout(600);
  assert.deepEqual(await p.evaluate(()=>[reads,writes]),[[],[]]);
@@ -136,6 +196,9 @@ async function test(browser){
  assert.deepEqual(await p.evaluate(()=>sent),[[43,'Hello'],[43,'Keyboard']]);
  await open();await panel.getByRole('button',{name:'Disconnect Telegram'}).tap();
  await primary();await p.waitForFunction(()=>window.loggedOut&&!genieProviders.telegram.paired());
+ assert.deepEqual(await p.evaluate(()=>{
+  tg.incoming(60);return [tg.alerts.length,tg.alerts.at(-1)[3](),tg.clears.at(-1)]
+ }),[3,false,['telegram']],'Sign out dismisses every Telegram alert and invalidates callbacks');
  await p.reload();await p.waitForFunction(()=>window.genieProviders?.telegram?.direct);
  assert(!await p.evaluate(()=>genieProviders.telegram.paired()));
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
@@ -143,6 +206,6 @@ async function test(browser){
 }
 (async()=>{
  const browser=process.env.GENIE_TEST_WEBKIT?await webkit.launch():await chromium.launch({channel:'chrome'});
- try{await test(browser);console.log('Telegram PWA WASM, QR, two-step login, storage, exclusivity, inbox, incognito, send and logout passed')}
+ try{await test(browser);console.log('Telegram PWA WASM, QR, two-step login, storage, exclusivity, inbox, live alerts, incognito, send and logout passed')}
  finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

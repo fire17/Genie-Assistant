@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),test=require('node:test');
 const fs=require('node:fs'),vm=require('node:vm');
 const client=require('./wa-client.cjs'),source=client();
-function setup(storage=new Map(),gate=false){
+function setup(storage=new Map(),gate=false,timers={}){
  const workers=[],events={},replies=new Map();
  const window={
   genieInstall:{shouldShow:()=>gate},
@@ -29,7 +29,7 @@ function setup(storage=new Map(),gate=false){
   }
   terminate(){this.closed=true}
  }
- vm.runInNewContext(source,{window,document,Worker,setTimeout,clearTimeout,atob,Uint8Array,ReadableStream,Response,
+ vm.runInNewContext(source,{window,document,Worker,setTimeout,clearTimeout,...timers,atob,Uint8Array,ReadableStream,Response,
   localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
  const host=window.GenieWhatsApp,bind=host?.takeTapBinder();
  let serial=0;
@@ -126,6 +126,87 @@ test('busy startup releases its lock, crash settles all callers and a retry neve
  assert.deepEqual(workers[2].calls.map(x=>x.op),['state']);
  workers[2].answer(0,{linked:false,phase:'idle'});
  await retry;assert(!host.hasSession())
+});
+function suspendable(){
+ const timers=new Set();
+ const app=setup(new Map(),false,{
+  setTimeout(fn,ms){const task={fn,ms};timers.add(task);return task},
+  clearTimeout(task){timers.delete(task)}
+ });
+ let refreshed=0,woken=0;
+ app.window.geniePush={wa:{refresh(){refreshed++}}};
+ app.window.waChat={live:true,activity:{wake(){woken++}}};
+ return {...app,
+  count:()=>({refreshed,woken}),
+  hide(){app.document.hidden=true;app.events.visibilitychange()},
+  show(){app.document.hidden=false;app.events.visibilitychange()},
+  tick(ms){
+   let fired=0;
+   for(const task of [...timers])if(task.ms===ms&&timers.delete(task)){task.fn();fired++}
+   return fired
+  }
+ }
+}
+test('resume retires an unresponsive linked worker and publishes fresh revisions without replaying reads',async()=>{
+ const app=suspendable();
+ const {send,workers,host,events}=app,worker=await app.link();
+ const state={phase:'online',linked:true,rev:5,avatarRev:0,privacyRev:1,contactRev:3,statusRev:0};
+ const first=send({op:'state'});worker.answer(1,state);
+ assert.deepEqual(await first,state);
+ const suspended=send({op:'state'});
+ app.hide();
+ assert.equal((await suspended).error,'cancelled');
+ app.show();events.pageshow({persisted:true});
+ assert.equal(app.count().refreshed,1);
+ const lost=send({op:'state'});
+ assert.equal(app.tick(8000),1);
+ assert.equal((await lost).error,'connection');
+ assert(worker.closed);assert(host.hasSession());assert.equal(workers.length,1);
+ worker.answer(2,{phase:'idle'});worker.answer(3,{phase:'idle'});
+ const read=send({op:'state'}),restored=workers[1];
+ assert.deepEqual(restored.calls.map(c=>c.op),['state']);
+ restored.answer(0,state);
+ const result=await read;
+ for(const key of ['rev','avatarRev','privacyRev','contactRev','statusRev'])
+  assert(result[key]>state[key]+1,key);
+ restored.respond=r=>r.op==='statusUpdates'?{revision:0}:state;
+ assert.deepEqual(await send({op:'state'}),result);
+ assert.equal((await send({op:'statusUpdates'})).revision,result.statusRev);
+ assert(app.count().woken>=1)
+});
+test('resume and updates protect pending sends and uploads, allow polling and never replay a mutation',async()=>{
+ const app=suspendable(),worker=await app.link();
+ const {send,host,tap,events}=app;
+ const request={op:'send',jid:'synthetic',text:'single delivery'};
+ tap(request);
+ const delivery=send(request);
+ assert.equal(host.readyToUpdate(),false);
+ app.hide();app.show();events.online();
+ const poll=send({op:'state'});
+ assert.equal(app.tick(8000),1);assert(!worker.closed);
+ worker.answer(1,{id:'sent'});assert.equal((await delivery).id,'sent');
+ assert.equal(host.readyToUpdate(),true);
+ worker.answer(2,{linked:true,phase:'online'});await poll;
+ assert.deepEqual(worker.calls.map(c=>c.op),['pairQR','send','state']);
+ const transfer='e'.repeat(36),begin={op:'beginUpload',kind:'upload',jid:'synthetic'};
+ tap(begin);await send({...begin,transfer});
+ assert.equal(host.readyToUpdate(),false);
+ worker.respond=()=>({});
+ await send({op:'uploadCancel',transfer});assert.equal(host.readyToUpdate(),true);
+ const save=send({op:'saveDraft',jid:'synthetic',text:'draft'});
+ assert.equal(host.readyToUpdate(),false);await save;
+ assert.equal(host.readyToUpdate(),true)
+});
+test('a manual restore after a startup failure is immediate and revocation clears the resume bit',async()=>{
+ const storage=new Map(),app=setup(storage);
+ const old=await app.link();app.events.pagehide();assert(old.closed);
+ const {send,host,workers}=setup(storage);
+ const failed=send({op:'state'});workers[0].answer(0,{error:'busy'});
+ assert.equal((await failed).error,'busy');
+ const retry=send({op:'state'});workers[1].answer(0,{linked:true,phase:'online'});await retry;
+ assert(host.hasSession());
+ const revoke=send({op:'state'});workers[1].answer(1,{linked:false,phase:'revoked'});await revoke;
+ assert(!host.hasSession());assert.equal(storage.size,0)
 });
 test('real desktop policy binds exact send, blocks replays and suppresses private typing',async()=>{
  const {link,tap,send,window}=setup(),worker=await link();
