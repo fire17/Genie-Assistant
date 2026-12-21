@@ -137,7 +137,7 @@ window.genieEmoji=(()=>{
    return false
   }
   draft.setRangeText(char,start,end,'end');
-  draft.dispatchEvent(new Event('input',{bubbles:true}));return true
+  draft.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText'}));return true
  }
  function eraseLast(){
   const draft=external?.field||by('draft');
@@ -154,7 +154,7 @@ window.genieEmoji=(()=>{
    }
   }
   draft.setRangeText('',from,end,'end');
-  draft.dispatchEvent(new Event('input',{bubbles:true}))
+  draft.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}))
  }
  function pick(char){
   if(!choices.has(char)||panel.hidden)return;

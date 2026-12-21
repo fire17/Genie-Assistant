@@ -156,6 +156,12 @@
    // input before checking any consent or forwarding the request.
    const keys=Object.keys(r);
    if(typeof r.op!=='string'||new Set(keys.map(k=>k.toLowerCase())).size!==keys.length)return reply({error:'invalid'});
+   if(r.op==='typing'){
+    if(window.geniePrivacy?.incognito()!==false||keys.length!==4||!r.jid||!r.account||
+       !['composing','recording','paused'].includes(r.phase)||
+       r.phase!=='paused'&&(document.hidden||!document.hasFocus()))return reply({error:'cancelled'});
+    return reply(await post(r))
+   }
    if(r.op==='quickReply'||r.op==='refreshButtons'){
     const tap=buttonTap;buttonTap=null;
     if(!tap?.event.eventPhase||document.hidden||!document.hasFocus()||

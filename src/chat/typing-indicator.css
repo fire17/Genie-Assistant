@@ -1,0 +1,29 @@
+#glass #who .waActivity,#glass .summary .waActivity{
+ display:flex;align-items:center;min-width:0;white-space:pre;pointer-events:none;
+ color:#a9fff1;font-weight:560
+}
+#glass :is(#who small,.summary)[data-activity=recording] .waActivity{color:#ffd2c4}
+.waActivity>.feedMark{margin-inline-end:6px}
+/* The send route stays tappable next to incoming WhatsApp activity. */
+#glass[data-feed-route] #who .waActivity{font-size:12px}
+#glass:not([data-feed-route]) #who small:is([data-activity=recording],[data-activity=both]) .waActivity{
+ font-size:12px;line-height:17.55px
+}
+#glass #who .waActivity>.feedMark{margin-inline-end:3px}
+#glass #who .waActivity>.feedMark svg{width:13px;height:13px}
+#glass[data-feed-route=whatsapp] #who .waActivity>.feedMark{display:none}
+.waActivityPeople{overflow:hidden;text-overflow:ellipsis}
+.waActivityPeople:not(:empty){min-width:2ch;flex-shrink:1000}
+.waActivityAction{min-width:0;overflow:hidden}
+.waActivityDots{display:flex;flex:none;gap:.12em;margin-inline-start:.14em;transform:translateY(.22em)}
+.waActivityDots>span{display:none}
+.waActivityDots>i{height:.21em;width:.21em;border-radius:50%;background:currentColor}
+@media(prefers-reduced-motion:no-preference){
+ .waActivityDots>i{animation:waTypingDot 1.16s ease-in-out infinite}
+ .waActivityDots>i:nth-of-type(2){animation-delay:.14s}
+ .waActivityDots>i:nth-of-type(3){animation-delay:.28s}
+}
+@keyframes waTypingDot{
+ 0%,54%,100%{opacity:.52;transform:translateY(0)}
+ 27%{opacity:1;transform:translateY(-.26em)}
+}

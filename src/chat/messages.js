@@ -518,7 +518,7 @@ function makeList(){
   }else none.append(btn(inboxLabel('לכל השיחות','All chats'),'',()=>setMode('inbox')));
   chatRows.append(none)
  }
- wa?.decorate();feeds?.decorate();
+ wa?.decorate();feeds?.decorate();wa?.activity?.rows(prior,keep);
  // The linked source may still have older pages. Do not report an empty
  // archive until those pages have actually been checked.
  if(mode==='archive'&&!query&&chatRows.querySelector('.waLoad')){

@@ -64,6 +64,8 @@ const clearChatData = `
  DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;`
 
 type request struct {
+	ActivityJIDs []string
+	Account      string
 	Tags         []mentionMark
 	Name         string
 	Place        *placeSpec
@@ -85,6 +87,9 @@ type session struct {
 	receiptGroups         receiptGroupCache
 	mentionSend           mentionState
 	activity              threadActivity
+	activityChanged       chan struct{}
+	typingMu              sync.Mutex
+	typing                typingSignal
 	placeShare            placeReview
 	contactShare          contactReview
 	forward               forwardState
@@ -127,6 +132,7 @@ func (e *Engine) start() (*session, error) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &session{ctx: ctx, cancel: cancel, phase: "idle", pairChanged: make(chan struct{}), alerts: alertState{changed: make(chan struct{}, 1)}}
+	s.activityChanged = make(chan struct{}, 1)
 	s.uploads.dir = e.dir
 	dsn := "?_foreign_keys=on&_busy_timeout=5000&_journal_mode=WAL&_synchronous=NORMAL"
 	db, err := sql.Open("sqlite3", filepath.Join(e.dir, "chat.db")+dsn)
@@ -250,6 +256,8 @@ func (s *session) transitionLocked(phase, code string, linked bool) {
 	}
 	if phase != "online" || !linked {
 		s.activity = threadActivity{}
+		s.typing = typingSignal{}
+		s.notifyActivity()
 	}
 	s.phase, s.code, s.linked = phase, code, linked
 	s.notifyPairLocked()
@@ -681,6 +689,14 @@ func (s *session) state() object {
 	return out
 }
 func (e *Engine) action(r request) (object, error) {
+	// Typing must never create, reconnect or wake a session.
+	if r.Op == "typing" {
+		s := e.current.Load()
+		if s == nil || s.client == nil {
+			return nil, invalid
+		}
+		return s.sendTyping(r, s.client, time.Now())
+	}
 	// This local lookup must never start a client, expire mutes or mark a thread read.
 	if r.Op == "friendSignals" {
 		return e.friendSignals(r)
@@ -707,8 +723,12 @@ func (e *Engine) action(r request) (object, error) {
 	case "state":
 		e.mu.Unlock()
 		if r.Phase == "chat" {
-			if a := s.activityFor(r.JID, time.Now()); a != nil {
-				state["activity"] = a
+			focused, rows := s.activitiesFor(r.JID, r.ActivityJIDs, time.Now())
+			if focused != nil {
+				state["activity"] = focused
+			}
+			if rows != nil {
+				state["activities"] = rows
 			}
 		}
 		return state, nil
@@ -945,7 +965,7 @@ func (e *Engine) action(r request) (object, error) {
 // sanitized so library diagnostics can never publish IDs or message bodies.
 func (e *Engine) Request(data []byte) []byte {
 	var r request
-	if json.Unmarshal(data, &r) != nil || ((r.Op == "quickReply" || r.Op == "refreshButtons") && !exactButtonRequest(data, r)) || (r.Op == "uploadVisualOnce" && !exactVisualApproval(data, r)) || (r.Op == "earlier" && !approvedEarlier(data, r)) || (r.Op == "groupInvite" && !exactInviteApproval(data, r)) || ((r.Op == "forwardMedia" || r.Op == "sendContact" || r.Op == "sendPlace" || r.Op == "sendMention") && !exactForwardApproval(data, r)) || ((r.Op == "createPoll" || r.Op == "votePoll") && !exactPollApproval(data, r)) || ((r.Op == "sendSticker" || r.Op == "sendMadeSticker") && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
+	if json.Unmarshal(data, &r) != nil || (r.Op == "typing" && !exactTypingRequest(data, r)) || ((r.Op == "quickReply" || r.Op == "refreshButtons") && !exactButtonRequest(data, r)) || (r.Op == "uploadVisualOnce" && !exactVisualApproval(data, r)) || (r.Op == "earlier" && !approvedEarlier(data, r)) || (r.Op == "groupInvite" && !exactInviteApproval(data, r)) || ((r.Op == "forwardMedia" || r.Op == "sendContact" || r.Op == "sendPlace" || r.Op == "sendMention") && !exactForwardApproval(data, r)) || ((r.Op == "createPoll" || r.Op == "votePoll") && !exactPollApproval(data, r)) || ((r.Op == "sendSticker" || r.Op == "sendMadeSticker") && !exactStickerApproval(data, r)) || ((r.Op == "createGroup" || r.Op == "dialGroup") && !exactGroupApproval(data, r)) {
 		return []byte("{\"error\":\"request\"}")
 	}
 	out, err := e.action(r)

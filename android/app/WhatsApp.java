@@ -36,6 +36,14 @@ final class WhatsApp {
     private static final ExecutorService portraits=Executors.newFixedThreadPool(3);
     private static final ExecutorService thumbnails=Executors.newFixedThreadPool(2);
     private static final ExecutorService tasks=Executors.newFixedThreadPool(3);
+    // Keep chat state ordered and independent of long uploads. Bound the
+    // queue and release the sole worker when the user stops typing.
+    private static final ExecutorService presence=new ThreadPoolExecutor(
+        0,1,15,TimeUnit.SECONDS,new ArrayBlockingQueue<Runnable>(4));
+    private static final ExecutorService activityWaiter=new ThreadPoolExecutor(
+        0,1,15,TimeUnit.SECONDS,new ArrayBlockingQueue<Runnable>(1));
+    private final ChatTyping typing=new ChatTyping();
+    private final ChatTyping.Watch activityWatch=new ChatTyping.Watch();
     private final GenieChat host;
     final ChatExport files;
     private final WebView web;
@@ -62,7 +70,7 @@ final class WhatsApp {
     private final ChatSendTap sendTap=new ChatSendTap();
     private String conferenceTicket="";
     private long actionEpoch;
-    private void clearActions(){actionEpoch++;conferenceTicket="";sendTap.clear();}
+    private void clearActions(){typing.clear();watchTyping(false);actionEpoch++;conferenceTicket="";sendTap.clear();}
     private static final int NUMBER=81,MIC=82;
     private static final Set<String> allowed=new HashSet<>(Arrays.asList(
         "friendSignals","quickReply","refreshButtons",
@@ -114,7 +122,9 @@ final class WhatsApp {
     private final Object receiptOwner=new Object();
     @JavascriptInterface public int savedReceiptMode(){return ChatNotifications.savedReceiptMode(host);}
     @JavascriptInterface public void setReceiptMode(int mode,boolean privateVisit){
-        if(!destroyed)ChatNotifications.setReceiptMode(host,receiptOwner,mode,privateVisit);
+        if(destroyed)return;
+        if(privateVisit||(mode&1)!=0||(ChatNotifications.receiptMode(host)&1)!=0)typing.clear();
+        ChatNotifications.setReceiptMode(host,receiptOwner,mode,privateVisit);
     }
     @JavascriptInterface public void alertFocus(String jid){ChatNotifications.focus(jid);}
     private void changeAlerts(int id){
@@ -145,13 +155,62 @@ final class WhatsApp {
         else if("reject".equals(r.optString("op")))run(id,r);
         else error(id);
     }
+    // The waiter never holds a call, upload or typing worker. It only asks
+    // the page to refresh its existing state snapshot. No JID crosses here.
+    private void watchTyping(boolean active){
+        if(!active){
+            if(activityWatch.stop())tasks.execute(()->{
+                try{exchange(path,13,new byte[]{1});}catch(LinkageError|RuntimeException ignored){}
+            });
+            return;
+        }
+        if(!activityWatch.start())return;
+        try{
+            activityWaiter.execute(()->{
+                try{
+                    while(true){
+                        long token=activityWatch.current();
+                        if(token<0)return;
+                        byte[] pulse=exchange(path,13,new byte[]{0});
+                        if(pulse==null||pulse.length!=1||pulse[0]==2)return;
+                        if(pulse[0]==1&&activityWatch.queue(token)){
+                            web.postDelayed(()->{
+                                if(activityWatch.deliver(token)&&visible&&!destroyed)
+                                    web.evaluateJavascript("window.waChat?.activity?.wake?.()",null);
+                            },50);
+                        }
+                    }
+                }catch(LinkageError|RuntimeException unavailable){
+                    // The normal snapshot poll remains the fallback.
+                }finally{activityWatch.done();}
+            });
+        }catch(RejectedExecutionException busy){activityWatch.done();}
+    }
+    private void sendTyping(int id,JSONObject r,long generation,long at)throws org.json.JSONException{
+        long ticket=typing.start(generation,visible&&!destroyed,ChatNotifications.receiptMode(host));
+        if(ticket==0){reply(id,"{\"error\":\"privacy\"}");return;}
+        if(r.length()!=4){error(id);return;}
+        String phase=r.getString("phase");
+        String packet=new JSONObject().put("op","typing").put("account",r.getString("account"))
+            .put("jid",r.getString("jid")).put("phase",phase).toString();
+        try{
+            presence.execute(()->{
+                boolean permitted=typing.dispatch(generation,ticket,"paused".equals(phase),visible&&!destroyed,
+                    ChatNotifications.receiptMode(host),SystemClock.elapsedRealtime()-at);
+                String result=permitted?invoke(packet):"{\"error\":\"privacy\"}";
+                host.runOnUiThread(()->reply(id,result));
+            });
+        }catch(RejectedExecutionException busy){error(id);}
+    }
     @JavascriptInterface public void request(int id,String data){
         if(id<=0||data==null||data.length()>100000)return;
+        long generation=typing.epoch(),at=SystemClock.elapsedRealtime();
         host.runOnUiThread(()->{
             if(destroyed||!visible){error(id);return;}
             try{
                 JSONObject r=new JSONObject(data);
                 String op=r.getString("op");
+                if("typing".equals(op)){sendTyping(id,r,generation,at);return;}
                 if("alertSettings".equals(op)){changeAlerts(id);return;}
                 if("readThrough".equals(op)||"played".equals(op)||"sendReadReceipt".equals(op)||"seen".equals(op)){
                     int privacy=ChatNotifications.receiptMode(host);
@@ -937,6 +996,11 @@ final class WhatsApp {
                 if(op.equals("state")||op.equals("logout")){
                     try{
                         JSONObject state=new JSONObject(result);
+                        if(epoch==actionEpoch&&"state".equals(op)&&"chat".equals(r.optString("phase"))){
+                            JSONArray rows=r.optJSONArray("activityJids");
+                            watchTyping(visible&&state.optBoolean("linked")&&"online".equals(state.optString("phase"))
+                                &&(!r.optString("jid").isEmpty()||rows!=null&&rows.length()>0));
+                        }
                         if(op.equals("logout")&&!state.has("error"))ChatNotifications.disable(host);
                         else{
                             ChatNotifications.state(host,state,visible);

@@ -1570,10 +1570,26 @@
             {
               "id": "R252",
               "request": "Show live typing and voice recording activity in the open chat.",
-              "progress": 83,
-              "quality": "test",
+              "progress": 95,
+              "quality": "verified",
               "priority": 1,
-              "note": "Only received events are used. Indicators expire after six seconds or clear on pause, message, disconnect or account change. Linked sessions that receive no presence events will show no indicator."
+              "note": "The packed WhatsApp chat animates typing and recording in English and Hebrew. Generated-tone recording, group labels, mixed activity, pause, six-second expiry, disconnect and stale responses passed offline checks. Verify live linked-device events with a peer."
+            },
+            {
+              "id": "R435",
+              "request": "Share typing and recording with the active WhatsApp conversation while keeping global Incognito and single private visits silent.",
+              "progress": 94,
+              "quality": "verified",
+              "priority": 0,
+              "note": "Offline transport, native queue and packed editor tests cover exact state-only packets, Android input, drafts, idle pause, mid-edit privacy, group recording and a unified contact with two routes. Private visits still receive activity. Confirm both directions on two live accounts."
+            },
+            {
+              "id": "R436",
+              "request": "Show animated WhatsApp activity in visible inbox rows and restore the original preview, badges and draft when it stops.",
+              "progress": 95,
+              "quality": "verified",
+              "priority": 1,
+              "note": "The inbox watches up to 40 visible chats. Synthetic checks cover the original preview, named groups, receipt isolation, both text directions, reduced motion and compact layouts. Confirm on a physical phone with live group activity."
             },
             {
               "id": "R253",

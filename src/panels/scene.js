@@ -404,7 +404,9 @@ function geniePanels(host){
     }
    }else if(stage.classList.contains('in-chat')&&glass.dataset.page==='chat'){
     if(glass.classList.contains('thread')){
-     layer(q('#room .roomHead'),'header');
+     // Native snapshots cannot animate the live dots. Hand the entire
+     // subtitle and its touch targets back to the WebView until idle.
+     if(!q('#who small[data-activity]'))layer(q('#room .roomHead'),'header');
      const history=by('history');
      // PanelInk has a fixed Heebo face. Keep linked message text on the
      // same surface as the system-font inbox, even in plain text threads.
@@ -439,7 +441,7 @@ function geniePanels(host){
      // A native long-click callback has already consumed the finger when
      // the hold becomes a drag. Keep contact gestures on the same surface
      // as their drag preview. Legacy hosts can still use native row taps.
-     const shared=host.rawInbox&&mode!=='new'||by('contacts').querySelector('.waFormatted,.stackHeader');
+     const shared=host.rawInbox&&mode!=='new'||by('contacts').querySelector('.waFormatted,.stackHeader,.summary[data-activity]');
      if(!interactiveRail&&!shared&&hidden('quickChatAction')&&hidden('quickChatUndo'))layer(by('contacts'),'contacts',true,true);
      if(hidden('quickChatAction'))layer(by('compose'),'compose');
      layer(q('#appDock .dockTabs'),'dock')
@@ -567,7 +569,7 @@ function geniePanels(host){
  observer.observe(document.body,{attributes:true,attributeOldValue:true,attributeFilter:['data-lab']});
  for(const el of [glass,floatLayer,by('clockAlert'),by('phoneToast'),by('gcLayer')]){
   if(el)observer.observe(el,{attributes:true,childList:true,characterData:true,subtree:true,attributeOldValue:true,
-   attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-arriving','data-leaving','data-expanded','data-page','data-reordering','data-jump','data-quote-focus','data-write','data-recording','inert','placeholder','aria-valuenow','src','data-wa','data-feed-route']})
+   attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-arriving','data-leaving','data-expanded','data-page','data-reordering','data-jump','data-quote-focus','data-write','data-recording','inert','placeholder','aria-valuenow','src','data-wa','data-feed-route','data-activity']})
  }
  function remeasure(){trayCache=null;listCache=null;schedule()}
  // A keyboard inset can settle after the last animation frame. Commit

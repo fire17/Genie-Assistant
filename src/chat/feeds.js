@@ -597,6 +597,9 @@ window.chatFeeds=(()=>{
   }
   return r
  }
+ function typingRoute(t){
+  return (!room||room.scope===scope()&&room.route===t)&&attachmentRoute(t)==='whatsapp'
+ }
  function attachmentRoute(t){
   if(room?.route&&!shows(channel(room.route)))return null;
   if(active===t&&telegramRoom(room?.route)&&room.route.canSend&&!room.route.pending&&!room.needsChoice&&!room.review&&acceptsReply(replyTarget,room.route))
@@ -644,7 +647,7 @@ window.chatFeeds=(()=>{
   window.waChat.dates.hide();
   const gap=stream.scrollHeight-stream.clientHeight-stream.scrollTop;
   owner.positions.set(owner.filter,gap<36?0:gap);
-  owner.filter=id;updateStrip();merge();chatControls.syncRoom();
+  owner.filter=id;updateStrip();window.waChat?.activity?.changed();merge();chatControls.syncRoom();
   stream.scrollTop=stream.scrollHeight-stream.clientHeight-(owner.positions.get(id)||0);
   scheduleRead();
   const peer=owner.members.find(t=>t.feed==='genie');
@@ -1057,6 +1060,7 @@ window.chatFeeds=(()=>{
   }
   if(room.picker?.isConnected)markChoice();
   if(target&&!acceptsReply(replyTarget,target))room.review=true;
+  window.waChat?.activity?.changed();
   chatControls.syncRoom()
  }
  function initialDraft(t){
@@ -1399,5 +1403,5 @@ window.chatFeeds=(()=>{
  function autoTelegram(p){return mediaStorage.telegram(telegramSource(p),p)}
  function mediaRooms(){return room&&room.t===active?room.members:active?.wa?[active]:[]}
  function mediaItems(t){return room?.pages.get(t)?.items||[]}
- return {mediaPanel:panel,mediaRooms,mediaItems,autoTelegram,meta:meta?.entry,get unified(){return unified},setUnified,checkIdentity,shows,revealWhatsApp(){if(!shows('whatsapp'))changeFilter('whatsapp')},get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,invalidateTelegram,drop,icon,sources,refreshSources,choose,bind,sync,mixed,external,controls,attachmentRoute,telegramLibrary,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
+ return {mediaPanel:panel,mediaRooms,mediaItems,autoTelegram,meta:meta?.entry,get unified(){return unified},setUnified,checkIdentity,shows,revealWhatsApp(){if(!shows('whatsapp'))changeFilter('whatsapp')},get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,invalidateTelegram,drop,icon,sources,refreshSources,choose,bind,sync,mixed,external,controls,typingRoute,attachmentRoute,telegramLibrary,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
 })();

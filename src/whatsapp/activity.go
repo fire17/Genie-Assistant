@@ -1,88 +1,140 @@
 package whatsapp
 
 import (
+	"strings"
 	"time"
 
 	"github.com/polymorfa/hypermeow/types"
 	"github.com/polymorfa/hypermeow/types/events"
 )
 
-// Only the focused thread may hold transient activity. The session mutex
-// protects this state. It never enters chat history, logs or notifications.
+// Only the focused chat and visible inbox rows can hold transient activity.
+// The session mutex protects this state. It never enters history or alerts.
 type threadActivity struct {
-	chat, alias  types.JID
+	chat         types.JID
 	focusedUntil time.Time
-	peers        map[types.JID]peerActivity
+	watch        map[types.JID]*watchedThread
+}
+
+type watchedThread struct {
+	peers map[types.JID]peerActivity
 }
 
 type peerActivity struct {
 	voice bool
 	until time.Time
+	name  string
+	alias types.JID
 }
 
 const activityTTL = 6 * time.Second
+const maxActivityRows = 40
 
-// The existing foreground state poll supplies the current focus. Merely
-// reading generic state, e.g. from the background host, reveals nothing.
-func (s *session) activityFor(raw string, now time.Time) object {
+func activityJID(raw string) types.JID {
 	j, err := types.ParseJID(raw)
+	if err != nil || !supported(j) || j.ToNonAD().String() != raw {
+		return types.EmptyJID
+	}
+	return j
+}
+
+// Only a foreground chat poll supplies focus. A generic state request, e.g.
+// from the background host, neither changes it nor reveals any activity.
+func (s *session) activitiesFor(raw string, rows []string, now time.Time) (object, object) {
+	j := activityJID(raw)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a := &s.activity
-	if err != nil || !supported(j) || j.ToNonAD().String() != raw || !s.linked || s.phase != "online" || s.ctx.Err() != nil {
+	if !s.linked || s.phase != "online" || s.ctx.Err() != nil {
 		*a = threadActivity{}
-		return nil
+		return nil, nil
 	}
-	if j != a.chat || !now.Before(a.focusedUntil) {
-		*a = threadActivity{chat: j, focusedUntil: now.Add(activityTTL)}
-		// Resolve a direct-chat alias only on focus changes, from the existing
-		// local LID mapping. Never subscribe to or request a contact's presence.
-		if j.Server != types.GroupServer && s.client != nil && s.client.Store != nil && s.client.Store.LIDs != nil {
-			var alias types.JID
-			s.mu.Unlock()
-			if j.Server == types.DefaultUserServer {
-				alias, _ = s.client.Store.LIDs.GetLIDForPN(s.ctx, j)
+	if now.Sub(s.typing.at) >= activityTTL {
+		s.typing = typingSignal{}
+	}
+	if !now.Before(a.focusedUntil) {
+		a.watch = nil
+	}
+	// This snapshot consumes any previous nudge that hasn't reached the host.
+	select {
+	case <-s.activityChanged:
+	default:
+	}
+	// Preserve the TTL when opening a visible thread or returning to the
+	// inbox. Drop data immediately for any chat outside the new viewport.
+	next := threadActivity{chat: j, focusedUntil: now.Add(activityTTL), watch: make(map[types.JID]*watchedThread)}
+	observe := func(id types.JID) object {
+		if id.IsEmpty() {
+			return nil
+		}
+		thread := a.watch[id]
+		if thread == nil {
+			thread = &watchedThread{}
+		}
+		next.watch[id] = thread
+		return thread.snapshot(now, rows != nil)
+	}
+	active := observe(j)
+	var visible object
+	if rows != nil {
+		visible = object{}
+		for _, row := range rows[:min(len(rows), maxActivityRows)] {
+			id := activityJID(row)
+			if id == j || next.watch[id] != nil {
+				continue
 			}
-			if j.Server == types.HiddenUserServer {
-				alias, _ = s.client.Store.LIDs.GetPNForLID(s.ctx, j)
+			if summary := observe(id); summary != nil {
+				visible[row] = summary
 			}
-			s.mu.Lock()
-			if a.chat != j || s.ctx.Err() != nil {
-				return nil
-			}
-			a.alias = alias.ToNonAD()
 		}
 	}
-	a.focusedUntil = now.Add(activityTTL)
+	*a = next
+	return active, visible
+}
+
+func (s *session) activityFor(raw string, now time.Time) object {
+	focused, _ := s.activitiesFor(raw, nil, now)
+	return focused
+}
+
+func (a *watchedThread) snapshot(now time.Time, names bool) object {
 	var typing, recording int64
+	var typer, recorder string
 	for sender, p := range a.peers {
 		ms := p.until.Sub(now).Milliseconds()
 		if ms <= 0 {
 			delete(a.peers, sender)
-			continue
-		}
-		if p.voice {
-			recording = max(recording, ms)
-		} else {
-			typing = max(typing, ms)
+		} else if p.voice && ms > recording {
+			recording, recorder = ms, p.name
+		} else if !p.voice && ms > typing {
+			typing, typer = ms, p.name
 		}
 	}
 	if typing == 0 && recording == 0 {
 		return nil
 	}
-	return object{"typing": typing, "recording": recording}
+	summary := object{"typing": typing, "recording": recording}
+	if names && typer != "" {
+		summary["typingName"] = typer
+	}
+	if names && recorder != "" {
+		summary["recordingName"] = recorder
+	}
+	return summary
 }
 
-// Passive only. Suppressed updates remain absent rather than forcing an
-// online announcement. A pause or message clears only its own participant.
+// Never subscribe to contacts or announce online presence. A pause or an
+// incoming message clears only its own participant, including in groups.
 func (s *session) activityEvent(v *events.ChatPresence, now time.Time) {
 	if v == nil || v.IsFromMe {
 		return
 	}
 	j, sender, alt := v.Chat.ToNonAD(), v.Sender.ToNonAD(), v.SenderAlt.ToNonAD()
-	if !supported(j) || !supported(sender) || sender.Server == types.GroupServer {
+	group := j.Server == types.GroupServer
+	if !supported(j) || !supported(sender) || sender.Server == types.GroupServer || !group && sender != j && alt != j {
 		return
 	}
+	composing := v.State == types.ChatPresenceComposing && (v.Media == types.ChatPresenceMediaText || v.Media == types.ChatPresenceMediaAudio)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a := &s.activity
@@ -90,28 +142,133 @@ func (s *session) activityEvent(v *events.ChatPresence, now time.Time) {
 		*a = threadActivity{}
 		return
 	}
-	if j.Server != types.GroupServer && sender != j && alt != j {
+	if len(a.watch) == 0 {
 		return
 	}
-	if j != a.chat && j != a.alias && (j.Server == types.GroupServer || alt != a.chat) {
-		return
-	}
-	if a.chat.Server == types.GroupServer {
-		if j != a.chat {
+	id := j
+	if !group && a.watch[id] == nil {
+		// Resolve a missing direct-chat alias only when an event needs it,
+		// using the local store, never a network lookup on scroll.
+		id = alt
+		if sender != j {
+			id = sender
+		}
+		if id.IsEmpty() && s.client != nil && s.client.Store != nil && s.client.Store.LIDs != nil {
+			watch := a.watch
+			possible := false
+			for target, thread := range watch {
+				if target.Server != types.GroupServer && target.Server != j.Server && (composing || len(thread.peers) != 0) {
+					possible = true
+					break
+				}
+			}
+			if !possible {
+				return
+			}
+			s.mu.Unlock()
+			id = s.pictureAlias(j)
+			s.mu.Lock()
+			if a.watch[id] != watch[id] {
+				return
+			}
+		}
+		if !supported(id) || id.Server == types.GroupServer {
 			return
 		}
-		if alt.Server == types.DefaultUserServer && alt.User != "" {
-			sender = alt
-		}
-	} else {
-		sender = a.chat
 	}
-	if v.State != types.ChatPresenceComposing || (v.Media != types.ChatPresenceMediaText && v.Media != types.ChatPresenceMediaAudio) {
-		delete(a.peers, sender)
+	thread := a.watch[id]
+	if thread == nil || s.ctx.Err() != nil {
 		return
 	}
-	if a.peers == nil {
-		a.peers = make(map[types.JID]peerActivity)
+	if !group {
+		sender = id
+	} else if _, known := thread.peers[sender]; !known {
+		// Group chat-state and message events can identify the same sender
+		// by phone or LID. Whichever came first owns the timer.
+		for key, peer := range thread.peers {
+			if key == alt || peer.alias == sender {
+				sender = key
+				break
+			}
+		}
 	}
-	a.peers[sender] = peerActivity{voice: v.Media == types.ChatPresenceMediaAudio, until: now.Add(activityTTL)}
+	if !composing {
+		if _, active := thread.peers[sender]; active {
+			delete(thread.peers, sender)
+			s.notifyActivity()
+		}
+		return
+	}
+	if thread.peers == nil {
+		thread.peers = make(map[types.JID]peerActivity)
+	}
+	p, known := thread.peers[sender]
+	voice := v.Media == types.ChatPresenceMediaAudio
+	if !known || p.voice != voice || !now.Before(p.until) {
+		s.notifyActivity()
+	}
+	p.voice = voice
+	p.until = now.Add(activityTTL)
+	thread.peers[sender] = p
+	if group && !known && s.client != nil && s.client.Store != nil {
+		s.mu.Unlock()
+		if alt.IsEmpty() {
+			alt = s.pictureAlias(sender)
+		}
+		contact := sender
+		if alt.Server == types.DefaultUserServer && alt.User != "" {
+			contact = alt
+		}
+		name := strings.Join(strings.Fields(unsafeLabel.ReplaceAllString(s.name(contact, ""), " ")), " ")
+		s.mu.Lock()
+		// A newer pause, disconnect or viewport change wins over a slow lookup.
+		if a.watch[id] == thread && thread.peers[sender] == p {
+			p.alias = alt
+			if len(name) <= 256 {
+				p.name = name
+			}
+			thread.peers[sender] = p
+		}
+	}
+}
+
+// Native-only wake-up. The single slot coalesces bursts without contending
+// with the alert listener, incrementing history revisions or carrying data.
+func (s *session) notifyActivity() {
+	select {
+	case s.activityChanged <- struct{}{}:
+	default:
+	}
+}
+
+// ActivityWake waits at most one foreground lease. 1 means check the normal
+// snapshot, 0 means the lease needs rechecking, 2 retires the Android worker.
+// A host pause can release the waiter without waking a client or sending data.
+func (e *Engine) ActivityWake(interrupt bool) byte {
+	s := e.current.Load()
+	if s == nil || s.ctx.Err() != nil {
+		return 2
+	}
+	if interrupt {
+		s.notifyActivity()
+		return 2
+	}
+	s.mu.Lock()
+	remaining := time.Until(s.activity.focusedUntil)
+	watching := len(s.activity.watch) > 0 && remaining > 0 && s.linked && s.phase == "online"
+	s.mu.Unlock()
+	if !watching {
+		return 2
+	}
+	select {
+	case <-s.ctx.Done():
+		return 2
+	case <-time.After(min(activityTTL, remaining)):
+		return 0
+	case <-s.activityChanged:
+		if s.ctx.Err() != nil || e.current.Load() != s {
+			return 2
+		}
+		return 1
+	}
 }

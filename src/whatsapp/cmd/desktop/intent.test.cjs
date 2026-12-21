@@ -63,3 +63,20 @@ test('the desktop rejects case-ambiguous operation and destination fields before
  assert.equal((await send({...sendText,JID:'other'})).error,'invalid');
  assert.deepEqual(ops,[])
 });
+test('typing requires an active, non-private desktop and carries no draft',async()=>{
+ const {window,document,ops,send,denied}=fixture();
+ const hint={op:'typing',account:'c'.repeat(64),jid,phase:'composing'};
+ await denied(hint);
+ let secret=true;
+ window.geniePrivacy={incognito:()=>secret};
+ for(const phase of ['composing','recording','paused'])await denied({...hint,phase});
+ secret=false;
+ await denied({...hint,text:'Draft'});
+ document.focused=false;await denied(hint);
+ document.focused=true;document.hidden=true;await denied(hint);
+ document.hidden=false;
+ await send(hint);
+ document.focused=false;
+ await send({...hint,phase:'paused'});
+ assert.deepEqual(ops,[hint,{...hint,phase:'paused'}])
+});

@@ -28,6 +28,8 @@ func GenieWA(path *C.char, channel C.int, data unsafe.Pointer, size C.int, out *
 		result = engine.VideoControl(input)
 	case 12:
 		result = engine.VideoFrame(input)
+	case 13:
+		result = []byte{engine.ActivityWake(len(input) == 1 && input[0] == 1)}
 	case 9:
 		result = engine.CallControl(input)
 	case 10:

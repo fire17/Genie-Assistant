@@ -1,4 +1,4 @@
-// Outgoing read signals only. Incoming receipts always reflect the provider.
+// Incognito blocks outgoing read, play and composition signals. Incoming activity remains visible.
 // One private visit overrides both persistent settings, including merged rooms.
 const receiptPrivacy=window.geniePrivacy=(()=>{
  const key='genie.chat.receipts.v1',bridge=window.GenieWhatsApp;
@@ -16,6 +16,7 @@ const receiptPrivacy=window.geniePrivacy=(()=>{
  }
  function sync(){
   try{bridge?.setReceiptMode?.(saved,!!visit)}catch{}
+  window.waChat?.activity?.changed();
   const mode=incognito()?'incognito':saved&2?'reply':'';
   if(mode)glass.dataset.receiptMode=mode;else delete glass.dataset.receiptMode;
   decorate(by('inboxMore'));decorate(by('room').querySelector('.roomIdentity'));
@@ -54,7 +55,7 @@ const receiptPrivacy=window.geniePrivacy=(()=>{
   function draw(){
    secret.setAttribute('aria-checked',String(!!(saved&1)));
    reply.setAttribute('aria-checked',String(!!(saved&2)));reply.disabled=incognito();
-   info.textContent=incognito()?l('אישורי קריאה והשמעה כבויים בכל השיחות, גם בקבוצות.','Read and play receipts are off, including in groups.'):
+   info.textContent=incognito()?l('ג׳יני לא שולחת סימני הקלדה והקלטה או אישורי קריאה והשמעה, גם בקבוצות.','Genie hides your typing and recording activity and withholds read and play receipts, including in groups.'):
     saved&2?l('אישור קריאה נשלח רק אחרי מענה באותו ערוץ. אישורי השמעה כבויים.','Only a sent reply shares what you read on that channel. Play receipts stay off.'):
     l('אישורים משותפים לפי הגדרות השירות.','Receipt sharing follows each service’s settings.')
   }

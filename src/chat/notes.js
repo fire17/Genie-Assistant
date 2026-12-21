@@ -235,6 +235,7 @@ function releaseNoteMic(s){
 }
 function sealNote(s){
  if(s.sealed)return;
+ window.waChat?.activity?.recording(s,false);
  s.sealed=true;s.ask=false;s.resuming=null;s.pointer=null;s.sendPressed=false;
  s.elapsed=noteElapsed(s);s.since=null;
  s.reviewBars=atob(s.envelope.encode(s.elapsed));
@@ -321,7 +322,7 @@ function pauseNoteRecording(s,ask){
  s.elapsed=noteElapsed(s);s.since=null;s.ask=ask;
  cancelAnimationFrame(s.frame);
  try{
-  s.rec.pause();s.reviewBars=atob(s.envelope.encode(s.elapsed));
+  s.rec.pause();window.waChat?.activity?.recording(s,false);s.reviewBars=atob(s.envelope.encode(s.elapsed));
   s.reviewPending=true;
   if(s.rec.requestData)s.rec.requestData();else prepareReview(s)
  }catch{sealNote(s);showSavedNote(s);return}
@@ -353,7 +354,7 @@ async function resumeNote(s){
   const media=await noteInput();
   if(s.resuming!==token||!currentNote(s)||call||dictate?.on){media.getTracks().forEach(t=>t.stop());return}
   s.input.attach(media);s.input.source.connect(s.analyser);watchNoteMic(s,media);
-  s.rec.resume();stopReview(s);s.ask=false;s.since=performance.now();drawNote(s)
+  s.rec.resume();window.waChat?.activity?.recording(s,true);stopReview(s);s.ask=false;s.since=performance.now();drawNote(s)
  }catch{
   if(s.resuming===token){
    releaseNoteMic(s);notice(noteText('Microphone unavailable. Draft kept.','המיקרופון לא זמין. הטיוטה נשמרה.'))
@@ -413,9 +414,9 @@ async function beginNote(e){
    // Retain blob handles, never materialize the recording as one byte array.
    if(s.chunks.length===128)s.chunks=[new Blob(s.chunks,{type:s.mime||s.chunks[0].type})]
   };
-  s.rec.onstop=()=>closedNote(s);
-  s.rec.onerror=()=>{s.post=false;if(voiceNote===s)notice(noteText('Recording interrupted','ההקלטה נקטעה'))};
-  s.rec.start(4000);s.mime=s.rec.mimeType;s.since=performance.now();paintNote(s)
+  s.rec.onstop=()=>{window.waChat?.activity?.recording(s,false);closedNote(s)};
+  s.rec.onerror=()=>{window.waChat?.activity?.recording(s,false);s.post=false;if(voiceNote===s)notice(noteText('Recording interrupted','ההקלטה נקטעה'))};
+  s.rec.start(4000);window.waChat?.activity?.recording(s,true);s.mime=s.rec.mimeType;s.since=performance.now();paintNote(s)
  }catch{
   if(voiceNote===s){finishNote(false);notice('אי אפשר להקליט. כדאי לבדוק את הרשאת המיקרופון.')}
  }

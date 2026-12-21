@@ -1,5 +1,13 @@
 [
   {
+    "version": 219,
+    "title": {"he": "אפשר לראות מי מקליד", "en": "See who’s typing"},
+    "changes": {
+      "he": ["סימן מונפש מציג מי מקליד או מקליט ב־WhatsApp, ברשימת השיחות ובכותרת הצ׳אט.", "גם הצד השני יכול לראות כשמקלידים או מקליטים בג׳יני. במצב פרטי, בשיחה אחת או בכולן, ג׳יני לא משתפת את הפעילות שלך."],
+      "en": ["See who’s typing or recording on WhatsApp in your inbox and chat header.", "Others can see when you type or record in Genie. Incognito keeps your activity private for one visit or across all chats."]
+    }
+  },
+  {
     "version": 218,
     "title": {"he": "תצוגה מקדימה של סדר הערוצים", "en": "Preview your channel order"},
     "changes": {
