@@ -412,7 +412,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Packed LTR and RTL touch tests cover hold, drag, cancel, reload, list isolation, keyboard alternatives and hit targets with the keyboard open and closed. Android 15 tested selection and continuous dragging. Manual positions stay on device."
+              "note": "Hosted Android 14 verified touchable rows, native Search and dock transitions with the keyboard. Android 15 tested selection and continuous dragging. Packed LTR and RTL tests cover cancel, reload, view isolation and keyboard alternatives. Placement stays on device."
             },
             {
               "id": "R409",
@@ -610,7 +610,7 @@
               "progress": 92,
               "quality": "verified",
               "priority": 0,
-              "note": "Synthetic group, Telegram, consecutive playback, agent and notification tests passed. Transport acknowledgements remain independent. Verify with real linked clients, including group video."
+              "note": "The inbox menu keeps Settings and Lab reachable under the privacy switches on compact screens. LTR and RTL hit tests and a private Android 15 visit passed. Synthetic WhatsApp group, Telegram, consecutive playback, agent and notification tests passed. Verify with real linked clients."
             },
             {
               "id": "R413",

@@ -1,5 +1,13 @@
 [
   {
+    "version": 215,
+    "title": {"he": "גישה מהירה לפרטיות ולמעבדת ג׳יני", "en": "Privacy and Genie Lab shortcuts"},
+    "changes": {
+      "he": ["בתפריט של רשימת השיחות תמצאו את ההגדרות ואת מעבדת ג׳יני ממש מתחת לאפשרויות הפרטיות.", "לחצו ארוכות על שיחה כדי לפתוח אותה במצב פרטי, לגרור אותה או להשהות מעל שיחה אחרת לקיבוץ."],
+      "en": ["Find Settings and Genie Lab just below the privacy switches in the inbox menu.", "Hold a chat to open it privately, drag it to reorder, or pause over another to stack them."]
+    }
+  },
+  {
     "version": 214,
     "title": {"he": "סיום שיחה מכל מסך", "en": "End calls from any screen"},
     "changes": {

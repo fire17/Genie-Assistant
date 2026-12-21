@@ -988,14 +988,14 @@ function inboxSettings(){runQuick({kind:'settings'})}
 by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  unifiedSwitch(),
  ...receiptPrivacy.controls(),
+ ['settings',inboxLabel('הגדרות ג׳יני','Settings'),inboxSettings],
+ ...(window.genieLab?[['agents',inboxLabel('מעבדת ג׳יני','Genie Lab'),()=>window.genieLab.open()]]:[]),
  ['photo',mediaStorage.name(),mediaStorage.open],
  ...window.waChat.menuItems(),
  ['bubble',stage.dir==='ltr'?'Message sources':'מקורות הודעות',()=>window.chatFeeds.sources()],
  ...markReadItem(),
  ['archive',inboxLabel('ארכיון','Archive'),()=>setMode('archive')],
- ...(window.genieLab?[['agents',inboxLabel('מעבדת ג׳יני','Genie Lab'),()=>window.genieLab.open()]]:[]),
  ['agents',inboxLabel('גרסאות ועדכונים','Releases'),()=>window.genieReleases.open()],
- ['settings',inboxLabel('הגדרות ג׳יני','Settings'),inboxSettings],
  ['phone',inboxLabel('חזרה למסך הבית','Back to home screen'),closeMessages]]);
 function feedOptions(){
  const l=inboxLabel;

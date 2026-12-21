@@ -94,6 +94,14 @@ async function exercise(browser,dir){
      layers.some(l=>l.kind==='dock')===!ime
    },ime)
   }
+  await el('#inboxMore').tap();
+  const settings=el('#menu button').filter({hasText:dir==='rtl'?'הגדרות ג׳יני':'Settings'}).first();
+  await settings.waitFor();
+  assert(await settings.evaluate(button=>{
+   const menu=button.closest('#menu').getBoundingClientRect(),box=button.getBoundingClientRect();
+   return box.top>=menu.top&&box.bottom<=menu.bottom&&button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+  }),'Settings needs a visible hit target without scrolling the privacy menu');
+  await el('#veil').evaluate(v=>v.click());
   const original=await names();
   assert.deepEqual(original.slice(0,4),['First','Second','Third','Fourth']);
   await drag(row('Second'),row('First'),.1,false,true);
