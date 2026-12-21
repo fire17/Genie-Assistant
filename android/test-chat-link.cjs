@@ -2,7 +2,8 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),{webcrypto}=require('node:crypto');
 const source=fs.readFileSync(require.resolve('../src/chat/peer-link.js'),'utf8')
- .replace('await import(', 'await mockImport(');
+ .replace(/\bimport\(/g, 'mockImport(');
+assert.match(source,/\bmockImport\(/,'The offline transport stub must intercept the module loader');
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 const agent='a'.repeat(64),provider='b'.repeat(64);
 
