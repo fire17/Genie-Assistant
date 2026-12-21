@@ -142,7 +142,8 @@ async function test(b){
  assert.deepEqual(errors,[]);
  await p.close()
 }
-(async()=>{
+module.exports={seed};
+if(require.main===module)(async()=>{
  const b=process.env.GENIE_TEST_WEBKIT==='1'?await webkit.launch():await chromium.launch({channel:'chrome'});
  try{await test(b);console.log('Installed iPhone inbox, notes, voice storage and peer navigation passed')}
  finally{await b.close()}

@@ -53,8 +53,9 @@
   existing?.remove();
   const he=/^he\b/i.test(document.documentElement.lang);
   const l=(en,iw)=>he?iw:en;
+  const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const options={
-   push:[l('Notifications','התראות'),l('Get alerts on this iPhone.','קבלת התראות באייפון הזה.')],
+   push:[l('Notifications','התראות'),l('Get alerts on this device.','קבלת התראות במכשיר הזה.')],
    microphone:[l('Microphone','מיקרופון'),l('For voice notes. No audio is recorded here.','להודעות קוליות. הבדיקה לא מקליטה קול.')],
    camera:[l('Camera','מצלמה'),l('For photos and videos. No images are saved here.','לתמונות ולסרטונים. הבדיקה לא שומרת תמונות.')],
    geolocation:[l('Location','מיקום'),l('This check won’t share your location.','לשיתוף מקום. הבדיקה לא משתפת את המיקום שלך.')]
@@ -106,9 +107,11 @@
      status.append(enabled?l('Allowed','מאושר'):denied?l('Blocked','חסום'):unavailable?l('Unavailable','לא זמין'):l('Checking…','בבדיקה…'))
     }
     let detail=description;
-    if(denied)detail=l('Access is off. Check your iPhone settings.','הגישה חסומה. אפשר לבדוק בהגדרות האייפון.');
-    else if(unavailable)detail=push?
-     l('Open Genie from the Home Screen on a supported iPhone.','יש לפתוח את ג׳יני ממסך הבית באייפון נתמך.'):
+    if(denied)detail=ios?
+     l('Access is off. Check your device settings.','הגישה חסומה. אפשר לבדוק בהגדרות המכשיר.'):
+     l('Check permissions in your browser or device settings.','בדקו את ההרשאות בדפדפן או בהגדרות המכשיר.');
+    else if(unavailable)detail=push&&ios?
+     l('Open Genie from the Home Screen on a supported device.','יש לפתוח את ג׳יני ממסך הבית במכשיר נתמך.'):
      l('This browser can’t request access.','הדפדפן הזה לא מאפשר לבקש גישה.');
     else if(state==='pair')detail=l('Connect a Genie Chat agent for background alerts.','לקבלת התראות ברקע יש לחבר סוכן של Genie Chat.');
     else if(state==='offline')detail=l('Alerts are on. The agent is offline.','ההתראות פעילות. הסוכן לא מחובר כרגע.');

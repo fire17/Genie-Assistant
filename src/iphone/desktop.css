@@ -1,0 +1,124 @@
+/* These are additions to the web shell only. Native clients share its inbox. */
+.webIntro,.webBrand,#stage:not(.webWide) #appDock .webBell{display:none}
+#stage.webWide{
+ --web-nav:84px;--web-list:clamp(359px,30vw,440px);
+ --web-start:calc(var(--web-nav) + var(--web-list));
+ --web-panel:calc(var(--view-width) - var(--web-start));
+ --web-height:calc(var(--view-height) - var(--safe-end));
+ --web-pad:max(24px,(var(--web-panel) - 860px)/2);
+ --web-rule:1px solid #cbddff20
+}
+#stage.webWide .refracted{
+ background:
+ radial-gradient(75% 83% at 95% 12%,#7864b939,transparent 71%),
+ radial-gradient(74% 90% at 5% 0%,#2c83965e,transparent 72%),
+ radial-gradient(67% 65% at 65% 95%,#74496f28,transparent 80%),
+ linear-gradient(155deg,#1d324b,#1c213c 60%,#131e35)
+}
+#stage.webWide[dir=rtl] .refracted{transform:scaleX(-1)}
+#stage.webWide :is(#voiceStrip,#stripe),#stage.webWide #glass .refracted:after{display:none}
+#stage.webWide #glass .glass-content{height:var(--web-height)}
+#stage.webWide #glass #appDock{
+ position:absolute;display:flex!important;flex-direction:column;align-items:center;
+ inset:0;width:var(--web-nav);inset-inline-start:var(--device-left);inset-inline-end:auto;
+ height:var(--web-height);padding-block:calc(var(--safe-head) + 18px) 13px;
+ overflow:auto;pointer-events:auto;border-inline-end:var(--web-rule);
+ background:linear-gradient(165deg,#101f38c9,#101628c4);scrollbar-width:none
+}
+#stage.webWide[dir=rtl] #glass #appDock{inset-inline-start:var(--device-right)}
+#stage.webWide #glass #appDock .dockTabs{
+ width:100%;height:auto;position:relative;flex:none;inset:auto;transform:none;
+ grid-template-columns:1fr;gap:9px;padding:26px 7px
+}
+#stage.webWide #appDock .webBrand{display:block;width:47px;height:47px;border-radius:15px;box-shadow:inset 0 0 0 1px #b8f1ff2f,0 4px 22px #070f2c5c}
+#stage.webWide #appDock button{flex:none;display:flex;align-items:center;justify-content:center;height:64px;gap:8px;padding:4px 0;font-size:13px;border-radius:17px;transition:background .17s,color .17s}
+#stage.webWide #appDock button:hover{background-color:#bbcfff10}
+#stage.webWide #appDock button[aria-current=page]{background:var(--wash)}
+#stage.webWide #appDock .dockLens{display:none}
+#stage.webWide #appDock .webBell{margin-top:auto;border-radius:15px;width:49px;height:49px}
+#stage.webWide #appDock .webBell svg{width:23px;height:23px}
+#stage.webWide #glass #inbox{
+ inset-inline-start:var(--web-nav);inset-inline-end:auto;
+ height:100%;width:var(--web-list);border-inline-end:var(--web-rule);
+ background:linear-gradient(160deg,#233c52a1,#1d273fbc 46%,#1e2439cc);
+ transform:none;transition:none;overflow:hidden
+}
+#stage.webWide #glass.thread[data-page=chat] #inbox{transform:none;visibility:visible;pointer-events:auto}
+#stage.webWide #glass #inbox .titlebar{height:63px;padding-block:2px 4px;padding-inline:20px 11px;gap:3px;align-items:center}
+#stage.webWide #glass #inbox #boxTitle{font-size:25px}
+#stage.webWide #glass #inbox #magicButton{margin-inline-end:auto}
+#stage.webWide #glass #inbox #chatKinds{width:80px;margin:0 3px;padding-inline:6px;gap:4px;font-size:0}
+#stage.webWide #glass #inbox #compose{position:static;width:37px;height:37px;margin-inline:4px 0;border-radius:13px}
+#stage.webWide #glass #inbox #compose svg{width:21px;height:21px}
+#stage.webWide #glass #inbox #sourceStrip{margin:1px 12px 9px}
+#stage.webWide #glass #inbox .lookup{height:41px;margin:0 17px 3px;box-shadow:inset 0 0 0 1px #d4e4ff20}
+#stage.webWide #glass #inbox .lookup:focus-within{box-shadow:inset 0 0 0 1px #8ffeedb3}
+#stage.webWide #glass #inbox .filters{padding:11px 16px 14px;gap:6px}
+#stage.webWide #glass #inbox .filters button{font-size:13px;min-height:32px}
+#stage.webWide #glass #inbox .filters button:not(.listAdd){padding-inline:9px}
+#stage.webWide #glass #contacts{padding-bottom:20px;mask-image:none}
+#stage.webWide #glass #contacts .contact{min-height:78px}
+#stage.webWide #glass #contacts .contact[aria-current]{background:#94ffe714;box-shadow:inset 0 0 0 1px #92f9ee25}
+#stage.webWide #glass #contacts .contact .face{width:47px;height:47px}
+#stage.webWide #glass #contacts .iphoneWelcome{display:flex;align-items:stretch;text-align:start;gap:4px;padding:10px 10px 20px;margin:0}
+#stage.webWide #glass .iphoneWelcome .iphoneMark{display:none}
+#stage.webWide #glass .iphoneWelcome strong{font:600 14px/1.5 Heebo,sans-serif;color:#b9c7de;margin:2px 11px 9px}
+#stage.webWide #glass .iphoneWelcome button{
+ display:flex;text-align:start;align-items:center;gap:13px;padding:12px;
+ border-radius:18px;width:100%;min-height:70px;color:#f4f7ff;background:none;box-shadow:none;
+ transition:background .18s
+}
+#stage.webWide #glass .iphoneWelcome button:is(:hover,:focus-visible){background:#cbdbff10}
+.webTile{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:15px;background:#92ffe615;color:#9effec}
+.webTile svg{width:23px;height:23px}
+[data-action=agents] .webTile{color:#dbc0ff;background:#d8abff1c}
+[data-action=write] .webTile{color:#a4d9ff;background:#92ceff1a}
+[data-action=settings] .webTile{color:#ffcdbb;background:#ffc6ae16}
+.webLabel{display:block;min-width:0;font-size:16px;font-weight:600}
+.webLabel small{display:block;font-weight:400;font-size:13px;line-height:1.35;margin-top:3px;color:#b7c3db}
+.webArrow{display:flex;flex:none;color:#a3b8cf;margin-inline-start:auto}
+#stage[dir] #glass .webArrow svg.next{width:18px;height:18px;scale:none;transform:none}
+.webArrow:dir(rtl){transform:scaleX(-1)}
+#stage.webWide #glass[data-page=chat]:not(.thread) .webIntro{
+ display:grid;place-items:center;position:absolute;inset-block:0;inset-inline:var(--web-start) 0;
+ text-align:center;overflow:auto;background:radial-gradient(ellipse 400px 340px at 50% 40%,#63dbc014,transparent 90%)
+}
+.webCopy{padding:24px 28px 8vh;max-width:540px;text-align:center}
+#glass .webCopy :is(h1,p){text-align:center}
+.webArt{width:min(clamp(325px,28vw,422px),98%,56vh);margin:0 auto}
+.webArt svg{display:block;width:100%;overflow:visible}
+.webGem{filter:drop-shadow(0 11px 20px #0715315e)}
+#glass .webCopy h1{display:block;text-wrap:balance;font:700 clamp(29px,2.4vw,40px)/1.2 Heebo,sans-serif;margin:16px 0 12px;letter-spacing:-.03em;color:#f4f8ff}
+#glass .webCopy p{font:400 17px/1.55 Heebo,sans-serif;text-wrap:balance;color:#c1cde3;margin:0}
+#stage.webWide #glass .webCopy .webStart{display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:24px;color:#172741;background:linear-gradient(106deg,#8cf6ea,#b7ddff 60%,#dcc3ff);font:650 16px/1.4 Heebo,sans-serif;padding:12px 25px;margin-top:26px;box-shadow:0 6px 22px #0d1a403d}
+#glass .webStart:is(:hover,:focus-visible){filter:brightness(1.08)}
+.webStart span{display:flex}
+.webStart svg{width:20px;height:20px;stroke-width:2}
+#stage.webWide[dir] #glass #room{inset-inline:var(--web-start) 0;transition:none;transform:none;width:auto}
+#stage.webWide #glass #room .roomHead{min-height:64px;padding-inline:20px}
+#stage.webWide #glass #room #composeArea{padding-bottom:0}
+#stage.webWide #glass #room{padding-bottom:max(22px,var(--safeBase))}
+#stage.webWide #glass #history{padding-inline:var(--web-pad)}
+#stage.webWide #glass #composeArea{padding:21px var(--web-pad) 0}
+#stage.webWide #glass #composeArea:before{
+ content:"";pointer-events:none;position:absolute;top:5px;inset-inline:0;height:2px;
+ background:linear-gradient(90deg,#61f4e4,#9acbff 45%,#ddbcff 72%,#f4d3ae);box-shadow:0 0 11px #91e9ff87
+}
+#stage.webWide #glass:not(.thread) #menu,#stage.webWide #glass #menu.kindOptions{
+ inset-inline-start:auto;inset-inline-end:calc(var(--web-panel) + 14px);min-width:min(268px,var(--web-list) - 28px)
+}
+#stage.webWide #glass #dockPage{height:var(--web-height);inset-inline:var(--web-nav) 0;padding-inline:max(14px,(var(--view-width) - var(--web-nav) - 840px)/2)}
+#stage.webWide #glass #dockPage>.titlebar{min-height:72px}
+#stage.webWide #glass #chatInfo:not([hidden]){position:absolute;inset-inline:var(--web-nav) 0;height:var(--web-height);padding-inline:max(0px,(var(--view-width) - var(--web-nav) - 750px)/2)}
+#stage.webWide #glass #agentPanel:not([hidden]){width:min(740px,var(--view-width));inset-inline:0;margin-inline:auto;background:linear-gradient(155deg,#203b52,#1a2039);box-shadow:0 0 0 100vmax #0d152a70}
+#stage.webWide[data-peer=chat] #glass :is(.glass-content,#appDock){
+ opacity:1!important;visibility:visible!important;pointer-events:auto!important
+}
+#stage.webWide[data-peer=chat] #glass #agentPanel:not([hidden]){width:auto;inset-inline:var(--web-start) var(--device-right);margin:0;box-shadow:none;background:none;padding-bottom:max(16px,var(--safe-end))}
+#stage.webWide[data-peer=chat] #glass .webIntro{display:none!important}
+#stage.webWide[data-peer=chat] #agentPanel :is(.gcStream,.gcEdit){padding-inline:var(--web-pad)}
+#stage.webWide #glass #menu{background:#202d46fa}
+#stage.webWide #glass :is(.scroll,.pageList,.gcStream){scrollbar-color:#b6d6eb42 transparent;scrollbar-width:thin}
+#stage.webWide #glass :is(.scroll,.pageList,.gcStream)::-webkit-scrollbar{display:block;width:7px}
+#stage.webWide #glass :is(.scroll,.pageList,.gcStream)::-webkit-scrollbar-thumb{background:#b6d6eb42;border-radius:12px}
+#stage.webWide #glass :is(.bubble,.gcText,.prBubble,.caption){user-select:text;-webkit-user-select:text}

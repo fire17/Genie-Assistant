@@ -1,14 +1,16 @@
 # Genie Assistant
 
-[iPhone beta](https://assistant.akeyo.io/iphone/) · [Open the phone preview](https://assistant.akeyo.io/) · [More](https://assistant.akeyo.io/#more) · [Compose Replay](https://assistant.akeyo.io/compose.html) · [Requirements](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
+[Web and iPhone beta](https://assistant.akeyo.io/iphone/) · [Open the phone preview](https://assistant.akeyo.io/) · [More](https://assistant.akeyo.io/#more) · [Compose Replay](https://assistant.akeyo.io/compose.html) · [Requirements](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
 Tap the glowing line to play or stop a sample conversation. Explore messages, projects, wishes and calls. Try an [alarm](https://assistant.akeyo.io/?view=alarm), [calendar](https://assistant.akeyo.io/?view=agenda), [timer](https://assistant.akeyo.io/?view=timer) or [settings](https://assistant.akeyo.io/?view=settings). Pull up from a compact card for more controls.
 
 The root page is a static preview of the Hebrew-first phone interface. Its chat data and Compose Replay example are for demonstration. Demo messages stay in the browser. Voice notes use the browser microphone only on request. Weather searches contact Open-Meteo. The local Realtime service, hotword listener, personal recordings, private traces, credentials and owner inbox are outside this release. No remote computer connection is enabled.
 
-## iPhone beta
+## Web and iPhone beta
 
-Open [Genie Chat](https://assistant.akeyo.io/iphone/) in Safari. Tap **Share**, scroll to **Add to Home Screen**, keep **Open as Web App** on if shown, then tap **Add**. Launch Genie from its new icon. Keep it online for the first launch. The app caches its public files and can reopen offline. Your notes, wishes, projects and conversation history are stored locally. Clearing site data or deleting the app can remove them.
+Open [Genie Chat](https://assistant.akeyo.io/iphone/) on your computer or phone. Wide windows keep the inbox next to notes and agent conversations. Use **Ctrl+K** or **⌘K** to search the inbox. In direct Genie chats with a desktop keyboard, **Enter** sends and **Shift+Enter** inserts a line break. Narrow windows switch to one view at a time.
+
+On iPhone, open the link in Safari. Tap **Share**, scroll to **Add to Home Screen**, keep **Open as Web App** on if shown, then tap **Add**. Launch Genie from its new icon. Keep it online for the first launch. The app caches its public files and can reopen offline. Your notes, wishes, projects and conversation history are stored locally. Clearing site data or deleting the app can remove them.
 
 - **Genie to Genie** pairs two active web apps for text chat. Share the five-minute code privately, compare the displayed IDs and approve only a match. Up to 20 pending messages per conversation are saved locally until both apps are open. The beta retains up to 16 contacts and the latest 100 messages per contact.
 - **Connect an agent** pairs a supported Genie connector. Keep each invitation private. A paired host must be online to answer. Native WhatsApp linking, cellular calls and SMS are unavailable in this edition.

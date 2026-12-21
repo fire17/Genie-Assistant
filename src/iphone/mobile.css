@@ -1,0 +1,133 @@
+/* Web edition only. Account for the content area inside both safe insets
+   and the shorter visual viewport while the keyboard is in front. */
+@media (max-width:899px), (min-width:900px) and (max-height:499px) and (pointer:coarse){
+ #stage #appDock button.webBell{display:none}
+ #stage #glass :is(input,textarea,select,[contenteditable=true]){
+  font-size:max(16px,calc(16px / var(--ratio)));
+  scroll-margin-block:10px
+ }
+ #stage #glass :is(.pageList,.infoBody,#contacts){scroll-padding-block:10px}
+ #stage #glass .newEntry button{width:40px;height:40px}
+ #stage #glass #dockPage .newEntry{padding-block:4px;padding-inline:14px 6px}
+ #stage #glass #dockPage .projectBox{min-width:0}
+ #stage #glass #dockPage .wishFilters button{min-height:36px}
+ #stage #glass #dockPage .workForm label{min-width:0}
+ #stage #glass #dockPage .workForm :is(input,select){min-width:0}
+ #stage #glass #dockPage .pageList:has(>.empty:only-child){padding-block:4px 12px;mask-image:none}
+ #stage #glass #dockPage .pageList>.empty:only-child{min-height:100%;gap:8px}
+ #stage #glass #dockPage .pageList>.empty button{min-height:44px}
+
+ /* The source bar has four channels in this edition. Fit their names
+    beside the glyphs when the safe width permits it. */
+ #stage #sourceStrip{container:mobile-sources / inline-size}
+ @container mobile-sources (min-width:530px){
+  #stage #glass #sourceStrip .sourceName{display:block;min-width:0;font-size:14px}
+  #stage #glass #sourceStrip .sourceRail .sourceChoice{flex:1 1 auto;padding-inline:6px;gap:5px}
+  #stage #glass #sourceStrip>.sourceChoice{flex-basis:auto;padding-inline:10px}
+ }
+ #stage #glass .sourceSetting :is(.feedItem,.feedText){min-width:0}
+ #stage #glass .sourceSetting .feedItem bdi{overflow-wrap:anywhere}
+ #stage[data-ime] #glass #inbox:has(#searchBox:focus) .filters{display:none}
+ #stage[data-ime] #glass #inbox:has(#searchBox:focus) #compose{display:none}
+ #stage[data-ime] #glass #inbox:has(#searchBox:focus) #sourceStrip{display:none}
+
+ /* Adapt the first-run actions to the actual list height. Never place
+    the floating compose key over a welcome action on a short phone. */
+ #stage #contacts:has(.iphoneWelcome){
+  container:mobile-welcome / size;display:flex;flex-direction:column;
+  padding-bottom:0;mask-image:none
+ }
+ #stage #chatRows:has(>.iphoneWelcome){flex:1 0 auto;display:grid;align-items:safe center}
+ #stage #glass #inbox #contacts .iphoneWelcome{
+  padding:12px 14px 66px;gap:8px;width:100%;max-width:380px;margin-inline:auto
+ }
+ #stage #glass #contacts .iphoneWelcome strong{margin:7px 0 12px;text-wrap:balance}
+ #stage #glass #contacts .iphoneWelcome button{
+  width:min(272px,100%);min-height:max(44px,calc(44px / var(--ratio)));padding:8px 12px;
+  font-size:max(16px,calc(14px / var(--ratio)));text-wrap:balance
+ }
+ #stage #glass #contacts .iphoneWelcome button:not(.iphonePrimary,:last-child){
+  color:#ecf7ff;background:#d6f3ff0c;box-shadow:inset 0 0 0 1px #defcff29
+ }
+ #stage #glass #contacts .iphoneWelcome button:not(.iphonePrimary):active{background:#a2edff20}
+ #stage:is([data-ime],.landscape) #glass #inbox #contacts .iphoneWelcome{padding-block:5px 9px}
+ #stage.landscape #glass #inbox #contacts .iphoneWelcome{max-width:580px}
+ @container mobile-welcome (max-height:449px){
+  #stage #glass #inbox #contacts .iphoneWelcome .iphoneMark{display:none}
+  #stage #glass #inbox #contacts .iphoneWelcome strong{margin:1px 0 6px}
+ }
+ @container mobile-welcome (max-height:333px){
+  #stage #glass #inbox #contacts .iphoneWelcome{
+   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+   justify-items:center;padding-block-start:5px
+  }
+  #stage #glass #contacts .iphoneWelcome strong{grid-column:1/-1}
+  #stage #glass #contacts .iphoneWelcome button{height:100%;padding:6px;font-size:15px}
+ }
+ @container mobile-welcome (max-height:168px){
+  #stage #glass #contacts .iphoneWelcome strong{display:none}
+ }
+ @container mobile-welcome (max-height:144px){
+  #stage #glass #inbox #contacts .iphoneWelcome{gap:3px;padding-block:2px}
+  #stage #glass #inbox #contacts .iphoneWelcome button{min-height:39px;padding-block:3px}
+ }
+ #stage #glass #contacts>.filters{flex-shrink:0}
+ #stage.landscape #glass #contacts .empty:not(:has(.nameHints)){
+  min-height:0;display:flex;flex-wrap:wrap;justify-content:center;gap:5px 9px;padding:6px 10px
+ }
+ #stage.landscape #glass #contacts .empty:not(:has(.nameHints))>span:first-child{display:none}
+ #stage.landscape #glass #contacts .empty>div{width:100%}
+ #stage.landscape #glass #contacts .empty>button{min-height:42px;padding:7px 12px}
+ #stage #glass #contacts .empty{min-height:min(220px,calc(var(--usable) - 160px))}
+
+ /* The new-chat audience selector occupies the inline end even when
+    the composer action and overflow button have been hidden. */
+ #stage.landscape #glass #inbox:has(#exitChat:not([hidden])) .lookup{inset-inline:172px 144px}
+ #stage.landscape[dir=rtl] #glass #inbox:has(#exitChat:not([hidden])) .lookup{inset-inline-start:187px}
+ #stage.landscape #glass #inbox:has(#exitChat:not([hidden])) #boxTitle{min-width:0;max-width:125px}
+ #stage.landscape #glass #dockPage .titlebar{height:50px}
+ #stage.landscape #glass #dockPage .workForm:not(.billForm){
+  grid-template-columns:minmax(0,1fr) minmax(116px,29%) minmax(90px,18%);
+  gap:8px 12px;align-items:end;padding-block-start:4px
+ }
+ #stage.landscape #glass #dockPage .workForm:not(.billForm)>:is(label,button){grid-column:auto}
+ #stage.landscape #glass #dockPage .workForm:not(.billForm)>.taskNote{margin:0;line-height:1.35}
+ #stage.landscape #glass #dockPage .workForm:not(.billForm)>:is(label,button) :is(input,select),
+ #stage.landscape #glass #dockPage .workForm:not(.billForm)>.wishAction{height:44px;min-height:44px}
+ #stage.landscape #glass #dockPage .workForm:not(.billForm)>.wishAction{padding-inline:8px}
+
+ /* Keep the request, type and Save visible together while editing. */
+ #stage[data-ime] #glass #dockPage .workForm:not(.billForm) :is(.taskNote,.workKind){display:none}
+ #stage[data-ime] #glass #dockPage .pageList:has(>.workForm){mask-image:none;padding-block:5px}
+ #stage[data-ime] #glass #dockPage .workForm:not(.billForm){gap:8px;padding-top:0}
+ #stage[data-ime] #glass #dockPage .workForm label{gap:2px}
+ #stage[data-ime]:not(.landscape) #glass #dockPage .workForm:not(.billForm){
+  grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:end
+ }
+ #stage[data-ime]:not(.landscape) #glass #dockPage .workForm label:first-of-type{grid-column:1/-1}
+ #stage.landscape[data-ime] #glass #dockPage:has(.workForm) .titlebar{height:44px}
+ #stage.landscape[data-ime] #glass #dockPage .workForm label{font-size:13px}
+ #stage.landscape[data-ime] #glass #dockPage .workForm :is(input,select){padding-inline:7px}
+
+ @media (max-width:560px){
+  #stage.landscape[dir] #glass #inbox:has(#exitChat:not([hidden])) .lookup{inset:auto}
+  #stage.landscape #glass #inbox:has(.iphoneWelcome) .filters{display:none}
+  #stage.landscape #glass #inbox:has(#magicButton:not([hidden])) #chatKinds{width:76px;font-size:0}
+  #stage.landscape #glass #inbox:has(#sourceSettings:not([hidden])) #compose{inset-inline-end:182px}
+  #stage.landscape #glass #inbox:has(#searchBox:focus) .lookup{margin-block:4px}
+  #stage.landscape #glass #inbox .filters button:not(.listAdd){padding-inline:12px}
+  #stage.landscape #glass #inbox .filters{gap:6px}
+  #stage.landscape #glass #dockPage .workForm:not(.billForm){gap:6px}
+ }
+ @media (max-height:530px){
+  #stage:not(.landscape)[data-ime] #glass #inbox:has(#searchBox:focus)>.titlebar{display:none}
+ }
+ @media (max-width:374px){
+  #stage #glass #inbox .lookup{min-height:47px}
+  #stage #glass #inbox .filters button{min-height:38px;font-size:14px}
+  #stage #glass .contact .about{font-size:17px}
+  #stage #glass #sourceStrip button{height:45px}
+  #stage #glass #inbox .titlebar .icon{min-width:44px}
+  #stage:not(.landscape) #appDock button{height:51px;font-size:15px}
+ }
+}

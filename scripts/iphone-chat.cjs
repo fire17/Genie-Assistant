@@ -54,6 +54,29 @@ module.exports=function iphoneChat(html){
  patch("function closeMessages(){","function closeMessages(){if(window.genieIphone)return;");
  patch('wa?.decorate();feeds?.decorate();wa?.activity?.rows(prior,keep);',
   "wa?.decorate();feeds?.decorate();wa?.activity?.rows(prior,keep);window.genieIphone?.decorate();");
+ // WebKit can reveal history, dock and composer in one layout pass.
+ // Write keyboard offsets outside resize delivery to avoid a second layout
+ // of the same ancestors during that pass.
+ patch("const threadMeasure=new ResizeObserver(()=>{",`let threadFrame=0;
+const threadMeasure=new ResizeObserver(()=>{
+ if(!threadFrame)threadFrame=requestAnimationFrame(measureThread)
+});
+function measureThread(){
+ threadFrame=0;`);
+ patch("historyHeight=stream.clientHeight\n});\nthreadMeasure.observe(stream);",
+  "historyHeight=stream.clientHeight\n}\nthreadMeasure.observe(stream);");
+ // Desktop keeps the shared, live inbox next to the current conversation.
+ patch("by('inbox').inert=true;by('room').inert=false;glass.classList.add('thread');",
+  "by('inbox').inert=!window.genieWide?.enabled();by('room').inert=false;glass.classList.add('thread');window.genieWide?.refresh();");
+ patch("by('inbox').inert=!!active;", "by('inbox').inert=!!active&&!window.genieWide?.enabled();");
+ patch("by('inbox').inert=!chat||!!active;","by('inbox').inert=!chat||!!active&&!window.genieWide?.enabled();");
+ patch("glass.querySelector('.glass-content').inert=true;",
+  "glass.querySelector('.glass-content').inert=!(v==='chat'&&window.genieWide?.enabled());");
+ patch("if(active||!pane.hidden)return;","if((active||!pane.hidden)&&!window.genieWide?.enabled())return;");
+ patch("view=v;person=p;pane.dir=stage.dir", "view=v;person=p;window.genieWide?.selectAgent(v==='chat'?p?.key:null);pane.dir=stage.dir");
+ patch("delete stage.dataset.peer;glass.querySelector('.glass-content').inert=false;",
+  "delete stage.dataset.peer;window.genieWide?.selectAgent(null);glass.querySelector('.glass-content').inert=false;");
+ patch("p.unread>remaining)link.seen(p,remaining)", "p.unread>remaining){link.seen(p,remaining);window.genieWide?.refresh()}");
  // Expose only browser-backed sources in the rail. Leave native-only
  // providers visible with their availability text in Connections.
  patch("const ids=['whatsapp','sms','telegram','instagram','messenger','gmail','genie','agents'];",
@@ -66,6 +89,14 @@ module.exports=function iphoneChat(html){
   "const wishTabs={wishes:'למעקב',tasks:'משימות'};");
  patch(/^ form\.append\(kinds,help,label\('בקשה'.*$/m,
   " form.append(kinds,help,label('בקשה',title),label('סוג',group),add,node('p','taskNote',inboxLabel('נשמר רק במכשיר הזה','Saved only on this device')));");
+ patch("desk.projects.forEach((p,i)=>{",`if(!desk.projects.length){
+  const empty=node('div','empty');
+  const mark=folder.cloneNode(true);mark.classList.add('dockSymbol');
+  empty.append(mark,node('div','',inboxLabel('אין עדיין פרויקטים','No projects yet')),
+   node('span','',inboxLabel('תנו לפרויקט שם כדי להתחיל לארגן משימות.','Name a project above to start organizing tasks.')));
+  list.append(empty)
+ }
+ desk.projects.forEach((p,i)=>{`);
  // Resolve the existing dock labels at render time, including when the
  // user switches languages without reloading an ongoing peer session.
  const labels=new Map(Object.entries({

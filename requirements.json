@@ -3319,7 +3319,7 @@
         },
         {
           "id": "G11-4",
-          "name": "iPhone Home Screen beta",
+          "name": "Web app and iPhone Home Screen beta",
           "items": [
             {
               "id": "R443",
@@ -3360,6 +3360,22 @@
               "quality": "verified",
               "priority": 1,
               "note": "Two WebKit sessions and two Chromium sessions tested invitation approval, two-way text over the relay, reload, offline queue, reconnect, delivery acknowledgement and unlink. Up to 20 sends wait locally until both apps are open. Test two physical phones. Web chat uses a separate identity from native Android Direct."
+            },
+            {
+              "id": "R448",
+              "request": "Make Genie Chat on the web comfortable on PCs with a live conversation list beside the open chat, proportionate reading and writing areas, and desktop keyboard and pointer controls in both directions.",
+              "progress": 96,
+              "quality": "verified",
+              "priority": 1,
+              "note": "Chromium and WebKit checked English and Hebrew windows from 900 to 1920 pixels wide, keyboard search, direct messaging, navigation, draft retention across resizes and side-by-side notes and agents. Direct chats open in a responsive dialog. Check hardware and browser zoom settings on more PCs."
+            },
+            {
+              "id": "R449",
+              "request": "Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens.",
+              "progress": 95,
+              "quality": "verified",
+              "priority": 1,
+              "note": "WebKit and Chromium checked touch layouts, simulated safe areas and keyboard changes in both languages, including compact landscape views, Wishes, Projects, direct messages and permissions. Confirm keyboard and cutout behavior on physical phones."
             }
           ]
         }

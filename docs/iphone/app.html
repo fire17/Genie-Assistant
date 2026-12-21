@@ -6091,8 +6091,11 @@ body main #stage{display:block!important;border-radius:0!important;box-shadow:no
 html:has(#geniePermissions[open]){overflow:hidden}
 #geniePermissions{
  --gpTint:linear-gradient(115deg,#96f7eb,#b9ddff 39%,#d8c9fc 70%,#ffdfcb);
- position:fixed;inset:0;margin:auto;width:min(445px,calc(100% - 24px));max-width:calc(100vw - 24px);
- max-height:calc(100svh - 24px);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ --gpTop:env(safe-area-inset-top,0px);--gpBottom:env(safe-area-inset-bottom,0px);
+ --gpLeft:env(safe-area-inset-left,0px);--gpRight:env(safe-area-inset-right,0px);
+ position:fixed;inset:var(--gpTop) var(--gpRight) var(--gpBottom) var(--gpLeft);margin:auto;
+ width:472px;box-sizing:border-box;max-width:calc(100vw - 24px - var(--gpLeft) - var(--gpRight));
+ max-height:calc(100dvh - 24px - var(--gpTop) - var(--gpBottom));
  padding:0 0 14px;overflow:hidden;border-radius:30px;border:1px solid #e2f1ff27;
  background:radial-gradient(ellipse 90% 60% at 0 0,#3fabb939,transparent),
   radial-gradient(ellipse 70% 80% at 100% 12%,#8970ef2e,transparent),linear-gradient(140deg,#1e304b,#191f36 80%);
@@ -6135,6 +6138,9 @@ html:has(#geniePermissions[open]){overflow:hidden}
  background:#90f9e91a;color:#a3fff0;border-radius:17px;box-shadow:inset 0 0 0 1px #99fff628
 }
 #geniePermissions button:active{opacity:.8}
+@media(hover:hover) and (pointer:fine){
+ #geniePermissions button:enabled:hover{filter:brightness(1.12);box-shadow:inset 0 0 0 1px #99fff648,0 3px 12px #11203344}
+}
 #geniePermissions button:focus-visible{outline:2px solid #9ff8fe;outline-offset:2px}
 #geniePermissions .gpRow:is([data-state=enabled],[data-state=offline]) .gpAllow{background:#d3d7ff0b;color:#dce5fb;box-shadow:inset 0 0 0 1px #d3d8ff29}
 #geniePermissions .gpState{display:flex;align-items:center;justify-content:center;gap:3px;font-size:.83em;color:#cedbf5;text-align:center;font-weight:580}
@@ -6154,16 +6160,32 @@ html:has(#geniePermissions[open]){overflow:hidden}
  #geniePermissions .gpDone{margin:0 10px}
  #geniePermissions .gpIntro{padding-block:9px 13px}
 }
-@media(max-height:500px) and (min-width:560px){
- #geniePermissions{width:min(720px,calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)))}
- #geniePermissions .gpBody{padding-block:12px 4px}
- #geniePermissions .gpIntro{padding-block:6px 10px}
- #geniePermissions .gpList{display:grid;grid-template-columns:1fr 1fr}
- #geniePermissions .gpRow{padding:10px;gap:8px}
+@media(min-width:680px) and (min-height:501px){
+ #geniePermissions{width:540px;padding-bottom:20px}
+ #geniePermissions .gpBody{padding:24px 20px 6px;margin-bottom:12px}
+ #geniePermissions .gpDone{margin:0 20px}
+ #geniePermissions .gpRow{min-height:89px;padding:16px;gap:14px}
+ #geniePermissions .gpIcon{width:40px;height:40px;border-radius:14px}
+ #geniePermissions .gpHint{font-size:.89em}
+ #geniePermissions .gpActions button{min-width:88px}
+}
+@media(max-height:500px) and (min-width:680px){
+ #geniePermissions{width:800px;border-radius:24px;padding-bottom:9px}
+ #geniePermissions .gpBody{padding-block:10px 2px;margin-bottom:5px}
+ #geniePermissions .gpBadge{width:34px;height:34px;border-radius:12px}
+ #geniePermissions .gpBadge svg{width:22px;height:22px}
+ #geniePermissions h2{font-size:1.22em}
+ #geniePermissions .gpDone{min-height:44px}
+ #geniePermissions .gpIntro{padding-block:5px 8px;font-size:.9em}
+ #geniePermissions .gpList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #geniePermissions .gpActions button{padding-inline:8px;min-width:64px}
+ #geniePermissions .gpActions .gpState{max-width:74px}
+ #geniePermissions .gpRow{min-height:74px;padding:7px 10px;gap:8px}
  #geniePermissions .gpRow:nth-child(2){border-top:0}
  #geniePermissions .gpRow:nth-child(2n){border-inline-start:1px solid #deebff1c}
 }
 @media(prefers-reduced-motion:no-preference){
+ #geniePermissions button{transition:filter .16s,box-shadow .16s}
  #geniePermissions[open]{animation:gpReveal .24s cubic-bezier(.22,.75,.28,1)}
  @keyframes gpReveal{from{opacity:0;transform:translateY(12px)}}
 }
@@ -6171,8 +6193,12 @@ html:has(#geniePermissions[open]){overflow:hidden}
 html:has(#genieDirect[open]){overflow:hidden}
 #genieDirect{
  --gdTint:linear-gradient(115deg,#96f7eb,#b9ddff 39%,#d8c9fc 70%,#ffdfcb);
- position:fixed;inset:0;margin:auto;width:min(455px,calc(100% - 20px));
- max-width:calc(100vw - 20px);max-height:calc(100svh - 24px);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ --gdGap:12px;--gdTop:env(safe-area-inset-top,0px);--gdBottom:env(safe-area-inset-bottom,0px);
+ --gdLeft:env(safe-area-inset-left,0px);--gdRight:env(safe-area-inset-right,0px);
+ position:fixed;inset:var(--gdTop) var(--gdRight) var(--gdBottom) var(--gdLeft);margin:auto;
+ width:500px;box-sizing:border-box;color-scheme:dark;
+ max-width:calc(100vw - 2 * var(--gdGap) - var(--gdLeft) - var(--gdRight));
+ max-height:calc(100dvh - 2 * var(--gdGap) - var(--gdTop) - var(--gdBottom));
  padding:0;overflow:hidden;border:1px solid #d3e4ff36;border-radius:28px;
  background:radial-gradient(ellipse 100% 60% at 0 0,#3fabb935,transparent),radial-gradient(ellipse 70% 85% at 100% 12%,#8970ef2e,transparent),linear-gradient(140deg,#1e304b,#191f36 80%);
  color:#f9fbff;box-shadow:0 26px 68px #02081770;text-align:start;font:400 16px/1.4 Heebo,-apple-system,system-ui,sans-serif
@@ -6180,55 +6206,367 @@ html:has(#genieDirect[open]){overflow:hidden}
 #genieDirect[open]{display:flex;flex-direction:column}
 #genieDirect::backdrop{background:#050c1c9e;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 #genieDirect *{box-sizing:border-box;min-width:0}
-#genieDirect .gdHead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #d9eeff20}
+#genieDirect .gdHead{display:flex;flex:none;align-items:center;gap:8px;padding:12px 15px;border-bottom:1px solid #d9eeff20}
+#genieDirect .gdBadge{display:grid;place-items:center;width:42px;height:42px;border-radius:15px;color:#13283d;background:var(--gdTint)}
+#genieDirect svg{flex:none;width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#genieDirect .gdBadge svg{width:26px;height:26px}
 #genieDirect h2{font-size:1.25em;flex:1;font-weight:640;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0;padding-inline:6px}
 #genieDirect p{margin:0;color:#d5e5ff;font-size:.92em;text-wrap:pretty}
-#genieDirect .gdContent{display:flex;flex-direction:column;gap:14px;padding:19px 18px;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#genieDirect .gdContent{display:flex;flex-direction:column;gap:16px;padding:20px;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:8px}
+#genieDirect .gdActions{display:grid;gap:10px}
 #genieDirect .gdContent>*{flex:none}
 #genieDirect :is(button,summary){appearance:none;border:0;margin:0;min-height:46px;cursor:pointer;padding:0 14px;border-radius:18px;touch-action:manipulation;font:600 .95em/1.35 Heebo,-apple-system,sans-serif;letter-spacing:normal}
+#genieDirect button{display:flex;align-items:center;justify-content:center;gap:8px;text-align:center}
 #genieDirect button:active{opacity:.82}
 #genieDirect button:disabled{opacity:.5;cursor:default}
 #genieDirect :focus-visible{outline:2px solid #a0efec;outline-offset:2px}
-#genieDirect .gdRound{width:44px;min-height:44px;flex:none;background:#dce9ff12;color:#e4edff;border-radius:50%;font:400 28px/1 system-ui}
+#genieDirect .gdRound{width:44px;min-height:44px;flex:none;background:#dce9ff12;color:#e4edff;border-radius:50%;padding:0}
 #genieDirect .gdPrimary{background:var(--gdTint);color:#15233c}
 #genieDirect .gdSecondary{background:#a1ffeb12;color:#a3f8ea;box-shadow:inset 0 0 0 1px #a1ffeb2c}
 #genieDirect .gdLabel{display:grid;gap:6px;color:#e0eaff}
 #genieDirect :is(input,textarea,.gdCode){appearance:none;display:block;width:100%;border:1px solid #cce2ff33;border-radius:16px;background:#0e182d7a;padding:12px;font:400 16px/1.4 Heebo,-apple-system,sans-serif;color:#fcfdff;-webkit-user-select:text;user-select:text}
 #genieDirect .gdCode{font-family:ui-monospace,monospace;font-size:15px;text-align:center;overflow-wrap:anywhere;color:#b1fff4}
-#genieDirect .gdPerson{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#f1f8ff;background:#dce9ff0f}
-#genieDirect .gdPerson bdi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#genieDirect .gdPerson span{background:#a2ffeb;color:#143446;border-radius:20px;padding:3px 9px}
-#genieDirect[data-view=room]{height:85dvh}
-#genieDirect[data-view=room] .gdContent{gap:8px;flex:1;padding:10px 12px}
-#genieDirect .gdStream{display:flex;flex-direction:column;gap:6px;flex:1;min-height:82px;overflow-y:auto;overscroll-behavior:contain;padding:4px 0}
+#genieDirect input[aria-invalid]{border-color:#ffb7aa}
+#genieDirect .gdPeople{background:#0b14273d;box-shadow:inset 0 0 0 1px #dceaff21;border-radius:20px}
+#genieDirect .gdPerson{width:100%;text-align:start;gap:10px;padding:12px;color:#f1f8ff;background:transparent;font-size:1em}
+#genieDirect .gdPerson+.gdPerson{border-top:1px solid #d9eeff1c;border-start-start-radius:0;border-start-end-radius:0}
+#genieDirect .gdPerson:not(:last-child){border-end-start-radius:0;border-end-end-radius:0}
+#genieDirect .gdAvatar{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;overflow:hidden;background:linear-gradient(130deg,#518e96,#464673);box-shadow:inset 0 0 0 1px #dcfafb42}
+#genieDirect .gdPerson .gdLabel{flex:1;gap:2px}
+#genieDirect .gdPerson :is(bdi,small){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#genieDirect .gdPerson small{font-size:.86em;font-weight:400;color:#c2d2e7}
+#genieDirect[dir=rtl] .gdPerson :is(bdi,small),#genieDirect[dir=rtl] h2{text-align:right}
+#genieDirect[dir=ltr] .gdPerson :is(bdi,small),#genieDirect[dir=ltr] h2{text-align:left}
+#genieDirect .gdArrow{display:flex;color:#bed2ef}
+#genieDirect .gdArrow svg{width:16px}
+#genieDirect .gdPill{background:#a2ffeb;color:#143446;border-radius:20px;padding:3px 9px;font-size:.82em}
+#genieDirect[data-view=room]{height:min(840px,94dvh);width:680px}
+#genieDirect[data-view=room] .gdContent{gap:8px;flex:1;padding:10px 16px}
+#genieDirect .gdStream{display:flex;flex-direction:column;gap:7px;flex:1;min-height:80px;overflow-y:auto;overscroll-behavior:contain;padding:6px 4px;scrollbar-width:thin}
+#genieDirect .gdStream .gdEmpty{align-self:center;text-align:center;margin:auto;color:#c2cfe5}
 #genieDirect .gdStream>div{max-width:84%;flex:none;line-height:1.42;box-shadow:inset 0 0 0 1px #def6ff32;padding:9px 13px;border-radius:21px}
 #genieDirect .gdStream>div:first-child{margin-top:auto}
 #genieDirect .gdMine{align-self:end;background:linear-gradient(115deg,#a7f0ed,#d5d2ff);border-end-end-radius:6px!important;color:#122041}
 #genieDirect .gdTheirs{align-self:start;background:#dbeaff18;border-end-start-radius:6px!important}
-#genieDirect .gdStream span{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+#genieDirect .gdStream span{display:block;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 #genieDirect .gdStream small{display:block;margin-top:3px;text-align:end;opacity:.78;font-size:.76em}
-#genieDirect .gdCompose{display:flex;gap:7px;align-items:center}
-#genieDirect .gdCompose textarea{flex:1;resize:none;border-radius:24px;padding-inline:15px}
+#genieDirect .gdCompose{display:flex;gap:9px;align-items:flex-end;border-top:1px solid #b6fef036;padding-top:12px}
+#genieDirect .gdCompose textarea{flex:1;resize:none;border-radius:24px;min-height:48px;max-height:min(150px,22dvh);padding:12px 16px;overflow-y:auto}
 #genieDirect .gdCompose textarea::placeholder{color:#c1cbe0}
-#genieDirect .gdCompose button{min-width:60px}
-#genieDirect .gdOptions summary{padding:12px;color:#c2cfe5;font-size:.9em}
+#genieDirect .gdCompose button{width:48px;min-height:48px;border-radius:50%}
+#genieDirect .gdCompose button:disabled{background:#dce9ff20;color:#d1daf0}
+#genieDirect .gdOptions summary{width:fit-content;margin-inline:auto;padding:12px;color:#c2cfe5;font-size:.9em}
+#genieDirect .gdOptions[open]{max-height:min(220px,45dvh);overflow-y:auto;padding:0 5px 5px}
+#genieDirect .gdOptions summary:focus-visible{outline-offset:-2px}
 #genieDirect .gdOptions p{margin-block:10px}
 #genieDirect .gdOptions button{width:100%;color:#ffd4c6}
+@media(min-width:480px){
+ #genieDirect .gdActions{grid-template-columns:1fr 1fr}
+ #genieDirect .gdActions button{padding-inline:8px}
+}
+@media(min-width:720px) and (min-height:560px){
+ #genieDirect{width:540px}
+ #genieDirect .gdContent{padding:24px;gap:20px}
+ #genieDirect .gdHead{padding:16px 20px}
+ #genieDirect[data-view=room] .gdContent{padding:14px 20px}
+ #genieDirect .gdStream>div{max-width:76%}
+ #genieDirect .gdPerson{padding:14px 16px}
+ #genieDirect .gdAvatar{width:44px;height:44px}
+}
+@media(max-width:420px),(max-height:490px){
+ #genieDirect{--gdGap:8px;border-radius:23px}
+ #genieDirect .gdHead{padding:8px 10px;gap:4px}
+ #genieDirect .gdContent{padding:14px;gap:12px}
+ #genieDirect[data-view=room] .gdContent{padding:8px 10px;gap:4px}
+ #genieDirect .gdCompose{padding-top:8px}
+ #genieDirect .gdStream{padding-inline:1px}
+}
 @media(max-height:490px){
- #genieDirect .gdHead{padding-block:4px}
- #genieDirect .gdContent{gap:7px;padding-block:9px}
- #genieDirect[data-view=room]{width:min(650px,calc(100vw - 22px - env(safe-area-inset-left) - env(safe-area-inset-right)));height:98dvh}
+ #genieDirect .gdHead{padding-block:3px}
+ #genieDirect .gdContent{gap:8px;padding-block:10px}
+ #genieDirect[data-view=room]{height:100dvh}
+ #genieDirect[data-view=room] .gdContent{padding-block:3px}
+ #genieDirect .gdCompose{padding-top:5px}
+ #genieDirect .gdOptions[open]{max-height:38dvh}
+}
+@media(hover:hover) and (pointer:fine){
+ #genieDirect .gdPerson:hover,#genieDirect .gdRound:hover,#genieDirect summary:hover{background:#e5efff13}
+ #genieDirect :is(.gdPrimary,.gdSecondary):enabled:hover{filter:brightness(1.09);box-shadow:0 4px 14px #0915304a}
+}
+@media(prefers-reduced-motion:no-preference){
+ #genieDirect button,#genieDirect summary{transition:background-color .15s,box-shadow .15s,filter .15s}
 }
 #genieDirect .gdOnline::before,#genieDirect .gdAway::before{content:'';display:inline-block;width:8px;height:8px;margin-inline-end:7px;vertical-align:middle;border-radius:50%;background:#bdcae1}
 #genieDirect .gdOnline::before{background:#a0ffe5;box-shadow:0 0 10px #a0ffe575}
 #genieDirect[data-ime]{top:var(--gdY);bottom:auto;margin-block:4px;height:calc(var(--gdH) - 8px);max-height:calc(var(--gdH) - 8px)}
 #genieDirect[data-ime] .gdContent{padding-block:6px}
+#genieDirect[data-ime] .gdCompose textarea{max-height:calc(var(--gdH) * .24)}
+#genieDirect[data-ime] .gdStream{min-height:0}
 #genieDirect[data-ime] .gdHead{padding-block:2px}
 #genieDirect[data-ime] .gdOptions{display:none}
-@media(max-height:490px){
- #genieDirect[data-ime] .gdStream{min-height:30px}
- #genieDirect[data-ime] :is(.gdOnline,.gdAway){display:none}
+#genieDirect[data-compact-ime] :is(.gdOnline,.gdAway){display:none}
+#genieDirect[data-compact-ime] .gdHead{padding-block:0}
+#genieDirect[data-compact-ime] .gdCompose{padding-block:0;border:none}
+#genieDirect[data-compact-ime] .gdContent{padding-block:2px;gap:3px}
+
+/* Web edition only. Account for the content area inside both safe insets
+   and the shorter visual viewport while the keyboard is in front. */
+@media (max-width:899px), (min-width:900px) and (max-height:499px) and (pointer:coarse){
+ #stage #appDock button.webBell{display:none}
+ #stage #glass :is(input,textarea,select,[contenteditable=true]){
+  font-size:max(16px,calc(16px / var(--ratio)));
+  scroll-margin-block:10px
+ }
+ #stage #glass :is(.pageList,.infoBody,#contacts){scroll-padding-block:10px}
+ #stage #glass .newEntry button{width:40px;height:40px}
+ #stage #glass #dockPage .newEntry{padding-block:4px;padding-inline:14px 6px}
+ #stage #glass #dockPage .projectBox{min-width:0}
+ #stage #glass #dockPage .wishFilters button{min-height:36px}
+ #stage #glass #dockPage .workForm label{min-width:0}
+ #stage #glass #dockPage .workForm :is(input,select){min-width:0}
+ #stage #glass #dockPage .pageList:has(>.empty:only-child){padding-block:4px 12px;mask-image:none}
+ #stage #glass #dockPage .pageList>.empty:only-child{min-height:100%;gap:8px}
+ #stage #glass #dockPage .pageList>.empty button{min-height:44px}
+
+ /* The source bar has four channels in this edition. Fit their names
+    beside the glyphs when the safe width permits it. */
+ #stage #sourceStrip{container:mobile-sources / inline-size}
+ @container mobile-sources (min-width:530px){
+  #stage #glass #sourceStrip .sourceName{display:block;min-width:0;font-size:14px}
+  #stage #glass #sourceStrip .sourceRail .sourceChoice{flex:1 1 auto;padding-inline:6px;gap:5px}
+  #stage #glass #sourceStrip>.sourceChoice{flex-basis:auto;padding-inline:10px}
+ }
+ #stage #glass .sourceSetting :is(.feedItem,.feedText){min-width:0}
+ #stage #glass .sourceSetting .feedItem bdi{overflow-wrap:anywhere}
+ #stage[data-ime] #glass #inbox:has(#searchBox:focus) .filters{display:none}
+ #stage[data-ime] #glass #inbox:has(#searchBox:focus) #compose{display:none}
+ #stage[data-ime] #glass #inbox:has(#searchBox:focus) #sourceStrip{display:none}
+
+ /* Adapt the first-run actions to the actual list height. Never place
+    the floating compose key over a welcome action on a short phone. */
+ #stage #contacts:has(.iphoneWelcome){
+  container:mobile-welcome / size;display:flex;flex-direction:column;
+  padding-bottom:0;mask-image:none
+ }
+ #stage #chatRows:has(>.iphoneWelcome){flex:1 0 auto;display:grid;align-items:safe center}
+ #stage #glass #inbox #contacts .iphoneWelcome{
+  padding:12px 14px 66px;gap:8px;width:100%;max-width:380px;margin-inline:auto
+ }
+ #stage #glass #contacts .iphoneWelcome strong{margin:7px 0 12px;text-wrap:balance}
+ #stage #glass #contacts .iphoneWelcome button{
+  width:min(272px,100%);min-height:max(44px,calc(44px / var(--ratio)));padding:8px 12px;
+  font-size:max(16px,calc(14px / var(--ratio)));text-wrap:balance
+ }
+ #stage #glass #contacts .iphoneWelcome button:not(.iphonePrimary,:last-child){
+  color:#ecf7ff;background:#d6f3ff0c;box-shadow:inset 0 0 0 1px #defcff29
+ }
+ #stage #glass #contacts .iphoneWelcome button:not(.iphonePrimary):active{background:#a2edff20}
+ #stage:is([data-ime],.landscape) #glass #inbox #contacts .iphoneWelcome{padding-block:5px 9px}
+ #stage.landscape #glass #inbox #contacts .iphoneWelcome{max-width:580px}
+ @container mobile-welcome (max-height:449px){
+  #stage #glass #inbox #contacts .iphoneWelcome .iphoneMark{display:none}
+  #stage #glass #inbox #contacts .iphoneWelcome strong{margin:1px 0 6px}
+ }
+ @container mobile-welcome (max-height:333px){
+  #stage #glass #inbox #contacts .iphoneWelcome{
+   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+   justify-items:center;padding-block-start:5px
+  }
+  #stage #glass #contacts .iphoneWelcome strong{grid-column:1/-1}
+  #stage #glass #contacts .iphoneWelcome button{height:100%;padding:6px;font-size:15px}
+ }
+ @container mobile-welcome (max-height:168px){
+  #stage #glass #contacts .iphoneWelcome strong{display:none}
+ }
+ @container mobile-welcome (max-height:144px){
+  #stage #glass #inbox #contacts .iphoneWelcome{gap:3px;padding-block:2px}
+  #stage #glass #inbox #contacts .iphoneWelcome button{min-height:39px;padding-block:3px}
+ }
+ #stage #glass #contacts>.filters{flex-shrink:0}
+ #stage.landscape #glass #contacts .empty:not(:has(.nameHints)){
+  min-height:0;display:flex;flex-wrap:wrap;justify-content:center;gap:5px 9px;padding:6px 10px
+ }
+ #stage.landscape #glass #contacts .empty:not(:has(.nameHints))>span:first-child{display:none}
+ #stage.landscape #glass #contacts .empty>div{width:100%}
+ #stage.landscape #glass #contacts .empty>button{min-height:42px;padding:7px 12px}
+ #stage #glass #contacts .empty{min-height:min(220px,calc(var(--usable) - 160px))}
+
+ /* The new-chat audience selector occupies the inline end even when
+    the composer action and overflow button have been hidden. */
+ #stage.landscape #glass #inbox:has(#exitChat:not([hidden])) .lookup{inset-inline:172px 144px}
+ #stage.landscape[dir=rtl] #glass #inbox:has(#exitChat:not([hidden])) .lookup{inset-inline-start:187px}
+ #stage.landscape #glass #inbox:has(#exitChat:not([hidden])) #boxTitle{min-width:0;max-width:125px}
+ #stage.landscape #glass #dockPage .titlebar{height:50px}
+ #stage.landscape #glass #dockPage .workForm:not(.billForm){
+  grid-template-columns:minmax(0,1fr) minmax(116px,29%) minmax(90px,18%);
+  gap:8px 12px;align-items:end;padding-block-start:4px
+ }
+ #stage.landscape #glass #dockPage .workForm:not(.billForm)>:is(label,button){grid-column:auto}
+ #stage.landscape #glass #dockPage .workForm:not(.billForm)>.taskNote{margin:0;line-height:1.35}
+ #stage.landscape #glass #dockPage .workForm:not(.billForm)>:is(label,button) :is(input,select),
+ #stage.landscape #glass #dockPage .workForm:not(.billForm)>.wishAction{height:44px;min-height:44px}
+ #stage.landscape #glass #dockPage .workForm:not(.billForm)>.wishAction{padding-inline:8px}
+
+ /* Keep the request, type and Save visible together while editing. */
+ #stage[data-ime] #glass #dockPage .workForm:not(.billForm) :is(.taskNote,.workKind){display:none}
+ #stage[data-ime] #glass #dockPage .pageList:has(>.workForm){mask-image:none;padding-block:5px}
+ #stage[data-ime] #glass #dockPage .workForm:not(.billForm){gap:8px;padding-top:0}
+ #stage[data-ime] #glass #dockPage .workForm label{gap:2px}
+ #stage[data-ime]:not(.landscape) #glass #dockPage .workForm:not(.billForm){
+  grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:end
+ }
+ #stage[data-ime]:not(.landscape) #glass #dockPage .workForm label:first-of-type{grid-column:1/-1}
+ #stage.landscape[data-ime] #glass #dockPage:has(.workForm) .titlebar{height:44px}
+ #stage.landscape[data-ime] #glass #dockPage .workForm label{font-size:13px}
+ #stage.landscape[data-ime] #glass #dockPage .workForm :is(input,select){padding-inline:7px}
+
+ @media (max-width:560px){
+  #stage.landscape[dir] #glass #inbox:has(#exitChat:not([hidden])) .lookup{inset:auto}
+  #stage.landscape #glass #inbox:has(.iphoneWelcome) .filters{display:none}
+  #stage.landscape #glass #inbox:has(#magicButton:not([hidden])) #chatKinds{width:76px;font-size:0}
+  #stage.landscape #glass #inbox:has(#sourceSettings:not([hidden])) #compose{inset-inline-end:182px}
+  #stage.landscape #glass #inbox:has(#searchBox:focus) .lookup{margin-block:4px}
+  #stage.landscape #glass #inbox .filters button:not(.listAdd){padding-inline:12px}
+  #stage.landscape #glass #inbox .filters{gap:6px}
+  #stage.landscape #glass #dockPage .workForm:not(.billForm){gap:6px}
+ }
+ @media (max-height:530px){
+  #stage:not(.landscape)[data-ime] #glass #inbox:has(#searchBox:focus)>.titlebar{display:none}
+ }
+ @media (max-width:374px){
+  #stage #glass #inbox .lookup{min-height:47px}
+  #stage #glass #inbox .filters button{min-height:38px;font-size:14px}
+  #stage #glass .contact .about{font-size:17px}
+  #stage #glass #sourceStrip button{height:45px}
+  #stage #glass #inbox .titlebar .icon{min-width:44px}
+  #stage:not(.landscape) #appDock button{height:51px;font-size:15px}
+ }
 }
+
+/* These are additions to the web shell only. Native clients share its inbox. */
+.webIntro,.webBrand,#stage:not(.webWide) #appDock .webBell{display:none}
+#stage.webWide{
+ --web-nav:84px;--web-list:clamp(359px,30vw,440px);
+ --web-start:calc(var(--web-nav) + var(--web-list));
+ --web-panel:calc(var(--view-width) - var(--web-start));
+ --web-height:calc(var(--view-height) - var(--safe-end));
+ --web-pad:max(24px,(var(--web-panel) - 860px)/2);
+ --web-rule:1px solid #cbddff20
+}
+#stage.webWide .refracted{
+ background:
+ radial-gradient(75% 83% at 95% 12%,#7864b939,transparent 71%),
+ radial-gradient(74% 90% at 5% 0%,#2c83965e,transparent 72%),
+ radial-gradient(67% 65% at 65% 95%,#74496f28,transparent 80%),
+ linear-gradient(155deg,#1d324b,#1c213c 60%,#131e35)
+}
+#stage.webWide[dir=rtl] .refracted{transform:scaleX(-1)}
+#stage.webWide :is(#voiceStrip,#stripe),#stage.webWide #glass .refracted:after{display:none}
+#stage.webWide #glass .glass-content{height:var(--web-height)}
+#stage.webWide #glass #appDock{
+ position:absolute;display:flex!important;flex-direction:column;align-items:center;
+ inset:0;width:var(--web-nav);inset-inline-start:var(--device-left);inset-inline-end:auto;
+ height:var(--web-height);padding-block:calc(var(--safe-head) + 18px) 13px;
+ overflow:auto;pointer-events:auto;border-inline-end:var(--web-rule);
+ background:linear-gradient(165deg,#101f38c9,#101628c4);scrollbar-width:none
+}
+#stage.webWide[dir=rtl] #glass #appDock{inset-inline-start:var(--device-right)}
+#stage.webWide #glass #appDock .dockTabs{
+ width:100%;height:auto;position:relative;flex:none;inset:auto;transform:none;
+ grid-template-columns:1fr;gap:9px;padding:26px 7px
+}
+#stage.webWide #appDock .webBrand{display:block;width:47px;height:47px;border-radius:15px;box-shadow:inset 0 0 0 1px #b8f1ff2f,0 4px 22px #070f2c5c}
+#stage.webWide #appDock button{flex:none;display:flex;align-items:center;justify-content:center;height:64px;gap:8px;padding:4px 0;font-size:13px;border-radius:17px;transition:background .17s,color .17s}
+#stage.webWide #appDock button:hover{background-color:#bbcfff10}
+#stage.webWide #appDock button[aria-current=page]{background:var(--wash)}
+#stage.webWide #appDock .dockLens{display:none}
+#stage.webWide #appDock .webBell{margin-top:auto;border-radius:15px;width:49px;height:49px}
+#stage.webWide #appDock .webBell svg{width:23px;height:23px}
+#stage.webWide #glass #inbox{
+ inset-inline-start:var(--web-nav);inset-inline-end:auto;
+ height:100%;width:var(--web-list);border-inline-end:var(--web-rule);
+ background:linear-gradient(160deg,#233c52a1,#1d273fbc 46%,#1e2439cc);
+ transform:none;transition:none;overflow:hidden
+}
+#stage.webWide #glass.thread[data-page=chat] #inbox{transform:none;visibility:visible;pointer-events:auto}
+#stage.webWide #glass #inbox .titlebar{height:63px;padding-block:2px 4px;padding-inline:20px 11px;gap:3px;align-items:center}
+#stage.webWide #glass #inbox #boxTitle{font-size:25px}
+#stage.webWide #glass #inbox #magicButton{margin-inline-end:auto}
+#stage.webWide #glass #inbox #chatKinds{width:80px;margin:0 3px;padding-inline:6px;gap:4px;font-size:0}
+#stage.webWide #glass #inbox #compose{position:static;width:37px;height:37px;margin-inline:4px 0;border-radius:13px}
+#stage.webWide #glass #inbox #compose svg{width:21px;height:21px}
+#stage.webWide #glass #inbox #sourceStrip{margin:1px 12px 9px}
+#stage.webWide #glass #inbox .lookup{height:41px;margin:0 17px 3px;box-shadow:inset 0 0 0 1px #d4e4ff20}
+#stage.webWide #glass #inbox .lookup:focus-within{box-shadow:inset 0 0 0 1px #8ffeedb3}
+#stage.webWide #glass #inbox .filters{padding:11px 16px 14px;gap:6px}
+#stage.webWide #glass #inbox .filters button{font-size:13px;min-height:32px}
+#stage.webWide #glass #inbox .filters button:not(.listAdd){padding-inline:9px}
+#stage.webWide #glass #contacts{padding-bottom:20px;mask-image:none}
+#stage.webWide #glass #contacts .contact{min-height:78px}
+#stage.webWide #glass #contacts .contact[aria-current]{background:#94ffe714;box-shadow:inset 0 0 0 1px #92f9ee25}
+#stage.webWide #glass #contacts .contact .face{width:47px;height:47px}
+#stage.webWide #glass #contacts .iphoneWelcome{display:flex;align-items:stretch;text-align:start;gap:4px;padding:10px 10px 20px;margin:0}
+#stage.webWide #glass .iphoneWelcome .iphoneMark{display:none}
+#stage.webWide #glass .iphoneWelcome strong{font:600 14px/1.5 Heebo,sans-serif;color:#b9c7de;margin:2px 11px 9px}
+#stage.webWide #glass .iphoneWelcome button{
+ display:flex;text-align:start;align-items:center;gap:13px;padding:12px;
+ border-radius:18px;width:100%;min-height:70px;color:#f4f7ff;background:none;box-shadow:none;
+ transition:background .18s
+}
+#stage.webWide #glass .iphoneWelcome button:is(:hover,:focus-visible){background:#cbdbff10}
+.webTile{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:15px;background:#92ffe615;color:#9effec}
+.webTile svg{width:23px;height:23px}
+[data-action=agents] .webTile{color:#dbc0ff;background:#d8abff1c}
+[data-action=write] .webTile{color:#a4d9ff;background:#92ceff1a}
+[data-action=settings] .webTile{color:#ffcdbb;background:#ffc6ae16}
+.webLabel{display:block;min-width:0;font-size:16px;font-weight:600}
+.webLabel small{display:block;font-weight:400;font-size:13px;line-height:1.35;margin-top:3px;color:#b7c3db}
+.webArrow{display:flex;flex:none;color:#a3b8cf;margin-inline-start:auto}
+#stage[dir] #glass .webArrow svg.next{width:18px;height:18px;scale:none;transform:none}
+.webArrow:dir(rtl){transform:scaleX(-1)}
+#stage.webWide #glass[data-page=chat]:not(.thread) .webIntro{
+ display:grid;place-items:center;position:absolute;inset-block:0;inset-inline:var(--web-start) 0;
+ text-align:center;overflow:auto;background:radial-gradient(ellipse 400px 340px at 50% 40%,#63dbc014,transparent 90%)
+}
+.webCopy{padding:24px 28px 8vh;max-width:540px;text-align:center}
+#glass .webCopy :is(h1,p){text-align:center}
+.webArt{width:min(clamp(325px,28vw,422px),98%,56vh);margin:0 auto}
+.webArt svg{display:block;width:100%;overflow:visible}
+.webGem{filter:drop-shadow(0 11px 20px #0715315e)}
+#glass .webCopy h1{display:block;text-wrap:balance;font:700 clamp(29px,2.4vw,40px)/1.2 Heebo,sans-serif;margin:16px 0 12px;letter-spacing:-.03em;color:#f4f8ff}
+#glass .webCopy p{font:400 17px/1.55 Heebo,sans-serif;text-wrap:balance;color:#c1cde3;margin:0}
+#stage.webWide #glass .webCopy .webStart{display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:24px;color:#172741;background:linear-gradient(106deg,#8cf6ea,#b7ddff 60%,#dcc3ff);font:650 16px/1.4 Heebo,sans-serif;padding:12px 25px;margin-top:26px;box-shadow:0 6px 22px #0d1a403d}
+#glass .webStart:is(:hover,:focus-visible){filter:brightness(1.08)}
+.webStart span{display:flex}
+.webStart svg{width:20px;height:20px;stroke-width:2}
+#stage.webWide[dir] #glass #room{inset-inline:var(--web-start) 0;transition:none;transform:none;width:auto}
+#stage.webWide #glass #room .roomHead{min-height:64px;padding-inline:20px}
+#stage.webWide #glass #room #composeArea{padding-bottom:0}
+#stage.webWide #glass #room{padding-bottom:max(22px,var(--safeBase))}
+#stage.webWide #glass #history{padding-inline:var(--web-pad)}
+#stage.webWide #glass #composeArea{padding:21px var(--web-pad) 0}
+#stage.webWide #glass #composeArea:before{
+ content:"";pointer-events:none;position:absolute;top:5px;inset-inline:0;height:2px;
+ background:linear-gradient(90deg,#61f4e4,#9acbff 45%,#ddbcff 72%,#f4d3ae);box-shadow:0 0 11px #91e9ff87
+}
+#stage.webWide #glass:not(.thread) #menu,#stage.webWide #glass #menu.kindOptions{
+ inset-inline-start:auto;inset-inline-end:calc(var(--web-panel) + 14px);min-width:min(268px,var(--web-list) - 28px)
+}
+#stage.webWide #glass #dockPage{height:var(--web-height);inset-inline:var(--web-nav) 0;padding-inline:max(14px,(var(--view-width) - var(--web-nav) - 840px)/2)}
+#stage.webWide #glass #dockPage>.titlebar{min-height:72px}
+#stage.webWide #glass #chatInfo:not([hidden]){position:absolute;inset-inline:var(--web-nav) 0;height:var(--web-height);padding-inline:max(0px,(var(--view-width) - var(--web-nav) - 750px)/2)}
+#stage.webWide #glass #agentPanel:not([hidden]){width:min(740px,var(--view-width));inset-inline:0;margin-inline:auto;background:linear-gradient(155deg,#203b52,#1a2039);box-shadow:0 0 0 100vmax #0d152a70}
+#stage.webWide[data-peer=chat] #glass :is(.glass-content,#appDock){
+ opacity:1!important;visibility:visible!important;pointer-events:auto!important
+}
+#stage.webWide[data-peer=chat] #glass #agentPanel:not([hidden]){width:auto;inset-inline:var(--web-start) var(--device-right);margin:0;box-shadow:none;background:none;padding-bottom:max(16px,var(--safe-end))}
+#stage.webWide[data-peer=chat] #glass .webIntro{display:none!important}
+#stage.webWide[data-peer=chat] #agentPanel :is(.gcStream,.gcEdit){padding-inline:var(--web-pad)}
+#stage.webWide #glass #menu{background:#202d46fa}
+#stage.webWide #glass :is(.scroll,.pageList,.gcStream){scrollbar-color:#b6d6eb42 transparent;scrollbar-width:thin}
+#stage.webWide #glass :is(.scroll,.pageList,.gcStream)::-webkit-scrollbar{display:block;width:7px}
+#stage.webWide #glass :is(.scroll,.pageList,.gcStream)::-webkit-scrollbar-thumb{background:#b6d6eb42;border-radius:12px}
+#stage.webWide #glass :is(.bubble,.gcText,.prBubble,.caption){user-select:text;-webkit-user-select:text}
 
 </style><script>// Installation in iOS Safari is a browser action. This screen explains where
 // to find it. Only a Home Screen launch signals a standalone installation.
@@ -6565,8 +6903,9 @@ window.geniePush=(()=>{
   existing?.remove();
   const he=/^he\b/i.test(document.documentElement.lang);
   const l=(en,iw)=>he?iw:en;
+  const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const options={
-   push:[l('Notifications','התראות'),l('Get alerts on this iPhone.','קבלת התראות באייפון הזה.')],
+   push:[l('Notifications','התראות'),l('Get alerts on this device.','קבלת התראות במכשיר הזה.')],
    microphone:[l('Microphone','מיקרופון'),l('For voice notes. No audio is recorded here.','להודעות קוליות. הבדיקה לא מקליטה קול.')],
    camera:[l('Camera','מצלמה'),l('For photos and videos. No images are saved here.','לתמונות ולסרטונים. הבדיקה לא שומרת תמונות.')],
    geolocation:[l('Location','מיקום'),l('This check won’t share your location.','לשיתוף מקום. הבדיקה לא משתפת את המיקום שלך.')]
@@ -6618,9 +6957,11 @@ window.geniePush=(()=>{
      status.append(enabled?l('Allowed','מאושר'):denied?l('Blocked','חסום'):unavailable?l('Unavailable','לא זמין'):l('Checking…','בבדיקה…'))
     }
     let detail=description;
-    if(denied)detail=l('Access is off. Check your iPhone settings.','הגישה חסומה. אפשר לבדוק בהגדרות האייפון.');
-    else if(unavailable)detail=push?
-     l('Open Genie from the Home Screen on a supported iPhone.','יש לפתוח את ג׳יני ממסך הבית באייפון נתמך.'):
+    if(denied)detail=ios?
+     l('Access is off. Check your device settings.','הגישה חסומה. אפשר לבדוק בהגדרות המכשיר.'):
+     l('Check permissions in your browser or device settings.','בדקו את ההרשאות בדפדפן או בהגדרות המכשיר.');
+    else if(unavailable)detail=push&&ios?
+     l('Open Genie from the Home Screen on a supported device.','יש לפתוח את ג׳יני ממסך הבית במכשיר נתמך.'):
      l('This browser can’t request access.','הדפדפן הזה לא מאפשר לבקש גישה.');
     else if(state==='pair')detail=l('Connect a Genie Chat agent for background alerts.','לקבלת התראות ברקע יש לחבר סוכן של Genie Chat.');
     else if(state==='offline')detail=l('Alerts are on. The agent is offline.','ההתראות פעילות. הסוכן לא מחובר כרגע.');
@@ -6964,17 +7305,27 @@ window.geniePush=(()=>{
   b.type='button';b.addEventListener('click',click);
   return b
  }
+ function icon(parent,path,mirror=false){
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),line=document.createElementNS(ns,'path');
+  svg.setAttribute('aria-hidden','true');svg.setAttribute('viewBox','0 0 24 24');
+  if(mirror&&dialog.dir==='rtl')line.setAttribute('transform','translate(24 0) scale(-1 1)');
+  line.setAttribute('d',path);svg.append(line);parent.prepend(svg)
+ }
+ function iconButton(parent,label,path,click,cls='gdRound',mirror=false){
+  const b=button(parent,'',click,cls);
+  b.setAttribute('aria-label',label);b.title=label;icon(b,path,mirror);
+  return b
+ }
+ const desktop=()=>matchMedia('(hover:hover) and (pointer:fine)').matches;
  function screen(name,title){
   view=name;active=null;renderChat=null;
   dialog.replaceChildren();
   const top=add(dialog,'div',null,'gdHead');
   if(name!=='list'){
-   const back=button(top,dialog.dir==='rtl'?'›':'‹',()=>{cancel();showList()},'gdRound');
-   back.setAttribute('aria-label',l('Back','חזרה'))
-  }
-  add(top,'h2',title).id='gdHeading';
-  const done=button(top,'×',()=>dialog.close(),'gdRound');
-  done.setAttribute('aria-label',l('Close','סגירה'));
+   iconButton(top,l('Back','חזרה'),'M15 4l-8 8 8 8',()=>{cancel();showList()},'gdRound',true)
+  }else icon(add(top,'span',null,'gdBadge'),'M3 20l1.5-5a9 8 0 1 1 4 3.2z M8 11h.1M12 11h.1M16 11h.1');
+  const heading=add(top,'h2',title);heading.id='gdHeading';heading.dir='auto';heading.title=title;
+  const done=iconButton(top,l('Close','סגירה'),'M6 6l12 12M6 18 18 6',()=>dialog.close());
   dialog.dataset.view=name;
   const content=add(dialog,'div',null,'gdContent');
   if(dialog.open)done.focus({preventScroll:true});
@@ -6989,17 +7340,36 @@ window.geniePush=(()=>{
   return input
  }
  function showList(){
+  // Incoming messages refresh previews. Keep the keyboard user on the same row.
+  const previous=view==='list'?dialog.querySelector('.gdContent'):null;
+  const scroll=previous?.scrollTop,focus=previous?.contains(document.activeElement)&&document.activeElement.dataset.focus;
   const body=screen('list',l('Genie to Genie','מג׳יני לג׳יני'));
-  note(body,l('Private text while both apps are open. Messages travel through Iroh relays. Only the latest 100 per chat stay on this device.',
-   'צ׳אט פרטי בטקסט כששתי האפליקציות פתוחות. ההודעות עוברות דרך שרתי ממסר של Iroh. במכשיר נשמרות עד 100 הודעות אחרונות לשיחה.'));
+  note(body,l('Messages travel privately through Iroh relays when both apps are open. This device keeps the last 100 messages per chat.',
+   'הודעות נמסרות דרך שרתי הממסר של Iroh כששתי האפליקציות פתוחות. במכשיר נשמרות עד 100 הודעות אחרונות בכל שיחה.'));
   if(contacts.size<MAX_PEERS){
-   button(body,l('Create invitation','יצירת הזמנה'),startInvite,'gdPrimary');
-   button(body,l('Enter a code','הזנת קוד'),joinForm,'gdSecondary')
+   const actions=add(body,'div',null,'gdActions');
+   const invite=button(actions,l('Create invitation','יצירת הזמנה'),startInvite,'gdPrimary');
+   invite.dataset.focus='create';icon(invite,'M4 20a6 6 0 0 1 12 0M10 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M17 9h6M20 6v6');
+   const join=button(actions,l('Enter a code','הזנת קוד'),joinForm,'gdSecondary');
+   join.dataset.focus='join';icon(join,'M3 9V5h4M17 5h4v4M21 15v4h-4M7 19H3v-4M8 12h.1M12 12h.1M16 12h.1')
   }
-  for(const c of contacts.values()){
-   const line=button(body,'',()=>room(c),'gdPerson');
-   add(line,'bdi',c.name);
-   if(c.unread)add(line,'span',String(c.unread))
+  if(contacts.size){
+   const list=add(body,'div',null,'gdPeople');
+   const segmenter=typeof Intl.Segmenter==='function'&&new Intl.Segmenter();
+   for(const c of contacts.values()){
+    const line=button(list,'',()=>room(c),'gdPerson'),last=c.posts.at(-1);
+    line.dataset.focus=c.id;
+    const first=segmenter?segmenter.segment(c.name)[Symbol.iterator]().next().value?.segment:Array.from(c.name)[0];
+    add(line,'span',first,'gdAvatar').setAttribute('aria-hidden','true');
+    const label=add(line,'span',null,'gdLabel');
+    add(label,'bdi',c.name);add(label,'small',last?.text||l('Start a conversation','התחלת שיחה')).dir='auto';
+    if(c.unread)add(line,'span',String(c.unread),'gdPill').setAttribute('aria-label',l(c.unread+' unread',c.unread+' לא נקראו'));
+    icon(add(line,'span',null,'gdArrow'),'M9 5l7 7-7 7',true)
+   }
+  }
+  if(previous){
+   body.scrollTop=scroll;
+   if(focus)Array.from(body.querySelectorAll('button')).find(b=>b.dataset.focus===focus)?.focus({preventScroll:true})
   }
  }
  function failure(){
@@ -7020,7 +7390,7 @@ window.geniePush=(()=>{
    const code='GD1-'+btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_');
    status.textContent=l('Share this one-time code privately. Return here to approve the connection within five minutes.',
     'את הקוד החד־פעמי יש לשתף בפרטיות ולחזור לכאן כדי לאשר את החיבור תוך חמש דקות.');
-   const box=add(body,'code',code,'gdCode');box.dir='ltr';
+   const box=add(body,'code',code,'gdCode');box.dir='ltr';box.tabIndex=0;
    const copy=button(body,l('Copy code','העתקת הקוד'),async()=>{
     try{await navigator.clipboard.writeText(code);copy.textContent=l('Copied','הועתק')}
     catch{status.textContent=l('Touch and hold the code to copy it.','לחיצה ממושכת על הקוד מאפשרת להעתיק אותו.')}
@@ -7050,9 +7420,13 @@ window.geniePush=(()=>{
   const code=field(body,l('Private code','קוד פרטי'),90);code.dir='ltr';
   const name=field(body,nameTitle(),48);
   const status=note(body,l('Accept codes only from people you trust.','יש לקבל קודים רק מאנשים שסומכים עליהם.'));
-  button(body,l('Connect','חיבור'),async()=>{
+  if(desktop())code.focus();
+  const connect=button(body,l('Connect','חיבור'),async()=>{
    const match=/^GD1-([a-zA-Z0-9_-]{64})$/.exec(code.value.trim());
-   if(!match){status.textContent=l('Check the invitation code.','יש לבדוק את קוד ההזמנה.');return}
+   if(!match){
+    status.textContent=l('Check the invitation code.','יש לבדוק את קוד ההזמנה.');
+    code.setAttribute('aria-invalid','true');code.focus();return
+   }
    const raw=hex(Uint8Array.from(atob(match[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));
    const key=raw.slice(0,64);
    if(contacts.has(key)){room(contacts.get(key));return}
@@ -7064,37 +7438,53 @@ window.geniePush=(()=>{
     add(wait,'code',fingerprint(ep.nodeId()),'gdCode').dir='ltr';
     await dial(ep,null,ticket)
    }catch{if(joining===ticket)failure()}
-  },'gdPrimary')
+  },'gdPrimary');
+  code.addEventListener('input',()=>code.removeAttribute('aria-invalid'));
+  for(const field of [code,name])field.addEventListener('keydown',e=>{
+   if(e.key==='Enter'&&!e.isComposing&&!e.repeat){e.preventDefault();connect.click()}
+  })
  }
  function room(c){
   const body=screen('room',c.name);
   active=c;
   const status=note(body,'');
   const stream=add(body,'div',null,'gdStream');stream.setAttribute('role','log');
+  stream.tabIndex=0;stream.setAttribute('aria-label',l('Conversation','שיחה'));
   const compose=add(body,'div',null,'gdCompose');
   const input=add(compose,'textarea');
   input.dir='auto';input.rows=1;input.maxLength=MAX_TEXT;
   input.placeholder=l('Message','הודעה');input.setAttribute('aria-label',input.placeholder);
-  const send=button(compose,l('Send','שליחה'),async()=>{
+  const send=iconButton(compose,l('Send','שליחה'),'M3 3l19 9-19 9 3-9zM6 12h15',async()=>{
    const text=input.value.trim();
    if(!text||send.disabled)return;
    const message={id:random(),mine:true,at:Date.now(),text,queued:true};
-   input.value='';send.disabled=true;
+   input.value='';send.disabled=true;resize();
    try{
     await edit(c,next=>{
      if(full(next))throw Error('full');
      next.posts.push(message);return true
     })
    }catch{
-    if(!input.value)input.value=text;
+    if(!input.value){input.value=text;resize()}
     status.textContent=l('Couldn’t save the message.','שמירת ההודעה נכשלה.');updateSend();return
    }
    flush(c)
-  },'gdPrimary');
+  },'gdPrimary',true);
   // Tapping Send on iOS should not dismiss an already-open keyboard.
   send.addEventListener('pointerdown',event=>{if(document.activeElement===input)event.preventDefault()});
   const updateSend=()=>{send.disabled=full(c)||!input.value.trim()};
-  input.addEventListener('input',updateSend);
+  function resize(){
+   const anchored=stream.scrollHeight-stream.scrollTop-stream.clientHeight<45;
+   input.style.height='auto';input.style.height=(input.scrollHeight+2)+'px';
+   if(anchored)stream.scrollTop=stream.scrollHeight
+  }
+  input.addEventListener('input',()=>{updateSend();resize()});
+  input.addEventListener('keydown',event=>{
+   if(event.key!=='Enter'||event.isComposing||event.keyCode===229||event.shiftKey||event.altKey)return;
+   if(!event.ctrlKey&&!event.metaKey&&!desktop())return;
+   event.preventDefault();
+   if(!event.repeat)send.click()
+  });
   const options=add(body,'details',null,'gdOptions');
   add(options,'summary',l('Chat details','פרטי השיחה'));
   add(options,'code',fingerprint(c.key),'gdCode').dir='ltr';
@@ -7123,16 +7513,19 @@ window.geniePush=(()=>{
    updateSend();
    if(c.posts===previous)return;
    const last=c.posts.at(-1),follow=stream.scrollHeight-stream.scrollTop-stream.clientHeight<45||last?.mine&&last.id!==previous.at(-1)?.id;
+   const oldTop=stream.scrollTop;
    previous=c.posts;stream.replaceChildren();
+   if(!c.posts.length)note(stream,l('Send the first message to start your chat.','שלחו הודעה ראשונה כדי להתחיל בשיחה.')).className='gdEmpty';
    for(const post of c.posts){
     const line=add(stream,'div',null,post.mine?'gdMine':'gdTheirs');
     add(line,'span',post.text).dir='auto';
     const time=new Date(post.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
     add(line,'small',time+(post.mine?' · '+(post.delivered?l('Delivered','נמסר'):post.queued?l('Queued','ממתין לשליחה'):l('Unconfirmed','ללא אישור מסירה')):''))
    }
-   if(follow)stream.scrollTop=stream.scrollHeight
+   stream.scrollTop=follow?stream.scrollHeight:oldTop
   };
-  renderChat();clearUnread(c);resume()
+  renderChat();clearUnread(c);resume();
+  if(desktop())input.focus({preventScroll:true})
  }
  async function open(id){
   if(dialog?.open)return dialog;
@@ -7149,9 +7542,13 @@ window.geniePush=(()=>{
   if(viewport){
    const fit=()=>{
     const typing=viewport.scale===1&&innerHeight-viewport.height>65;
+    const stream=current.querySelector('.gdStream');
+    const anchored=stream&&stream.scrollHeight-stream.scrollTop-stream.clientHeight<45;
     current.toggleAttribute('data-ime',typing);
+    current.toggleAttribute('data-compact-ime',typing&&viewport.height<240);
     current.style.setProperty('--gdY',viewport.offsetTop+'px');
-    current.style.setProperty('--gdH',viewport.height+'px')
+    current.style.setProperty('--gdH',viewport.height+'px');
+    if(anchored)stream.scrollTop=stream.scrollHeight
    };
    viewport.addEventListener('resize',fit);
    viewport.addEventListener('scroll',fit);
@@ -11621,7 +12018,7 @@ function openRoom(t,match=null,loaded=false){
  name.append(node('strong','',t.name),node('small','',subtitle));who.append(name);updateFav();
  const scrollTo=replaceRoomTimeline(t,match);
  if(mode==='new')setMode('inbox');
- by('inbox').inert=true;by('room').inert=false;glass.classList.add('thread');
+ by('inbox').inert=!window.genieWide?.enabled();by('room').inert=false;glass.classList.add('thread');window.genieWide?.refresh();
  syncThread();
  draft.value=window.chatFeeds?.initialDraft(t)??(window.waChat?.pendingText(t)?'':t.draft??'');clearAttachment();restoreNote(t);
  if(scrollTo){
@@ -15647,6 +16044,13 @@ function renderProjects(){
  pageTitle(inboxLabel('פרויקטים',"Projects"));
  entryInput(inboxLabel('שם הפרויקט החדש',"New project name"),'projects',title=>{desk.projects.unshift({title,items:[]});detail=0});
  const list=pageList(),folder=by('appDock').querySelector('[data-dock=projects] svg');
+ if(!desk.projects.length){
+  const empty=node('div','empty');
+  const mark=folder.cloneNode(true);mark.classList.add('dockSymbol');
+  empty.append(mark,node('div','',inboxLabel('אין עדיין פרויקטים','No projects yet')),
+   node('span','',inboxLabel('תנו לפרויקט שם כדי להתחיל לארגן משימות.','Name a project above to start organizing tasks.')));
+  list.append(empty)
+ }
  desk.projects.forEach((p,i)=>{
    const item=btn(null,'projectBox',()=>{detail=i;renderDock()});item.style.setProperty('--accent',opalColors[i%4]);
    const label=node('div','projectLabel'),file=node('span','projectSymbol');
@@ -16135,12 +16539,17 @@ function syncThread(event){
 }
 // Preserve the bottom edge when an accessory, recording tray or widget changes the available height.
 let historyHeight=0;
+let threadFrame=0;
 const threadMeasure=new ResizeObserver(()=>{
+ if(!threadFrame)threadFrame=requestAnimationFrame(measureThread)
+});
+function measureThread(){
+ threadFrame=0;
  if(stage.imeSliding||!active||tab!=='chat')return;
  if(historyHeight&&stream.scrollHeight-stream.scrollTop-historyHeight<4&&historyHeight>stream.clientHeight)
   stream.scrollTop=stream.scrollHeight;
  syncThread();historyHeight=stream.clientHeight
-});
+}
 threadMeasure.observe(stream);
 threadMeasure.observe(composer);threadMeasure.observe(stage);
 for(const target of [window,window.visualViewport])for(const event of ['resize','scroll'])target?.addEventListener(event,syncThread,{passive:true});
@@ -16154,7 +16563,7 @@ function dismissChatExtras(){
 }
 function closeChatInfo(){
  if(chatInfo.hidden)return;
- chatInfo.hidden=true;chatInfo.back=null;chatInfo.replaceChildren();by('room').inert=!active;by('inbox').inert=!!active;
+ chatInfo.hidden=true;chatInfo.back=null;chatInfo.replaceChildren();by('room').inert=!active;by('inbox').inert=!!active&&!window.genieWide?.enabled();
  const restore=chatInfo.restoreTo;chatInfo.restoreTo=null;
  (restore?.isConnected&&glass.contains(restore)?restore:active?who:by('inboxMore')).focus({preventScroll:true})
 }
@@ -16927,7 +17336,7 @@ function switchDock(next,home=false){
  tab=next;detail=null;glass.dataset.page=tab;
  const chat=tab==='chat';
  by('inbox').hidden=by('room').hidden=!chat;page.hidden=chat;
- by('inbox').inert=!chat||!!active;by('room').inert=!chat||!active;
+ by('inbox').inert=!chat||!!active&&!window.genieWide?.enabled();by('room').inert=!chat||!active;
  dockKeys.forEach(button=>{
   if(button.dataset.dock===next){
     button.setAttribute('aria-current','page');
@@ -29507,8 +29916,8 @@ window.agentPeer=(()=>{
   clearPlayers();hideEmojis();
   if(v!=='providers')providers.dismissSetup();
   detachJump?.();detachJump=null;
-  view=v;person=p;pane.dir=stage.dir||"rtl";pane.hidden=false;stage.dataset.peer=v;
-  document.activeElement?.blur();glass.querySelector('.glass-content').inert=true;
+  view=v;person=p;window.genieWide?.selectAgent(v==='chat'?p?.key:null);pane.dir=stage.dir||"rtl";pane.hidden=false;stage.dataset.peer=v;
+  document.activeElement?.blur();glass.querySelector('.glass-content').inert=!(v==='chat'&&window.genieWide?.enabled());
   const head=node('div','gcHead');
   head.append(icon('next',t('חזרה','Back'),back,'gcBack'));
   window.geniePrivacy?.decorate(head.firstChild);
@@ -29522,7 +29931,7 @@ window.agentPeer=(()=>{
   detachJump?.();detachJump=null;
   epoch++;line='';stop();link.cancel();view='';person=null;pane.hidden=true;
   window.geniePrivacy?.leaveAgent();
-  delete stage.dataset.peer;glass.querySelector('.glass-content').inert=false;
+  delete stage.dataset.peer;window.genieWide?.selectAgent(null);glass.querySelector('.glass-content').inert=false;
   pendingList=pendingTimeline=pendingIdentity=false;
   pane.replaceChildren();makeList()
  }
@@ -29551,7 +29960,7 @@ window.agentPeer=(()=>{
  let pendingList=false,pendingTimeline=false,pendingIdentity=false;
  const inbox=by('inbox');
  function refreshInbox(urgent=false){
-  if(active||!pane.hidden)return;
+  if((active||!pane.hidden)&&!window.genieWide?.enabled())return;
   // Hold only a dirty flag, never a contact snapshot. Removal must
   // invalidate the hidden list immediately as well.
   pendingList=!urgent&&(document.hidden||inbox.hidden);
@@ -30262,7 +30671,7 @@ window.agentPeer=(()=>{
    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&field.value.trim()){e.preventDefault();submit.click()}
   };
   const rule=node('div','gcRule'),latest=latestTracker(stream,field,remaining=>{
-   if(!window.geniePrivacy?.incognito()&&view==='chat'&&person===p&&p.unread>remaining)link.seen(p,remaining)
+   if(!window.geniePrivacy?.incognito()&&view==='chat'&&person===p&&p.unread>remaining){link.seen(p,remaining);window.genieWide?.refresh()}
   });
   stream.latest=latest;
   rule.append(latest.jump);pane.append(stream,rule,edit);showReply(p);
@@ -39733,6 +40142,7 @@ window.genieIphone=(()=>{
  }
  function saveNotes(draftOnly=false){
   clearTimeout(draftTimer);
+  if(active===notes)window.genieWide?.refresh();
   if(!db||!chats.includes(notes))return;
   const {posts,draft,draftAt,draftSentAt,fav,archived,unread}=notes;
   if([...pending.values()].some(item=>!item))return;
@@ -39809,13 +40219,15 @@ window.genieIphone=(()=>{
   const old=new Map(chats.filter(t=>t.direct).map(t=>[t.id,t]));
   const next=(window.genieDirect?.rows?.()||[]).map(row=>Object.assign(old.get(row.id)||{},row,{direct:true}));
   chats=[...chats.filter(t=>!t.direct),...next];
-  if(!active)makeList()
+  if(!active||window.genieWide?.enabled())makeList()
  }
  function direct(){return window.genieDirect?.open}
  const connect=()=>window.agentPeer.connect();
  const channels=()=>window.chatFeeds.sources();
  function decorate(){
-  if(!started||active||search.value.trim())return;
+  if(!started)return;
+  window.genieWide?.sync();
+  if(active&&!window.genieWide?.enabled()||search.value.trim())return;
   const empty=chatRows.querySelector('.empty');
   if(mode==='new'){
    const add=(icon,title,handler)=>{
@@ -39833,11 +40245,15 @@ window.genieIphone=(()=>{
   const agents=chatKind==='agents',people=chatKind==='people'||inboxMain.active==='genie';
   const welcome=node('div','iphoneWelcome');
   welcome.append(iconEl('bubble','iphoneMark'),node('strong','',l('השיחות שלך בג׳יני','Your chats in Genie')));
-  if(direct()&&!agents)welcome.append(btn(l('מג׳יני לג׳יני','Genie to Genie'),'iphonePrimary',()=>window.genieDirect.open()));
-  if(!people)welcome.append(btn(l('חיבור לסוכן שלי','Connect an agent'),agents||!direct()?'iphonePrimary':'',connect));
-  if(!agents)welcome.append(btn(notes.name,'',openNotes));
-  welcome.append(btn(l('התראות והרשאות','Notifications and permissions'),'',()=>window.geniePermissions.open()));
-  empty.replaceWith(welcome)
+  function action(id,label,handler,primary=false){
+   const b=btn(label,primary?'iphonePrimary':'',handler);
+   b.dataset.action=id;welcome.append(b)
+  }
+  if(direct()&&!agents)action('bubble',l('מג׳יני לג׳יני','Genie to Genie'),()=>window.genieDirect.open(),true);
+  if(!people)action('agents',l('חיבור לסוכן שלי','Connect an agent'),connect,agents||!direct());
+  if(!agents)action('write',notes.name,openNotes);
+  action('settings',l('התראות והרשאות','Notifications and permissions'),()=>window.geniePermissions.open());
+  window.genieWide?.enhance(welcome);empty.replaceWith(welcome)
  }
  function calls(){
   pageTitle(l('שיחות','Calls'));
@@ -39852,6 +40268,7 @@ window.genieIphone=(()=>{
   Object.assign(wishTabs,{wishes:l('למעקב','Tracked'),tasks:l('משימות','Tasks')});
   Object.assign(families,{booking:l('הזמנות','Booking'),art:l('יצירה','Creative'),plan:l('תכנון','Plans'),personal:l('אישי','Personal')});
   notes.name=l('הפתקים שלי','Personal notes');
+  window.genieWide?.labels();
   by('inboxMore').setAttribute('aria-label',l('אפשרויות נוספות','More options'));
   by('leaveRoom').setAttribute('aria-label',l('חזרה','Back'));
   by('roomMore').setAttribute('aria-label',l('אפשרויות נוספות','More options'))
@@ -39883,8 +40300,9 @@ window.genieIphone=(()=>{
    raf=0;
    const s=getComputedStyle(probe),inset=side=>parseFloat(s['padding'+side])||0;
    const left=inset('Left'),right=inset('Right'),top=inset('Top'),bottom=inset('Bottom');
-   const width=innerWidth-left-right,landscape=innerWidth>innerHeight;
-   const ratio=landscape?Math.min(1,width/W):Math.min(1.18,width/W);
+   const wide=window.genieWide.enabled();
+   const width=innerWidth-left-right,landscape=!wide&&innerWidth>innerHeight;
+   const ratio=wide?1:landscape?Math.min(1,width/W):Math.min(1.18,width/W);
    if(ratio<=0)return;
    const typing=!!v&&v.scale===1&&innerHeight-v.height>Math.max(55,bottom);
    const y=typing?Math.max(0,v.offsetTop):0,edge=typing?v.height:innerHeight-bottom;
@@ -39893,16 +40311,17 @@ window.genieIphone=(()=>{
    last=signature;
    const pinHistory=stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
    const height=innerHeight/ratio,head=top/ratio,foot=(innerHeight-edge)/ratio;
-   const dock=typing?edge/ratio:edge/ratio-(landscape?60:80);
+   const dock=wide?edge:typing?edge/ratio:edge/ratio-(landscape?60:80);
    const values={
     '--view-width':width/ratio,'--device-left':left,'--device-right':right,'--device-width':width,
     '--view-height':height,'--content-top':head+(landscape?3:7),'--safe-head':head,
     '--safe-end':foot,'--usable':height-foot-head,'--dock-space':height-dock,'--dock-y':dock*ratio,
-    '--inbox-height':Math.max(0,dock-(landscape?9:threadGap)),'--iphone-y':y,'--center-y':(head+height-foot)/2
+    '--inbox-height':wide?edge:Math.max(0,dock-(landscape?9:threadGap)),'--iphone-y':y,'--center-y':(head+height-foot)/2
    };
    for(const [key,value] of Object.entries(values))stage.style.setProperty(key,value+'px');
    stage.style.setProperty('--ratio',ratio);
    stage.deviceLayout={height,head,foot,typing,dock,ratio,landscape,width:width/ratio};
+   window.genieWide.apply(wide);
    stage.classList.toggle('landscape',landscape);stage.toggleAttribute('data-ime',typing);
    stage.dispatchEvent(new CustomEvent('deviceviewport',{detail:{pinHistory}}))
   }
@@ -39915,7 +40334,7 @@ window.genieIphone=(()=>{
  function start(){
   if(started)return;
   started=true;
-  language(document.documentElement.lang);
+  language(document.documentElement.lang);window.genieWide.init();
   const stored=localRead(deskKey,null);
   if(Array.isArray(stored?.projects)&&Array.isArray(stored?.wishes))desk=stored;
   by('inboxMore').onclick=options;
@@ -39930,6 +40349,135 @@ window.genieIphone=(()=>{
   keepFile,pickPhoto:(url,file)=>{photo=file?{url,file}:null},
   keepPhoto(id,url){if(photo?.url===url)keepFile(id,photo.file);photo=null}
  }
+})();
+
+;// A single inbox, conversation and draft survive resizing across the breakpoint.
+// No second subscription, hidden conversation copy or synthetic messages.
+window.genieWide=(()=>{
+ const match=matchMedia('(min-width: 900px) and (min-height: 500px), (min-width: 900px) and (pointer: fine)');
+ const enabled=()=>match.matches;
+ const l=inboxLabel,area=glass.querySelector('.glass-content'),list=by('inbox'),dock=by('appDock');
+ const intro=node('section','webIntro'),title=node('h1'),hint=node('p');
+ const newChat=btn(null,'webStart',()=>by('compose').click());
+ const bell=btn(null,'webBell',()=>window.geniePermissions.open());
+ const brand=node('img','webBrand');
+ let mounted=false,queued=false,selectedAgent=null;
+ function selectAgent(key){
+  selectedAgent=key?'agent-'+key:null;
+  if(enabled())sync()
+ }
+ function labels(){
+  sync();
+  newChat.replaceChildren(iconEl('write'),l('שיחה חדשה','New chat'));
+  bell.title=l('התראות והרשאות','Notifications and permissions');
+  bell.setAttribute('aria-label',bell.title);
+  dock.setAttribute('aria-label',l('ניווט ראשי','Main navigation'));
+  list.setAttribute('aria-label',l('תיבת ההודעות','Inbox'))
+ }
+ function refresh(){
+  if(queued||!enabled())return;
+  queued=true;
+  requestAnimationFrame(()=>{
+   queued=false;
+   if(!enabled()||tab!=='chat')return;
+   makeList()
+  })
+ }
+ function sync(){
+  if(!enabled())return;
+  const choosing=mode==='new';
+  title.textContent=choosing?l('עם מי לדבר?','Who would you like to chat with?'):l('ברוכים הבאים לג׳יני','Welcome to Genie');
+  hint.textContent=choosing?l('בחרו איש קשר, התחברו לסוכן או פתחו פתק אישי.','Choose a contact, connect an agent, or open your personal notes.'):l('בחרו שיחה מהרשימה או התחילו שיחה חדשה.','Select a chat from the list or start a new conversation.');
+  newChat.hidden=choosing;
+  if(choosing)newChat.tabIndex=-1;else newChat.removeAttribute('tabindex');
+  for(const row of chatRows.children){
+   if(selectedAgent?row.dataset.contact===selectedAgent:active&&row.chatPerson===active)row.setAttribute('aria-current','true');
+   else row.removeAttribute('aria-current')
+  }
+ }
+ function enhance(welcome){
+  if(!enabled())return;
+  welcome.querySelector('strong').textContent=l('גישה מהירה','Quick access');
+  const keys=['bubble','agents','write','settings'];
+  const descriptions=[
+   l('הזמנה לשיחה או הזנת קוד','Invite someone or enter a code'),
+   l('צימוד הסוכן האישי שלך','Pair your own assistant'),
+   l('נשמרים במכשיר הזה','Saved on this device'),
+   l('ניהול הגישה במכשיר הזה','Manage access on this device')
+  ];
+  for(const b of welcome.querySelectorAll('button')){
+   const i=keys.indexOf(b.dataset.action);
+   const label=node('span','webLabel',b.textContent);
+   label.append(node('small','',descriptions[i]));
+   b.replaceChildren(iconEl(keys[i],'webTile'),label,iconEl('next','webArrow'))
+  }
+ }
+ function apply(wide){
+  if(mounted===wide)return;
+  mounted=wide;stage.classList.toggle('webWide',wide);
+  if(by('chatInfo').hidden)list.inert=tab!=='chat'||!!active&&!wide;
+  if(stage.dataset.peer==='chat')area.inert=!wide;
+  const compose=by('compose');
+  if(wide)by('inboxMore').before(compose);
+  else list.querySelector('.titlebar').after(compose);
+  if(!wide)for(const row of chatRows.querySelectorAll('[aria-current]'))row.removeAttribute('aria-current');
+  if(stage.classList.contains('in-chat'))makeList()
+ }
+ function init(){
+  brand.src='./icon-180.png';brand.alt='';brand.draggable=false;
+  bell.append(iconEl('settings'));dock.prepend(brand);dock.append(bell);
+  const art=node('div','webArt');
+  art.setAttribute('aria-hidden','true');
+  art.innerHTML=`<svg viewBox="0 0 380 224" fill="none">
+   <defs>
+    <linearGradient id="webShell" x1="0" x2="1" y2=".8"><stop stop-color="#86ffe9"/><stop offset=".57" stop-color="#a4dcff"/><stop offset="1" stop-color="#dabcff"/></linearGradient>
+    <linearGradient id="webReply" x2=".7" y2="1"><stop stop-color="#ecf4ff"/><stop offset=".48" stop-color="#dccbff"/><stop offset="1" stop-color="#fdc7d7"/></linearGradient>
+    <path id="webSpark" d="M0 -15 Q1 -2 13 0 Q1 1 0 15 Q-2 1 -13 0 Q-2 -1 0 -15Z"/>
+   </defs>
+   <g stroke-width="1">
+    <ellipse cx="190" cy="117" rx="159" ry="52" transform="rotate(-16 190 117)" stroke="#90ffea" opacity=".17"/>
+    <ellipse cx="190" cy="117" rx="144" ry="56" transform="rotate(20 190 117)" stroke="#c7b6ff" opacity=".2"/>
+    <circle cx="190" cy="116" r="101" stroke="#c9eaff" stroke-dasharray="2 7" opacity=".17"/>
+   </g>
+   <g class="webGem">
+    <path d="M173 44C130 44 102 68 102 104C102 124 112 140 130 152L122 176Q120 182 128 180L162 164C215 168 246 140 246 104C246 68 215 44 173 44Z" fill="url(#webShell)" stroke="#efffff" stroke-opacity=".66" stroke-width="1.5"/>
+    <g stroke-width="8" stroke-linecap="round"><path d="M130 105C154 105 152 77 164 77S184 133 196 133S206 105 219 105" stroke="#23416c"/><path d="M130 105C148 105 156 121 164 121S184 89 196 89S208 105 219 105" stroke="#6662a8" stroke-width="6"/></g>
+    <path d="M240 110C212 110 192 126 192 148S210 186 241 185L264 196Q269 198 268 193L264 179Q287 169 287 147C287 125 267 110 240 110Z" fill="url(#webReply)" stroke="#283353" stroke-width="5"/>
+    <g fill="#594983"><circle cx="220" cy="148" r="5"/><circle cx="239" cy="148" r="5"/><circle cx="258" cy="148" r="5"/></g>
+   </g>
+   <use href="#webSpark" x="274" y="62" fill="#e7d4ff"/><use href="#webSpark" x="71" y="122" fill="#9ffff2"/>
+   <use href="#webSpark" transform="translate(292 75) scale(.48)" fill="#ffdfa8"/>
+   <circle cx="45" cy="175" r="3.5" fill="#85ebe0"/><circle cx="307" cy="118" r="3" fill="#b6aeff"/>
+   <circle cx="105" cy="48" r="3" fill="#a6dfff"/>
+  </svg>`;
+  const copy=node('div','webCopy');copy.append(art,title,hint,newChat);
+  intro.append(copy);area.prepend(intro);labels();
+  // An agent has its own composer. Let it finish recording or close its
+  // attachment tray before navigating away, just like the phone Back key.
+  function navigate(e){
+   if(!enabled()||stage.dataset.peer!=='chat'||!e.target.closest('button'))return;
+   window.agentPeer.back();
+   if(stage.dataset.peer){e.stopImmediatePropagation();e.preventDefault()}
+  }
+  list.addEventListener('click',navigate,true);dock.addEventListener('click',navigate,true);
+  list.addEventListener('click',e=>{
+   if(enabled()&&active&&e.target.closest('.contact,#compose,#inboxMore,#sourceSettings,#chatKinds,#magicButton,#sourceStrip button,.iphoneWelcome button')){
+    if(e.target.closest('.contact')?.chatPerson===active&&mode==='inbox'&&!search.value.trim()){
+     e.stopImmediatePropagation();draft.focus({preventScroll:true});return
+    }
+    leaveRoom()
+   }
+  },true);
+  document.addEventListener('keydown',e=>{
+   if(!enabled()||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='k'||e.altKey||e.shiftKey||e.isComposing||
+      document.querySelector('dialog[open]')||stage.dataset.peer||tab!=='chat'||!by('chatInfo').hidden||!menu.hidden||!by('picture').hidden)return;
+   e.preventDefault();search.focus({preventScroll:true});search.select()
+  });
+  new MutationObserver(()=>{
+   if(enabled()&&tab==='chat'&&!stage.dataset.peer)refresh()
+  }).observe(glass,{attributes:true,attributeFilter:['data-page']})
+ }
+ return {init,enabled,apply,refresh,labels,enhance,sync,selectAgent}
 })();
 
 ;window.genieIphone.start();

@@ -28,6 +28,8 @@ jobs:
           node scripts/test-iphone-permissions.cjs
           node scripts/test-iphone-direct.cjs
           node scripts/test-iphone-chats.cjs
+          node scripts/test-iphone-desktop.cjs
+          node scripts/test-iphone-mobile.cjs
           python3 -m venv "$RUNNER_TEMP/iphone-venv"
           "$RUNNER_TEMP/iphone-venv/bin/python" -m pip install --quiet pywebpush==2.1.2
           "$RUNNER_TEMP/iphone-venv/bin/python" -B scripts/tests/test_iphone_push.py

@@ -41,7 +41,7 @@ ${meta}
  patch("connect-src https://api.open-meteo.com","connect-src blob: https://api.open-meteo.com");
  patch('<meta name="theme-color" content="#0d0d17">','<meta name="theme-color" content="#15233a">');
  app=app.replace(/<title>.*?<\/title>/,()=>meta).replace('<link rel="icon" href="data:,">','');
- patch('</style>',[src('chats.css'),src('permissions.css'),src('direct.css'),'</style>'].join('\n'));
+ patch('</style>',[src('chats.css'),src('permissions.css'),src('direct.css'),src('mobile.css'),src('desktop.css'),'</style>'].join('\n'));
  patch('</head>',`<script>${['install.js','boot.js','push.js','permissions.js','direct.js'].map(src).join('\n;\n')}</script></head>`);
  patch('<script>\n(()=>{\nconst genieCore=',"<script>\n(()=>{\nif(window.genieInstall.shouldShow())return;\nconst genieCore=");
  patch("platform?'./irohman_web.js':'./device/irohman_web.js'","'./irohman_web.js'");
@@ -49,7 +49,7 @@ ${meta}
  patch("if(m.kind==='pong')continue;","if(window.geniePush.frame(peer,conn,m))continue;\n    if(m.kind==='pong')continue;");
  patch("function release(peer,conn){","function release(peer,conn){\n  window.geniePush.disconnect(peer,conn);");
  patch('peers.delete(p.key);','window.geniePush.unlink(p);peers.delete(p.key);');
- patch('})();\n</script>\n</body>',`\n;${src('chats.js')}\n;window.genieIphone.start();\n})();\n</script>\n</body>`);
+ patch('})();\n</script>\n</body>',`\n;${src('chats.js')}\n;${src('desktop.js')}\n;window.genieIphone.start();\n})();\n</script>\n</body>`);
  for(const match of app.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(match[1]);
  put('app.html',app);
  const glue=fs.readFileSync(path.join(dir,'../device/irohman_web.js'),'utf8')

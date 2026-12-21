@@ -2,8 +2,11 @@
 html:has(#geniePermissions[open]){overflow:hidden}
 #geniePermissions{
  --gpTint:linear-gradient(115deg,#96f7eb,#b9ddff 39%,#d8c9fc 70%,#ffdfcb);
- position:fixed;inset:0;margin:auto;width:min(445px,calc(100% - 24px));max-width:calc(100vw - 24px);
- max-height:calc(100svh - 24px);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ --gpTop:env(safe-area-inset-top,0px);--gpBottom:env(safe-area-inset-bottom,0px);
+ --gpLeft:env(safe-area-inset-left,0px);--gpRight:env(safe-area-inset-right,0px);
+ position:fixed;inset:var(--gpTop) var(--gpRight) var(--gpBottom) var(--gpLeft);margin:auto;
+ width:472px;box-sizing:border-box;max-width:calc(100vw - 24px - var(--gpLeft) - var(--gpRight));
+ max-height:calc(100dvh - 24px - var(--gpTop) - var(--gpBottom));
  padding:0 0 14px;overflow:hidden;border-radius:30px;border:1px solid #e2f1ff27;
  background:radial-gradient(ellipse 90% 60% at 0 0,#3fabb939,transparent),
   radial-gradient(ellipse 70% 80% at 100% 12%,#8970ef2e,transparent),linear-gradient(140deg,#1e304b,#191f36 80%);
@@ -46,6 +49,9 @@ html:has(#geniePermissions[open]){overflow:hidden}
  background:#90f9e91a;color:#a3fff0;border-radius:17px;box-shadow:inset 0 0 0 1px #99fff628
 }
 #geniePermissions button:active{opacity:.8}
+@media(hover:hover) and (pointer:fine){
+ #geniePermissions button:enabled:hover{filter:brightness(1.12);box-shadow:inset 0 0 0 1px #99fff648,0 3px 12px #11203344}
+}
 #geniePermissions button:focus-visible{outline:2px solid #9ff8fe;outline-offset:2px}
 #geniePermissions .gpRow:is([data-state=enabled],[data-state=offline]) .gpAllow{background:#d3d7ff0b;color:#dce5fb;box-shadow:inset 0 0 0 1px #d3d8ff29}
 #geniePermissions .gpState{display:flex;align-items:center;justify-content:center;gap:3px;font-size:.83em;color:#cedbf5;text-align:center;font-weight:580}
@@ -65,16 +71,32 @@ html:has(#geniePermissions[open]){overflow:hidden}
  #geniePermissions .gpDone{margin:0 10px}
  #geniePermissions .gpIntro{padding-block:9px 13px}
 }
-@media(max-height:500px) and (min-width:560px){
- #geniePermissions{width:min(720px,calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)))}
- #geniePermissions .gpBody{padding-block:12px 4px}
- #geniePermissions .gpIntro{padding-block:6px 10px}
- #geniePermissions .gpList{display:grid;grid-template-columns:1fr 1fr}
- #geniePermissions .gpRow{padding:10px;gap:8px}
+@media(min-width:680px) and (min-height:501px){
+ #geniePermissions{width:540px;padding-bottom:20px}
+ #geniePermissions .gpBody{padding:24px 20px 6px;margin-bottom:12px}
+ #geniePermissions .gpDone{margin:0 20px}
+ #geniePermissions .gpRow{min-height:89px;padding:16px;gap:14px}
+ #geniePermissions .gpIcon{width:40px;height:40px;border-radius:14px}
+ #geniePermissions .gpHint{font-size:.89em}
+ #geniePermissions .gpActions button{min-width:88px}
+}
+@media(max-height:500px) and (min-width:680px){
+ #geniePermissions{width:800px;border-radius:24px;padding-bottom:9px}
+ #geniePermissions .gpBody{padding-block:10px 2px;margin-bottom:5px}
+ #geniePermissions .gpBadge{width:34px;height:34px;border-radius:12px}
+ #geniePermissions .gpBadge svg{width:22px;height:22px}
+ #geniePermissions h2{font-size:1.22em}
+ #geniePermissions .gpDone{min-height:44px}
+ #geniePermissions .gpIntro{padding-block:5px 8px;font-size:.9em}
+ #geniePermissions .gpList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #geniePermissions .gpActions button{padding-inline:8px;min-width:64px}
+ #geniePermissions .gpActions .gpState{max-width:74px}
+ #geniePermissions .gpRow{min-height:74px;padding:7px 10px;gap:8px}
  #geniePermissions .gpRow:nth-child(2){border-top:0}
  #geniePermissions .gpRow:nth-child(2n){border-inline-start:1px solid #deebff1c}
 }
 @media(prefers-reduced-motion:no-preference){
+ #geniePermissions button{transition:filter .16s,box-shadow .16s}
  #geniePermissions[open]{animation:gpReveal .24s cubic-bezier(.22,.75,.28,1)}
  @keyframes gpReveal{from{opacity:0;transform:translateY(12px)}}
 }

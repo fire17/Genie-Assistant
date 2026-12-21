@@ -7,7 +7,13 @@ const asset=name=>fs.readFileSync(path.join(root,name));
 const fixture='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="direct.css"><script src="direct.js"></script></head><body></body></html>';
 const types={css:'text/css',html:'text/html',js:'application/javascript',wasm:'application/wasm'};
 const routes={'/iphone/app.html':live?asset('docs/iphone/app.html'):fixture,'/iphone/direct.js':asset('src/iphone/direct.js'),'/iphone/direct.css':asset('src/iphone/direct.css'),
- '/iphone/irohman_web.js':asset('docs/iphone/irohman_web.js'),'/device/irohman_web_bg.wasm':asset('docs/device/irohman_web_bg.wasm')};
+ '/iphone/irohman_web.js':live?asset('docs/iphone/irohman_web.js'):`
+  export default async function init(){}
+  export const IrohLink={bind:async()=>({
+   nodeId:()=> 'f'.repeat(64),homeRelay:()=>true,isPublishing:()=>true,
+   accept:()=>new Promise(()=>{}),close:()=>{}
+  })};`};
+if(live)routes['/device/irohman_web_bg.wasm']=asset('docs/device/irohman_web_bg.wasm');
 const server=http.createServer((req,res)=>{
  if(!Object.hasOwn(routes,req.url)){res.writeHead(404);res.end();return}
  res.setHeader('Content-Type',types[req.url.split('.').at(-1)]);
@@ -19,8 +25,8 @@ const server=http.createServer((req,res)=>{
  const url='http://127.0.0.1:'+server.address().port+'/iphone/app.html';
  try{
   const errors=[];
-  async function page(he){
-   const p=await browser.newPage({locale:he?'he-IL':'en-US',viewport:he?{width:390,height:844}:{width:320,height:568},hasTouch:true,isMobile:true});
+  async function page(he,desktop=false){
+   const p=await browser.newPage({locale:he?'he-IL':'en-US',viewport:desktop?{width:1440,height:900}:he?{width:390,height:844}:{width:320,height:568},hasTouch:!desktop,isMobile:!desktop});
    p.setDefaultTimeout(live?48000:6500);
    p.on('pageerror',err=>errors.push(err.name));
    if(!live)await p.route(/^https?:\/\/(?!127\.0\.0\.1:)/,route=>route.abort());
@@ -52,7 +58,75 @@ const server=http.createServer((req,res)=>{
   const codeField=panel(b).locator('input').first();
   await codeField.fill('GC1-wrong-scope');await primary(b).tap();await view(b,'join');
   assert.deepEqual(await rows(a),[]);assert.deepEqual(await rows(b),[]);
-  if(!live){console.log('Invalid code, empty storage and both mobile layouts passed');return}
+  if(!live){
+   // Synthetic IndexedDB contacts in disposable browser contexts only.
+   // The relay module above cannot dial, send data or accept connections.
+   const pc=await page(false,true);
+   async function contacts(p){
+    await p.evaluate(async()=>{
+     const db=await new Promise((resolve,reject)=>{
+      const r=indexedDB.open('genie-direct-text-v1',1);
+      r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)
+     });
+     const tx=db.transaction('records','readwrite');
+     for(let i=0;i<12;i++){
+      const key=i.toString(16).repeat(64),posts=Array.from({length:24},(_,j)=>({
+       id:String(j),mine:j%2===0,delivered:true,text:j===23?'<b>hello</b> '+'שלום'.repeat(70):'Message '+j,at:Date.now()+j
+      }));
+      tx.objectStore('records').put({key,id:'direct-'+i,name:i?'Chat '+i:'🌅 '+'Sample'.repeat(7),posts,unread:12},key)
+     }
+     await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=reject});db.close()
+    });
+    const lang=await p.locator('html').getAttribute('lang');await p.reload();
+    await p.evaluate(async lang=>{document.documentElement.lang=lang;await window.genieDirect.open()},lang);
+    await view(p,'list');
+    assert.equal(await panel(p).locator('.gdPerson').count(),12);
+    assert.equal(await panel(p).locator('.gdPerson small b').count(),0)
+   }
+   await primary(pc).click();await view(pc,'invite');await panel(pc).locator('.gdCode').waitFor();
+   await panel(pc).locator('.gdRound').first().click();await secondary(pc).click();
+   await pc.keyboard.type('wrong');await pc.keyboard.press('Enter');await view(pc,'join');
+   assert.equal(await panel(pc).locator('input').first().getAttribute('aria-invalid'),'true');
+   await Promise.all([a,b,pc].map(contacts));
+   const composerFits=async p=>assert(await panel(p).evaluate(d=>{
+    const input=d.querySelector('textarea').getBoundingClientRect(),button=d.querySelector('.gdCompose button').getBoundingClientRect(),box=d.getBoundingClientRect();
+    return input.width>140&&input.top>=box.top&&input.bottom<=box.bottom&&button.top>=box.top&&button.bottom<=box.bottom&&button.width>=44&&button.height>=44&&d.querySelector('.gdStream').scrollWidth<=d.querySelector('.gdStream').clientWidth+1
+   }),'Composer and messages fit');
+   for(const p of [a,b,pc]){
+    const contact=panel(p).locator('.gdPerson').first();
+    if(p===pc){await contact.hover();await contact.focus();await p.keyboard.press('Enter')}
+    else await contact.tap();
+    await view(p,'room');await composerFits(p);
+    const input=panel(p).locator('textarea');
+    const oldHeight=await input.evaluate(el=>el.offsetHeight);
+    await input.fill('Hello\nשלום\nthird line');assert(await input.evaluate(el=>el.offsetHeight)>oldHeight);
+    await input.press('Shift+Enter');
+    await composerFits(p);
+    if(p===pc){
+     await input.press('Enter');
+     await panel(p).locator('.gdMine small').filter({hasText:'Queued'}).waitFor();
+     assert.equal(await input.inputValue(),'');
+     assert(await input.evaluate(el=>document.activeElement===el));
+     await p.keyboard.press('Escape');await panel(p).waitFor({state:'detached'})
+    }else{
+     await input.press('Enter');assert((await input.inputValue()).includes('Hello'));
+     await p.setViewportSize({width:812,height:375});
+     await p.addStyleTag({content:'#genieDirect{--gdLeft:48px;--gdRight:28px;--gdBottom:20px}'});
+     await view(p,'room');await composerFits(p);
+     await p.evaluate(()=>{
+      const stream=document.querySelector('.gdStream');
+      stream.scrollTop=stream.scrollHeight;
+      Object.defineProperty(visualViewport,'height',{value:164,configurable:true});
+      visualViewport.dispatchEvent(new Event('resize'))
+     });
+     await p.locator('#genieDirect[data-compact-ime]').waitFor();await composerFits(p);
+     assert(await panel(p).locator('.gdStream').evaluate(stream=>stream.scrollHeight-stream.scrollTop-stream.clientHeight<3),'Last message remains visible');
+     await primary(p).tap();await panel(p).locator('.gdMine').filter({hasText:'Hello'}).waitFor()
+    }
+   }
+   assert.deepEqual(errors,[]);
+   console.log('Direct contacts, invitation, keyboard, composer and responsive layouts passed');return
+  }
   await primary(a).tap();await view(a,'invite');
   const code=await panel(a).locator('.gdCode').textContent();
   assert(/^GD1-[A-Za-z0-9_-]{64}$/.test(code),'Expected private code');

@@ -1,7 +1,7 @@
 // Only versioned public files. Never cache chat requests, invitations or recordings.
 const shell={
   "index.html": "34cc574ffda6f79c99fe1ab5993471a07f6c45ba253640a6be29a618cc355b1f",
-  "app.html": "1710953a69a1dc480689de1c80aeaa6c9fb2f547ab645728b1c4bff399cfd3c3",
+  "app.html": "1594125069a494b3560b317dde78ed4a8ac1ab5ec1c0c064e17cdec60cd0c1fc",
   "app.webmanifest": "e17aa4a4ea63d4d2fdc39fe8d1d824fdf59a393a435ca81434cc44079ba4cf2e",
   "icon-180.png": "f0e1943df7f368cd6b4fe8eec05fda03acd8e2dbe846f44833a5fce053f0a131",
   "icon-192.png": "e4255c7d4edeb2acdd2c6346a130d53a8104b1ca24a461881a71dc86575eed2f",
@@ -9,7 +9,7 @@ const shell={
   "irohman_web.js": "f16634ca1a76382657c702ddc570a25956dc8ac37de0d728a56333e117a01991",
   "../device/irohman_web_bg.wasm": "36aeefb0a420420bc85c103bfcebc6592286dc5a30d9767eceee61525f7c1cc0"
 };
-const prefix='genie-iphone-',cacheName=prefix+'2030a3c46cdf771e12a7';
+const prefix='genie-iphone-',cacheName=prefix+'5af64a1bb2d737a273ff';
 const here=path=>new URL(path,self.registration.scope).href;
 const allow=new Map(Object.keys(shell).map(path=>[here(path),path]));
 self.addEventListener('install',event=>event.waitUntil((async()=>{

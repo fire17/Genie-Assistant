@@ -19,6 +19,7 @@ window.genieIphone=(()=>{
  }
  function saveNotes(draftOnly=false){
   clearTimeout(draftTimer);
+  if(active===notes)window.genieWide?.refresh();
   if(!db||!chats.includes(notes))return;
   const {posts,draft,draftAt,draftSentAt,fav,archived,unread}=notes;
   if([...pending.values()].some(item=>!item))return;
@@ -95,13 +96,15 @@ window.genieIphone=(()=>{
   const old=new Map(chats.filter(t=>t.direct).map(t=>[t.id,t]));
   const next=(window.genieDirect?.rows?.()||[]).map(row=>Object.assign(old.get(row.id)||{},row,{direct:true}));
   chats=[...chats.filter(t=>!t.direct),...next];
-  if(!active)makeList()
+  if(!active||window.genieWide?.enabled())makeList()
  }
  function direct(){return window.genieDirect?.open}
  const connect=()=>window.agentPeer.connect();
  const channels=()=>window.chatFeeds.sources();
  function decorate(){
-  if(!started||active||search.value.trim())return;
+  if(!started)return;
+  window.genieWide?.sync();
+  if(active&&!window.genieWide?.enabled()||search.value.trim())return;
   const empty=chatRows.querySelector('.empty');
   if(mode==='new'){
    const add=(icon,title,handler)=>{
@@ -119,11 +122,15 @@ window.genieIphone=(()=>{
   const agents=chatKind==='agents',people=chatKind==='people'||inboxMain.active==='genie';
   const welcome=node('div','iphoneWelcome');
   welcome.append(iconEl('bubble','iphoneMark'),node('strong','',l('השיחות שלך בג׳יני','Your chats in Genie')));
-  if(direct()&&!agents)welcome.append(btn(l('מג׳יני לג׳יני','Genie to Genie'),'iphonePrimary',()=>window.genieDirect.open()));
-  if(!people)welcome.append(btn(l('חיבור לסוכן שלי','Connect an agent'),agents||!direct()?'iphonePrimary':'',connect));
-  if(!agents)welcome.append(btn(notes.name,'',openNotes));
-  welcome.append(btn(l('התראות והרשאות','Notifications and permissions'),'',()=>window.geniePermissions.open()));
-  empty.replaceWith(welcome)
+  function action(id,label,handler,primary=false){
+   const b=btn(label,primary?'iphonePrimary':'',handler);
+   b.dataset.action=id;welcome.append(b)
+  }
+  if(direct()&&!agents)action('bubble',l('מג׳יני לג׳יני','Genie to Genie'),()=>window.genieDirect.open(),true);
+  if(!people)action('agents',l('חיבור לסוכן שלי','Connect an agent'),connect,agents||!direct());
+  if(!agents)action('write',notes.name,openNotes);
+  action('settings',l('התראות והרשאות','Notifications and permissions'),()=>window.geniePermissions.open());
+  window.genieWide?.enhance(welcome);empty.replaceWith(welcome)
  }
  function calls(){
   pageTitle(l('שיחות','Calls'));
@@ -138,6 +145,7 @@ window.genieIphone=(()=>{
   Object.assign(wishTabs,{wishes:l('למעקב','Tracked'),tasks:l('משימות','Tasks')});
   Object.assign(families,{booking:l('הזמנות','Booking'),art:l('יצירה','Creative'),plan:l('תכנון','Plans'),personal:l('אישי','Personal')});
   notes.name=l('הפתקים שלי','Personal notes');
+  window.genieWide?.labels();
   by('inboxMore').setAttribute('aria-label',l('אפשרויות נוספות','More options'));
   by('leaveRoom').setAttribute('aria-label',l('חזרה','Back'));
   by('roomMore').setAttribute('aria-label',l('אפשרויות נוספות','More options'))
@@ -169,8 +177,9 @@ window.genieIphone=(()=>{
    raf=0;
    const s=getComputedStyle(probe),inset=side=>parseFloat(s['padding'+side])||0;
    const left=inset('Left'),right=inset('Right'),top=inset('Top'),bottom=inset('Bottom');
-   const width=innerWidth-left-right,landscape=innerWidth>innerHeight;
-   const ratio=landscape?Math.min(1,width/W):Math.min(1.18,width/W);
+   const wide=window.genieWide.enabled();
+   const width=innerWidth-left-right,landscape=!wide&&innerWidth>innerHeight;
+   const ratio=wide?1:landscape?Math.min(1,width/W):Math.min(1.18,width/W);
    if(ratio<=0)return;
    const typing=!!v&&v.scale===1&&innerHeight-v.height>Math.max(55,bottom);
    const y=typing?Math.max(0,v.offsetTop):0,edge=typing?v.height:innerHeight-bottom;
@@ -179,16 +188,17 @@ window.genieIphone=(()=>{
    last=signature;
    const pinHistory=stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
    const height=innerHeight/ratio,head=top/ratio,foot=(innerHeight-edge)/ratio;
-   const dock=typing?edge/ratio:edge/ratio-(landscape?60:80);
+   const dock=wide?edge:typing?edge/ratio:edge/ratio-(landscape?60:80);
    const values={
     '--view-width':width/ratio,'--device-left':left,'--device-right':right,'--device-width':width,
     '--view-height':height,'--content-top':head+(landscape?3:7),'--safe-head':head,
     '--safe-end':foot,'--usable':height-foot-head,'--dock-space':height-dock,'--dock-y':dock*ratio,
-    '--inbox-height':Math.max(0,dock-(landscape?9:threadGap)),'--iphone-y':y,'--center-y':(head+height-foot)/2
+    '--inbox-height':wide?edge:Math.max(0,dock-(landscape?9:threadGap)),'--iphone-y':y,'--center-y':(head+height-foot)/2
    };
    for(const [key,value] of Object.entries(values))stage.style.setProperty(key,value+'px');
    stage.style.setProperty('--ratio',ratio);
    stage.deviceLayout={height,head,foot,typing,dock,ratio,landscape,width:width/ratio};
+   window.genieWide.apply(wide);
    stage.classList.toggle('landscape',landscape);stage.toggleAttribute('data-ime',typing);
    stage.dispatchEvent(new CustomEvent('deviceviewport',{detail:{pinHistory}}))
   }
@@ -201,7 +211,7 @@ window.genieIphone=(()=>{
  function start(){
   if(started)return;
   started=true;
-  language(document.documentElement.lang);
+  language(document.documentElement.lang);window.genieWide.init();
   const stored=localRead(deskKey,null);
   if(Array.isArray(stored?.projects)&&Array.isArray(stored?.wishes))desk=stored;
   by('inboxMore').onclick=options;
