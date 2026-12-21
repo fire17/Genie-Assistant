@@ -1570,26 +1570,26 @@
             {
               "id": "R252",
               "request": "Show live typing and voice recording activity in the open chat.",
-              "progress": 95,
+              "progress": 96,
               "quality": "verified",
               "priority": 1,
-              "note": "The packed WhatsApp chat animates typing and recording in English and Hebrew. Generated-tone recording, group labels, mixed activity, pause, six-second expiry, disconnect and stale responses passed offline checks. Verify live linked-device events with a peer."
+              "note": "QA 219 passed the Android device lab. The activity tests used the packaged UI extracted from the signed ARM64 APK. They covered Hebrew and English, mixed group activity, recording, expiration, and restoring the header after a pause. Live WhatsApp delivery and visual timing still need a peer check."
             },
             {
               "id": "R435",
               "request": "Share typing and recording with the active WhatsApp conversation while keeping global Incognito and single private visits silent.",
-              "progress": 94,
+              "progress": 96,
               "quality": "verified",
               "priority": 0,
-              "note": "Offline transport, native queue and packed editor tests cover exact state-only packets, Android input, drafts, idle pause, mid-edit privacy, group recording and a unified contact with two routes. Private visits still receive activity. Confirm both directions on two live accounts."
+              "note": "QA 219 includes typing and recording from the selected WhatsApp route. A two-client simulation exercised both directions and Incognito. Native queue tests, Go race tests and packed UI checks passed for private visits, mid-edit privacy, paused recording and delayed focus. A reconnect stayed silent until another edit. Verify with a live peer."
             },
             {
               "id": "R436",
               "request": "Show animated WhatsApp activity in visible inbox rows and restore the original preview, badges and draft when it stops.",
-              "progress": 95,
+              "progress": 96,
               "quality": "verified",
               "priority": 1,
-              "note": "The inbox watches up to 40 visible chats. Synthetic checks cover the original preview, named groups, receipt isolation, both text directions, reduced motion and compact layouts. Confirm on a physical phone with live group activity."
+              "note": "QA 219 tracks up to 40 visible WhatsApp chats. A simulated sender reached the other inbox and its opened chat. A burst of 20 native wake signals required one state refresh. Preview restoration, group names, reduced motion and narrow layouts passed. Confirm physical-device timing with a live group."
             },
             {
               "id": "R253",
