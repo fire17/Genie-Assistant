@@ -469,6 +469,14 @@
               "quality": "verified",
               "priority": 2,
               "note": "The packed Android layout test checks regular names in both directions, Hebrew and English group text, collapsed stacks, unread counts and open messages. Preview formatting keeps explicit bold text. System font fallback varies by device."
+            },
+            {
+              "id": "R442",
+              "request": "Place a Magic button at the top of Main with a sense of anticipation and an animated response to a tap. Reserve the action for later.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 2,
+              "note": "QA 223 includes Magic. Tests on the signed public UI cover tapping, rapid replay, reduced motion and switching sources. Packed phone checks cover English, Hebrew and landscape. The preview triggers no provider or assistant action. Its future function is intentionally deferred."
             }
           ]
         },
