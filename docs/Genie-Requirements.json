@@ -330,7 +330,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 2,
-              "note": "Android test-main-inbox covers English and Hebrew touch dragging, edge scrolling, cancellation, tap arrows, keyboard movement, reload, the active overflow shortcut and isolation from connection actions. Settings are local to the device. Android Checks 308 passed after the grip began handling touch release directly. The order controls shipped in the verified 216 UI. The follow-up regression checks that preview cards stay mounted after a move and reveal the correct switch without changing its state."
+              "note": "Android test-main-inbox covers English and Hebrew touch dragging, edge scrolling, cancellation, tap arrows, keyboard movement, reload, the active overflow shortcut and isolation from connection actions. Settings are local to the device. Android Checks 308 passed after the grip began handling touch release directly. Order controls shipped in 216. Android Checks 320 and Device lab 243 passed for 218. Preview cards stay mounted after a move and reveal the correct switch without changing it. UI update proof 31 verified tap-to-install over cellular from APK 217 to UI 218, release notes and offline restart without replacing the APK."
             },
             {
               "id": "R402",
