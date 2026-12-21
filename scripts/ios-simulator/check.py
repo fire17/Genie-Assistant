@@ -124,7 +124,10 @@ def check(device):
                     time.sleep(6)
             for expected in STEPS:
                 print("Checking", expected, flush=True)
-                result = server.results.get(timeout=120 if expected == "worker" else 45)
+                # SpringBoard may return well before Safari finishes first launch.
+                # This only affects the harness. coldCard keeps its real deadline.
+                timeout = {"install": 180, "worker": 120}.get(expected, 60)
+                result = server.results.get(timeout=timeout)
                 if result != expected:
                     print("Unexpected stage", result, flush=True)
                     raise RuntimeError()
