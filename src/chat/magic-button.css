@@ -1,0 +1,54 @@
+/* Keep the native header's hit box still. Only the light inside it moves. */
+#stage #glass #inbox:has(#magicButton:not([hidden])) #boxTitle{flex:none;margin-inline-end:0}
+#glass #magicButton{
+ position:relative;display:grid;place-items:center;isolation:isolate;
+ width:44px;height:41px;margin-inline-end:auto;border-radius:50%;overflow:visible;
+ background:transparent;touch-action:manipulation;-webkit-tap-highlight-color:transparent
+}
+#magicButton>*{pointer-events:none}
+.magicOrb{
+ position:relative;display:grid;place-items:center;width:35px;height:35px;border-radius:50%;
+ background:radial-gradient(circle at 24% 18%,#a7fcff66,transparent 44%),
+  radial-gradient(circle at 82% 88%,#eb9aff7a,transparent 49%),
+  radial-gradient(circle at 56% 44%,#596cc8,#32366f 63%,#212653);
+ box-shadow:inset 0 0 0 1px #cdfdff83,inset 0 -2px 4px #bddbff42,0 2px 8px #10184b60
+}
+.magicOrb::before,.magicOrbit,.magicBurst{position:absolute;inset:0;border-radius:50%}
+.magicOrb::before{
+ content:'';background:radial-gradient(circle,#d5fbff88,transparent 66%);
+ box-shadow:0 0 11px #83fff185,0 0 19px #a793ff70;opacity:.55
+}
+.magicOrbit{
+ background:conic-gradient(from 35deg,transparent 7%,#ffcfea 20%,transparent 38% 54%,#83faff 73%,#fff 79%,transparent 90%);
+ -webkit-mask:radial-gradient(closest-side,transparent 90%,black 95%);mask:radial-gradient(closest-side,transparent 90%,black 95%)
+}
+#magicButton svg{position:relative;width:33px;height:33px;stroke:none;filter:drop-shadow(0 0 3px #9cedffad)}
+.magicBurst i{
+ position:absolute;inset:0;margin:auto;width:8px;height:10px;opacity:0;
+ background:#affff5;clip-path:polygon(50% 0,64% 38%,100% 50%,64% 62%,50% 100%,36% 62%,0 50%,36% 38%)
+}
+.magicBurst i:nth-child(2n){background:#fff1d7;width:6px;height:7px}
+.magicBurst i:nth-child(3n){background:#f7caff}
+@media(min-width:561px){
+ #stage.landscape #inbox:has(#magicButton:not([hidden])) .lookup{inset-inline-start:149px}
+ #stage.landscape[dir=rtl] #inbox:has(#magicButton:not([hidden])) .lookup{inset-inline-start:129px}
+}
+/* In short split windows leave space for text between the two icon buttons. */
+@media(min-width:561px) and (max-width:666px){
+ #stage.landscape #glass #inbox:has(#magicButton:not([hidden])) #chatKinds{width:76px;font-size:0;gap:4px}
+ #stage.landscape #glass #inbox:has(#magicButton:not([hidden])) #compose{inset-inline-end:184px}
+ #stage.landscape #glass #inbox:has(#magicButton:not([hidden])) .lookup{inset-inline-end:235px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #stage.in-chat #glass:not(.thread,[data-picking]) #inbox:not([inert]) #magicButton{--magic-pulse:genieGlimmer 4.8s ease-in-out infinite;--magic-orbit:genieOrbit 8s linear infinite}
+ .magicOrb::before{animation:var(--magic-pulse,none)}
+ .magicOrbit{animation:var(--magic-orbit,none)}
+ #magicButton:active .magicOrb{transform:scale(.92)}
+ @keyframes genieGlimmer{
+  0%,100%{opacity:.34;transform:scale(.94)}
+  43%{opacity:.74;transform:scale(1.06)}
+  50%{opacity:.54;transform:scale(1)}
+  57%{opacity:.98;transform:scale(1.1)}
+ }
+ @keyframes genieOrbit{to{transform:rotate(360deg)}}
+}

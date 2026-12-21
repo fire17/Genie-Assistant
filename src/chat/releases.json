@@ -1,5 +1,13 @@
 [
   {
+    "version": 221,
+    "title": {"he": "קצת קסם במסך הראשי", "en": "A little Magic on Main"},
+    "changes": {
+      "he": ["ליד הלוגו של ג׳יני מחכה כפתור קסם. לחיצה מפזרת ניצוצות קטנים. בינתיים זו הצצה חזותית בלבד.", "כשהפחתת תנועה מופעלת, הכפתור נשאר שקט ומגיב ללחיצה בשינוי בהירות עדין."],
+      "en": ["Look for the glowing Magic button beside Genie on Main. Tap it for a burst of starlight. For now, it’s a visual preview.", "With reduced motion on, the button stays still and responds to a tap with a gentle fade."]
+    }
+  },
+  {
     "version": 220,
     "title": {"he": "מבט מלמעלה עם SuperLists", "en": "Zoom out to SuperLists"},
     "changes": {

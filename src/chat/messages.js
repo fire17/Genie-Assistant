@@ -542,6 +542,12 @@ function makeList(){
  }
  restore?.()
 }
+let compactSearch=false;
+stage.addEventListener('deviceviewport',()=>{
+ const layout=stage.deviceLayout;
+ const compact=!!layout?.landscape&&layout.width<730&&innerWidth>560;
+ if(compact!==compactSearch){compactSearch=compact;syncInboxSearch()}
+});
 function syncInboxSearch(){
  const label=inboxLabel;
  if(mode==='new'){
@@ -550,7 +556,7 @@ function syncInboxSearch(){
    window.waChat?.live?label('שם או מספר עם קידומת מדינה','Name or number with country code'):
    label('שם איש קשר או שם חדש','Contact name or new name')
  }else{
-  search.placeholder=label(chatKind==='agents'?'חיפוש בשיחות עם סוכנים':chatKind==='both'?'חיפוש בשיחות':'חיפוש בשיחות עם אנשים','Search')
+  search.placeholder=label(compactSearch?'חיפוש':chatKind==='agents'?'חיפוש בשיחות עם סוכנים':chatKind==='both'?'חיפוש בשיחות':'חיפוש בשיחות עם אנשים','Search')
  }
  search.setAttribute('aria-label',search.placeholder)
 }
@@ -559,10 +565,37 @@ function syncDraftHint(){
  if(draft.placeholder!==hint)draft.placeholder=hint;
  if(draft.getAttribute('aria-label')!==hint)draft.setAttribute('aria-label',hint)
 }
+// Feedback only. No provider, assistant or device action is bound to Magic.
+by('magicButton').onclick=event=>{
+ const button=event.currentTarget;
+ if(button.hidden||button.closest('[inert]')||glass.dataset.picking)return;
+ const orb=button.querySelector('.magicOrb');
+ for(const a of button.getAnimations({subtree:true}))if(a.id==='magicTap')a.cancel();
+ const play=(el,frames,duration,delay=0)=>el.animate(frames,{id:'magicTap',duration,delay,easing:'ease-out'});
+ if(reduced.matches){
+  play(orb,[{opacity:.66},{opacity:1}],180);
+  return
+ }
+ play(orb,[
+  {transform:'scale(1)'},{transform:'scale(.85)',offset:.18},
+  {transform:'scale(1.13)',offset:.42},{transform:'scale(1)'}
+ ],640);
+ play(orb.querySelector('svg'),[{transform:'rotate(-12deg)'},{transform:'rotate(360deg)'}],820,80);
+ button.querySelectorAll('.magicBurst i').forEach((spark,i)=>{
+  const angle=(i+.35)*Math.PI/4;
+  const fly=(radius,scale)=>'translate('+Math.cos(angle)*radius+'px,'+Math.sin(angle)*radius*.69+'px) scale('+scale+')';
+  play(spark,[
+   {transform:fly(11,0),opacity:0},{transform:fly(24,1),opacity:1,offset:.25},
+   {transform:fly(i%2?40:49,0),opacity:0}
+  ],640+i%3*70,95+i%2*45)
+ })
+};
 function syncInboxTitle(){
  syncDraftHint();
  const main=mode==='inbox',english=stage.dir==='ltr';
  by('boxTitle').textContent=main?(english?'Genie':'ג׳יני'):mode==='new'?inboxLabel('שיחה חדשה','New chat'):inboxLabel('ארכיון','Archive');
+ const magic=by('magicButton');
+ magic.title=inboxLabel('קסם','Magic');magic.setAttribute('aria-label',magic.title);
  by('compose').setAttribute('aria-label',inboxLabel('שיחה חדשה','New chat'));
  by('inboxMore').setAttribute('aria-label',inboxLabel('אפשרויות','More options'));
  by('exitChat').hidden=main;

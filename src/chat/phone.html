@@ -14,6 +14,24 @@
      <div class="titlebar">
       <button data-i="next" id="exitChat" class="icon" aria-label="חזרה לשיחות" hidden></button>
       <h2 id="boxTitle" tabindex="-1">ג׳יני</h2>
+      <button id="magicButton" type="button" aria-label="קסם" hidden>
+       <span class="magicOrb" aria-hidden="true">
+        <span class="magicOrbit"></span>
+        <svg viewBox="0 0 36 36" fill="none">
+         <defs>
+          <linearGradient id="magicLight" x1="5" y1="5" x2="27" y2="31" gradientUnits="userSpaceOnUse">
+           <stop stop-color="#78fff0"/><stop offset=".48" stop-color="white"/><stop offset=".8" stop-color="#f6e1ff"/><stop offset="1" stop-color="#ffc8a1"/>
+          </linearGradient>
+         </defs>
+         <path fill="url(#magicLight)" d="M16.7 5.5C18.5 14.8 20 16.5 29 19c-9 1.8-10.5 3.4-12.3 12-2-8.6-3.7-10.2-12.2-12C13 16.5 14.7 14.8 16.7 5.5Z"/>
+         <path fill="#c8fffd" d="M16.7 5.5V19H4.5C13 16.5 14.7 14.8 16.7 5.5Z"/>
+         <path fill="#e1ceff" d="M16.7 31V19H29c-9 1.8-10.5 3.4-12.3 12Z"/>
+         <path fill="#fff4e1" d="M26 4q.5 4 4.5 4.5Q26.5 9 26 13q-.5-4-4.5-4.5Q25.5 8 26 4Z"/>
+         <circle cx="8.5" cy="26" r="1.15" fill="#a1ffff"/>
+        </svg>
+       </span>
+       <span class="magicBurst" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      </button>
       <button id="dailyKey" hidden data-i="agents" class="icon mini" aria-label="פעולות מהירות עם ג׳יני"></button>
       <button id="chatKinds" aria-haspopup="menu" aria-controls="menu" aria-expanded="false" aria-label="שיחות עם אנשים וסוכנים"></button>
       <button id="sourceSettings" class="icon" aria-label="עריכת הראשי והחיבורים" aria-controls="chatInfo" hidden></button>

@@ -122,6 +122,8 @@ window.sourceStrip=(()=>{
  });
  function render(){
   const show=mode==='inbox';
+  const magic=by('magicButton'),onMain=show&&inboxMain.active==='main';
+  if(magic.hidden===onMain)magic.hidden=!onMain;
   if(strip.hidden===show)strip.hidden=settings.hidden=!show;
   if(!show)return;
   const current=inboxMain.active,counts=inboxMain.counts();
