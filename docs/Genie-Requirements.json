@@ -2181,7 +2181,7 @@
               "progress": 90,
               "quality": "test",
               "priority": 2,
-              "note": "scripts/test-github-pm.cjs covers the shared channel, return from profile settings, lookup throttling, two-way text, changed IDs and revocation in simulated sessions. Chromium and WebKit passed. Android host compiled and the desktop store passed relaunch tests. Verify live delivery on physical devices. Both people must keep Genie open."
+              "note": "scripts/test-github-pm.cjs covers the shared channel, return from profile settings, lookup throttling, two-way text, changed IDs and revocation in simulated sessions. Two isolated sessions with simulated profiles also exchanged text over the real transport in Chromium and WebKit and across the packaged Android and desktop interfaces. Desktop persistence passed relaunch tests. Verify with two real accounts on physical devices. Both people must keep Genie open."
             }
           ]
         },

@@ -592,7 +592,7 @@ Rank 1 · P0 · 19/156 done · 90% complete · 59/155 good or verified
 - [ ] **R426 · P1 · #112 · 93% · Needs testing** — Offer Genie as the default Android phone with device call controls, an enabled setup option and a way to opt out.
   - Verified the signed 218 update and identical Android bytecode to the emulator-tested 217. The emulator passed role opt-in, opt-out back to Android Phone, call waiting, hold, mute and first-tap reopen after remote or notification hangup. Requires native installation and role approval. Verify multi-SIM, lock-screen behavior and audio on hardware.
 - [ ] **R-GH-PM · P2 · #152 · 90% · Needs testing** — Offer Connect to GitHub in Channels and connections on Android, iPhone, web and desktop. Verify a username automatically after the owner saves a public device code. Exchange private text through Genie with mutually approved contacts.
-  - scripts/test-github-pm.cjs covers the shared channel, return from profile settings, lookup throttling, two-way text, changed IDs and revocation in simulated sessions. Chromium and WebKit passed. Android host compiled and the desktop store passed relaunch tests. Verify live delivery on physical devices. Both people must keep Genie open.
+  - scripts/test-github-pm.cjs covers the shared channel, return from profile settings, lookup throttling, two-way text, changed IDs and revocation in simulated sessions. Two isolated sessions with simulated profiles also exchanged text over the real transport in Chromium and WebKit and across the packaged Android and desktop interfaces. Desktop persistence passed relaunch tests. Verify with two real accounts on physical devices. Both people must keep Genie open.
 
 ### AI provider chats
 

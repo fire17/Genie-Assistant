@@ -75,7 +75,7 @@ function githubSettings(){
   waiting='';clearTimeout(retryTimer);checkAfterLimit=false;area.replaceChildren();status.textContent='';
   lookup.querySelector('bdi').textContent=first
  };
- function submit(automatic){
+ function submit(automatic,allowRecheck=automatic){
   run(async()=>{
    if(linked){
     const jid=await driver.add(input.value,here);
@@ -86,6 +86,15 @@ function githubSettings(){
    if(!here())return;
    if(result.linked){githubSettings();return}
    if(waiting===result.marker){
+    // A saved bio can take a moment to appear in the public profile.
+    // Retry once per return, only on this visible setup screen.
+    if(allowRecheck){
+     status.textContent=l('ממתינים לעדכון הפרופיל ב־GitHub…','Waiting for GitHub to update your profile…');
+     retryTimer=setTimeout(()=>{
+      if(here()&&!document.hidden&&waiting===result.marker)submit(true,false)
+     },3000);
+     return
+    }
     status.textContent=l('הקוד עדיין לא מופיע בפרופיל. לאחר השמירה נסו שוב.','Code not visible yet. Save your GitHub profile and try again.');
     return
    }

@@ -1,5 +1,13 @@
 [
   {
+    "version": 230,
+    "title": {"he": "שיחות פרטיות לפי שם משתמש ב־GitHub", "en": "Private chats by GitHub username"},
+    "changes": {
+      "he": ["פתחו את ערוצים וחיבורים ובחרו בחיבור ל־GitHub. הדביקו את הקוד הציבורי בשורה נפרדת בביו ושמרו. ג׳יני יבדוק כשתחזרו וינסה שוב אם הביו הישן עדיין מופיע.", "הוסיפו זה את זה לפי שם משתמש והשאירו את ג׳יני פתוח בשני המכשירים. הודעות הטקסט עוברות דרך ג׳יני."],
+      "en": ["Open Channels and connections and tap Connect to GitHub. Save the public code on its own line in your GitHub bio. Genie checks when you return and tries again if GitHub still shows the old bio.", "Add each other by username and keep Genie open on both devices to exchange private text in Genie."]
+    }
+  },
+  {
     "version": 226,
     "title": {"he": "תפוצה חכמה ב־SuperLists", "en": "Smart broadcast in SuperLists"},
     "changes": {

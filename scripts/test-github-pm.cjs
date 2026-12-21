@@ -131,9 +131,14 @@ async function pair(p,name,id){
  await p.locator('[data-gh-copy]').tap();
  assert.equal(await p.evaluate(()=>window.copied),marker);
  assert.deepEqual(await p.evaluate(()=>window.openedGitHub),entry===android?true:['https://github.com/settings/profile','_blank','noopener,noreferrer']);
- profiles.get(name).bio='sample account\n'+marker;
+ const publish=()=>{profiles.get(name).bio='sample account\n'+marker};
+ if(entry!==web)publish();
  if(entry===android)await p.locator('[data-gh-lookup]').tap();
  else await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ if(entry===web){
+  await p.locator('.ghStatus').filter({hasText:'Waiting for GitHub'}).waitFor();
+  publish()
+ }
  await p.locator('[data-gh-disconnect]').waitFor()
 }
 async function send(p,text){
