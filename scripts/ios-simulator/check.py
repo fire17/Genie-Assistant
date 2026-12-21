@@ -4,6 +4,7 @@ import queue
 import re
 import subprocess
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -33,11 +34,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?", 1)[0]
         if path == "/":
+            print("Safari requested the PWA", flush=True)
             # Keep /index.html byte-identical for the service worker's integrity check.
             body = (DOCS / "index.html").read_bytes().replace(
                 b"<script>", b'<script src="/__smoke.js"></script><script>', 1)
             return self.reply(200, body, "text/html")
         if path == "/__smoke.js":
+            print("Safari requested the harness", flush=True)
             return self.reply(200, (HERE / "smoke.js").read_bytes(), "text/javascript")
         if not re.fullmatch(r"/(?:index\.html|app\.webmanifest|sw\.js|device/irohman_web_bg\.wasm|iphone/(?:wa/)?[\w.-]+)", path):
             return self.reply(404)
@@ -60,8 +63,19 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def simctl(*args, timeout=45):
-    return subprocess.run(["xcrun", "simctl", *args], check=True, timeout=timeout,
-                          capture_output=True, text=True).stdout.strip()
+    try:
+        return subprocess.run(["xcrun", "simctl", *args], check=True, timeout=timeout,
+                              capture_output=True, text=True, errors="replace").stdout.strip()
+    except subprocess.CalledProcessError as error:
+        # Only the verb, return code and recognized categories are safe to log.
+        categories = ["NSPOSIXErrorDomain", "FBSOpenApplicationServiceErrorDomain",
+                      "com.apple.CoreSimulator", "unavailable", "timed out", "denied", "locked"]
+        print("simctl", args[0], "failed", error.returncode,
+              [label for label in categories if label in error.stderr], flush=True)
+        raise
+    except subprocess.TimeoutExpired:
+        print("simctl", args[0], "timed out", flush=True)
+        raise
 
 
 def iphone():
@@ -85,7 +99,18 @@ def check(device):
         server.results = queue.Queue()
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            simctl("openurl", device, f"http://127.0.0.1:{server.server_port}/")
+            print("Opening Mobile Safari", flush=True)
+            # SpringBoard can still be registering handlers just after first boot.
+            for attempt in range(3):
+                try:
+                    simctl("openurl", device, f"http://127.0.0.1:{server.server_port}/", timeout=90)
+                    break
+                except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                    if not server.results.empty():
+                        break
+                    if attempt == 2:
+                        raise
+                    time.sleep(6)
             for expected in STEPS:
                 print("Checking", expected, flush=True)
                 if server.results.get(timeout=120 if expected == "worker" else 45) != expected:
@@ -104,7 +129,15 @@ def main():
     device = str(UUID(simctl("create", "Genie-Smoke-" + uuid4().hex, model, runtime, timeout=120))).upper()
     try:
         print("Starting simulator", flush=True)
-        simctl("bootstatus", device, "-b", timeout=240)
+        simctl("boot", device, timeout=120)
+        try:
+            simctl("bootstatus", device, timeout=240)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            # Some runtimes report incomplete migration despite reaching SpringBoard.
+            # Safari must still pass each step against the real worker.
+            print("Checking whether Mobile Safari is available after startup", flush=True)
+        print("Waiting for simulator services", flush=True)
+        time.sleep(5)
         check(device)
     finally:
         try:
@@ -116,6 +149,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
+    except Exception as error:
+        print("Check ended with", type(error).__name__, flush=True)
         # simctl errors can contain device identifiers. Only emit fixed status labels.
         raise SystemExit("Simulator smoke test failed at the last reported stage.") from None
