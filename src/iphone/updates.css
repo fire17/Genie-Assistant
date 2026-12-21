@@ -1,0 +1,13 @@
+#releaseSheet .webRepair:not([hidden]){
+ display:flex;align-items:center;gap:12px;justify-content:space-between;
+ margin:0 1px 16px;padding:11px 13px;border-radius:18px;background:#0d1c3438
+}
+#releaseSheet .webRepair button{
+ color:#a7fff0;font:620 14px/1.25 Heebo,system-ui,sans-serif;text-align:start;
+ min-height:44px;padding:3px 0;flex:none;max-width:44%
+}
+#releaseSheet .webRepair small{font:450 13px/1.36 Heebo,system-ui,sans-serif;color:#d3e2ef}
+#releaseSheet .webRepair button:disabled{opacity:.58}
+#stage[data-wa-screen=welcome] #waGate #welcomeRelease:not([hidden]){
+ max-width:calc(100% - 32px);align-self:center;white-space:nowrap
+}

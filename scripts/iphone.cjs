@@ -74,6 +74,9 @@ ${meta}
  patch('window.readGenieRelease(read)','window.genieWebRelease.read()');
  patch("typeof window.GenieHost?.checkUpdates==='function'","!!window.genieWebRelease");
  patch('window.GenieHost.checkUpdates()','window.genieWebRelease.check()');
+ patch("button.setAttribute('aria-busy',String(busy))\n }\n function checkControl", "button.setAttribute('aria-busy',String(busy));window.genieWebRelease?.render(control)\n }\n function checkControl");
+ patch("const welcome=stage.dataset.waScreen==='welcome';\n  if(gateBack", "const welcome=['welcome','webRecovery'].includes(stage.dataset.waScreen);\n  if(gateBack");
+ patch("if(stage.dataset.waScreen!=='welcome')leave()", "if(!['welcome','webRecovery'].includes(stage.dataset.waScreen))leave()");
  patch("function cancelPreference(){\n  if(host.desktop)return;","function cancelPreference(){\n  if(!phoneLink.mobile())return;");
  patch("stopPair(!host.desktop&&cancelToNumber)","stopPair(phoneMode&&phoneLink.mobile()&&cancelToNumber)");
  patch('if(!recover)cancelPreference();','phoneLink.hint(page,next);if(!recover)cancelPreference();');
@@ -90,7 +93,7 @@ ${meta}
  patch("connect-src https://api.open-meteo.com","connect-src blob: wss://web.whatsapp.com "+telegramSockets+" https://gmail.googleapis.com https://www.googleapis.com https://api.open-meteo.com");
  patch('<meta name="theme-color" content="#0d0d17">','<meta name="theme-color" content="#15233a">');
  app=app.replace(/<title>.*?<\/title>/,()=>meta).replace('<link rel="icon" href="data:,">','');
- patch('</style>',[src('chats.css'),src('permissions.css'),src('wa-push.css'),src('workspace/workspace.css'),src('google/access.css'),src('direct.css'),src('mobile.css'),src('desktop.css'),src('welcome.css'),src('install.css'),'</style>'].join('\n'));
+ patch('</style>',[src('chats.css'),src('permissions.css'),src('wa-push.css'),src('workspace/workspace.css'),src('google/access.css'),src('direct.css'),src('mobile.css'),src('updates.css'),src('desktop.css'),src('welcome.css'),src('install.css'),'</style>'].join('\n'));
  // Keep the complete head well inside WhatsApp's first 300 KB, even
  // after the shared interface and embedded fonts grow.
  const sheet=app.match(/<style>([\s\S]*?)<\/style>/);
@@ -109,6 +112,10 @@ ${meta}
  patch('})();\n</script>\n</body>',`\n;${src('chats.js')}\n;${src('desktop.js')}\n;${src('welcome.js')}\n;window.genieIphone.start();\n${src('updates.js')}\nif(window.GenieWhatsApp?.hasSession())window.waChat.start();else window.genieWelcome.start();\n})();\n</script>\n</body>`);
  app=app.replace(/^[ \t]+$/gm,'');
  app=require('./iphone-telegram.cjs')(app);
+ // Page identity is separate from the worker hash. A new controller can
+ // already be active while Safari is still displaying an older document.
+ const pageID=hash(app+sheet[1]).slice(0,20);
+ patch('/*WEB_PAGE*/',pageID);
  for(const match of app.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(match[1]);
  put('app.html',app);
  // Serve the real inbox in place. Keep the previous installed package
@@ -135,14 +142,18 @@ ${meta}
   const optional=Object.fromEntries(companion.map(file=>[(base?'iphone/':'')+'wa/'+file,
    hash(fs.readFileSync(path.join(dir,'wa',file)))]));
   optional[(base?'iphone/':'')+'telegram.js']=hash(fs.readFileSync(path.join(dir,'telegram.js')));
-  const worker=source.replace('/*WEB_RELEASE*/0',String(webNotes[0].version)).replace('/*FILES*/{}',JSON.stringify(files,null,2)).replace('/*WA*/{}',JSON.stringify(optional,null,2));
-  put(base+'sw.js',worker.replace('/*VERSION*/',hash(worker).slice(0,20)))
+  const worker=source.replace('/*WEB_PAGE*/',pageID).replace('/*WEB_RELEASE*/0',String(webNotes[0].version)).replace('/*FILES*/{}',JSON.stringify(files,null,2)).replace('/*WA*/{}',JSON.stringify(optional,null,2));
+  const build=hash(worker).slice(0,20);
+  put(base+'sw.js',worker.replace('/*VERSION*/',build));
+  return (base?'genie-root-':'genie-iphone-')+build
  }
- serviceWorker('',assets,src('sw.js'));
+ const iphoneBuild=serviceWorker('',assets,src('sw.js'));
  const rootAssets=assets.filter(name=>name!=='app.html').map(name=>
   ['index.html','app.webmanifest'].includes(name)?name:path.posix.normalize('iphone/'+name));
- serviceWorker('../',rootAssets,src('sw.js').replace('genie-iphone-','genie-root-')
+ const rootBuild=serviceWorker('../',rootAssets,src('sw.js').replace('genie-iphone-','genie-root-')
   .replace("here('icon-192.png')","here('iphone/icon-192.png')").replaceAll("here('app.html')","here('./')"));
+ // This small file is intentionally outside both workers' allowlists.
+ put('../web-release.json',JSON.stringify({release:webNotes[0].version,root:rootBuild,iphone:iphoneBuild})+'\n');
 }
 module.exports=build;
 if(require.main===module)build(fs.readFileSync(path.join(dir,'../demo/index.html'),'utf8'));

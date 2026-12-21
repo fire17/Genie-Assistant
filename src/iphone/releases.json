@@ -1,5 +1,13 @@
 [
   {
+    "version": 5,
+    "title": {"he": "עדכונים בלי להתחבר מחדש", "en": "Update without signing in again"},
+    "changes": {
+      "he": ["בפתיחה ובחזרה לג׳יני, האפליקציה בודקת אם יש עדכון ומציגה כפתור להתקנה כשהוא מוכן.", "במסך גרסאות ועדכונים אפשר לתקן את קובצי האפליקציה ולפתוח אותה מחדש. השיחות והחיבורים נשמרים."],
+      "en": ["Genie checks for updates when you open or return to the app. Tap the banner when an update is ready.", "In Releases, repair and reopen the app without removing chats or disconnecting accounts."]
+    }
+  },
+  {
     "version": 4,
     "title": {"he": "בדיקת התראות ברקע", "en": "Check background delivery"},
     "changes": {

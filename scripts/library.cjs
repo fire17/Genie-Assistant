@@ -4,7 +4,7 @@ const docs=path.resolve(__dirname,'../docs'),catalog=require('../src/chat/librar
 const ids=new Set(),files=new Set(),audio=new Set();
 const deviceFiles=['app.js','app.css','mic.js','irohman_web.js','irohman_web_bg.wasm','LICENSE.txt'].map(x=>'device/'+x).concat('iphone/irohman_web.js','iphone/telegram.js','iphone/wa-push-sw.js','iphone/google-auth.html','iphone/google-auth.js',...['NOTICE.txt','engine.wasm.gz','sqlite3.mjs','sqlite3.wasm','wasm_exec.js','worker.js'].map(name=>'iphone/wa/'+name));
 const businessFiles=['index.html','cases.js','explorer.js','explorer.css','README.md','ACCEPTANCE.md','INDEPENDENCE.md'].map(x=>'business/'+x);
-const previewFiles=['demo/index.html','app.webmanifest','sw.js','mesh/index.html','mesh/RESEARCH.md',...businessFiles,...['app.html','app.css','index.html','app.webmanifest','icon-180.png','icon-192.png','icon-512.png','genie-chat-v1.jpg','sw.js'].map(name=>'iphone/'+name)];
+const previewFiles=['demo/index.html','app.webmanifest','sw.js','web-release.json','mesh/index.html','mesh/RESEARCH.md',...businessFiles,...['app.html','app.css','index.html','app.webmanifest','icon-180.png','icon-192.png','icon-512.png','genie-chat-v1.jpg','sw.js'].map(name=>'iphone/'+name)];
 function check(file){
  if(!deviceFiles.includes(file)&&!previewFiles.includes(file)&&file!=='genie-peer.py')
  if(!/^composer\/(?:192\.png|512\.png|index\.html|app\.webmanifest|sw\.js)$/.test(file))assert.match(file,/^(?:library\/(?:audio\/)?)?[a-zA-Z0-9-]+\.(?:md|html|mp3|mp4|png|jpg|json|txt)$/);

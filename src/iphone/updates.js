@@ -1,100 +1,181 @@
-// Installed web releases share the inbox banner and release sheet with
-// Android. The service worker verifies the complete update before offering it.
+// The release index is a freshness hint only. Only the scoped worker can
+// offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='/*WEB_PAGE*/',ui=window.genieReleases;
+ const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;
  try{
   prior=Number(localStorage.getItem(lastKey));
-  if(!prior)localStorage.setItem(lastKey,String(current))
+  if(!prior){
+   const migrated=localStorage.getItem('genie.iphone.welcome.v1')==='1'||localStorage.getItem('genie.iphone.wa.session.v1')==='1';
+   if(migrated&&navigator.serviceWorker?.controller)prior=current-1;
+   else localStorage.setItem(lastKey,String(current))
+  }
  }catch{}
  const state={current,installed:current,whatsNew:prior&&prior<current?current:0};
- let reg,waiting,build,applying=false,checked=0;
+ lineArt.updates='M5 6a9 9 0 1 1-2 8M5 2v5H1M12 7v10m-4-4 4 4 4-4';
+ const sw=navigator.serviceWorker,tracked=new WeakSet();
+ let reg,offer,checking,applying=false,repairing=false,checked=0,timer,revision=0,failed=false;
+ let feedback='';
  function change(next){
-  Object.assign(state,next);
-  ui.update(state)
- }
- function tell(worker,op){
-  return new Promise((resolve,reject)=>{
-   const channel=new MessageChannel();
-   const finish=result=>{
-    clearTimeout(timer);channel.port1.close();
-    if(result)resolve(result);else reject(Error('No update response'))
-   };
-   const timer=setTimeout(()=>finish(null),6500);
-   channel.port1.onmessage=event=>finish(event.data);
-   try{worker.postMessage({op,build},[channel.port2])}catch{finish(null)}
-  })
- }
- function idle(){
-  return !document.hidden&&!voiceNote&&!previewURL&&!active&&!glass.dataset.picking&&
-   !stage.matches('[data-wa-screen],[data-peer],[data-setup],[data-ringing],[data-ime]')&&
-   !document.querySelector('dialog[open],[data-outgoing-state="pending"]')&&
-   (chatInfo.hidden||!!by('releaseSheet'))&&window.genieIphone?.readyToUpdate()
- }
- async function observe(){
-  if(applying||!reg)return;
-  const worker=reg.waiting;
-  if(!worker||!reg.active){
-   if(!reg.installing){
-    waiting=null;build=null;
-    change({phase:'',available:0,check:navigator.onLine?'current':'offline'})
-   }
-   return
-  }
-  try{
-   const data=await tell(worker,'webVersion');
-   if(applying||worker!==reg.waiting)return;
-   if(!Number.isSafeInteger(data.release)||data.release<current||!data.build)throw Error();
-   waiting=worker;build=data.build;
-   change({phase:'available',available:data.release,check:'current'})
-  }catch{if(worker===reg.waiting)change({check:'offline'})}
- }
- const tracked=new WeakSet();
- function watch(){
-  const worker=reg.installing;
-  if(!worker||tracked.has(worker))return;
-  tracked.add(worker);
-  worker.addEventListener('statechange',()=>{
-   if(worker.state==='redundant'&&!applying&&!reg.waiting)change({check:'offline'});
-   if(worker.state==='installed'||worker.state==='activated')setTimeout(observe,0)
-  })
- }
- async function check(){
-  if(!reg||!navigator.onLine)return change({check:'offline'});
-  if(applying||state.check==='checking')return;
-  if(reg.waiting)return observe();
-  change({check:'checking'});checked=Date.now();
-  try{
-   await reg.update();watch();await observe()
-  }catch{change({check:'offline'})}
+  Object.assign(state,next);ui.update(state)
  }
  function read(){
   state.whatsNew=0;
   try{localStorage.setItem(lastKey,String(current))}catch{}
  }
+ function bounded(promise,ms=12000){
+  let timeout;
+  return Promise.race([promise,new Promise((_,reject)=>{
+   timeout=setTimeout(()=>reject(Error('Update timed out')),ms)
+  })]).finally(()=>clearTimeout(timeout))
+ }
+ function tell(worker,op,build){
+  const channel=new MessageChannel();
+  const response=new Promise(resolve=>{
+   channel.port1.onmessage=event=>resolve(event.data);
+   worker.postMessage({op,build},[channel.port2])
+  });
+  return bounded(response,op==='webVersion'?7500:60000).finally(()=>channel.port1.close())
+ }
+ function idle(){
+  const gate=stage.dataset.waScreen;
+  return !document.hidden&&!voiceNote&&!previewURL&&!active&&!glass.dataset.picking&&
+   (!gate||gate==='welcome'||gate==='webRecovery')&&!stage.matches('[data-peer],[data-setup],[data-ringing],[data-ime]')&&
+   !document.querySelector('dialog[open],[data-outgoing-state="pending"]')&&
+   (chatInfo.hidden||!!by('releaseSheet'))&&window.genieIphone?.readyToUpdate()
+ }
+ const blocked=()=>notice(inboxLabel('סיימו את הפעולה וחזרו לרשימת השיחות כדי לעדכן','Finish the current task and return to the inbox to update.'));
+ function ready(worker,data){
+  if(!Number.isSafeInteger(data?.release)||data.release<current||!data.build)throw Error('Unexpected update');
+  offer={worker,build:data.build,release:data.release};
+  change({phase:'available',available:data.release,check:'current'})
+ }
+ async function observe(index){
+  if(applying||!reg)return;
+  const worker=reg.waiting||reg.active;
+  if(!worker||!reg.active||reg.installing)return;
+  const ticket=++revision;
+  const data=await tell(worker,'webVersion');
+  if(ticket!==revision||applying||worker!==(reg.waiting||reg.active))return;
+  if(worker===reg.waiting||data.release>current||data.release===current&&data.page&&data.page!==page){
+   return ready(worker,data)
+  }
+  // A partial publish or a failed installation must not look "up to date".
+  const behind=index&&index.release>=current&&index.build!==data.build;
+  offer=null;
+  change({phase:'',available:0,check:failed||behind||!navigator.onLine||data.release!==current?'offline':'current'})
+ }
+ function watch(){
+  const worker=reg.installing;
+  if(!worker||tracked.has(worker))return;
+  tracked.add(worker);
+  worker.addEventListener('statechange',()=>{
+   if(worker.state==='redundant'&&!applying&&reg.active!==worker&&!reg.waiting){
+    failed=true;change({check:'offline'})
+   }
+   if(worker.state==='installed'||worker.state==='activated'){
+    failed=false;
+    setTimeout(()=>observe().catch(()=>change({check:'offline'})),0)
+   }
+  })
+ }
+ function bind(registration){
+  if(!registration||registration.scope!==new URL('./',location.href).href)throw Error('No app worker');
+  if(reg!==registration){
+   reg?.removeEventListener('updatefound',watch);reg=registration;
+   reg.addEventListener('updatefound',watch)
+  }
+  watch()
+ }
+ async function latest(){
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6500);
+  try{
+   const result=await fetch('/web-release.json?check='+Date.now(),{
+    cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal
+   });
+   if(!result.ok)return null;
+   const index=await result.json(),build=root?index.root:index.iphone;
+   if(Number.isSafeInteger(index.release)&&typeof build==='string'&&
+      (root?/^genie-root-[a-f0-9]{20}$/:/^genie-iphone-[a-f0-9]{20}$/).test(build))return {release:index.release,build}
+  }catch{}finally{clearTimeout(timeout)}
+  return null
+ }
+ async function discover(manual){
+  if(!reg)bind(await bounded(window.genieRegisterWeb()));
+  if(reg.waiting)return observe();
+  if(!navigator.onLine)throw Error('Offline');
+  failed=false;
+  const index=await latest();
+  if(applying)return;
+  if(reg.waiting)return observe();
+  if(!manual&&index&&reg.active&&!reg.installing){
+   const data=await tell(reg.active,'webVersion').catch(()=>null);
+   if(data?.build===index.build&&data.release===index.release)return observe(index)
+  }
+  if(!reg.installing){
+   // Explicitly checking on resume matters when WebKit restores a frozen tab.
+   await bounded(reg.update());watch()
+  }
+  if(index&&index.release>=current&&reg.active&&!reg.waiting&&!reg.installing){
+   const active=await tell(reg.active,'webVersion').catch(()=>null);
+   // The CDN may still serve an old sw.js at its usual URL. Only ever
+   // retry the same local script, keyed by a bounded public build ID.
+   if((manual||index.release>current)&&index.build!==active?.build&&!reg.waiting&&!reg.installing){
+    bind(await bounded(window.genieRegisterWeb(index.build)))
+   }
+  }
+  await observe(index)
+ }
+ function check(manual=true){
+  if(applying||repairing)return;
+  if(checking)return checking;
+  clearTimeout(timer);checked=Date.now();feedback='';
+  change({check:'checking'});
+  checking=discover(manual).catch(()=>{
+   if(!applying)change({check:'offline'})
+  }).finally(()=>{
+   checking=null;change({});schedule()
+  });
+  return checking
+ }
+ function schedule(){
+  clearTimeout(timer);
+  if(!document.hidden&&navigator.onLine){
+   timer=setTimeout(()=>check(false),60000)
+  }
+ }
+ function wake(event){
+  clearTimeout(timer);
+  if(document.hidden||!checked)return;
+  if(event?.type==='online'||event?.persisted||Date.now()-checked>3000)check(false);
+  else schedule()
+ }
  async function install(){
-  if(applying||!waiting||waiting!==reg.waiting)return;
-  const blocked=()=>notice(inboxLabel('סיימו את הפעולה וחזרו לרשימת השיחות כדי לעדכן','Finish the current task and return to the inbox to update.'));
+  if(applying||repairing||!offer)return;
   if(!idle())return blocked();
+  const {worker,build}=offer;
+  if(worker===reg.active&&worker.state==='activated'){location.reload();return}
+  if(worker!==reg.waiting)return check();
   applying=true;change({phase:'installing'});
-  const candidate=waiting;
-  let timer;
+  let timeout;
   const finish=()=>{
-   clearTimeout(timer);
-   navigator.serviceWorker.removeEventListener('controllerchange',onChange);
+   clearTimeout(timeout);sw.removeEventListener('controllerchange',onChange);
+   worker.removeEventListener('statechange',onChange);
    applying=false
   };
   const onChange=()=>{
-   if(navigator.serviceWorker.controller!==candidate)return;
+   if(!applying||sw.controller!==worker||worker.state!=='activated')return;
    finish();
    if(idle()){location.reload();return}
-   change({phase:'',available:0,check:'busy'});
+   change({phase:'available',check:'busy'});
    notice(inboxLabel('העדכון יופיע בפתיחה הבאה','The update will appear next time you open Genie.'))
   };
-  navigator.serviceWorker.addEventListener('controllerchange',onChange);
+  sw.addEventListener('controllerchange',onChange);
+  worker.addEventListener('statechange',onChange);
   try{
-   const result=await tell(candidate,'applyWebUpdate');
+   const result=await tell(worker,'applyWebUpdate',build);
    if(!applying)return;
    if(!result.ok){
     if(result.busy){
@@ -103,25 +184,59 @@
     }
     throw Error()
    }
-   timer=setTimeout(()=>{finish();change({phase:'error'});observe()},12000);
+   timeout=setTimeout(()=>{finish();change({phase:'error'})},20000);
    onChange()
   }catch{if(applying){finish();change({phase:'error'})}}
  }
- window.genieWebRelease={check,install,read};
- change({});
- if(!window.genieWebRegistration)return change({check:'offline'});
- window.genieWebRegistration.then(registration=>{
-  if(!registration)return change({check:'offline'});
-  reg=registration;checked=Date.now();
-  reg.addEventListener('updatefound',watch);
-  watch();if(reg.waiting)observe();
-  function resume(){
-   if(document.hidden||applying)return;
-   if(reg.waiting)observe();
-   else if(Date.now()-checked>60000)check()
+ async function repair(){
+  if(checking||applying||repairing)return;
+  if(!idle())return blocked();
+  repairing=true;feedback='';change({check:'checking'});
+  try{
+   await discover(true);
+   if(reg.waiting||offer||reg.installing)return;
+   if(state.check!=='current'||!reg.active)throw Error('Not current');
+   const owner=reg.active;
+   const result=await tell(owner,'repairWebShell');
+   if(!result?.ok||owner!==reg.active)throw Error('Unverified');
+   if(idle()&&by('releaseSheet'))location.reload();
+   else feedback='done'
+  }catch{
+   feedback='failed'
+  }finally{
+   repairing=false;change({check:feedback==='failed'?'offline':state.check});schedule()
   }
-  window.addEventListener('online',resume);
-  window.addEventListener('pageshow',resume);
-  document.addEventListener('visibilitychange',resume)
- })
+ }
+ function render(control){
+  let box=control.nextElementSibling;
+  if(!box?.classList.contains('webRepair')){
+   box=node('div','webRepair');
+   const action=btn('','',event=>{
+    if(event.isTrusted&&event.currentTarget.isConnected&&!event.currentTarget.closest('[hidden],[inert]'))repair()
+   });
+   action.id='webRepairNow';
+   const hint=node('small');hint.setAttribute('role','status');
+   box.append(action,hint);control.after(box)
+  }
+  const label=inboxLabel;
+  box.hidden=!!offer;
+  const action=box.firstChild;
+  action.disabled=!!checking||state.check==='checking'||repairing||applying;
+  action.textContent=repairing?label('בודקים את קובצי האפליקציה…','Checking app files…'):label('תיקון ופתיחה מחדש','Repair and reopen');
+  box.lastChild.textContent=feedback==='failed'?label('התיקון לא הושלם. בדקו את החיבור ונסו שוב. הנתונים נשמרו.','Repair incomplete. Check your connection and try again. Your data is safe.'):
+   feedback==='done'?label('התיקון הושלם. אפשר לפתוח את ג׳יני מחדש.','Repair complete. Reopen Genie when ready.'):
+   label('אם משהו חסר, נרענן רק את קובצי האפליקציה. השיחות והחיבורים יישמרו.','Missing something? Refresh only app files. Keep your chats and connections.')
+ }
+ window.genieWebRelease={check,install,read,render};
+ ui.mountOffer(by('waGate').querySelector('.waShell'),()=>{});
+ change({});
+ if(!sw||!window.genieWebRegistration)return change({check:'offline'});
+ bounded(window.genieWebRegistration).then(registration=>{
+  if(registration)bind(registration);
+  check(false)
+ }).catch(()=>{checked=Date.now();change({check:'offline'});schedule()});
+ window.addEventListener('online',wake);
+ window.addEventListener('pageshow',wake);
+ window.addEventListener('pagehide',()=>clearTimeout(timer));
+ document.addEventListener('visibilitychange',wake)
 })();

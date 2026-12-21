@@ -341,14 +341,22 @@ window.genieInstall = (() => {
  if(!root&&html.dataset.iphone!=='app'){location.replace('./app.html');return}
  if(location.search||location.hash)history.replaceState(null,'',root?'./':'./app.html');
  if('serviceWorker' in navigator){
-  window.genieWebRegistration=navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(reg=>{
-   const refresh=()=>{
-    if(document.hidden)return;
-    navigator.clearAppBadge?.().catch(()=>{});
-
-   };
-   document.addEventListener('visibilitychange',refresh);refresh();return reg
-  }).catch(()=>{})
+  // Keep the exact scope of older Home Screen installs. Reuse a repaired
+  // registration instead of replacing its script URL on every cold start.
+  const sw=navigator.serviceWorker,scope=new URL('./',location.href);
+  window.genieRegisterWeb=async revision=>{
+   const url=new URL('sw.js',scope);
+   if(revision)url.searchParams.set('build',revision);
+   else{
+    const reg=await sw.getRegistration(scope.href).catch(()=>null);
+    const worker=reg?.active||reg?.installing||reg?.waiting;
+    if(reg?.scope===scope.href&&worker&&new URL(worker.scriptURL).pathname===url.pathname)return reg
+   }
+   return sw.register(url.href,{scope:scope.href,updateViaCache:'none'})
+  };
+  window.genieWebRegistration=window.genieRegisterWeb().catch(()=>null);
+  const refresh=()=>{if(!document.hidden)navigator.clearAppBadge?.().catch(()=>{})};
+  document.addEventListener('visibilitychange',refresh);refresh()
  }
 })();
 </script>

@@ -1,7 +1,7 @@
 // Only versioned public files. Never cache chat requests, invitations or recordings.
 const shell={
-  "index.html": "c936d440c9c67c442f0b04d72699d384b3e4a86081d15c7946e97ba401c182ed",
-  "iphone/app.css": "6475e6aef54571b156c10b0c072cb79fbd730168351e65ed187a2c401e831229",
+  "index.html": "59c5cd3f2b984cf953e2b58862a0495e9758207a576e6065c5bc7d4233e67a81",
+  "iphone/app.css": "782709753f1588f7b5b0c710b13dbd85bb1b2f47ccbb8c60fff71e581fd6bfd5",
   "app.webmanifest": "b1b86c2e30eca090c988b95a517c05a80eacab11f5be9aae4f2d4a1c4af08930",
   "iphone/icon-180.png": "f0e1943df7f368cd6b4fe8eec05fda03acd8e2dbe846f44833a5fce053f0a131",
   "iphone/icon-192.png": "e4255c7d4edeb2acdd2c6346a130d53a8104b1ca24a461881a71dc86575eed2f",
@@ -16,10 +16,20 @@ const shell={
   "iphone/wa/sqlite3.wasm": "179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5",
   "iphone/telegram.js": "130ac374fbcd596111dcedd29e68f104ee370779579d9a8d5f5c55ece21804f7"
 };
-const prefix='genie-root-',cacheName=prefix+'afd7d45e0a8c8b68a5d0';
-const release=4;
+const prefix='genie-root-',cacheName=prefix+'0e91fd5ade2f8fa7ca40';
+const release=5;
+const page='3dc7cdc17969fc835a05';
 const here=path=>new URL(path,self.registration.scope).href;
 const allow=new Map([...Object.keys(shell),...Object.keys(optional)].map(path=>[here(path),path]));
+// Keep large public connectors in their own content-addressed caches. A
+// first download by the old app while an update is waiting belongs to both
+// versions when (and only when) the bytes match. Never duplicate a 10 MB
+// binary just because the inbox HTML changed.
+const modules='modules-'+prefix;
+const family=path=>modules+path+':';
+const bucket=path=>optional[path]?family(path)+optional[path]:cacheName;
+const shellName=name=>name.startsWith(prefix)&&/^[a-f0-9]{20}$/.test(name.slice(prefix.length));
+const moduleName=name=>name.startsWith(modules)&&/^[-./\w]+:[a-f0-9]{64}$/.test(name.slice(modules.length));
 // Some persistent WebKit profiles accept Cache.put and subsequently
 // return a miss. Only in that case, store verified public bytes in
 // IndexedDB. Keep this distinct from all chat and pairing databases.
@@ -39,22 +49,40 @@ async function backup(mode,run){
   })
  }finally{db.close()}
 }
-async function prune(active){
+async function versions(){
+ const names=new Set(await caches.keys());
+ // WebKit may have discarded the empty Cache entry while our copy survives.
+ const keys=await backup('readonly',s=>s.getAllKeys()).catch(()=>[]);
+ for(const key of keys)if(Array.isArray(key)&&typeof key[0]==='string')names.add(key[0]);
+ return [...names].reverse()
+}
+async function prune(names){
+ if(!names.size)return;
+ for(const name of names)await caches.delete(name).catch(()=>{});
  await backup('readwrite',store=>{
   const cursor=store.openKeyCursor();
   cursor.onsuccess=()=>{
    const row=cursor.result;if(!row)return;
-   if((row.key[0]===cacheName)!==active)store.delete(row.key);
+   if(names.has(row.key[0]))store.delete(row.key);
    row.continue()
   }
  }).catch(()=>{})
 }
-async function verified(url,expected){
- const response=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error'});
+async function download(url){
+ const response=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
  if(!response.ok)throw Error('Missing public app file');
- const file={bytes:await response.arrayBuffer(),type:response.headers.get('Content-Type')||'application/octet-stream'};
- if(!await matches(file,expected))throw Error('Incomplete site deployment');
- return file
+ return {bytes:await response.arrayBuffer(),type:response.headers.get('Content-Type')||'application/octet-stream'}
+}
+async function verified(url,expected){
+ let file=await download(url);
+ if(await matches(file,expected))return file;
+ // During a Pages rollout an edge may still hold the last release. Give
+ // only a digest mismatch one distinct URL, never a credential or user URL.
+ try{
+  file=await download(url+'?genie_asset='+expected);
+  if(await matches(file,expected))return file
+ }catch{}
+ throw Object.assign(Error('Incomplete site deployment'),{mismatch:true})
 }
 async function matches(file,expected){
  const digest=await crypto.subtle.digest('SHA-256',file.bytes);
@@ -63,64 +91,116 @@ async function matches(file,expected){
 function restore(file){
  return new Response(file.bytes,{headers:{'Content-Type':file.type}})
 }
-async function save(cache,url,file){
+async function save(name,url,file,replacing=false){
+ let cache;
  try{
+  cache=await caches.open(name);
   await cache.put(url,restore(file));
-  if(await cache.match(url))return
+  if(await cache.match(url)){
+   // Never let a stale fallback undo a repair after cache eviction.
+   if(replacing)await backup('readwrite',s=>s.delete([name,url])).catch(()=>{});
+   return
+  }
  }catch{}
- await backup('readwrite',store=>store.put(file,[cacheName,url]));
+ await backup('readwrite',store=>store.put(file,[name,url]));
  // Avoid duplicate copies on disk if this cache claims to accept writes.
- await cache.delete(url).catch(()=>{})
+ if(cache)await cache.delete(url).catch(()=>{})
 }
-// Reuse only public assets with a matching digest. Carry previously loaded
-// connectors into the new cache before the old worker and cache go away.
-// A partially published update must leave the working installation intact.
-async function previous(names,url){
- for(const name of names){
-  const cached=await (await caches.open(name)).match(url).catch(()=>null);
-  if(cached)return {bytes:await cached.arrayBuffer(),type:cached.headers.get('Content-Type')};
-  const stored=await backup('readonly',s=>s.get([name,url])).catch(()=>null);
-  if(stored)return stored
+async function read(name,url){
+ const saved=await caches.match(url,{cacheName:name}).catch(()=>null);
+ if(saved)return saved;
+ const copy=await backup('readonly',store=>store.get([name,url])).catch(()=>null);
+ if(copy)return restore(copy)
+}
+// Verify even apparently complete entries during an update or repair. Only
+// the fixed shell and previously downloaded optional assets are eligible.
+async function prepare(names,mode){
+ const pending=allow.entries();
+ async function populate(){
+  for(const [url,path] of pending){
+   const name=bucket(path),expected=shell[path]||optional[path];
+   if((mode==='activate'||mode==='apply')&&(!optional[path]||names.includes(name)))continue;
+   const known=mode==='repair'?[name]:names.filter(n=>n===name||shellName(n)||
+    optional[path]&&moduleName(n)&&n.startsWith(family(path)));
+   let present=false,valid=false;
+   for(const n of known){
+    const response=await read(n,url);
+    if(!response)continue;
+    present=true;
+    const bytes=await response.arrayBuffer().catch(()=>null);
+    if(!bytes||!await matches({bytes},expected))continue;
+    if(n!==name)await save(name,url,{bytes,type:response.headers.get('Content-Type')});
+    valid=true;break
+   }
+   if(valid||mode==='activate'||optional[path]&&!present)continue;
+   await save(name,url,await verified(url,expected),present)
+  }
  }
+ // Keep memory bounded on mobile. Drain both writers before rollback.
+ const results=await Promise.allSettled([populate(),populate()]);
+ for(const result of results)if(result.status==='rejected')throw result.reason
 }
 self.addEventListener('install',event=>event.waitUntil((async()=>{
- const cache=await caches.open(cacheName);
- try{
-  const names=(await caches.keys()).filter(k=>k.startsWith(prefix)&&k!==cacheName).reverse();
-  const pending=allow.entries();
-  async function populate(){
-   for(const [url,path] of pending){
-    const prior=await previous(names,url);
-    if(!prior&&!shell[path])continue;
-    const expected=shell[path]||optional[path];
-    const file=prior&&await matches(prior,expected)?prior:await verified(url,expected);
-    await save(cache,url,file)
-   }
-  }
-  // Keep memory bounded on mobile. Drain both writers before rollback.
-  const results=await Promise.allSettled([populate(),populate()]);
-  for(const result of results)if(result.status==='rejected')throw result.reason
- }catch(error){await prune(false);await caches.delete(cacheName);throw error}
+ const names=await versions();
+ try{await prepare(names,'install')}
+ catch(error){
+  // A manual registration with a new script URL can reinstall the same
+  // build. Never roll back by deleting a working or waiting app's files.
+  if(!names.includes(cacheName))await prune(new Set([cacheName]));
+  throw error
+ }
  // Let the previous app finish. Never reload an active conversation or recording.
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- for(const n of await caches.keys())if(n!==cacheName&&n.startsWith(prefix))await caches.delete(n);
- await prune(true);
+ try{
+  const names=await versions();
+  // The last per-build worker may have downloaded a connector AFTER
+  // installation. Import matching late arrivals without blocking on network.
+  await prepare(names,'activate');
+  const keep=new Set([cacheName,...Object.keys(optional).map(bucket)]);
+  await prune(new Set(names.filter(n=>!keep.has(n)&&(shellName(n)||moduleName(n)))))
+ }catch{} // On storage trouble keep previous copies for the next upgrade.
  await self.clients.claim()
 })()));
+let repairing;
+function repair(){
+ if(!repairing)repairing=prepare([],'repair').finally(()=>{repairing=null});
+ return repairing
+}
 // Only an installed shell can activate its own waiting update. Do not
 // replace another open copy or interrupt work in a different window.
 self.addEventListener('message',event=>{
  const client=event.source,port=event.ports?.[0],op=event.data?.op;
- if(!port||client?.type!=='window'||!['webVersion','applyWebUpdate'].includes(op))return;
+ if(!port||client?.type!=='window'||!['webVersion','applyWebUpdate','repairWebShell'].includes(op))return;
  const entry=here('./');
- const isEntry=url=>url===entry||url===here('./')||url===here('index.html');
+ const isEntry=value=>{
+  try{
+   const url=new URL(value);
+   url.search=url.hash='';
+   return [entry,here('./'),here('index.html')].includes(url.href)
+  }catch{return false}
+ };
  if(!isEntry(client.url))return;
- if(op==='webVersion'){port.postMessage({build:cacheName,release});return}
+ if(op==='webVersion'){port.postMessage({build:cacheName,release,page});return}
+ if(op==='repairWebShell'){
+  if(event.data.build&&event.data.build!==cacheName){port.postMessage({ok:false});return}
+  event.waitUntil(repair().then(()=>port.postMessage({ok:true}),()=>port.postMessage({ok:false})));
+  return
+ }
  if(event.data.build!==cacheName)return;
  event.waitUntil((async()=>{
-  const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-  if(windows.some(w=>w.id!==client.id&&isEntry(w.url))){port.postMessage({busy:true});return}
+  const busy=async()=>{
+   const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+   return windows.some(w=>isEntry(w.url)&&(w.id!==client.id||w.visibilityState==='hidden'))
+  };
+  if(await busy()){port.postMessage({busy:true});return}
+  // A newly used module might have changed in this release. Fetch only
+  // that gap before switching. Never activate late after a slow download
+  // or displace a second app that opened during preparation.
+  const start=Date.now();
+  await prepare(await versions(),'apply');
+  if(Date.now()-start>5000){port.postMessage({ok:false});return}
+  if(await busy()){port.postMessage({busy:true});return}
   await self.skipWaiting();
   port.postMessage({ok:true})
  })().catch(()=>port.postMessage({ok:false})))
@@ -133,12 +213,9 @@ self.addEventListener('fetch',event=>{
  const key=url.href===here('./')?here('./index.html'):url.href;
  if(!allow.has(key))return;
  event.respondWith((async()=>{
-  const cache=await caches.open(cacheName);
-  const saved=await cache.match(key).catch(()=>null);
+  const path=allow.get(key),name=bucket(path);
+  const saved=await read(name,key);
   if(saved)return saved;
-  const copy=await backup('readonly',store=>store.get([cacheName,key])).catch(()=>null);
-  if(copy)return restore(copy);
-  const path=allow.get(key);
   // The companion is an optional download. Cached bytes are public code.
   // In particular no message history or media URLs reach this cache.
   let file;
@@ -146,12 +223,12 @@ self.addEventListener('fetch',event=>{
   catch(error){
    // Only a fixed, public connector asset can get one more network read.
    // Never replay an API call, message, sign-in or WebSocket handshake.
-   if(!optional[path]||self.navigator.onLine===false)throw error;
+   if(!optional[path]||error.mismatch||self.navigator.onLine===false)throw error;
    await new Promise(resolve=>setTimeout(resolve,400));
    try{file=await verified(key,optional[path])}
    catch{return Response.error()}
   }
-  try{await save(cache,key,file)}catch{}
+  try{await save(name,key,file)}catch{}
   return restore(file)
  })())
 });

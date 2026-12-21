@@ -27,6 +27,9 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/iphone/node_modules"
           node scripts/test-iphone.cjs
           node scripts/test-iphone-updates.cjs
+          node scripts/test-iphone-sw-lifecycle.cjs
+          node scripts/test-iphone-upgrade-continuity.cjs
+          node scripts/test-iphone-web-recovery.cjs
           node scripts/test-iphone-local-alerts.cjs
           node scripts/test-web-welcome.cjs
           GENIE_TEST_WA_UI=1 node --test scripts/test-wa-client.cjs

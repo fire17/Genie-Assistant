@@ -3354,6 +3354,14 @@
               "note": "Mobile Safari on iOS Simulator 26.5 passed the root install guide and welcome using a simulated standalone flag (run 50879107185). Chrome and WebKit reopened both entry points offline. Verify actual Home Screen installation and launch on hardware."
             },
             {
+              "id": "R464",
+              "request": "Keep installed web apps current without Genie Link. Show available updates on launch and return, and let users repair and reopen without deleting the app, reconnecting accounts or losing local chats.",
+              "progress": 95,
+              "quality": "test",
+              "priority": 0,
+              "note": "Chrome and WebKit covered both install paths, updates from two older generations, damaged downloads and repair. Synthetic linked WhatsApp history, drafts and preferences survived offline reopening. Pre-banner installs may need one full close and reopen. Verify a previously installed iPhone Home Screen app on hardware."
+            },
+            {
               "id": "R444",
               "request": "Use the shared Genie inbox and conversation controls in the iPhone browser app, with real chats, notes and provider connections wherever supported.",
               "progress": 83,
@@ -3574,7 +3582,7 @@
               "progress": 99,
               "quality": "verified",
               "priority": 1,
-              "note": "The Android and browser inboxes share a banner and bilingual release sheet. Signed emulators covered Android activation. Chrome and WebKit covered a web update, damaged download, second window, offline restart and one-time notes. Check the first post-upgrade launch on physical devices."
+              "note": "Android and browser inboxes share a banner and bilingual release sheet. Signed emulators covered Android activation. Chrome and WebKit covered a welcome screen update, stale downloads, two windows, offline restarts and one-time notes. Verify the first launch after updating physical devices."
             },
             {
               "id": "R309",

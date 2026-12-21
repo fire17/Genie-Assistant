@@ -107,7 +107,8 @@ window.genieWelcome=(()=>{
   heading.tabIndex=-1;
   const again=btn(l('ניסיון נוסף','Try again'),'waAction',retry);
   const exit=btn(resume?l('דילוג לעת עתה','Skip for now'):l('חזרה','Back'),'waText webRecoveryBack',back);
-  page.append(heading,node('p','waCopy',copy),again,exit);
+  const updates=btn(l('גרסאות ועדכונים','Releases and updates'),'waText webRecoveryUpdates',()=>window.genieReleases.open());
+  page.append(heading,node('p','waCopy',copy),again,updates,exit);
   heading.focus({preventScroll:true})
  }
  // A clipboard write on iOS must stay in the tap gesture. Read only the
@@ -136,6 +137,7 @@ window.genieWelcome=(()=>{
  document.addEventListener('keydown',event=>{
   if(event.key!=='Escape'||event.defaultPrevented||
      !['welcome','options','number','pairing','code','qrRetry','webRecovery'].includes(stage.dataset.waScreen))return;
+  if(by('releaseGate'))return;
   const skip=by('waGate').querySelector('.webWelcomeSkip,.webRecoveryBack');
   if(skip)skip.click();
   else if(!window.waChat.back())return;
