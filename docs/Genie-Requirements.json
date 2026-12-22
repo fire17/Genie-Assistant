@@ -2312,10 +2312,10 @@
             {
               "id": "R371",
               "request": "Offer personal ChatGPT plan sign-in from the phone with an explicit spending safeguard. In Codex, default to the official browser login used by /login. Offer device codes only on explicit selection. Never switch to codes automatically.",
-              "progress": 92,
+              "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "The standard flow passes the validated authorization URL intact to the system browser. Codex owns the local callback and credentials. Protocol and UI tests cover the separate code option, failures and cancellation. Plan-only use still relies on a user confirmation of spending settings. Verify real browser return on a phone."
+              "note": "The signed Android build reached a phone. A clean local Codex process accepted the native browser login and returned a simulated denial without a code fallback or stored credentials. The user can separately choose a device code. Spending preferences still require user confirmation. Recheck the complete approval and return path on Android."
             },
             {
               "id": "R372",
@@ -2439,11 +2439,11 @@
             },
             {
               "id": "R-JERRY-LIVE",
-              "request": "Open Jerry from a cat button in the Android inbox header. Talk through the on-device Codex subscription with automatic model choice or a request for GPT-Live 1.1 or 1.2. Offer Jerry as a hidden option with the shortcut visible by default on personalized installations. Offer direct Codex sign-in from the cat with a clear connected state. Start the microphone only from an explicit call action. Use the same default browser sign-in as the unmodified Codex runtime.",
-              "progress": 91,
+              "request": "Open Jerry from a cat button in the Android inbox header. Talk through the on-device Codex subscription with automatic model choice or a request for GPT-Live 1.1 or 1.2. Offer Jerry as a hidden option with the shortcut visible by default on personalized installations. Offer direct Codex sign-in from the cat with a clear connected state. Start the microphone only from an explicit call action. Use the same default browser sign-in as the unmodified Codex runtime. Make Auto, Live 1.1 and Live 1.2 use the stock on-device Codex voice transport. Distinguish model rejection from connection failures. Show the returned model when available and require a tap to retry with Auto.",
+              "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "Signed setup reached a phone. Jerry starts the standard Codex login and keeps a separate device-code action. Packaged Hebrew and English checks cover account state, browser return, no automatic mic, cancellation, model selection, mute and synthetic audio. Confirm a real sign-in, the actual model and two-way voice response on a phone."
+              "note": "Signed 254 reached a phone but startup could fail across model choices. The live-only tunnel now admits the official Codex WebRTC sideband through authenticated TLS forwarding. Tests cover ordinary-session denial, forged hosts, bad credentials, all three choices, Codex model suffixes, explicit Auto retry, delayed reports, mic state and connection failures in four layouts. Verify account entitlement, negotiated model, voice and reply on a physical Android phone."
             },
             {
               "id": "R475",
@@ -3416,7 +3416,7 @@
               "request": "Deliver the first usable signed phone build immediately. Continue verification and improvements in parallel, then send any follow-up fixes. Prefer regular updates and compatible OTA releases. Use an already authorized paired install for time-sensitive native changes.",
               "progress": 100,
               "quality": "verified",
-              "note": "Signed updates reached Android devices through the update feed and paired installation. Delivery and reported installation are verified separately.",
+              "note": "Signed updates reached Android devices through the update feed and paired installation. Delivery and reported installation are verified separately. Large signed package uploads have a longer timeout after a public delivery stalled. Metadata operations retain their short timeout.",
               "priority": 0
             },
             {

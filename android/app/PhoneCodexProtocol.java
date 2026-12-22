@@ -574,6 +574,21 @@ final class PhoneCodexProtocol {
     static boolean liveModel(String model) {
         return "".equals(model)||"gpt-live-1.1".equals(model)||"gpt-live-1.2".equals(model);
     }
+    // Keep raw upstream diagnostics, account details and SDP out of the UI.
+    static String liveFailure(JSONObject event,String fallback) {
+        if(event==null)return fallback;
+        String detail=(event.optString("code","")+" "+event.optString("message","")+" "+
+            event.optString("error","")).toLowerCase(Locale.ROOT);
+        if(detail.contains("rate_limit")||detail.contains("rate limit")||detail.contains("too many requests")
+                ||detail.contains("quota")||detail.contains("429"))return "limit";
+        if(detail.contains("model")&&(detail.contains("not found")||detail.contains("not_found")||
+                detail.contains("unsupported")||detail.contains("not supported")||detail.contains("invalid")
+                ||detail.contains("unavailable")||detail.contains("access")))return "live-model";
+        if(detail.contains("sideband")||detail.contains("websocket")||detail.contains("connect error")||
+                detail.contains("dns")||detail.contains("network")||detail.contains("timed out"))return "live-link";
+        if(detail.contains("sdp"))return "live-sdp";
+        return fallback;
+    }
     static boolean audioSdp(String sdp) {
         if(sdp==null||sdp.length()>65536||!sdp.startsWith("v=0\r\n")||sdp.indexOf('\0')>=0)return false;
         int audio=0,data=0;
@@ -605,7 +620,8 @@ final class PhoneCodexProtocol {
             "transport",obj("type","webrtc","sdp",offer),"prompt",persona,
             "initialItems",new JSONArray().put(obj("role","developer","text",persona)),
             "includeStartupContext",false,"clientManagedHandoffs",true,"flushTranscriptTailOnSessionEnd",false);
-        if(!model.isEmpty())params.put("model",model);
+        // Match Codex v3's published 1.1 ID. Auto leaves the choice with Codex.
+        if(!model.isEmpty())params.put("model","gpt-live-1.1".equals(model)?"gpt-live-1.1-codex":model);
         state.start(this,thread,obj("id",++seq,"method","thread/realtime/start","params",params));
         boolean accepted=false,answered=false;
         String pending=null;
@@ -614,7 +630,8 @@ final class PhoneCodexProtocol {
                 JSONObject frame=receive(false);
                 if(state.stopped())return;
                 if(!frame.has("method")&&Integer.valueOf(seq).equals(frame.opt("id"))){
-                    require(!frame.has("error")&&frame.optJSONObject("result")!=null,"unsupported");
+                    if(frame.has("error"))throw new Blocked(liveFailure(frame.optJSONObject("error"),"live-start"));
+                    require(frame.optJSONObject("result")!=null,"live-start");
                     accepted=true;
                     if(pending!=null){sink.event("answer",pending);pending=null;}
                     continue;
@@ -625,12 +642,12 @@ final class PhoneCodexProtocol {
                 switch(method){
                     case "thread/realtime/sdp":
                         String sdp=string(p,"sdp");
-                        require(!answered&&audioSdp(sdp),"unsupported");
+                        require(!answered&&audioSdp(sdp),"live-sdp");
                         answered=true;
                         if(accepted)sink.event("answer",sdp);else pending=sdp;
                         break;
                     case "thread/realtime/started":
-                        require("v3".equals(string(p,"version")),"unsupported");
+                        require("v3".equals(string(p,"version")),"live-version");
                         break;
                     case "thread/realtime/transcript/done":
                     case "thread/realtime/transcript/delta":
@@ -642,8 +659,9 @@ final class PhoneCodexProtocol {
                         }
                         break;
                     case "thread/realtime/closed":
-                        require(accepted&&answered,"unsupported");return;
-                    case "thread/realtime/error":throw new Blocked("unsupported");
+                        require(accepted&&answered,"live-closed");return;
+                    case "thread/realtime/error":
+                        throw new Blocked(liveFailure(p,answered?"live-link":"live-session"));
                 }
             }
         }finally{state.finish();}

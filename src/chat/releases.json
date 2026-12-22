@@ -1,5 +1,13 @@
 [
   {
+    "version": 256,
+    "title": {"he": "חיבור קולי לג׳רי", "en": "Jerry voice connection"},
+    "changes": {
+      "he": ["תיקנו חסימה בחיבור הקולי של Codex באנדרואיד וזיהוי של שמות מודלים. אם המודל שבחרתם לא זמין, אפשר לנסות בחירה אוטומטית בלחיצה אחת.", "ג׳רי מציג בנפרד בעיות בחיבור השמע ובפתיחת השיחה."],
+      "en": ["Fixed a blocked Codex voice connection on Android and recognition of Codex model names. If a model is unavailable, tap Try Auto to let Codex choose.", "Jerry now distinguishes audio connection problems from session startup errors."]
+    }
+  },
+  {
     "version": 255,
     "title": {"he": "חיפוש ללא מסגרת", "en": "Borderless search"},
     "changes": {

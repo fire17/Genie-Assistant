@@ -180,7 +180,18 @@
    account:t('החשבון השתנה. יש להתחבר שוב','Account changed. Reconnect to Codex'),
    blocked:t('החיבור אינו זמין כרגע','This connection is unavailable'),
    limit:t('הגעת למגבלת השימוש','Usage limit reached'),
-   unsupported:t('הדגם או השיחה אינם זמינים בחיבור הזה','This session or model is unavailable'),
+   'live-model':t('המודל שבחרת לא זמין','Selected model unavailable'),
+   'live-link':t('חיבור הקול ל־Codex נותק','Codex voice connection lost'),
+   'live-start':t('Codex דחה את פתיחת השיחה','Codex declined the call request'),
+   'live-session':t('Codex לא הצליח לפתוח שיחה','Codex couldn’t open a voice session'),
+   'live-version':t('גרסת הקול אינה תואמת','Incompatible Codex voice version'),
+   'live-sdp':t('חיבור השמע לא הושלם','Couldn’t negotiate audio'),
+   'live-closed':t('השיחה נסגרה בזמן החיבור','Call closed while connecting'),
+   'live-browser':t('דרוש עדכון ל־Android WebView','Update Android WebView for voice'),
+   'live-device':t('לא ניתן להפעיל שמע במכשיר','Couldn’t start device audio'),
+   'live-event':t('שירות הקול החזיר שגיאה','Voice service returned an error'),
+   offline:t('חיבור השמע נכשל','Voice connection failed'),
+   unsupported:t('חיבור הקול נדחה','Voice connection declined'),
    timeout:t('החיבור ארך זמן רב מדי','Connection timed out'),
    ended:t('השיחה הסתיימה','Call ended'),
    sound:t('השמע לא זמין כרגע','Audio playback unavailable'),
@@ -188,6 +199,8 @@
   })[reason]||t('לא ניתן להתחבר כרגע','Could not connect right now');
   if(!x.setup.hidden)show(x.start,false);
   x.start.textContent=native.jerryHasMic()?t('שיחה חיה','Start live call'):t('לאפשר מיקרופון','Allow microphone');
+  x.tryAuto=!!x.model&&reason==='live-model';
+  if(x.tryAuto)x.start.textContent=t('ניסיון בבחירה אוטומטית','Try Auto');
   x.setup.textContent=reason==='update'?t('עדכון Codex','Update Codex'):t('חיבור Codex','Connect Codex');
   if(onboarding&&!x.setup.hidden)setup(reason==='account'?'signin':reason)
  }
@@ -213,6 +226,10 @@
   for(const b of x.picker.children)b.onclick=()=>{
    if(session||x.picker.hidden)return;
    x.model=b.dataset.model;
+   if(x.tryAuto){
+    x.tryAuto=false;
+    x.start.textContent=native.jerryHasMic()?t('שיחה חיה','Start live call'):t('לאפשר מיקרופון','Allow microphone')
+   }
    for(const other of x.picker.children)other.setAttribute('aria-pressed',String(other===b));
    x.status.textContent=x.model?t('בכפוף לזמינות בחשבון','Subject to account availability'):t('בחירת המודל של Codex','Codex chooses the model')
   };
@@ -227,7 +244,11 @@
    if(onboarding)return check(x,true);
    close();native.request(2147483646,JSON.stringify({op:'manage',provider:'codex'}))
   };
-  x.start.onclick=e=>{if(e.isTrusted&&x.start.isConnected&&!x.start.hidden)start()};
+  x.start.onclick=e=>{
+   if(!e.isTrusted||!x.start.isConnected||x.start.hidden)return;
+   if(x.tryAuto)x.picker.firstElementChild.click();
+   start()
+  };
   x.end.onclick=()=>finish('ended');
   x.mute.onclick=e=>{
    if(!e.isTrusted||!session?.started||!x.mute.isConnected)return;
@@ -244,7 +265,7 @@
   if(session||!screen||screen.phase)return;
   screen.away=false;delete dialog.dataset.setup;
   if(call||voiceNote||onCall()||document.hidden)return finish('busy');
-  if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)return finish('unsupported');
+  if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)return finish('live-browser');
   const x=screen,s=session={key:Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join(''),model:x.model};
   show(x.picker,false);show(x.start,false);show(x.end,true);x.end.textContent=t('ביטול','Cancel');
   dialog.dataset.phase='waiting';x.status.textContent=t('מתחברים…','Connecting…');
@@ -259,7 +280,7 @@
    window.peerBubble?.pause?.();
    s.context=new AudioContext();s.context.resume().catch(()=>{if(session===s)finish('sound')});
    s.granted=true;native.jerryStart(s.key,s.model)
-  }catch{finish('unsupported')}
+  }catch{finish('live-device')}
  }
  function meter(s,stream){
   const source=s.context.createMediaStreamSource(stream),meter=s.context.createAnalyser();
@@ -303,15 +324,23 @@
   events.onmessage=e=>{
    if(s!==session||typeof e.data!=='string'||e.data.length>65536)return;
    let msg;try{msg=JSON.parse(e.data)}catch{return}
-   if(msg?.type==='error')return finish(msg.error?.code==='rate_limit_exceeded'?'limit':'unsupported');
-   if(msg?.type!=='session.started'||s.started)return;
+   if(msg?.type==='error'){
+    const code=msg.error?.code;
+    return finish(code==='rate_limit_exceeded'?'limit':
+     ['model_not_found','invalid_model','unsupported_model'].includes(code)?'live-model':'live-event')
+   }
+   if(msg?.type!=='session.started'&&msg?.type!=='session.updated')return;
    const reported=msg.session?.model||msg.model;
-   const verified=typeof reported==='string'&&/^gpt-live-1[.][12](-[0-9-]+)?$/.test(reported);
-   if(s.model&&reported&&(!verified||!reported.startsWith(s.model)))return finish('unsupported');
+   const family=typeof reported==='string'&&/^(gpt-live-1\.[12])(?:-codex)?(?:-\d{4}-\d\d-\d\d)?$/.exec(reported);
+   if(s.model&&reported&&(!family||family[1]!==s.model))return finish('live-model');
+   if(family)s.confirmed=reported;
+   // A model update can refine the label. It must never grant or restore the mic.
+   if(s.started){if(s.confirmed)screen.version.textContent=s.confirmed;return}
+   if(msg.type!=='session.started')return;
    if(document.hidden||onCall()||call||voiceNote)return finish('busy');
    s.started=true;track.enabled=true;clearTimeout(s.timeout);dialog.dataset.phase='active';
    screen.status.textContent=t('בשיחה','Live');
-   screen.version.textContent=verified?reported:s.model?t('התבקש ','Requested ')+s.model:t('בחירה אוטומטית','Automatic model');
+   screen.version.textContent=s.confirmed||(s.model?t('התבקש ','Requested ')+s.model:t('בחירה אוטומטית','Automatic model'));
    screen.end.textContent=t('סיום','End call');screen.mute.textContent=t('השתקה','Mute');
    screen.mute.setAttribute('aria-pressed','false');show(screen.mute,true)
   };
@@ -332,7 +361,7 @@
    s.ready=true;
    negotiate(s).catch(e=>{if(session===s)finish(e.name==='NotAllowedError'||!s.mic?'mic':'offline')})
   }else if(kind==='answer'&&s.pc&&!s.answered){
-   s.answered=true;s.pc.setRemoteDescription({type:'answer',sdp:value}).catch(()=>{if(session===s)finish('offline')})
+   s.answered=true;s.pc.setRemoteDescription({type:'answer',sdp:value}).catch(()=>{if(session===s)finish('live-sdp')})
   }else if(/^(assistant|user)(Delta|Done)$/.test(kind)){
    const user=kind.startsWith('user'),done=kind.endsWith('Done');
    const text=((s.user===user&&!s.final&&!done?screen.caption.textContent:'')+value).slice(-320);

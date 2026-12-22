@@ -12,7 +12,9 @@ from pathlib import Path
 QA_CERT='ac08b799b607c33781b48b8945c58d5c6ec29ae02f0bf6853196e4f3ba041739'
 
 def gh(*args):
-    return subprocess.check_output(['gh',*args],text=True,timeout=240 if args[:2]==("run","download") else 40).strip()
+    # Large universal APKs can need more than a metadata request's deadline.
+    transfer=args[:2] in (("run","download"),("release","upload"),("release","download"))
+    return subprocess.check_output(['gh',*args],text=True,timeout=240 if transfer else 40).strip()
 
 def wait_for_build(run,artifact=None):
     """Deliver the phone artifact while the universal upload is still running."""

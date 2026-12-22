@@ -115,7 +115,7 @@ final class PhoneProviders {
         String s=e.getMessage();
         if(!(e instanceof IOException)||s==null)return "unavailable";
         if(PhoneConversations.uncertain(s))return s;
-        return s.matches("invalid|unknown-room|account|consent|missing|busy|storage|room-limit|subscription|tier|signin|credits|limit|unsafe|cancelled|blocked|offline|resume|session-conflict|reply-incomplete|reply-empty|usage-unavailable|unsupported|rejected|media-size|media-format|media-expired|agent-limit|invalid-path")?s:"unavailable";
+        return s.matches("invalid|unknown-room|account|consent|missing|busy|storage|room-limit|subscription|tier|signin|credits|limit|unsafe|cancelled|blocked|offline|resume|session-conflict|reply-incomplete|reply-empty|usage-unavailable|unsupported|live-(start|session|link|model|sdp|version|closed)|rejected|media-size|media-format|media-expired|agent-limit|invalid-path")?s:"unavailable";
     }
     private boolean enqueue(Runnable job){
         if(closed)return false;

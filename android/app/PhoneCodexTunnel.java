@@ -10,7 +10,7 @@ import java.util.concurrent.*;
 import javax.net.ssl.*;
 
 /** Linux musl lacks Android's resolver. Provide only DNS and byte forwarding for
- * the two Codex origins. TLS and all authentication stay in the official server. */
+ * Codex origins. Only a live call can use its additional sideband host. TLS and all authentication stay in the official server. */
 final class PhoneCodexTunnel implements Closeable {
     private final ServerSocket listener;
     private final String secret;
@@ -45,7 +45,9 @@ final class PhoneCodexTunnel implements Closeable {
             if (count==0) throw new IOException("unavailable");
         }
     }
-    PhoneCodexTunnel() throws IOException {
+    private final boolean live;
+    PhoneCodexTunnel(boolean live) throws IOException {
+        this.live=live;
         byte[] random=new byte[24];
         new SecureRandom().nextBytes(random);
         secret="genie:"+Base64.getUrlEncoder().withoutPadding().encodeToString(random);
@@ -66,6 +68,9 @@ final class PhoneCodexTunnel implements Closeable {
     }
     // Read exactly the CONNECT headers so no TLS bytes are consumed or decoded.
     static String destination(InputStream input, String secret) throws IOException {
+        return destination(input,secret,false);
+    }
+    static String destination(InputStream input, String secret, boolean live) throws IOException {
         StringBuilder line=new StringBuilder();
         String host=null;
         boolean authenticated=false;
@@ -78,7 +83,10 @@ final class PhoneCodexTunnel implements Closeable {
             String value=line.substring(0,line.length()-1);
             line.setLength(0);
             if (host==null) {
-                if (!value.matches("CONNECT (chatgpt\\.com|auth\\.openai\\.com):443 HTTP/1\\.[01]")) break;
+                // The official ChatGPT WebRTC client opens a TLS sideband.
+                // Only the live process gets this route and still needs its per-process secret.
+                if (!value.matches("CONNECT (chatgpt\\.com|auth\\.openai\\.com):443 HTTP/1\\.[01]")
+                    && !(live && value.matches("CONNECT api\\.openai\\.com:443 HTTP/1\\.[01]"))) break;
                 host=value.substring(8,value.indexOf(':'));
             } else if (value.isEmpty()) {
                 if (authenticated) return host;
@@ -101,7 +109,7 @@ final class PhoneCodexTunnel implements Closeable {
         try (Socket client=local; Socket origin=remote) {
             if (listener.isClosed()) return;
             client.setSoTimeout(5000);
-            String host=destination(client.getInputStream(),secret);
+            String host=destination(client.getInputStream(),secret,live);
             origin.connect(new InetSocketAddress(host,443),15000);
             origin.setSoTimeout(180000);
             client.setSoTimeout(180000);

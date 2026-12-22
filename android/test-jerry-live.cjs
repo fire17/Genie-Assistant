@@ -35,7 +35,7 @@ function host({personal,onboarding}){
    offers++;window.paper=profile.includes('ג׳רי')&&profile.includes('הנייר');
    const p=window.peer=new RTCPeerConnection({iceServers:[]});
    p.ondatachannel=e=>{
-    const dc=e.channel;window.channel=dc.label;
+    const dc=window.dataChannel=e.channel;window.channel=dc.label;
     dc.onopen=()=>{
      document.getElementById('jerryMute').click();
      window.mutedDuringSetup=tracks.at(-1).enabled===false;
@@ -226,11 +226,28 @@ async function check(browser,html,width,height,dir){
   await p.evaluate(()=>deviceEvent('pause',''));
   await q('Live').waitFor({state:'hidden'});
   assert(await p.evaluate(()=>tracks.every(t=>t.readyState==='ended')&&peer.connectionState==='closed'));
-  await p.evaluate(()=>window.reported='gpt-live-1.1');
+  await p.evaluate(()=>window.reported='gpt-live-1.1-codex');
   await tap('Key');await p.getByRole('button',{name:'Live 1.2',exact:true}).tap();await tap('Start');
   await q('Start').waitFor();
-  assert.match(await q('Status').textContent(),/unavailable|אינם זמינים/);
+  assert.match(await q('Status').textContent(),/unavailable|לא זמין/);
+  assert.match(await q('Start').textContent(),/Try Auto|אוטומטית/);
   assert(await p.evaluate(()=>tracks.every(t=>t.readyState==='ended')&&peer.connectionState==='closed'&&offers===4&&mutedDuringSetup&&!tracks.at(-1).enabled));
+  await tap('Start');await q('Mute').waitFor();
+  assert.equal(await p.evaluate(()=>requested),'');
+  assert.equal(await q('Version').textContent(),'gpt-live-1.1-codex');
+  await tap('Mute');
+  await p.evaluate(()=>dataChannel.send(JSON.stringify({type:'session.updated',session:{model:'gpt-live-1.1-codex-2026-11-10'}})));
+  await p.waitForFunction(()=>document.querySelector('#jerryVersion').textContent.endsWith('2026-11-10'));
+  assert(await p.evaluate(()=>!tracks.at(-1).enabled));
+  await tap('End');
+  await p.evaluate(()=>window.failure='live-link');await tap('Start');
+  await q('Start').waitFor();
+  assert.match(await q('Status').textContent(),/connection lost|נותק/);
+  assert.equal(await p.evaluate(()=>offers),5);
+  await p.evaluate(()=>window.failure='');
+  await p.getByRole('button',{name:'Live 1.1',exact:true}).tap();
+  await tap('Start');await q('Mute').waitFor();
+  assert.equal(await q('Version').textContent(),'gpt-live-1.1-codex');
   await p.evaluate(()=>document.querySelector('#stage').setAttribute('data-wa-screen','calling'));
   await q('Live').waitFor({state:'hidden'});
   await p.evaluate(()=>document.querySelector('#stage').removeAttribute('data-wa-screen'));

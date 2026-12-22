@@ -231,6 +231,9 @@ public final class PhoneCodex {
     private interface Action<T> { T run(Operation op, String cwd) throws Exception; }
 
     private <T> T run(boolean probe, int timeoutSeconds, Action<T> action) throws IOException {
+        return run(probe,timeoutSeconds,false,action);
+    }
+    private <T> T run(boolean probe,int timeoutSeconds,boolean live,Action<T> action) throws IOException {
         Operation op=current=new Operation();
         Timer timer=new Timer("codex-timeout",true);
         timer.schedule(new TimerTask() {
@@ -261,7 +264,7 @@ public final class PhoneCodex {
                 // No device auth, provider credentials, or network during a packaging check.
                 env.put("HTTPS_PROXY","http://127.0.0.1:1");
             } else if (!PhoneCodexTunnel.hasResolver()) {
-                tunnel=new PhoneCodexTunnel();
+                tunnel=new PhoneCodexTunnel(live);
                 env.put("HTTPS_PROXY",tunnel.address());
             }
             op.check();
@@ -333,7 +336,7 @@ public final class PhoneCodex {
         synchronized(SESSION){
             if(live.stopped())throw new IOException("cancelled");
             if(who.isEmpty()||!who.equals(owner()))throw new IOException("account");
-            run(false,1200,(op,cwd)->{
+            run(false,1200,true,(op,cwd)->{
                 op.server.live(who,cwd,model,offer,profile,live,sink);
                 return null;
             });

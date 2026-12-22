@@ -424,6 +424,14 @@ public final class PhoneCodexTest {
             InputStream input=bytes("CONNECT "+host+":443 HTTP/1.1"+end+"payload");
             check(host.equals(PhoneCodexTunnel.destination(input,secret)) && input.read()=='p');
         }
+        String live="CONNECT api.openai.com:443 HTTP/1.1";
+        InputStream sideband=bytes(live+end+"payload");
+        check("api.openai.com".equals(PhoneCodexTunnel.destination(sideband,secret,true))&&sideband.read()=='p');
+        blocked("unsafe",()->PhoneCodexTunnel.destination(bytes(live+end),"wrong",true));
+        blocked("unsafe",()->PhoneCodexTunnel.destination(bytes(live+"\r\n\r\n"),secret,true));
+        for(String bad:new String[]{"api.openai.com:80","api.openai.com.evil.test:443","api.openai.com@other.test:443",
+            "127.0.0.1:443","api.openai.com:443/","apiXopenai.com:443"})
+            blocked("unsafe",()->PhoneCodexTunnel.destination(bytes("CONNECT "+bad+" HTTP/1.1"+end),secret,true));
         for (String target : new String[]{"127.0.0.1:443","chatgpt.com:80","chatgpt.com.example.invalid:443",
                 "auth.openai.com@other.invalid:443","api.openai.com:443"})
             blocked("unsafe",()->PhoneCodexTunnel.destination(bytes("CONNECT "+target+" HTTP/1.1"+end),secret));
@@ -448,7 +456,7 @@ public final class PhoneCodexTest {
             check(w.response("forbidden").has("error"));
             JSONObject start=w.sent("thread/realtime/start");
             check(start.optString("version").equals("v3")&&start.getString("outputModality").equals("audio")
-                && start.optString("model").equals(model)&&model.isEmpty()!=start.has("model")
+                && start.optString("model").equals(model.equals("gpt-live-1.1")?"gpt-live-1.1-codex":model)&&model.isEmpty()!=start.has("model")
                 && start.getJSONObject("transport").getString("sdp").equals(sdp)
                 && start.getJSONObject("transport").getString("type").equals("webrtc")
                 && !start.getBoolean("includeStartupContext")&&!start.getBoolean("flushTranscriptTailOnSessionEnd")
@@ -466,8 +474,18 @@ public final class PhoneCodexTest {
         Wire rejected=new Wire().prepare().recheck(limits());
         rejected.packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
             .packet(obj("id",++rejected.seq,"error",obj("code",-1)));
-        blocked("unsupported",()->rejected.server().live(owner(),CWD,"gpt-live-1.2",sdp,"",st,none));
+        blocked("live-start",()->rejected.server().live(owner(),CWD,"gpt-live-1.2",sdp,"",st,none));
         check(rejected.output.toString("UTF-8").split("thread/realtime/start",-1).length==2);
+        check("live-model".equals(PhoneCodexProtocol.liveFailure(obj("code","model_not_found"),"live-start")));
+        check("limit".equals(PhoneCodexProtocol.liveFailure(obj("message","rate limit exceeded"),"live-start")));
+        for(String model:new String[]{"","gpt-live-1.1","gpt-live-1.2"}){
+            Wire broken=new Wire().prepare().recheck(limits()).result(obj())
+                .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+                .packet(event("thread/realtime/error",obj("threadId",THREAD,"message","sideband connection failed PRIVATE")));
+            blocked("live-link",()->broken.server().live(owner(),CWD,model,sdp,"",new PhoneCodexProtocol.Live(),
+                (k,v)->check("answer".equals(k)&&sdp.equals(v))));
+            check(broken.sent("thread/realtime/stop").getString("threadId").equals(THREAD));
+        }
         st.cancel();
         blocked("cancelled",()->new Wire().init().server().live(owner(),CWD,"",sdp,"",st,none));
     }
