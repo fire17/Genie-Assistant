@@ -703,6 +703,29 @@ final class PhoneProviders {
         CatCall c=cat;
         return c!=null && c.answered && c.key.equals(key) && c.valid()?c:null;
     }
+    // True reserves one attempt only. No web-supplied text, no automatic retry.
+    @JavascriptInterface public boolean jerryReplay(String key){
+        CatCall c=soundOwner(key);
+        if(c==null)return false;
+        Object token=c.state.reserveReplay();
+        if(token==null)return false;
+        if(web.post(()->{
+            if(c.valid()&&active()&&activity.hasWindowFocus()){
+                try{
+                    workers.execute(()->{
+                        try{
+                            if(c.owner.equals(codex.owner())&&running.get(CODEX)==c.turn&&c.valid())
+                                c.state.replay(token);
+                        }finally{c.state.discardReplay(token);}
+                    });
+                    return;
+                }catch(RejectedExecutionException ignored){}
+            }
+            c.state.discardReplay(token);
+        }))return true;
+        c.state.discardReplay(token);
+        return false;
+    }
     @JavascriptInterface public boolean jerryPcm(String key,int rate,String samples){
         CatCall c=soundOwner(key);
         return c!=null && c.output.push(rate,samples);

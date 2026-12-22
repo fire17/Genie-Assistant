@@ -470,6 +470,45 @@ public final class PhoneCodexTest {
             check(w.sent("thread/start").getBoolean("ephemeral")&&w.sent("thread/realtime/stop").getString("threadId").equals(THREAD));
             check(!w.output.toString("UTF-8").contains("turn/start"));
         }
+        // A single key-only recovery request can only repeat the most recent
+        // complete reply, verbatim. An echo must not generate another recovery.
+        String exact="  מיאו!\nMeow 😺  ";
+        PhoneCodexProtocol.Live live=new PhoneCodexProtocol.Live();
+        Wire speech=new Wire().prepare().recheck(limits())
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text","early")))
+            .result(obj())
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text","early")))
+            .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",OTHER,"role","assistant","text","other")))
+            .packet(event("thread/realtime/transcript/delta",obj("threadId",THREAD,"role","assistant","delta","part")))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text",String.join("",Collections.nCopies(1601,"x")))))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text","prior")))
+            .packet(event("thread/realtime/transcript/delta",obj("threadId",THREAD,"role","user","delta","new")))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","user","text","private")))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text",exact)))
+            .packet(obj("id",Integer.MAX_VALUE-1,"result",obj()))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text","echo")))
+            .packet(event("thread/realtime/transcript/delta",obj("threadId",THREAD,"role","user","delta","again")))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text","late")))
+            .packet(event("thread/realtime/closed",obj("threadId",THREAD)));
+        Object[] ticket={null};
+        speech.server().live(owner(),CWD,"",sdp,"",live,(k,v)->{
+            if(v.equals("prior")||v.equals("late")){
+                ticket[0]=live.reserveReplay();
+                check(ticket[0]!=null&&live.reserveReplay()==null);
+            }else if(v.equals(exact)){
+                Object current=live.reserveReplay();
+                check(current!=null&&!live.replay(ticket[0])&&live.replay(current));
+                check(!live.replay(current)&&live.reserveReplay()==null);
+            }else{
+                check(live.reserveReplay()==null);
+                if(k.equals("userDelta"))check(!live.replay(ticket[0]));
+            }
+        });
+        check(live.stopped()&&live.reserveReplay()==null&&!live.replay(ticket[0]));
+        JSONObject repeated=speech.sent("thread/realtime/appendSpeech");
+        check(repeated.length()==2&&THREAD.equals(repeated.getString("threadId"))&&exact.equals(repeated.getString("text")));
+        check(speech.output.toString("UTF-8").split("thread/realtime/appendSpeech",-1).length==2);
         String full=Base64.getEncoder().encodeToString(new byte[48000]);
         Wire audio=new Wire().prepare().recheck(limits()).result(obj())
             .packet(pcm(THREAD,"AAE=",24000,1,1)) // Accepted before answer.

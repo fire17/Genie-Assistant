@@ -634,6 +634,38 @@ async function check(browser,html,width,height,dir){
    await story('call_connect','call_listen');
    await tap('End');await verifyExit(n);await inboxReady();
    await story('call_connect','call_listen','call_error','service','call_end');
+   // One finished, silent reply can request speech once in this same
+   // session. Never pass script text, retry echoes, or speak on interruption.
+   await p.evaluate(()=>{
+    window.callStory=[];window.replays=0;window.invalidReplay=false;
+    GenieProviders.jerryReplay=function(id){
+     if(arguments.length!==1||id!==key)invalidReplay=true;
+     replays++;
+     beginTone();
+     queueMicrotask(()=>genieJerryEvent(id,'assistantDone','Synthetic echo'));
+     return true
+    };
+   });
+   n=await reopen();
+   await p.evaluate(()=>{
+    genieJerryEvent(key,'assistantDone','Discard interrupted reply');
+    genieJerryEvent(key,'userDelta','Synthetic interruption')
+   });
+   await p.waitForTimeout(2300);
+   assert.equal(await p.evaluate(()=>replays),0);
+   await tap('Sound');
+   await p.evaluate(()=>genieJerryEvent(key,'assistantDone','Muted reply'));
+   await tap('Sound');
+   await p.waitForTimeout(2300);
+   assert.equal(await p.evaluate(()=>replays),0);
+   await p.evaluate(()=>genieJerryEvent(key,'assistantDone','Fresh synthetic reply'));
+   await p.waitForFunction(()=>replays&&callStory.includes('call_speak'),undefined,{timeout:12000});
+   await p.waitForTimeout(2300);
+   assert(await p.evaluate(()=>!invalidReplay&&replays===1&&tracks.at(-1).enabled));
+   await tap('End');await verifyExit(n);await inboxReady();
+   await story('call_connect','call_listen','call_speak','call_end');
+   await p.evaluate(()=>{delete GenieProviders.jerryReplay});
+   console.log('Jerry recovered silent reply once, respecting mute and interruption');
    // A suspended graph must not obstruct native playback. The real
    // receiver is fed a synthetic tone after the graph has stopped.
    if(await p.evaluate(()=>typeof MediaStreamTrackProcessor==='function')){
@@ -641,12 +673,39 @@ async function check(browser,html,width,height,dir){
     await p.evaluate(()=>{window.callStory=[];window.beginTone=null});
     n=await reopen();
     await p.evaluate(async()=>{await outputGain.context.suspend();beginTone()});
-    await p.waitForFunction(()=>pcm.tone&&callStory.includes('call_speak'));
+    await p.waitForFunction(()=>pcm.tone&&callStory.includes('call_speak'),undefined,{timeout:14000}).catch(async error=>{
+     console.error('Synthetic suspended receiver',await p.evaluate(()=>({packets:pcm.packets,tone:pcm.tone,bad:pcm.bad,signal:callStory.includes('call_speak'),state:outputGain.context.state,muted:document.querySelector('#jerryLive audio')?.muted})));
+     throw error
+    });
     await p.waitForTimeout(650);
     assert(await p.evaluate(()=>outputGain.context.state==='suspended'&&!overlap&&!pcm.bad&&document.querySelector('#jerryLive audio').muted));
     await tap('End');await verifyExit(n);await inboxReady();
     await story('call_connect','call_listen','call_speak','call_end');
     console.log('Jerry decoded remote tone with suspended audio graph')
+    // Fresh, silent AudioData frames must not mask a real signal through
+    // Web Audio. Keep the remote track, transport and graph untouched.
+    await p.evaluate(addNativeSink);
+    await p.evaluate(()=>{
+     window.callStory=[];window.flatCopies=0;
+     const copy=AudioData.prototype.copyTo;
+     window.restoreAudioCopy=()=>{AudioData.prototype.copyTo=copy};
+     AudioData.prototype.copyTo=function(dst,options){
+      copy.call(this,dst,options);dst.fill(0);flatCopies++
+     }
+    });
+    n=await reopen();
+    await p.waitForFunction(()=>flatCopies>=20&&pcm.packets>=10);
+    assert(await p.evaluate(()=>!pcm.tone&&!callStory.includes('call_speak')));
+    await p.evaluate(()=>beginTone());
+    await p.waitForFunction(()=>pcm.tone&&callStory.includes('call_speak'));
+    const copies=await p.evaluate(()=>flatCopies);
+    await p.waitForTimeout(250);
+    assert(await p.evaluate(n=>flatCopies===n&&!overlap&&!pcm.bad&&
+     outputGain.gain.value===0&&document.querySelector('#jerryLive audio').muted,copies));
+    await tap('End');await verifyExit(n);await inboxReady();
+    await story('call_connect','call_listen','call_speak','call_end');
+    await p.evaluate(()=>restoreAudioCopy());
+    console.log('Jerry switched from silent decoder frames to the live graph')
    }
   }
   for(let i=0;i<5;i++)await title.tap();

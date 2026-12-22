@@ -185,7 +185,7 @@
     else if(reason==='live-model')deviceStory('model');
     else if(reason==='offline'||reason==='live-link')deviceStory('connection');
     else if(reason==='signin'||reason==='account')deviceStory('auth')
-   }else if(s.silentFault&&!s.reportedVoice&&!s.hushed){
+   }else if(s.silentFault&&!s.announcedFault&&!s.reportedVoice&&!s.hushed){
     // A reply with no detected voice. Report at hangup only, so a late
     // frame or working fallback can clear the condition.
     deviceStory('call_error');deviceStory(s.silentFault)
@@ -304,7 +304,7 @@
   })
  }
  function nextOutput(s){
-  s.pickedOutput=true;
+  cancelRecovery(s);s.pickedOutput=true;
   if(s.pcmOrigin)return selectOutput(s,s.route==='graph'?'phone':'graph');
   selectOutput(s,s.route==='phone'?'direct':s.route==='direct'&&s.gain?'graph':s.pump?'phone':'direct')
  }
@@ -322,7 +322,7 @@
   try{
    reader=new MediaStreamTrackProcessor({track:s.receivedTrack,maxBufferSize:3}).readable.getReader()
   }catch{s.decoderFailed=true;return}
-  s.decoder=reader;s.decoderSince=performance.now();
+  s.decoder=reader;s.decoderSince=s.decoderSignalAt=performance.now();s.graphSignal=0;
   const samples=new Float32Array(2048),bytes=new Uint8Array(4096),view=new DataView(bytes.buffer);
   const active=()=>s===session&&reader===s.decoder&&s.route==='phone'&&!s.pcmOrigin&&!s.hushed&&!document.hidden;
   async function run(){
@@ -346,7 +346,7 @@
       }
       const rms=s.decodedLevel=Math.sqrt(sum/n);
       s.decodedAt=performance.now();
-      if(rms>.006){s.heard=s.decodedAt;markVoice(s,rms)}
+      if(rms>.006){s.heard=s.decoderSignalAt=s.decodedAt;markVoice(s,rms)}
      }finally{frame.close()}
     }
    }catch{}finally{
@@ -367,8 +367,12 @@
    if(session!==s||s.pump!==pump||!s.started||s.route!=='phone'||s.hushed||document.hidden)return;
    const data=e.inputBuffer.getChannelData(0);
    if(s.decoder){
-    // A late first inbound packet or a long pause is not a decoder failure.
-    if(performance.now()-(s.decodedAt||s.decoderSince)<160||!data.some(v=>Math.abs(v)>.006))return;
+    // Fresh but silent decoder frames can starve a working Web Audio sink.
+    // Require real signal in consecutive graph buffers, never a quiet pause.
+    if(performance.now()-s.decoderSignalAt<160){s.graphSignal=0;return}
+    let sum=0;for(const v of data)sum+=v*v;
+    if(sum/data.length<=.006*.006){s.graphSignal=0;return}
+    if(++s.graphSignal<3)return;
     s.decoderFailed=true;stopDecoder(s)
    }
    for(let i=0;i<data.length;i++)pcm.setInt16(i*2,Math.max(-32768,Math.min(32767,Math.round(data[i]*32768))),true);
@@ -474,7 +478,7 @@
   x.sound.onclick=e=>{
    const s=session;if(!s||!e.isTrusted)return;
    if(s.needsPlayback)return nextOutput(s);
-   s.hushed=!s.hushed;s.energy=undefined;s.silentFault='';
+   cancelRecovery(s);s.hushed=!s.hushed;s.energy=undefined;s.silentFault='';
    s.muteRevision=(s.muteRevision||0)+1;
    if(s.hushed)discardPcm(s);
    if(!s.hushed&&s.audio?.paused)return selectOutput(s,s.route);
@@ -602,7 +606,7 @@
  }
  function releaseOutput(s){
   stopDecoder(s);s.decoderFailed=false;discardPcm(s);delete dialog.dataset.source;
-  clearTimeout(s.watchSound);s.watchSound=0;clearTimeout(s.probe);s.probe=0;
+  cancelRecovery(s);clearTimeout(s.watchSound);s.watchSound=0;clearTimeout(s.probe);s.probe=0;
   s.energy=undefined;s.silentFault='';cancelAnimationFrame(s.raf);
   s.heard=0;s.route='';s.needsPlayback=false;
   if(s.pump){s.pump.onaudioprocess=null;safely(()=>s.pump.disconnect());s.pump=null}
@@ -641,7 +645,10 @@
  function markVoice(s,level){
   if(s!==session||!s.started||s.hushed||document.hidden||!(level>.006))return;
   s.signalAt=performance.now();s.silentFault='';
-  if(!s.reportedVoice){s.reportedVoice=true;deviceStory('call_speak')}
+  if(!s.reportedVoice){
+   if(s.recovering||s.announcedFault)screen.status.textContent=t('בשיחה','Live');
+   cancelRecovery(s);s.reportedVoice=true;deviceStory('call_speak')
+  }
  }
  function animateSpeech(s,receiver){
   const {meter,context,audio:sound}=s;
@@ -658,15 +665,15 @@
     // Avoid invalidating the full scene on every audio frame. Let the
     // renderer ease back to idle once there is no more speech to animate.
     let level=s.decodedAt&&now-s.decodedAt<160?Math.max(rms,s.decodedLevel):rms;
+    // Synchronization headers can advertise speech even if the
+    // decoder has stalled. Use these only to diagnose a broken route.
+    markVoice(s,level);
     if(!level&&receiver?.getSynchronizationSources){
      try{
-      const last=receiver.getSynchronizationSources()[0];
-      if(last&&now-last.timestamp<180&&last.audioLevel>0)level=last.audioLevel
+      const src=receiver.getSynchronizationSources()[0];
+      if(src&&now-src.timestamp<180&&src.audioLevel>.006)s.sourceAt=now
      }catch{}
     }
-    // Measure the remote signal once per call. Captions and visual
-    // movement alone are not evidence that audio reached the receiver.
-    markVoice(s,level);
     const power=Math.min(100,Math.round(level*600));
     if(power!==previous)line.style.setProperty('--power',String(power/100));
     if(power||previous>0)screen.renderer?.level(power/100,level===rms?data:null,context.sampleRate);
@@ -675,6 +682,37 @@
    s.raf=requestAnimationFrame(frame)
   }
   s.raf=requestAnimationFrame(frame)
+ }
+ function cancelRecovery(s){
+  clearTimeout(s.recoverTimer);s.recoverTimer=0;s.recovering=false;
+  s.generation=(s.generation||0)+1
+ }
+ function recoverSilence(s){
+  if(s.retried||s.reportedVoice||s.hushed||s.needsPlayback||s.pcmOrigin||s.speaking||
+    document.hidden||!s.started||typeof native.jerryReplay!=='function')return;
+  const generation=s.generation;
+  const current=()=>session===s&&!s.reportedVoice&&!s.hushed&&!s.needsPlayback&&
+    !document.hidden&&!s.speaking&&!s.pcmOrigin&&generation===s.generation;
+  // Wait for late RTP and the last transcript fragment. Never ask for
+  // playback based on text alone. No strings cross this bridge.
+  s.recoverTimer=setTimeout(async()=>{
+   if(!current())return;
+   const state=await checkSound(s,true);
+   if(!current()||!state?.silent||state.muted||s.retried)return;
+   s.retried=true;
+   // Only the on-device runtime can replay its own last complete reply.
+   // Never synthesize a new user turn, change voice or redial.
+   try{s.recovering=native.jerryReplay(s.key)===true}catch{}
+   if(!s.recovering)return;
+   screen.status.textContent=t('מנסה להשמיע שוב…','Retrying voice…');
+   probeOutput(s);
+   s.recoverTimer=setTimeout(async()=>{
+    if(!current())return;
+    const end=await checkSound(s,true);
+    if(!current()||!end||end.muted||!s.silentFault||s.announcedFault)return;
+    s.announcedFault=true;deviceStory('call_error');deviceStory(s.silentFault)
+   },4400)
+  },2150)
  }
  // Probe the receiver independently of rendering and transcripts. Only
  // remote audio, never the local microphone. Stop after startup or exit.
@@ -693,35 +731,45 @@
  async function checkSound(s,afterReply=true){
   if(s!==session||!s.started||!s.pc||s.hushed||document.hidden)return;
   const sound=s.audio,attempt=s.attempt,revision=s.muteRevision;
-  let level=0,energy,packets=0,measured=false;
+  let level=0,energy,packets=0,measured=false,samples=0,concealed=0,bytes=0;
   try{
    const stats=await s.pc.getStats();
    for(const row of stats.values())if(row.type==='inbound-rtp'&&(row.kind==='audio'||row.mediaType==='audio')){
-    measured=true;packets+=row.packetsReceived||0;
+    measured=true;packets+=row.packetsReceived||0;bytes+=row.bytesReceived||0;
+    samples+=row.totalSamplesReceived||0;concealed+=row.concealedSamples||0;
     if(Number.isFinite(row.audioLevel))level=Math.max(level,row.audioLevel);
     if(Number.isFinite(row.totalAudioEnergy))energy=(energy||0)+row.totalAudioEnergy
    }
   }catch{}
   if(session!==s||sound!==s.audio||s.hushed||attempt!==s.attempt||revision!==s.muteRevision||document.hidden)return;
   if(energy!==undefined){
-   if(s.energy!==undefined)level=Math.max(level,Math.sqrt(Math.max(0,energy-s.energy)));
+   if(s.energy!==undefined){
+    const delta=Math.sqrt(Math.max(0,energy-s.energy));
+    if(s.route==='direct'&&!s.audio?.paused)markVoice(s,delta);
+    level=Math.max(level,delta)
+   }
    s.energy=energy
   }
-  markVoice(s,level);
+  if(level>.006)s.sourceAt=performance.now();
   let device='',player='';
   try{[device,player]=(native.jerryOutputStatus?.(s.key)||'').split(':')}catch{}
   const now=performance.now(),heard=now-s.heard<3900&&!!s.heard,signal=now-s.signalAt<3900;
+  const senderActive=now-s.sourceAt<2400;
   const decoded=!!s.decodedAt&&now-s.decodedAt<160;
   // When the native stream is starved, immediately let the browser play
   // the original WebRTC track. Don't wait for captions or restart the mic.
+  // Wait through short gaps before the first frame. A stream of all
+  // zeroes must not hold the phone sink just because buffers are moving.
+  const stalled=!decoded&&(!s.decoder||now-s.decoderSince>1800);
   if(s.route==='phone'&&!s.pickedOutput&&now-s.manualAt>340&&
-     (player==='failed'||!heard&&signal||(!decoded&&(s.context?.state!=='running'||!heard&&afterReply))||
-      afterReply&&player==='ready')){
+     (player==='failed'||!heard&&(signal||senderActive)&&stalled||stalled&&s.context?.state!=='running'||
+      afterReply&&(!heard||player==='ready'))){
    selectOutput(s,s.pcmOrigin?'graph':'direct')
   }
   if(!afterReply)return;
-  if(!s.reportedVoice&&!s.pcmOrigin){
-   s.silentFault=!s.remote?'unavailable':!measured?'configuration':!packets?'connection':'service'
+  const loss=samples>0&&concealed>.85*samples;
+  if(!s.reportedVoice&&!s.pcmOrigin&&device!=='muted'){
+   s.silentFault=!s.remote?'unavailable':!measured||senderActive?'configuration':!packets||loss?'connection':'service'
   }
   const x=screen;
   if(s.needsPlayback)return;
@@ -730,7 +778,13 @@
   else x.status.textContent=({
    headset:t('שמע באוזניות','Headset audio'),earpiece:t('שמע באפרכסת','Earpiece audio'),
    speaker:t('שמע ברמקול','Speaker audio')
-  })[device]||t('מתקבל שמע','Receiving audio')
+  })[device]||t('מתקבל שמע','Receiving audio');
+  // Opus packet sizes vary even for silence. Require a running receiver
+  // and measured quiet playback, never just missing or undecodable media.
+  const quiet=!senderActive&&Number.isFinite(energy)&&energy<.00001&&level<.001;
+  const active=decoded||!!(s.audio&&!s.audio.paused&&s.audio.currentTime>0);
+  return {silent:!!s.silentFault&&measured&&packets>0&&!loss&&bytes>0&&
+    (decoded||samples>0)&&quiet&&active,muted:device==='muted'}
  }
  function helpPlayback(s){
   if(session!==s||s.hushed)return;
@@ -777,7 +831,10 @@
    if(msg?.type==='output_audio.delta'||msg?.type==='response.output_audio.delta'||msg?.type==='response.audio.delta'){
     return enqueuePcm(s,msg.audio||msg.delta,'channel')
    }
+   if(msg?.type==='input_audio_buffer.speech_stopped')s.speaking=false;
    if(msg?.type==='input_audio_buffer.speech_started'||msg?.type==='response.cancelled'){
+    if(msg.type==='input_audio_buffer.speech_started')s.speaking=true;
+    cancelRecovery(s);
     discardPcm(s);if(s.pcmOrigin&&s.feeding)native.jerrySilence(s.key);return
    }
    if(msg?.type==='error'){
@@ -822,6 +879,9 @@
    s.answered=true;s.pc.setRemoteDescription({type:'answer',sdp:value}).catch(()=>{if(session===s)finish('live-sdp')})
   }else if(/^(assistant|user)(Delta|Done)$/.test(kind)){
    const user=kind.startsWith('user'),done=kind.endsWith('Done');
+   if(!s.retried||user)cancelRecovery(s);
+   if(user&&done)s.speaking=false;
+   if(!user&&done&&value)recoverSilence(s);
    if(!user&&value&&s.started&&!s.watchSound){
     s.watchSound=setTimeout(()=>{s.watchSound=0;checkSound(s)},1800)
    }

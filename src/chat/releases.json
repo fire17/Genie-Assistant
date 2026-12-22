@@ -1,5 +1,13 @@
 [
   {
+    "version": 263,
+    "title": {"he": "מחזירים את הקול של ג׳רי", "en": "Recovering Jerry’s voice"},
+    "changes": {
+      "he": ["אם נתיב שמע אחד מעביר שקט והשני קולט קול, ג׳רי עובר לנתיב הפעיל.", "כשתשובה מגיעה בלי קול מזוהה, ג׳רי יכול לנסות להשמיע אותה פעם אחת באותה שיחה. השתקה, דיבור חדש או ניתוק מבטלים ניסיון שטרם התחיל."],
+      "en": ["If one audio path stays silent while another receives speech, Jerry switches to the working path.", "After a silent reply, Jerry can try speaking it once in the same call. Muting, interrupting or ending the call cancels a pending attempt."]
+    }
+  },
+  {
     "version": 262,
     "title": {"he": "מסלול שמע נוסף לג׳רי", "en": "A new audio path for Jerry"},
     "changes": {

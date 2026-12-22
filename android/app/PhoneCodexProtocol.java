@@ -558,14 +558,60 @@ final class PhoneCodexProtocol {
         private PhoneCodexProtocol server;
         private String thread;
         boolean stopped(){return stopped;}
-        void cancel(){stopped=true;}
+        // Only a complete reply from this accepted, answered thread can be spoken.
+        // The ticket carries no text and a queued write cannot cross a turn boundary.
+        private final Object replies=new Object();
+        private Object ticket;
+        private String reply;
+        private boolean waitForUser;
+        private long received;
+        private int speechId=Integer.MAX_VALUE-1; // Never collide with start or stop.
+        void cancel(){
+            stopped=true;
+            synchronized(replies){ticket=null;reply=null;}
+        }
+        private void transcript(boolean assistant,boolean done,String text){
+            synchronized(replies){
+                ticket=null;reply=null;
+                if(stopped)return;
+                if(!assistant){if(!text.trim().isEmpty())waitForUser=false;return;}
+                if(!done||waitForUser||text.length()>1600||text.trim().isEmpty()
+                        ||!StandardCharsets.UTF_8.newEncoder().canEncode(text))return;
+                received=System.nanoTime();reply=text;
+            }
+        }
+        Object reserveReplay(){
+            synchronized(replies){
+                if(stopped||waitForUser||reply==null)return null;
+                if(System.nanoTime()-received>15000000000L){reply=null;return null;}
+                waitForUser=true; // Ignore any assistant echo until the next user turn.
+                return ticket=new Object();
+            }
+        }
+        void discardReplay(Object token){
+            synchronized(replies){if(token==ticket){ticket=null;reply=null;}}
+        }
+        synchronized boolean replay(Object token){
+            String text;
+            synchronized(replies){
+                if(token==null||ticket!=token||stopped||server==null)return false;
+                ticket=null;text=reply;reply=null;
+                if(System.nanoTime()-received>15000000000L)return false;
+            }
+            try{
+                if(stopped)return false;
+                server.send(obj("id",speechId--,"method","thread/realtime/appendSpeech",
+                    "params",obj("threadId",thread,"text",text)));
+                return true;
+            }catch(Exception ignored){return false;}
+        }
         synchronized void start(PhoneCodexProtocol connection,String id,JSONObject start)throws Exception {
             require(!stopped && server==null,"cancelled");
             server=connection;thread=id;
             connection.send(start);
         }
         synchronized void finish(){
-            stopped=true;
+            cancel();
             if(server==null)return;
             try{server.send(obj("id",Integer.MAX_VALUE,"method","thread/realtime/stop","params",obj("threadId",thread)));}
             catch(Exception ignored){}finally{server=null;}
@@ -675,6 +721,7 @@ final class PhoneCodexProtocol {
                         if(accepted&&answered&&("assistant".equals(role)||"user".equals(role))){
                             boolean done=method.endsWith("/done");
                             String text=string(p,done?"text":"delta");
+                            state.transcript("assistant".equals(role),done,text);
                             if(!text.isEmpty())sink.event(role+(done?"Done":"Delta"),text.substring(0,Math.min(1600,text.length())));
                         }
                         break;
