@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicLong
 internal class Presence(
     private val secret: ByteArray,
     private val owner: String,
+    private val current: () -> Boolean,
     private val reply: (Boolean) -> ByteArray
 ) {
     private val protocol = "genie/presence/1".toByteArray()
@@ -63,6 +64,7 @@ internal class Presence(
                 var greeted = false
                 coroutineScope {
                     var development: Job?=null
+                    var project: Job?=null
                     try {
                         while (currentCoroutineContext().isActive) {
                             val request = withTimeout(55000) { recv.readExact(8u) }
@@ -85,6 +87,10 @@ internal class Presence(
                                 try { DeviceDevStream.listen(conn) }
                                 catch(_:Exception){ currentCoroutineContext().ensureActive() }
                             }
+                            if (!greeted) project=launch(Dispatchers.IO) {
+                                try { ProjectOrbit.listen(conn,current) }
+                                catch (_: Exception) { currentCoroutineContext().ensureActive() }
+                            }
                             greeted = true
                             require(data.size in 1..16384)
                             withTimeout(7000) {
@@ -92,7 +98,7 @@ internal class Presence(
                             }
                             lastPing.set(System.nanoTime())
                         }
-                    } finally { development?.cancelAndJoin() }
+                    } finally { project?.cancel(); development?.cancelAndJoin(); project?.join() }
                 }
             }
         }

@@ -572,6 +572,7 @@ final class GenieSurface extends ContextWrapper {
         if(loaded)web.evaluateJavascript("window.prepareOverlayHome?.()",null);
         DebugStory.leave(storyHost);
         CompanionLink.visible(storyHost,false);
+        if(chatVisible==this)ProjectOrbit.hide();
         foreground=false;
         endLive();
         if(front==this)front=chatVisible==this?null:chatVisible;
@@ -625,6 +626,7 @@ final class GenieSurface extends ContextWrapper {
         viewport.stop();
         DebugStory.leave(storyHost);
         CompanionLink.visible(storyHost,false);
+        if(chatVisible==this)ProjectOrbit.hide();
         foreground=false;endLive();
         if(chatVisible==this){chatVisible=null;Assistant.chatAnchor(-1);}
         if(tools!=null)tools.dismiss();
@@ -761,6 +763,14 @@ final class GenieSurface extends ContextWrapper {
     // Only the bundled Chat document has this interface, including during initial
     // script evaluation before onPageFinished. Never send a late reply to another URL.
     public final class ChatHost extends Host {
+        @JavascriptInterface public void projectOrbit(int ticket, boolean open, int known) {
+            runOnUiThread(()->{
+                if(!foreground || !chatOrigin() || chatVisible!=GenieSurface.this) return;
+                if(ticket<=0) { ProjectOrbit.hide(); return; }
+                String json=ProjectOrbit.view(open,known);
+                web.evaluateJavascript("window.genieOrbitReceive?.("+ticket+","+JSONObject.quote(json)+")",null);
+            });
+        }
         // Older APKs understand only the single-call option, even with a newer UI.
         @JavascriptInterface public boolean callRecRepeatAvailable(){return recordings!=null;}
         @JavascriptInterface public void callRec(String json){

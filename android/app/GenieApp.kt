@@ -154,7 +154,9 @@ object CompanionLink {
                 require(secret.matches(Regex("[a-f0-9]{64}")) && owner.matches(Regex("[a-f0-9]{64}")))
                 installIroh(app)
                 val key = secret.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
-                val peer = Presence(key,owner) { requested ->
+                val peer = Presence(key,owner,{
+                    isActive && settings.getString("alias",null)==pinnedAlias && !settings.getBoolean("paused",false)
+                }) { requested ->
                     // Discard late callbacks from a disconnected or replaced peer.
                     require(isActive && settings.getString("alias",null) == pinnedAlias)
                     response(requested)

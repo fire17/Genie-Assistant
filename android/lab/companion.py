@@ -4,6 +4,7 @@ from pathlib import Path
 import iroh
 from wire import Channel, bind, public
 from device_dev import watch_connection
+from project_orbit import watch as watch_project
 from story import History, arm_debug, observation, save
 
 ALPN=b'genie/presence/1'
@@ -40,6 +41,7 @@ async def heartbeat(ch, debug=False, wake=False):
         info['development']=data['development']
     if 'state' in data:info.update(health(data))
     if data.get('updateWake') is True:info['updateWake']=True
+    if data.get('projectOrbit') is True:info['projectOrbit']=True
     if wake:info['updateCheck']=data.get('updateCheck')
     return info
 
@@ -83,7 +85,7 @@ class UpdateWake:
             if ack not in ('checking','busy','limited','disabled'):ack='unconfirmed'
             sent.set_result(dict(ok=ack=='checking',status=ack,**self.info))
 
-async def monitor(ch,history,publish,wake=None):
+async def monitor(ch,history,publish,wake=None,project_ready=None):
     # Negotiate on each authenticated connection. Never probe older phones.
     eligible=requested=False
     while True:
@@ -94,6 +96,7 @@ async def monitor(ch,history,publish,wake=None):
             if wake.capable and wake.pending and not wake.pending.done():sent=wake.pending
         request=sent is None and eligible and history.armed()
         info=await heartbeat(ch,request,sent is not None)
+        if info.pop('projectOrbit',False) and project_ready is not None:project_ready.set()
         capable=info.pop('updateWake',False)
         ack=info.pop('updateCheck',None)
         requested |= request
@@ -126,13 +129,16 @@ async def follow(record,history,publish):
                     def owns():
                         try:return json.loads((directory/'owner.json').read_text())==record
                         except Exception:return False
+                    greeted=asyncio.Event()
                     wake=UpdateWake(owns)
                     dev=asyncio.create_task(watch_connection(conn,directory,owns,wake.request))
+                    project=asyncio.create_task(watch_project(conn,directory,record["phone"],owns,greeted))
                     try:
-                        await monitor(ch,history,observed,wake)
+                        await monitor(ch,history,observed,wake,greeted)
                     finally:
                         dev.cancel()
-                        await asyncio.gather(dev,return_exceptions=True)
+                        project.cancel()
+                        await asyncio.gather(dev,project,return_exceptions=True)
                     return
                 except Exception:
                     failures+=1

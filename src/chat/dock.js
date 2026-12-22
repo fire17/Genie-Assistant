@@ -104,7 +104,13 @@ function jumpButton(id){
  const contact=chats.find(c=>c.id===id);
  const b=btn('לצ׳אט עם '+contact.name,'contactAction',()=>jumpChat(id));b.prepend(iconEl('bubble'));return b
 }
+ORBIT_PROJECT
 function renderProjects(){
+ if(detail===orbitProject){
+  pageTitle('Genie Chat');
+  orbitProject.start(pageList(),true);
+  return
+ }
  if(detail!==null){
   const p=desk.projects[detail];pageTitle(p.title);
   const bar=progressFor(p);bar.classList.add('projectForm');bar.style.margin='5px 0 14px';page.append(bar);
@@ -116,6 +122,7 @@ function renderProjects(){
  pageTitle('פרויקטים');
  entryInput('שם הפרויקט החדש','projects',title=>{desk.projects.unshift({title,items:[]});detail=0});
  const list=pageList();
+ orbitProject.start(list,false);
  desk.projects.forEach((p,i)=>{
   list.append(projectCard(p,i,()=>{detail=i;renderDock()}));
   const next=p.items.findIndex(x=>!x[1]);
@@ -134,7 +141,7 @@ function projectCard(p,i,show){
 WISH_UI
 CALL_UI
 function renderDock(){
- releaseCallAudio();page.replaceChildren();
+ orbitProject.stop();releaseCallAudio();page.replaceChildren();
  if(tab==='beta')return window.genieBeta?.render();
  if(tab==='projects')renderProjects();
  if(tab==='wishes')renderWishes();
@@ -172,6 +179,7 @@ function switchDock(next,home=false){
   return
  }
  hideMenu();hideEmojis();by('picture').hidden=by('notice').hidden=true;
+ if(was==='projects')orbitProject.stop();
  tab=next;detail=null;glass.dataset.page=tab;
  const chat=tab==='chat';
  by('inbox').hidden=by('room').hidden=!chat;page.hidden=chat;

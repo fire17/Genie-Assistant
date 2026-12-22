@@ -210,6 +210,7 @@ final class DebugStory {
         reply.put("build",build).put("installed",installed).put("story",policy);
         // Protocol support only, independent of the owner's settings and timing consent.
         reply.put("updateWake",true);
+        reply.put("projectOrbit",true);
         if(enabled()){
             // Zero identifies a healthy bundled page. Omit paused or unverified pages.
             if(chatPage>=0){

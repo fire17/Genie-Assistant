@@ -1,5 +1,21 @@
 [
   {
+    "version": 288,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "חלון Orbit בפרויקטים מציג פעילות, חסמים ובדיקות לבעלים שאישר את הטלפון במק."
+      ],
+      "en": [
+        "See live work and checks in Projects with a paired, authorized Orbit reader."
+      ]
+    }
+  },
+  {
     "version": 287,
     "stage": "development",
     "title": {

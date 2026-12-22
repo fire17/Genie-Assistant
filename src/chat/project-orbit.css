@@ -1,0 +1,56 @@
+/* The hierarchy and native dock stay in place in either reading direction. */
+#dockPage .opCard,.opHead,.opBrand,.opMain,.opSub,.opStatus{display:flex;align-items:center}
+#dockPage .opCard,.opPage{--orbit:#a9deff;--orbitQuiet:#becbdf;--orbitLine:#d4ebff20}
+#dockPage .opCard{margin:12px 0;padding:16px;gap:14px;text-align:start;width:100%;min-height:82px;color:#f6faff;border-radius:21px;background:linear-gradient(110deg,#33537188,#272e4e88);border:1px solid #c6eaff3b}
+.opMark,.opMark svg{display:block;width:42px;height:42px;color:var(--orbit);flex:none}
+.opBrandText,.opName{flex:1;min-width:0}
+.opBrandText strong,.opBrandText span{display:block;line-height:1.4}
+.opBrandText strong{font-size:19px;letter-spacing:-.3px}
+.opBrandText span,.opCaption{font-size:14px;color:var(--orbitQuiet)}
+#dockPage .opNext{display:grid;place-items:center;transform:scaleX(-1);opacity:.68}
+#dockPage .opNext svg{width:17px;height:17px}
+.opPage{color:#f4f8ff;line-height:1.35;overflow-anchor:none}
+.opHead{justify-content:space-between;padding:9px 0 1px}
+.opBrand{gap:9px;font-size:22px;letter-spacing:-.4px;direction:ltr}
+.opBrand .opMark,.opBrand .opMark svg{height:34px;width:34px}
+.opStatus{gap:7px;color:var(--orbitQuiet);font-size:13px;font-weight:600}
+.opStatus:before,.opDot{content:"";background:#acb8ce;width:7px;height:7px;border-radius:50%;flex:none}
+.opStatus.opLive{color:#a4f4db}
+.opLive:before,.opRow[data-state=running] .opDot{background:#87efd0;box-shadow:0 0 0 4px #87efd012}
+.opRow[data-state=alert] .opDot{background:#ffd090;box-shadow:0 0 0 4px #ffd09012}
+.opCaption{margin:5px 0 14px}
+.opFilters,.opProof{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;font-variant-numeric:tabular-nums}
+.opFilters{padding:4px;border-radius:18px;background:#0810214a;box-shadow:inset 0 0 0 1px var(--orbitLine)}
+.opFilters:empty,.opFilters:empty+.opQuery{display:none}
+#dockPage .opFilters button{display:flex;flex-direction:column;justify-content:center;gap:3px;align-items:center;min-height:62px;padding:8px 0 9px;border-radius:14px;font-size:13px;color:var(--orbitQuiet);transition:background-color .16s}
+.opFilters strong,.opProof strong{display:block;letter-spacing:-.45px;line-height:1.2;font-size:23px;font-weight:600;color:#fafcff}
+#dockPage .opFilters [aria-pressed=true]{background:#c1e1ff23;box-shadow:inset 0 0 0 1px #bfe4ff30;color:var(--orbit)}
+#dockPage .opFilters [data-scope=needs][aria-pressed=true]{color:#ffdbab}
+#dockPage .opFilters [data-scope=active][aria-pressed=true]{color:#a4f4db}
+#dockPage input.opQuery{width:100%;font:inherit;font-size:16px;padding:10px 14px;background:#10182e50;border:1px solid var(--orbitLine);border-radius:14px;color:#fafbff;margin:13px 0 4px;min-height:44px}
+#dockPage .opQuery::placeholder{color:var(--orbitQuiet)}
+.opRow{border-bottom:1px solid var(--orbitLine);break-inside:avoid}
+#dockPage .opMain{width:100%;padding:14px 1px 14px 4px;text-align:start;gap:11px;color:inherit}
+.opName b{display:block;text-align:match-parent;unicode-bidi:plaintext;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.opMain[aria-expanded=false] .opName b{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#dockPage .opSub{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;font-size:13px;color:var(--orbitQuiet);margin-top:4px}
+#dockPage .opSub span:last-child{color:var(--orbitQuiet)}
+#dockPage .opSub .opRole{color:var(--orbit);font-weight:550}
+.opMain time{color:var(--orbitQuiet);font-size:12px;font-variant-numeric:tabular-nums}
+#dockPage .opMain[aria-expanded=true] .opNext{transform:rotate(90deg)}
+.opDetail{padding:1px 0 12px;color:var(--orbitQuiet);font-size:13px;overflow-wrap:anywhere}
+.opParent{margin-bottom:8px}
+.opProof{grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;align-items:start;background:#f3f7ff0b;padding:11px 5px;border-radius:13px}
+.opProof small{font-size:12px}
+.opProof strong{font-size:18px}
+#dockPage .opTopic,#dockPage .opMore{font-size:14px;min-height:42px;color:var(--orbit);border-radius:14px;background:#aadcff11;padding:8px 12px;margin:6px 0 0;margin-inline-end:5px;max-width:100%;overflow-wrap:anywhere}
+#dockPage .opMore{width:100%}
+.opFoot,.opEmpty{font-size:13px;color:var(--orbitQuiet);padding:4px 0 18px;line-height:1.5}
+.opEmpty{font-size:16px;text-align:center;padding:25px 4px}
+#dockPage :is(.opCard,.opPage button):active{background-color:#e7f3ff15}
+#dockPage :is(.opCard,.opPage button,.opQuery):focus-visible{outline:2px solid var(--orbit);outline-offset:-2px}
+@media(prefers-reduced-motion:reduce){#dockPage .opFilters button{transition:none}}
+@media(max-height:480px) and (orientation:landscape){
+ .opHead{padding-top:5px}.opFilters strong{display:inline;font-size:17px;margin-inline-end:7px}.opCaption{margin-bottom:7px}
+ #dockPage .opFilters button{min-height:44px;flex-direction:row}#dockPage input.opQuery{margin-top:6px}
+}

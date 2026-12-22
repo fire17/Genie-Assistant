@@ -28,7 +28,7 @@ class PhoneLink(app: Context) {
     }
 }
 
-class Presence(key: ByteArray, owner: String, val reply: (Boolean) -> ByteArray) {
+class Presence(key: ByteArray, owner: String, current: () -> Boolean, val reply: (Boolean) -> ByteArray) {
     companion object {
         val starts = Channel<Presence>(Channel.UNLIMITED)
         val live = AtomicInteger()
