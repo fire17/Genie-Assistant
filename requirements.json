@@ -1825,11 +1825,19 @@
             },
             {
               "id": "R274",
-              "request": "Use device SMS and contact names by default on entering the inbox. Request only missing Android permissions once, with no separate Genie setup or disconnect step.",
-              "progress": 94,
+              "request": "Use device SMS and contact names by default on entering the inbox. Request only missing Android permissions once, with no separate Genie setup or disconnect step. Refresh incoming SMS in the inbox and open thread after unlock, delayed writes or missed change events.",
+              "progress": 96,
               "quality": "good",
               "priority": 0,
-              "note": "Build 121 replaces manual setup with one request for missing Android read permissions when the inbox opens. Android settings control access. Bounded SMS indexing, contact matching, revocation, carrier and SIM safeguards tested with fixtures. No MMS or RCS. Verify on hardware."
+              "note": "Build 121 requested missing read permissions once. The Android candidate combines provider observers, unlock refresh and a foreground check of the latest SMS ID. Synthetic tests cover refresh bursts, thread updates, draft preservation, permission revocation and locked reads. Verify delayed and missed notifications on devices. SMS only. MMS and RCS are outside this connector."
+            },
+            {
+              "id": "R469",
+              "request": "Choose SMS for a contact with a known phone number, even before the first SMS. Offer WhatsApp when linked and let people pick a number from Android contacts.",
+              "progress": 95,
+              "quality": "good",
+              "priority": 1,
+              "note": "The Android candidate checks the selected number and SIM at Send, including after a permission prompt. The picker blocks automatic page replacement. Synthetic checks cover separate and unified chats, unique phone matching, switching to WhatsApp, retiring a transferred draft and preserving the next draft after Back when the first SMS arrives before its acknowledgment. Verify the Android picker, SIM selection and carrier callback on hardware."
             },
             {
               "id": "R275",

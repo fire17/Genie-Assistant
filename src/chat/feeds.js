@@ -159,6 +159,7 @@ window.chatFeeds=(()=>{
    choices.set(key,{id:id==='genie'?peer.id:t.id,feed:id,at})
   }
   if(opened){
+   room.composeTarget=null;
    room.needsChoice=false;
    route()
   }
@@ -237,8 +238,82 @@ window.chatFeeds=(()=>{
   }
   return result
  }
+ // A destination without SMS history exists only in the current room.
+ // It never becomes an inbox row, a broadcast recipient or a made-up
+ // Android thread. The real thread replaces it on an exact, unique match.
+ function smsNumber(t){
+  if(!providers.get('sms')?.compose||!t||t.feed==='sms'||t.group||t.broadcast)return '';
+  return number(t)
+ }
+ const newSmsJid=n=>'new:'+n;
+ // Android can create the first thread while a different room is open.
+ // Move only exact, unambiguous identities, including the pending ACK key.
+ function adoptSmsThreads(rows){
+  if(!drafts.size&&!outbox.size&&!choices.size)return;
+  const byPhone=new Map(),replacements=new Map();
+  for(const t of rows)if(phone(t.address))byPhone.set(t.address,byPhone.has(t.address)?null:t);
+  for(const [n,t] of byPhone){
+   if(!t)continue;
+   const id=JSON.stringify(['sms',newSmsJid(n),n]);
+   replacements.set(id,t);
+   const saved=drafts.get(id);
+   if(saved&&saved.scope===scope()&&saved.account===t.account){
+    if(!drafts.has(t.id))drafts.set(t.id,saved);
+    drafts.delete(id)
+   }
+  }
+  for(const item of outbox){
+   const next=replacements.get(item.id);
+   if(next&&item.scope===scope()&&item.account===next.account)item.id=next.id
+  }
+  for(const choice of choices.values()){
+   const next=replacements.get(choice.id);
+   if(next)choice.id=next.id
+  }
+ }
+ function smsTarget(result,name){
+  const n=phone(result.phone);
+  if(!n||!result.ticket||!providers.get('sms')?.compose)return;
+  const matches=providers.get('sms').rows.filter(t=>t.address===n);
+  if(matches.length>1)return;
+  if(matches.length)return matches[0];
+  const t=normalize('sms',{jid:newSmsJid(n),phone:n,name:name||result.name||n,text:'',at:0,canSend:true});
+  t.smsTicket=result.ticket;
+  return t
+ }
+ function smsError(error){
+  if(error==='cancelled')return;
+  notice(error==='sim'?l('יש לבחור SIM ברירת מחדל להודעות בהגדרות Android','Choose a default SMS SIM in Android settings'):
+   error==='permission'?l('יש לאפשר גישה ל־SMS בהגדרות Android','Allow SMS access in Android settings'):
+   l('יש לבחור מספר טלפון מלא וייחודי עם קידומת מדינה','Choose a unique phone number with its country code'))
+ }
+ let pickingContact=false;
+ async function pickSms(){
+  if(pickingContact||mode!=='new'||active)return;
+  const session=scope(),source=inboxMain.active;
+  pickingContact=true;
+  const result=await ask('sms','pickContact');
+  pickingContact=false;
+  if(mode!=='new'||active||source!==inboxMain.active||scope()!==session)return;
+  const target=smsTarget(result);
+  if(!target)return smsError(result.error);
+  openRoom(target);
+  if(room?.t===target&&room.route!==target){
+   room.composeTarget=target;room.needsChoice=false;route();room.review=false;
+   draft.value=initialDraft(target);updateDraft()
+  }
+ }
  function decorate(){
   if(chatKind==='agents')return;
+  if(mode==='new'&&providers.get('sms')?.compose&&inboxMain.allows('sms')&&!search.value.trim()){
+   const key=btn('','contact waStart',pickSms);
+   key.dataset.smsContact='';
+   const info=node('div','about'),title=node('div','meta'),summary=node('div','summary');
+   title.append(node('strong','',l('SMS לאיש קשר','Text a contact')));
+   summary.append(node('small','',l('בחירת מספר מאנשי הקשר בטלפון','Choose a number from phone contacts')));
+   info.append(title,summary);key.append(iconEl('bubble','face'),info);
+   chatRows.querySelector('.empty')?.remove();chatRows.prepend(key)
+  }
   for(const [id,state] of providers){
    if(state.before&&inboxMain.allows(id))chatRows.append(btn(l('שיחות נוספות','More chats')+' · '+labels[id],'waLoad',()=>changed(id,true)))
   }
@@ -286,7 +361,11 @@ window.chatFeeds=(()=>{
   for(const t of state.rows){links.delete(t.id);drafts.delete(t.id)}
   for(const [key,d] of drafts)if(d.feed===id)drafts.delete(key)
   for(const [key,c] of choices)if(c.feed===id)choices.delete(key);
-  if(!active&&state.rows.length)makeList()
+  if(id==='sms'&&state.compose&&room){
+   if(room.picker?.isConnected)closeChatInfo();
+   if(room.t.wa&&room.members.length===1&&!room.needsChoice)unmix()
+  }
+  if(!active&&(state.rows.length||id==='sms'&&state.compose))makeList()
  }
  let sourcePanel,smsProblem=false;
  function renderSms(){
@@ -300,12 +379,23 @@ window.chatFeeds=(()=>{
   view.button.querySelector('bdi:last-child').textContent=detail;
   view.button.disabled=!locked&&!smsProblem
  }
+ // SMS and combined-provider notifications often arrive in a burst.
+ // Keep one refresh in flight, then read once more for the trailing edge.
+ let smsRefreshing=false,smsAgain=false;
+ async function refreshSms(){
+  if(smsRefreshing){smsAgain=true;return}
+  smsRefreshing=true;
+  try{
+   do{smsAgain=false;await changed('sms')}while(smsAgain&&started)
+  }finally{smsRefreshing=false}
+ }
  window.smsChanged=(enabled,contacts)=>{
   if(sourcePanel?.body.isConnected){
    sourcePanel.status={enabled,contacts};renderSms()
   }
   if(enabled===false||contacts===false&&providers.get('sms')?.contacts)drop('sms');
-  if(enabled!==false)changed('sms')
+  if(enabled!==false)return refreshSms();
+  smsAgain=false
  };
  async function changed(id,append=false){
   if(!started||(id==='genie'?!window.waChat.live:!ids.includes(id)))return;
@@ -330,6 +420,7 @@ window.chatFeeds=(()=>{
    if(!isMeta(id)&&status.error&&state.rows.length)unavailable();
    drop(id);return
   }
+  if(id==='sms')state.compose=status.compose===true;
   if(isMeta(id)&&state.rows.some(t=>t.account!==status.account)){
    // Retire old drafts, selections and links before loading a new account.
    drop(id);return changed(id)
@@ -386,6 +477,7 @@ window.chatFeeds=(()=>{
     if(prior&&prior.account===t.account)t.draftSentAt=prior.draftSentAt
    }
   }
+  if(id==='sms')adoptSmsThreads(state.rows);
   if(id==='telegram')for(const t of state.rows)if(t.telegramDrafts)telegramDrafts.receive(t,draftSnapshot);
   if(isMeta(id))meta.listed(id,null,state.rows.length);
   if(state.rows.length)inboxMain.standalone(id);
@@ -410,9 +502,18 @@ window.chatFeeds=(()=>{
   if(!active)makeList();
   else if(id==='genie')return;
   else if(room?.members.some(t=>t.feed===id)){
-   const item=room.members.find(t=>t.feed===id),next=state.rows.find(t=>t.id===item.id);
+   const item=room.members.find(t=>t.feed===id);
+   let next=state.rows.find(t=>t.id===item.id);
+   if(id==='sms'&&item.smsTicket){
+    const matches=state.rows.filter(t=>t.address===item.address);
+    if(!matches.length&&state.compose)return;
+    if(matches.length===1){
+     next=matches[0];
+     delete item.smsTicket
+    }
+   }
    const invalidLink=unified&&room.members.length>1&&
-    (number(item)!==number(next||item)||state.rows.some(r=>r.id!==item.id&&number(r)===room.key));
+    (number(item)!==number(next||item)||state.rows.some(r=>r.id!==next?.id&&number(r)===room.key));
    if(!next||next.account!==item.account||invalidLink){
     if(!chatInfo.hidden)closeChatInfo();
     leaveRoom();forgetReviews(id,item.id);forgetOutgoing(id,item.id);unavailable();return
@@ -424,6 +525,8 @@ window.chatFeeds=(()=>{
    if(newPortrait&&active===item)who.querySelector('.face')?.replaceWith(avatar(item));
    if(active===item)who.querySelector('strong').textContent=item.name;
    route();load(item)
+  }else if(id==='sms'&&!room&&smsNumber(active)){
+   bind(active,true)
   }else if(unified&&(active.wa||active.feed)&&number(active)){
    const group=membersFor(active);
    const item=group?.find(t=>t.feed===id);
@@ -473,7 +576,7 @@ window.chatFeeds=(()=>{
   }
   if(next)room.members.push(next);
   if(old){updateStrip();merge()}
-  if(room.members.length===1&&!room.needsChoice)return unmix();
+  if(room.members.length===1&&!room.needsChoice&&!smsNumber(room.t))return unmix();
   route();
   if(room.picker?.isConnected)choose();
   if(next)load(next)
@@ -482,7 +585,7 @@ window.chatFeeds=(()=>{
  // Keep provider IDs and content out of WhatsApp actions, quote references,
  // receipt lookups, privacy checks and history cursors. Interleave DOM nodes
  // only, preserving mounted media and the reader's scroll anchor.
- function mixed(){return !!room?.t.wa}
+ function mixed(){return !!room?.t.wa&&room.members.length>1}
  function external(){return !!active?.feed||!!room&&!room.route?.wa}
  // Capture the actual endpoint before a picker, recording or review opens.
  // A new inbound message or a revoked pairing must never reroute a file.
@@ -545,6 +648,7 @@ window.chatFeeds=(()=>{
   const t=telegramSource(p);
   if(!t?.canSend||room.submission||voiceNote)return false;
   if(room.review||room.needsChoice||room.route!==t&&draft.value){choose();return false}
+  room.composeTarget=null;
   choices.set(room.key,{id:t.id,at:Math.max(Date.now(),...room.members.map(inbound)),feed:t.feed});
   route();return room.route===t
  }
@@ -879,7 +983,10 @@ window.chatFeeds=(()=>{
  async function load(t,older=false){
   const owner=room;
   if(!owner?.members.includes(t))return;
-  if(!t.telegramMedia&&!isMeta(t.feed))return fetchPage(t,older);
+  if(t.smsTicket){
+   owner.pages.set(t,{items:[],loaded:true});return
+  }
+  if(!t.telegramMedia&&!isMeta(t.feed)&&t.feed!=='sms')return fetchPage(t,older);
   // A burst of notifications must not cancel the history we are waiting
   // for. Collapse invalidations into one trailing refresh per open room.
   const page=owner.pages.get(t)||{items:[]};
@@ -991,8 +1098,8 @@ window.chatFeeds=(()=>{
   send.removeAttribute('aria-busy');
   by('star').hidden=!!t?.feed;
   if(!t||!t.feed&&!t.wa||!providers.size&&!pair(t))return;
-  const members=membersFor(t);
-  if(!members||members.length===1&&t.wa)return;
+  const members=t.smsTicket?[t]:membersFor(t);
+  if(!members||members.length===1&&t.wa&&!smsNumber(t))return;
   members[members.findIndex(r=>r.id===t.id)]=t;
   const key=routeKey(t);
   room={t,key,members,filter:'all',positions:new Map(),scope:scope(),pages:new Map(),rendered:new WeakMap(),route:rebind?t:null};
@@ -1022,6 +1129,7 @@ window.chatFeeds=(()=>{
   if(peer&&peer.pin!=='auto'&&(target?.wa||target?.feed==='genie')){
    target=peer.pin==='whatsapp'?room.t:members.find(t=>t.id===peer.id)
   }
+  if(room.composeTarget)target=members.includes(room.composeTarget)?room.composeTarget:null;
   if(room.needsChoice)target=null;
   if(room.route&&room.route!==target){
    if(draft.value||room.submission)room.review=true;
@@ -1235,7 +1343,7 @@ window.chatFeeds=(()=>{
  }
  function markChoice(){
   const id=room.route&&channel(room.route);
-  const selected=(id==='genie'||id==='whatsapp')&&preferred(room.t)==='auto'?'auto':id;
+  const selected=!room.composeTarget&&(id==='genie'||id==='whatsapp')&&preferred(room.t)==='auto'?'auto':id;
   for(const key of room.picker.querySelectorAll('[data-route]')){
    const pressed=String(key.dataset.route===selected);
    if(key.getAttribute('aria-pressed')!==pressed)key.setAttribute('aria-pressed',pressed)
@@ -1254,10 +1362,13 @@ window.chatFeeds=(()=>{
    l('הבחירה בין WhatsApp לג׳יני תישמר לאיש הקשר הזה.','Your choice between WhatsApp and Genie is saved for this contact.'):
    l('התשובה תישלח דרך המקור שנבחר או המקור שממנו התקבלה הודעה, לפי המאוחר מביניהם.','Replies use your latest choice or the last incoming message, whichever is newer.')));
   function apply(){
-   closeChatInfo();room.needsChoice=false;route();room.review=false;
+   const source=room.route;
+   closeChatInfo();room.composeTarget=null;room.needsChoice=false;route();room.review=false;
+   if(room.route!==source)room.smsOrigin=source?.wa&&room.route?.feed==='sms'&&draft.value?
+    window.waChat.transferDraft(source,draft.value):null;
    if(room.route&&!shows(channel(room.route)))changeFilter('all');
    if(!draft.value)draft.value=initialDraft(room.t);
-   if(room.t.wa&&room.members.length===1)unmix();
+   if(room.t.wa&&room.members.length===1&&!smsNumber(room.t))unmix();
    updateDraft();draft.focus({preventScroll:true})
   }
   for(const t of room.members){
@@ -1269,6 +1380,43 @@ window.chatFeeds=(()=>{
     apply()
    }));
    key.dataset.route=id
+  }
+  const n=smsNumber(room.t);
+  if(n&&!room.members.some(t=>t.feed==='sms')){
+   const key=option(body,'sms','SMS',n+l(' · ייתכן חיוב על SMS',' · SMS rates may apply'),!replyTarget&&async function select(button){
+    if(room!==owner||room.scope!==scope()||smsNumber(owner.t)!==n)return;
+    button.disabled=true;
+    const result=await ask('sms','selectNumber',{phone:n});
+    button.disabled=false;
+    if(room!==owner||room.scope!==scope()||!body.isConnected||smsNumber(owner.t)!==n||replyTarget)return;
+    const t=smsTarget(result,owner.t.name);
+    if(!t||t.address!==n||!t.canSend){closeChatInfo();return smsError(result.error)}
+    if(!unified){
+     const text=draft.value,origin=owner.route?.wa&&text?window.waChat.transferDraft(owner.route,text):null;
+     closeChatInfo();openRoom(t);
+     if(text&&!draft.value&&room?.route===t){room.smsOrigin=origin;draft.value=text;updateDraft()}
+     return
+    }
+    const current=owner.members.find(m=>m.feed==='sms');
+    if(current&&current.id!==t.id)return choose();
+    if(!current){owner.members.push(t);load(t)}
+    choices.set(owner.key,{id:t.id,at:Math.max(Date.now(),...owner.members.map(inbound)),feed:'sms'});
+    apply()
+   });
+   key.dataset.route='sms'
+  }
+  const phoneContact=number(room.t);
+  if(phoneContact&&window.waChat.live&&!room.members.some(t=>t.wa)&&!replyTarget){
+   option(body,'whatsapp','WhatsApp',phoneContact,async button=>{
+    if(room!==owner||room.scope!==scope()||number(owner.t)!==phoneContact)return;
+    const next=await window.waChat.openPhone(button,phoneContact,owner.t);
+    if(!next||room?.t!==next||number(next)!==phoneContact||owner.scope!==scope())return;
+    // A recent inbound SMS must not override the user's WhatsApp choice.
+    if(room.route!==next){
+     room.composeTarget=next;room.needsChoice=false;route();room.review=false;
+     draft.value=initialDraft(next);updateDraft()
+    }
+   }).dataset.route='whatsapp'
   }
   if(peer&&!room.review){
    const auto=option(body,null,l('אוטומטי','Automatic'),
@@ -1338,6 +1486,7 @@ window.chatFeeds=(()=>{
   return true
  }
  function sendText(t,text,reply){
+  if(t.feed==='sms'&&t.smsTicket)return ask('sms','sendNumber',{phone:t.address,ticket:t.smsTicket,text});
   return ask(t.feed,'send',t.feed==='sms'?{jid:t.sourceID,phone:t.address,text}:
    {jid:t.sourceID,...(isMeta(t.feed)?{account:t.account}:{address:t.address}),text,confirmed:true,...(reply?{replyTo:reply.key}:{})})
  }
@@ -1350,11 +1499,15 @@ window.chatFeeds=(()=>{
  // SMS and Gmail need a fresh native gesture. Never queue approvals or
  // resend automatically. A pending Direct delivery owns its peer retry key.
  async function dispatch(owner,t,text,reply){
-  if(owner.scope!==scope()||!providers.get(t.feed)?.rows.some(row=>row.id===t.id&&row.account===t.account&&row.canSend))return unavailable();
+  const provider=providers.get(t.feed);
+  const selected=t.feed==='sms'&&t.smsTicket&&provider?.compose&&owner===room&&owner.route===t&&
+   owner.members.includes(t)&&phone(t.address)&&(owner.t===t||smsNumber(owner.t)===t.address);
+  if(owner.scope!==scope()||!selected&&!provider?.rows.some(row=>row.id===t.id&&row.account===t.account&&row.canSend))return unavailable();
   if(sending(t.id)&&(!telegramRoom(t)&&!isMeta(t.feed)||owner.draft?.pending&&!owner.draft.edited)){
    return busyNotice()
   }
   const attempt=owner.submission=owner.draft={...revision(owner),pending:true,privateSend:!!window.geniePrivacy?.incognito()};
+  const origin=t.feed==='sms'?owner.smsOrigin:null;
   drafts.set(t.id,attempt);
   const post={at:Date.now(),mine:true,feed:t.feed,text,key:'local:'+ ++serial,outgoingState:'pending'};
   if(t.telegramMedia)Object.assign(post,{sourceID:t.sourceID,kind:'text',replyTo:reply?.key,reply:reply?quote:undefined});
@@ -1389,8 +1542,9 @@ window.chatFeeds=(()=>{
   // Keep the temporary state only until the message arrives in history.
   // Older bridges may only acknowledge submission, without a message ID.
   if(outbox.has(item))item.timer=setTimeout(expire,sent?120000:15000,item);
-  const ownDraft=!attempt.edited&&drafts.get(t.id)===attempt;
-  const visible=ownDraft&&room?.draft===attempt&&(!draft.value||draft.value===attempt.value)&&(room.route?.id===t.id||room.review);
+  // The real SMS thread may have replaced the temporary key after Back.
+  const ownDraft=!attempt.edited&&drafts.get(item.id)===attempt;
+  const visible=ownDraft&&room?.draft===attempt&&(!draft.value||draft.value===attempt.value)&&(room.route?.id===item.id||room.review);
   if(!sent){
    if(visible){
     draft.value=attempt.value;
@@ -1404,7 +1558,8 @@ window.chatFeeds=(()=>{
      notice(result.error==='changed'?l('זהות GitHub השתנתה. השליחה נעצרה.','GitHub identity changed. Delivery stopped.'):
       result.error==='limited'?githubLimit():
       l('שני הצדדים צריכים להוסיף זה את זה ולהיות מחוברים.','Both people must add each other and have Genie open.'))
-    }else notice(uncertain?
+    }else if(t.feed==='sms'&&['sim','permission','invalid'].includes(result.error))smsError(result.error);
+    else notice(uncertain?
      l('לא ברור אם ההודעה נשלחה. יש לבדוק לפני ניסיון נוסף.','Delivery uncertain. Check before retrying.'):
      l('ההודעה לא נשלחה.','Message not sent.'))
    }
@@ -1412,11 +1567,12 @@ window.chatFeeds=(()=>{
   }
   // Retire the exact submitted revision even if an inbound message moved
   // it into review. Any edit, including retyping the same text, survives.
-  const listed=providers.get(t.feed)?.rows.find(r=>r.id===t.id&&r.account===t.account);
+  if(origin){origin(attempt.value);if(owner.smsOrigin===origin)owner.smsOrigin=null}
+  const listed=providers.get(t.feed)?.rows.find(r=>r.id===item.id&&r.account===item.account);
   if(listed)listed.draftSentAt=post.at;
   if(ownDraft){
    if(t.telegramDrafts)telegramDrafts.update(t,'',attempt);
-   drafts.delete(t.id);
+   drafts.delete(item.id);
    if(reviews.get(owner.t.id)?.draft===attempt)reviews.delete(owner.t.id);
    if(visible){
     if(room===owner&&t.feed==='genie'&&owner.unconfirmed===by('notice').textContent)by('notice').hidden=true;

@@ -10,8 +10,11 @@ import android.database.ContentObserver;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.*;
+import android.provider.ContactsContract;
+import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.provider.ContactsContract.PhoneLookup;
 import android.provider.Telephony.Sms;
+import android.provider.Telephony.MmsSms;
 import android.telephony.*;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -25,6 +28,10 @@ import org.json.*;
  * No SMS data in preferences, intents, notifications, logs or linked services. */
 final class ChatSms {
     private static final int READ=161, SEND=163;
+    static final int PICK_PHONE=589;
+    private int picking;
+    private Runnable picked;
+    private SmsRules.Destination selected;
     private final Activity host;
     private final WebView web;
     private final BooleanSupplier active,gesture;
@@ -65,7 +72,12 @@ final class ChatSms {
         try{host.requestPermissions(missing.toArray(new String[0]),READ);}
         catch(RuntimeException blocked){permission=0;notifyChange();}
     }
-    void focused(){if(prepareRequested)main.post(prepare);}
+    void focused(){
+        if(prepareRequested)main.post(prepare);
+        // Resume may run behind the keyguard. Focus is a second opportunity
+        // to catch up after unlock or a trip to the permission settings.
+        if(visible&&!closed)refresh();
+    }
     private boolean ready(){
         if(!visible||closed||!active.getAsBoolean()||host.isFinishing()||host.isDestroyed())return false;
         KeyguardManager lock=host.getSystemService(KeyguardManager.class);
@@ -78,22 +90,66 @@ final class ChatSms {
     private void error(int id,String code){reply(id,"{\"error\":"+JSONObject.quote(code)+"}");}
     private void state(int id){
         reply(id,"{\"enabled\":"+enabled()+",\"contacts\":"+contacts()+
-            ",\"canSend\":"+(enabled()&&has(Manifest.permission.SEND_SMS))+"}");
+            ",\"canSend\":"+(enabled()&&has(Manifest.permission.SEND_SMS))+",\"compose\":true}");
     }
     private final Runnable changed=this::notifyChange;
-    void refresh(){main.post(changed);}
+    void refresh(){
+        main.removeCallbacks(changed);
+        main.post(changed);
+    }
     private void notifyChange(){
-        if(ready())web.evaluateJavascript("window.smsChanged?.("+enabled()+","+contacts()+")",null);
+        if(!visible||closed)return;
+        if(!ready()){main.postDelayed(changed,2000);return;}
+        if(enabled())observe();
+        else{
+            selected=null;
+            if(observing||main.hasCallbacks(probe))invalidate();
+        }
+        web.evaluateJavascript("window.smsChanged?.("+enabled()+","+contacts()+")",null);
     }
     private final ContentObserver observer=new ContentObserver(main){
         @Override public void onChange(boolean self){
             if(observing&&!main.hasCallbacks(changed))main.postDelayed(changed,160);
         }
     };
+    // Some devices notify only the combined provider, or notify before
+    // the SMS transaction is visible. Check one numeric inbox ID while
+    // unlocked, without reading message bodies, contacts or MMS content.
+    private final SmsRules.InboxHead head=new SmsRules.InboxHead();
+    private final Runnable probe=this::probeInbox;
+    private boolean probing;
+    private void scheduleProbe(){
+        if(visible&&!closed&&!probing&&!main.hasCallbacks(probe))main.postDelayed(probe,10000);
+    }
+    private long newestMessage(CancellationSignal signal){
+        try(Cursor c=query(Sms.CONTENT_URI,new String[]{Sms._ID},HISTORY,null,"_id DESC",1,signal)){
+            return c.moveToFirst()?c.getLong(0):0;
+        }
+    }
+    private void probeInbox(){
+        if(!visible||closed)return;
+        if(!ready()){scheduleProbe();return;}
+        if(!enabled()){invalidate();refresh();return;}
+        CancellationSignal signal=cancel;
+        probing=true;
+        worker.execute(()->{
+            long id=-1;
+            try{id=newestMessage(signal);}catch(RuntimeException unavailable){/* Retry on the next tick. */}
+            long latest=id;
+            main.post(()->{
+                if(signal!=cancel)return;
+                probing=false;
+                if(ready()&&head.stale(latest))refresh();
+                scheduleProbe();
+            });
+        });
+    }
     private void invalidate(){
         generation++;
         cancel.cancel();cancel=new CancellationSignal();
         main.removeCallbacks(changed);
+        main.removeCallbacks(probe);
+        probing=false;head.reset();
         if(observing){resolver.unregisterContentObserver(observer);observing=false;}
     }
     private void observe(){
@@ -101,15 +157,20 @@ final class ChatSms {
             try{
                 resolver.registerContentObserver(Sms.CONTENT_URI,true,observer);
                 observing=true;
-            }catch(RuntimeException unavailable){/* Refresh on the next resume. */}
+            }catch(RuntimeException unavailable){/* The inbox probe remains available. */}
+            try{
+                resolver.registerContentObserver(MmsSms.CONTENT_URI,true,observer);
+                observing=true;
+            }catch(RuntimeException unavailable){/* Optional combined change feed. */}
         }
+        if(visible&&enabled())scheduleProbe();
     }
     void resume(){
         visible=true;
         focused();
         finishPermission();
         observe();
-        main.post(changed);
+        if(picked!=null){Runnable task=picked;picked=null;task.run();}
     }
     void pause(){
         visible=false;
@@ -117,7 +178,7 @@ final class ChatSms {
         invalidate();
     }
     void destroy(){
-        closed=true;pause();granted=null;
+        closed=true;pause();granted=null;picking=0;picked=null;selected=null;
         if(outgoing!=null)outgoing.finish("unknown");
         worker.shutdownNow();
     }
@@ -131,7 +192,8 @@ final class ChatSms {
                 String op=r.getString("op");
                 if("prepare".equals(op)){
                     prepareRequested=!prefs.getBoolean("requested",false);
-                    focused();state(id);return;
+                    if(prepareRequested)main.post(prepare);
+                    state(id);return;
                 }
                 if(!ready()){error(id,"cancelled");return;}
                 switch(op){
@@ -142,19 +204,86 @@ final class ChatSms {
                         host.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                 Uri.fromParts("package",host.getPackageName(),null)));
                         state(id);return;
-                    case "send":
+                    case "pickContact": case "selectNumber":
                         if(!gesture.getAsBoolean()){error(id,"cancelled");return;}
-                        if(granted!=null||permission!=0){error(id,"busy");return;}
+                        if(!enabled()){error(id,"permission");return;}
+                        if(pickingContact()||permission!=0||granted!=null){error(id,"busy");return;}
+                        selected=null;
+                        if("selectNumber".equals(op)){selectNumber(id,r.optString("phone"),"");return;}
+                        Intent picker=new Intent(Intent.ACTION_PICK).setType(Phone.CONTENT_TYPE);
+                        picking=id;
+                        try{host.startActivityForResult(picker,PICK_PHONE);}
+                        catch(RuntimeException missing){picking=0;error(id,"unavailable");}
+                        return;
+                    case "sendNumber": case "send":
+                        if(!gesture.getAsBoolean()){error(id,"cancelled");return;}
+                        if(pickingContact()||granted!=null||permission!=0){error(id,"busy");return;}
                         break;
                     default: error(id,"invalid");return;
                 }
                 if(!enabled()){error(id,"permission");return;}
                 if(!(r.opt("phone") instanceof String)||!(r.opt("text") instanceof String)){error(id,"invalid");return;}
                 String jid=r.optString("jid"),phone=r.getString("phone"),text=r.getString("text");
-                if(!SmsRules.jid(jid)||!SmsRules.valid(phone,text)){error(id,"invalid");return;}
+                if(!SmsRules.valid(phone,text)){error(id,"invalid");return;}
+                boolean first="sendNumber".equals(op);
+                SmsRules.Destination target=first?selected:null;
+                if(first?(target==null||!target.matches(phone,r.optString("ticket"))):!SmsRules.jid(jid)){
+                    error(id,"invalid");return;
+                }
                 if(outgoing!=null||checkingRecipient){error(id,"busy");return;}
-                ask(id,SEND,Manifest.permission.SEND_SMS,()->review(id,jid,phone,text));
+                // Bind the carrier to this tap, including a first-time
+                // permission dialog that may return on a different default SIM.
+                int sub=defaultSubscription();
+                if(!SmsRules.knownSim(sub)){error(id,"sim");return;}
+                ask(id,SEND,Manifest.permission.SEND_SMS,()->review(id,jid,phone,text,target,sub));
             }catch(JSONException|RuntimeException malformed){error(id,"invalid");}
+        });
+    }
+    // Selecting a number cannot send. The subsequent Send needs a separate
+    // trusted gesture, the same exact international address and an in-memory
+    // ticket. Never infer a phone number from a display name or group ID.
+    private void selectNumber(int id,String number,String name)throws JSONException{
+        if(!SmsRules.international(number)){error(id,"invalid");return;}
+        selected=new SmsRules.Destination(number);
+        reply(id,new JSONObject().put("phone",number).put("name",name).put("ticket",selected.ticket).toString());
+    }
+    // Keep the originating page until the picker and its lookup finish,
+    // including the interval between onActivityResult and onResume.
+    boolean pickingContact(){return picking!=0;}
+    void contactResult(int result,Intent data){
+        int id=picking;
+        if(id==0||closed)return;
+        Uri uri=result==Activity.RESULT_OK&&data!=null?data.getData():null;
+        if(uri==null){picking=0;error(id,"cancelled");return;}
+        if(!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())||
+                !ContactsContract.AUTHORITY.equals(uri.getAuthority())||uri.getPath()==null||
+                !uri.getPath().matches("/data/(?:phones/)?[0-9]+")){
+            picking=0;error(id,"invalid");return;
+        }
+        Runnable task=()->readContact(id,uri);
+        if(visible)task.run();else picked=task;
+    }
+    private void readContact(int id,Uri uri){
+        if(!ready()||!enabled()){picking=0;error(id,"cancelled");return;}
+        CancellationSignal signal=cancel;
+        worker.execute(()->{
+            String phone="",name="";
+            try(Cursor c=query(uri,new String[]{Phone.DISPLAY_NAME,Phone.NORMALIZED_NUMBER,Phone.NUMBER,Phone.MIMETYPE},
+                    null,null,null,1,signal)){
+                if(c.moveToFirst()&&Phone.CONTENT_ITEM_TYPE.equals(c.getString(3))){
+                    name=c.isNull(0)?"":c.getString(0);
+                    phone=c.getString(1);
+                    if(!SmsRules.international(phone)&&!c.isNull(2))
+                        phone=address(c.getString(2),defaultSubscription(),new HashMap<>());
+                }
+            }catch(RuntimeException failure){phone="";}
+            String number=phone,label=name;
+            main.post(()->{
+                if(id!=picking)return;
+                picking=0;
+                if(signal.isCanceled()||!ready()||!enabled()){error(id,"cancelled");return;}
+                try{selectNumber(id,number,label);}catch(JSONException failure){error(id,"invalid");}
+            });
         });
     }
     private void ask(int id,int code,String name,Runnable action){
@@ -193,10 +322,17 @@ final class ChatSms {
         worker.execute(()->{
             try{
                 signal.throwIfCanceled();
+                // Take the checkpoint before the list so concurrent arrivals
+                // cannot be acknowledged by a snapshot that omitted them.
+                long marker=-1;
+                if(list&&before.isEmpty())try{marker=newestMessage(signal);}catch(RuntimeException ignored){signal.throwIfCanceled();}
+                long latest=marker;
                 String data=(list?list(before,names,signal):thread(jid,before,signal)).toString();
                 main.post(()->{
                     String blocked=SmsRules.readError(token,generation,ready(),enabled(),names,contacts());
-                    if(blocked!=null)error(id,blocked);else reply(id,data);
+                    if(blocked!=null){error(id,blocked);return;}
+                    if(list&&before.isEmpty())head.loaded(latest);
+                    reply(id,data);
                 });
             }catch(Exception failure){
                 main.post(()->error(id,signal.isCanceled()?"cancelled":failure instanceof SecurityException?"permission":"unavailable"));
@@ -323,17 +459,22 @@ final class ChatSms {
         return "";
     }
 
-    private void review(int id,String jid,String phone,String text){
+    private void review(int id,String jid,String phone,String text,SmsRules.Destination target,int sub){
         if(!enabled()||!has(Manifest.permission.SEND_SMS)){error(id,"permission");return;}
         try{
-            int sub=defaultSubscription();
-            if(!SmsRules.knownSim(sub)){error(id,"sim");return;}
+            if(!SmsRules.sameSim(sub,defaultSubscription())){error(id,"sim");return;}
             SmsManager manager=Build.VERSION.SDK_INT>=31?
                 host.getSystemService(SmsManager.class).createForSubscriptionId(sub):
                 SmsManager.getSmsManagerForSubscriptionId(sub);
             ArrayList<String> parts=manager.divideMessage(text);
             if(parts.isEmpty()){error(id,"invalid");return;}
-            verifyRecipient(id,jid,phone,sub,manager,parts);
+            if(target!=null){
+                if(target!=selected||!target.phone.equals(phone)||!ready()){error(id,"cancelled");return;}
+                if(outgoing!=null||checkingRecipient){error(id,"busy");return;}
+                if(!SmsRules.sameSim(sub,defaultSubscription())){error(id,"sim");return;}
+                outgoing=new Outgoing(id,parts.size());
+                outgoing.start(manager,phone,parts);
+            }else verifyRecipient(id,jid,phone,sub,manager,parts);
         }catch(RuntimeException unavailable){error(id,"sim");}
     }
 
@@ -360,7 +501,7 @@ final class ChatSms {
                 checkingRecipient=false;
                 if(signal.isCanceled()||!ready()){error(id,"cancelled");return;}
                 if(!enabled()||!has(Manifest.permission.SEND_SMS)){error(id,"permission");return;}
-                if(!confirmed||sub!=defaultSubscription()){error(id,"sim");changed.run();return;}
+                if(!confirmed||!SmsRules.sameSim(sub,defaultSubscription())){error(id,"sim");changed.run();return;}
                 if(outgoing!=null){error(id,"busy");return;}
                 outgoing=new Outgoing(id,parts.size());
                 outgoing.start(manager,phone,parts);
@@ -417,6 +558,12 @@ final class ChatSms {
 
 /** Pure checks used before any provider or telephony action. */
 final class SmsRules {
+    static final class InboxHead {
+        private long delivered=-1;
+        void reset(){delivered=-1;}
+        void loaded(long id){if(id>=0)delivered=id;}
+        boolean stale(long id){return id>=0&&id!=delivered;}
+    }
     static String readError(int request,int current,boolean unlocked,boolean enabled,boolean withNames,boolean names){
         if(request!=current||!unlocked)return "cancelled";
         if(!enabled||(withNames&&!names))return "permission";
@@ -425,11 +572,20 @@ final class SmsRules {
     static boolean phone(String number){
         return number!=null&&number.matches("(?:[0-9]{7,15}|\\+[1-9][0-9]{6,14})");
     }
+    static boolean international(String number){return phone(number)&&number.startsWith("+");}
+    static final class Destination {
+        final String phone,ticket=UUID.randomUUID().toString();
+        Destination(String phone){this.phone=phone;}
+        boolean matches(String number,String token){
+            return international(number)&&phone.equals(number)&&ticket.equals(token);
+        }
+    }
     static boolean valid(String phone,String text){
         return phone(phone)&&text!=null&&!text.trim().isEmpty()&&text.length()<=1600&&text.indexOf(0)<0;
     }
     // Android's DEFAULT_SUBSCRIPTION_ID is a moving alias, never a source identity.
     static boolean knownSim(int sub){return sub>=0&&sub<Integer.MAX_VALUE;}
+    static boolean sameSim(int requested,int current){return knownSim(requested)&&requested==current;}
     static boolean canReply(String phone,int source,int outgoing){
         return phone(phone)&&knownSim(outgoing)&&(phone.startsWith("+")||source==outgoing);
     }

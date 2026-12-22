@@ -68,6 +68,7 @@ public final class GenieChat extends Genie {
         startActivityForResult(intent,INSTALL_ACCESS);
     }
     @Override protected void onActivityResult(int code,int result,android.content.Intent data){
+        if(code==ChatSms.PICK_PHONE&&surface!=null){surface.smsContact(result,data);return;}
         if(code!=INSTALL_ACCESS){super.onActivityResult(code,result,data);return;}
         returned=true;
         continueUpdate();

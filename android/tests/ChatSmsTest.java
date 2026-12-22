@@ -9,9 +9,24 @@ public final class ChatSmsTest {
         String target="+12025550123";
         check(SmsRules.numeric("+1 (202) 555-0123").equals(target));
         check(SmsRules.valid(target,"Testing"));
+        SmsRules.InboxHead head=new SmsRules.InboxHead();
+        check(head.stale(0)&&!head.stale(-1));
+        head.loaded(0);check(!head.stale(0)&&head.stale(1));
+        head.loaded(2);check(head.stale(1)&&head.stale(3)&&!head.stale(2));
+        head.loaded(-1);check(!head.stale(2));
+        head.reset();check(head.stale(2));
+        SmsRules.Destination first=new SmsRules.Destination(target),other=new SmsRules.Destination(target);
+        check(first.matches(target,first.ticket)&&!other.matches(target,first.ticket));
+        check(!first.matches("+12025550124",first.ticket)&&!first.matches(target,null));
+        check(!SmsRules.international("2025550123")&&!SmsRules.international("+123")&&!SmsRules.international(null));
         check(SmsRules.valid("02025550123","בדיקה"));
         String local="2025550123";
         check(!SmsRules.knownSim(-1)&&!SmsRules.knownSim(Integer.MAX_VALUE));
+        // The same phone may be reachable through both SIMs. A changed
+        // subscription during Android permission approval must stop the send.
+        check(SmsRules.sameSim(3,3)&&!SmsRules.sameSim(3,4));
+        check(!SmsRules.sameSim(3,-1)&&!SmsRules.sameSim(-1,-1));
+        check(!SmsRules.sameSim(Integer.MAX_VALUE,Integer.MAX_VALUE));
         check(SmsRules.matchesRecipient(local,local,3,3));
         check(!SmsRules.matchesRecipient(local,local,3,4));
         check(!SmsRules.matchesRecipient(local,local,-1,4));

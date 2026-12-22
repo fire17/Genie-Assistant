@@ -143,7 +143,7 @@ final class GenieSurface extends ContextWrapper {
     private int healthyPage=-1;
     boolean inSettings(){return foreground&&loaded&&"preferences".equals(storyScreen);}
     boolean idleInbox(){return loaded&&!destroyed&&"inbox".equals(storyScreen)&&chooser==null&&!requesting&&
-        noteMic==null&&(providers==null||!providers.signingIn());}
+        noteMic==null&&(providers==null||!providers.signingIn())&&(sms==null||!sms.pickingContact());}
     int currentPage(){return pageVersion;}
     boolean releaseReady(){
         return foreground&&healthyPage==pageVersion&&chatOrigin()&&getBaseContext() instanceof GenieChat;
@@ -188,6 +188,7 @@ final class GenieSurface extends ContextWrapper {
     }
     private PermissionRequest noteMic;
     void chatFocused(){if(sms!=null)sms.focused();}
+    void smsContact(int result,android.content.Intent data){if(sms!=null)sms.contactResult(result,data);}
     private boolean chatOrigin(){
         return whatsapp!=null&&!destroyed&&loaded&&asset.equals(web.getUrl());
     }
@@ -380,7 +381,7 @@ final class GenieSurface extends ContextWrapper {
                 if(meta!=null)meta.resume();
                 if(providers!=null)providers.resume();
                 if(screenshots!=null)screenshots.update();
-                if(sms!=null){sms.focused();if(foreground)sms.refresh();}
+                if(sms!=null)sms.focused();
                 if (Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish") || Build.PRODUCT.startsWith("sdk_gphone")) {
                     if(lab==null){
                         lab=new LabPort((type,value)->main.post(()->labEvent(type,value)));

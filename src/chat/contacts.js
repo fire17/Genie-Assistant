@@ -70,6 +70,17 @@
    hideEmojis();updateDraft()
   }else if(!active)makeList()
  }
+ // Transferring an unsent WhatsApp draft to SMS keeps the original
+ // recoverable until the carrier accepts that exact revision.
+ function transferDraft(t,original){
+  const {jid}=t,at=draftTimes.get(jid),account=workStatus.account;
+  if(!live||!original||pendingText(t)||drafts.get(jid)!==original)return;
+  return sent=>{
+   if(!live||workStatus.account!==account||sent!==original||draftTimes.get(jid)!==at||
+      drafts.get(jid)!==original||pendingText(t))return;
+   clearSentDraft(t,{jid,original,edited:false},null)
+  }
+ }
  function rememberDraft(t,now=false,force=false){
   if(!t?.wa||!live)return;
   const jid=t.jid,text=t.draft||'';
@@ -115,7 +126,8 @@
   }
   const t=rows.find(t=>t.jid===r.jid)||{wa:true,id:'wa-'+r.jid,jid:r.jid,name:r.name,posts:[],draft:drafts.get(r.jid)};
   if(fromThread){if(active.jid===t.jid)return;rememberDraft(fromThread)}
-  trackOpen(t,messages(t,'open'),fromThread?null:row)
+  await trackOpen(t,messages(t,'open'),fromThread?null:row);
+  return active===t?t:null
  }
  function* contactNames(){
   if(mode==='new'&&live&&chatKind!=='agents'&&book&&!book.error)

@@ -5,6 +5,7 @@ const markup=require('../src/chat/build.cjs')();
 (async()=>{
  const browser=await chromium.launch({channel:'chrome'});
  try{
+  await require('./test-sms.cjs')(browser);
   const p=await browser.newPage({viewport:{width:410,height:920},isMobile:true,hasTouch:true});
   const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(4400);
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:markup}):r.abort());

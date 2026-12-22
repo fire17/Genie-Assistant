@@ -1,5 +1,13 @@
 [
   {
+    "version": 237,
+    "title": {"he": "SMS גם לאיש קשר חדש", "en": "Start an SMS conversation"},
+    "changes": {
+      "he": ["אפשר לבחור מספר באנשי הקשר דרך שיחה חדשה או לעבור ל־SMS בשיחה עם מספר מזוהה, גם כשאין עדיין היסטוריית SMS. ההודעה תישלח רק בלחיצה על שליחה.", "הודעות SMS חדשות מתעדכנות גם אחרי פתיחת הנעילה. הטיוטה הבאה נשמרת כשהשיחה הראשונה מסתנכרנת."],
+      "en": ["Choose a phone contact from New chat or switch to SMS for a known number, even without an SMS history. Tap Send when ready.", "New texts refresh after unlock. Your next draft stays in place when the first SMS conversation syncs."]
+    }
+  },
+  {
     "version": 236,
     "title": {"he": "ממשיכים להקליד אחרי שליחה", "en": "Keep typing after Send"},
     "changes": {
