@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const source=n=>fs.readFileSync(path.join(__dirname,n+'.js'),'utf8');
-const {betaProgram,betaPlayground}=new Function(source('program')+'\n'+source('profiles')+'\nreturn {betaProgram,betaPlayground}')();
+const {betaProgram,betaPlayground}=new Function(source('access')+'\n'+source('program')+'\n'+source('profiles')+'\nreturn {betaProgram,betaPlayground}')();
 const seeds=['מאיה','Noam'];
 const preset={name:'New tester',role:'tester',arm:'B',ideas:false,resolve:false};
 async function fixture(){
@@ -103,4 +103,70 @@ test('only a program host starts practice, scoped per account and program, no st
  await sim.start(account,other,seeds);assert.deepEqual(sim.data.tickets,[]);
  fail();await assert.rejects(sim.change(s=>api.submit(s,'bug','No space')));
  assert.deepEqual(sim.data.tickets,[]);check()
+});
+const access=new Function(source('access')+'\nreturn genieProfileAccess')();
+test('development exposes Beta setup without granting management, ordinary users keep four tabs',()=>{
+ for(const development of [false,true]){
+  const a=access({role:'none',development});
+  assert.equal(a.can('beta'),development);assert(!a.can('manage'));assert(!a.can('report'));
+  assert.equal(a.tabs.at(-1),'calls');
+  assert.equal(a.tabs.length,development?5:4)
+ }
+ assert.deepEqual(access({role:'tester'}).tabs,['chat','wishes','projects','beta','calls']);
+ assert.deepEqual(access({role:'owner',grants:{calls:false,projects:false}}).tabs,['chat','wishes','beta']);
+ assert.equal(access({role:'member',practice:true,development:true}).can('beta'),false);
+ assert.equal(access({role:'observer',practice:true,grants:{send:true}}).can('send'),false)
+});
+test('area and command checks agree for every tab combination',()=>{
+ for(const role of ['observer','tester','member','owner'])for(let bits=0;bits<256;bits++){
+  const flags=['agents','send','projects','plan','wishes','wish','calls','dial'];
+  const grants=Object.fromEntries(flags.map((k,i)=>[k,!!(bits&(1<<i))]));
+  const p=access({role,practice:true,grants});
+  for(const [area,op] of [['projects','plan'],['wishes','wish'],['calls','dial']]){
+   assert.equal(p.tabs.includes(area),grants[area]);
+   assert.equal(p.can(op),role!=='observer'&&grants[area]&&grants[op])
+  }
+  assert.equal(p.can('send'),role!=='observer'&&grants.send);
+  assert.equal(p.can('manage'),role==='owner');assert.equal(p.can('unregistered'),false);
+  assert.equal(p.tabs[0],'chat')
+ }
+});
+test('workspace actions use the active profile only, survive restart and cannot reach real contacts',async()=>{
+ const {sim,api,account,owner,check}=await fixture();
+ const [a,b]=sim.list();sim.select(a.id);assert.equal(sim.access().variant,'A');
+ await sim.perform(a.id,'send',{contact:'maya',text:'Only A'});
+ await assert.rejects(sim.perform(a.id,'send',{contact:account,text:'no'}));
+ await sim.perform(a.id,'call',{contact:'daniel'});
+ await sim.perform(a.id,'wish',{text:'Wish'});await sim.perform(a.id,'complete',{index:0});
+ await sim.perform(a.id,'project',{text:'Trip'});await sim.perform(a.id,'task',{index:0,text:'Pack'});
+ await sim.perform(a.id,'check',{index:0,item:0});
+ sim.select(b.id);assert.equal(sim.access().variant,'B');
+ await assert.rejects(sim.perform(a.id,'send',{contact:'maya',text:'old action'}));
+ assert.deepEqual(sim.workspace(),{messages:[],calls:[],projects:[],wishes:[]});
+ sim.select('manager');assert.equal(sim.data.tickets.length,0);assert.equal(sim.data.out.length,0);
+ await sim.change(s=>api.experiment(s,'paused'));
+ sim.select(b.id);assert(!sim.access().quick);
+ sim.select('manager');await sim.change(s=>api.experiment(s,'running'));
+ sim.close();await sim.start(account,owner,seeds);sim.select(a.id);
+ const own=sim.workspace();assert.equal(own.messages[0].text,'Only A');assert.equal(own.calls.length,1);
+ assert(own.wishes[0].done);assert.equal(own.projects[0].items[0][1],1);check()
+});
+test('read-only, non-member, revoked features and denied dispatch including deep actions',async()=>{
+ const {sim,api,check}=await fixture();
+ const guest=await sim.save({...preset,role:'member',name:'Guest',grants:{wishes:false,agents:false,calls:false}});
+ const read=await sim.save({...preset,role:'observer',name:'Viewer'});
+ sim.select(guest);assert(!sim.access().can('beta'));
+ await assert.rejects(sim.change(s=>api.host(s)));
+ await assert.rejects(sim.perform(guest,'send',{contact:'genie',text:'No'}));
+ await assert.rejects(sim.perform(guest,'wish',{text:'No'}));
+ await assert.rejects(sim.perform(guest,'call',{contact:'maya'}));
+ await sim.perform(guest,'project',{text:'project'});
+ sim.select('manager');await sim.save({...preset,name:'Guest',role:'member',grants:{projects:false}},guest);
+ sim.select(guest);assert.deepEqual(sim.workspace().projects,[]);
+ await assert.rejects(sim.perform(guest,'task',{index:0,text:'No'}));
+ sim.select(read);
+ for(const action of ['project','task','check','wish','complete','call','send','grant','read']){
+  await assert.rejects(sim.perform(read,action,{contact:'maya',index:0,text:'Denied'}))
+ }
+ check()
 });

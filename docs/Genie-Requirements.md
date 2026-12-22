@@ -893,7 +893,7 @@ Rank 3 · P0 · 3/4 done · 91% complete · 3/4 good or verified
 
 ## Beta feedback and supervision
 
-Rank 3 · P0 · 6/22 done · 66% complete · 9/20 good or verified
+Rank 3 · P0 · 6/22 done · 69% complete · 9/20 good or verified
 
 ### Intake and moderation
 
@@ -931,24 +931,24 @@ Rank 2 · P0 · 1/2 done · 50% complete · 1/1 good or verified
 
 ### Beta program on the phone
 
-Rank 1 · P0 · 0/10 done · 50% complete · 0/10 good or verified
+Rank 1 · P0 · 0/10 done · 56% complete · 0/10 good or verified
 
-- [ ] **R-BETA-HUB · P1 · #4 · 78% · Needs testing** — Keep Calls at the outside edge in either direction, with Beta immediately inside it for enrolled Android participants. Restore the four original tabs after leaving. Include a personal home and a phone-based superadmin center.
-  - The earlier request placed Beta on the left of Calls. Calls now stays at the edge in both directions. Android packaging checks the insertion order. Verify both directions, keyboard and navigation on the target. Web membership is pending.
-- [ ] **R-BETA-PRACTICE · P1 · #5 · 83% · Needs testing** — Rehearse the ticket lifecycle on a single phone by switching between simulated management and named testers on the same ticket. Keep synthetic delivery, invitations, drafts, notes and trial counts separate from real participants.
-  - Uses a separate account and program scoped store, local envelope delivery and the shared ticket UI. Tests cover two testers, manager replies, private notes, revocation, restart and failed writes. Verify actual navigation and persistence on the owner phone.
-- [ ] **R-BETA-PROFILES · P1 · #6 · 65% · Needs testing** — Open My profile from the inbox, view the current identity and connections, and create or edit fictional Beta profiles with scoped permissions and chosen A/B cohorts. Preserve development controls.
-  - Local name and existing account connections, simulated participant capabilities and aggregate-only observer. Tests cover denied edits, account isolation and A/B exposure. Real multi-account sign-in and permissions across all app features remain open.
-- [ ] **R-BETA-POLICY · P0 · #1 · 20% · Needs testing** — Apply authenticated profile permissions and experiment variants consistently across application features, operations and visuals. Changing a simulated role must never elevate real access.
-  - The Beta pilot enforces tester and observer behavior locally. Broad application policy, identity federation, managed grants and general feature experiments require separate implementation.
+- [ ] **R-BETA-HUB · P1 · #4 · 86% · Needs testing** — Keep Calls at the outside edge with Beta immediately inside it for participants. Make Beta directly accessible in Android development mode, with explicit enrollment outside development. Restore the ordinary dock after leaving.
+  - Calls remains the outside anchor in both directions. Development previously required enrollment to see Beta. It now exposes setup without creating a real membership. Verify signed phone navigation and settings changes. Web enrollment remains open.
+- [ ] **R-BETA-PRACTICE · P1 · #5 · 88% · Needs testing** — Rehearse the ticket lifecycle on a single phone by switching between simulated management and named testers on the same ticket. Keep synthetic delivery, invitations, drafts, notes and trial counts separate from real participants.
+  - Rehearsals keep the selected role across all five dock destinations. Chat, wishes, tasks and calls use separate local records for each persona. Command, storage, trial and denial checks passed. Verify keyboard, navigation and long sessions on the target.
+- [ ] **R-BETA-PROFILES · P1 · #6 · 76% · Needs testing** — Open My profile from the inbox, view the current identity and connections, and create or edit fictional Beta profiles with scoped permissions and chosen A/B cohorts. Preserve development controls.
+  - The inbox profile supports per-account local tab settings and layout. A manager can rehearse a tester, standard user or read-only observer. The native development setting is unchanged. Multiple real account sign-ins remain open.
+- [ ] **R-BETA-POLICY · P0 · #1 · 50% · Needs testing** — Apply authenticated profile permissions and experiment variants consistently across application features, operations and visuals. Changing a simulated role must never elevate real access.
+  - Shared dock routing enforces local preferences. Simulated data and operations are scoped by profile. Tests cover 1,024 permission combinations, stale actions and isolated local calls. Live provider authorization is unchanged. Federated identity, centrally managed grants and independent auditing are pending.
 - [ ] **R-BETA-MEMBERS · P0 · #2 · 45% · Needs testing** — Enroll verified members with revocable invitations and retain correct account and installation provenance across devices and re-enrollment.
   - Program, Direct grant and membership identifiers are scoped to one host and local account store. Node tests cover revoked and mismatched peers. Cross-installation account binding and hosted intake remain open.
 - [ ] **R-BETA-TICKETS · P1 · #7 · 65% · Needs testing** — Give each participant a durable private ticket, personal replies, staff notes, progress, resolution and reopening, with independent delivery state.
   - A transactional pilot outbox queues Direct messages with stable IDs. Tests cover offline retry, state transitions and local-only notes. Check two phones, media association, reminders and assignment.
 - [ ] **R-BETA-REACH · P1 · #8 · 55% · Needs testing** — Use the phone to review feedback by person, topic, state and cohort. Reach a reviewed group in private threads with one current recipient per membership.
   - Filters by ticket type, status and trial. Local membership and group deduplication checks pass. Add semantic links, saved segments, large audience workers and delivery reporting.
-- [ ] **R-BETA-TRIAL · P1 · #9 · 50% · Needs testing** — Separate enrollment, experiment consent, stable treatment, actual exposure, completion, pause and rollback.
-  - One reversible seven-day trial compares ticket prompts with opt-in exposure and submission counters. Verify real devices and offline expiry. General assignment, statistical guardrails, A/A and cross-device aggregation remain open.
+- [ ] **R-BETA-TRIAL · P1 · #9 · 61% · Needs testing** — Separate enrollment, experiment consent, stable treatment, actual exposure, completion, pause and rollback.
+  - The ticket trial keeps exposure and completion per membership. Optional layout B adds compact rows and quick actions in other tabs. Participants can follow their trial or preview a layout locally. Broader experiment outcome metrics, staged assignments and cross-device validation remain open.
 - [ ] **R-BETA-SUPPORT · P0 · #3 · 25% · Needs testing** — Allow non-developer support, researchers and temporary contributors distinct scoped access with revocable grants and safe agent briefs.
   - The pilot has one program owner per host, private notes, manual Lab brief preparation and existing Lab review grants. Separate distributed support roles, approval logs, researcher limits and revocation still need service enforcement.
 - [ ] **R-BETA-IMPACT · P2 · #10 · 10% · Needs testing** — Follow a wish from the affected UI moment to a proposed change, eligible rollout, actual retest, private impact history and regression alert.

@@ -12020,7 +12020,7 @@ function renderProjects(){
  }
  pageTitle(inboxLabel('פרויקטים',"Projects"));
  entryInput(inboxLabel('שם הפרויקט החדש',"New project name"),'projects',title=>{desk.projects.unshift({title,items:[]});detail=0});
- const list=pageList(),folder=by('appDock').querySelector('[data-dock=projects] svg');
+ const list=pageList();
  if(!desk.projects.length){
   const empty=node('div','empty');
   const mark=folder.cloneNode(true);mark.classList.add('dockSymbol');
@@ -12029,13 +12029,19 @@ function renderProjects(){
   list.append(empty)
  }
  desk.projects.forEach((p,i)=>{
-   const item=btn(null,'projectBox',()=>{detail=i;renderDock()});item.style.setProperty('--accent',opalColors[i%4]);
+  list.append(projectCard(p,i,()=>{detail=i;renderDock()}));
+  const next=p.items.findIndex(x=>!x[1]);
+  if(glass.dataset.edition==='B'&&next>=0)list.append(checkpoint(p.items[next],i))
+ })
+}
+function projectCard(p,i,show){
+   const folder=by('appDock').querySelector('[data-dock=projects] svg');
+   const item=btn(null,'projectBox',show);item.style.setProperty('--accent',opalColors[i%4]);
    const label=node('div','projectLabel'),file=node('span','projectSymbol');
    const svg=folder.cloneNode(true);svg.classList.add('dockSymbol');file.append(svg);
    const left=iconEl('next','projectArrow');left.style.transform='scaleX(-1)';
    const title=node('strong','',p.title);title.dir='auto';
-   label.append(file,title,left);item.append(label,progressFor(p));list.append(item)
- })
+   label.append(file,title,left);item.append(label,progressFor(p));return item
 }
 // A single record connects a request, the originating chat and every output.
 // Quick tasks and tracked wishes are separate views; moving one keeps all links.
@@ -12075,10 +12081,12 @@ function backWish(){
 function openWish(w,fromChat=false){presentWishView({view:'record',w},fromChat)}
 function openAsset(asset){presentWishView({view:'asset',asset})}
 function openWishFromChat(id){
+ if(window.genieBeta?.can('wishes')===false)return;
  const w=workFor(id);if(!w){notice('הפריט לא נמצא');return}
  wishTab=w.task?'tasks':'wishes';wishType='all';switchDock('wishes');openWish(w,true)
 }
 function saveChatAsWish(t,post){
+ if(window.genieBeta?.can('wishes')===false)return;
  if(post.wishId)return openWishFromChat(post.wishId);
  const w={id:crypto.randomUUID(),agent:t.id,title:post.text.length>100?post.text.slice(0,99)+'…':post.text,group:agentCategory[t.id],note:post.text.length>100?post.text:''};
  desk.wishes.unshift(w);post.wishId=w.id;rememberDesk();saveChat();refreshWishLink(post);openWishFromChat(w.id);notice(inboxLabel('נוסף למעקב',"Tracking wish"))
@@ -12111,9 +12119,9 @@ function markWork(w){
  w.done=!w.done;updateLinkedWork(w);renderDock();
  notice(w.done?w.id==='table'?'סימנת שהשינוי אושר':inboxLabel('סומן כהושלם',"Marked complete"):w.task?inboxLabel('חזרה לביצוע',"Back to tasks"):inboxLabel('חזרה למעקב',"Back to tracked wishes"))
 }
-function wishCheck(w,full=false){
+function wishCheck(w,full=false,change){
  const label=w.done?inboxLabel('ביטול סימון',"Mark incomplete"):w.id==='table'?'קיבלתי אישור':inboxLabel('סימון כהושלם',"Mark complete");
- const b=btn(null,full?'wishAction positive':'wishCheck',()=>markWork(w));
+ const b=btn(null,full?'wishAction positive':'wishCheck',change||(()=>markWork(w)));
  b.setAttribute('aria-pressed',!!w.done);b.setAttribute('aria-label',label+' · '+w.title);
  if(full||w.done)b.append(iconEl(w.done&&full?'restore':'local'));
  if(full)b.append(label);b.dataset.check=w.id;return b
@@ -12125,13 +12133,13 @@ function wishThumb(w){
  else thumb.append(iconEl(files[0]?.icon||w.group));
  return thumb
 }
-function wishRow(w){
+function wishRow(w,handlers){
  const row=node('div','wishRow'+(w.done?' completed':''));
- const b=btn(null,'wishOpen',()=>openWish(w));b.dataset.wish=w.id;
+ const b=btn(null,'wishOpen',handlers?.open||(()=>openWish(w)));b.dataset.wish=w.id;
  const info=node('span','wishLines'),name=node('strong','',w.title);name.dir='auto';
  const sub=[w.agent?agentProfiles[w.agent]?.name:'',w.id==='table'&&w.done?'השינוי אושר':w.sub||families[w.group]].filter(Boolean).join(' · ');
  info.append(name,node('small','',sub));b.append(wishThumb(w),info);
- row.append(b,wishCheck(w));return row
+ row.append(b);if(!handlers||handlers.change)row.append(wishCheck(w,false,handlers?.change));return row
 }
 function dinnerCard(w){
  const box=node('div','dinnerCard');
@@ -12890,10 +12898,11 @@ function addCallEvent(entry,selected,target=stream){
  target.append(marker);return marker
 }
 
-function callRow(entry,person){
+function callRow(entry,person,handlers){
  const row=node('div','callRow');
  const time=displayTime(entry.at),day=dayLabel(entry.at),label=callLabels[entry.direction];
  const details=btn(null,'recent '+entry.direction,()=>{
+  if(handlers)return handlers.details();
   if(detail===null)scrollPlaces.calls=page.querySelector('.pageList').scrollTop;
   detail=entry.index;renderDock()
  });
@@ -12905,7 +12914,7 @@ function callRow(entry,person){
  const when=node('time','',time);
  if(day!==inboxLabel('היום','Today'))when.append(node('small','',day));
  details.append(avatar(person),meta,when);
- const open=dockBtn('bubble','פתיחת השיחה עם '+person.name+' בצ׳אט · '+day+' '+time,()=>jumpChat(person.id,entry),'callToChat');
+ const open=dockBtn('bubble','פתיחת השיחה עם '+person.name+' בצ׳אט · '+day+' '+time,()=>handlers?handlers.chat():jumpChat(person.id,entry),'callToChat');
  open.title='פתיחה בצ׳אט';row.append(details,open);return row
 }
 function phoneControl(heading){
@@ -13869,6 +13878,7 @@ function dockBack(){
  return true
 }
 function switchDock(next,home=false){
+ if(window.genieBeta?.onDock(next,home))return;
  window.chatSelection?.resetSwipe();
  if(!pageTitles[next]||(next==='beta'&&!window.genieBeta))return;
  if(next!=='chat')dismissChatExtras();
@@ -14408,6 +14418,7 @@ window.genieReleases=(()=>{
   const refresh=state.current!==next.current||state.installed!==next.installed;
   const development=canDevelop()&&(next.development??window.GenieHost.developmentUpdates())===true;
   const action=refresh||state.available!==next.available||state.phase!==next.phase||state.development!==development;
+  if(state.development!==development)window.genieBeta?.updateDevelopment();
   state={...next,development};
   if(success&&(refresh||!development||offered()))clearSuccess();
   if(action){renderAction(banner);showWelcomeOffer();showCallOffer()}
@@ -42684,7 +42695,7 @@ function telegramAlerts(client,account,valid){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='cdbdb7b139130a67151f',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='ddb5634e446928272fd2',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

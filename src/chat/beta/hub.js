@@ -1,7 +1,10 @@
 function createBetaHub(){
  const l=inboxLabel,lab=window.genieLab;
  const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
- const api=betaProgram(random),store=betaStore(),sim=betaPlayground(api,random,store);
+ const api=betaProgram(random),store=betaStore(),sim=betaPlayground(api,random,store,{
+  projects:[{title:l('סוף שבוע בצפון','A weekend away'),items:[[l('בחירת מסלול','Choose a route'),1],[l('רשימת ציוד','Pack a bag'),0]]}],
+  wishes:[{title:l('להכין אלבום מהטיול','Make a trip album'),done:false}]
+ });
  const contacts=()=>window.genieFriends?.labContacts?.()||[];
  const wire=betaTransport(api,{store,contacts,request:(...args)=>window.genieFriends.labRequest(...args),
   changed,fail:failed,paused:()=>document.hidden||navigator.onLine===false});
@@ -66,8 +69,41 @@ function createBetaHub(){
   field.value=drafts.get(key)||'';field.oninput=edit;edit();
   return stack(field,b)
  }
- // The dock only contains the destination for an enrolled account. Setup
- // and invitations are always available from the inbox menu.
+ // Development makes setup visible without creating a real membership.
+ function development(){
+  try{return window.GenieHost?.developmentUpdates?.()===true}catch{return false}
+ }
+ let dev=development();
+ function permissions(){
+  if(sim.active)return sim.access();
+  const s=wire.data,options=s?.appProfile;
+  const arm=options?.edition==='trial'?api.trial(s)?.arm:options?.edition;
+  return genieProfileAccess({role:s?.role||'member',development:dev,grants:options,arm})
+ }
+ function updateDevelopment(){
+  const next=development();if(next===dev)return;
+  dev=next;
+  if(!next&&sim.active&&!api.own(wire.data))leave()
+  position();
+  if(tab==='beta')paint(true)
+ }
+ function canStart(){return !!wire.data&&(api.own(wire.data)||dev&&wire.data.role==='none')}
+ function onDock(key,home){
+  if(home&&key==='chat')return false;
+  if(!Object.hasOwn(pageTitles,key))return true;
+  const policy=permissions();
+  if(sim.active){
+   if(!busy&&policy.can(key))navigate(key);
+   return true
+  }
+  // Account and enrollment remain reachable via the explicit inbox menu.
+  return !(key==='beta'&&home)&&!policy.can(key)
+ }
+ function navigate(key){
+  if(!sim.active||!permissions().can(key))return;
+  reset();if(key!=='beta')route.space=key;
+  position();paint()
+ }
  const tabs=by('appDock').querySelector('.dockTabs'),calls=tabs.querySelector('[data-dock=calls]');
  const entry=btn(null,'',()=>switchDock('beta'));
  entry.dataset.dock='beta';entry.setAttribute('aria-controls','dockPage');
@@ -75,16 +111,26 @@ function createBetaHub(){
  entry.innerHTML='<svg viewBox="0 0 28 28" aria-hidden="true"><path d="'+path+'"/></svg><svg class="dockFilled" viewBox="0 0 28 28" aria-hidden="true"><path d="'+path+'"/><path fill="currentColor" d="M8 16q3-1.7 6 0t6 0l4 7-2 2H6l-2-2Z"/></svg>';
  entry.append(node('span','',heading()),node('span','dockLens'));
  function position(){
-  if(!wire.data||!api.enrolled(wire.data)){
-   entry.remove();const ix=dockKeys.indexOf(entry);if(ix>=0)dockKeys.splice(ix,1);
-   tabs.classList.remove('withBeta');return
+  const policy=permissions(),included=policy.can('beta'),scope=route.space||'beta';
+  glass.dataset.edition=policy.variant;
+  if(!included){
+   entry.remove();const ix=dockKeys.indexOf(entry);if(ix>=0)dockKeys.splice(ix,1)
+  }else{
+   // Calls is the outside anchor. The grid itself mirrors in RTL.
+   if(!dockKeys.includes(entry))dockKeys.splice(dockKeys.indexOf(calls),0,entry);
+   if(entry.nextElementSibling!==calls)calls.before(entry);
+   entry.querySelector('span').textContent=heading();
+   entry.toggleAttribute('data-unread',!!data()?.tickets.some(t=>t.unread))
   }
-  // Calls is the outside anchor. The grid itself mirrors in RTL.
-  if(!dockKeys.includes(entry))dockKeys.splice(dockKeys.indexOf(calls),0,entry);
-  if(entry.nextElementSibling!==calls)calls.before(entry);
-  tabs.classList.add('withBeta');entry.querySelector('span').textContent=heading();
-  entry.toggleAttribute('data-unread',data().tickets.some(t=>t.unread));
-  if(tab==='beta')entry.setAttribute('aria-current','page');else entry.removeAttribute('aria-current')
+  tabs.classList.toggle('withBeta',included);
+  tabs.style.setProperty('--scope-count',String(policy.tabs.length));
+  tabs.toggleAttribute('data-scoped',policy.tabs.length!==(included?5:4));
+  for(const button of dockKeys){
+   const key=button.dataset.dock;
+   button.hidden=!policy.can(key);
+   if((sim.active?scope:tab)===key)button.setAttribute('aria-current','page');
+   else button.removeAttribute('aria-current')
+  }
  }
  new MutationObserver(()=>{position();paint()}).observe(stage,{attributes:true,attributeFilter:['dir']});
  const currentScroll=()=>page.querySelector('.betaPage')?.scrollTop||0;
@@ -98,6 +144,7 @@ function createBetaHub(){
   }
   if(sim.active)return;
   position();
+  if(tab!=='beta'&&!permissions().can(tab))switchDock('chat',true);
   if(tab==='beta'){
    const edit=page.querySelector('.betaInput:focus');
    if(!edit||!data()||!api.enrolled(data())||route.page==='thread'&&ticket()?.member&&member(ticket().member)?.state!=='active')paint(true)
@@ -106,6 +153,7 @@ function createBetaHub(){
  function failed(){broken=!data();notice(l('השינוי לא נשמר. בדקו את האחסון או את החיבור.','Change not saved. Check storage or connection.'));paint()}
  function paint(keep=false){
   if(tab!=='beta')return;
+  if(sim.active)position();
   const y=keep?currentScroll():0;renderDock();
   const el=page.querySelector('.betaPage');if(el)el.scrollTop=y
  }
@@ -113,7 +161,12 @@ function createBetaHub(){
   history.push({...route,y:currentScroll()});route=next;paint()
  }
  function back(){
-  if(!history.length)return false;
+  if(!history.length){
+   if(!sim.active)return false;
+   if(route.space&&route.space!=='chat'){navigate('chat');return true}
+   if(!route.space){navigate('chat');return true}
+   endPractice();return true
+  }
   route=history.pop();paint();
   const el=page.querySelector('.betaPage');if(el)el.scrollTop=route.y||0;
   return true
@@ -165,6 +218,7 @@ function createBetaHub(){
  function welcome(list){
   const s=data(),p=s.members[0];
   if(s.role==='none'){
+   if(canStart())list.append(practiceEntry());
    list.append(hero('Genie Beta',l('בונים יחד את ג׳יני','Shape Genie together'),
     l('כבר קיבלת הזמנה? בחרו את איש הקשר ששלח אותה דרך ג׳יני ישיר.','Already invited? Choose the person who invited you via Genie Direct.'),
     act(l('למציאת הזמנה','Find an invitation'),()=>go({page:'scan'}),'primary','people')),
@@ -391,22 +445,54 @@ function createBetaHub(){
   list.append(card(group(node('h3','betaTitle',nickname()),badge(role)),
    caption(connected?'Genie Direct · '+lab.betaAccount().slice(0,8).toUpperCase():l('פרופיל מקומי במכשיר הזה','Local profile on this device')),
    pack('NameRow',name,save)));
-  if(host())list.append(practiceEntry());
-  list.append(row(menuTitle(),role,home,'layer'),
+  if(canStart())list.append(practiceEntry());
+  list.append(row(l('התאמה אישית','Personalize Genie'),l('בחירת טאבים ותצוגת A/B','Choose tabs and A/B layout'),()=>go({page:'layout',form:{...s.appProfile}}),'settings'),
+   row(menuTitle(),role,home,'layer'),
    row(connected?l('ניהול חיבורים','Manage connections'):l('חיבור חשבון','Connect an account'),
     l('ערוצים וחיבורים · WhatsApp וג׳יני ישיר','Channels and connections · WhatsApp and Genie Direct'),
     ()=>{switchDock('chat');window.chatFeeds.sources()},'people'));
   if(s.role==='none')list.append(row(l('פתיחת תוכנית בניהולי','Create my own program'),
    l('כולל סימולציה מקומית של פרופילים','Includes local profile simulation'),()=>go({page:'create'}),'plus'))
  }
+ const editions=()=>[['A',l('A · רגילה','A · Standard')],['B',l('B · קומפקטית וקיצורים','B · Compact with shortcuts')],['',l('ברירת מחדל','Default')]];
+ function areaControls(list,grants,role){
+  const writer=role!=='observer';
+  const option=(k,he,en)=>toggle(l(he,en),grants[k]!==false,v=>{grants[k]=v;paint(true)});
+  list.append(titleRow(l('טאבים','Tabs')),option('wishes','משאלות','Wishes'),option('projects','פרויקטים','Projects'),option('calls','שיחות טלפון','Calls'));
+  if(!sim.active||!writer)return;
+  list.append(titleRow(l('הרשאות בסימולציה','Simulation permissions')),option('agents','שיחות עם סוכנים','Agent chats'),option('send','שליחת הודעות','Send messages'));
+  if(grants.wishes!==false)list.append(option('wish','עריכת משאלות','Edit wishes'));
+  if(grants.projects!==false)list.append(option('plan','עריכת פרויקטים','Edit projects'));
+  if(grants.calls!==false)list.append(option('dial','חיוג מדומה','Simulate calls'))
+ }
+ function layoutSettings(list){
+  const form=route.form,opts=editions();
+  if(data().role==='tester')opts.push(['trial',l('לפי ניסוי הבטא שלי','Follow my Beta trial')]);
+  list.append(titleRow(l('מראה ג׳יני','Genie layout')),
+   select(l('תצוגה','Layout'),opts,form.edition||'',v=>{form.edition=v}),
+   caption(l('תצוגה B מצופפת שורות ומוסיפה קיצורים. בחירת טאבים חלה רק על פרופיל זה במכשיר.','B uses compact rows and quick actions. Tab choices apply to this profile on this phone.')));
+  areaControls(list,form);
+  list.append(act(l('שמירה','Save'),()=>mutate(s=>{s.appProfile={...form}},back),'primary'))
+ }
+ async function practiceAction(op,values,after){
+  if(!sim.active||busy)return false;
+  const epoch=accountEpoch;busy=true;
+  try{
+   const ok=await sim.perform(sim.id,op,values);
+   if(ok&&epoch===accountEpoch){if(after)after();else paint(true);return true}
+  }catch{if(epoch===accountEpoch)failed()}
+  finally{busy=false}
+  return false
+ }
  function practiceEntry(){
   return row(l('סימולציית פרופילים','Simulate profiles'),l('מנהל, בודקים וקבוצות A/B במכשיר הזה','Manager, testers and A/B groups on this phone'),startPractice,'people')
  }
  async function startPractice(){
-  if(!api.own(wire.data)||busy||sim.active)return;
+  if(!canStart()||busy||sim.active)return;
   const epoch=accountEpoch;busy=true;
   try{
-   if(await sim.start(lab.betaAccount(),wire.data,[l('מאיה','Maya'),l('נועם','Noam')])&&epoch===accountEpoch){
+   const program=api.own(wire.data)?wire.data:{role:'owner',program:'development-preview'};
+   if(await sim.start(lab.betaAccount(),program,[l('מאיה','Maya'),l('נועם','Noam')])&&epoch===accountEpoch){
     accountEpoch++;reset();route.page='cast';position();paint()
    }
   }catch{if(epoch===accountEpoch)failed()}finally{busy=false}
@@ -414,7 +500,12 @@ function createBetaHub(){
  function swap(id){
   if(!sim.active||busy)return;
   const original=route.page==='thread'?ticket():null;
-  sim.select(id);accountEpoch++;reset();position();
+  const space=route.space;
+  sim.select(id);accountEpoch++;reset();
+  const policy=permissions();
+  if(space&&policy.can(space))route.space=space;
+  else if(!policy.can('beta'))route.space='chat';
+  position();
   const t=original&&api.find(data(),original.member,original.ref);
   if(t&&api.enrolled(data()))showTicket(t);
   else paint()
@@ -428,9 +519,9 @@ function createBetaHub(){
  function simulationStrip(list){
   const manager=host(),p=sim.list().find(p=>p.id===sim.id);
   const title=manager?superadmin():p.name;
-  const arm=api.trial(data())?.arm;
+  const arm=permissions().variant;
   const name=node('b','',title);name.dir='auto';
-  const picker=act(null,()=>route.page==='cast'?(history.length?back():home()):go({page:'cast'}),'identity','people');
+  const picker=act(null,()=>route.page==='cast'?(history.length?back():home()):go({page:'cast',space:route.space}),'identity','people');
   picker.setAttribute('aria-label',profilesLabel()+' · '+title);
   picker.append(stack(node('small','',practiceLabel()+(arm?' · '+arm:'')),name));
   const peer=manager&&route.page==='thread'?member(ticket()?.member):null;
@@ -441,13 +532,13 @@ function createBetaHub(){
  const observerLabel=()=>l('צפייה בלבד','View only');
  function cast(list){
   list.append(titleRow(profilesLabel(),host()?addProfile():null),
-   caption(l('כל הפניות כאן פיקטיביות ונשמרות בטלפון. יציאה מחזירה לתוכנית האמיתית.','Practice tickets stay on this phone. Exit returns to the real program.')),
+   caption(l('עברו בין פרופילים בכל הטאבים. ההודעות והשיחות נשארות במכשיר. יציאה מחזירה לפרופיל האמיתי.','Switch profiles across every tab. Messages and calls stay on this phone. Exit returns to your real profile.')),
    row(superadmin(),l('מענה, סטטוסים וניהול הניסוי','Replies, status and trial management'),()=>swap('manager'),'settings',
     host()?badge(l('פעיל','Active')):null));
   for(const p of sim.list()){
    const read=p.role==='observer';
    const arm=p.arm?' · '+p.arm:'';
-   const type=read?observerLabel():p.state==='offered'?l('הזמנה','Invited'):p.state==='left'?l('החברות הסתיימה','Inactive'):l('בודק בטא','Beta tester');
+   const type=read?observerLabel():p.role==='member'?l('משתמש רגיל','Standard user'):p.state==='offered'?l('הזמנה','Invited'):p.state==='left'?l('החברות הסתיימה','Inactive'):l('בודק בטא','Beta tester');
    const b=row(p.name,type+arm+(p.unread?' · '+p.unread+l(' חדשות',' new'):''),()=>swap(p.id),'people',
     p.id===sim.id?badge(l('פעיל','Active')):null);
    list.append(pack('Person',b,host()&&p.state!=='left'&&act(l('עריכה','Edit'),()=>editProfile(p),'plain')))
@@ -455,24 +546,28 @@ function createBetaHub(){
   if(!host())list.append(caption(l('ליצירת פרופיל נוסף עברו למנהל.','Switch to manager to create another profile.')))
  }
  function editProfile(p){
-  go({page:'edit',id:p?.id,form:{role:p?.role||'tester',name:p?.name||'',arm:p?.arm??'A',
-   ideas:p?.permissions?.ideas??true,resolve:p?.permissions?.resolve??true,invitation:false}})
+  go({page:'edit',space:route.space,id:p?.id,form:{role:p?.role||'tester',name:p?.name||'',arm:p?.arm??'A',
+   grants:{...p?.grants},ideas:p?.permissions?.ideas??true,resolve:p?.permissions?.resolve??true,invitation:false}})
  }
  function editor(list){
   const f=route.form,old=route.id;
   const field=node('input','betaInput betaName');field.maxLength=36;field.dir='auto';field.autocomplete='off';
   field.placeholder=l('שם הפרופיל','Profile name');field.value=f.name;field.setAttribute('aria-label',field.placeholder);
   const prop=(k,v)=>{f[k]=v;paint(true)};
-  const roles=[['tester',l('בודק בטא','Beta tester')],['observer',observerLabel()]];
+  const roles=[['tester',l('בודק בטא','Beta tester')],['observer',observerLabel()],['member',l('משתמש רגיל','Standard user')]];
   list.append(titleRow(old?l('עריכת פרופיל','Edit profile'):l('פרופיל חדש','New profile')),field,
    old?badge(roles.find(r=>r[0]===f.role)[1]):select(l('תפקיד','Role'),roles,f.role,v=>prop('role',v)));
+  list.append(titleRow(l('תצוגה ופעולות','Layout and actions')),
+   select(l('קבוצה','Cohort'),editions(),f.arm,v=>prop('arm',v)));
+  areaControls(list,f.grants,f.role);
   if(f.role==='tester'){
-   list.append(caption(l('גרסת טופס הפנייה בניסוי','Ticket form in the trial')),
-    select(l('קבוצה','Cohort'),[['A',l('A · הנחיה בשדה','A · Inline hint')],['B',l('B · הנחיה מעל השדה','B · Hint above field')],['',l('ללא ניסוי','No trial')]],f.arm,v=>prop('arm',v)),
+   list.append(titleRow(menuTitle()),
     toggle(l('שליחת חלומות','Submit wishes'),f.ideas,v=>prop('ideas',v)),
     toggle(l('סגירה ופתיחה מחדש','Resolve and reopen'),f.resolve,v=>prop('resolve',v)));
    if(!old)list.append(toggle(l('התחלה מקבלת הזמנה','Start with an invitation'),f.invitation,v=>prop('invitation',v)))
-  }else list.append(caption(l('סיכומי פעילות בלבד, ללא שמות, תוכן או פעולות.','Activity totals only. No identities, content or editing.')));
+  }else list.append(caption(f.role==='observer'?
+   l('קריאה בלבד. בבטא ניתן לראות ספירות בלבד.','Read only. Only totals are visible in Beta.'):
+   l('משתמש רגיל אינו חבר בבטא.','A standard user has no Beta tab.')));
   const issue=caption(l('כבר יש פרופיל בשם הזה','This name is already in use'));
   const save=act(old?l('שמירה','Save'):l('יצירה ומעבר לפרופיל','Create and switch'),async()=>{
    if(busy)return;
@@ -499,7 +594,14 @@ function createBetaHub(){
  }
  function render(){
   clearTimeout(expires);
-  const s=data(),bar=pageTitle(route.page==='profiles'?l('הפרופיל שלי','My profile'):menuTitle()),list=pageList();
+  const s=data();
+  if(sim.active&&route.space&&!['cast','edit'].includes(route.page)){
+   if(s.experiment?.until>Date.now())expires=setTimeout(()=>paint(true),s.experiment.until-Date.now()+20);
+   return geniePracticeScreen({l,policy:permissions(),space:route.space,route,
+    content:sim.workspace(),simulationStrip,navigate,go,act,stack,card,grid,group,badge,caption,input,row,titleRow,paint,
+    execute:practiceAction});
+  }
+  const bar=pageTitle(route.page==='profiles'?l('הפרופיל שלי','My profile'):menuTitle()),list=pageList();
   list.classList.add('betaPage');list.dir=stage.dir;
   if(!s){list.append(caption(broken?l('האחסון אינו זמין','Storage unavailable'):l('טוען…','Loading…')));return}
   if(sim.active){
@@ -508,7 +610,12 @@ function createBetaHub(){
    if(s.role==='observer')return observeOnly(list);
    if(route.page==='edit'&&host())return editor(list)
   }else if(route.page==='profiles')return realProfile(list);
+  else if(route.page==='layout')return layoutSettings(list);
   if(api.enrolled(s)){
+   if(permissions().quick&&!route.page&&api.canSubmit(s,'bug')){
+    const quick=act(null,()=>go({page:'new',kind:'bug'}),'chosen','plus');
+    quick.setAttribute('aria-label',l('פנייה חדשה','New ticket'));bar.append(quick)
+   }
    bar.append(act(host()?l('ניהול','Settings'):l('העדפות','Profile'),()=>go({page:'settings'}),'plain','settings'));
    if(host()&&!route.page){
     const tabs=pack('Tabs');
@@ -532,7 +639,7 @@ function createBetaHub(){
   }
   if(s.role==='left'&&route.page==='thread')return thread(list);
   if(!api.enrolled(s))return welcome(list);
-  if(s.experiment?.until>Date.now())expires=setTimeout(()=>paint(true),s.experiment.until-Date.now()+20);
+  if(s.experiment?.until>Date.now())expires=setTimeout(()=>{position();paint(true)},s.experiment.until-Date.now()+20);
   if(route.page==='thread')return thread(list);
   if(route.page==='new')return newPage(list);
   if(route.page==='settings')return settings(list);
@@ -559,6 +666,6 @@ function createBetaHub(){
  reset();
  wire.account(lab.betaAccount());
  window.addEventListener('online',refresh);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();if(tab==='beta')paint(true)}});
- return {render,reset,leave,back,open,profiles,refresh,account:wire.account,preview,validEnvelope:text=>!!api.parse(text)}
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateDevelopment();position();refresh();if(tab==='beta')paint(true)}});
+ return {render,reset,leave,back,open,profiles,onDock,updateDevelopment,can:key=>permissions().can(key),refresh,account:wire.account,preview,validEnvelope:text=>!!api.parse(text)}
 }

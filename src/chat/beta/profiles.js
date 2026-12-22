@@ -1,6 +1,6 @@
 // Local rehearsals have their own program, account key and delivery queue.
 // A profile ID never selects a real identity, grant, contact or transport.
-function betaPlayground(api,random,store){
+function betaPlayground(api,random,store,seed={}){
  let session,sequence=0;
  const key=()=>random()+random();
  const check=ok=>{if(!ok)throw Error('beta-profile')};
@@ -10,6 +10,7 @@ function betaPlayground(api,random,store){
   if(owner(id))return room.manager;
   const profile=lookup(room,id);
   check(profile);
+  if(profile.role==='member')return {role:'member',tickets:[],members:[],out:[]};
   if(profile.role==='observer'){
    // A separate projection. No membership tokens, private notes or posts.
    return {role:'observer',tickets:room.manager.tickets.map(({type,state})=>({type,state})),out:[],members:[]}
@@ -39,13 +40,14 @@ function betaPlayground(api,random,store){
  }
  function configure(room,values,id){
   const {role,name,arm,ideas,resolve}=values;
-  check(['tester','observer'].includes(role)&&typeof name==='string'&&name.trim()&&name.length<=36);
+  check(['tester','observer','member'].includes(role)&&typeof name==='string'&&name.trim()&&name.length<=36);
   check(['A','B',''].includes(arm));
   const p=id?lookup(room,id):{id:key(),role};
   check(p&&p.role===role&&!room.profiles.some(v=>v!==p&&v.name.toLowerCase()===name.trim().toLowerCase()));
   if(!id)room.profiles.push(p);
   p.name=name.trim();
-  if(role==='observer')return p.id;
+  p.grants=Object.fromEntries(['wishes','projects','calls','agents','send','wish','plan','dial'].map(k=>[k,values.grants?.[k]!==false]));
+  if(role!=='tester'){p.arm=arm;return p.id}
   if(!id){
    p.client=api.fresh();
    api.scan(p.client,room.key);api.invite(room.manager,p.id);
@@ -105,7 +107,7 @@ function betaPlayground(api,random,store){
  function change(fn){
   return write((room,id)=>{
    const s=view(room,id);
-   check(s.role!=='observer');
+   check(s.role!=='observer'&&s.role!=='member');
    return fn(s)
   })
  }
@@ -114,12 +116,27 @@ function betaPlayground(api,random,store){
  }
  function list(){
   if(!session)return [];
-  return session.room.profiles.map(({id,name,role,arm,client})=>({
-   id,name,role,arm,permissions:client?.permissions&&{...client.permissions},
+  return session.room.profiles.map(({id,name,role,arm,client,grants})=>({
+   id,name,role,arm,grants:{...grants},permissions:client?.permissions&&{...client.permissions},
    unread:client?.tickets.filter(t=>t.unread).length||0,state:client?.role
   }))
  }
- return {start,select,close,change,save,list,
+ function actor(room,id){return owner(id)?room.manager:lookup(room,id)}
+ function access(room=session.room,id=session.id){
+  const p=actor(room,id),s=view(room,id);
+  const arm=p.client?api.trial(s)?.arm:p.arm;
+  return genieProfileAccess({role:s.role,grants:p.grants,arm,practice:true})
+ }
+ function workspace(){
+  return genieProfileWorkspace(actor(session.room,session.id),access(),'read',{},Date.now,seed)
+ }
+ function perform(id,op,value){
+  return write((room,active)=>{
+   check(active===id&&op!=='read');
+   genieProfileWorkspace(actor(room,id),access(room,id),op,value,Date.now,seed)
+  })
+ }
+ return {start,select,close,change,save,list,access,workspace,perform,
   get active(){return !!session},get id(){return session?.id},
   get data(){return session&&view(session.room,session.id)},
   name:id=>session&&lookup(session.room,id)?.name}

@@ -1,5 +1,21 @@
 [
   {
+    "version": 285,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בטא מופיעה במצב פיתוח גם לפני הצטרפות. אפשר לעבור בין פרופילים בכל הטאבים, לנסות הרשאות ולבחור תצוגת A/B."
+      ],
+      "en": [
+        "Development shows Beta before enrollment. Switch practice profiles across tabs, try permissions and choose an A/B layout."
+      ]
+    }
+  },
+  {
     "version": 284,
     "stage": "development",
     "title": {

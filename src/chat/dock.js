@@ -115,15 +115,21 @@ function renderProjects(){
  }
  pageTitle('פרויקטים');
  entryInput('שם הפרויקט החדש','projects',title=>{desk.projects.unshift({title,items:[]});detail=0});
- const list=pageList(),folder=by('appDock').querySelector('[data-dock=projects] svg');
+ const list=pageList();
  desk.projects.forEach((p,i)=>{
-   const item=btn(null,'projectBox',()=>{detail=i;renderDock()});item.style.setProperty('--accent',opalColors[i%4]);
+  list.append(projectCard(p,i,()=>{detail=i;renderDock()}));
+  const next=p.items.findIndex(x=>!x[1]);
+  if(glass.dataset.edition==='B'&&next>=0)list.append(checkpoint(p.items[next],i))
+ })
+}
+function projectCard(p,i,show){
+   const folder=by('appDock').querySelector('[data-dock=projects] svg');
+   const item=btn(null,'projectBox',show);item.style.setProperty('--accent',opalColors[i%4]);
    const label=node('div','projectLabel'),file=node('span','projectSymbol');
    const svg=folder.cloneNode(true);svg.classList.add('dockSymbol');file.append(svg);
    const left=iconEl('next','projectArrow');left.style.transform='scaleX(-1)';
    const title=node('strong','',p.title);title.dir='auto';
-   label.append(file,title,left);item.append(label,progressFor(p));list.append(item)
- })
+   label.append(file,title,left);item.append(label,progressFor(p));return item
 }
 WISH_UI
 CALL_UI
@@ -144,6 +150,7 @@ function dockBack(){
  return true
 }
 function switchDock(next,home=false){
+ if(window.genieBeta?.onDock(next,home))return;
  window.chatSelection?.resetSwipe();
  if(!pageTitles[next]||(next==='beta'&&!window.genieBeta))return;
  if(next!=='chat')dismissChatExtras();

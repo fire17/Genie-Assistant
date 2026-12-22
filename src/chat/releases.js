@@ -376,6 +376,7 @@ window.genieReleases=(()=>{
   const refresh=state.current!==next.current||state.installed!==next.installed;
   const development=canDevelop()&&(next.development??window.GenieHost.developmentUpdates())===true;
   const action=refresh||state.available!==next.available||state.phase!==next.phase||state.development!==development;
+  if(state.development!==development)window.genieBeta?.updateDevelopment();
   state={...next,development};
   if(success&&(refresh||!development||offered()))clearSuccess();
   if(action){renderAction(banner);showWelcomeOffer();showCallOffer()}

@@ -35,10 +35,11 @@ function addCallEvent(entry,selected,target=stream){
  target.append(marker);return marker
 }
 
-function callRow(entry,person){
+function callRow(entry,person,handlers){
  const row=node('div','callRow');
  const time=displayTime(entry.at),day=dayLabel(entry.at),label=callLabels[entry.direction];
  const details=btn(null,'recent '+entry.direction,()=>{
+  if(handlers)return handlers.details();
   if(detail===null)scrollPlaces.calls=page.querySelector('.pageList').scrollTop;
   detail=entry.index;renderDock()
  });
@@ -50,7 +51,7 @@ function callRow(entry,person){
  const when=node('time','',time);
  if(day!==inboxLabel('היום','Today'))when.append(node('small','',day));
  details.append(avatar(person),meta,when);
- const open=dockBtn('bubble','פתיחת השיחה עם '+person.name+' בצ׳אט · '+day+' '+time,()=>jumpChat(person.id,entry),'callToChat');
+ const open=dockBtn('bubble','פתיחת השיחה עם '+person.name+' בצ׳אט · '+day+' '+time,()=>handlers?handlers.chat():jumpChat(person.id,entry),'callToChat');
  open.title='פתיחה בצ׳אט';row.append(details,open);return row
 }
 function phoneControl(heading){

@@ -61,10 +61,12 @@ function backWish(){
 function openWish(w,fromChat=false){presentWishView({view:'record',w},fromChat)}
 function openAsset(asset){presentWishView({view:'asset',asset})}
 function openWishFromChat(id){
+ if(window.genieBeta?.can('wishes')===false)return;
  const w=workFor(id);if(!w){notice('הפריט לא נמצא');return}
  wishTab=w.task?'tasks':'wishes';wishType='all';switchDock('wishes');openWish(w,true)
 }
 function saveChatAsWish(t,post){
+ if(window.genieBeta?.can('wishes')===false)return;
  if(post.wishId)return openWishFromChat(post.wishId);
  const w={id:crypto.randomUUID(),agent:t.id,title:post.text.length>100?post.text.slice(0,99)+'…':post.text,group:agentCategory[t.id],note:post.text.length>100?post.text:''};
  desk.wishes.unshift(w);post.wishId=w.id;rememberDesk();saveChat();refreshWishLink(post);openWishFromChat(w.id);notice('נוסף למעקב')
@@ -97,9 +99,9 @@ function markWork(w){
  w.done=!w.done;updateLinkedWork(w);renderDock();
  notice(w.done?w.id==='table'?'סימנת שהשינוי אושר':'סומן כהושלם':w.task?'חזרה לביצוע':'חזרה למעקב')
 }
-function wishCheck(w,full=false){
+function wishCheck(w,full=false,change){
  const label=w.done?'ביטול סימון':w.id==='table'?'קיבלתי אישור':'סימון כהושלם';
- const b=btn(null,full?'wishAction positive':'wishCheck',()=>markWork(w));
+ const b=btn(null,full?'wishAction positive':'wishCheck',change||(()=>markWork(w)));
  b.setAttribute('aria-pressed',!!w.done);b.setAttribute('aria-label',label+' · '+w.title);
  if(full||w.done)b.append(iconEl(w.done&&full?'restore':'local'));
  if(full)b.append(label);b.dataset.check=w.id;return b
@@ -111,13 +113,13 @@ function wishThumb(w){
  else thumb.append(iconEl(files[0]?.icon||w.group));
  return thumb
 }
-function wishRow(w){
+function wishRow(w,handlers){
  const row=node('div','wishRow'+(w.done?' completed':''));
- const b=btn(null,'wishOpen',()=>openWish(w));b.dataset.wish=w.id;
+ const b=btn(null,'wishOpen',handlers?.open||(()=>openWish(w)));b.dataset.wish=w.id;
  const info=node('span','wishLines'),name=node('strong','',w.title);name.dir='auto';
  const sub=[w.agent?agentProfiles[w.agent]?.name:'',w.id==='table'&&w.done?'השינוי אושר':w.sub||families[w.group]].filter(Boolean).join(' · ');
  info.append(name,node('small','',sub));b.append(wishThumb(w),info);
- row.append(b,wishCheck(w));return row
+ row.append(b);if(!handlers||handlers.change)row.append(wishCheck(w,false,handlers?.change));return row
 }
 function dinnerCard(w){
  const box=node('div','dinnerCard');

@@ -78,3 +78,23 @@
 @media(max-height:400px){
  #dockPage .betaSwitchbar{position:relative}
 }
+#appDock .dockTabs[data-scoped]{grid-template-columns:repeat(var(--scope-count),minmax(0,1fr))}
+#appDock .dockTabs [data-dock][hidden]{display:none!important}
+#dockPage .profileSpace .contact{padding-inline:2px;flex-shrink:0}
+#dockPage .profileSpace .contact .about{min-width:0;flex:1}
+#dockPage .profileSpace .contact .summary small{max-width:100%;text-overflow:ellipsis}
+#dockPage .profileSpace .practicePosts{display:flex;flex-direction:column;min-width:0}
+#dockPage .profileSpace .practicePosts .bubble{overflow-wrap:anywhere;white-space:pre-wrap}
+#dockPage .profileSpace .projectBox{margin:0}
+#dockPage .profileSpace .betaInput{min-height:64px}
+#dockPage .profileSpace .betaStack:has(>textarea){display:grid;align-items:end;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+#dockPage .profileSpace .betaStack:has(>textarea) button{max-width:112px}
+#glass[data-edition=B]:not([data-rt-rowspacing],[data-rt-spacing]) :is(#chatRows,.profileSpace) .contact{min-height:64px}
+#glass[data-edition=B] :is(#chatRows,.profileSpace) .contact .face{width:42px;height:42px;flex-basis:42px}
+#glass[data-edition=B] #dockPage .betaPage{gap:8px}
+#glass[data-edition=B] #dockPage .projectBox{padding:13px 15px;border-radius:18px}
+#glass[data-edition=B] #dockPage .projectState{margin-top:10px}
+#glass[data-edition=B] #dockPage .wishRow{padding-block:4px}
+#glass[data-edition=B] #dockPage .callRow{min-height:60px}
+#glass[data-edition=B] #dockPage .betaSwitchbar{background:linear-gradient(105deg,#1b4257,#26385c);border-color:#9df6e455}
+#glass[data-edition=B] #dockPage .betaSwitchbar small{color:#a3ffec}
