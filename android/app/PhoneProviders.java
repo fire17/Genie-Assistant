@@ -551,6 +551,9 @@ final class PhoneProviders {
         final PhoneCodexProtocol.Live state=new PhoneCodexProtocol.Live();
         final PhoneCodex adapter=new PhoneCodex(activity);
         final JerryAudioRoute audio=new JerryAudioRoute(activity);
+        final JerryPlayout output=new JerryPlayout();
+        volatile boolean answered;
+        final java.util.concurrent.atomic.AtomicInteger awaitingAudio=new java.util.concurrent.atomic.AtomicInteger();
         final long deadline=android.os.SystemClock.elapsedRealtime()+30000;
         boolean offered;
         String owner;
@@ -558,13 +561,28 @@ final class PhoneProviders {
         boolean valid(){return cat==this&&!closed&&epoch==pauseVersion&&!state.stopped();}
         void event(String type,String value){
             if(!valid())return;
-            if("answer".equals(type))web.post(()->{if(valid()&&active())audio.connect();});
+            if("answer".equals(type)){
+                answered=true;
+                web.post(()->{if(valid()&&active())audio.connect();});
+            }
+            if("pcm".equals(type)){
+                // Bound outstanding frames even if WebView is temporarily blocked.
+                if(awaitingAudio.get()>=24)return;
+                awaitingAudio.incrementAndGet();
+                if(!web.post(()->{
+                    try{
+                        if(valid()&&active())web.evaluateJavascript("window.genieJerryEvent?.("+
+                            JSONObject.quote(key)+",\"pcm\","+JSONObject.quote(value)+")",null);
+                    }finally{awaitingAudio.decrementAndGet();}
+                }))awaitingAudio.decrementAndGet();
+                return;
+            }
             liveEvent(key,type,value);
         }
         void end(String result){
             web.post(()->{
                 if(cat!=this)return;
-                cat=null;audio.close();
+                cat=null;output.close();audio.close();
                 if(active())liveEvent(key,"end",result);
             });
         }
@@ -593,7 +611,7 @@ final class PhoneProviders {
     private void closeCat(){
         CatCall c=cat;
         if(c==null)return;
-        cat=null;c.audio.close();c.state.cancel();
+        cat=null;c.output.close();c.audio.close();c.state.cancel();
         if(!c.offered)return;
         // Prefer the official stop RPC, then reap this session's own child if stalled.
         try{workers.execute(c.state::finish);}catch(RejectedExecutionException ignored){}
@@ -673,6 +691,24 @@ final class PhoneProviders {
             c.offered=true;c.audio.connect();
             if(!enqueue(()->c.offer(sdp,profile)))c.end("busy");
         });
+    }
+    // Only the accepted foreground call owns this bounded playback queue.
+    // Never add PCM to the transcript, storage or logs.
+    private CatCall soundOwner(String key){
+        CatCall c=cat;
+        return c!=null && c.answered && c.key.equals(key) && c.valid()?c:null;
+    }
+    @JavascriptInterface public boolean jerryPcm(String key,int rate,String samples){
+        CatCall c=soundOwner(key);
+        return c!=null && c.output.push(rate,samples);
+    }
+    @JavascriptInterface public void jerrySilence(String key){
+        CatCall c=soundOwner(key);
+        if(c!=null)c.output.stop();
+    }
+    @JavascriptInterface public String jerryOutputStatus(String key){
+        CatCall c=soundOwner(key);
+        return c==null?"":c.audio.status()+":"+c.output.status();
     }
     @JavascriptInterface public void jerryStop(String key){
         web.post(()->{if(cat!=null&&cat.key.equals(key))closeCat();});

@@ -13,6 +13,22 @@ public class Context {
     public <T> T getSystemService(Class<T> service){return service.cast(audio);}
 }
 """,
+    "Looper": """
+package android.os;
+public class Looper { public static Looper getMainLooper(){return new Looper();} }
+""",
+    "Handler": """
+package android.os;
+import java.util.*;
+public class Handler {
+    static final List<Runnable> work=new ArrayList<>();
+    public Handler(Looper l){}
+    public void removeCallbacks(Runnable r){work.removeIf(job->job==r);}
+    public boolean postDelayed(Runnable r,long delay){work.add(r);return true;}
+    public static int count(){return work.size();}
+    public static void advance(){work.remove(0).run();}
+}
+""",
     "Build": """
 package android.os;
 public class Build { public static class VERSION {public static int SDK_INT;} }
@@ -44,13 +60,20 @@ public class AudioManager {
     public AudioDeviceInfo[] devices={ear,speaker};
     public AudioDeviceCallback listener;
     public int mode,set,clear;
-    public boolean fail;
+    public static final int STREAM_MUSIC=3,STREAM_VOICE_CALL=0;
+    public boolean fail,quiet,refuse,notReady;
+    public int modeWrites,volume=4;
+    public void setMode(int m){modeWrites++;mode=m;}
+    public int getStreamVolume(int stream){return volume;}
+    public boolean isStreamMute(int stream){return quiet;}
     public int getMode(){return mode;}
     public AudioDeviceInfo getCommunicationDevice(){return route;}
     public AudioDeviceInfo[] getDevices(int mask){return devices;}
-    public List<AudioDeviceInfo> getAvailableCommunicationDevices(){return Arrays.asList(devices);}
+    public List<AudioDeviceInfo> getAvailableCommunicationDevices(){return notReady?Collections.emptyList():Arrays.asList(devices);}
     public boolean setCommunicationDevice(AudioDeviceInfo d){
+        assert mode==MODE_IN_COMMUNICATION;
         if(fail)throw new SecurityException();
+        if(refuse)return false;
         route=d;set++;return true;
     }
     public void clearCommunicationDevice(){clear++;route=ear;}
@@ -68,6 +91,7 @@ package io.akeyo.genie.qa;
 import android.content.Context;
 import android.media.*;
 import android.os.Build;
+import android.os.Handler;
 public class RouteCheck {
     public static void main(String[] args){
         for(int sdk:new int[]{29,30,31,35}){
@@ -87,14 +111,24 @@ public class RouteCheck {
             JerryAudioRoute next=new JerryAudioRoute(c);
             next.connect();route.close();route.onAudioDevicesAdded(new AudioDeviceInfo[]{new AudioDeviceInfo(3)});
             assert m.clear==1 && m.listener==next;
+            assert m.mode==AudioManager.MODE_IN_COMMUNICATION && next.status().equals("speaker");
+            m.quiet=true;assert next.status().equals("muted");m.quiet=false;
+            m.volume=0;assert next.status().equals("muted");m.volume=4;
+            assert Handler.count()==2;
             next.onAudioDevicesAdded(new AudioDeviceInfo[]{new AudioDeviceInfo(5)});
             assert m.clear==2 && m.listener==null;
             next.connect();assert m.set==2;
+            assert Handler.count()==0 && m.mode==AudioManager.MODE_NORMAL;
+            next.close();assert next.status().equals("unknown");
             for(int type=3;type<=13;type++){
                 Context phone=new Context();
                 phone.audio.devices=new AudioDeviceInfo[]{phone.audio.speaker,new AudioDeviceInfo(type)};
                 JerryAudioRoute keep=new JerryAudioRoute(phone);
-                keep.connect();keep.close();
+                phone.audio.route=phone.audio.devices[1];
+                keep.connect();
+                assert keep.status().equals("headset");
+                keep.close();
+                assert phone.audio.modeWrites==0;
                 assert phone.audio.set==0 && phone.audio.listener==null;
             }
             m.route=m.speaker;
@@ -109,12 +143,30 @@ public class RouteCheck {
             m.fail=true;
             JerryAudioRoute failed=new JerryAudioRoute(c);
             failed.connect();failed.close();assert m.listener==null && m.clear==2;
+            assert m.mode==AudioManager.MODE_NORMAL && Handler.count()==0;
             m.fail=false;
             JerryAudioRoute changed=new JerryAudioRoute(c);
             changed.connect();
             AudioDeviceInfo wired=new AudioDeviceInfo(6);
             m.route=wired;changed.close();
             assert m.route==wired && m.listener==null;
+            assert m.mode==AudioManager.MODE_NORMAL && Handler.count()==0;
+            Context phone=new Context();
+            m=phone.audio;
+            JerryAudioRoute delayed=new JerryAudioRoute(phone);
+            m.route=null;m.notReady=true;m.refuse=true;
+            delayed.connect();
+            assert m.mode==AudioManager.MODE_IN_COMMUNICATION && m.set==0;
+            m.notReady=false;Handler.advance();assert m.set==0;
+            m.refuse=false;Handler.advance();assert m.route==m.speaker && m.set==1;
+            m.route=m.ear;assert delayed.status().equals("earpiece");
+            delayed.connect();assert m.set==2;
+            delayed.close();assert m.mode==AudioManager.MODE_NORMAL;
+            assert m.listener==null && Handler.count()==0;
+            JerryAudioRoute takeover=new JerryAudioRoute(phone);
+            takeover.connect();m.mode=AudioManager.MODE_IN_CALL;
+            takeover.close();assert m.mode==AudioManager.MODE_IN_CALL;
+            assert m.listener==null && Handler.count()==0;
         }
         System.out.println("Jerry route passed speaker, headset, hot-plug, cleanup, late callback and failure checks");
     }

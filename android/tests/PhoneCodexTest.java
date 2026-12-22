@@ -438,12 +438,17 @@ public final class PhoneCodexTest {
         blocked("unsafe",()->PhoneCodexTunnel.destination(bytes("CONNECT chatgpt.com:443 HTTP/1.1"+end),"mismatch"));
         blocked("unsafe",()->PhoneCodexTunnel.destination(bytes("CONNECT chatgpt.com:443 HTTP/1.1\r\n\r\n"),secret));
     }
+    private static JSONObject pcm(String thread,Object data,Object rate,Object channels,Object count)throws Exception {
+        return event("thread/realtime/outputAudio/delta",obj("threadId",thread,"audio",obj(
+            "data",data,"sampleRate",rate,"numChannels",channels,"samplesPerChannel",count)));
+    }
     private static void jerry()throws Exception {
         String sdp="v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n";
         for(String model:new String[]{"","gpt-live-1.1","gpt-live-1.2"}){
             Wire w=new Wire().prepare().recheck(limits())
                 .packet(event("thread/realtime/sdp",obj("threadId","other","sdp","WRONG")))
                 .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+                .packet(pcm(THREAD,"AAE=",24000,1,1)) // Answer before acceptance.
                 .result(obj()).packet(event("thread/realtime/started",obj("threadId",THREAD,"version","v3")))
                 .packet(obj("id","forbidden","method","item/tool/call","params",obj()))
                 .packet(event("thread/realtime/transcript/delta",obj("threadId",THREAD,"role","user","delta","היי")))
@@ -465,6 +470,25 @@ public final class PhoneCodexTest {
             check(w.sent("thread/start").getBoolean("ephemeral")&&w.sent("thread/realtime/stop").getString("threadId").equals(THREAD));
             check(!w.output.toString("UTF-8").contains("turn/start"));
         }
+        String full=Base64.getEncoder().encodeToString(new byte[48000]);
+        Wire audio=new Wire().prepare().recheck(limits()).result(obj())
+            .packet(pcm(THREAD,"AAE=",24000,1,1)) // Accepted before answer.
+            .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+            .packet(pcm(OTHER,"AAE=",24000,1,1))
+            .packet(pcm(THREAD,"AAE=",48000,1,1))
+            .packet(pcm(THREAD,"AAE=","24000",1,1))
+            .packet(pcm(THREAD,"AAE=",24000,2,1))
+            .packet(pcm(THREAD,"AAE=",24000,1,2))
+            .packet(event("thread/realtime/outputAudio/delta",obj("threadId",THREAD,"audio","AAE=")));
+        for(Object invalid:new Object[]{"","AA==","AAE","AAH=","__8=","!!==",42,full+"AAE="})
+            audio.packet(pcm(THREAD,invalid,24000,1,null));
+        audio.packet(pcm(THREAD,"AAE=",24000,1,1))
+            .packet(pcm(THREAD,"//8=",24000,1,JSONObject.NULL))
+            .packet(pcm(THREAD,full,24000,1,null))
+            .packet(event("thread/realtime/closed",obj("threadId",THREAD)));
+        List<String> received=new ArrayList<>();
+        audio.server().live(owner(),CWD,"",sdp,"",new PhoneCodexProtocol.Live(),(k,v)->received.add(k+v));
+        check(received.equals(Arrays.asList("answer"+sdp,"pcmAAE=","pcm//8=","pcm"+full)));
         PhoneCodexProtocol.LiveSink none=(k,v)->{throw new AssertionError();};
         PhoneCodexProtocol.Live st=new PhoneCodexProtocol.Live();
         blocked("invalid",()->new Wire().init().server().live(owner(),CWD,"other",sdp,"",st,none));

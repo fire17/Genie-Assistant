@@ -1,5 +1,13 @@
 [
   {
+    "version": 259,
+    "title": {"he": "שמע ישיר לג׳רי באנדרואיד", "en": "Jerry audio on Android"},
+    "changes": {
+      "he": ["ג׳רי מנגן קול דרך נגן השיחות של אנדרואיד ומציג חיווי אם לא הגיע קול. להחלפת מסלול שמע במהלך שיחה לחצו על Codex.", "תפריט העולם של ג׳רי מאפשר להפעיל או לכבות החלפת נוף לפי הסיפור."],
+      "en": ["Jerry uses Android call audio and indicates when no voice arrives. Tap Codex to switch the audio output during a call.", "Turn backdrop changes during a story on or off in Jerry’s world menu."]
+    }
+  },
+  {
     "version": 258,
     "title": {"he": "ג׳רי בלחיצה אחת", "en": "One tap to talk to Jerry"},
     "changes": {

@@ -599,6 +599,20 @@ final class PhoneCodexProtocol {
         }
         return audio==1&&data==1;
     }
+    // Codex v3 sideband output is PCM16LE. Limit each delta to one second before decoding.
+    private static String livePcm(JSONObject audio) {
+        if(audio==null||!Integer.valueOf(24000).equals(audio.opt("sampleRate"))
+                ||!Integer.valueOf(1).equals(audio.opt("numChannels")))return null;
+        String data=string(audio,"data");
+        if(data.isEmpty()||data.length()>64000||data.length()%4!=0)return null;
+        try{
+            byte[] pcm=Base64.getDecoder().decode(data);
+            if(pcm.length==0||pcm.length>48000||pcm.length%2!=0)return null;
+            if(!audio.isNull("samplesPerChannel")
+                    &&!Integer.valueOf(pcm.length/2).equals(audio.opt("samplesPerChannel")))return null;
+            return Base64.getEncoder().encodeToString(pcm).equals(data)?data:null;
+        }catch(IllegalArgumentException invalid){return null;}
+    }
     private static String catProfile(String profile)throws Exception {
         if("".equals(profile))return "אתה ג׳רי, חתול ג׳ינג׳י סקרן, ירוק עיניים ובעל חוש הומור. דבר עברית טבעית או בשפת הדובר. "
             +"הקשב, ענה בקצרה ובחום בקול חי, שחק בקצב ושלב גרגור מדי פעם. הישאר בדמות. אין לך גישה לקבצים או לשיחות אחרות.";
@@ -648,6 +662,12 @@ final class PhoneCodexProtocol {
                         break;
                     case "thread/realtime/started":
                         require("v3".equals(string(p,"version")),"live-version");
+                        break;
+                    case "thread/realtime/outputAudio/delta":
+                        if(accepted&&answered){
+                            String data=livePcm(p.optJSONObject("audio"));
+                            if(data!=null)sink.event("pcm",data);
+                        }
                         break;
                     case "thread/realtime/transcript/done":
                     case "thread/realtime/transcript/delta":
