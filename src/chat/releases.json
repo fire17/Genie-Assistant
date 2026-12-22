@@ -1,5 +1,13 @@
 [
   {
+    "version": 258,
+    "title": {"he": "ג׳רי בלחיצה אחת", "en": "One tap to talk to Jerry"},
+    "changes": {
+      "he": ["אחרי ההגדרה, לחיצה על החתול פותחת שיחה מיד. ג׳רי מגיב לקול ולמגע בחמש סביבות מונפשות.", "עדכנו את ניתוב השמע לרמקול ולאוזניות. אפשר להשתיק את המיקרופון ואת הקול של ג׳רי בנפרד."],
+      "en": ["Once set up, tap the cat to talk immediately. Jerry reacts to voice and touch in five animated worlds.", "Updated speaker and headset routing. Mute your microphone and Jerry’s voice separately."]
+    }
+  },
+  {
     "version": 257,
     "title": {"he": "שני עיצובים לחיפוש", "en": "Two search styles"},
     "changes": {

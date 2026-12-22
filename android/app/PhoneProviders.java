@@ -550,18 +550,21 @@ final class PhoneProviders {
         final Turn turn;
         final PhoneCodexProtocol.Live state=new PhoneCodexProtocol.Live();
         final PhoneCodex adapter=new PhoneCodex(activity);
+        final JerryAudioRoute audio=new JerryAudioRoute(activity);
         final long deadline=android.os.SystemClock.elapsedRealtime()+30000;
         boolean offered;
         String owner;
         CatCall(String key,String model){this.key=key;this.model=model;turn=new Turn("jerry",key);}
         boolean valid(){return cat==this&&!closed&&epoch==pauseVersion&&!state.stopped();}
         void event(String type,String value){
-            if(valid())liveEvent(key,type,value);
+            if(!valid())return;
+            if("answer".equals(type))web.post(()->{if(valid()&&active())audio.connect();});
+            liveEvent(key,type,value);
         }
         void end(String result){
             web.post(()->{
                 if(cat!=this)return;
-                cat=null;
+                cat=null;audio.close();
                 if(active())liveEvent(key,"end",result);
             });
         }
@@ -590,7 +593,7 @@ final class PhoneProviders {
     private void closeCat(){
         CatCall c=cat;
         if(c==null)return;
-        cat=null;c.state.cancel();
+        cat=null;c.audio.close();c.state.cancel();
         if(!c.offered)return;
         // Prefer the official stop RPC, then reap this session's own child if stalled.
         try{workers.execute(c.state::finish);}catch(RejectedExecutionException ignored){}
@@ -667,7 +670,7 @@ final class PhoneProviders {
             if(!active()||!activity.hasWindowFocus()||android.os.SystemClock.elapsedRealtime()>=c.deadline){
                 c.end("blocked");return;
             }
-            c.offered=true;
+            c.offered=true;c.audio.connect();
             if(!enqueue(()->c.offer(sdp,profile)))c.end("busy");
         });
     }

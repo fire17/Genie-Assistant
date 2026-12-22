@@ -2447,11 +2447,11 @@
             },
             {
               "id": "R-JERRY-LIVE",
-              "request": "Open Jerry from a cat button in the Android inbox header. Talk through the on-device Codex subscription with automatic model choice or a request for GPT-Live 1.1 or 1.2. Offer Jerry as a hidden option with the shortcut visible by default on personalized installations. Offer direct Codex sign-in from the cat with a clear connected state. Start the microphone only from an explicit call action. Use the same default browser sign-in as the unmodified Codex runtime. Make Auto, Live 1.1 and Live 1.2 use the stock on-device Codex voice transport. Distinguish model rejection from connection failures. Show the returned model when available and require a tap to retry with Auto.",
-              "progress": 90,
+              "request": "Open Jerry from a cat button in the Android inbox header. Talk through the on-device Codex subscription with automatic model choice or a request for GPT-Live 1.1 or 1.2. Offer Jerry as a hidden option with the shortcut visible by default on personalized installations. Offer direct Codex sign-in from the cat with a clear connected state. Start the microphone only from an explicit call action. Use the same default browser sign-in as the unmodified Codex runtime. Make Auto, Live 1.1 and Live 1.2 use the stock on-device Codex voice transport. Distinguish model rejection from connection failures. Show the returned model when available and require a tap to retry with Auto. After setup, tapping the cat itself starts the voice call. Match the Mac call view with a large animated Jerry, five worlds, touch, voice-reactive movement, captions and direct controls. Keep audio off after backgrounding or setup until the next explicit action.",
+              "progress": 93,
               "quality": "test",
               "priority": 0,
-              "note": "Signed 254 reached a phone but startup could fail across model choices. The live-only tunnel now admits the official Codex WebRTC sideband through authenticated TLS forwarding. Tests cover ordinary-session denial, forged hosts, bad credentials, all three choices, Codex model suffixes, explicit Auto retry, delayed reports, mic state and connection failures in four layouts. Verify account entitlement, negotiated model, voice and reply on a physical Android phone."
+              "note": "A phone connected and received captions on 256, but audible speech was missing. The new in-call scene uses the original portrait, responsive animation, native route selection and independent input and output mute. Loopback checks measure a known signal at the output gain and silence when muted. Test on a physical phone for audible replies, speaker and headset routing, rendering quality, motion and parity with the Mac experience."
             },
             {
               "id": "R475",

@@ -1,6 +1,7 @@
 // WebRTC owns the two audio streams. Only a single offer, its answer and
 // captions cross the local bridge. Nothing is added to the message history.
 ;(()=>{
+ /*jerry-stage*/
  const native=window.GenieProviders;
  if(!inChatTask||typeof native?.jerryStart!=='function')return;
  const onboarding=['jerrySetupStatus','jerryConnect','jerryCancelSetup'].every(k=>typeof native[k]==='function');
@@ -42,7 +43,7 @@
   if(!screen)return;
   const cancel=screen.pending;
   clearTimeout(screen.probe);
-  finish();screen=null;dialog.close();dialog.replaceChildren();button.focus({preventScroll:true});
+  finish();screen.renderer?.close();screen=null;dialog.close();dialog.replaceChildren();button.focus({preventScroll:true});
   if(cancel)native.jerryCancelSetup()
  }
  dialog.oncancel=e=>{e.preventDefault();close()};
@@ -158,13 +159,15 @@
   const s=session;session=null;
   if(s){
    clearTimeout(s.timeout);clearTimeout(s.disconnect);clearTimeout(s.ice);s.resolveIce?.();
-   cancelAnimationFrame(s.raf);
+   releaseOutput(s);
    if(s.granted)native.jerryStop(s.key);
    release(s.mic);s.pc?.close();s.context?.close().catch(()=>{});
-   if(s.audio){s.audio.pause();s.audio.srcObject=null}
+   screen?.renderer?.level(0);
   }
   if(!screen)return;
   const x=screen;
+  x.sound.disabled=x.modelButton.disabled=true;show(x.options,false);show(x.worlds,false);
+  x.sound.removeAttribute('data-help');x.sound.setAttribute('aria-pressed','false');
   x.caption.textContent='';x.who.textContent='';x.version.textContent='';
   dialog.style.removeProperty('--power');delete dialog.dataset.phase;delete dialog.dataset.setup;
   show(x.progress,false);show(x.code,false);show(x.cancel,false);x.info.textContent=x.disclosure;
@@ -204,34 +207,92 @@
   x.setup.textContent=reason==='update'?t('עדכון Codex','Update Codex'):t('חיבור Codex','Connect Codex');
   if(onboarding&&!x.setup.hidden)setup(reason==='account'?'signin':reason)
  }
- function enter(){
-  if(screen)return;
+ const speakerIcon='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path class="open" d="M15.5 8q4 4 0 8m3-11q7 7 0 14"/><path class="shut" d="M16 9l6 6m0-6l-6 6"/></svg>';
+ const closeIcon='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5"/></svg>';
+ const caret='<svg aria-hidden="true" viewBox="0 0 14 14"><path d="m3 5 4 4 4-4"/></svg>';
+ const paw='<svg viewBox="0 0 22 22" aria-hidden="true" fill="currentColor"><ellipse cx="8" cy="5" rx="2.4" ry="3.6"/><ellipse cx="14.4" cy="5" rx="2.4" ry="3.6"/><ellipse cx="3.1" cy="10" rx="2.1" ry="3.2" transform="rotate(-20 3.1 10)"/><ellipse cx="19" cy="10" rx="2.1" ry="3.2" transform="rotate(20 19 10)"/><path d="M5 14C9 8 13 8 17 14Q21 20 15 20Q11 18 7 20Q1 20 5 14"/></svg>';
+ const orbital='<svg aria-hidden="true" viewBox="0 0 32 30"><circle cx="16" cy="15" r="10"/><ellipse cx="16" cy="15" rx="16" ry="4" transform="rotate(-33 16 15)"/><circle fill="#ffca88" stroke="none" cx="26" cy="7" r="2.7"/></svg>';
+ const wave='<span class="jerrySignal" aria-hidden="true">'+Array.from({length:11},(_,i)=>'<i style="--a:'+(0.22+i*.078)+';--i:'+i+'"></i>').join('')+'</span>';
+ const scenes=[['שדה אור','Light field'],['חלל','Space'],['יער','Forest'],['חוף','Beach'],['שלג','Snow']];
+ const modelKey='genie.jerry.model.v1',worldKey='genie.jerry.world.v1';
+ function savedChoice(key,values){
+  try{const saved=localStorage.getItem(key);if(values.includes(saved))return saved}catch{}
+  return values[0]
+ }
+ function soundState(s){
+  if(session!==s)return;
+  const muted=!!s.hushed;
+  if(!s.needsPlayback)delete screen.sound.dataset.help;
+  if(s.gain)s.gain.gain.value=muted||s.direct?0:1;
+  if(s.audio)s.audio.muted=muted||!s.direct;
+  screen.sound.setAttribute('aria-pressed',String(muted));
+  screen.sound.setAttribute('aria-label',muted?t('הפעל שמע','Turn sound on'):t('השתק שמע','Mute sound'))
+ }
+ function enter(e){
+  if(screen||!e?.isTrusted||!button.isConnected||document.hidden||onCall()||call||voiceNote)return;
   dialog.dir=stage.dir;
   const portrait=personal?'https://appassets.androidplatform.net/art/jerry.png':assets.image;
-  dialog.innerHTML='<section><button type="button" id="jerryClose" aria-label="'+t('סגירה','Close')+'">×</button>'+
-   '<div id="jerryFace">'+(portrait?'<img alt="" src="'+portrait+'">':cat)+'</div>'+
-   '<div id="jerryBody"><h2 id="jerryName">'+t('ג׳רי','Jerry')+'</h2>'+
-   '<div id="jerryStatus" role="status"></div><div id="jerryVersion"></div>'+
+  const models=['','gpt-live-1.1','gpt-live-1.2'];
+  dialog.innerHTML='<section>'+
+   '<header dir="ltr"><h2 id="jerryName">'+orbital+'JERRY</h2>'+
+    '<button type="button" id="jerryModel" aria-expanded="false" aria-controls="jerryOptions">Codex'+caret+'</button>'+
+    '<div><button id="jerrySound" aria-label="'+t('השתק שמע','Mute sound')+'">'+speakerIcon+'</button>'+
+    '<button type="button" id="jerryClose" aria-label="'+t('סגירה','Close')+'">'+closeIcon+'</button></div></header>'+
+   '<div id="jerryScene"><div id="jerryFace">'+(portrait?'<img alt="" src="'+portrait+'">':cat)+'</div>'+
+    '<button id="jerryWorld" aria-controls="jerryWorlds" aria-expanded="false">'+paw+t('העולם של ג׳רי','Jerry’s world')+caret+'</button>'+
+    '<div id="jerryWorlds" hidden>'+scenes.map(names=>'<button>'+t(...names)+'</button>').join('')+'</div>'+
+    '<aside id="jerryOptions" hidden><span>'+t('מודל לשיחה הבאה','Next call model')+'</span><div id="jerryChoices"></div></aside></div>'+
+   '<div id="jerryBody"><div id="jerryLine">'+wave+'<div id="jerryStatus" role="status"></div>'+wave+'</div>'+
+   '<div id="jerryWords"><strong id="jerryWho"></strong><span id="jerryCaption" dir="auto"></span></div>'+
    '<progress hidden id="jerryProgress" max="100" aria-labelledby="jerryStatus"></progress>'+
    '<div id="jerryPicker" role="group" aria-label="'+t('מודל מבוקש','Requested model')+'">'+
-   [['',t('אוטומטי','Auto')],['gpt-live-1.1','Live 1.1'],['gpt-live-1.2','Live 1.2']].map(([id,name])=>
-    '<button type="button" dir="auto" data-model="'+id+'" aria-pressed="'+!id+'">'+name+'</button>').join('')+'</div>'+
-   '<div id="jerryWords"><strong id="jerryWho"></strong><span id="jerryCaption" dir="auto"></span></div>'+
-   '<div id="jerryActions"><button id="jerrySetup" aria-describedby="jerryInfo"></button><button id="jerryCancel">'+t('ביטול','Cancel')+'</button><button id="jerryStart"></button><button id="jerryMute"></button><button id="jerryEnd"></button></div>'+
+   models.map((id,i)=>'<button type="button" dir="auto" data-model="'+id+'">'+[t('אוטומטי','Auto'),'Live 1.1','Live 1.2'][i]+'</button>').join('')+'</div>'+
+   '<div id="jerryActions"><button id="jerrySetup" aria-describedby="jerryInfo"></button><button id="jerryCancel">'+t('ביטול','Cancel')+'</button><button id="jerryStart"></button><button id="jerryEnd"></button><div id="jerryVersion" dir="auto"></div><button id="jerryMute"></button></div>'+
    '<button hidden type="button" id="jerryCode">'+t('שימוש בקוד מכשיר','Use a device code')+'</button>'+
-   '<p id="jerryInfo">'+t('השמע עובר ל־OpenAI דרך מנוי ChatGPT ב־Codex. ללא מצלמה או גישה לצ׳אטים.','Voice goes to OpenAI via your ChatGPT plan in Codex. No camera or chat access.')+'</p></div></section>';
-  const x=screen={model:''};
-  for(const field of ['Status','Version','Picker','Caption','Who','Start','Mute','End','Setup','Cancel','Progress','Info','Code'])x[field.toLowerCase()]=by('jerry'+field);
+   '<p id="jerryInfo">'+t('שיחה קולית עם OpenAI דרך מינוי ChatGPT ב־Codex. ללא מצלמה או גישה לצ׳אטים.','Voice via Codex on your ChatGPT plan. No camera or chat access.')+'</p></div></section>';
+  const x=screen={model:savedChoice(modelKey,models)};
+  for(const field of ['Status','Version','Picker','Caption','Who','Start','Mute','End','Setup','Cancel','Progress','Info','Code','Sound','Options','Worlds','World','Model','Choices','Face'])x[field==='Model'?'modelButton':field.toLowerCase()]=by('jerry'+field);
   x.disclosure=x.info.textContent;
-  for(const b of x.picker.children)b.onclick=()=>{
-   if(session||x.picker.hidden)return;
-   x.model=b.dataset.model;
-   if(x.tryAuto){
-    x.tryAuto=false;
-    x.start.textContent=native.jerryHasMic()?t('שיחה חיה','Start live call'):t('לאפשר מיקרופון','Allow microphone')
+  const panel=(btn,el,open)=>{show(el,open);btn.setAttribute('aria-expanded',String(open))};
+  const menus=()=>{panel(x.modelButton,x.options,false);panel(x.world,x.worlds,false)};
+  x.world.onclick=()=>{const open=x.worlds.hidden;menus();panel(x.world,x.worlds,open)};
+  x.modelButton.onclick=()=>{const open=x.options.hidden;menus();if(session)panel(x.modelButton,x.options,open)};
+  x.face.addEventListener('pointerdown',menus);
+  const world=idx=>{
+   for(const [i,b] of [...x.worlds.children].entries())b.setAttribute('aria-pressed',String(i===idx));
+   x.renderer?.world?.(idx);menus()
+  };
+  for(const [i,b] of [...x.worlds.children].entries())b.onclick=()=>{
+   world(i);try{localStorage.setItem(worldKey,String(i))}catch{}
+  };
+  const pick=model=>{
+   x.model=model;
+   for(const b of [...x.picker.children,...x.choices.children])b.setAttribute('aria-pressed',String(b.dataset.model===model));
+   try{localStorage.setItem(modelKey,model)}catch{}
+  };
+  for(const b of x.picker.children){
+   const choice=b.cloneNode(true);x.choices.append(choice);
+   choice.onclick=()=>{pick(choice.dataset.model);menus()};
+   b.onclick=()=>{
+    if(session||x.picker.hidden)return;
+    pick(b.dataset.model);
+    if(x.tryAuto){
+     x.tryAuto=false;
+     x.start.textContent=native.jerryHasMic()?t('חיבור מחדש','Reconnect'):t('לאפשר מיקרופון','Allow microphone')
+    }
+    x.status.textContent=x.model?t('בכפוף לזמינות בחשבון','Subject to account availability'):t('בחירת המודל של Codex','Codex chooses the model')
    }
-   for(const other of x.picker.children)other.setAttribute('aria-pressed',String(other===b));
-   x.status.textContent=x.model?t('בכפוף לזמינות בחשבון','Subject to account availability'):t('בחירת המודל של Codex','Codex chooses the model')
+  }
+  pick(x.model);
+  x.sound.onclick=e=>{
+   const s=session;if(!s||!e.isTrusted)return;
+   if(s.needsPlayback){
+    s.needsPlayback=false;s.hushed=false;
+    s.context?.resume().catch(()=>{});
+    if(s.audio){s.direct=true;soundState(s);s.audio.play().catch(()=>{if(session===s)finish('sound')})}
+    x.status.textContent=t('בשיחה','Live')
+   }else s.hushed=!s.hushed;
+   soundState(s)
   };
   by('jerryClose').onclick=close;
   x.cancel.onclick=()=>{if(x.pending)close()};
@@ -249,7 +310,7 @@
    if(x.tryAuto)x.picker.firstElementChild.click();
    start()
   };
-  x.end.onclick=()=>finish('ended');
+  x.end.onclick=close;
   x.mute.onclick=e=>{
    if(!e.isTrusted||!session?.started||!x.mute.isConnected)return;
    const track=session?.mic?.getAudioTracks()[0];if(!track)return;
@@ -258,7 +319,15 @@
    x.mute.setAttribute('aria-pressed',String(!track.enabled))
   };
   finish();dialog.showModal();
-  if(onboarding)check(x,false)
+  // The trusted tap on the home cat is the call gesture. Native still
+  // checks account, foreground, billing, current calls and mic permission.
+  if(native.jerryHasMic())start();
+  else if(onboarding)check(x,false);
+  requestAnimationFrame(()=>{
+   if(screen!==x)return;
+   try{x.renderer=createJerryStage(x.face,portrait)}catch{}
+   world(Number(savedChoice(worldKey,['0','1','2','3','4'])))
+  })
  }
  button.onclick=enter;
  function start(){
@@ -267,6 +336,8 @@
   if(call||voiceNote||onCall()||document.hidden)return finish('busy');
   if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)return finish('live-browser');
   const x=screen,s=session={key:Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join(''),model:x.model};
+  x.sound.disabled=false;x.modelButton.disabled=false;soundState(s);
+  x.caption.textContent=t('עוד רגע…','Just a moment…');
   show(x.picker,false);show(x.start,false);show(x.end,true);x.end.textContent=t('ביטול','Cancel');
   dialog.dataset.phase='waiting';x.status.textContent=t('מתחברים…','Connecting…');
   s.timeout=setTimeout(()=>{if(session===s)finish('timeout')},40000);
@@ -282,21 +353,61 @@
    s.granted=true;native.jerryStart(s.key,s.model)
   }catch{finish('live-device')}
  }
+ function releaseOutput(s){
+  clearTimeout(s.watchSound);cancelAnimationFrame(s.raf);
+  if(s.remote)s.remote.getAudioTracks()[0].onunmute=null;
+  if(s.audio){s.audio.muted=true;s.audio.pause();s.audio.srcObject=null;s.audio.remove();s.audio=null}
+  for(const node of [s.source,s.meter,s.gain])if(node)node.disconnect();
+  s.remote=null;s.source=s.meter=s.gain=null
+ }
  function meter(s,stream){
-  const source=s.context.createMediaStreamSource(stream),meter=s.context.createAnalyser();
-  source.connect(meter);meter.fftSize=512;
+  // Chromium needs a playing element to pull remote WebRTC frames. Keep it
+  // muted. The Web Audio destination is the single audible output.
+  releaseOutput(s);
+  s.remote=stream;
+  const sound=s.audio=document.createElement('audio');
+  sound.hidden=true;sound.muted=true;sound.autoplay=true;sound.setAttribute('playsinline','');
+  dialog.append(sound);sound.srcObject=stream;
+  const context=s.context,source=s.source=context.createMediaStreamSource(stream);
+  const meter=s.meter=context.createAnalyser(),gain=s.gain=context.createGain();
+  meter.fftSize=1024;soundState(s);
+  source.connect(meter);meter.connect(gain);gain.connect(context.destination);
+  const resume=()=>{
+   if(s!==session||s.audio!==sound)return;
+   Promise.all([context.resume(),sound.paused?sound.play():undefined]).catch(()=>{
+    if(s===session&&s.audio===sound)helpPlayback(s)
+   })
+  };
+  stream.getAudioTracks()[0].onunmute=resume;
+  resume();
   const data=new Uint8Array(meter.fftSize);
   let last=0;
   function frame(now){
-   if(s!==session)return;
-   if(now-last>48){
+   if(s!==session||s.audio!==sound)return;
+   if(now-last>=32){
     last=now;meter.getByteTimeDomainData(data);
-    let peak=0;for(const b of data)peak=Math.max(peak,Math.abs(b-128));
-    dialog.style.setProperty('--power',Math.min(1,peak/60).toFixed(2))
+    let sum=0;for(const b of data)sum+=(b-128)*(b-128);
+    const rms=Math.sqrt(sum/data.length)/128;
+    if(rms>.006){
+     s.heard=now;
+     if(s.needsPlayback&&context.state==='running'&&!s.direct){
+      s.needsPlayback=false;screen.status.textContent=t('בשיחה','Live');soundState(s)
+     }
+    }
+    const power=Math.min(1,rms*6);
+    dialog.style.setProperty('--power',power.toFixed(2));
+    screen.renderer?.level(power,data,context.sampleRate)
    }
    s.raf=requestAnimationFrame(frame)
   }
   s.raf=requestAnimationFrame(frame)
+ }
+ function helpPlayback(s){
+  if(session!==s||s.hushed||s.direct)return;
+  s.needsPlayback=true;
+  screen.status.textContent=t('לשמיעה, לחצו על הרמקול','Tap the speaker for sound');
+  screen.sound.setAttribute('aria-label',t('הפעל שמע','Enable audio'));
+  screen.sound.dataset.help='true'
  }
  async function negotiate(s){
   const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,sampleRate:48000,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
@@ -309,10 +420,8 @@
   track.enabled=false;
   pc.addTrack(track,stream);
   pc.ontrack=e=>{
-   if(s!==session||e.track.kind!=='audio'||s.audio)return;
-   const sound=s.audio=new Audio();sound.srcObject=new MediaStream([e.track]);
-   sound.play().catch(()=>{if(session===s)finish('sound')});
-   meter(s,sound.srcObject)
+   if(s!==session||e.track.kind!=='audio'||e.track===s.remote?.getAudioTracks()[0])return;
+   try{meter(s,new MediaStream([e.track]))}catch{finish('sound')}
   };
   pc.onconnectionstatechange=()=>{
    if(s!==session)return;
@@ -339,9 +448,10 @@
    if(msg.type!=='session.started')return;
    if(document.hidden||onCall()||call||voiceNote)return finish('busy');
    s.started=true;track.enabled=true;clearTimeout(s.timeout);dialog.dataset.phase='active';
-   screen.status.textContent=t('בשיחה','Live');
+   screen.status.textContent=s.needsPlayback?t('לשמיעה, לחצו על הרמקול','Tap the speaker for sound'):t('בשיחה','Live');
+   screen.caption.textContent=t('אני מקשיב','I’m listening');
    screen.version.textContent=s.confirmed||(s.model?t('התבקש ','Requested ')+s.model:t('בחירה אוטומטית','Automatic model'));
-   screen.end.textContent=t('סיום','End call');screen.mute.textContent=t('השתקה','Mute');
+   screen.end.textContent=t('ניתוק','End call');screen.mute.textContent=t('השתקה','Mute');
    screen.mute.setAttribute('aria-pressed','false');show(screen.mute,true)
   };
   await pc.setLocalDescription(await pc.createOffer());
@@ -364,9 +474,16 @@
    s.answered=true;s.pc.setRemoteDescription({type:'answer',sdp:value}).catch(()=>{if(session===s)finish('live-sdp')})
   }else if(/^(assistant|user)(Delta|Done)$/.test(kind)){
    const user=kind.startsWith('user'),done=kind.endsWith('Done');
+   if(!user&&value&&s.started&&!s.watchSound&&!s.direct){
+    const now=performance.now();
+    s.watchSound=setTimeout(()=>{
+     s.watchSound=0;
+     if(session===s&&s.started&&!s.hushed&&(!s.heard||s.heard<now-2500))helpPlayback(s)
+    },1800)
+   }
    const text=((s.user===user&&!s.final&&!done?screen.caption.textContent:'')+value).slice(-320);
    screen.who.textContent=user?t('אני','You'):t('ג׳רי','Jerry');
-   screen.caption.textContent=text;screen.caption.parentElement.scrollTop=screen.caption.parentElement.scrollHeight;
+   screen.caption.textContent=text.split(/\s+/).slice(-15).join(' ');screen.caption.parentElement.scrollTop=screen.caption.parentElement.scrollHeight;
    s.user=user;s.final=done
   }
  }

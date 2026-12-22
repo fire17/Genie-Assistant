@@ -133,7 +133,7 @@ function jerryAssets(){
  return {personal:true,image:'data:image/png;base64,'+png.toString('base64'),profile:text.toString('utf8')}
 }
 patch('</style>',read('android/app/jerry-live.css')+'\n</style>');
-const cat=read('android/app/jerry-live.js').replace('/*local-cat*/{}',()=>JSON.stringify(jerryAssets()));
+const cat=read('android/app/jerry-live.js').replace('/*jerry-stage*/',()=>read('android/app/jerry-stage.js')).replace('/*local-cat*/{}',()=>JSON.stringify(jerryAssets()));
 patch('})();\n</script>','\n'+read('android/app/pair.js')+'\n'+read('android/app/overlay.js')+'\n'+read('android/app/viewport.js')+'\n'+read('android/app/telegram.js')+'\n'+read('android/app/home.js')+'\n'+read('src/panels/scene.js')+'\nif(GenieHost.panels)window.panelClient=geniePanels({rawInbox:!!GenieHost.rawInboxGestures,bounds:!!GenieHost.panelBounds,tray:!!GenieHost.panelTray,show:json=>GenieHost.panels(json),glyphs:GenieHost.panelGlyphs?items=>GenieHost.panelGlyphs(JSON.stringify(items)):null,clear:()=>GenieHost.clearPanels(),asset:(key,data)=>GenieHost.panelArt(key,data)});'+'\n'+cat+'\nwindow.genieReady=true;\n})();\n</script>');
 new Function(html.split('<script>')[1].split('</script>')[0]);
 fs.writeFileSync(process.argv[2],html);
