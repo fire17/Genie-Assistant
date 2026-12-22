@@ -10,6 +10,8 @@ function host(){
   linkHealth(){},shareHealth(){},send(){},listen(){},realtime(){},checkUpdates(){},holdUpdates(){},
   installRelease(){},readRelease(){},developmentUpdates:()=>f.dev,setDevelopmentUpdates:on=>f.dev=on,
   deviceDevReady:()=>f.dev,deviceDevStart(){},deviceDevContinue(){},deviceDevDisable(){},
+  deviceDevTalkEnabled:()=>f.talk!==false,deviceDevSetTalk:on=>{f.talk=on;genieDevTalk('settings')},
+  deviceDevStopTalk:()=>genieDevTalk('stopped'),
   deviceDevStop:()=>genieDeviceDevState('off'),deviceDevSettings:()=>f.settings,deviceDevWindowSupported:()=>true,
   deviceDevLiveVolume:id=>f.volumes.push(id),deviceDevLiveTap:value=>f.taps.push(value),deviceDevLiveReady:()=>f.caps,deviceDevLiveStart:(id,video,lab)=>f.starts.push({id,video,lab}),
   deviceDevLiveStartWithCaptions:(id,video,lab)=>f.starts.push({id,video,lab,captions:true}),
@@ -49,6 +51,17 @@ async function check(browser,html,width,height,dir){
    genieDeviceDevState('active')
   });
   const bulletin=p.locator('#deviceDevBulletin');
+  const audio=p.locator('#deviceDevAudio'),talk=p.locator('#deviceDevTalk'),cut=p.locator('#deviceDevCut');
+  await audio.tap();assert.equal(await talk.getAttribute('aria-checked'),'true');
+  await talk.tap();assert.equal(await talk.getAttribute('aria-checked'),'false');
+  await talk.tap();assert.equal(await talk.getAttribute('aria-checked'),'true');await audio.tap();
+  await p.evaluate(()=>genieDevTalk('playing'));
+  assert(!await p.evaluate(()=>genieDevBulletin('overlap')));
+  await fits(bulletin);await fits(cut);
+  await cut.evaluate(b=>b.click());assert.equal(await cut.count(),1);
+  await cut.tap();assert.equal(await bulletin.count(),0);
+  await p.evaluate(()=>{genieDevTalk('playing');genieDevTalk('played')});
+  assert.equal(await bulletin.count(),0);
   assert(!await p.evaluate(()=>genieDevBulletin('https://example.org')));
   assert(!await p.evaluate(()=>genieDevBulletin('x'.repeat(161))));
   assert(await p.evaluate(()=>genieDevBulletin('<b>אישור</b>')));

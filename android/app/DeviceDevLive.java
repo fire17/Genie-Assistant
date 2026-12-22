@@ -73,10 +73,25 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
             DeviceDev.reportLive(id,"blocked","blocked");
             send(s,key,"failed","blocked",0);return;
         }
+        DeviceDev.stopTalk(s);
         DeviceDevLive call=new DeviceDevLive(s,provider,key,id,lab,captions);
         s.devLive=call;
         DeviceDev.reportLive(id,"connecting","none");
         try{call.media.open();provider.devStart(key,call);}catch(RuntimeException e){call.stop("failed");}
+    }
+    private final Runnable releaseTalk=()->resumeMic();
+    private void resumeMic(){
+        if(!closed&&listening&&allowed())provider.devMute(key,false);
+    }
+    boolean labAudioAvailable(){
+        return listening&&!ending&&allowed()&&("speaker".equals(route)||"headset".equals(route)||"earpiece".equals(route))
+                &&provider.devQuiet(key);
+    }
+    void labPlayback(boolean playing){
+        main.removeCallbacks(releaseTalk);
+        if(closed||!listening)return;
+        if(playing)provider.devMute(key,true);
+        else main.postDelayed(releaseTalk,250);
     }
     void volume(String session){
         if(key.equals(session)&&allowed()&&((GenieChat)owner.getBaseContext()).consumeSmsGesture())media.volume();
@@ -88,7 +103,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     private void stop(String reason){stop(reason,"unknown");}
     private void stop(String reason,String code){
         if(closed)return;
-        closed=true;listening=false;proof.close();pendingId=input=replyCaption=caption="";speechStart=0;
+        closed=true;listening=false;DeviceDev.stopTalk(owner);proof.close();pendingId=input=replyCaption=caption="";speechStart=0;
         main.removeCallbacksAndMessages(null);media.close();
         if(direct!=null){direct.clear();spoken.clear();}
         if(owner.devLive==this)owner.devLive=null;

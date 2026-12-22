@@ -45,6 +45,7 @@ final class NativeVoiceSession implements NativeVoicePeer.Sink, AutoCloseable {
     }
     void start(){if(!closed)peer.start();}
     boolean started(){return started&&!closed;}
+    boolean quietForLab(){return started()&&!speaking&&!hushed&&!disconnected;}
     public void offer(String sdp){main.post(()->{if(!closed)host.offer(sdp);});}
     public void event(String type,String value){
         main.post(()->{

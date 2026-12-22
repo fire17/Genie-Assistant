@@ -1,5 +1,21 @@
 [
   {
+    "version": 287,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "עדכוני קול קצרים מהמעבדה גם בלי שיחת Live. אפשר לעצור או לכבות מתפריט השמע בשיתוף פיתוח."
+      ],
+      "en": [
+        "Hear short Lab updates during development sharing, even without Live. Stop a clip or turn updates off in the audio menu."
+      ]
+    }
+  },
+  {
     "version": 286,
     "stage": "development",
     "title": {

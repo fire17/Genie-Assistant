@@ -1078,11 +1078,11 @@ Rank 1 · P0 · 1/23 done · 85% complete · 7/23 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 30/92 done · 83% complete · 43/89 good or verified
+Rank 4 · P0 · 30/92 done · 84% complete · 43/89 good or verified
 
 ### Independent build and delivery
 
-Rank 1 · P0 · 4/32 done · 76% complete · 7/30 good or verified
+Rank 1 · P0 · 4/32 done · 78% complete · 7/30 good or verified
 
 - [ ] **R122 · P1 · #26 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
@@ -1144,8 +1144,8 @@ Rank 1 · P0 · 4/32 done · 76% complete · 7/30 good or verified
   - Signed release policy, staged visibility, freeze, withdrawal, stable rollout buckets and return to the bundled UI are integrated. Native recovery still requires a signed forward build. Check publication, adoption, offline recovery and resumed rollout on real devices.
 - [ ] **R-DEV-BULLETIN · P0 · #16 · 75% · Needs testing** — Let a paired developer show a temporary plain-text progress banner on the foreground phone during active sharing.
   - Only an active lease can receive one bounded notice at a time. Dismiss or expire locally. Verify real phone receipt.
-- [ ] **R-DEV-LAB-TALK · P0 · #17 · 10% · Needs testing** — Let the paired developer send a short spoken update during authorized development sharing even if the voice session or its delegation fails. Label the source, allow stop and opt-out, preserve media volume and active calls.
-  - Independent foreground media delivery is in development. Verify loss of voice, disabled playback and link revocation on hardware.
+- [ ] **R-DEV-LAB-TALK · P0 · #17 · 80% · Needs testing** — Let the paired developer send a short spoken update during authorized development sharing even if the voice session or its delegation fails. Label the source, allow stop and opt-out, preserve media volume and active calls.
+  - The foreground player and paired relay accept one bounded, verified clip per request. Media mute, opt-out, calls, stop, link loss, expiry and replay checks passed with synthetic data. The packaged controls passed in both layout directions. Verify source audio, actual phone output and quiet-Live recovery on device.
 - [ ] **R-DEV-FLAGS · P0 · #18 · 50% · Needs testing** — Detect errors, failed starts, repeated open and close cycles and interruptions across features. Filter by focus and suppress noise. Notify and address relevant failures immediately.
   - Live now exposes bounded start, refusal, connection and response signals. Generalized event correlation and verified recovery remain open.
 

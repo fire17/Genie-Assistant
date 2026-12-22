@@ -40,6 +40,9 @@ final class DeviceDev {
     private final boolean persistent;
     private final DeviceDevFrames frames;
     private final DeviceAudio sound;
+    private final DevLabTalk talk;
+    private String talkState="idle";
+    private DeviceDevLive quietLive;
     private final int build;
     private volatile boolean linked;
     private volatile int audioEpoch;
@@ -56,6 +59,42 @@ final class DeviceDev {
         frames=persistent&&selected>=0&&(selected&DeviceDevChoice.APP)!=0?new DeviceDevFrames():null;
         build=UiUpdates.installed(owner);
         sound=new DeviceAudio(voice,mic,media);
+        talk=new DevLabTalk(host,this::mayTalk,()->owner.devLive!=null,this::talkChanged);
+    }
+    static DevLabTalk talkFor(long lease){
+        DeviceDev d=live(lease);
+        return d==null?null:d.talk;
+    }
+    static boolean talkEnabled(GenieSurface owner){
+        return owner.getSharedPreferences("phone.link",Context.MODE_PRIVATE).getBoolean("labVoiceNotes",true);
+    }
+    private boolean mayTalk(){
+        if(!safe()||!talkEnabled(owner)||!DeviceDevChoice.unlocked(owner)||!owner.devPage.base()||
+                !owner.reviewSafe()||!AppUpdates.audioIdle(host))return false;
+        DeviceDevLive call=owner.devLive;
+        return call==null||(call.labAudioAvailable()&&(lastSound==0||now()-lastSound>650));
+    }
+    private void talkChanged(String status){
+        talkState=status;
+        if("playing".equals(status)){
+            quietLive=owner.devLive;
+            if(quietLive!=null)quietLive.labPlayback(true);
+        }else if(quietLive!=null){
+            quietLive.labPlayback(false);quietLive=null;
+        }
+        if(current==this&&owner.releaseReady())
+            owner.web.evaluateJavascript("window.genieDevTalk?.("+JSONObject.quote(status)+")",null);
+    }
+    static void setTalk(GenieSurface owner,boolean enabled){
+        DeviceDev d=live(lease());
+        if(d==null||d.owner!=owner||!d.safe()||!owner.devPage.base()||!d.host.consumeSmsGesture())return;
+        owner.getSharedPreferences("phone.link",Context.MODE_PRIVATE).edit().putBoolean("labVoiceNotes",enabled).apply();
+        if(!enabled)d.talk.stop();
+        owner.web.evaluateJavascript("window.genieDevTalk?.('settings')",null);
+    }
+    static void stopTalk(GenieSurface owner){
+        DeviceDev d=current;
+        if(d!=null&&d.owner==owner)d.talk.stop();
     }
     static boolean ready(GenieSurface s){
         SharedPreferences prefs=s.getSharedPreferences("phone.link",Context.MODE_PRIVATE);
@@ -210,7 +249,7 @@ final class DeviceDev {
     }
     private void finish(boolean failed){
         if(current!=this)return;
-        current=null;linked=false;main.removeCallbacks(check);sound.close();
+        current=null;linked=false;main.removeCallbacks(check);talk.stop();sound.close();
         DeviceDevLive.end(owner,null);
         DeviceDevCapture.stop(host);DeviceDevStream.changed();
         state(owner,failed?"blocked":"off");DeviceDevPage.stop(id,owner);
@@ -306,7 +345,14 @@ final class DeviceDev {
                 if(reply.isDone()||now()>deadline||surface(id)!=d.owner){reply.complete(null);return;}
                 if("stop".equals(op)){stop(d.host);reply.complete(null);return;}
                 if(!d.owner.releaseReady()||DeviceDevPage.loading(d.owner)){reply.complete(null);return;}
-                if(op.startsWith("bulletin.")){
+                if(op.startsWith("talk.play.")||op.equals("talk.stop")){
+                    try{
+                        boolean ok;
+                        if(op.equals("talk.stop")){d.talk.stop();ok=true;}
+                        else ok=d.talk.play(op.substring("talk.play.".length()));
+                        reply.complete(new View(new JSONObject().put("ok",ok),null));
+                    }catch(Exception e){d.talk.stop();reply.complete(null);}
+                }else if(op.startsWith("bulletin.")){
                     String line=DevBulletin.decode(op);
                     if(line.isEmpty()||!d.owner.devPage.base()||d.lastBulletin>0&&now()-d.lastBulletin<800){
                         reply.complete(null);return;
@@ -428,6 +474,7 @@ final class DeviceDev {
         for(int i=0;i<list.length()&&i<ACTIONS.length;i++)if(index(ACTIONS,list.getString(i))>=0)actions.put(list.getString(i));
         out.put("nodes",nodes).put("actions",actions).put("build",build).put("ui",Math.max(build,owner.currentPage()));
         DeviceDevLive voice=owner.devLive;
+        out.put("labTalk",talkEnabled(owner)).put("devTalk",talkEnabled(owner)?talkState:"disabled");
         out.put("captions",true).put("liveCaptions",true).put("handoff",true).put("devRoute",voice==null?"unknown":voice.route)
             .put("devLabSpeech",voice==null?"idle":voice.labSpeech)
             .put("devTool",voice==null?"idle":voice.toolPhase)

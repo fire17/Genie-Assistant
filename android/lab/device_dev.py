@@ -7,6 +7,9 @@ UPDATES=('update.check','update.status')
 MAX=184320
 LIMIT=16777216
 UPLOAD=re.compile(r'page[.]begin ([1-9][0-9]{0,9}) ([1-9][0-9]{0,7}) ([0-9a-f]{64})')
+TALK_LIMIT=576000  # Twelve seconds of mono PCM16-LE at 24 kHz.
+TALK_UPLOAD=re.compile(r'talk[.]begin ([0-9a-f]{16}) ([1-9][0-9]{3,5}) ([0-9a-f]{64})')
+TALK_PLAY=re.compile(r'talk[.]play[.]([0-9a-f]{16})')
 FILTERS=('all','unread','favorites','groups')
 ACTIONS={'jerry.open':'Preview Jerry','jerry.close':'Close Jerry',
          'menu.open':'Menu','menu.close':'Close menu',
@@ -25,6 +28,7 @@ LIVE_ACK=re.compile(r'caption[.]live[.]ack[.]([0-9a-f]{16})')
 CAPTION_ACK=re.compile(r'caption[.]ack[.]([0-9a-f]{16})')
 LAB_ID=re.compile('[0-9a-f]{16}')
 DEV_LABELS={
+    'devTalk':frozenset('idle playing played stopped failed disabled'.split()),
     'devLabSpeech':frozenset('idle requested accepted rejected'.split()),
     'devTool':frozenset('idle delegated text local lab ending invalid unavailable'.split()),
     'devRoute':frozenset('muted headset speaker earpiece unknown focus-denied interrupted'.split()),
@@ -67,9 +71,15 @@ def handoff_reply(op):
     return len(fields)==3 and bool(LAB_ID.fullmatch(fields[1])) and is_bulletin('bulletin.'+fields[2])
 
 
+def talk_upload(op):
+    fields=TALK_UPLOAD.fullmatch(op)
+    if fields and 4800<=int(fields[2])<=TALK_LIMIT and int(fields[2])%2==0:return fields
+
+
 def scoped(op):
     return (op in (LAB_POLL,HANDOFF_POLL,CAPTION_POLL,LIVE_POLL) or bool(CAPTION_ACK.fullmatch(op) or LIVE_ACK.fullmatch(op))
-            or lab_reply(op) or handoff_reply(op) or is_bulletin(op))
+            or lab_reply(op) or handoff_reply(op) or is_bulletin(op)
+            or op=='talk.stop' or bool(TALK_PLAY.fullmatch(op) or talk_upload(op)))
 
 
 def bulletin_op(data):
@@ -107,6 +117,9 @@ def project(op,value):
     if 'error' in value:
         e=value['error']
         return dict(error=e if e in ERRORS else 'failed')
+    if op.startswith('talk.'):
+        require(scoped(op) and type(value.get('ok')) is bool)
+        return dict(ok=value['ok'])
     if op in (CAPTION_POLL,LIVE_POLL):
         require(value.get('ok') is True)
         if not value.keys() & {'id','seq','done','input'}:return dict(ok=True)
@@ -144,6 +157,7 @@ def project(op,value):
         out=dict(screen=screen,phase=phase)
         if op=='inspect':
             if value.get('captions') is True:out['captions']=True
+            if type(value.get('labTalk')) is bool:out['labTalk']=value['labTalk']
             if value.get('liveCaptions') is True:out['liveCaptions']=True
             if value.get('handoff') is True:out['handoff']=True
             if value.get('lab') is True:out['lab']=True
@@ -264,6 +278,9 @@ class Session:
         self.seq=0
         self.pending=None
         self.open=True
+        self.talk_capable=False
+        self.talk_expected=None
+        self.talk_until=0
         self.live_capable=False
         self.live_expected=None
         self.live_consumed=None
@@ -292,7 +309,7 @@ class Session:
     async def rpc(self,op,reader,writer,owns):
         # Drop competing polls. Let an action or signed preview take a slot after
         # one viewer read, without replaying a request already sent to Android.
-        action=op in ACTIONS or lab_reply(op) or op.startswith(('bulletin.','respond.','caption.ack.','caption.live.ack.'))
+        action=op in ACTIONS or lab_reply(op) or op.startswith(('bulletin.','respond.','caption.ack.','caption.live.ack.','talk.'))
         if self.slot.locked() and not action and not op.startswith('page.'):return dict(error='busy')
         try:await asyncio.wait_for(self.slot.acquire(),.35 if action else 1.8)
         except TimeoutError:return dict(error='busy')
@@ -303,6 +320,15 @@ class Session:
         if not self.open or not owns():return dict(error='inactive')
         # Unknown operations close legacy streams. Only probe a phone which
         # explicitly advertised support on this lease. Consume before sending.
+        clip=talk_upload(op)
+        if op.startswith('talk.'):
+            if not self.talk_capable:return dict(error='unsupported')
+            if clip:
+                if self.talk_expected and time.monotonic()<self.talk_until:return dict(error='busy')
+            elif op!='talk.stop' and (op!=self.talk_expected or time.monotonic()>=self.talk_until):
+                return dict(error='stale')
+            # Consume before dispatch. A lost play or stop receipt must never cause a replay.
+            self.talk_expected=None
         if op==LIVE_POLL:
             if not self.live_capable:return dict(error='unsupported')
             self.live_expected=None
@@ -333,7 +359,7 @@ class Session:
             if not self.lab_capable or op!=self.lab_expected:return dict(error='stale')
             self.lab_expected=None
         self.seq+=1
-        upload=UPLOAD.fullmatch(op)
+        upload=clip or UPLOAD.fullmatch(op)
         try:
             self.pending=asyncio.get_running_loop().create_future()
             await self.channel.send(f'{self.seq} {op}'.encode())
@@ -343,17 +369,23 @@ class Session:
                 writer.write(b'ready\n')
                 await writer.drain()
                 remaining=int(upload[2])
-                async with asyncio.timeout(40):
+                async with asyncio.timeout(12 if clip else 40):
                     while remaining:
                         block=await asyncio.wait_for(reader.readexactly(min(remaining,131072)),4)
                         require(owns() and self.open)
                         await asyncio.wait_for(self.channel.writer.write_all(block),5)
                         remaining-=len(block)
                 result=await asyncio.wait_for(asyncio.shield(self.pending),12)
+            elif clip:
+                # Android may deny the header. A positive response without the body is invalid.
+                data=project(op,json.loads(result))
+                return data if not data.get('ok') else dict(error='invalid')
             require(owns())
             data=project(op,json.loads(result))
             self.arrivals.observe(op,data)
             if op=='inspect':
+                self.talk_capable=data.get('labTalk') is True and data.get('devTalk')!='disabled'
+                if not self.talk_capable:self.talk_expected=None
                 self.caption_capable=data.get('captions') is True
                 self.live_capable=self.caption_capable and data.get('liveCaptions') is True
                 if not self.live_capable:self.live_expected=None
@@ -363,6 +395,9 @@ class Session:
                 self.bulletin_capable=data.get('bulletin') is True
                 self.lab_capable=data.get('lab') is True
                 if not self.lab_capable:self.lab_expected=None
+            elif clip and data.get('ok') is True:
+                self.talk_expected='talk.play.'+clip[1]
+                self.talk_until=time.monotonic()+8
             elif op==LIVE_POLL and 'id' in data:
                 if data['id']==self.live_consumed:return dict(ok=True)
                 if data['done']:self.live_expected=data['id']
@@ -409,7 +444,7 @@ async def watch_connection(conn,directory,owns,update=None):
             target=session
             require(owns())
             if op=='status':
-                result=dict(state='active',session=target.generation,labRelay=True,handoffRelay=True,captionRelay=True,liveCaptionRelay=True) if target and target.open else dict(state='waiting')
+                result=dict(state='active',session=target.generation,talkRelay=True,labRelay=True,handoffRelay=True,captionRelay=True,liveCaptionRelay=True) if target and target.open else dict(state='waiting')
             elif op in UPDATES:
                 # Independent of the optional UI-sharing lease, no access to its stream.
                 require(scope is None and update)
@@ -460,8 +495,11 @@ async def request(root,op,body=None,*,scope=None):
         path=endpoint(root)
         identity(path)
         reader,writer=await asyncio.wait_for(asyncio.open_unix_connection(str(path),limit=MAX+256),1)
-        upload=UPLOAD.fullmatch(op)
-        if upload:require(body is not None and len(body)==int(upload[2])<=LIMIT)
+        clip=talk_upload(op)
+        upload=clip or UPLOAD.fullmatch(op)
+        if clip:
+            require(scope and type(body) is bytes and len(body)==int(clip[2]) and hashlib.sha256(body).hexdigest()==clip[3])
+        elif upload:require(body is not None and len(body)==int(upload[2])<=LIMIT)
         else:require((op in (*OPS,*UPDATES,'status') or scope and scoped(op)) and body is None)
         if scope is not None:require(re.fullmatch('[a-f0-9]{16}',scope))
         prefix='@'+scope+' ' if scope else ''
@@ -479,6 +517,7 @@ async def request(root,op,body=None,*,scope=None):
             if reply['state']=='active' and 'session' in reply:
                 require(re.fullmatch('[a-f0-9]{16}',reply['session']))
                 status=dict(state='active',session=reply['session'])
+                if reply.get('talkRelay') is True:status['talkRelay']=True
                 if reply.get('captionRelay') is True:status['captionRelay']=True
                 if reply.get('liveCaptionRelay') is True:status['liveCaptionRelay']=True
                 if reply.get('handoffRelay') is True:status['handoffRelay']=True
@@ -606,6 +645,33 @@ async def update_check(root,targets,seconds):
         latest.pop('development',None)
 
 
+async def talk(root,pcm=None):
+    """Stop or submit one bounded clip. Acknowledgement does not prove audible output."""
+    if pcm is not None and (type(pcm) is not bytes or not 4800<=len(pcm)<=TALK_LIMIT or len(pcm)%2):
+        return dict(ok=False,error='invalid')
+    state=await request(root,'status')
+    scope=state.get('session')
+    if not scope or state.get('talkRelay') is not True:return dict(ok=False,error='unsupported')
+    # Retry only the availability check if another reader holds the transport.
+    for _ in range(16):
+        view=await request(root,'inspect',scope=scope)
+        if view.get('error')!='busy':break
+        await asyncio.sleep(.05)
+    if view.get('labTalk') is not True or view.get('devTalk')=='disabled':
+        return dict(ok=False,error=view.get('error','denied'))
+    op='talk.stop'
+    if pcm is not None:
+        uid=secrets.token_hex(8)
+        op=f'talk.begin {uid} {len(pcm)} {hashlib.sha256(pcm).hexdigest()}'
+        stage=await request(root,op,pcm,scope=scope)
+        if stage.get('ok') is not True:return dict(ok=False,error=stage.get('error','failed'))
+        op='talk.play.'+uid
+    ack=await request(root,op,scope=scope)
+    if ack.get('ok') is not True:return dict(ok=False,error=ack.get('error','failed'))
+    if (await request(root,'status')).get('session')!=scope:return dict(ok=False,error='stale')
+    return dict(ok=True,submitted=True) if pcm is not None else dict(ok=True)
+
+
 async def bulletin(root,data):
     """One fresh offer and one send on the same active lease. Never retry."""
     op=bulletin_op(data)
@@ -625,12 +691,20 @@ async def bulletin(root,data):
 
 async def main():
     # Keep message content out of command lines, argument errors and diagnostics.
+    if sys.argv[2:3] in (['talk'],['talk.stop']):
+        result=dict(ok=False,error='invalid')
+        if len(sys.argv)==3:
+            pcm=sys.stdin.buffer.read(TALK_LIMIT+1) if sys.argv[2]=='talk' else None
+            result=await talk(Path(sys.argv[1]),pcm)
+        print(json.dumps(result,separators=(',',':')))
+        return int(not result['ok'])
     if sys.argv[2:3]==['bulletin']:
         result=dict(ok=False)
         if len(sys.argv)==3:result=await bulletin(Path(sys.argv[1]),sys.stdin.buffer.read(641))
         print(json.dumps(result,separators=(',',':')))
         return int(not result['ok'])
-    parser=argparse.ArgumentParser(description=__doc__,epilog='DIR bulletin reads up to 160 printable UTF-8 characters from stdin without a newline.')
+    parser=argparse.ArgumentParser(description=__doc__,epilog='DIR bulletin reads up to 160 printable UTF-8 characters from stdin without a newline. '
+        'DIR talk reads 0.1–12 seconds of raw mono PCM16-LE at 24000 Hz from stdin. DIR talk.stop stops Lab audio.')
     parser.add_argument('directory',type=Path)
     parser.add_argument('operation',choices=(*OPS,*UPDATES,'status','page.begin','listen'))
     parser.add_argument('revision',nargs='?',type=int)
@@ -661,6 +735,7 @@ async def main():
     elif op in ACTIONS:result=await action(args.directory,op,verify=args.verify)
     else:result=await request(args.directory,op,body)
     result.pop('session',None)
+    result.pop('talkRelay',None)
     result.pop('captionRelay',None)
     result.pop('liveCaptionRelay',None)
     result.pop('handoffRelay',None)

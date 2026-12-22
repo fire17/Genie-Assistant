@@ -45,13 +45,32 @@
  // One ephemeral, text-only status from the paired developer. It has no
  // navigation or command surface, and never survives a sharing interruption.
  const bulletin=make('aside','deviceDevBulletin'),update=make('bdi'),dismiss=make('button','deviceDevDismiss','×');
- let bulletinTimer;
+ const canTalk=['deviceDevTalkEnabled','deviceDevSetTalk','deviceDevStopTalk'].every(k=>typeof host[k]==='function');
+ const talkLabel=()=>t('עדכוני קול מהמעבדה','Lab voice updates');
+ let bulletinTimer,talking=false;
+ const cut=make('button','deviceDevCut','■');
+ cut.setAttribute('aria-label',t('עצירת עדכון קולי','Stop voice update'));
+ cut.onclick=e=>{if(local(e)&&talking)host.deviceDevStopTalk()};
+ window.genieDevTalk=phase=>{
+  if(!canTalk||state!=='active')return;
+  if(phase==='settings'){renderBar();return}
+  if(phase==='playing'){
+   talking=true;expanded=false;renderBar();clearBulletin();
+   bulletin.dataset.talk='on';
+   bulletin.replaceChildren(make('strong',null,t('המעבדה','Lab')),update,cut);
+   update.textContent=t('עדכון קולי מתנגן','Playing voice update');
+   bar.append(bulletin)
+  }else if(talking&&['stopped','played','failed'].includes(phase)){
+   talking=false;clearBulletin()
+  }
+ };
  update.setAttribute('role','status');update.setAttribute('aria-atomic','true');
  function clearBulletin(){
-  clearTimeout(bulletinTimer);bulletin.remove();update.textContent=''
+  clearTimeout(bulletinTimer);delete bulletin.dataset.talk;bulletin.remove();update.textContent=''
  }
  dismiss.onclick=e=>{if(local(e))clearBulletin()};
  window.genieDevBulletin=message=>{
+  if(talking)return false;
   if(state!=='active'||!bar.isConnected||document.hidden||!document.hasFocus()||!ready()||
      typeof message!=='string'||message.length>320||Array.from(message).length>160)return false;
   const text=message.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/gi,' ').trim();
@@ -377,6 +396,14 @@
   tray.hidden=!expanded;
   if(expanded){
    tray.replaceChildren(make('strong',null,liveApp?t('חלון ג׳יני בשיתוף','Sharing the Genie window'):status()));
+   if(canTalk&&state==='active'){
+    const option=make('button','deviceDevTalk',talkLabel());
+    const on=host.deviceDevTalkEnabled()===true;
+    option.setAttribute('role','switch');option.setAttribute('aria-checked',String(on));
+    option.append(make('span',null,on?t('פועל','On'):t('כבוי','Off')));
+    option.onclick=e=>{if(local(e)&&state==='active')host.deviceDevSetTalk(!on)};
+    tray.append(option)
+   }
    for(const key of selected){
     const disable=make('button',null,label(key));
     disable.append(make('span',null,t('כיבוי','Turn off')));
@@ -409,7 +436,7 @@
   // A signed, approved UI refresh reattaches to the still-active native lease.
   if((next==='active'||next==='waiting'||next==='reconnecting'||next==='authorizing')&&!sessionWatch)observeSession();
   state=next;
-  if(next!=='active'){clearBulletin();live?.stop()}
+  if(next!=='active'){talking=false;clearBulletin();live?.stop()}
   if(!running()){
    clearTimeout(timer);sessionWatch?.disconnect();sessionWatch=null;
    if(owner===by('jerryLive')&&owner?.open)jerry?.dismiss();
@@ -494,6 +521,9 @@
    card.append(modes)
   }
   info.setAttribute('aria-live','polite');card.append(info);
+  if(canTalk)card.append(make('small','deviceDevTalkNotice',t(
+   'בזמן שיתוף אפשר לקבל עדכוני קול קצרים מהמעבדה. אפשר לעצור כל עדכון ולכבות אותם בתפריט השמע.',
+   'During sharing, the paired Lab can play short voice updates. Stop a clip or turn them off in the audio menu.')));
   if(status()){
    const note=make('p','deviceDevStatus',status());note.setAttribute('role','status');card.append(note)
   }

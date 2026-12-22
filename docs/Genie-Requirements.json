@@ -3986,10 +3986,10 @@
             {
               "id": "R-DEV-LAB-TALK",
               "request": "Let the paired developer send a short spoken update during authorized development sharing even if the voice session or its delegation fails. Label the source, allow stop and opt-out, preserve media volume and active calls.",
-              "progress": 10,
+              "progress": 80,
               "quality": "test",
               "priority": 0,
-              "note": "Independent foreground media delivery is in development. Verify loss of voice, disabled playback and link revocation on hardware."
+              "note": "The foreground player and paired relay accept one bounded, verified clip per request. Media mute, opt-out, calls, stop, link loss, expiry and replay checks passed with synthetic data. The packaged controls passed in both layout directions. Verify source audio, actual phone output and quiet-Live recovery on device."
             },
             {
               "id": "R-DEV-FLAGS",

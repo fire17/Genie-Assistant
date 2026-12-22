@@ -735,6 +735,10 @@ final class PhoneProviders {
             });
         }catch(RejectedExecutionException ignored){}
     }
+    boolean devQuiet(String key){
+        CatCall c=cat;
+        return c!=null&&!c.jerry()&&c.key.equals(key)&&c.valid()&&c.voice.quietForLab();
+    }
     void devMute(String key,boolean muted){
         CatCall c=cat;
         if(c!=null&&!c.jerry()&&c.key.equals(key)&&c.valid()&&(muted||c.allowed()))c.voice.mute(muted);

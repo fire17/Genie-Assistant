@@ -14,6 +14,8 @@ internal object DeviceDevStream {
         "stop","page.status","page.restore")
     private val lab=Regex("emoji[.][0-9a-f]{16}[.][0-9a-f]{4,5}")
     private val upload=Regex("page[.]begin ([1-9][0-9]{0,9}) ([1-9][0-9]{0,7}) ([0-9a-f]{64})")
+    private val talk=Regex("talk[.]begin ([0-9a-f]{16}) ([1-9][0-9]{3,5}) ([0-9a-f]{64})")
+    private val play=Regex("talk[.]play[.][0-9a-f]{16}")
     private var active: Channel<Unit>?=null
 
     /** Signal only. Never block a UI callback or queue actions across leases. */
@@ -79,8 +81,14 @@ internal object DeviceDevStream {
                         val result=if(op.startsWith("page.begin ")){
                             val fields=upload.matchEntire(op)?.groupValues ?: throw IllegalArgumentException()
                             receive(recv,lease,fields){write(prefix+"ready")}
+                        }else if(op.startsWith("talk.begin ")){
+                            val fields=talk.matchEntire(op)?.groupValues ?: throw IllegalArgumentException()
+                            receiveTalk(recv,lease,fields){write(prefix+"ready")}
                         }else{
-                            require(op in operations || op=="lab.poll" || op=="handoff.poll" || op=="caption.poll" || op=="caption.live" || op.startsWith("caption.live.ack.") || op.startsWith("caption.ack.") || op.startsWith("respond.") || lab.matches(op) || op.startsWith("bulletin."))
+                            require(op in operations || op=="talk.stop" || play.matches(op) ||
+                                op=="lab.poll" || op=="handoff.poll" || op=="caption.poll" || op=="caption.live" ||
+                                op.startsWith("caption.live.ack.") || op.startsWith("caption.ack.") ||
+                                op.startsWith("respond.") || lab.matches(op) || op.startsWith("bulletin."))
                             if(op=="page.status" || op=="page.restore")DeviceDevPage.command(lease,op)
                             else DeviceDev.handle(lease,op)
                         }
@@ -110,18 +118,32 @@ internal object DeviceDevStream {
         val transfer=DeviceDevPage.begin(lease,version,size,fields[3]) ?: return "{\"error\":\"denied\"}"
         return transfer.use {
             ready()
-            withTimeout(45000){
-                var remaining=size
-                while(remaining>0){
-                    val next=minOf(131072,remaining)
-                    val block=withTimeout(6000){recv.readExact(next.toUInt())}
-                    require(DeviceDev.lease()==lease)
-                    transfer.write(block)
-                    remaining-=next
-                }
-            }
-            require(DeviceDev.lease()==lease)
+            body(recv,lease,size,45000,transfer::write)
             transfer.finish()
         }
+    }
+
+    private suspend fun receiveTalk(recv:RecvStream,lease:Long,fields:List<String>,ready:suspend ()->Unit):String {
+        val size=fields[2].toInt()
+        val transfer=DevLabTalk.begin(lease,fields[1],size,fields[3]) ?: return "{\"error\":\"denied\"}"
+        return transfer.use {
+            ready()
+            body(recv,lease,size,12000,transfer::write)
+            if(transfer.finish())"{\"ok\":true}" else "{\"error\":\"invalid\"}"
+        }
+    }
+
+    private suspend fun body(recv:RecvStream,lease:Long,size:Int,timeout:Long,write:(ByteArray)->Unit) {
+        withTimeout(timeout){
+            var remaining=size
+            while(remaining>0){
+                val next=minOf(131072,remaining)
+                val block=withTimeout(6000){recv.readExact(next.toUInt())}
+                require(DeviceDev.lease()==lease)
+                write(block)
+                remaining-=next
+            }
+        }
+        require(DeviceDev.lease()==lease)
     }
 }
