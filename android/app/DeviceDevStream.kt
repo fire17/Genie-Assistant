@@ -80,7 +80,7 @@ internal object DeviceDevStream {
                             val fields=upload.matchEntire(op)?.groupValues ?: throw IllegalArgumentException()
                             receive(recv,lease,fields){write(prefix+"ready")}
                         }else{
-                            require(op in operations || op=="lab.poll" || op=="handoff.poll" || op=="caption.poll" || op.startsWith("caption.ack.") || op.startsWith("respond.") || lab.matches(op) || op.startsWith("bulletin."))
+                            require(op in operations || op=="lab.poll" || op=="handoff.poll" || op=="caption.poll" || op=="caption.live" || op.startsWith("caption.live.ack.") || op.startsWith("caption.ack.") || op.startsWith("respond.") || lab.matches(op) || op.startsWith("bulletin."))
                             if(op=="page.status" || op=="page.restore")DeviceDevPage.command(lease,op)
                             else DeviceDev.handle(lease,op)
                         }

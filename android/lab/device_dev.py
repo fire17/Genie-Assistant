@@ -20,9 +20,12 @@ ERRORS=set('inactive unavailable denied blocked busy stale oversize timeout fail
 LAB_POLL='lab.poll'
 HANDOFF_POLL='handoff.poll'
 CAPTION_POLL='caption.poll'
+LIVE_POLL='caption.live'
+LIVE_ACK=re.compile(r'caption[.]live[.]ack[.]([0-9a-f]{16})')
 CAPTION_ACK=re.compile(r'caption[.]ack[.]([0-9a-f]{16})')
 LAB_ID=re.compile('[0-9a-f]{16}')
 DEV_LABELS={
+    'devLabSpeech':frozenset('idle requested accepted rejected'.split()),
     'devTool':frozenset('idle delegated text local lab ending invalid unavailable'.split()),
     'devRoute':frozenset('muted headset speaker earpiece unknown focus-denied interrupted'.split()),
     'devHandoff':frozenset('idle pending accepted returned expired failed'.split()),
@@ -65,7 +68,7 @@ def handoff_reply(op):
 
 
 def scoped(op):
-    return (op in (LAB_POLL,HANDOFF_POLL,CAPTION_POLL) or bool(CAPTION_ACK.fullmatch(op))
+    return (op in (LAB_POLL,HANDOFF_POLL,CAPTION_POLL,LIVE_POLL) or bool(CAPTION_ACK.fullmatch(op) or LIVE_ACK.fullmatch(op))
             or lab_reply(op) or handoff_reply(op) or is_bulletin(op))
 
 
@@ -104,13 +107,18 @@ def project(op,value):
     if 'error' in value:
         e=value['error']
         return dict(error=e if e in ERRORS else 'failed')
-    if op==CAPTION_POLL:
+    if op in (CAPTION_POLL,LIVE_POLL):
         require(value.get('ok') is True)
         if not value.keys() & {'id','seq','done','input'}:return dict(ok=True)
         require(type(value.get('id')) is str and LAB_ID.fullmatch(value['id']))
         require(type(value.get('done')) is bool and plain(value.get('input'),1600))
-        return dict(ok=True,id=value['id'],seq=integer(value.get('seq'),1),done=value['done'],input=value['input'])
-    if op.startswith('caption.'):require(CAPTION_ACK.fullmatch(op))
+        out=dict(ok=True,id=value['id'],seq=integer(value.get('seq'),1),done=value['done'],input=value['input'])
+        if op==LIVE_POLL:
+            require(value.get('role')=='live')
+            out['role']='live'
+        else:require('role' not in value)
+        return out
+    if op.startswith('caption.'):require(CAPTION_ACK.fullmatch(op) or LIVE_ACK.fullmatch(op))
     if op==HANDOFF_POLL:
         require(value.get('ok') is True)
         if 'id' not in value and 'input' not in value:return dict(ok=True)
@@ -136,6 +144,7 @@ def project(op,value):
         out=dict(screen=screen,phase=phase)
         if op=='inspect':
             if value.get('captions') is True:out['captions']=True
+            if value.get('liveCaptions') is True:out['liveCaptions']=True
             if value.get('handoff') is True:out['handoff']=True
             if value.get('lab') is True:out['lab']=True
             if type(value.get('bulletin')) is bool:out['bulletin']=value['bulletin']
@@ -255,6 +264,9 @@ class Session:
         self.seq=0
         self.pending=None
         self.open=True
+        self.live_capable=False
+        self.live_expected=None
+        self.live_consumed=None
         self.caption_capable=False
         self.caption_expected=None
         self.caption_consumed=None
@@ -280,7 +292,7 @@ class Session:
     async def rpc(self,op,reader,writer,owns):
         # Drop competing polls. Let an action or signed preview take a slot after
         # one viewer read, without replaying a request already sent to Android.
-        action=op in ACTIONS or lab_reply(op) or op.startswith(('bulletin.','respond.','caption.ack.'))
+        action=op in ACTIONS or lab_reply(op) or op.startswith(('bulletin.','respond.','caption.ack.','caption.live.ack.'))
         if self.slot.locked() and not action and not op.startswith('page.'):return dict(error='busy')
         try:await asyncio.wait_for(self.slot.acquire(),.35 if action else 1.8)
         except TimeoutError:return dict(error='busy')
@@ -291,7 +303,15 @@ class Session:
         if not self.open or not owns():return dict(error='inactive')
         # Unknown operations close legacy streams. Only probe a phone which
         # explicitly advertised support on this lease. Consume before sending.
-        if op==CAPTION_POLL:
+        if op==LIVE_POLL:
+            if not self.live_capable:return dict(error='unsupported')
+            self.live_expected=None
+        elif op.startswith('caption.live.'):
+            ack=LIVE_ACK.fullmatch(op)
+            if not self.live_capable or not ack or ack[1]!=self.live_expected:return dict(error='stale')
+            self.live_consumed=self.live_expected
+            self.live_expected=None
+        elif op==CAPTION_POLL:
             if not self.caption_capable:return dict(error='unsupported')
             self.caption_expected=None
         elif op.startswith('caption.'):
@@ -335,12 +355,17 @@ class Session:
             self.arrivals.observe(op,data)
             if op=='inspect':
                 self.caption_capable=data.get('captions') is True
+                self.live_capable=self.caption_capable and data.get('liveCaptions') is True
+                if not self.live_capable:self.live_expected=None
                 if not self.caption_capable:self.caption_expected=None
                 self.handoff_capable=data.get('handoff') is True
                 if not self.handoff_capable:self.handoff_expected=None
                 self.bulletin_capable=data.get('bulletin') is True
                 self.lab_capable=data.get('lab') is True
                 if not self.lab_capable:self.lab_expected=None
+            elif op==LIVE_POLL and 'id' in data:
+                if data['id']==self.live_consumed:return dict(ok=True)
+                if data['done']:self.live_expected=data['id']
             elif op==CAPTION_POLL and 'id' in data:
                 # Do not retain input. A preview never authorizes an ACK or a tool.
                 if data['id']==self.caption_consumed:return dict(ok=True)
@@ -384,7 +409,7 @@ async def watch_connection(conn,directory,owns,update=None):
             target=session
             require(owns())
             if op=='status':
-                result=dict(state='active',session=target.generation,labRelay=True,handoffRelay=True,captionRelay=True) if target and target.open else dict(state='waiting')
+                result=dict(state='active',session=target.generation,labRelay=True,handoffRelay=True,captionRelay=True,liveCaptionRelay=True) if target and target.open else dict(state='waiting')
             elif op in UPDATES:
                 # Independent of the optional UI-sharing lease, no access to its stream.
                 require(scope is None and update)
@@ -455,6 +480,7 @@ async def request(root,op,body=None,*,scope=None):
                 require(re.fullmatch('[a-f0-9]{16}',reply['session']))
                 status=dict(state='active',session=reply['session'])
                 if reply.get('captionRelay') is True:status['captionRelay']=True
+                if reply.get('liveCaptionRelay') is True:status['liveCaptionRelay']=True
                 if reply.get('handoffRelay') is True:status['handoffRelay']=True
                 if reply.get('labRelay') is True:status['labRelay']=True
                 return status
@@ -636,6 +662,7 @@ async def main():
     else:result=await request(args.directory,op,body)
     result.pop('session',None)
     result.pop('captionRelay',None)
+    result.pop('liveCaptionRelay',None)
     result.pop('handoffRelay',None)
     result.pop('labRelay',None)
     print(json.dumps(result,separators=(',',':')))

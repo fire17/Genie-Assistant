@@ -3840,11 +3840,11 @@
             },
             {
               "id": "R-DEV-LIVE-SESSION",
-              "request": "Start a separate on-phone Live 1.2 voice session by explicit choice during developer sharing. Validate the model, keep normal Jerry sessions independent, end voice on interruption and consider optional use without computer sharing. Explain the phone and development agent roles in spoken replies. After voice acceptance, combine development start and stop while protecting microphone consent. Use the same automatic model selection and native media playback as Jerry for the first combined trial. Show an actual model only when reported.",
+              "request": "Start a separate on-phone Live 1.2 voice session by explicit choice during developer sharing. Validate the model, keep normal Jerry sessions independent, end voice on interruption and consider optional use without computer sharing. Explain the phone and development agent roles in spoken replies. After voice acceptance, combine development start and stop while protecting microphone consent. Use the same automatic model selection and native media playback as Jerry for the first combined trial. Show an actual model only when reported. For the development tools trial, request Live 1.1 explicitly using the proven bridge configuration.",
               "progress": 70,
               "quality": "test",
               "priority": 0,
-              "note": "The signed client reported an active session, a change from muted media to speaker and assistant playback. Keep route status current even during silence. Audible Live playback confirmed. Verify sustained use and both emoji actions on hardware."
+              "note": "The initial automatic model trial produced audible playback. A focused protocol check now verifies the Live 1.1 request and separate instructions for the speaker and tool executor. Verify the reported model and actions on the updated phone."
             },
             {
               "id": "R-DEV-LIVE-CAPTIONS",
@@ -3856,11 +3856,11 @@
             },
             {
               "id": "R-DEV-DIRECT-CAPTIONS",
-              "request": "Stream partial and final user speech directly to the paired developer during explicit development Live without requiring a model delegation. Separate previews and receipts from agent actions. Reply through phone banners and keep the original voice channel available.",
-              "progress": 90,
-              "quality": "good",
+              "request": "Stream partial and final user speech directly to the paired developer during explicit development Live without requiring a model delegation. Separate previews and receipts from agent actions. Reply through phone banners and keep the original voice channel available. Forward Live replies to the developer in real time separately from user speech so screenshots are unnecessary.",
+              "progress": 85,
+              "quality": "test",
               "priority": 0,
-              "note": "A paired developer received live user speech without a model handoff and sent a confirmed phone bulletin. The private receiver has bounded retention and separate receipts. Verify a matched timing comparison with an actual delegated request."
+              "note": "User dictation and a returning bulletin were confirmed on the paired phone. Independent channels, strict role validation, separate acknowledgments and legacy isolation passed synthetic checks. Verify Live reply delivery and timings on device."
             },
             {
               "id": "R-DEV-LIVE-VIDEO",
@@ -3884,7 +3884,7 @@
               "progress": 75,
               "quality": "test",
               "priority": 0,
-              "note": "A local handoff and a developer task have separate receipts. A matching Lab reply requests original voice playback. The paired phone has received direct captions without a corresponding task. Verify an actual round trip including speech."
+              "note": "The executor now receives tool instructions independently of the voice model. A matched Lab reply requests an attributed readout. Protocol checks cover service acceptance and duplicate receipts. Verify tool invocation, real Lab receipt, returned content and audible playback together."
             },
             {
               "id": "R-DEV-LIVE-CONTEXT",
@@ -3982,6 +3982,14 @@
               "quality": "test",
               "priority": 0,
               "note": "Only an active lease can receive one bounded notice at a time. Dismiss or expire locally. Verify real phone receipt."
+            },
+            {
+              "id": "R-DEV-LAB-TALK",
+              "request": "Let the paired developer send a short spoken update during authorized development sharing even if the voice session or its delegation fails. Label the source, allow stop and opt-out, preserve media volume and active calls.",
+              "progress": 10,
+              "quality": "test",
+              "priority": 0,
+              "note": "Independent foreground media delivery is in development. Verify loss of voice, disabled playback and link revocation on hardware."
             },
             {
               "id": "R-DEV-FLAGS",

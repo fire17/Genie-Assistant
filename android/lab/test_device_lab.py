@@ -34,6 +34,18 @@ class LabProjection(unittest.TestCase):
         for field in cap:
             with self.assertRaises(ValueError):dev.project('caption.poll',{k:v for k,v in cap.items() if k!=field})
 
+    def test_separate_live_channel(self):
+        result=dict(ok=True,id=ID,seq=2,input='Test response',done=True,role='live')
+        self.assertEqual(dev.project('caption.live',result),result)
+        self.assertRaises(ValueError,dev.project,'caption.poll',result)
+        self.assertRaises(ValueError,dev.project,'caption.live',dict(result,role='user'))
+        self.assertRaises(ValueError,dev.project,'caption.live',{k:v for k,v in result.items() if k!='role'})
+        self.assertEqual(dev.project('caption.live.ack.'+ID,result),dict(ok=True))
+        a=dev.ArrivalTimes()
+        a.observe('caption.live',result)
+        self.assertFalse(a.at)
+        self.assertEqual(dev.project('inspect',dict(result,screen='inbox',phase='active',liveCaptions=True)),
+                         dict(screen='inbox',phase='active',liveCaptions=True,actions=[],nodes=[]))
     def test_relative_arrivals(self):
         a=dev.ArrivalTimes()
         a.observe('inspect',{'devAttempt':1})

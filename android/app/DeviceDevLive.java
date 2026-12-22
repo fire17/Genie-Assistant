@@ -17,11 +17,11 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     private final DevLiveProof proof;
     private final DevMedia media;
     private final boolean lab;
-    private final DevCaptions direct;
+    private final DevCaptions direct,spoken;
     private final Runnable purge=this::purgeCaptions;
     private void purgeCaptions(){
         if(closed||direct==null)return;
-        direct.expire(now());
+        direct.expire(now());spoken.expire(now());
         main.postDelayed(purge,5000);
     }
     private void forward(String value,boolean done){
@@ -38,7 +38,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         main.postDelayed(routeCheck,1000);
     }
     private final Runnable expiry=()->clearHandoff("expired");
-    String route="unknown",handoffPhase="idle",toolPhase="idle";
+    String labSpeech="idle",route="unknown",handoffPhase="idle",toolPhase="idle";
     private boolean ending;
     private final Handler main=new Handler(Looper.getMainLooper());
     private boolean listening,closed,captionPosted,hebrew,requested;
@@ -49,6 +49,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     private DeviceDevLive(GenieSurface owner,PhoneProviders provider,String key,long lease,boolean lab,boolean captions){
         this.owner=owner;this.provider=provider;this.key=key;this.lease=lease;
         direct=lab&&captions?new DevCaptions():null;
+        spoken=direct==null?null:new DevCaptions();
         this.lab=lab;proof=new DevLiveProof(lease,lab);
         media=new DevMedia((GenieChat)owner.getBaseContext(),value->{
             if(!allowed())return;
@@ -89,7 +90,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         if(closed)return;
         closed=true;listening=false;proof.close();pendingId=input=replyCaption=caption="";speechStart=0;
         main.removeCallbacksAndMessages(null);media.close();
-        if(direct!=null)direct.clear();
+        if(direct!=null){direct.clear();spoken.clear();}
         if(owner.devLive==this)owner.devLive=null;
         boolean failed="failed".equals(reason);
         String safe=code!=null&&code.matches("live-model|mic|busy|account|live-start|live-sdp|live-event|limit|blocked|timeout")?code:"unknown";
@@ -137,7 +138,9 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
             send(owner,key,"route",route,0);return;
         }
         if(!listening||data==null)return;
-        if("tool-status".equals(type)){
+        if("lab-speech".equals(type)){
+            labSpeech=data;send(owner,key,type,data,0);
+        }else if("tool-status".equals(type)){
             toolPhase=data;
             send(owner,key,type,data,0);
         }else if("handoff".equals(type)){
@@ -145,9 +148,12 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
             send(owner,key,"local-handoff",data,0);
         }else if("assistantDelta".equals(type)){
             replyCaption=tail(replyCaption+data);
+            if(spoken!=null)spoken.update(PhoneCodexProtocol.cleanText(replyCaption,1600),false,now());
             send(owner,key,"assistant-caption",replyCaption,0);
         }else if("assistantDone".equals(type)){
-            send(owner,key,"assistant-caption-done",data.isEmpty()?replyCaption:tail(data),0);
+            String answer=data.isEmpty()?replyCaption:tail(data);
+            if(spoken!=null)spoken.update(PhoneCodexProtocol.cleanText(answer,1600),true,now());
+            send(owner,key,"assistant-caption-done",answer,0);
             replyCaption="";
         }else if("userDelta".equals(type)){
             if(speechStart==0){speechStart=now();hebrew=false;}
@@ -211,15 +217,20 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     JSONObject command(long id,String op)throws Exception{
         JSONObject result=new JSONObject();
         if(!allowed()||id!=lease)return result.put("error","stale");
-        if("caption.poll".equals(op)){
-            DevCaptions.Line line=direct!=null&&listening?direct.peek(now()):null;
+        // A legacy listener can only read the user's queue.
+        boolean live=op.equals("caption.live")||op.startsWith("caption.live.ack.");
+        DevCaptions queue=live?spoken:direct;
+        if("caption.poll".equals(op)||"caption.live".equals(op)){
+            DevCaptions.Line line=queue!=null&&listening?queue.peek(now()):null;
+            if(live&&line!=null)result.put("role","live");
             if(line!=null)result.put("id",line.id).put("seq",line.seq).put("done",line.done).put("input",line.text);
             return result.put("ok",true);
         }
-        if(op.startsWith("caption.ack.")){
-            if(!listening||direct==null||!direct.ack(op.substring("caption.ack.".length()),now()))
+        String ack=live?"caption.live.ack.":"caption.ack.";
+        if(op.startsWith(ack)){
+            if(!listening||queue==null||!queue.ack(op.substring(ack.length()),now()))
                 return result.put("error","stale");
-            send(owner,key,"caption-received","",0);
+            if(!live)send(owner,key,"caption-received","",0);
             return result.put("ok",true);
         }
         if(!listening)return "handoff.poll".equals(op)||"lab.poll".equals(op)?
@@ -241,7 +252,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
             if(text.isEmpty())return result.put("error","invalid");
             clearHandoff("returned");
             send(owner,key,"lab-answer",text,0);
-            provider.devLabAnswer(key,text);
+            labSpeech="requested";provider.devLabAnswer(key,text);
             return result.put("ok",true);
         }
         if("lab.poll".equals(op)){
@@ -253,7 +264,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         main.removeCallbacks(expire);
         DeviceDev.reportLive(lease,"returned","none");
         send(owner,key,"lab-reply",value,proof.elapsed(at));
-        if(pendingId.isEmpty())provider.devLabReceipt(key,hebrew);
+        if(pendingId.isEmpty()){labSpeech="requested";provider.devLabReceipt(key,hebrew);}
         return result.put("ok",true);
     }
 }

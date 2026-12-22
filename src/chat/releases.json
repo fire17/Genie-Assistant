@@ -1,5 +1,21 @@
 [
   {
+    "version": 286,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "תמלול דו־צדדי במצב פיתוח. Live 1.1 מקבל תשובות מהמעבדה עם בקשה להקריא אותן."
+      ],
+      "en": [
+        "Separate Live 1.1 replies from user captions and request an attributed readout of Lab responses."
+      ]
+    }
+  },
+  {
     "version": 285,
     "stage": "development",
     "title": {

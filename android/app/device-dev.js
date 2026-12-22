@@ -121,11 +121,11 @@
   }
   function card(){
    const panel=make('div','deviceDevLiveCard'),info=make('p','deviceDevLiveInfo');
-   panel.append(make('strong',null,'Live · Codex · Auto'),info);
+   panel.append(make('strong',null,'Live 1.1 · Codex'),info);
    if(current){
     info.textContent=t('שיחה פעילה עד לסיום או יציאה מג׳יני.','Live ends when you stop or leave Genie.');
-    if(current.allowCaptions)info.append(t(' תמלול הדיבור שלך משותף עם המפתח דרך Lab.',
-     ' Your speech captions are shared with the developer via Lab.'));
+    if(current.allowCaptions)info.append(t(' תמלול שני הצדדים משותף עם המפתח דרך Lab.',
+     ' Both sides of the conversation are shared as text with the developer via Lab.'));
     panel.append(endButton('deviceDevLiveEnd'));
     return panel
    }
@@ -149,8 +149,8 @@
    if(allowLab)info.append(t(' Codex מעביר בקשות שהועברו לטיפול (עד 400 תווים) ואימוג׳י מבוקש לסוכן ה־Lab המקושר שלך. ייתכן שהתשובות יוקראו.',
     ' Codex forwards delegated requests (up to 400 characters) and requested emoji to your paired Lab agent. Replies may be read aloud.'));
    if(allowCaptions)info.append(make('span','deviceDevLiveDisclosure',t(
-    'בזמן Live תמלול הדיבור שלך נשלח ישירות למפתח דרך חיבור ה־Lab המקושר. התמלול החלקי הוא תצוגה מקדימה, ואחריו נשלח הנוסח הסופי.',
-    'While Live is active, your speech goes directly to the developer as text over your paired Lab connection. Partial captions are previews, followed by the final transcript.')));
+    'בזמן Live תמלול הדיבור שלך ושל Live נשלח ישירות למפתח דרך חיבור ה־Lab המקושר. התמלול החלקי הוא תצוגה מקדימה, ואחריו נשלח הנוסח הסופי.',
+    'While Live is active, both your speech and Live replies go directly to the developer as text over your paired Lab connection. Partial captions are previews, followed by the final transcript.')));
    const begin=make('button','deviceDevLiveStart',t('התחלת Live','Start Live'));
    begin.setAttribute('aria-describedby',info.id);
    begin.onclick=e=>{
@@ -310,6 +310,10 @@
     if(text==='pending'||!s.count){s.count++;s.answer.textContent=''}
     s.handoff.dataset.step=text;
     s.handoff.textContent=t('משימה ','Task ')+s.count+' · '+t(...stages.get(text));
+    return
+   }
+   if(kind==='lab-speech'&&s.lab&&['accepted','rejected'].includes(text)){
+    s.status.textContent=text==='accepted'?t('שירות הקול קיבל את התשובה','Voice service accepted reply'):t('הקראת התשובה נכשלה','Voice reply failed');
     return
    }
    if(kind==='tool-status'&&toolStates.has(text)){

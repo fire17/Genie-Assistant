@@ -675,7 +675,7 @@ final class PhoneProviders {
             else fail("blocked");
         }
         @Override void receive(String type,String value){
-            if(!"handoff".equals(type)&&!"tool-status".equals(type)){super.receive(type,value);return;}
+            if(!"handoff".equals(type)&&!"tool-status".equals(type)&&!"lab-speech".equals(type)){super.receive(type,value);return;}
             if(valid())web.post(()->{
                 if(allowed()&&voice.started()&&running.get(CODEX)==turn)listener.event(type,value);
             });
@@ -721,7 +721,7 @@ final class PhoneProviders {
         try{
             workers.execute(()->{
                 if(c.valid()&&running.get(CODEX)==c.turn&&c.owner.equals(codex.owner())&&c.valid())
-                    c.state.announceLab(hebrew);
+                    if(!c.state.announceLab(hebrew))c.receive("lab-speech","rejected");
             });
         }catch(RejectedExecutionException ignored){}
     }
@@ -731,7 +731,7 @@ final class PhoneProviders {
         try{
             workers.execute(()->{
                 if(c.valid()&&running.get(CODEX)==c.turn&&c.owner.equals(codex.owner())&&c.valid())
-                    c.state.labAnswer(text);
+                    if(!c.state.labAnswer(text))c.receive("lab-speech","rejected");
             });
         }catch(RejectedExecutionException ignored){}
     }
