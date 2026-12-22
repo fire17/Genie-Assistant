@@ -519,10 +519,10 @@
             {
               "id": "R315",
               "request": "Keep typing in the same field after Send in every chat, without a second tap or keyboard restart. Keep the caret and selection in the next draft when delivery updates arrive.",
-              "progress": 97,
-              "quality": "good",
+              "progress": 99,
+              "quality": "verified",
               "priority": 0,
-              "note": "A regression test reproduced an Android selection echo restoring sent text. The bridge rejects stale snapshots, flushes pending edits before Send and keeps the editor through unobstructed delivery notices. Touch checks cover WhatsApp and Telegram acknowledgements, failed delivery, mixed routes, paired and provider chats, captionless media and Direct. Returning to Latest also keeps the current selection. Recheck the multiline reset, language changes and rapid typing with physical phone keyboards."
+              "note": "A regression test reproduced an Android selection echo restoring sent text. The bridge rejects stale snapshots, flushes pending edits before Send and keeps the editor through unobstructed delivery notices. Touch checks cover WhatsApp and Telegram acknowledgements, failed delivery, mixed routes, paired and provider chats, captionless media and Direct. Returning to Latest also keeps the current selection. Android build 236 passed device lab 51037661516. The keyboard stayed open through two sends, including a wrapped draft. The field returned to its original bounds and accepted a third draft without another tap. Chrome and WebKit passed the web chat tests. Physical keyboard variants and live language switches remain to check."
             },
             {
               "id": "R312",
