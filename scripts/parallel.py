@@ -359,7 +359,7 @@ class Broker:
             current = self.fetch()
         if git(self.cwd, 'merge-base', candidate, current) == candidate:
             with self.db:
-                self.db.execute("""UPDATE jobs SET state='published',finished=?
+                self.db.execute("""UPDATE jobs SET state='published',reason='',finished=?
                                  WHERE state='publishing'""", (int(time.time()),))
             return True
         require(current != tip, 'Push unconfirmed. Use drain to reconcile the exact candidate')
@@ -413,6 +413,17 @@ class Broker:
                                 (candidate,))
 
     def drain(self):
+        try:
+            self._drain()
+        except (Retry,RuntimeError,ValueError,subprocess.SubprocessError,OSError,sqlite3.Error) as error:
+            # Detached workers must make operational failures visible without
+            # revealing paths, credentials or subprocess output in the journal.
+            reason = 'Retry drain after checking Git and connectivity (' + type(error).__name__ + ')'
+            with self.db:
+                self.db.execute("UPDATE jobs SET reason=? WHERE state IN ('queued','publishing')", (reason,))
+            raise
+
+    def _drain(self):
         # Enqueue/status use their own short SQLite transactions even while checks run.
         with (self.store/'publisher.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)

@@ -12,11 +12,11 @@ Update `reviewed`, completion, evidence and priority as the implementation or ve
 
 ## Storage
 
-Use GitHub Actions for Android builds and the silent signed QA channel for routine updates. Use `python3 android/ship.py --run BUILD_RUN_ID --abi arm64 --dest TEMP_DIR` for an explicitly requested file. Reserve `--phone` for explicit requests to open the Android installer on arrival. Do not copy delivered APKs into outputs or keep numbered archives unless explicitly requested. Reuse the CI run ID for resends. Use temporary directories for generated tests, extracted archives and comparison frames, and clear them on exit. Prefer hosted checks for large native builds. Protect user data, recordings, models, pairing state, source, signing keys and caches from unrelated projects.
+Use GitHub Actions for Android builds and the silent signed QA channel for routine updates. Use `python3 android/ship.py --run BUILD_RUN_ID --abi arm64 --dest TEMP_DIR` for an explicitly requested file. Use the built-in signed channel for Genie updates. Do not transfer installers via the voice link. Do not copy delivered APKs into outputs or keep numbered archives unless explicitly requested. Reuse the CI run ID for resends. Use temporary directories for generated tests, extracted archives and comparison frames, and clear them on exit. Prefer hosted checks for large native builds. Protect user data, recordings, models, pairing state, source, signing keys and caches from unrelated projects.
 
 ## Delivery
 
-The owner wants completed Genie changes pushed after every task. Verify the public diff, rebuild all affected targets, commit the public-safe sources and generated views, push to origin/main and check the remote revision. Keep device configuration, private services, signing material, recordings and actual traces out of source control. The phone, standalone web app and macOS panel share the editor in `src/composer/engine`. Make writing behavior changes there and test the hosts together.
+The owner wants completed Genie changes pushed after every task. Verify the public diff, rebuild all affected targets, commit the public-safe sources and generated views, submit through the parallel queue and verify its remote revision on origin/main. Keep device configuration, private services, signing material, recordings and actual traces out of source control. The phone, standalone web app and macOS panel share the editor in `src/composer/engine`. Make writing behavior changes there and test the hosts together.
 
 ## Parallel delivery
 

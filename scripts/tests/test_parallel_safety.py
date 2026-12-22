@@ -1,7 +1,7 @@
 """Local-only publication boundaries, no hosted connections or device access."""
 from concurrent.futures import ThreadPoolExecutor
 import json
-from pathlib import Path
+import time
 import sys
 import unittest
 
@@ -18,6 +18,28 @@ class Safety(fixture.ParallelCliTests):
     # Share fixture machinery without rerunning the base cases.
     test_concurrent_submissions_share_one_push_and_retry_is_idempotent = None
     test_conflict_does_not_block_independent_submission = None
+
+    def test_detached_tasks_sleep_without_holding_a_shared_lock(self):
+        jobs = [self.start(name, name + ".txt") for name in ("detached", "companion")]
+        for work, sha in jobs:
+            state = self.cli(work, "submit", "--reviewed", sha, "--detach")
+            self.assertEqual(json.loads(state)["state"], "queued")
+        stop = time.monotonic()+30
+        while True:
+            rows = json.loads(self.cli(self.main, "status"))
+            if all(r["state"] == "published" for r in rows):
+                break
+            self.assertLess(time.monotonic(), stop, rows)
+            time.sleep(.25)
+        self.assertEqual(len({r["commit"] for r in rows}), 1)
+        self.assertEqual(len(self.history()), 2)
+        # A new untracked file must prevent the cleanup command from removing the task.
+        keep = jobs[0][0]/"keep.txt"
+        keep.write_text("not committed")
+        self.cli(self.main, "finish", "detached", code=1)
+        self.assertTrue(keep.exists())
+        self.cli(self.main, "finish", "companion")
+        self.assertFalse(jobs[1][0].exists())
 
     def test_notes(self):
         path = self.root / "src/chat/releases.json"

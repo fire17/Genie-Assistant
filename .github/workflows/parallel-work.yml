@@ -1,0 +1,21 @@
+name: Parallel submission checks
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/parallel*.py', 'scripts/tests/test_parallel*.py', '.github/workflows/parallel-work.yml']
+  pull_request:
+    paths: ['scripts/parallel*.py', 'scripts/tests/test_parallel*.py', '.github/workflows/parallel-work.yml']
+permissions:
+  contents: read
+jobs:
+  local-git:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exercise concurrent submissions and recovery against temporary bare repositories
+        env:
+          GIT_ALLOW_PROTOCOL: file
+        run: python3 -B -m unittest discover -s scripts/tests -p 'test_parallel*.py'

@@ -3739,18 +3739,18 @@
             {
               "id": "R-DEV-ROUTING",
               "request": "Automatically use only the selected physical Android phone for device testing during development. When development is explicitly off, allow an asynchronous server comparison. Changing modes must not require a developer command. Results are diagnostic and must never gate feature work or distribution. Keep signature and package integrity checks.",
-              "progress": 84,
+              "progress": 89,
               "quality": "test",
               "priority": 0,
-              "note": "Build 270 reached the signed public feed with the device job skipped. Fresh paired status distinguishes development from a temporary share. Offline routing checks cover unknown state, separate dispatch and a return to development. Verify both transitions on the selected physical target."
+              "note": "Build 270 reached the signed feed with the hosted device job skipped. The local observer selected a physical phone with active development sharing. Eleven routing tests cover fallback selection, timeout, reconnect and cancellation. Check a full mode change with an updated phone and companion."
             },
             {
               "id": "R-PARALLEL-DELIVERY",
               "request": "Let agents develop and submit reviewed changes independently. Batch compatible updates in one release, regenerate shared artifacts, preserve each task and route actual conflicts back to their authors without blocking unrelated work.",
-              "progress": 82,
-              "quality": "test",
+              "progress": 92,
+              "quality": "verified",
               "priority": 0,
-              "note": "Independent worktrees and one durable local queue publish a combined commit. Local Git checks cover simultaneous submissions, unrelated work during conflicts, separate edits in one file, interrupted pushes, repeated submissions, stale branches and invalid inputs. Verify release numbering under competing Android dispatches and review cross-feature behavior on the selected phone."
+              "note": "Three concurrent submissions, including two independent edits of the same tracker, produced one confirmed remote commit (c6d8ec9). Tests cover detached workers, interrupted pushes, branch races, conflicting decisions, invalid inputs and recovery. Check Android release grouping under competing manual build dispatches and review semantic interactions on the real target."
             },
             {
               "id": "R-DIRECT-UPDATES",
