@@ -577,9 +577,18 @@ public final class PhoneCodexTest {
             .packet(event("thread/realtime/item/started",handoff))
             .packet(event("thread/realtime/item/completed",handoff))
             .packet(event("thread/realtime/item/started",obj("threadId","other","item",handoff.getJSONObject("item"))))
-            .packet(emoji("idle",live,"🐱")).packet(event("turn/started",turn))
+            .packet(emoji("idle",live,"🐱"))
+            .packet(event("thread/realtime/item/completed",obj("threadId",THREAD,"item",
+                obj("type","turnInputAccepted","mode","steer","handoffId","second","turnId","dev-turn","input","test"))))
+            .packet(event("item/tool/call",obj("threadId",THREAD,"turnId","dev-turn","tool",live,"callId","heart-one",
+                "arguments",obj("emoji","❤️").toString())).put("id","heart1"))
+            .packet(emoji("heart2",lab,"❤")).packet(event("turn/started",turn))
+            .packet(event("item/tool/call",obj("threadId",THREAD,"turnId","dev-turn","tool","display_text","callId","text-1",
+                "arguments",obj("text","שלום"))).put("id","show"))
+            .packet(event("item/tool/call",obj("threadId",THREAD,"turnId","dev-turn","tool","hang_up","callId","bad-end",
+                "arguments",obj("message","unknown"))).put("id","bad-end"))
             .packet(event("item/tool/call",obj("threadId",THREAD,"turnId","dev-turn","tool","send_to_agent",
-                "callId","delegate-1","arguments",obj("message","בדיקת מעבדה"))).put("id","delegate"))
+                "callId","delegate-1","arguments",obj("agent","genie","message","בדיקת מעבדה"))).put("id","delegate"))
             .packet(emoji("cat",live,"🐱\ufe0f")).packet(emoji("rocket",lab,"🚀"))
             .packet(emoji("replay",lab,"👀").put("id","cat"))
             .packet(emoji("rocket",live,"👀").put("id","duplicate"))
@@ -593,19 +602,23 @@ public final class PhoneCodexTest {
             else p.put(k,"unrelated");
             w.packet(bad);
         }
-        w.packet(event("turn/completed",turn)).packet(emoji("late",live,"👀"))
+        w.packet(event("item/tool/call",obj("threadId",THREAD,"turnId","dev-turn","tool","hang_up","callId","end",
+                "arguments",obj())).put("id","hangup"))
+            .packet(event("turn/completed",turn)).packet(emoji("late",live,"👀"))
             .packet(event("thread/realtime/closed",obj("threadId",THREAD)));
         List<String> events=new ArrayList<>();
         PhoneCodexProtocol.DevEmoji host=(tool,value)->{events.add(tool+value);return !"🔒".equals(value);};
+        List<String> failures=new ArrayList<>();
         PhoneCodexProtocol.Live session=new PhoneCodexProtocol.Live();
         PhoneCodexProtocol.LiveSink sink=(k,v)->{
+            if("tool-status".equals(k)){failures.add(v);return;}
             events.add(k+v);
-            if("handoff".equals(k))check(session.labAnswer("הגיע אליי"));
+            if("handoff".equals(k)&&"start".equals(v))check(session.labAnswer("הגיע אליי"));
         };
         w.server().live(owner(),CWD,model,sdp,null,session,sink,host);
         check(!session.labAnswer("late")&&"הגיע אליי".equals(w.sent("thread/realtime/appendSpeech").getString("text")));
         check(events.equals(Arrays.asList("answer"+sdp,"userDeltaתציג","userDoneתציג חתול","assistantDone"+spoken,
-            "handoffstart","send_to_agentבדיקת מעבדה",live+"🐱",lab+"🚀",lab+"🔒")));
+            "handoffstart","handoffsteer",live+"❤",lab+"❤","display_textשלום","send_to_agentבדיקת מעבדה",live+"🐱",lab+"🚀",lab+"🔒","hang_up")));
         JSONObject start=w.sent("thread/start"),voice=w.sent("thread/realtime/start");
         check(start.getBoolean("ephemeral")&&start.getJSONArray("environments").length()==0);
         check(!voice.has("model")&&!voice.getBoolean("includeStartupContext")
@@ -615,7 +628,13 @@ public final class PhoneCodexTest {
             &&voice.getString("prompt").equals(voice.getJSONArray("initialItems").getJSONObject(0).getString("text")));
         check(!voice.getString("prompt").contains("ג׳רי")&&w.sent("turn/start")==null&&w.sent("thread/resume")==null);
         JSONArray specs=start.getJSONArray("dynamicTools");
-        check(specs.length()==3&&live.equals(specs.getJSONObject(0).getString("name"))&&lab.equals(specs.getJSONObject(1).getString("name")));
+        check(failures.contains("unavailable")&&failures.contains("invalid"));
+        check(!w.response("bad-end").getJSONObject("result").getBoolean("success"));
+        for(String code:new String[]{"heart1","heart2","delegate","show","hangup"})
+            check(w.response(code).getJSONObject("result").getBoolean("success"));
+        check(!start.getString("developerInstructions").equals(voice.getString("prompt"))&&
+            start.getString("developerInstructions").contains("live_emoji")&&"commentary".equals(voice.getString("codexResponseHandoffMode")));
+        check(specs.length()==5&&live.equals(specs.getJSONObject(0).getString("name"))&&lab.equals(specs.getJSONObject(1).getString("name")));
         for(int i=0;i<2;i++){
             JSONObject spec=specs.getJSONObject(i),schema=spec.getJSONObject("inputSchema");
             check("function".equals(spec.getString("type"))&&!schema.getBoolean("additionalProperties")

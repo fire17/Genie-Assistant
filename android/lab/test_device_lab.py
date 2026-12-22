@@ -34,6 +34,24 @@ class LabProjection(unittest.TestCase):
         for field in cap:
             with self.assertRaises(ValueError):dev.project('caption.poll',{k:v for k,v in cap.items() if k!=field})
 
+    def test_relative_arrivals(self):
+        a=dev.ArrivalTimes()
+        a.observe('inspect',{'devAttempt':1})
+        a.observe('caption.poll',dict(id=ID,done=False,input='test'))
+        first=a.at['firstPreviewMs']
+        a.observe('caption.poll',dict(id=ID,done=False,input='next'))
+        a.observe('caption.poll',dict(id=ID,done=True))
+        a.observe('handoff.poll',dict(id=ID))
+        a.observe('lab.poll',dict(id=ID))
+        self.assertEqual(first,a.at['firstPreviewMs'])
+        self.assertLessEqual(first,a.at['lastFinalMs'])
+        self.assertLessEqual(a.at['lastFinalMs'],a.at['lastTaskMs'])
+        self.assertNotIn('test',str(vars(a)))
+        a.observe('caption.poll',dict(id='second',done=True))
+        self.assertNotIn('firstPreviewMs',a.at)
+        a.observe('inspect',{'devAttempt':2})
+        self.assertEqual({},a.at)
+
     def test_one_symbol(self):
         for code in ('2764','2705','2600','1f600','1f680','1f9ff','1f354'):
             self.assertTrue(dev.lab_reply(f'emoji.{ID}.{code}'))

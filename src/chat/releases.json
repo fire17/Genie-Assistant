@@ -1,5 +1,21 @@
 [
   {
+    "version": 284,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "במצב פיתוח אפשר לראות מתי הופעל כלי בטלפון ומתי חזרה תשובה מהמעבדה."
+      ],
+      "en": [
+        "Development Live distinguishes phone actions from replies received from the Lab."
+      ]
+    }
+  },
+  {
     "version": 283,
     "stage": "development",
     "title": {

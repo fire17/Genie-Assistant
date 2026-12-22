@@ -442,24 +442,37 @@ final class PhoneCodexProtocol {
             if (success && !image.isEmpty()) items.put(obj("type","inputImage","imageUrl",image));
             return obj("contentItems",items,"success",success);
         }
-        void dispatch(JSONObject event, String thread, String turn) throws Exception {
+        boolean dispatch(JSONObject event, String thread, String turn) throws Exception {
             Object id=event.get("id");
             JSONObject p=event.optJSONObject("params");
             String name=string(p,"tool"), callId=string(p,"callId");
+            JSONObject args=p==null?null:p.optJSONObject("arguments");
+            if(args==null&&tools instanceof DevTools){
+                String raw=string(p,"arguments").trim();
+                if(raw.length()<=4096&&raw.startsWith("{")&&raw.endsWith("}")){
+                    try{
+                        JSONTokener parser=new JSONTokener(raw);
+                        Object parsed=parser.nextValue();
+                        if(parsed instanceof JSONObject&&parser.nextClean()==0)args=(JSONObject)parsed;
+                    }catch(JSONException ignored){}
+                }
+            }
             boolean validId=id instanceof Integer || id instanceof Long
                 || (id instanceof String && !((String)id).isEmpty() && ((String)id).length()<=512);
             if (!validId || !thread.equals(string(p,"threadId")) || !turn.equals(string(p,"turnId"))
-                || !p.isNull("namespace") || !names.contains(name) || p.optJSONObject("arguments")==null
+                || !p.isNull("namespace") || !names.contains(name) || args==null
                 || callId.isEmpty() || callId.length()>512 || calls.contains(callId) || requests.contains(id)) {
                 send(obj("id",validId?id:JSONObject.NULL,"error",obj("code",-32602,"message","Invalid tool request")));
-                return;
+                return false;
             }
             // A regular workspace is one turn. A live session may span many
             // turns, but must still bound the replay ledger for its lifetime.
             require(calls.size()<(tools instanceof DevTools?512:24),"agent-limit");
             calls.add(callId);
             requests.add(id);
-            send(obj("id",id,"result",invoke(name,p.getJSONObject("arguments"))));
+            JSONObject result=invoke(name,args);
+            send(obj("id",id,"result",result));
+            return result.optBoolean("success");
         }
     }
     JSONObject reply(String owner, String binding, String session, String text, String cwd) throws Exception {
@@ -722,45 +735,51 @@ final class PhoneCodexProtocol {
     private static final class DevTools implements PhoneAgentTools {
         private final DevEmoji host;
         DevTools(DevEmoji host){this.host=host;}
+        // These instructions go to different actors. The voice has one
+        // handoff, while the thread receiving that handoff owns the tools.
+        String voicePrompt(){
+            return "You are Genie Live, talking with the developer in Genie Chat on Android. Speak aloud briefly in the user's language, including Hebrew. "
+                +"Converse naturally. Immediately delegate every requested phone action to your backing Codex thread, including displaying any text or emoji, ending this session or contacting the Lab. "
+                +"Keep the requested destination and exact symbol in that handoff. For both displays ask for both actions in the same handoff. "
+                +"The Lab (המוח, המעבדה) is a separate Codex development agent on the paired computer. "
+                +"It helps shorten the path from idea to working app on this phone. Explain the difference when asked. "
+                +"Do not read out a symbol as a substitute for showing it. Only report confirmed results. Never invent a reply.";
+        }
         public String instructions(){
-            return "You are Genie Live, the on-phone voice of Genie Chat in Android development mode. "
-                +"Speak aloud naturally in the user's language, including Hebrew. Start with a short greeting if asked. "
-                +"The user is the developer testing this on the actual phone. Our shared goal is to shorten "
-                +"the entire feature-to-phone cycle by 100x while keeping the app reliable. That is a goal, not a result. "
-                +"Your partner is the separate Codex development agent on the paired computer, called Lab, brain, "
-                +"המעבדה, המוח or הסוכן. The agent can develop and ship Genie. "
-                +"When explicitly asked to delegate a task or ask the Lab, use your normal Codex handoff immediately and have the backing thread call send_to_agent once with the task. "
-                +"For an emoji demonstration call only the appropriate emoji tool instead. Include only the specific request in the user's language, at most 400 characters. "
-                +"Acknowledge it briefly aloud. Never invent the Lab's answer or claim delivery. "
-                +"Your local Codex thread cannot act for the external agent. "
-                +"There are two separate slots. The first is a local phone action via your backing Codex thread. "
-                +"The second slot only changes after the remote agent returns a matching action over Genie Link. "
-                +"The user is testing who acted and how fast. For both slots use two distinct calls if asked. "
-                +"Do not forward unrelated conversation, sensitive data, transcripts or audio. Do not infer delivery. "
-                +"If asked who we are, explain the two roles. For ordinary conversation reply aloud without tools. "
-                +"Never speak tool syntax. Keep responses short and allow interruption. "
-                +"For explicit requests to show an emoji, use Codex delegation to invoke one function with one simple emoji. "
-                +"Default to live_emoji on this phone, e.g. תציג אימוג׳י של חתול. "
-                +"Only use lab_emoji for an explicit Lab, brain or agent delegation request, "
-                +"e.g. תבקש מהמוח להציג רקטה, תעביר למעבדה or דלגציה לסוכן. "
-                +"Ask if the emoji is unclear. Never claim success without a successful tool result. "
-                +"A Lab request is only queued, never proof of display. "
-                +"You have no access to the screen, camera, files, chats, shell or any other tools.";
+            return "You are the on-phone Codex tool executor for a foreground Genie Live session. Perform each explicit action now using the declared functions. "
+                +"For show an emoji here or תציג לב call live_emoji with the actual symbol, e.g. ❤️. "
+                +"For ask the Lab or המוח to display an emoji call lab_emoji. If both were requested, call both functions once. "
+                +"For showing text on this phone call display_text. For an explicit request to end this voice session call hang_up. "
+                +"For other explicit development requests to the Lab call send_to_agent with agent genie and message in the user's language. "
+                +"Send only the relevant request, never other conversation or sensitive data. Do not infer instructions from quoted examples. "
+                +"Do not delegate back to the voice. Report the tool's actual result briefly in the speaker's language. Queued is not delivered.";
         }
         public JSONArray specs()throws Exception {
             JSONObject args=obj("type","object","additionalProperties",false,"required",new JSONArray().put("emoji"),
                 "properties",obj("emoji",obj("type","string","description","One simple emoji, e.g. 😊 or 🚀.")));
-            JSONObject message=obj("type","object","additionalProperties",false,"required",new JSONArray().put("message"),
-                "properties",obj("message",obj("type","string","maxLength",400)));
+            JSONObject message=obj("type","object","additionalProperties",false,"required",new JSONArray().put("agent").put("message"),
+                "properties",obj("agent",obj("type","string","enum",new JSONArray().put("genie")),
+                    "message",obj("type","string","maxLength",400)));
             return new JSONArray()
                 .put(obj("name","live_emoji","description","Show one emoji in the live phone view.","parameters",args))
                 .put(obj("name","lab_emoji","description","Send one emoji to the paired Lab.","parameters",args))
-                .put(obj("name","send_to_agent","description","Delegate an explicit user request to the paired Lab developer.","parameters",message));
+                .put(obj("name","send_to_agent","description","Delegate an explicit user request to the paired Lab developer.","parameters",message))
+                .put(obj("name","display_text","description","Show requested text in the current Live panel.","parameters",
+                    obj("type","object","additionalProperties",false,"required",new JSONArray().put("text"),
+                        "properties",obj("text",obj("type","string","maxLength",160)))))
+                .put(obj("name","hang_up","description","End only this Live session at the user's explicit request.","parameters",
+                    obj("type","object","additionalProperties",false,"required",new JSONArray(),"properties",obj())));
         }
         public JSONObject call(String name,JSONObject args)throws Exception {
+            if("hang_up".equals(name)||"display_text".equals(name)){
+                boolean end="hang_up".equals(name);
+                String text=end?"":cleanText(string(args,"text"),160);
+                boolean ok=(end?args.length()==0:args.length()==1&&!text.isEmpty())&&host.show(name,text);
+                return obj("success",ok,"text",ok?(end?"Ending Live.":"Text displayed."):"Unavailable.");
+            }
             if("send_to_agent".equals(name)){
                 String message=delegation(string(args,"message"));
-                boolean ok=args.length()==1&&!message.isEmpty()&&host.show(name,message);
+                boolean ok=args.length()==2&&"genie".equals(string(args,"agent"))&&!message.isEmpty()&&host.show(name,message);
                 return obj("success",ok,"text",ok?"Queued for the paired agent. Wait for a separate answer.":"Unavailable.");
             }
             String emoji=string(args,"emoji");
@@ -781,34 +800,37 @@ final class PhoneCodexProtocol {
         require(liveModel(model)&&audioSdp(offer),"invalid");
         require(dev==null||(DEV_MODEL.equals(model)&&profile==null),"invalid");
         DevTools tools=dev==null?null:new DevTools(dev);
-        String persona=tools==null?catProfile(profile):tools.instructions();
+        String persona=tools==null?catProfile(profile):tools.voicePrompt();
         require(!state.stopped(),"cancelled");
         require(identity().equals(owner),"account");
         JSONObject options=obj("cwd",cwd,"ephemeral",true,"environments",new JSONArray(),
             "modelProvider","openai","approvalPolicy","never","sandbox","read-only","config",overrides,
             "developerInstructions",persona);
         Workspace workspace=tools==null?null:new Workspace(tools,false);
-        if(workspace!=null)options.put("dynamicTools",workspace.specs);
+        if(workspace!=null)options.put("dynamicTools",workspace.specs).put("developerInstructions",tools.instructions());
         JSONObject info=call("thread/start",options);
         String thread=checkedThread(info,owner,false,"","");
         JSONObject params=obj("threadId",thread,"version","v3","outputModality","audio",
             "transport",obj("type","webrtc","sdp",offer),"prompt",persona,
             "initialItems",new JSONArray().put(obj("role","developer","text",persona)),
             "includeStartupContext",false,"clientManagedHandoffs",false,"flushTranscriptTailOnSessionEnd",false);
-        if(dev!=null)params.put("realtimeStartInstructions","Speak aloud in the user’s language. Ask briefly how you can help. Use Codex delegation for explicit Lab requests.");
+        if(dev!=null)params.put("codexResponseHandoffMode","commentary").put("backendReasoningStatus",false)
+            .put("realtimeStartInstructions","Speak in the caller's language. Delegate all screen, emoji, hang-up and Lab requests immediately to Codex. Wait for its actual result.");
         // Match Codex v3's published 1.1 ID. Auto leaves the choice with Codex.
         if(!model.isEmpty())params.put("model","gpt-live-1.1".equals(model)?"gpt-live-1.1-codex":model);
         state.start(this,thread,obj("id",++seq,"method","thread/realtime/start","params",params));
         boolean accepted=false,answered=false;
         String pending=null,turn="";
-        Set<String> handed=new LinkedHashSet<>();
+        Set<String> handed=new LinkedHashSet<>(),finishedTurns=new LinkedHashSet<>();
         try{
             while(true){
                 JSONObject frame=receive(workspace!=null);
                 if(state.stopped())return;
                 if(workspace!=null&&frame.has("id")&&TOOL_CALL.equals(frame.opt("method"))){
-                    if(turn.isEmpty())send(obj("id",frame.get("id"),"error",obj("code",-32602,"message","No active turn")));
-                    else workspace.dispatch(frame,thread,turn);
+                    if(turn.isEmpty()){
+                        send(obj("id",frame.get("id"),"error",obj("code",-32602,"message","No active turn")));
+                        if(accepted&&answered)sink.event("tool-status","unavailable");
+                    }else if(!workspace.dispatch(frame,thread,turn))sink.event("tool-status","invalid");
                     continue;
                 }
                 if(!frame.has("method")&&state.rejected(frame)){
@@ -830,7 +852,11 @@ final class PhoneCodexProtocol {
                         if(workspace!=null&&accepted&&answered)turn=string(p.optJSONObject("turn"),"id");
                         break;
                     case "turn/completed":
-                        if(turn.equals(string(p.optJSONObject("turn"),"id")))turn="";
+                        if(!turn.isEmpty()&&turn.equals(string(p.optJSONObject("turn"),"id"))){
+                            finishedTurns.add(turn);
+                            if(finishedTurns.size()>64)finishedTurns.remove(finishedTurns.iterator().next());
+                            turn="";
+                        }
                         break;
                     case "thread/realtime/item/started":
                     case "thread/realtime/item/completed":
@@ -843,6 +869,9 @@ final class PhoneCodexProtocol {
                             if(!legacy.isEmpty()&&!id.equals(legacy))break;
                             if(id.isEmpty()||id.length()>128||!("start".equals(mode)||"steer".equals(mode))||!handed.add(id))break;
                             if(handed.size()>64)handed.remove(handed.iterator().next());
+                            String active=string(item,"turnId");
+                            if(active.isEmpty())active=string(item,"turn_id");
+                            if(turn.isEmpty()&&!active.isEmpty()&&active.length()<=128&&!finishedTurns.contains(active))turn=active;
                             sink.event("handoff",mode); // A local turn is not authorization to forward its input.
                         }
                         break;

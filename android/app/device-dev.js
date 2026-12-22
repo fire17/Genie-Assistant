@@ -84,7 +84,7 @@
   function stopLive(notify=true){
    const s=current;if(!s)return;
    current=null;cancelAnimationFrame(s.scroll);clearTimeout(s.connect);
-   s.guard.disconnect();s.answer.textContent=s.reply.textContent=s.caption.textContent='';s.proofs.replaceChildren();s.head.remove();s.proofs.remove();
+   s.guard.disconnect();s.localText.textContent=s.answer.textContent=s.reply.textContent=s.caption.textContent='';s.proofs.replaceChildren();s.head.remove();s.proofs.remove();
    delete bar.dataset.liveDock;
    if(notify)try{host.deviceDevLiveStop(s.id)}catch{stopSharing()}
    const panel=by('deviceDevLiveCard');
@@ -187,6 +187,14 @@
    ['earpiece',['אפרכסת','Earpiece']],['unknown',['מדיה','Media']],
    ['focus-denied',['שמע תפוס','Audio busy']],['interrupted',['שמע נקטע','Interrupted']]
   ]);
+  const toolStates=new Map([
+   ['unavailable',['הכלי לא זמין','Tool unavailable']],['invalid',['בקשה לא תקינה','Invalid request']],
+   ['ending',['מסיים שיחה…','Ending session…']]
+  ]);
+  function clearToolError(s){
+   if(s.toolStatus.dataset.code==='ending')return;
+   s.toolStatus.textContent='';delete s.toolStatus.dataset.code
+  }
   const stages=new Map([
    ['pending',['ממתין למעבדה','Queued']],['accepted',['הגיע למעבדה','Received by Lab']],['returned',['חזרה תשובה','Returned']],
    ['expired',['פג הזמן','Expired']],['failed',['נכשל','Failed']]
@@ -207,9 +215,11 @@
    const labProof=proof('deviceDevLiveAgent',t('סוכן Lab','Lab agent'),lab?t('ממתין לבקשה','Awaiting request'):t('כבוי','Off'));
    const strip=make('div','deviceDevLiveStrip'),volume=make('button','deviceDevLiveVolume');
    const handoff=make('small','deviceDevLiveHandoff'),answer=make('bdi','deviceDevLiveAnswer');
-   answer.setAttribute('role','status');
+   const toolStatus=make('small','deviceDevLiveToolStatus'),localText=make('bdi','deviceDevLiveLocalText');
+   localText.setAttribute('role','status');localText.setAttribute('aria-label',t('תוצאה מקומית של Codex','Local Codex result'));
+   answer.setAttribute('role','status');answer.setAttribute('aria-label',t('תשובה מהמעבדה','Lab answer'));
    const relay=allowCaptions?make('bdi','deviceDevLiveRelay'):null;
-   const s=current={id,video,lab,allowCaptions,relay,receipts:0,localProof,labProof,head,proofs,status,caption,reply,volume,handoff,answer,count:0,sheet:by('releaseSheet')};
+   const s=current={id,video,lab,allowCaptions,relay,receipts:0,localProof,labProof,head,proofs,status,caption,reply,volume,handoff,answer,toolStatus,localText,count:0,sheet:by('releaseSheet')};
    if(typeof host.deviceDevLiveVolume==='function'){
     showRoute(s,'unknown');volume.setAttribute('aria-live','polite');
     volume.onclick=e=>{
@@ -223,7 +233,7 @@
     relay.dir='ltr';relay.setAttribute('role','status');
     stack.append(status,relay);strip.prepend(stack)
    }else strip.prepend(status);
-   labProof.tile.append(handoff);
+   localProof.tile.append(toolStatus);labProof.tile.append(handoff);
    // Native rechecks the lease for each event. Keep partial captions free
    // of synchronous WebView bridge calls and conversation DOM scans.
    s.guard=new MutationObserver(()=>{if(current===s&&!permitted())stopLive()});
@@ -236,7 +246,7 @@
    dock(true);
    move.onclick=e=>{if(local(e)&&current===s){expanded=false;renderBar();dock(bar.dataset.liveDock!=='bottom')}};
    head.append(move,endButton('deviceDevLiveStop'));
-   proofs.append(strip,lines,localProof.tile,labProof.tile,answer);
+   proofs.append(strip,lines,localProof.tile,labProof.tile,localText,answer);
    proofs.dataset.phase='connecting';
    expanded=false;renderBar();bar.prepend(head);bar.append(proofs);
    by('deviceDevLiveCard')?.replaceWith(card());
@@ -302,8 +312,15 @@
     s.handoff.textContent=t('משימה ','Task ')+s.count+' · '+t(...stages.get(text));
     return
    }
-   if(kind==='lab-answer'&&s.lab&&typeof text==='string'&&text.length<=320&&Array.from(text).length<=160){
-    s.answer.textContent=text.replace(/[\u0000-\u001F\u202A-\u202E\u2066-\u2069]/g,' ').trim();return
+   if(kind==='tool-status'&&toolStates.has(text)){
+    s.toolStatus.dataset.code=text;s.toolStatus.textContent=t(...toolStates.get(text));return
+   }
+   if((kind==='local-text'||kind==='lab-answer'&&s.lab)&&typeof text==='string'&&text.length<=320&&Array.from(text).length<=160){
+    const value=text.replace(/[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g,' ').trim();
+    if(!value)return;
+    if(kind==='local-text'){clearToolError(s);s.localText.textContent=value}
+    else s.answer.textContent=value;
+    return
    }
    if(kind==='transcript'||kind==='transcript-done'||kind==='caption'||kind==='caption-done')
     return captionLine(s,s.caption,text);
@@ -313,7 +330,7 @@
    }else if(kind==='lab-timeout'&&s.pending){
     s.pending=false;s.labProof.show('expired','',t('אין מענה','Timed out'))
    }else if((kind==='local-tool'||kind==='lab-reply'&&s.pending===text)&&validProof(text,ms)){
-    if(kind==='lab-reply')s.pending=false;
+    if(kind==='lab-reply')s.pending=false;else clearToolError(s);
     const result=kind==='local-tool'?s.localProof:s.labProof;
     result.show('verified',text,ms===0?'✓':'✓ '+(ms<1000?ms+' ms':(ms/1000).toFixed(2)+' s'))
    }

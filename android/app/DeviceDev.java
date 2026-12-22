@@ -429,6 +429,7 @@ final class DeviceDev {
         out.put("nodes",nodes).put("actions",actions).put("build",build).put("ui",Math.max(build,owner.currentPage()));
         DeviceDevLive voice=owner.devLive;
         out.put("captions",true).put("handoff",true).put("devRoute",voice==null?"unknown":voice.route)
+            .put("devTool",voice==null?"idle":voice.toolPhase)
             .put("devHandoff",voice==null?"idle":voice.handoffPhase);
         out.put("lab",true).put("devLive",devLive).put("devFault",devFault)
            .put("bulletin",true).put("devAttempt",devAttempt).put("devStep",devStep);

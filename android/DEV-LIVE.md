@@ -23,3 +23,9 @@ During foreground sharing the paired developer can issue a temporary text-only b
 On a supported phone the Start Live disclosure identifies the active paired developer. During that foreground session, a dedicated listener can receive partial dictation and final user text directly, independently of Codex handoffs. Each caption is limited to 1,600 characters. Partials replace the preview and never invoke tools. Up to eight final utterances remain in volatile memory for up to 30 seconds awaiting receipt. A receipt counts transport to the listening bridge only. It is separate from an agent reply. Stop, exit or loss of the grant clears the buffer. No caption enters diagnostics, update manifests, or general device inspection.
 
 Development Live may yield to Android installation review or a safe inbox refresh. The active microphone session ends during the transition. Ordinary calls still defer activation but show an update notice and allow signed preparation.
+
+## Action receipts
+
+Live hands action requests to the phone Codex thread. Its scoped tools can show a local symbol, display requested text, end the current Live session or send a Lab task or symbol request. A handoff event alone does not establish that a tool was called. Only a reply associated with the pending request on the same active link can complete a Lab result. The phone requests that the original voice read that result. A model's verbal claim is never a receipt.
+
+The active companion compares monotonic arrivals for user previews, final captions, delegated tasks and emoji requests. Compare only events known to refer to the same request in the same attempt. An absent handoff has no latency measurement.

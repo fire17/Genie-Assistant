@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-23 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 173/528 done · 88% complete · 272/520 good or verified
+**Current work** · 173/528 done · 88% complete · 273/520 good or verified
 
 **Future scope** · 18 requests
 
@@ -1078,11 +1078,11 @@ Rank 1 · P0 · 1/23 done · 85% complete · 7/23 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 30/91 done · 84% complete · 43/88 good or verified
+Rank 4 · P0 · 30/91 done · 84% complete · 44/88 good or verified
 
 ### Independent build and delivery
 
-Rank 1 · P0 · 4/31 done · 77% complete · 7/29 good or verified
+Rank 1 · P0 · 4/31 done · 78% complete · 8/29 good or verified
 
 - [ ] **R122 · P1 · #25 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
@@ -1112,39 +1112,39 @@ Rank 1 · P0 · 4/31 done · 77% complete · 7/29 good or verified
   - The signed client reported an active session, a change from muted media to speaker and assistant playback. Keep route status current even during silence. Audible Live playback confirmed. Verify sustained use and both emoji actions on hardware.
 - [ ] **R-DEV-LIVE-CAPTIONS · P0 · #7 · 85% · Needs testing** — Stream partial and final user dictation during development calls, preserving Hebrew and English and clearing it on exit. Show the assistant reply as it streams on a separate labeled line beside the latest user speech. Keep both visible between turns.
   - Two lines, RTL, interruption cleanup and confirmed or absent model metadata passed synthetic checks. Verify real responses.
-- [ ] **R-DEV-DIRECT-CAPTIONS · P0 · #8 · 75% · Needs testing** — Stream partial and final user speech directly to the paired developer during explicit development Live without requiring a model delegation. Separate previews and receipts from agent actions. Reply through phone banners and keep the original voice channel available.
-  - A dedicated receiver accepts bounded in-memory updates for the current session. Acknowledgments follow final receipt. Confirm on the phone with a real utterance and banner reply. Independent external development still requires an active paired agent.
+- [ ] **R-DEV-DIRECT-CAPTIONS · P0 · #17 · 90% · Looks good** — Stream partial and final user speech directly to the paired developer during explicit development Live without requiring a model delegation. Separate previews and receipts from agent actions. Reply through phone banners and keep the original voice channel available.
+  - A paired developer received live user speech without a model handoff and sent a confirmed phone bulletin. The private receiver has bounded retention and separate receipts. Verify a matched timing comparison with an actual delegated request.
 - [ ] **R-DEV-LIVE-VIDEO · P1 · #21 · 15% · Needs testing** — Offer explicit, revocable, app-only visual input to the live model during development. Never conflate paired viewing with model access.
   - A separate capability and consent boundary are present. The current Codex voice transport has no supported frame input. No frames are submitted to the model.
-- [ ] **R-DEV-LIVE-TOOL · P0 · #9 · 55% · Needs testing** — Prove a live model can invoke a local emoji display tool during speech, separately from delegated actions.
-  - A typed request from the backing Codex thread drives the first indicator. Structured events, replay protection and stale-turn cases are tested. Direct live-model invocation and a physical result are unverified.
-- [ ] **R-DEV-LIVE-LAB · P0 · #10 · 75% · Needs testing** — Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent. Show each regular Live delegation as a native event, distinguishing local acceptance, actual Lab receipt and reply.
-  - The Codex turn event indicates local delegation only. Explicit send_to_agent can queue a bounded request on the paired link. A separate reply can reach the screen and original speech service. End-to-end receipt, voice and remote emoji still need proof.
+- [ ] **R-DEV-LIVE-TOOL · P0 · #8 · 70% · Needs testing** — Prove a live model can invoke a local emoji display tool during speech, separately from delegated actions. Support explicit display of text and ending the current Live session. Indicate real tool execution separately from model claims.
+  - Separate speech and tool instructions, typed action routing and the two distinct displays have synthetic checks. Verify both requested symbols, handoff, text and hang-up on a development phone.
+- [ ] **R-DEV-LIVE-LAB · P0 · #9 · 75% · Needs testing** — Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent. Show each regular Live delegation as a native event, distinguishing local acceptance, actual Lab receipt and reply.
+  - A local handoff and a developer task have separate receipts. A matching Lab reply requests original voice playback. The paired phone has received direct captions without a corresponding task. Verify an actual round trip including speech.
 - [ ] **R-DEV-LIVE-CONTEXT · P1 · #22 · 65% · Needs testing** — Support scoped real-time delegation of relevant transcript excerpts and later optional audio with separate consent. Forward explicit delegated requests to the active developer and return a short spoken and written response.
   - A dedicated action carries up to 400 characters and a single reply up to 160 for 45 seconds. It does not read the ambient transcript. Live testing and optional audio remain open.
 - [ ] **R-DEV-LIVE-VISUAL · P2 · #30 · 0% · Unrated** — After owner acceptance of both proofs, support visual-only live changes without a remote development agent.
   - Deferred for owner acceptance. No editing authorization is implied by a tool test.
 - [ ] **R-DEV-LIVE-ROUTE · P2 · #31 · 0% · Unrated** — Classify visual requests separately from feature development, then optionally route development to the authorized on-device Codex harness.
   - Deferred until visual editing is accepted. No implicit tool or workspace permission.
-- [ ] **R-DEV-TIMING · P0 · #11 · 80% · Needs testing** — Make agent development a real-time, continuously improving loop on the actual target. Measure every iteration and the full path to a working feature, visualize overlapping work and delays, and reduce avoidable human steering without sacrificing quality or consent.
+- [ ] **R-DEV-TIMING · P0 · #10 · 80% · Needs testing** — Make agent development a real-time, continuously improving loop on the actual target. Measure every iteration and the full path to a working feature, visualize overlapping work and delays, and reduce avoidable human steering without sacrificing quality or consent.
   - The development timeline shows overlapping build, check and publication jobs, application signing and verification as distinct durations, and local measurements of phone actions. The first timing artifact had all 17 stages. Parallel compression reduced packaging in one measured comparison, while overall build duration stayed flat. Check equivalent end-to-end samples and retain the serial fallback. Verify an end-to-end early update and compare equivalent cohorts before claiming speedups. The new build prepares APK inputs alongside native clients and checks all client artifacts before signing. Hosted comparison pending.
 - [ ] **R-DEV-STAGES · P1 · #23 · 85% · Needs testing** — Label releases by development, QA, beta readiness, stable or experiment. Support an optional non-identifying experiment cohort. Never infer readiness from a successful build.
   - Release history includes distinct localized stages, optional anonymous experiment cohorts and reviewed overrides per build. New queued notes start as development. Shape, invalid cohort and queue checks passed. Verify actual presentation on the upgraded phone. Tags do not allocate audiences.
-- [ ] **R-DEV-EARLY · P0 · #12 · 90% · Needs testing** — Offer signed APKs to development phones as soon as the build is verified, independently of ordinary release checks. Require development mode and automatic updates. Preserve release controls, Android approval and normal QA and direct updates.
+- [ ] **R-DEV-EARLY · P0 · #11 · 90% · Needs testing** — Offer signed APKs to development phones as soon as the build is verified, independently of ordinary release checks. Require development mode and automatic updates. Preserve release controls, Android approval and normal QA and direct updates.
   - Builds 276 and 277 and their interfaces were confirmed twice on an eligible phone before regular checks finished. Sharing resumed. Verify opt-out. Early promotion is confined to signed development APKs.
-- [ ] **R-DEV-CALL-UPDATES · P0 · #13 · 80% · Needs testing** — Discover and show signed development updates during active voice, calls and sharing. Prepare the download in advance and preserve the conversation until installation is safe. Let development Live yield automatically to an eligible update while protecting ordinary calls.
+- [ ] **R-DEV-CALL-UPDATES · P0 · #12 · 80% · Needs testing** — Discover and show signed development updates during active voice, calls and sharing. Prepare the download in advance and preserve the conversation until installation is safe. Let development Live yield automatically to an eligible update while protecting ordinary calls.
   - Synthetic APK and OTA transfers work during development Live. Busy calls allow cache-only work and notices. Verify the live transition and return on hardware.
 - [ ] **R-DEV-AWAKE · P1 · #24 · 90% · Needs testing** — Keep the display awake while Genie is in focus in development mode. Restore normal timeout behavior when focus is lost, Genie is paused or development ends. Preserve manual screen lock and independent media controls.
   - The app view owns the request independently of system settings and other windows. Controller checks cover opt-in, pause, delayed focus, resume, replacement and opt-out. The release switch explains the behavior in English and Hebrew. Verify idle timeout and manual lock on a physical phone.
 - [ ] **R-PARALLEL-DELIVERY · P0 · #18 · 92% · Verified** — Let agents develop and submit reviewed changes independently. Batch compatible updates in one release, regenerate shared artifacts, preserve each task and route actual conflicts back to their authors without blocking unrelated work.
   - Three concurrent submissions, including two independent edits of the same tracker, produced one confirmed remote commit (c6d8ec9). Tests cover detached workers, interrupted pushes, branch races, conflicting decisions, invalid inputs and recovery. Check Android release grouping under competing manual build dispatches and review semantic interactions on the real target.
-- [ ] **R-DIRECT-UPDATES · P0 · #14 · 82% · Needs testing** — Offer signed Android packages to one opted-in installation or a chosen group through Genie Updates without a companion or a linked computer. Support prompt native delivery on the regular and targeted channels without transferring an APK through the voice link. Distinguish an offered version from the installed binary and healthy UI.
+- [ ] **R-DIRECT-UPDATES · P0 · #13 · 82% · Needs testing** — Offer signed Android packages to one opted-in installation or a chosen group through Genie Updates without a companion or a linked computer. Support prompt native delivery on the regular and targeted channels without transferring an APK through the voice link. Distinguish an offered version from the installed binary and healthy UI.
   - Signed package manifests bind both APKs and the UI to the exact commit, version, run and attempt for ordinary and targeted offers. Direct package mismatch and audience checks passed. Verify a targeted offer and automatic discovery on physical devices.
-- [ ] **R-RELEASE-CONTROL · P0 · #15 · 64% · Needs testing** — Allow authorized operators to freeze, cancel or stage a hidden update for a timed reveal, select stable progressive or A/B cohorts, and restore a working baseline on affected installations.
+- [ ] **R-RELEASE-CONTROL · P0 · #14 · 64% · Needs testing** — Allow authorized operators to freeze, cancel or stage a hidden update for a timed reveal, select stable progressive or A/B cohorts, and restore a working baseline on affected installations.
   - Signed release policy, staged visibility, freeze, withdrawal, stable rollout buckets and return to the bundled UI are integrated. Native recovery still requires a signed forward build. Check publication, adoption, offline recovery and resumed rollout on real devices.
-- [ ] **R-DEV-BULLETIN · P0 · #16 · 75% · Needs testing** — Let a paired developer show a temporary plain-text progress banner on the foreground phone during active sharing.
+- [ ] **R-DEV-BULLETIN · P0 · #15 · 75% · Needs testing** — Let a paired developer show a temporary plain-text progress banner on the foreground phone during active sharing.
   - Only an active lease can receive one bounded notice at a time. Dismiss or expire locally. Verify real phone receipt.
-- [ ] **R-DEV-FLAGS · P0 · #17 · 50% · Needs testing** — Detect errors, failed starts, repeated open and close cycles and interruptions across features. Filter by focus and suppress noise. Notify and address relevant failures immediately.
+- [ ] **R-DEV-FLAGS · P0 · #16 · 50% · Needs testing** — Detect errors, failed starts, repeated open and close cycles and interruptions across features. Filter by focus and suppress noise. Notify and address relevant failures immediately.
   - Live now exposes bounded start, refusal, connection and response signals. Generalized event correlation and verified recovery remain open.
 
 ### Android digital assistant

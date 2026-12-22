@@ -3857,10 +3857,10 @@
             {
               "id": "R-DEV-DIRECT-CAPTIONS",
               "request": "Stream partial and final user speech directly to the paired developer during explicit development Live without requiring a model delegation. Separate previews and receipts from agent actions. Reply through phone banners and keep the original voice channel available.",
-              "progress": 75,
-              "quality": "test",
+              "progress": 90,
+              "quality": "good",
               "priority": 0,
-              "note": "A dedicated receiver accepts bounded in-memory updates for the current session. Acknowledgments follow final receipt. Confirm on the phone with a real utterance and banner reply. Independent external development still requires an active paired agent."
+              "note": "A paired developer received live user speech without a model handoff and sent a confirmed phone bulletin. The private receiver has bounded retention and separate receipts. Verify a matched timing comparison with an actual delegated request."
             },
             {
               "id": "R-DEV-LIVE-VIDEO",
@@ -3872,11 +3872,11 @@
             },
             {
               "id": "R-DEV-LIVE-TOOL",
-              "request": "Prove a live model can invoke a local emoji display tool during speech, separately from delegated actions.",
-              "progress": 55,
+              "request": "Prove a live model can invoke a local emoji display tool during speech, separately from delegated actions. Support explicit display of text and ending the current Live session. Indicate real tool execution separately from model claims.",
+              "progress": 70,
               "quality": "test",
               "priority": 0,
-              "note": "A typed request from the backing Codex thread drives the first indicator. Structured events, replay protection and stale-turn cases are tested. Direct live-model invocation and a physical result are unverified."
+              "note": "Separate speech and tool instructions, typed action routing and the two distinct displays have synthetic checks. Verify both requested symbols, handoff, text and hang-up on a development phone."
             },
             {
               "id": "R-DEV-LIVE-LAB",
@@ -3884,7 +3884,7 @@
               "progress": 75,
               "quality": "test",
               "priority": 0,
-              "note": "The Codex turn event indicates local delegation only. Explicit send_to_agent can queue a bounded request on the paired link. A separate reply can reach the screen and original speech service. End-to-end receipt, voice and remote emoji still need proof."
+              "note": "A local handoff and a developer task have separate receipts. A matching Lab reply requests original voice playback. The paired phone has received direct captions without a corresponding task. Verify an actual round trip including speech."
             },
             {
               "id": "R-DEV-LIVE-CONTEXT",

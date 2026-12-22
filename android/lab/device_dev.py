@@ -23,6 +23,7 @@ CAPTION_POLL='caption.poll'
 CAPTION_ACK=re.compile(r'caption[.]ack[.]([0-9a-f]{16})')
 LAB_ID=re.compile('[0-9a-f]{16}')
 DEV_LABELS={
+    'devTool':frozenset('idle delegated text local lab ending invalid unavailable'.split()),
     'devRoute':frozenset('muted headset speaker earpiece unknown focus-denied interrupted'.split()),
     'devHandoff':frozenset('idle pending accepted returned expired failed'.split()),
     'devLive':frozenset('idle attempt requested connecting listening speaking local pending returned failed blocked ended'.split()),
@@ -138,7 +139,7 @@ def project(op,value):
             if value.get('handoff') is True:out['handoff']=True
             if value.get('lab') is True:out['lab']=True
             if type(value.get('bulletin')) is bool:out['bulletin']=value['bulletin']
-            for field in ('devAttempt','devStep'):
+            for field in ('devAttempt','devStep','firstPreviewMs','lastFinalMs','lastTaskMs','lastEmojiMs'):
                 n=value.get(field)
                 if type(n) is int and 0<=n<=2147483647:out[field]=n
             for field,allowed in DEV_LABELS.items():
@@ -211,10 +212,43 @@ def identity(path):
     return info.st_dev,info.st_ino
 
 
+class ArrivalTimes:
+    """Comparable arrival times on this bridge only. Never store speech."""
+    def __init__(self):
+        self.at={}
+        self.ids={}
+        self.attempt=None
+        self.origin=time.monotonic_ns()
+    def observe(self,op,data):
+        if op=='inspect':
+            attempt=data.get('devAttempt')
+            if attempt!=self.attempt:
+                self.attempt=attempt
+                self.at.clear()
+                self.ids.clear()
+            data.update(self.at)
+            return
+        uid=data.get('id')
+        if not uid:return
+        if op==CAPTION_POLL:
+            if self.ids.get('utterance')!=uid:
+                self.ids['utterance']=uid
+                self.at.pop('firstPreviewMs',None)
+                self.at.pop('lastFinalMs',None)
+            key='lastFinalMs' if data['done'] else 'firstPreviewMs'
+        elif op==HANDOFF_POLL:key='lastTaskMs'
+        elif op==LAB_POLL:key='lastEmojiMs'
+        else:return
+        if self.ids.get(key)!=uid:
+            self.ids[key]=uid
+            self.at[key]=(time.monotonic_ns()-self.origin)//1000000
+
+
 class Session:
     """Single request in flight. A lost response never causes an automatic replay."""
     def __init__(self,channel):
         self.channel=channel
+        self.arrivals=ArrivalTimes()
         # Local continuity guard. Never pass this generation to the phone or logs.
         self.generation=secrets.token_hex(8)
         self.slot=asyncio.Lock()
@@ -298,6 +332,7 @@ class Session:
                 result=await asyncio.wait_for(asyncio.shield(self.pending),12)
             require(owns())
             data=project(op,json.loads(result))
+            self.arrivals.observe(op,data)
             if op=='inspect':
                 self.caption_capable=data.get('captions') is True
                 if not self.caption_capable:self.caption_expected=None
@@ -550,7 +585,14 @@ async def bulletin(root,data):
     op=bulletin_op(data)
     if not op:return dict(ok=False)
     scope=(await request(root,'status')).get('session')
-    if not scope or (await request(root,'inspect',scope=scope)).get('bulletin') is not True:return dict(ok=False)
+    if not scope:return dict(ok=False)
+    # Contended reads may retry before the sole mutation on this lease.
+    for _ in range(16):
+        view=await request(root,'inspect',scope=scope)
+        if view.get('bulletin') is True:break
+        if view.get('error')!='busy':return dict(ok=False)
+        await asyncio.sleep(.05)
+    else:return dict(ok=False)
     ack=await request(root,op,scope=scope)
     return dict(ok=ack.get('ok') is True and (await request(root,'status')).get('session')==scope)
 

@@ -675,7 +675,7 @@ final class PhoneProviders {
             else fail("blocked");
         }
         @Override void receive(String type,String value){
-            if(!"handoff".equals(type)){super.receive(type,value);return;}
+            if(!"handoff".equals(type)&&!"tool-status".equals(type)){super.receive(type,value);return;}
             if(valid())web.post(()->{
                 if(allowed()&&voice.started()&&running.get(CODEX)==turn)listener.event(type,value);
             });

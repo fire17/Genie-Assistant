@@ -69,6 +69,8 @@ async function check(browser,html,width,height,dir){
   }
   await el('Volume').evaluate(b=>b.click());assert.deepEqual(await p.evaluate(()=>fixture.volumes),[]);
   await el('Volume').tap();assert.deepEqual(await p.evaluate(()=>fixture.volumes),[first.id]);
+  await event('local-text','early');await event('tool-status','invalid');
+  assert.equal(await el('LocalText').innerText(),'');assert.equal(await el('ToolStatus').innerText(),'');
   await event('local-tool','🧪',2);await proof('Tool','waiting');
   await event('listening');assert.equal(await p.locator('#releaseSheet').count(),0);
   await event('transcript','<b>local-tool 🧪 lab-reply</b>');
@@ -102,6 +104,16 @@ async function check(browser,html,width,height,dir){
   }
   assert.match(await el('Handoff').innerText(),/4/);
   await event('lab-answer','<b>test</b>');assert.equal(await el('Answer').innerText(),'<b>test</b>');
+  await event('transcript','local-tool ❤ lab-reply');await event('assistant-caption','local-tool ❤ lab-reply');
+  await event('local-text','<b>❤</b>');await event('local-text','x'.repeat(161));
+  assert.equal(await el('LocalText').innerText(),'<b>❤</b>');assert.equal(await el('LocalText').locator('b').count(),0);
+  assert.equal(await el('Reply').innerText(),'local-tool ❤ lab-reply');await proof('Tool','waiting');await proof('Agent','waiting');
+  for(const code of ['unavailable','invalid']){
+   await event('tool-status',code);await event('tool-status','invalid extra');
+   assert.equal(await el('ToolStatus').getAttribute('data-code'),code);await fits(el('ToolStatus'))
+  }
+  await event('local-text','🎤'.repeat(160));assert.equal(await el('LocalText').innerText(),'🎤'.repeat(160));
+  assert.equal(await el('ToolStatus').innerText(),'');await fits(el('LocalText'));await fits(el('Answer'));
   await event('lab-answer','x'.repeat(161));assert.equal(await el('Answer').innerText(),'<b>test</b>');
   await proof('Agent','waiting');
   await event('transcript-done',dir==='rtl'?'מה קורה עכשיו?':'What is happening now?');
@@ -112,6 +124,13 @@ async function check(browser,html,width,height,dir){
   await event('lab-reply','🐈',1613);await proof('Agent','verified');
   await event('handoff','pending');await proof('Agent','verified');
   assert.match(await el('Agent').innerText(),/1.61 s/);assert.match(await el('Tool').innerText(),/32 ms/);
+  const icon=id=>el(id).locator('span').innerText();
+  await event('local-tool','❤️',7);assert.equal(await icon('Tool'),'❤️');assert.equal(await icon('Agent'),'🐈');
+  await event('lab-reply','❤',1);assert.equal(await icon('Agent'),'🐈');
+  await event('lab-pending','❤',0);await proof('Agent','pending');assert.equal(await icon('Agent'),'');
+  await event('lab-reply','❤',80);await proof('Agent','verified');assert.equal(await icon('Agent'),'❤');
+  await event('tool-status','ending');assert.equal(await el('ToolStatus').getAttribute('data-code'),'ending');
+  assert.equal(await icon('Tool'),'❤️');assert.match(await el('Agent').innerText(),/80 ms/);
   const bar=p.locator('#deviceDevBar');
   assert(await p.evaluate(()=>genieDevBulletin('בדיקה • '+('A'.repeat(150)))));
   await fits(bulletin);await fits(bar);await fits(el('Tool'));await fits(el('Agent'));await el('Dock').tap();await fits(bar);await fits(bulletin);

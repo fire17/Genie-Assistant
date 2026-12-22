@@ -163,18 +163,22 @@ dialog #deviceDevBar #deviceDevLiveOpen,#jerryLive #deviceDevBar #deviceDevLiveO
 #deviceDevBar #deviceDevLiveVolume:is([data-route=muted],[data-route=focus-denied],[data-route=interrupted]){
  color:#ffdbb2;background:#ffb06e20
 }
-#deviceDevLiveHandoff{grid-column:1/-1;font-size:11px;font-weight:550;overflow-wrap:anywhere}
-#deviceDevLiveHandoff:empty{display:none}
-#deviceDevLiveHandoff:is([data-step=expired],[data-step=failed]){color:#ffd5a9}
+:is(#deviceDevLiveToolStatus,#deviceDevLiveHandoff){grid-column:1/-1;font-size:11px;font-weight:550;overflow-wrap:anywhere}
+:is(#deviceDevLiveToolStatus,#deviceDevLiveHandoff):empty{display:none}
+#deviceDevLiveToolStatus:not([data-code=ending]),#deviceDevLiveHandoff:is([data-step=expired],[data-step=failed]){color:#ffd5a9}
 
-#deviceDevLiveAnswer{grid-column:1/-1;overflow-wrap:anywhere;white-space:normal;padding:5px 8px;
+:is(#deviceDevLiveLocalText,#deviceDevLiveAnswer){grid-column:1/-1;overflow-wrap:anywhere;white-space:normal;padding:5px 8px;
  font:500 13px/1.34 Heebo,system-ui,sans-serif;color:#eee6ff;max-height:66px;overflow-y:auto;touch-action:pan-y}
-#deviceDevLiveAnswer:empty{display:none}
+#deviceDevLiveLocalText::before,#deviceDevLiveAnswer::before{font-size:11px;font-weight:700}
+#deviceDevLiveLocalText::before{content:"Codex · ";color:#a9faec}
+#deviceDevLiveAnswer::before{content:"Lab · ";color:#dfcaff}
+#deviceDevLiveProofs:has(#deviceDevLiveLocalText:not(:empty)):has(#deviceDevLiveAnswer:not(:empty)) > :is(#deviceDevLiveLocalText,#deviceDevLiveAnswer){grid-column:auto}
+:is(#deviceDevLiveLocalText,#deviceDevLiveAnswer):empty{display:none}
 @media(max-height:380px){
  #deviceDevBar[data-live-dock=top]{top:max(5px,var(--lab-top,env(safe-area-inset-top)))}
  #deviceDevBar[data-live-dock=bottom]{bottom:max(5px,var(--lab-bottom,env(safe-area-inset-bottom)))}
- #deviceDevLiveAnswer{max-height:36px}
- #deviceDevBar:has(#deviceDevBulletin) #deviceDevLiveAnswer{display:none}
+ :is(#deviceDevLiveLocalText,#deviceDevLiveAnswer){max-height:36px}
+ #deviceDevBar:has(#deviceDevBulletin) :is(#deviceDevLiveLocalText,#deviceDevLiveAnswer){display:none}
 }
 
 #deviceDevLiveCaptions{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);

@@ -38,7 +38,8 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         main.postDelayed(routeCheck,1000);
     }
     private final Runnable expiry=()->clearHandoff("expired");
-    String route="unknown",handoffPhase="idle";
+    String route="unknown",handoffPhase="idle",toolPhase="idle";
+    private boolean ending;
     private final Handler main=new Handler(Looper.getMainLooper());
     private boolean listening,closed,captionPosted,hebrew,requested;
     private String caption="";
@@ -136,7 +137,11 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
             send(owner,key,"route",route,0);return;
         }
         if(!listening||data==null)return;
-        if("handoff".equals(type)){
+        if("tool-status".equals(type)){
+            toolPhase=data;
+            send(owner,key,type,data,0);
+        }else if("handoff".equals(type)){
+            toolPhase="delegated";
             send(owner,key,"local-handoff",data,0);
         }else if("assistantDelta".equals(type)){
             replyCaption=tail(replyCaption+data);
@@ -168,7 +173,18 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     public boolean emoji(String tool,String value){
         long at=now();
         if(!listening||!allowed())return false;
+        if(ending)return false;
+        if("hang_up".equals(tool)){
+            ending=true;toolPhase="ending";send(owner,key,"tool-status","ending",0);
+            main.postDelayed(()->{if(owner.devLive==this)stop("stopped");},1500);
+            return true;
+        }
+        if("display_text".equals(tool)){
+            if(value.isEmpty())return false;
+            toolPhase="text";send(owner,key,"local-text",value,0);return true;
+        }
         if("send_to_agent".equals(tool)){
+            toolPhase="lab";
             if(!lab||value.isEmpty())return false;
             if(!pendingId.isEmpty())clearHandoff("expired");
             phase("pending");
@@ -180,13 +196,13 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         String symbol=DevLiveProof.symbol(value);
         if(symbol.isEmpty())return false;
         if("live_emoji".equals(tool)){
-            DeviceDev.reportLive(lease,"local","none");
+            toolPhase="local";DeviceDev.reportLive(lease,"local","none");
             send(owner,key,"local-tool",symbol,speechStart>0?Math.max(0,at-speechStart):0);
         }else if("lab_emoji".equals(tool)){
             String id=UUID.randomUUID().toString().replace("-","").substring(16);
             if(!proof.offer(id,symbol,at))return false;
             main.removeCallbacks(expire);main.postDelayed(expire,DevLiveProof.TTL);
-            DeviceDev.reportLive(lease,"pending","none");
+            toolPhase="lab";DeviceDev.reportLive(lease,"pending","none");
             send(owner,key,"lab-pending",symbol,0);
         }else return false;
         speechStart=0;
