@@ -1,5 +1,13 @@
 [
   {
+    "version": 238,
+    "title": {"he": "איש קשר אחד, כמה מספרים", "en": "One contact, multiple numbers"},
+    "changes": {
+      "he": ["בשיחה מאוחדת אפשר לראות גם הודעות SMS ממספרים אחרים של אותו איש קשר. מעבר בין מספרים מסומן בשיחה.", "פותחים את פרטי איש הקשר כדי לראות מספרים, תוויות ופרטים נוספים מהמכשיר. אפשר לבחור בדיוק לאיזה מספר להשיב."],
+      "en": ["Unified chats include SMS from other numbers on the same device contact. A small label shows when the number changes.", "Open contact details to see saved numbers, labels and more information from your phone. Choose the exact number for a reply."]
+    }
+  },
+  {
     "version": 237,
     "title": {"he": "SMS גם לאיש קשר חדש", "en": "Start an SMS conversation"},
     "changes": {

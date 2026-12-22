@@ -239,6 +239,15 @@ function openChatInfo(entry=null){
   const group=node('div','infoBlock'),settings=node('div','infoBlock profileSettings');
   body.append(hero,shortcuts);
   if(person.wa){
+   if(window.chatFeeds?.canDeviceCard?.(person)){
+    const contact=item('contactBook',l('איש קשר במכשיר','Device contact'),l('מספרי טלפון ופרטים נוספים','Phone numbers and other details'),()=>{
+     if(active===person&&contact.isConnected)window.chatFeeds.deviceCard(person,()=>{
+      if(active!==person)return closeChatInfo();
+      openChatInfo();chatInfo.restoreTo=backTarget
+     })
+    });
+    contact.dataset.deviceCard='';group.append(contact)
+   }
    if(window.genieFriends?.eligible(person))group.append(item('agents',window.genieFriends.title(),window.genieFriends.label(person),()=>window.genieFriends.open(person)));
    if(person.group)window.waChat.groupProfile(person,group,show,profile,body,item);
    if(typeof window.GenieWhatsApp?.videoApp==='function')group.append(item('snap',l('שיחת וידאו ב־WhatsApp','Video call in WhatsApp'),l('פתיחת האפליקציה והתחלת השיחה משם','Open WhatsApp to start the call'),()=>window.GenieWhatsApp.videoApp(person.group?'':person.jid)));

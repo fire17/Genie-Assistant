@@ -2152,6 +2152,30 @@ main #stage[dir=ltr]{direction:ltr}
 #glass .gcRecording.cancelling .gcFinish{background:#ffbec3}
 #glass .gcRecording.gcRecordingChoice .noteActions button{flex:1}
 #glass .gcRecording.gcRecordingChoice .noteMeter{grid-column:1/-1}
+#chatInfo .deviceCard{max-width:580px;margin-inline:auto;overflow-wrap:anywhere}
+.deviceIdentity{display:flex;align-items:center;gap:13px;padding:12px 4px 0;font-size:23px;font-weight:610}
+.deviceIdentity>span{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:var(--silica);color:var(--ink);box-shadow:inset 0 1px 1px #fffb}
+#chatInfo .deviceIdentity svg{width:25px;height:25px}
+#chatInfo .deviceCard .deviceNumber,.deviceField{padding:13px 16px}
+.deviceNumber+.deviceNumber,.deviceField+.deviceField{border-top:1px solid #effaff19}
+.deviceNumber{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:66px;text-align:start}
+#chatInfo button.deviceNumber:is(:hover,:active){background:#ade9ff14}
+.deviceLine{min-width:0;display:grid;gap:3px;justify-items:start}
+.deviceType,.deviceField dt{font-size:13px;color:var(--dim);font-weight:490}
+.deviceType{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.devicePrimary,.deviceSms{background:#94f9e61a;color:var(--ice);border-radius:20px;font-size:12px;padding:2px 8px}
+.devicePhone{font-size:17px;font-weight:520;font-variant-numeric:tabular-nums}
+.deviceSms{display:flex;align-items:center;gap:5px;flex:none;padding:8px 11px;font-size:14px;font-weight:600}
+#chatInfo .deviceSms svg{width:17px;height:17px}
+.deviceCard dl,.deviceCard dd{margin:0}
+.deviceField dd{margin-top:3px;font-size:16px;white-space:pre-wrap;line-height:1.45;user-select:text;-webkit-user-select:text}
+@container details (min-width:580px){
+ #stage.landscape .deviceCard:has(section+section){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;max-width:900px}
+}
+#stage.landscape #chatInfo .deviceCard .deviceNumber,#stage.landscape .deviceField{padding-block:8px;min-height:60px}
+#stage.landscape .deviceIdentity{grid-column:1/-1;padding:2px 5px 0;font-size:19px}
+#stage.landscape .deviceIdentity>span{width:36px;height:36px;border-radius:12px}
+#stage.landscape .deviceCard .pageSection{margin-top:12px}
 /* The listening card shares the same 390-unit space and light field as the phone. */
 #stage #gcLayer[hidden],#gcLayer [hidden]{display:none!important}
 #stage #gcLayer{position:absolute;z-index:6;left:0;top:0;transform-origin:0 0;transform:scale(var(--ratio,1));width:390px;height:903.285px;isolation:isolate;--gcMint:#93f8e1;--gcEdit:#ffc59f;--gcRepair:#ffacce;--gcAsk:#d6b7ff;--gcInk:#f6fbff;--gcQuiet:#bbcae3;color:var(--gcInk);line-height:1.38}
@@ -4250,6 +4274,16 @@ audio.waMedia[hidden]{display:none!important}
 #glass[data-room-channel]:not([data-room-channel=whatsapp]) #history > :is(.post[data-wa-id],.mediaAlbum:not([data-telegram-album]),.waLoad,.waNextPage,.waUnread,.callEvent),
 #glass[data-room-channel]:not([data-room-channel=whatsapp]) :is(#waPinned,#waScrollDate),
 #glass[data-room-channel] #history .tgLoading{display:none!important}
+
+/* Keep the phone run outside the bubble so its text, actions and timestamp
+   keep their own dimensions. International numbers always read left to right. */
+#history .contactLine{display:flex;align-items:center;gap:7px;width:fit-content;max-width:100%;margin:9px 0 5px;padding:4px 9px;border-radius:12px;background:#142238a8;color:#a0f3df;box-shadow:inset 0 0 0 1px #afe8fa24;font-size:11.5px;font-weight:540;line-height:1.35;pointer-events:none}
+#history .mine .contactLine{margin-inline-start:auto}
+#history .contactLine bdi:first-child,.feedSendHint .sendLine{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#history .contactLine bdi:last-child{color:#e5edff;font-variant-numeric:tabular-nums}
+#history .contactLine+.bubble{width:fit-content;max-width:100%}
+#history .mine .contactLine+.bubble{margin-inline-start:auto}
+#glass .feedSendHint .sendLine{display:inline-block;max-width:34%;margin-inline-end:6px;vertical-align:bottom;color:#9df7e6}
 .feedMark[data-source=github]{color:#e4dcff}
 .mine .feedMark[data-source=github]{color:#403660}
 #glass [data-github-pm] .ghIntro{display:flex;align-items:center;gap:12px;margin:6px;font-size:18px;overflow-wrap:anywhere}

@@ -72,3 +72,13 @@
 #glass[data-room-channel]:not([data-room-channel=whatsapp]) #history > :is(.post[data-wa-id],.mediaAlbum:not([data-telegram-album]),.waLoad,.waNextPage,.waUnread,.callEvent),
 #glass[data-room-channel]:not([data-room-channel=whatsapp]) :is(#waPinned,#waScrollDate),
 #glass[data-room-channel] #history .tgLoading{display:none!important}
+
+/* Keep the phone run outside the bubble so its text, actions and timestamp
+   keep their own dimensions. International numbers always read left to right. */
+#history .contactLine{display:flex;align-items:center;gap:7px;width:fit-content;max-width:100%;margin:9px 0 5px;padding:4px 9px;border-radius:12px;background:#142238a8;color:#a0f3df;box-shadow:inset 0 0 0 1px #afe8fa24;font-size:11.5px;font-weight:540;line-height:1.35;pointer-events:none}
+#history .mine .contactLine{margin-inline-start:auto}
+#history .contactLine bdi:first-child,.feedSendHint .sendLine{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#history .contactLine bdi:last-child{color:#e5edff;font-variant-numeric:tabular-nums}
+#history .contactLine+.bubble{width:fit-content;max-width:100%}
+#history .mine .contactLine+.bubble{margin-inline-start:auto}
+#glass .feedSendHint .sendLine{display:inline-block;max-width:34%;margin-inline-end:6px;vertical-align:bottom;color:#9df7e6}

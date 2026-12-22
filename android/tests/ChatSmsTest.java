@@ -5,7 +5,66 @@ import java.util.Arrays;
 /** Pure synthetic cases. No Android runtime, SIM, inbox or contacts needed. */
 public final class ChatSmsTest {
     private static void check(boolean condition){if(!condition)throw new AssertionError();}
+    private static void contacts(){
+        String a="+12025550123",b="+12025550124",local="2025550123";
+        check(a.equals(SmsRules.contactNumber("+1 (202) 555-0123",null)));
+        check(a.equals(SmsRules.contactNumber("\u200e+1\u00a0202\u202f555\u20110123\u200f",null)));
+        check("".equals(SmsRules.contactNumber("1-202-555-0123 x12",a)));
+        check(a.equals(SmsRules.contactNumber("(202) 555-0123",a)));
+        check("".equals(SmsRules.contactNumber(local,null)));
+        check("".equals(SmsRules.contactNumber(a,b)));
+        check("".equals(SmsRules.contactNumber(a+",123",a)));
+        check("".equals(SmsRules.contactNumber(null,a)));
+
+        SmsRules.Owner exact=new SmsRules.Owner(a);
+        exact.add(21,"5550123","");
+        exact.add(21,b,b);
+        check(exact.id==0);
+        exact.add(27,local,a);
+        exact.add(27,a,a);
+        check(exact.id==27&&a.equals(exact.number));
+        exact.add(42,a,a);
+        exact.add(27,a,a);
+        check(exact.id<0&&exact.number.isEmpty());
+        SmsRules.Owner conflicting=new SmsRules.Owner(a);
+        conflicting.add(27,a,a);
+        conflicting.add(42,a,"");
+        check(conflicting.id<0);
+
+        // An imported local address needs its own exact number, not a
+        // regional guess or a fuzzy provider match on its last digits.
+        SmsRules.Owner imported=new SmsRules.Owner(local);
+        imported.add(27,a,a);
+        imported.add(27,"5550123",a);
+        check(imported.id==0);
+        imported.add(27,"(202) 555-0123",a);
+        check(imported.id==27&&a.equals(imported.number));
+        imported.add(27,local,b);
+        check(imported.id<0);
+        SmsRules.Owner missing=new SmsRules.Owner(local);
+        missing.add(27,local,"");
+        check(missing.id<0);
+
+        SmsRules.PhoneSet set=new SmsRules.PhoneSet();
+        set.add(a,"Home",0,a);set.add(b,"Mobile",0,b);set.add(local,"Unknown",3,local);
+        check(set.labels.size()==2&&set.primary().isEmpty());
+        check(set.addresses.size()==2&&!set.addresses.contains(local));
+        set.add(a,"Mobile",0,"(202) 555-0123");
+        check(set.addresses.containsAll(Arrays.asList(a,b,local,"(202) 555-0123")));
+        set.add(a,"Mobile",0,"2025550123;extension");
+        set.add(a,"Mobile",0,"+12025550125");
+        check(set.addresses.size()==4);
+        set.add(a,"Main",1,a);check(a.equals(set.primary()));
+        set.add(b,"Mobile",2,b);check(b.equals(set.primary()));
+        set.add(a,"Home",2,a);check(set.primary().isEmpty());
+        set.add(b,"Office",3,b);set.add(b,"Other",1,b);
+        check(b.equals(set.primary())&&"Office".equals(set.labels.get(b)));
+        check("א".equals(SmsRules.bounded("א🌟ב",2)));
+        check("א".equals(SmsRules.bounded(" \u202eא\u2069 ",32)));
+        check(SmsRules.bounded(null,32).isEmpty());
+    }
     public static void main(String[] args){
+        contacts();
         String target="+12025550123";
         check(SmsRules.numeric("+1 (202) 555-0123").equals(target));
         check(SmsRules.valid(target,"Testing"));
@@ -70,6 +129,6 @@ public final class ChatSmsTest {
         SmsRules.Parts success=new SmsRules.Parts(2);
         check(success.record(1,true)==null&&"sent".equals(success.record(0,true)));
         check("failed".equals(new SmsRules.Parts(1).record(0,false)));
-        System.out.println("SMS thread recipients, SIM matching, cursors, revocation, locked reads and per-part sent outcomes passed");
+        System.out.println("SMS multi-number contacts, ambiguity, imported numbers, thread recipients, SIM matching, cursors, revocation, locked reads and per-part sent outcomes passed");
     }
 }

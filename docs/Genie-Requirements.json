@@ -1321,11 +1321,11 @@
             },
             {
               "id": "R395",
-              "request": "Show a contact once with a chronological timeline and a source icon on each message across linked services. Keep unrelated people and groups separate.",
+              "request": "Show a contact once with a chronological timeline and a source icon on each message across linked services. Recognize distinct verified numbers on a device contact and show when the source number changes. Keep unrelated people and groups separate.",
               "progress": 96,
-              "quality": "verified",
-              "priority": 1,
-              "note": "Offline fixtures cover WhatsApp linked identifiers, SMS and Telegram using a matching international number, timestamps, badges, hidden numbers, duplicate identities, changed numbers and group exclusion. For a hidden Telegram number or Gmail thread, a session link to a phone contact requires explicit confirmation. No name matching. Confirm with live linked accounts."
+              "quality": "good",
+              "priority": 0,
+              "note": "Android fixtures combine one WhatsApp history with several SMS numbers, including newly arriving threads and a hidden SMS source on Main. Each number change has a label. Distinct WhatsApp accounts keep their own histories. Exact international numbers and explicit session links remain available. No name matching. Verify Android contact aggregation, number changes and revocation on hardware."
             },
             {
               "id": "R396",
@@ -1832,8 +1832,16 @@
               "note": "Build 121 requested missing read permissions once. Android build 237 combines provider observers, unlock refresh and an unlocked foreground check of the latest SMS ID every ten seconds. Synthetic tests cover refresh bursts, thread updates, draft preservation, permission revocation and locked reads. Verify delayed and missed notifications on devices. SMS only. MMS and RCS are outside this connector."
             },
             {
+              "id": "R470",
+              "request": "Show all verified numbers, labels, the primary number and additional device contact fields. Choose a specific reply number or follow the most recent sender. Protect a draft if a different line becomes active.",
+              "progress": 94,
+              "quality": "good",
+              "priority": 0,
+              "note": "Synthetic Android contact and browser tests cover multiple SMS threads, primary flags, number normalization, ambiguous and overlapping records, first-message routing, destination changes while typing, and permission loss. Extended details such as email, company, postal address and events are fetched only on an explicit card open. Test a real address book and carrier callbacks on a dual-SIM device."
+            },
+            {
               "id": "R469",
-              "request": "Choose SMS for a contact with a known phone number, even before the first SMS. Offer WhatsApp when linked and let people pick a number from Android contacts.",
+              "request": "Choose SMS for a contact with a known phone number, even before the first SMS. Offer WhatsApp when linked and let people pick a number from Android contacts or another verified number on the same card.",
               "progress": 95,
               "quality": "good",
               "priority": 1,

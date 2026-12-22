@@ -1,0 +1,24 @@
+#chatInfo .deviceCard{max-width:580px;margin-inline:auto;overflow-wrap:anywhere}
+.deviceIdentity{display:flex;align-items:center;gap:13px;padding:12px 4px 0;font-size:23px;font-weight:610}
+.deviceIdentity>span{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:var(--silica);color:var(--ink);box-shadow:inset 0 1px 1px #fffb}
+#chatInfo .deviceIdentity svg{width:25px;height:25px}
+#chatInfo .deviceCard .deviceNumber,.deviceField{padding:13px 16px}
+.deviceNumber+.deviceNumber,.deviceField+.deviceField{border-top:1px solid #effaff19}
+.deviceNumber{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:66px;text-align:start}
+#chatInfo button.deviceNumber:is(:hover,:active){background:#ade9ff14}
+.deviceLine{min-width:0;display:grid;gap:3px;justify-items:start}
+.deviceType,.deviceField dt{font-size:13px;color:var(--dim);font-weight:490}
+.deviceType{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.devicePrimary,.deviceSms{background:#94f9e61a;color:var(--ice);border-radius:20px;font-size:12px;padding:2px 8px}
+.devicePhone{font-size:17px;font-weight:520;font-variant-numeric:tabular-nums}
+.deviceSms{display:flex;align-items:center;gap:5px;flex:none;padding:8px 11px;font-size:14px;font-weight:600}
+#chatInfo .deviceSms svg{width:17px;height:17px}
+.deviceCard dl,.deviceCard dd{margin:0}
+.deviceField dd{margin-top:3px;font-size:16px;white-space:pre-wrap;line-height:1.45;user-select:text;-webkit-user-select:text}
+@container details (min-width:580px){
+ #stage.landscape .deviceCard:has(section+section){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;max-width:900px}
+}
+#stage.landscape #chatInfo .deviceCard .deviceNumber,#stage.landscape .deviceField{padding-block:8px;min-height:60px}
+#stage.landscape .deviceIdentity{grid-column:1/-1;padding:2px 5px 0;font-size:19px}
+#stage.landscape .deviceIdentity>span{width:36px;height:36px;border-radius:12px}
+#stage.landscape .deviceCard .pageSection{margin-top:12px}
