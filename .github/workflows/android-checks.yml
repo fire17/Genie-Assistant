@@ -163,7 +163,6 @@ jobs:
           node android/test-supergenie.cjs
           node android/test-chat-link.cjs
           node android/test-realtime.cjs
-          node android/test-jerry-live.cjs
           node src/visual/test.cjs
           node src/visual/behavior.test.cjs
           node src/visual/discovery.test.cjs
@@ -182,6 +181,19 @@ jobs:
           node android/test-friends.cjs
           node android/test-avatar-restore.cjs
           node android/test-profile.cjs
+  jerry-voice:
+    # Full duplex browser calls continue independently of long inbox tests.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the packaged Jerry call flow and remote audio
+        run: |
+          npm install --prefix "$RUNNER_TEMP/viewport" --no-fund --no-audit --ignore-scripts playwright-core@1.58.2
+          export NODE_PATH="$RUNNER_TEMP/viewport/node_modules"
+          node android/test-jerry-live.cjs
   linked-chat:
     runs-on: ubuntu-24.04
     # The full linked-chat suite can exceed six minutes before its last two

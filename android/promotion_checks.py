@@ -9,7 +9,7 @@ from ship import gh
 
 REPO = 'fire17/Genie-Assistant'
 API = f'repos/{REPO}/actions'
-REQUIRED = {'checks', 'whatsapp', 'viewport', 'agent-chats', 'linked-chat', 'chat-media'}
+REQUIRED = {'checks', 'whatsapp', 'viewport', 'agent-chats', 'jerry-voice', 'linked-chat', 'chat-media'}
 PENDING = {'requested', 'queued', 'waiting', 'pending', 'in_progress'}
 
 

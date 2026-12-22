@@ -1,5 +1,13 @@
 [
   {
+    "version": 262,
+    "title": {"he": "מסלול שמע נוסף לג׳רי", "en": "A new audio path for Jerry"},
+    "changes": {
+      "he": ["במכשירים תומכים, הקול של ג׳רי עובר ישירות מערוץ השיחה לנגן של Android גם כשמערכת השמע של הדפדפן נעצרת. אפשר להחליף פלט תוך כדי השיחה.", "בדיקת השמע מתחילה עם החיבור גם אם עדיין לא הופיעו כתוביות."],
+      "en": ["On supported devices Jerry can play the incoming voice directly through Android even when browser audio stalls. You can switch outputs during a call.", "Audio checks begin as soon as the call connects, even before captions arrive."]
+    }
+  },
+  {
     "version": 261,
     "title": {"he": "ג׳רי נפתח בנגיעה", "en": "Tap to open Jerry"},
     "changes": {

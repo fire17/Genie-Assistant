@@ -493,7 +493,11 @@ async function check(browser,html,width,height,dir){
   assert.match(await q('Status').textContent(),/connection lost|נותק/);
   assert.equal(await p.evaluate(()=>offers),5);
   await p.evaluate(()=>window.failure='');
-  if(personal)await p.evaluate(addNativeSink);
+  if(personal){
+   await p.evaluate(addNativeSink);
+   // Android can receive audio samples even if the Web Audio graph is flat.
+   await p.evaluate(()=>{window.silentGraph=typeof MediaStreamTrackProcessor==='function'})
+  }
   await p.getByRole('button',{name:'Live 1.1',exact:true}).tap();
   await tap('Start');await q('Mute').waitFor();
   assert.equal(await q('Version').textContent(),'gpt-live-1.1-codex');
@@ -505,6 +509,16 @@ async function check(browser,html,width,height,dir){
    await p.evaluate(()=>genieJerryEvent(key,'pcm',sideTone));
    await p.waitForTimeout(300);
    assert(await p.evaluate(()=>!sidePlaying()&&!sideStarts&&!pcm.bad&&isSilent()));
+   if(await p.evaluate(()=>window.silentGraph)){
+    await p.waitForFunction(()=>parseFloat(document.getElementById('jerryLine').style.getPropertyValue('--power'))>0);
+    await switchOutput();await p.waitForFunction(()=>directPlaying());
+    const delivered=await p.evaluate(()=>pcm.packets);
+    await p.waitForTimeout(100);
+    assert(await p.evaluate(n=>pcm.packets===n&&!overlap,delivered));
+    await switchOutput();await switchOutput();
+    await p.waitForFunction(n=>pcm.packets>n&&document.querySelector('#jerryLive audio').muted,delivered);
+    await p.evaluate(()=>window.silentGraph=false)
+   }
    const beforeMute=await p.evaluate(()=>pcm.silences);
    await tap('Sound');
    const quiet=await p.evaluate(()=>({...pcm}));
@@ -580,7 +594,7 @@ async function check(browser,html,width,height,dir){
    assert.deepEqual(await p.evaluate(()=>[starts,offers,tracks.length]),[0,0,0]);
    await p.evaluate(()=>{
     // Keep only the approved event names, never an unexpected payload.
-    const allowed=new Set(['call_connect','call_listen','call_speak','call_end','call_error','connection']);
+    const allowed=new Set(['call_connect','call_listen','call_speak','call_end','call_error','connection','service','configuration','unavailable']);
     window.callStory=[];window.unsafeStory=false;window.holdTone=true;
     GenieHost.story=function(kind,name){
      if(arguments.length===2&&kind==='event'&&allowed.has(name))callStory.push(name);
@@ -610,7 +624,30 @@ async function check(browser,html,width,height,dir){
    const retried=['call_connect','call_listen','call_speak','call_end','call_connect','call_error','connection','call_end'];
    await story(...retried);
    await tap('Close');await inboxReady();
-   await story(...retried)
+   await story(...retried);
+   // A connected call with a caption and silent incoming packets needs
+   // different diagnostics from a failed connection. Never export text.
+   await p.evaluate(()=>{window.failure='';window.callStory=[];window.holdTone=true});
+   n=await reopen();
+   await p.evaluate(()=>genieJerryEvent(key,'assistantDone','Synthetic silent response'));
+   await p.waitForFunction(()=>/No voice signal|התקבל שקט/.test(document.getElementById('jerryStatus').textContent));
+   await story('call_connect','call_listen');
+   await tap('End');await verifyExit(n);await inboxReady();
+   await story('call_connect','call_listen','call_error','service','call_end');
+   // A suspended graph must not obstruct native playback. The real
+   // receiver is fed a synthetic tone after the graph has stopped.
+   if(await p.evaluate(()=>typeof MediaStreamTrackProcessor==='function')){
+    await p.evaluate(addNativeSink);
+    await p.evaluate(()=>{window.callStory=[];window.beginTone=null});
+    n=await reopen();
+    await p.evaluate(async()=>{await outputGain.context.suspend();beginTone()});
+    await p.waitForFunction(()=>pcm.tone&&callStory.includes('call_speak'));
+    await p.waitForTimeout(650);
+    assert(await p.evaluate(()=>outputGain.context.state==='suspended'&&!overlap&&!pcm.bad&&document.querySelector('#jerryLive audio').muted));
+    await tap('End');await verifyExit(n);await inboxReady();
+    await story('call_connect','call_listen','call_speak','call_end');
+    console.log('Jerry decoded remote tone with suspended audio graph')
+   }
   }
   for(let i=0;i<5;i++)await title.tap();
   assert.equal(await q('Key').count(),0);
