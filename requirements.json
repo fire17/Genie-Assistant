@@ -4133,10 +4133,10 @@
             {
               "id": "R-UI-EMERGENCE",
               "request": "Let Genie compose a new behavior during a conversation from authorized events, data and actions, preview it live, refine it by interruption and let the owner keep or undo it across surfaces.",
-              "progress": 37,
+              "progress": 45,
               "quality": "good",
               "priority": 1,
-              "note": "The vision specifies held-out combinations, reversibility, private scopes and first paint versus later refinements. A packaged Hebrew and English fixture combined search focus, a closed selector and orientation with a generated curve, verified focus after saving, then restored stock. A second synthetic surface verified independent scope and revocation. Verify live speech, account behavior and phone performance. Other surfaces, data-driven workflows, on-device inference and shared promotion remain open.",
+              "note": "The first binding selects local inbox flags independently from the drawing. Packaged and synthetic tests cover reusing a mark on a new source, changing only its shape, fresh records on undo, contact picker exclusion, a second host and revocation. Hebrew and English fixtures combine search focus, a closed selector and orientation with a generated curve, then test focus after saving and restore stock. Other surfaces, action workflows, on-device inference and shared promotion remain open.",
               "vision": 23
             },
             {
@@ -4150,26 +4150,26 @@
             {
               "id": "R-UI-SWAP",
               "request": "Let a model compose original layouts, visual functions and effects at runtime. Keep presentation independent of data bindings, events and actions. Preserve focus, scroll and active work while replacing views throughout Genie.",
-              "progress": 38,
+              "progress": 44,
               "quality": "good",
               "priority": 1,
-              "note": "The inbox pilot registers navigation, sources, search and row slots. New arrangements and bounded curve programs hot-swap in the packaged Android page. Synthetic tests retain caret, draft, scroll, action targets and stock restoration in both directions. Full component coverage, general rendering functions and physical-device timing remain open."
+              "note": "The signed 246 Android page passed isolated RTL and LTR inbox layout tests retaining the caret, draft, scroll and action targets. The next version adds independent static edge marks for the displayed unread, muted, pinned and draft flags. These are row indicators, not per-account provider facts. Full component coverage, general rendering and physical-device timing remain open."
             },
             {
               "id": "R-UI-VOICE",
               "request": "Edit while speaking to the same live model. Inspect only the relevant component, author, observe and refine across turns, with or without a screenshot. Offer the same capabilities to an explicitly authorized connected agent and future local models.",
-              "progress": 48,
+              "progress": 54,
               "quality": "good",
               "priority": 1,
-              "note": "A live speech service received synthetic Hebrew and English requests. Both first tool calls changed the measured search radius in the packaged Android page and produced spoken replies. Offline tests cover follow-ups, interruption, unrelated action denial, expiry and paired consent. Verify physical phones, current paired runtime, optional image context and additional model adapters."
+              "note": "With connected voice support, Android opens Talk to Genie above the inbox. The microphone requires a tap. A compact index describes allowed regions and the last numeric edit. Inspection expands one branch without reading messages. Synthetic speech in Hebrew and English changed and confirmed the measured radius. One earlier Hebrew run missed by one pixel. After tightening the instruction a two-step Hebrew trial applied 8 then 12 and spoke the final value. Offline checks cover follow-ups, interruption, access withdrawal and denial of unrelated actions. Verify repeatability on real devices and the active paired runtime. Optional image context and further model adapters remain open."
             },
             {
               "id": "R-UI-PROGRESS",
               "request": "Show a polished first result immediately, then use extra computation only where it improves the live result. Preserve user choices and target sub-millisecond activation of prepared views.",
-              "progress": 35,
+              "progress": 39,
               "quality": "good",
               "priority": 1,
-              "note": "A preloaded region contract saves discovery calls on simple edits. The renderer refines curves in idle time. Prepared activation p95 was about 0.1 ms across two 40-swap browser runs. The speech trials took about 1.7–1.8 seconds from turn commitment to application. Bounded extra model effort, deadline and downgrade checks use a synthetic evaluator. Measure device paint and connect live quality evaluation."
+              "note": "A preloaded contract saves a discovery call. The renderer refines curves during idle time. The signed 246 page measured about 0.1 ms p95 for prepared activation in two 40-swap synthetic browser runs. Live speech timing varied from under a second to several seconds for multiple steps. Browser activation excludes screen paint. Measure real devices and connect live quality evaluation. Bounded extra effort and downgrade checks still use a synthetic evaluator."
             },
             {
               "id": "R-UI-PROMOTE",

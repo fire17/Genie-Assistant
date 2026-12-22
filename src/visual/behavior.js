@@ -1,9 +1,8 @@
 // A rule names host-owned UI states. It cannot query values, run handlers,
 // create selectors or subscribe to message data. The browser re-evaluates
 // selectors locally and removing the parent sheet removes every rule.
-function compileVisualBehavior({scope, states, rules, render}) {
+function visualPredicate(states) {
   const invalid = reason => { throw new Error(reason) }
-  if (!states || !Array.isArray(rules) || rules.length > 4) invalid('behavior-rules')
   let budget = 48
   function predicate(expr, depth = 0) {
     if (--budget < 0 || depth > 5) invalid('behavior-budget')
@@ -19,6 +18,13 @@ function compileVisualBehavior({scope, states, rules, render}) {
     const tests = terms.map(term=>predicate(term,depth+1))
     return op === 'all' ? tests.join('') : ':is('+tests.join(',')+')'
   }
+  return predicate
+}
+
+function compileVisualBehavior({scope, states, rules, render}) {
+  const invalid = reason => { throw new Error(reason) }
+  if (!states || !Array.isArray(rules) || rules.length > 4) invalid('behavior-rules')
+  const predicate = visualPredicate(states)
   return rules.map((rule,index)=>{
     if (!rule || Object.getPrototypeOf(rule)!==Object.prototype ||
         Object.keys(rule).length !== 2 || !Object.hasOwn(rule,'if') || !Object.hasOwn(rule,'set') ||

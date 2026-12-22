@@ -13,7 +13,7 @@ async function exercise(browser,dir) {
   await page.setContent('<div id="stage" dir="'+dir+'"><section id="inbox">'+
     '<div class="lookup" style="position:relative"><input type="search" id="searchBox"></div>'+
     '<button id="chatKinds" aria-expanded="false">Modes</button>'+
-    '<div id="chatRows"><button class="contact"><i class="face"></i><b class="about"></b></button></div>'+
+    '<div id="chatRows"><button class="contact" data-markable><i class="face"></i><b class="about"></b></button></div>'+
     '</section><article><button>Play</button><div class="meter"></div></article></div>')
   await page.addScriptTag({content:['behavior','session','inbox'].map(src).join('\n')})
   await page.evaluate(()=>{
@@ -83,6 +83,45 @@ async function exercise(browser,dir) {
     const release=v.freeze()
     input.focus();check(radius()===16,'restored')
     release();check(radius()===0&&styles()===start,'release')
+    // Switch the source and the drawing separately. Undo must never
+    // resurrect old data or report whether a local record matched.
+    v=open();base=0
+    const pen={height:5,color:'#44ddcc',curve:['sin',['mul',15,'x']]}
+    const plot=el=>getComputedStyle(el,'::before').clipPath
+    const rowSize=()=>[row.offsetHeight,row.offsetWidth].join('x')
+    const size=rowSize()
+    row.toggleAttribute('data-draft',true)
+    mutate('present',{changes:{marks:{from:'draft',effect:pen}}})
+    const line=plot(row),mask=JSON.stringify(call('inspect',{name:'marks'}))
+    check(line.startsWith('polygon')&&getComputedStyle(row,'::before').pointerEvents==='none','drawing')
+    row.toggleAttribute('data-draft',false)
+    check(plot(row)==='none'&&mask===JSON.stringify(call('inspect',{name:'marks'})),'private binding')
+    const other=row.cloneNode(true)
+    row.after(other)
+    other.classList.add('unseen')
+    const follow=['all','unread',['not','muted']]
+    mutate('present',{changes:{marks:{from:follow}}})
+    check(plot(other)===line&&plot(row)==='none','input changed')
+    const contact=other.cloneNode(true)
+    contact.removeAttribute('data-markable')
+    row.after(contact)
+    check(plot(contact)==='none','new contact is not a conversation')
+    contact.remove()
+    other.toggleAttribute('data-muted',true)
+    check(plot(other)==='none','provider update')
+    row.classList.add('unseen')
+    mutate('present',{changes:{marks:{effect:{...pen,curve:['abs','x']}}}})
+    check(plot(row)!==line&&plot(row)!=='none'&&plot(other)==='none','renderer changed')
+    mutate('undo');check(plot(row)===line&&plot(other)==='none','undo drawing only')
+    other.toggleAttribute('data-draft',true)
+    mutate('undo');check(plot(row)==='none'&&plot(other)===line,'undo source on fresh data')
+    for (const proposal of [{from:'constructor'},{from:'unread, body'},{from:['any','unread','contactName']},
+          {effect:wave},{order:['body']},{when:[]},{opacity:0}]){
+      const result=call('present',{changes:{marks:proposal}})
+      check(result.error&&result.revision===base&&plot(other)===line,'bad binding')
+    }
+    check(size===rowSize()&&document.activeElement===input,'geometry and focus')
+    v.close();check(plot(other)==='none'&&styles()===start,'release drawing')
     // The runtime is independent of the inbox and knows no playback command.
     const player=stage.querySelector('article')
     const playerView=openVisualSession({root:player,authorized:()=>true,signal:controller.signal,

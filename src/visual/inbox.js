@@ -23,6 +23,15 @@ const inboxVisualRegions = {
   }
 }
 
+// The same paint program can follow different host-projected records.
+// Each new or recycled row is matched locally. No values enter the index.
+inboxVisualRegions.marks = {
+  role:'row edge drawing', selector:inboxVisualRegions.rows.selector+'[data-markable]',
+  decoration:6, edge:'start', signals:Object.freeze({
+    unread:'.unseen', pinned:'[data-pinned]', muted:'[data-muted]', draft:'[data-draft]'
+  })
+}
+
 // No live values cross the bridge. A state contract belongs to one surface.
 // Keep :has() selectors shallow. The host controls all IDs and attributes.
 const inboxVisualStates = Object.freeze({
@@ -31,4 +40,4 @@ const inboxVisualStates = Object.freeze({
   landscape:':is(#stage.landscape *)',
   rtl:':is(#stage[dir="rtl"] *)'
 })
-for (const region of Object.values(inboxVisualRegions)) region.states = inboxVisualStates
+for (const region of Object.values(inboxVisualRegions)) if (!region.signals) region.states = inboxVisualStates

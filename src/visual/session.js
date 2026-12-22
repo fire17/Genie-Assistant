@@ -33,12 +33,14 @@ const openVisualSession = (() => {
       return (x,t) => op(a(x,t),b(x,t))
     }
     const f = compile(expr,0)
-    return (phase,steps) => {
+    return (phase,steps,vertical=false) => {
       const line = Array.from({length:steps+1},(_,i) => {
         const y = number(f(i/steps,phase),-1e9,1e9)
-        return (i*100/steps)+'% '+(50-45*Math.max(-1,Math.min(1,y))).toFixed(2)+'%'
+        const u=(i*100/steps)+'%', v=(50-45*Math.max(-1,Math.min(1,y))).toFixed(2)+'%'
+        return vertical ? v+' '+u : u+' '+v
       })
-      return 'polygon(0% 100%,'+line.join(',')+',100% 100%)'
+      return vertical ? 'polygon(0% 0%,'+line.join(',')+',0% 100%)' :
+        'polygon(0% 100%,'+line.join(',')+',100% 100%)'
     }
   }
 
@@ -51,11 +53,18 @@ const openVisualSession = (() => {
       return css+'\n'+reactive
     }
     const {selector, slots, axis, parameters, decoration} = region
-    const target = scope+' '+selector
+    // Only a display-only projection may bind to item data. No user
+    // expression can alter its geometry, action target, stacking or order.
+    if (region.signals) {
+      object(change,['from','effect'])
+      if (!change.effect || change.effect.period !== undefined) fail('static-effect')
+    }
+    const match = region.signals ? ':where('+visualPredicate(region.signals)(change.from)+')' : ''
+    const target = scope+' '+selector+match
     const pieces = []
     const slotNames = Object.keys(slots || {})
     const keys = Object.keys(parameters || {})
-    object(change,[...keys,...(slots?['order']:[]),...(decoration?['effect']:[])])
+    object(change,[...keys,...(region.signals?['from']:[]),...(slots?['order']:[]),...(decoration?['effect']:[])])
     if (!Object.keys(change).length) fail('empty-change')
     // A transparent wrapper cannot apply a gap by itself. When only a gap
     // is requested, materialize the host's original arrangement.
@@ -85,6 +94,12 @@ const openVisualSession = (() => {
       const color = effect.color
       if (typeof color !== 'string' || color.length!==7 || !/^#[\da-f]{6}$/i.test(color)) fail('color')
       const plot = curve(effect.curve)
+      // No per-record animation. The marker occupies space inside the
+      // existing gutter and never participates in hit testing or layout.
+      if (region.edge==='start') {
+        return target+'::before{content:"";position:absolute;inset-block:17%;inset-inline-start:1px;width:'+
+          height+'px;pointer-events:none;opacity:.85;background:'+color+';clip-path:'+plot(0,steps,true)+'}'
+      }
       const layer = target+'::after'
       pieces.push(layer+'{content:"";position:absolute;inset: auto 12% 0;height:'+height+
         'px;pointer-events:none;opacity:.7;animation:none;background:'+color+';clip-path:'+plot(0,steps)+'}')
@@ -185,7 +200,7 @@ const openVisualSession = (() => {
             !Object.keys(change).length) fail('empty-change')
         spec[name] = {...spec[name],...change}
         for (const key of Object.keys(change)) {
-          if (Object.hasOwn(regions[name].parameters || {},key)) last = {name,key}
+          if (Object.hasOwn(regions[name].parameters || {},key)) last = {name,key,value:change[key]}
         }
       }
       const id = 'view'+(++serial)
@@ -230,18 +245,19 @@ const openVisualSession = (() => {
         if (typeof input !== 'string' || input.length>8192) fail('packet')
         const q = JSON.parse(input)
         object(q,['op','base','name','changes','candidate','delta'])
-        if (q.op === 'catalog') return {revision,regions:names.slice(),
+        if (q.op === 'catalog') return {revision,regions:names.slice(),customized:Object.keys(history[index].spec),
           last:history[index].last && {...history[index].last}, operations:Object.keys(ops),
           commands:['inspect','prepare','apply','present','adjust','undo','redo','stock',...(shift?['move']:[])],
           ...(shift?{shift:history[index].offset}:{})}
         if (q.op === 'inspect') {
           if (typeof q.name !== 'string' || !names.includes(q.name)) fail('unknown-region')
           const region = regions[q.name]
-          const node = root.querySelector(region.selector)
+          // The contract describes ports, never whether or how many rows match.
+          const node = region.signals ? null : root.querySelector(region.selector)
           const rect = node?.getBoundingClientRect()
           const bounds = rect ? [rect.x,rect.y,rect.width,rect.height].map(Math.round) : null
           const ranges = Object.fromEntries(Object.entries(region.parameters || {}).map(([k,v])=>[k,v.slice(1)]))
-          return {revision,...(region.states?{states:Object.keys(region.states)}:{}),role:region.role,axis:region.axis,slots:Object.keys(region.slots||{}),
+          return {revision,...(region.signals?{signals:Object.keys(region.signals)}:{}),...(region.states?{states:Object.keys(region.states)}:{}),role:region.role,axis:region.axis,slots:Object.keys(region.slots||{}),
             bounds,ranges,direction:node && getComputedStyle(node).direction,
             decorationHeight:region.decoration,edit:structuredClone(history[index].spec[q.name] || {})}
         }

@@ -1,5 +1,13 @@
 [
   {
+    "version": 247,
+    "title": {"he": "סימונים אישיים ברשימת השיחות", "en": "Custom marks in your inbox"},
+    "changes": {
+      "he": ["בתפריט הראשי בחרו מצב זמן אמת ואז לדבר עם ג׳יני. נסו לבקש פס טורקיז דק לצד שיחות שיש בהן טיוטה.", "אפשר להעביר את אותו סימון לשיחות שלא נקראו, או לשנות רק את צורתו. ההתאמה לשיחות מתבצעת במכשיר."],
+      "en": ["Open Realtime and choose Talk to Genie. Try asking for a thin turquoise line beside chats with a draft.", "Move the same mark to unread chats or change just its shape. The phone matches the rows locally."]
+    }
+  },
+  {
     "version": 246,
     "title": {"he": "רשימת שיחות שמגיבה אליכם", "en": "A live conversation about your inbox"},
     "changes": {

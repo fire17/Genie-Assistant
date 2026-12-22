@@ -188,7 +188,8 @@ function createRealtime(link,chatFor){
   clearTimeout(saveTimer);saveTimer=setTimeout(()=>{persist();sync()},180);
  }
  function end(){
-  if(live?.voice)modal?.removeAttribute('data-voice');
+  const wasSpeaking=!!live?.voice;
+  if(wasSpeaking)modal?.removeAttribute('data-voice');
   peek(false);
   const wasLive=!!live;
   if(live){
@@ -204,7 +205,8 @@ function createRealtime(link,chatFor){
   }
   if(current)persist();
   current=null;lastTarget=null;lastMove=null;
-  if(wasLive&&modal?.querySelector('.rtSample'))modal.querySelector('.rtEdit').click();
+  if(wasSpeaking&&modal&&voiceAvailable())modal.querySelector('.rtTalk').click();
+  else if(wasLive&&modal?.querySelector('.rtSample'))modal.querySelector('.rtEdit').click();
   else sync()
  }
  function receive(p,m){
@@ -237,10 +239,11 @@ function createRealtime(link,chatFor){
     // Only host-defined identifiers, enums and numbers. Never serialize DOM text.
     const regions=Object.fromEntries(Object.entries(inboxVisualRegions).map(([name,r])=>[name,{
      slots:Object.keys(r.slots||{}),
-     ranges:Object.fromEntries(Object.entries(r.parameters).map(([key,p])=>[key,p.slice(1)])),
-     states:Object.keys(r.states||{}),decorationHeight:r.decoration
+     ranges:Object.fromEntries(Object.entries(r.parameters||{}).map(([key,p])=>[key,p.slice(1)])),
+     ...(r.signals?{signals:Object.keys(r.signals)}:{states:Object.keys(r.states||{})}),
+     decorationHeight:r.decoration
     }]));
-    return {revision:info.revision,direction:stage.dir==='rtl'?'rtl':'ltr',shift:info.shift,last:info.last,regions}
+    return {revision:info.revision,customized:info.customized,direction:stage.dir==='rtl'?'rtl':'ltr',shift:info.shift,last:info.last,regions}
    },
    present:view=>visualCommand(owner.peer,{audience:'single',view}),
    failure:()=>notice(l('התגובה התעכבה. פתחו שוב את העריכה בקול.','Response timed out. Restart voice editing.')),
@@ -273,7 +276,7 @@ function createRealtime(link,chatFor){
  function viewTitle(set,view){
   const names=Object.keys(view||{});
   if(!names.length)return desc(set);
-  const labels={search:l('חיפוש','Search'),sources:l('מקורות','Sources'),shelf:l('ניווט','Navigation'),rows:l('שיחות','Chats')};
+  const labels={marks:l('סימונים','Row marks'),search:l('חיפוש','Search'),sources:l('מקורות','Sources'),shelf:l('ניווט','Navigation'),rows:l('שיחות','Chats')};
   return names.map(k=>Object.hasOwn(labels,k)?labels[k]:'').filter(Boolean).join(' · ')
  }
  function sync(){
@@ -296,10 +299,12 @@ function createRealtime(link,chatFor){
   const altered=selectedView!==undefined||JSON.stringify(layer)!==JSON.stringify(clean(library.home));
   info.textContent=offline?l('אין גישה לאחסון. השינויים זמניים.','Storage unavailable. Changes are temporary.'):
    conflict?l('הספרייה השתנתה בחלון אחר. פתחו מחדש כדי לשמור.','Library changed in another window. Reopen to save.'):
-   live?.voice?l('עריכה בקול · המיקרופון פעיל','Voice editing · Microphone on'):
+   live?.voice?l('המיקרופון פעיל','Microphone on'):
+   modal.hasAttribute('data-conversation')?l('שינויים יישמרו רק לבחירתך','Only saved if you choose'):
    live?l('עריכה חיה עם ','Live with ')+live.peer.name:
    altered?l('תצוגה מקדימה במכשיר הזה','Preview on this device'):
-   Object.keys(layer).length?l('העיצוב שלי','My default'):'Stock Genie';
+   Object.keys(layer).length||library.homeView?l('העיצוב שלי','My default'):'Stock Genie';
+  modal.querySelector('.rtEnd').textContent=live?.voice?l('סיום ללא שמירה','Exit without saving'):l('סיום','Finish');
   modal.querySelector('.rtSave').disabled=offline||conflict||(!altered&&!live);
   modal.querySelector('.rtEnd').hidden=!live;
   modal.querySelector('.rtUndo').disabled=!altered&&!live;
@@ -341,7 +346,8 @@ function createRealtime(link,chatFor){
    const picker=modal.querySelector('.rtTarget');
    picker.value=lastTarget||(enabled('selectorGap')?'selectorGap':'searchShape');
    picker.onchange();
-   toggle.focus({preventScroll:true})
+   const focusTarget=live?.voice?modal.querySelector('.rtClose'):toggle;
+   focusTarget.focus({preventScroll:true})
   }
  }
  function close(){
@@ -411,9 +417,16 @@ function createRealtime(link,chatFor){
   const save=btn(l('שמירה כברירת מחדל','Set as default'),'rtSave',()=>setHome(layer));
   const stop=btn(l('סיום','Finish'),'rtEnd',end);
   const undo=btn(l('ביטול','Cancel'),'rtUndo',()=>{end();selectedView=undefined;restoreView();paint(library.home)});
-  tabs.append(edit,history);foot.append(undo,stop,stock,save);
-  function select(browse){
-   edit.setAttribute('aria-pressed',String(!browse));history.setAttribute('aria-pressed',String(browse));
+  const talkTab=btn(l('שיחה','Talk'),'rtTalk',()=>select(false,true));
+  tabs.append(talkTab,edit,history);foot.append(undo,stop,stock,save);
+  function select(browse,talk=false){
+   const canTalk=!live&&voiceAvailable();
+   talk=talk&&canTalk;
+   shade.toggleAttribute('data-conversation',talk);
+   talkTab.hidden=!canTalk;
+   talkTab.setAttribute('aria-pressed',String(talk));
+   title.textContent=talk?l('מה לשנות בתיבה?','What would you change?'):l('מצב זמן אמת','Realtime');
+   edit.setAttribute('aria-pressed',String(!browse&&!talk));history.setAttribute('aria-pressed',String(browse));
    body.replaceChildren();body.scrollTop=0;
    if(browse){
     const favorite=btn('','rtPersonal',()=>{end();selectedView=library.favoriteView||null;restoreView(selectedView);paint(library.favorite);select(false)});
@@ -421,13 +434,13 @@ function createRealtime(link,chatFor){
    }else{
     const demo=node('div','rtSample');
     demo.append(node('span','',l('ככה זה ייראה','Here’s the preview')),node('span','',l('מתאים לי ✨','Looks good ✨')));
-    body.append(demo);
+    if(!talk)body.append(demo);
     const agents=room?[room]:[...link.peers.values()].filter(p=>p.scope==='agent'&&p.via==='codex');
     const ready=agents.filter(p=>link.designReady(p));
     if(!live){
-     if(voiceAvailable()){
+     if(talk){
       const talk=btn('','rtStartVoice',speak);
-      talk.append(iconEl('mic'),node('bdi','',l('עריכת הרשימה בקול','Edit inbox by voice')));
+      talk.append(iconEl('mic'),node('bdi','',l('לדבר עם ג׳יני','Talk to Genie')));
       body.append(talk,node('p','',l('המיקרופון והמידות של רכיבי הממשק ישותפו עם שירות הקול. תוכן השיחות נשאר פרטי.','Voice and layout measurements go to the voice service. Chat text stays private.')))
      }
      const label=node('label','rtConsent'),check=node('input');check.type='checkbox';
@@ -447,7 +460,7 @@ function createRealtime(link,chatFor){
       body.append(label)
      }else if(!voiceAvailable())body.append(node('p','',l('אפשר לערוך כאן גם בלי חיבור. לעריכה בשיחה צריך לחבר סוכן Codex שתומך במצב זמן אמת.','Chat editing needs a connected Codex agent with Realtime support. You can edit here offline.')))
     }
-    for(const k of keys.filter(enabled)){
+    if(!talk)for(const k of keys.filter(enabled)){
      const row=node('div','rtChoices');row.dataset.key=k;
      row.setAttribute('role','group');row.setAttribute('aria-label',titleOf(k));
      Object.keys(catalog[k][2]).forEach(v=>{
@@ -469,7 +482,7 @@ function createRealtime(link,chatFor){
    if(e.shiftKey&&document.activeElement===all[0]){e.preventDefault();all.at(-1)?.focus()}
    if(!e.shiftKey&&document.activeElement===all.at(-1)){e.preventDefault();all[0]?.focus()}
   };
-  select(false);closeButton.focus({preventScroll:true})
+  select(false,true);closeButton.focus({preventScroll:true})
  }
  function background(){
   if(!document.hidden&&stage.classList.contains('in-chat'))return;

@@ -4,14 +4,14 @@ The first implementation lets a user ask for a layout or a mathematical effect t
 
 ## Paths through the system
 
-1. In Realtime, a paired Android chat task with voice access can start **Edit inbox by voice**. This starts the existing direct voice connection with an isolated response tool. It requires access to the existing voice service. It does not run an offline model. Each utterance starts with the current revision, direction, last target, allowed slots and numeric ranges, so a clear request can be applied on the first tool call. When the voice model omits a revision, the driver binds that edit to the revision supplied before inference. It never substitutes the current state at arrival. Selector moves share the same revision, undo and redo history as layout edits. The driver follows a spoken request with up to eight visual tool results within a fifteen-second continuation budget. It stops accepting edits on interruption and never forwards these calls to general phone actions. It does not share a screenshot.
+1. In Realtime, a paired Android chat task with voice access can start **Talk to Genie**. This starts the existing direct voice connection with an isolated response tool. It requires access to the existing voice service. It does not run an offline model. Each utterance starts with the current revision, direction, last target, allowed slots and numeric ranges, so a clear request can be applied on the first tool call. When the voice model omits a revision, the driver binds that edit to the revision supplied before inference. It never substitutes the current state at arrival. Selector moves share the same revision, undo and redo history as layout edits. The driver follows a spoken request with up to eight visual tool results within a fifteen-second continuation budget. It stops accepting edits on interruption and never forwards these calls to general phone actions. It does not share a screenshot.
 2. With a compatible connected Codex agent, enable inbox layout previews at the start of a foreground Realtime session. Only the latest user event in that grant can use the view tool. Older connectors retain the original controls. A group grant does not authorize custom view programs. A response that timed out has unknown outcome and must not be replayed automatically.
-3. Both paths use the same region contracts. Discover regions, inspect one, then present a complete edit or prepare alternatives and apply a chosen candidate. The model receives structured presentation data such as dimensions, slot names, ranges, revision and the active edit. Contact names, message bodies, draft text, raw URLs, screenshots, CSS, device paths and credentials are outside the contract. Entering this mode never grants general access to the inbox.
+3. Both paths use the same region contracts. The first voice request includes a compact index of available controls, the current revision, changed region names and the most recent numeric edit. Only an explicit inspect request expands a single branch with its current edit and any allowed measurements. Discover regions, inspect one, then present a complete edit or prepare alternatives and apply a chosen candidate. The model receives structured presentation data such as dimensions, slot names, ranges, revision and the active edit. Contact names, message bodies, draft text, raw URLs, screenshots, CSS, device paths and credentials are outside the contract. Entering this mode never grants general access to the inbox.
 4. Save, cancel, revisit a step or restore Stock Genie with local controls. Disconnect, expiry or losing the foreground ends the live grant. The local revision library is bounded. It is independent of the account's transport or an official release.
 
 ## Conditional previews
 
-Open Realtime from the inbox, or **Edit in real time** in a connected Codex conversation. Choose **Edit inbox by voice** to use the direct voice service. The phone starts a separate voice session without forwarding the open conversation or its draft. A spoken interruption cancels the prior response. A new request supersedes earlier edits, including delayed replies to paired messages. An unresponsive voice session closes without replaying speech.
+Open Realtime from the inbox, or **Edit in real time** in a connected Codex conversation. Choose **Talk to Genie** to use the direct voice service. The phone starts a separate voice session without forwarding the open conversation or its draft. A spoken interruption cancels the prior response. A new request supersedes earlier edits, including delayed replies to paired messages. An unresponsive voice session closes without replaying speech.
 
 Ask for a line under search while it has focus and a thinner line in landscape. Save the preview locally, close the sheet, then focus and blur search to try the rule. The host supplies state names. Conditions are evaluated on the device and do not stream the input, state transitions or conversation text. Stock Genie restores the standard layout. See [the vision](VISION.md) for the wider scope.
 
@@ -37,6 +37,22 @@ After inspecting the shelf and search regions, use the current revision as the b
 ```
 
 The next request can adjust the last numeric target. A later revision supersedes any candidates prepared for the previous base. Every region and slot is registered in signed host code. A model can compose new functions using arithmetic, sine, cosine and absolute value. The compiler bounds input length, complexity, coordinates, gain and period. It cannot call application actions, execute JavaScript or add a network dependency.
+
+## Independent data and display
+
+A trusted surface can expose local Boolean signals on its records. The model gets a list of names through the index. It can supply a predicate, a drawing, or change one while keeping the other. The host matches rows as normal provider updates arrive. A view revision holds the expression and its input binding. It cannot take a snapshot of the matching chats. Restoring a revision uses current rows.
+
+For example, pass these changes in successive requests using the latest revision each time.
+
+```json
+{"marks":{"from":"draft","effect":{"height":5,"color":"#64eede","curve":["cos",["mul","x",12]]}}}
+```
+
+```json
+{"marks":{"from":["all","unread",["not","muted"]]}}
+```
+
+The same drawing now follows unread rows without a mute indicator. These signals reflect the displayed conversation row, including any unified summary. They do not establish the mute setting on every linked account. Contact picker results have no bindings. Change just the effect to redraw it. The row marker stays inside the gutter, including in RTL. It is static, has no hit target and creates no JavaScript listener for each record. The first port covers existing inbox flags. New data types, provider subscriptions and active operations each require an explicit host contract.
 
 ## Progressive quality
 

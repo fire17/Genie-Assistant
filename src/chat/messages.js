@@ -458,6 +458,14 @@ function makeList(){
   const label=node('div','about'),meta=node('div','meta'),summary=node('div','summary');
   meta.append(node('strong','',t.name));
   if(t.friend)meta.append(feeds.icon('genie'));
+  // Only flags already rendered to the user. Provider IDs and content
+  // remain with the host. A change to these flags invalidates the row key.
+  if(mode!=='new'){
+   row.toggleAttribute('data-markable',true);
+   if(t.pinned)row.toggleAttribute('data-pinned',true);
+   if(t.muted)row.toggleAttribute('data-muted',true);
+   if(t.draft||t.draftPreview)row.toggleAttribute('data-draft',true)
+  }
   if(mode==='new'){summary.append(node('small','',t.feedLabels||agentProfiles[t.id]?.role||t.group||inboxLabel('הודעה פרטית','Private chat')))}
   else{
    if(archive.scope)meta.append(inboxArchive.badge(archive));

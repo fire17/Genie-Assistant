@@ -42,10 +42,16 @@ async function run(b,html,dir,width){
  })
  await page.locator('#inboxMore').tap()
  await page.locator('#menu').getByText(/Realtime|מצב זמן אמת/).tap()
+ assert.equal(await page.locator('.rtTalk').getAttribute('aria-pressed'),'true')
+ assert(await page.locator('.rtStartVoice').isVisible())
+ assert(!await page.locator('.rtSample,.rtNudge:visible,.rtStock:visible').count())
+ assert.equal(await page.evaluate(()=>visualWire.some(m=>m.mic)),false)
+ await page.locator('.rtEdit').tap()
  // An earlier preset should not mask a confirmed live change.
  await page.locator('[data-setting=searchShape][data-option=round]').tap()
  await page.locator('.rtSave').tap()
  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#inbox .lookup')).borderRadius==='30px')
+ await page.locator('.rtTalk').tap()
  await page.locator('.rtStartVoice').tap({timeout:3400})
  await page.waitForFunction(()=>visualWire.some(m=>m.mic),null,{timeout:2200})
  await page.evaluate(()=>{
@@ -70,12 +76,15 @@ async function run(b,html,dir,width){
     contract.regions.search.ranges.radius[1]===24 && !latest().instructions.includes('searchBox'),'fast contract')
   const before=command({op:'catalog'})
   check(before.regions.includes('search'),'find')
+  const port=command({op:'inspect',name:'marks'})
+  check(port.signals.includes('unread') && !port.bounds &&
+    contract.regions.marks.signals.includes('draft'),'data ports')
   const inspect=command({op:'inspect',name:'search'})
   check(inspect.revision===0 && inspect.ranges.radius,'inspect')
   const first=command({op:'present',base:0,changes:{search:{radius:10}}})
-  check(first.applied && first.revision===1,'first view')
+  check(first.applied && first.revision===1 && first.last.value===10,'first view')
   const fine=command({op:'adjust',delta:2})
-  check(fine.applied && fine.revision===2,'relative follow-up bound to observed revision')
+  check(fine.applied && fine.revision===2 && fine.last.value===12,'relative follow-up bound to observed revision')
   const moved=command({op:'move',base:2,delta:2})
   check(moved.applied && moved.revision===3 && moved.shift===2,'selector')
   check(command({op:'undo',base:3}).shift===0,'restore selector')
@@ -87,6 +96,7 @@ async function run(b,html,dir,width){
   check(command({op:'stock',base:2},'inbox_view',delayed).error==='not-executed','interruption')
   check(!command({op:'stock',base:2},'inbox_view',delayed),'late result')
   check(command({op:'inspect',name:'search'}).edit.radius===12,'preserved')
+  check(command({op:'catalog'}).customized.join()==='search','index only includes edited regions')
   check(command({kind:'messages'},'phone_action').error==='not-executed','no phone actions')
   check(latest().tool_choice==='none','spoken reply only')
   send({type:'response.done',response:{status:'completed',metadata:latest().metadata,output:[]}})
@@ -104,6 +114,7 @@ async function run(b,html,dir,width){
  await page.waitForFunction(()=>visualWire.at(-1)?.mic===false,null,{timeout:2600})
  assert.equal(await page.locator('#glass').getAttribute('data-rt-shift'),null)
  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#inbox .lookup')).borderRadius==='30px')
+ await page.locator('.rtEdit').tap()
  await page.locator('.rtStock').tap()
  await page.locator('.rtClose').tap()
  await page.waitForFunction(()=>!document.querySelector('#inbox').hasAttribute('data-visual-preview'))
@@ -123,7 +134,8 @@ async function run(b,html,dir,width){
   const meta=visualWire.findLast(m=>m.type==='response.create').response.metadata
   const test=['all','searchFocus',['not','selectorOpen']]
   const effect={height:4,color:'#7c9aff',curve:['mul',['sin',['mul',11,'x']],['cos',['mul',18,'x']]]}
-  const changes={shelf:{spacing:9},search:{radius:8,when:[
+  const changes={marks:{from:['all','unread',['not','muted']],effect},
+    shelf:{spacing:9},search:{radius:8,when:[
     {if:test,set:{radius:17,effect}},
     {if:['all',test,'landscape'],set:{effect:{...effect,height:2}}}
   ]}}
@@ -139,6 +151,13 @@ async function run(b,html,dir,width){
  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#inbox .lookup')).borderRadius==='8px',null,{timeout:2600})
  assert.equal(await page.locator('.sourceShelf').evaluate(el=>getComputedStyle(el).display),'grid')
  assert.equal(await page.locator('.sourceShelf').evaluate(el=>getComputedStyle(el).rowGap),'9px')
+ const cells=page.locator('#chatRows > .contact:has(.face):has(.about)')
+ const sample=await cells.evaluateAll(rows=>rows.map(el=>({
+   marked:getComputedStyle(el,'::before').clipPath.startsWith('polygon'),
+   expected:el.classList.contains('unseen')&&!el.hasAttribute('data-muted')
+ })))
+ assert(sample.length>1)
+ assert(sample.every(x=>x.marked===x.expected))
  await search.tap()
  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#inbox .lookup'),'::after').height==='4px',null,{timeout:2600})
  assert(await search.evaluate(el=>document.activeElement===el))
@@ -146,6 +165,7 @@ async function run(b,html,dir,width){
  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#inbox .lookup'),'::after').content==='none',null,{timeout:2600})
  await page.locator('#inboxMore').tap()
  await page.locator('#menu').getByText(/Realtime|מצב זמן אמת/).tap()
+ await page.locator('.rtEdit').tap()
  await page.locator('.rtStock').tap()
  await page.locator('.rtClose').tap()
  await page.waitForFunction(()=>!document.querySelector('#inbox').hasAttribute('data-visual-preview'))
