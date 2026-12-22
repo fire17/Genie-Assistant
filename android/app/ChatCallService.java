@@ -17,7 +17,8 @@ public final class ChatCallService extends Service {
     private static final String CHANNEL="genie.voice.active";
     private static final int NOTICE=48104;
     private static volatile String owner="";
-    static boolean inCall(){return !owner.isEmpty();}
+    // Foreground-only calls have a sound owner but no notification service.
+    static boolean inCall(){return !owner.isEmpty()||WhatsApp.Sound.talking();}
     private static String failed="";
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor();

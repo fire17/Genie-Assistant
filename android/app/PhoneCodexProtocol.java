@@ -698,7 +698,8 @@ final class PhoneCodexProtocol {
     // The v3 voice endpoint has no custom tools field. Its backing ephemeral
     // Codex thread can invoke dynamic tools through ordinary item/tool/call.
     // Speech and transcripts are never treated as calls.
-    static String delegation(String raw){
+    static String delegation(String raw){return cleanText(raw,400);}
+    static String cleanText(String raw,int max){
         if(raw==null||raw.length()>1600)return "";
         StringBuilder out=new StringBuilder();
         boolean visible=false;
@@ -714,7 +715,7 @@ final class PhoneCodexProtocol {
             out.appendCodePoint(c);
         }
         String value=out.toString().trim();
-        return visible&&value.codePointCount(0,value.length())<=400?value:"";
+        return visible&&value.codePointCount(0,value.length())<=max?value:"";
     }
     static final String DEV_MODEL=""; // Same automatic choice as Jerry.
     interface DevEmoji { boolean show(String tool,String emoji)throws Exception; }

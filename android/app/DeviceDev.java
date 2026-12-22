@@ -318,10 +318,10 @@ final class DeviceDev {
                             reply.complete(new View(new JSONObject().put("ok",ok),null));
                         }catch(Exception e){reply.complete(null);}
                     });
-                }else if("lab.poll".equals(op)||op.startsWith("emoji.")||"handoff.poll".equals(op)||op.startsWith("respond.")){
+                }else if("lab.poll".equals(op)||op.startsWith("emoji.")||"handoff.poll".equals(op)||op.startsWith("respond.")||"caption.poll".equals(op)||op.startsWith("caption.ack.")){
                     try{
                         DeviceDevLive call=d.owner.devLive;
-                        JSONObject data=call!=null?call.command(id,op):(("lab.poll".equals(op)||"handoff.poll".equals(op))?
+                        JSONObject data=call!=null?call.command(id,op):(("lab.poll".equals(op)||"handoff.poll".equals(op)||"caption.poll".equals(op))?
                             new JSONObject().put("ok",true):new JSONObject().put("error","stale"));
                         reply.complete(new View(data,null));
                     }catch(Exception failure){reply.complete(null);}
@@ -428,7 +428,7 @@ final class DeviceDev {
         for(int i=0;i<list.length()&&i<ACTIONS.length;i++)if(index(ACTIONS,list.getString(i))>=0)actions.put(list.getString(i));
         out.put("nodes",nodes).put("actions",actions).put("build",build).put("ui",Math.max(build,owner.currentPage()));
         DeviceDevLive voice=owner.devLive;
-        out.put("handoff",true).put("devRoute",voice==null?"unknown":voice.route)
+        out.put("captions",true).put("handoff",true).put("devRoute",voice==null?"unknown":voice.route)
             .put("devHandoff",voice==null?"idle":voice.handoffPhase);
         out.put("lab",true).put("devLive",devLive).put("devFault",devFault)
            .put("bulletin",true).put("devAttempt",devAttempt).put("devStep",devStep);

@@ -12,6 +12,7 @@ function host(){
   deviceDevReady:()=>f.dev,deviceDevStart(){},deviceDevContinue(){},deviceDevDisable(){},
   deviceDevStop:()=>genieDeviceDevState('off'),deviceDevSettings:()=>f.settings,deviceDevWindowSupported:()=>true,
   deviceDevLiveVolume:id=>f.volumes.push(id),deviceDevLiveTap:value=>f.taps.push(value),deviceDevLiveReady:()=>f.caps,deviceDevLiveStart:(id,video,lab)=>f.starts.push({id,video,lab}),
+  deviceDevLiveStartWithCaptions:(id,video,lab)=>f.starts.push({id,video,lab,captions:true}),
   deviceDevLiveStop:id=>f.stops.push(id)
  };
  window.GenieWhatsApp={request(id,raw){
@@ -76,21 +77,30 @@ async function check(browser,html,width,height,dir){
   await event('local-tool','text',3);await event('local-tool','🐈',-1);await proof('Tool','waiting');
   assert.equal(await p.evaluate(()=>genieDeviceDevLiveCanFrame(fixture.starts[0].id)),false);
   await el('Stop').tap();assert.deepEqual(await p.evaluate(()=>fixture.stops),[first.id]);
-  await open(7);
+  await open(15);
+  assert.match(await el('Disclosure').innerText(),/תצוגה מקדימה|previews/);
   assert.equal(await el('Lab').count(),0);assert.match(await el('Info').innerText(),/400.*Lab/);
   assert.equal(await el('Video').getAttribute('aria-checked'),'false');await el('Video').tap();
   await el('Start').tap();
   const second=await p.evaluate(()=>fixture.starts.at(-1));
-  assert.notEqual(first.id,second.id);assert(second.video&&second.lab);
+  assert.notEqual(first.id,second.id);assert(second.video&&second.lab&&second.captions);
   await event('listening');
   assert(await p.evaluate(()=>genieDeviceDevLiveCanFrame(fixture.starts.at(-1).id)));
+  await event('transcript-done','הודעה');await event('assistant-caption','תשובה');
+  await event('local-handoff','start');await event('handoff','accepted');
+  const before=await el('Status').innerText(),task=await el('Handoff').innerText();
+  await event('caption-received','fake');assert.equal(await el('Relay').innerText(),'Live → Lab');
+  await event('caption-received','');await event('caption-received','');
+  assert.match(await el('Relay').innerText(),/2/);await fits(el('Relay'));
+  assert.equal(await el('Status').innerText(),before);assert.equal(await el('Handoff').innerText(),task);
+  assert.equal(await el('Reply').innerText(),'תשובה');await proof('Agent','waiting');
   await p.evaluate(()=>genieDeviceDevLive(fixture.starts[0].id,'local-tool','👋',12));
   await proof('Tool','waiting');await event('lab-reply','🐈',15);await proof('Agent','waiting');
   for(const step of ['pending','accepted','returned','pending','expired','pending','failed']){
    await event('handoff',step);assert.equal(await el('Handoff').getAttribute('data-step'),step);
    await proof('Agent','waiting')
   }
-  assert.match(await el('Handoff').innerText(),/3/);
+  assert.match(await el('Handoff').innerText(),/4/);
   await event('lab-answer','<b>test</b>');assert.equal(await el('Answer').innerText(),'<b>test</b>');
   await event('lab-answer','x'.repeat(161));assert.equal(await el('Answer').innerText(),'<b>test</b>');
   await proof('Agent','waiting');
@@ -109,8 +119,10 @@ async function check(browser,html,width,height,dir){
   assert.equal(await bulletin.count(),0);assert(!await p.evaluate(()=>genieDevBulletin('hidden')));
   assert.equal(await el('Proofs').count(),0);assert.deepEqual(await p.evaluate(()=>fixture.stops),[first.id,second.id]);
   await p.evaluate(()=>{fixture.settings=0;genieDeviceDevState('active')});
-  await open(7);assert.equal(await el('Video').count(),0);assert.equal(await el('Lab').count(),0);
+  await open(7);assert.equal(await el('Disclosure').count(),0);assert.equal(await el('Video').count(),0);assert.equal(await el('Lab').count(),0);
   await el('Start').tap();await event('listening');
+  assert(!await p.evaluate(()=>fixture.starts.at(-1).captions));await event('caption-received','');
+  assert.equal(await el('Relay').count(),0);
   await p.evaluate(()=>dispatchEvent(new Event('pagehide')));await event('local-tool','🐈',10);
   assert.equal(await el('Proofs').count(),0);assert.equal(await p.evaluate(()=>fixture.stops.length),3);
   await open(1);await el('Start').tap();await event('listening');
@@ -160,7 +172,13 @@ async function check(browser,html,width,height,dir){
   assert.equal(await el('Reply').innerText(),'תשובה מלאה');
   assert.equal(await p.locator('#stage[data-setup]').count(),0);
   await event('local-tool','🧪',25);await proof('Tool','verified');await el('Stop').tap();
-  await open(1);
+  await open(9);assert.equal(await el('Disclosure').count(),0);await p.evaluate(()=>genieReleases.back());
+  await open(5);await p.evaluate(()=>fixture.caps=13);
+  const count=await p.evaluate(()=>fixture.starts.length);
+  await el('Start').tap();assert.equal(await p.evaluate(()=>fixture.starts.length),count);
+  await el('Disclosure').waitFor();await p.evaluate(()=>genieReleases.back());
+  await p.evaluate(()=>delete GenieHost.deviceDevLiveStartWithCaptions);
+  await open(13);assert.equal(await el('Disclosure').count(),0);
   await p.evaluate(()=>{
    const old=window.setTimeout;
    window.setTimeout=(fn,delay,...args)=>old(fn,delay===45000?20:delay,...args)

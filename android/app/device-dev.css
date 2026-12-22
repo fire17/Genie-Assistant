@@ -189,3 +189,10 @@ dialog #deviceDevBar #deviceDevLiveOpen,#jerryLive #deviceDevBar #deviceDevLiveO
  #deviceDevBar[data-live-dock] #deviceDevBulletin{max-height:76px}
  #deviceDevBar[data-live-dock] #deviceDevBulletin bdi{max-height:44px;overflow:auto;pointer-events:auto;touch-action:pan-y}
 }
+
+#deviceDevLiveDisclosure{display:block;margin-top:6px;padding:7px 9px;color:#c4fff4;
+ background:#8df9f211;border-radius:10px;font-weight:550}
+#deviceDevLiveState{min-width:0;flex:1}
+#deviceDevLiveRelay{display:block;text-align:match-parent;margin-inline:7px;font-size:11px;
+ line-height:1.35;font-weight:600;color:#a7fff0;font-variant-numeric:tabular-nums}
+#deviceDevLiveRelay:empty{display:none}

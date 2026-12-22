@@ -21,7 +21,7 @@ final class AppUpdates {
     private static Activity screen;
     private enum Result { CHANGED, PAGE, APK, PERMISSION, ERROR }
     private static boolean checking,installing;
-    private static boolean automaticTransfer,deferred;
+    private static boolean automaticTransfer,deferred,preloading,wakeQueued;
     private static int prepared,failed,permissionNeeded;
     private static final String DEVELOPMENT="development", HOLD="developmentHold";
     private static final String SEEN="releaseSeen", OFFER="releaseOffer";
@@ -59,7 +59,7 @@ final class AppUpdates {
         synchronized(AppUpdates.class){prefs(chat).edit().putBoolean(DEVELOPMENT,on).apply();}
         developmentScreen(chat,chat.hasWindowFocus());
         // Invalidate any in-flight lookup or manual retry from the previous mode.
-        generation++;
+        generation++;wakeQueued=false;
         if(!on){
             DevelopmentReview.cancel(chat);DeviceDevReturn.cancel(chat);
             if(ready!=null&&ready.early)remember(chat,null);
@@ -70,7 +70,7 @@ final class AppUpdates {
     }
     static void directChanged(Context app){
         DevelopmentReview.cancel(app);DeviceDevReturn.cancel(app);
-        generation++;
+        generation++;wakeQueued=false;
         prefs(app).edit().remove(OFFER).apply();
         cacheLoaded=true;
         ready=null;
@@ -91,7 +91,7 @@ final class AppUpdates {
         if(enabled(app)==enabled)return;
         if(!enabled){DevelopmentReview.cancel(app);DeviceDevReturn.cancel(app);}
         prefs(app).edit().putBoolean("automatic",enabled).remove(OFFER).apply();
-        generation++;
+        generation++;wakeQueued=false;
         cacheLoaded=true;
         checkResult="idle";
         nextManual=0;
@@ -113,7 +113,7 @@ final class AppUpdates {
     }
     static boolean canRefresh(GenieChat chat){
         int staged=chat.getSharedPreferences("qa-ui",Context.MODE_PRIVATE).getInt("version",0);
-        return !DeviceDev.active(chat.surface)&&staged>chat.surface.currentPage()&&enabled(chat)&&!pausedEditing&&audioIdle(chat)&&!GenieSurface.synthetic();
+        return chat.surface.devLive==null&&!DeviceDev.active(chat.surface)&&staged>chat.surface.currentPage()&&enabled(chat)&&!pausedEditing&&audioIdle(chat)&&!GenieSurface.synthetic();
     }
     static void resume(Activity activity){
         UpdateReturn.resumed(activity);
@@ -144,9 +144,14 @@ final class AppUpdates {
         AudioManager audio=context.getSystemService(AudioManager.class);
         return !Assistant.overlayActive()&&!ChatCallService.inCall()&&!GeniePhone.inCall()&&audio!=null&&audio.getMode()==AudioManager.MODE_NORMAL;
     }
+    private static boolean foreground(){
+        return screen!=null&&!screen.isFinishing()&&!screen.isDestroyed()&&screen.hasWindowFocus()&&!GenieSurface.synthetic();
+    }
     private static boolean available(){
-        return screen!=null&&!screen.isFinishing()&&!screen.isDestroyed()&&screen.hasWindowFocus()&&
-            audioIdle(screen)&&!GenieSurface.synthetic();
+        // Only the developer's Live session may yield to an automatic
+        // update. Real calls still own their audio until hangup.
+        return foreground()&&audioIdle(screen)&&(!(screen instanceof GenieChat)||
+            ((GenieChat)screen).surface.devLive==null||development(screen));
     }
     private static long interval(Context app){
         return development(app)?DEVELOPMENT_INTERVAL:MINUTE;
@@ -166,8 +171,9 @@ final class AppUpdates {
         boolean dev=development(chat);
         // Poll only the local idle gate while an offer is waiting. Refresh the
         // signed channel on becoming idle, never transfer from a cached offer.
-        boolean busy=!available();
-        if(automaticTransfer&&!reviewReady(chat))generation++;
+        // A call gates activation, not development discovery or cache-only work.
+        boolean busy=dev?!foreground():!available();
+        if(automaticTransfer&&!preloading&&!reviewReady(chat))generation++;
         if(!busy&&!checking&&!installing&&(now>=nextCheck||deferred&&idle(chat))){
             deferred=false;
             nextCheck=now+interval(chat);
@@ -179,7 +185,7 @@ final class AppUpdates {
         if(screen!=chat||!chat.surface.releaseReady()||!chat.consumeSmsGesture())return;
         long now=SystemClock.elapsedRealtime();
         if(!enabled(chat)||checking||installing||now<nextManual){publish();return;}
-        if(!available()){publish("busy");return;}
+        if(development(chat)?!foreground():!available()){publish("busy");return;}
         nextManual=now+5000;
         nextCheck=now+interval(chat);
         start(chat.getApplicationContext(),()->true,()->{});
@@ -232,13 +238,23 @@ final class AppUpdates {
     // Authenticated presence can request a normal channel check, never supply an artifact.
     static String wakeFromLink(Context app){
         if(!enabled(app)||!development(app)||GenieSurface.synthetic())return "disabled";
-        if(checking||installing||!audioIdle(app))return "busy";
         long now=SystemClock.elapsedRealtime();
-        if(now<nextWake)return "limited";
+        if(now<nextWake)return checking||installing?"busy":"limited";
+        if(installing&&!preloading)return "busy";
         nextWake=now+10000;
-        nextCheck=now+interval(app);
-        start(app,()->true,()->{});
+        // A check already on the wire may have read the previous manifest.
+        // Keep at most one new request. Never promote the older result first.
+        wakeQueued=true;
+        drainWake(app);
         return "checking";
+    }
+    private static boolean drainWake(Context app){
+        if(!wakeQueued||checking||installing)return false;
+        wakeQueued=false;
+        if(!enabled(app)||!development(app)||GenieSurface.synthetic())return false;
+        nextCheck=SystemClock.elapsedRealtime()+interval(app);
+        start(app,()->true,()->{});
+        return true;
     }
     static boolean background(Context app,BooleanSupplier running,Runnable done){
         if(!enabled(app)||checking||installing||screen!=null||!audioIdle(app)||GenieSurface.synthetic())return false;
@@ -290,6 +306,7 @@ final class AppUpdates {
                 checking=false;
                 boolean transferred=false;
                 try{
+                    if(drainWake(app))return;
                     if(active.getAsBoolean()&&!installing){
                         checkResult=reached?"current":"offline";
                         if(origin==screen&&screen instanceof GenieChat&&restoreIfIdle((GenieChat)screen))return;
@@ -349,7 +366,7 @@ final class AppUpdates {
             }
             int notes=current>state.getInt(SEEN,0)?current:0;
             int offer=on&&ready!=null?ready.version:0;
-            String phase=offer==0?"idle":installing?"installing":failed==offer?"error":
+            String phase=offer==0?"idle":preloading?"deferred":installing?"installing":failed==offer?"error":
                 prepared==offer||permissionNeeded==offer||held(chat,ready)?"ready":
                 development(chat)&&!idle(chat)?"deferred":"available";
             String check=!on?"disabled":installing?"busy":checking?"checking":feedback!=null?feedback:
@@ -395,13 +412,18 @@ final class AppUpdates {
     private static void autoInstall(GenieChat chat,UpdateFeed feed){
         if(feed!=null&&ready==null&&feed.version>chat.surface.currentPage()&&
                 ReleaseControlClient.mayStage(chat,feed.version)&&idle(chat)){
-            preload(chat.getApplicationContext(),feed);
+            preload(chat.getApplicationContext(),feed,false);
             return;
         }
         if(!enabled(chat)||!development(chat)||ready==null||held(chat,ready))return;
         if(permissionNeeded==ready.version&&!chat.getPackageManager().canRequestPackageInstalls())return;
         if(!reviewReady(chat)||prepared==ready.version&&deferred&&!idle(chat)){
             deferred=true;
+            // Only the current signed offer may warm the cache. Unlike a
+            // transfer, this path cannot present a permission or install UI.
+            if(foreground()&&chat.surface.releaseReady()&&DeviceDev.canUpdate(chat.surface)&&
+                    (DeviceDev.active(chat.surface)||chat.surface.devLive!=null||!chat.surface.updateSafe()||!audioIdle(chat))&&
+                    !DevelopmentReview.waiting(ready))preload(chat.getApplicationContext(),ready,true);
             wake(IDLE_RETRY);
             return;
         }
@@ -457,18 +479,18 @@ final class AppUpdates {
                         if(enabled(app))checkSoon();
                         publish();
                     }
-                }finally{pending.close();done.run();}
+                }finally{pending.close();done.run();drainWake(app);}
             }))pending.close();
         });
     }
 
-    // A staged release never reaches the visible offer or the activation path.
-    // Reuse only on a later foreground, authorized install after a fresh policy check.
-    private static void preload(Context app,UpdateFeed feed){
+    // Neither a hidden stage nor a visible busy offer may activate here.
+    // The real transfer rechecks the manifest, policy and every cached byte.
+    private static void preload(Context app,UpdateFeed feed,boolean offered){
         File dir=UpdateProvider.directory(app);
         if(new File(dir,feed.name).isFile()||new File(dir,feed.name+".ui").isFile())return;
         int token=generation;
-        automaticTransfer=installing=true;
+        preloading=automaticTransfer=installing=true;
         wake(IDLE_RETRY);
         worker.execute(()->{
             BooleanSupplier active=new BooleanSupplier(){
@@ -479,7 +501,8 @@ final class AppUpdates {
                     // Avoid a system service round trip on every 32 KiB read.
                     long now=SystemClock.elapsedRealtime();
                     if(now>=next){
-                        allowed=ReleaseControlClient.mayStage(app,feed.version);
+                        allowed=offered?development(app)&&!held(app,feed)&&ReleaseControlClient.offered(app,feed.version):
+                            ReleaseControlClient.mayStage(app,feed.version);
                         next=now+1000;
                     }
                     return allowed;
@@ -490,8 +513,10 @@ final class AppUpdates {
             }catch(Exception unavailable){/* No visible offer or installer for a staged release. */}
             finally{
                 main.post(()->{
-                    automaticTransfer=installing=false;
+                    preloading=automaticTransfer=installing=false;
+                    if(drainWake(app))return;
                     if(token!=generation&&enabled(app))checkSoon();
+                    else if(offered)publish();
                 });
             }
         });

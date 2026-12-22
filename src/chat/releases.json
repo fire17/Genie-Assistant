@@ -1,5 +1,21 @@
 [
   {
+    "version": 283,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "תמלול ישיר למפתח ב־Live, חיווי קבלה, הכנת עדכון בזמן שיחה ושחרור השמע בסיומה"
+      ],
+      "en": [
+        "Stream Live captions directly to Lab, show receipt, prepare updates during calls and release call audio"
+      ]
+    }
+  },
+  {
     "version": 282,
     "stage": "development",
     "title": {

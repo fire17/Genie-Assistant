@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sourced from android/build.sh. Start the optional, stdlib-only helper while
 # dependencies and assets are prepared. Missing tools and small hosts use zip.
 apk_join_pid=
@@ -30,14 +31,17 @@ parallel_apk_zip() {
   [[ $failed == 0 ]] && ./join && mv shards/combined.apk base.apk
 }
 
-package_apk() {
-  local joined=
-  if [[ -n "$apk_join_pid" ]] && wait "$apk_join_pid"; then joined=1; fi
+finish_apk_join() {
+  if [[ -n "$apk_join_pid" ]] && wait "$apk_join_pid"; then touch "$1/join-ready"; fi
   apk_join_pid=
+}
+
+package_apk() {
+  finish_apk_join "$1"
   (
     cd "$1" || exit 1
     mv jni lib
-    if [[ -n "$joined" ]] && parallel_apk_zip; then
+    if [[ -f join-ready ]] && parallel_apk_zip; then
       echo 'Android package compression: parallel'
     else
       echo 'Android package compression: serial'

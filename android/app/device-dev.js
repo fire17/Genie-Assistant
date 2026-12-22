@@ -70,7 +70,10 @@
  // events. No transcript, option, session or result survives the grant.
  function createDevLive(){
   if(!['deviceDevLiveReady','deviceDevLiveStart','deviceDevLiveStop'].every(k=>typeof host[k]==='function'))return null;
-  const capability=()=>{try{return host.deviceDevLiveReady()&7}catch{return 0}};
+  const capability=()=>{try{return host.deviceDevLiveReady()&15}catch{return 0}};
+  // A consent-aware native entry point and a paired Lab capability are
+  // both required. Older hosts continue to use the original voice gesture.
+  const canRelay=caps=>(caps&12)===12&&typeof host.deviceDevLiveStartWithCaptions==='function';
   let current=null;
   const tap=event=>{try{host.deviceDevLiveTap?.(event)}catch{}};
   function blocked(code){tap('blocked');failed(code)}
@@ -121,6 +124,8 @@
    panel.append(make('strong',null,'Live · Codex · Auto'),info);
    if(current){
     info.textContent=t('שיחה פעילה עד לסיום או יציאה מג׳יני.','Live ends when you stop or leave Genie.');
+    if(current.allowCaptions)info.append(t(' תמלול הדיבור שלך משותף עם המפתח דרך Lab.',
+     ' Your speech captions are shared with the developer via Lab.'));
     panel.append(endButton('deviceDevLiveEnd'));
     return panel
    }
@@ -140,9 +145,12 @@
     return checked
    }
    const video=caps&2&&appActive()?option('deviceDevLiveVideo',t('לשתף עם OpenAI את חלון ג׳יני, כולל הודעות גלויות','Share the Genie window with OpenAI, including visible messages')):()=>false;
-   const allowLab=!!(caps&4);
+   const allowLab=!!(caps&4),allowCaptions=canRelay(caps);
    if(allowLab)info.append(t(' Codex מעביר בקשות שהועברו לטיפול (עד 400 תווים) ואימוג׳י מבוקש לסוכן ה־Lab המקושר שלך. ייתכן שהתשובות יוקראו.',
     ' Codex forwards delegated requests (up to 400 characters) and requested emoji to your paired Lab agent. Replies may be read aloud.'));
+   if(allowCaptions)info.append(make('span','deviceDevLiveDisclosure',t(
+    'בזמן Live תמלול הדיבור שלך נשלח ישירות למפתח דרך חיבור ה־Lab המקושר. התמלול החלקי הוא תצוגה מקדימה, ואחריו נשלח הנוסח הסופי.',
+    'While Live is active, your speech goes directly to the developer as text over your paired Lab connection. Partial captions are previews, followed by the final transcript.')));
    const begin=make('button','deviceDevLiveStart',t('התחלת Live','Start Live'));
    begin.setAttribute('aria-describedby',info.id);
    begin.onclick=e=>{
@@ -156,11 +164,11 @@
      if(state!=='active'||sheet.querySelector('#releaseDevelopment')?.getAttribute('aria-checked')!=='true'||!ready())return blocked('blocked');
      if(!permitted())return blocked('screen');
      const allowVideo=video(),needed=1|(allowVideo?2:0)|(allowLab?4:0),fresh=capability();
-     if((fresh&needed)!==needed||!!(fresh&4)!==allowLab){
+     if((fresh&needed)!==needed||!!(fresh&4)!==allowLab||canRelay(fresh)!==allowCaptions){
       panel.replaceWith(card());return blocked('review')
      }
      if(allowVideo&&!canFrame())return blocked('video');
-     start(allowVideo,allowLab)
+     start(allowVideo,allowLab,allowCaptions)
     }catch{stopLive();blocked('live-start')}
    };
    panel.append(begin);
@@ -189,7 +197,7 @@
    s.volume.textContent='♪ '+name;s.volume.dataset.route=route;
    s.volume.setAttribute('aria-label',t('עוצמת מדיה ב־Android','Android media volume')+' · '+name)
   }
-  function start(video,lab){
+  function start(video,lab,allowCaptions){
    const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
    const head=make('div','deviceDevLiveHead'),proofs=make('div','deviceDevLiveProofs');
    const move=make('button','deviceDevLiveDock'),status=make('bdi','deviceDevLiveStatus',t('מתחברים…','Connecting…'));
@@ -200,7 +208,8 @@
    const strip=make('div','deviceDevLiveStrip'),volume=make('button','deviceDevLiveVolume');
    const handoff=make('small','deviceDevLiveHandoff'),answer=make('bdi','deviceDevLiveAnswer');
    answer.setAttribute('role','status');
-   const s=current={id,video,lab,localProof,labProof,head,proofs,status,caption,reply,volume,handoff,answer,count:0,sheet:by('releaseSheet')};
+   const relay=allowCaptions?make('bdi','deviceDevLiveRelay'):null;
+   const s=current={id,video,lab,allowCaptions,relay,receipts:0,localProof,labProof,head,proofs,status,caption,reply,volume,handoff,answer,count:0,sheet:by('releaseSheet')};
    if(typeof host.deviceDevLiveVolume==='function'){
     showRoute(s,'unknown');volume.setAttribute('aria-live','polite');
     volume.onclick=e=>{
@@ -209,7 +218,12 @@
     };
     strip.append(volume)
    }
-   strip.prepend(status);labProof.tile.append(handoff);
+   if(relay){
+    const stack=make('div','deviceDevLiveState');
+    relay.dir='ltr';relay.setAttribute('role','status');
+    stack.append(status,relay);strip.prepend(stack)
+   }else strip.prepend(status);
+   labProof.tile.append(handoff);
    // Native rechecks the lease for each event. Keep partial captions free
    // of synchronous WebView bridge calls and conversation DOM scans.
    s.guard=new MutationObserver(()=>{if(current===s&&!permitted())stopLive()});
@@ -227,7 +241,8 @@
    expanded=false;renderBar();bar.prepend(head);bar.append(proofs);
    by('deviceDevLiveCard')?.replaceWith(card());
    s.connect=setTimeout(()=>{if(current===s){tap('timeout');stopLive();failed('timeout')}},45000);
-   host.deviceDevLiveStart(id,video,lab)
+   if(allowCaptions)host.deviceDevLiveStartWithCaptions(id,video,lab);
+   else host.deviceDevLiveStart(id,video,lab)
   }
   function captionLine(s,line,text){
    if(typeof text!=='string')return;
@@ -261,12 +276,20 @@
       (s.video?t(' · חלון משותף',' · Sharing window'):'');
     if(s.active)return;
     clearTimeout(s.connect);s.active=true;s.proofs.dataset.phase='listening';
+    if(s.relay)s.relay.textContent='Live → Lab';
     // Settings supplies a Back callback which would reopen setup and
     // immediately revoke the new session. Only dismiss this exact sheet.
     if(s.sheet&&s.sheet===by('releaseSheet')&&!chatInfo.hidden&&chatInfo.contains(s.sheet))closeChatInfo();
     s.sheet=null;return
    }
    if(!s.active)return;
+   // Only a native acknowledgement counts. It never replaces a task,
+   // tool receipt, assistant caption, route or independent Live status.
+   if(kind==='caption-received'&&s.relay&&text===''){
+    s.receipts++;
+    s.relay.replaceChildren('Live → Lab · ',make('bdi',null,t('תמלולים שהתקבלו','Finals received')+' '+s.receipts));
+    return
+   }
    if(kind==='local-handoff'&&['start','steer'].includes(text)){
     s.turns=(s.turns||0)+1;
     s.status.textContent=(text==='start'?t('משימה ב־Codex','Codex task'):t('המשך ב־Codex','Codex follow-up'))+' · '+s.turns;

@@ -6055,6 +6055,19 @@ html[data-assistant] #stage.landscape #deviceUI:is([data-page=settings],[data-pa
 @media(prefers-reduced-motion:no-preference){#releaseDirect .releaseChevron{transition:transform .16s ease-out}}
 #stage.landscape #releaseDirect .releaseDirectActions{padding:7px 0}
 #stage.landscape #releaseDirect .releaseDirectResult:not(:empty){padding-bottom:6px;scroll-margin-block-end:8px}
+
+#releaseCallNotice{
+ position:fixed;z-index:2147483645;top:calc(max(6px,var(--lab-top,env(safe-area-inset-top))) + 62px);
+ left:50%;transform:translateX(-50%);pointer-events:none;box-sizing:border-box;
+ display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 32px);padding:7px 13px;
+ color:#ecfbff;background:linear-gradient(115deg,#133746f5,#302b4efa);border-radius:18px;
+ box-shadow:inset 0 0 0 1px #afffef50,0 4px 14px #0004;
+ font:500 13px/1.3 Heebo,system-ui,sans-serif;text-align:start
+}
+#releaseCallNotice bdi{white-space:nowrap;font-weight:650;color:#a7fff0}
+body:has(#deviceDevBar[data-live-dock=top]) #releaseCallNotice{
+ top:auto;bottom:calc(max(6px,var(--lab-bottom,env(safe-area-inset-bottom))) + 56px)
+}
 /* Source navigation is independent of the scrolling filter row. */
 #glass #sourceSettings{width:39px}
 #sourceSettings span,#sourceGridKey span,#sourceGrid button>span:first-child{display:grid;place-items:center}

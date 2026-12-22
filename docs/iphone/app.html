@@ -14046,13 +14046,32 @@ window.genieReleases=(()=>{
  const version=n=>'Genie Web '+n;
  const offered=()=>state.available>=state.current&&(['available','ready','error','installing'].includes(state.phase)||
   state.development&&state.phase==='deferred');
+ // The inbox banner sits behind calls. Announce an offered version once
+ // without moving focus or inviting an install while voice is active.
+ let announced=0,callExpiry;
+ const callNotice=node('div');callNotice.id='releaseCallNotice';callNotice.setAttribute('role','status');
+ function clearCallNotice(){clearTimeout(callExpiry);callNotice.remove()}
+ function showCallOffer(){
+  if(!state.development||!offered()||state.phase==='error'){
+   announced=0;clearCallNotice();return
+  }
+  if(document.hidden||announced===state.available)return;
+  const jerry=document.querySelector('#jerryLive[open]:is([data-phase=active],[data-phase=waiting])');
+  if(!jerry&&!stage.matches('[data-call-strip],[data-wa-screen=calling]')&&
+   call?.kind!=='live'&&!by('deviceDevLiveProofs'))return;
+  clearCallNotice();announced=state.available;
+  callNotice.dir=stage.dir;
+  callNotice.replaceChildren(node('bdi','',version(announced)),node('span','',by('deviceDevLiveProofs')?l('העדכון בהכנה · Live יושהה להתקנה','Preparing update · Live will pause'):l('עדכון זמין אחרי השיחה','Update available after the call')));
+  (jerry||document.body).append(callNotice);
+  callExpiry=setTimeout(clearCallNotice,7000)
+ }
  const pending=()=>state.whatsNew>0&&state.whatsNew===state.current&&read!==state.current;
 
  const automatic=()=>state.development&&['available','deferred'].includes(state.phase);
  const done=()=>success>0&&state.development&&success===state.current&&!offered();
  function progress(){
   if(done())return l('העדכון הושלם','Updated');
-  if(state.phase==='deferred')return l('כשג׳יני תתפנה','When Genie is idle');
+  if(state.phase==='deferred')return by('deviceDevLiveProofs')?l('העדכון בהכנה…','Preparing update…'):l('כשג׳יני תתפנה','When Genie is idle');
   if(automatic())return l('העדכון בהכנה…','Preparing…');
   return l('העדכון בהתקנה…','Installing…')
  }
@@ -14391,7 +14410,7 @@ window.genieReleases=(()=>{
   const action=refresh||state.available!==next.available||state.phase!==next.phase||state.development!==development;
   state={...next,development};
   if(success&&(refresh||!development||offered()))clearSuccess();
-  if(action){renderAction(banner);showWelcomeOffer()}
+  if(action){renderAction(banner);showWelcomeOffer();showCallOffer()}
   const sheet=by('releaseSheet');
   if(sheet&&action)renderAction(by('releaseInstall'));
   if(sheet&&refresh)renderSheet(sheet);
@@ -42665,7 +42684,7 @@ function telegramAlerts(client,account,valid){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='30d7b3ecaf2e67f7c6a5',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='cdbdb7b139130a67151f',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

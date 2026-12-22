@@ -155,8 +155,11 @@ final class GenieSurface extends ContextWrapper {
         web.reload();
     }
     boolean inSettings(){return foreground&&loaded&&"preferences".equals(storyScreen);}
+    private boolean providerBusy(){
+        return providers!=null&&providers.blocksUpdate(devLive!=null&&AppUpdates.development(this));
+    }
     boolean idleInbox(){return loaded&&!destroyed&&!updatesHeld&&live==null&&"inbox".equals(storyScreen)&&chooser==null&&!requesting&&
-        noteMic==null&&(providers==null||!providers.signingIn())&&(sms==null||!sms.pickingContact());}
+        noteMic==null&&!providerBusy()&&(sms==null||!sms.pickingContact());}
     int currentPage(){return pageVersion;}
     boolean releaseReady(){
         return foreground&&healthyPage==pageVersion&&chatOrigin()&&getBaseContext() instanceof GenieChat;
@@ -169,7 +172,7 @@ final class GenieSurface extends ContextWrapper {
     }
     boolean reviewSafe(){
         return foreground&&loaded&&live==null&&chooser==null&&!requesting&&noteMic==null&&
-            (providers==null||!providers.signingIn())&&(sms==null||!sms.pickingContact());
+            !providerBusy()&&(sms==null||!sms.pickingContact());
     }
     boolean updateSafe(){
         // The browser covers the provider panel during sign-in. A staged page
@@ -825,7 +828,10 @@ final class GenieSurface extends ContextWrapper {
             return DeviceDevLive.ready(GenieSurface.this,providers);
         }
         @JavascriptInterface public void deviceDevLiveStart(String session,boolean video,boolean lab){
-            runOnUiThread(()->DeviceDevLive.start(GenieSurface.this,providers,session,video,lab));
+            runOnUiThread(()->DeviceDevLive.start(GenieSurface.this,providers,session,video,lab,false));
+        }
+        @JavascriptInterface public void deviceDevLiveStartWithCaptions(String session,boolean video,boolean lab){
+            runOnUiThread(()->DeviceDevLive.start(GenieSurface.this,providers,session,video,lab,true));
         }
         @JavascriptInterface public void deviceDevLiveStop(String session){
             if(session!=null)runOnUiThread(()->DeviceDevLive.end(GenieSurface.this,session));

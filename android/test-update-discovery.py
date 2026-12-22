@@ -168,7 +168,7 @@ class UpdateProvider {
     static String uri(String name){return name;}
 }
 class UiUpdates {
-    static int attempts,activations;
+    static int attempts,activations,parked;
     static boolean page;
     static int livePage;
     static java.security.PublicKey key(Context app){return Discovery.keys.getPublic();}
@@ -179,7 +179,7 @@ class UiUpdates {
     }
     static class Pending implements AutoCloseable {
         void cache(File f){}
-        boolean park(){throw new AssertionError();}
+        boolean park(){parked++;return true;}
         boolean activate(Context c,int v){activations++;return true;}
         public void close(){}
     }
@@ -190,7 +190,7 @@ class UiUpdates {
     }
 }
 class DeviceDev {
-    static boolean active(GenieSurface surface){return false;}
+    static boolean active(GenieSurface surface){return surface.sharing;}
     static boolean canUpdate(GenieSurface surface){return true;}
     static void handoff(GenieSurface surface,int target,boolean page){}
 }
@@ -202,7 +202,7 @@ class GenieSurface {
     }
     final Panels panels=new Panels();
     String check,phase;
-    boolean idle=true,safe=true;
+    boolean idle=true,safe=true,sharing;Object devLive;
     int offer,page;
     static boolean synthetic(){return false;}
     boolean updateSafe(){return safe;}
@@ -338,6 +338,57 @@ class Discovery {
         assert AppUpdates.development(chat)&&AppUpdates.prefs(chat).getBoolean("development",false);
         Context.marker=false;
         assert AppUpdates.development(chat)&&Context.reads==1;
+        if(phase.startsWith("live-")){
+            ui.sharing=true;ui.devLive=new Object();
+            GeniePhone.busy=!phase.startsWith("live-update");
+            UiUpdates.page=phase.equals("live-update-ota");
+            UiUpdates.page|=phase.equals("live-ota");
+            chat.getPackageManager().approved=true;
+            AppUpdates.resume(chat);
+            if(phase.startsWith("live-wake")){
+                version=101;
+                Handler.tick();
+                Runnable previous=Handler.tasks.poll(5,java.util.concurrent.TimeUnit.SECONDS);
+                assert previous!=null;
+                version=102;
+                assert AppUpdates.wakeFromLink(chat).equals("checking");
+                assert AppUpdates.wakeFromLink(chat).equals("busy");
+                if(phase.equals("live-wake-disabled"))AppUpdates.setEnabled(chat,false);
+                previous.run();
+                if(phase.equals("live-wake-disabled")){
+                    assert Handler.tasks.isEmpty()&&checks==1&&downloads==0&&ui.offer==0;
+                    return;
+                }
+                assert ui.offer==0;
+                Handler.complete();
+                assert checks==2;
+            }else{
+                assert AppUpdates.wakeFromLink(chat).equals("checking");Handler.complete();
+            }
+            if(phase.startsWith("live-update")){
+                Handler.complete();
+                assert ui.devLive!=null;
+                assert UiUpdates.page?chat.recreates==1&&UiUpdates.activations==1:chat.installs==1&&downloads==1;
+                return;
+            }
+            assert ui.offer==102&&ui.phase.equals("deferred");
+            Handler.tick(); // An unsafe review cannot cancel a cache-only transfer.
+            Handler.complete();
+            assert chat.installs==0&&chat.recreates==0&&UiUpdates.activations==0;
+            assert UiUpdates.page?UiUpdates.parked==1&&downloads==0:downloads==1;
+            int before=checks;
+            Handler.tick();assert checks==before&&Handler.tasks.isEmpty();
+            if(phase.equals("live-replaced"))version=100;
+            GeniePhone.busy=false;ui.devLive=null;
+            cycle();
+            if(phase.equals("live-replaced")){
+                assert ui.offer==0&&chat.installs==0&&chat.recreates==0&&Handler.tasks.isEmpty();return;
+            }
+            Handler.complete();
+            assert UiUpdates.page?UiUpdates.activations==1&&chat.recreates==1:downloads==1&&chat.installs==1;
+            resume();cycle();assert chat.installs+chat.recreates==1&&Handler.tasks.isEmpty();
+            return;
+        }
         if(phase.equals("background")||phase.equals("wake")||phase.equals("cancel-job")||phase.equals("wake-ota")){
             boolean[] done={false},alive={true};
             boolean fromLink=phase.startsWith("wake");
@@ -539,6 +590,20 @@ class Discovery {
             assert chat.recreates==1&&chat.installs==0;
             return;
         }
+        if(phase.equals("live-freeze")){
+            ui.devLive=new Object();GeniePhone.busy=true;interrupt=change("freeze 102");
+            AppUpdates.resume(chat);cycle();Handler.complete();
+            assert ui.offer==102&&downloads==1&&chat.installs==0;
+            GeniePhone.busy=false;ui.devLive=null;cycle();
+            assert ui.offer==0&&chat.installs==0&&Handler.tasks.isEmpty();
+            return;
+        }
+        if(phase.equals("dev-live-freeze")){
+            ui.devLive=new Object();interrupt=change("freeze 102");
+            AppUpdates.resume(chat);cycle();Handler.complete();
+            assert chat.installs==0&&ui.offer==0&&downloads==1&&ui.devLive!=null;
+            return;
+        }
         if(phase.equals("freeze")){
             interrupt=change("freeze 102");
             AppUpdates.resume(chat);cycle();Handler.complete();
@@ -636,14 +701,14 @@ def test_discovery(root):
     subprocess.run(['javac', '-d', root, APP / 'AppUpdates.java', APP / 'DevelopmentChannel.java',
                     APP / 'ReleaseControl.java', APP / 'ReleaseControlClient.java', APP.parent / 'ReleaseControlTool.java',
                     *root.glob('*.java')], check=True)
-    for phase in ('control-early', 'control-freeze', 'control-preload', 'control-recover', 'control-reserve', 'control-audience'):
+    for phase in ('control-dev-live-freeze','control-live-freeze', 'control-early', 'control-freeze', 'control-preload', 'control-recover', 'control-reserve', 'control-audience'):
         with tempfile.TemporaryDirectory(dir=root) as sandbox:
             subprocess.run(['java', '-ea', '-cp', root, 'io.akeyo.genie.qa.Discovery', phase],
                            cwd=sandbox, check=True, timeout=15)
     for phase in ('discover', 'replacement', 'active', 'restart'):
         subprocess.run(['java', '-ea', '-cp', root, 'io.akeyo.genie.qa.Discovery', phase],
                        cwd=root, check=True, timeout=15)
-    for phase in ('early', 'early-off', 'early-master', 'early-cancel', 'screen', 'manual', 'background', 'wake', 'cancel-job', 'wake-ota', 'other-screen', 'optout', 'defer', 'ota-optout', 'permission', 'changed', 'digest',
+    for phase in ('live-update','live-update-ota','live-call', 'live-ota', 'live-wake', 'live-wake-disabled', 'live-replaced', 'early', 'early-off', 'early-master', 'early-cancel', 'screen', 'manual', 'background', 'wake', 'cancel-job', 'wake-ota', 'other-screen', 'optout', 'defer', 'ota-optout', 'permission', 'changed', 'digest',
                   'version', 'master', 'channel', 'pause', 'late', 'cancel'):
         with tempfile.TemporaryDirectory(dir=root) as sandbox:
             subprocess.run(['java', '-ea', '-cp', root, 'io.akeyo.genie.qa.Discovery', 'dev-' + phase],

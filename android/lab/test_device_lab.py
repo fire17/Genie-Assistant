@@ -16,6 +16,24 @@ OP=f'emoji.{ID}.1f680'
 
 
 class LabProjection(unittest.TestCase):
+    def test_captions_only_on_explicit_poll(self):
+        cap=dict(ok=True,id=ID,seq=1,done=False,input='😀'*1600)
+        raw=dict(cap,screen='inbox',phase='idle',captions=True,other='untrusted')
+        self.assertEqual(dev.project('caption.poll',raw),cap)
+        self.assertEqual(dev.project('caption.poll',dict(ok=True)),dict(ok=True))
+        self.assertEqual(dev.project('caption.ack.'+ID,raw),dict(ok=True))
+        self.assertNotIn('caption.poll',dev.OPS)
+        self.assertTrue(dev.project('inspect',raw)['captions'])
+        self.assertNotIn('captions',dev.project('inspect',dict(raw,captions=1)))
+        for op in ('inspect','frame'):
+            self.assertFalse(dev.project(op,raw).keys() & cap.keys())
+        self.assertNotIn('captions',dev.project('frame',raw))
+        for field,bad in [('id',ID.upper()),('done',1),('seq',True),('seq',0),('seq',2147483648),
+                          ('input','x'*1601),('input','a\nb'),('input','x\u200d')]:
+            with self.assertRaises(ValueError):dev.project('caption.poll',dict(cap,**{field:bad}))
+        for field in cap:
+            with self.assertRaises(ValueError):dev.project('caption.poll',{k:v for k,v in cap.items() if k!=field})
+
     def test_one_symbol(self):
         for code in ('2764','2705','2600','1f600','1f680','1f9ff','1f354'):
             self.assertTrue(dev.lab_reply(f'emoji.{ID}.{code}'))
@@ -101,13 +119,16 @@ class LocalChannel:
         self.calls=[]
         self.capable=False
         self.offer=dict(ok=True,id=ID,emoji='1f680')
+        self.caption=dict(ok=True,id=ID,seq=1,done=False,input='preview')
         self.writer=SimpleNamespace(finish=lambda:asyncio.sleep(0))
 
     async def send(self,raw):
         if raw==b'ready':return
         seq,op=raw.decode().split(' ',1)
         self.calls.append(op)
-        if op=='inspect':reply=dict(screen='inbox',phase='idle',lab=self.capable,bulletin=self.capable,handoff=self.capable)
+        if op=='inspect':reply=dict(screen='inbox',phase='idle',lab=self.capable,bulletin=self.capable,handoff=self.capable,captions=self.capable)
+        elif op=='caption.poll':reply=self.caption
+        elif op=='caption.ack.'+ID:reply=dict(ok=True)
         elif dev.is_bulletin(op):reply=dict(ok=True,text='untrusted')
         elif op=='handoff.poll':reply=dict(ok=True,id=ID,input='request')
         elif dev.handoff_reply(op):reply=dict(ok=True,text='private')
@@ -144,6 +165,7 @@ class LocalScope(unittest.IsolatedAsyncioTestCase):
                     while not (status:=await dev.request(root,'status')).get('session'):
                         await asyncio.sleep(.01)
                 self.assertTrue(status['labRelay'])
+                self.assertTrue(status['captionRelay'])
                 scope=status['session']
                 async def call(op):
                     return await dev.request(root,op,scope=scope)
@@ -155,12 +177,27 @@ class LocalScope(unittest.IsolatedAsyncioTestCase):
                 op=dev.bulletin_op(notice)
                 self.assertEqual(await call(op),dict(ok=False))
                 self.assertEqual(await call('handoff.poll'),dict(error='unsupported'))
+                self.assertEqual(await call('caption.poll'),dict(error='unsupported'))
                 self.assertEqual(link.calls,['inspect'])
                 link.capable=True
                 self.assertEqual(await dev.bulletin(root,notice),dict(ok=True))
                 self.assertEqual(await call(op),dict(ok=False))
                 self.assertIn('error',await dev.request(root,op))
                 self.assertEqual(link.calls.count(op),1)
+                ack='caption.ack.'+ID
+                self.assertIn('error',await dev.request(root,'caption.poll'))
+                self.assertIn('error',await call(ack))
+                self.assertEqual(await call('caption.poll'),link.caption)
+                self.assertIn('error',await call(ack))
+                link.caption.update(seq=2,done=True,input='final')
+                self.assertEqual(await call('caption.poll'),link.caption)
+                self.assertIn('error',await dev.request(root,ack))
+                self.assertIn('error',await call('caption.ack.'+'f'*16))
+                self.assertIn('error',await call('respond.'+ID+'.41'))
+                self.assertEqual(await call(ack),dict(ok=True))
+                self.assertIn('error',await call(ack))
+                self.assertEqual(await call('caption.poll'),dict(ok=True))
+                self.assertEqual(link.calls.count(ack),1)
                 answer='respond.'+ID+'.'+notice.hex()
                 self.assertIn('error',await dev.request(root,'handoff.poll'))
                 self.assertIn('error',await call(answer))

@@ -17,8 +17,26 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     private final DevLiveProof proof;
     private final DevMedia media;
     private final boolean lab;
+    private final DevCaptions direct;
+    private final Runnable purge=this::purgeCaptions;
+    private void purgeCaptions(){
+        if(closed||direct==null)return;
+        direct.expire(now());
+        main.postDelayed(purge,5000);
+    }
+    private void forward(String value,boolean done){
+        if(direct==null)return;
+        direct.update(PhoneCodexProtocol.cleanText(value,1600),done,now());
+    }
     private String pendingId="",input="",replyCaption="";
-    private long deadline,lastRoute;
+    private long deadline;
+    private final Runnable routeCheck=this::checkMedia;
+    private void checkMedia(){
+        if(closed)return;
+        if(!allowed()){stop("stopped");return;}
+        media.refresh();
+        main.postDelayed(routeCheck,1000);
+    }
     private final Runnable expiry=()->clearHandoff("expired");
     String route="unknown",handoffPhase="idle";
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -27,8 +45,9 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     private long speechStart;
     private static long now(){return SystemClock.elapsedRealtime();}
 
-    private DeviceDevLive(GenieSurface owner,PhoneProviders provider,String key,long lease,boolean lab){
+    private DeviceDevLive(GenieSurface owner,PhoneProviders provider,String key,long lease,boolean lab,boolean captions){
         this.owner=owner;this.provider=provider;this.key=key;this.lease=lease;
+        direct=lab&&captions?new DevCaptions():null;
         this.lab=lab;proof=new DevLiveProof(lease,lab);
         media=new DevMedia((GenieChat)owner.getBaseContext(),value->{
             if(!allowed())return;
@@ -41,9 +60,9 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     static int ready(GenieSurface s,PhoneProviders provider){
         // The current Codex subscription interface exposes audio, not frame input.
         if(provider==null||!DeviceDev.linked(s)||!DeviceDev.ready(s)||!microphone(s))return 0;
-        return (provider.devReady()?1:0)|4;
+        return (provider.devReady()?1:0)|4|8;
     }
-    static void start(GenieSurface s,PhoneProviders provider,String key,boolean video,boolean lab){
+    static void start(GenieSurface s,PhoneProviders provider,String key,boolean video,boolean lab,boolean captions){
         if(key==null||!key.matches("[0-9a-f]{32}"))return;
         long id=DeviceDev.lease();
         if(video||id==0||s.devLive!=null||(ready(s,provider)&1)==0||!s.releaseReady()||
@@ -52,7 +71,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
             DeviceDev.reportLive(id,"blocked","blocked");
             send(s,key,"failed","blocked",0);return;
         }
-        DeviceDevLive call=new DeviceDevLive(s,provider,key,id,lab);
+        DeviceDevLive call=new DeviceDevLive(s,provider,key,id,lab,captions);
         s.devLive=call;
         DeviceDev.reportLive(id,"connecting","none");
         try{call.media.open();provider.devStart(key,call);}catch(RuntimeException e){call.stop("failed");}
@@ -69,6 +88,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         if(closed)return;
         closed=true;listening=false;proof.close();pendingId=input=replyCaption=caption="";speechStart=0;
         main.removeCallbacksAndMessages(null);media.close();
+        if(direct!=null)direct.clear();
         if(owner.devLive==this)owner.devLive=null;
         boolean failed="failed".equals(reason);
         String safe=code!=null&&code.matches("live-model|mic|busy|account|live-start|live-sdp|live-event|limit|blocked|timeout")?code:"unknown";
@@ -110,13 +130,12 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         if("started".equals(type)){
             requested=data==null||data.isEmpty();
             DeviceDev.reportLive(lease,"listening","none");
-            listening=true;
+            listening=true;purgeCaptions();checkMedia();
             String model=requested?"":data.startsWith("gpt-live-1.1")?"Live 1.1":"Live 1.2";
             send(owner,key,requested?"listening-requested":"listening",model,0);
             send(owner,key,"route",route,0);return;
         }
         if(!listening||data==null)return;
-        if("level".equals(type)&&now()-lastRoute>1000){lastRoute=now();media.refresh();}
         if("handoff".equals(type)){
             send(owner,key,"local-handoff",data,0);
         }else if("assistantDelta".equals(type)){
@@ -127,13 +146,14 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
             replyCaption="";
         }else if("userDelta".equals(type)){
             if(speechStart==0){speechStart=now();hebrew=false;}
-            caption=tail(caption+data);
+            caption=tail(caption+data);forward(caption,false);
             if(data.matches("(?s).*[֐-׿].*"))hebrew=true;
             if(!captionPosted){captionPosted=true;main.postDelayed(flush,40);}
         }else if("userDone".equals(type)){
             if(speechStart==0){speechStart=now();hebrew=false;}
             main.removeCallbacks(flush);captionPosted=false;
             if(data.matches("(?s).*[֐-׿].*"))hebrew=true;
+            forward(data.isEmpty()?caption:data,true);
             send(owner,key,"transcript-done",data.isEmpty()?caption:tail(data),0);caption="";
         }
     }
@@ -175,6 +195,17 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     JSONObject command(long id,String op)throws Exception{
         JSONObject result=new JSONObject();
         if(!allowed()||id!=lease)return result.put("error","stale");
+        if("caption.poll".equals(op)){
+            DevCaptions.Line line=direct!=null&&listening?direct.peek(now()):null;
+            if(line!=null)result.put("id",line.id).put("seq",line.seq).put("done",line.done).put("input",line.text);
+            return result.put("ok",true);
+        }
+        if(op.startsWith("caption.ack.")){
+            if(!listening||direct==null||!direct.ack(op.substring("caption.ack.".length()),now()))
+                return result.put("error","stale");
+            send(owner,key,"caption-received","",0);
+            return result.put("ok",true);
+        }
         if(!listening)return "handoff.poll".equals(op)||"lab.poll".equals(op)?
             result.put("ok",true):result.put("error","stale");
         long at=now();

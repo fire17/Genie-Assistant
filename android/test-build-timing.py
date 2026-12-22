@@ -38,6 +38,18 @@ class BuildTimes(unittest.TestCase):
         with self.assertRaises(ValueError):
             report(['dependencies 100.00 150.00', 'failed 120.00 100.00'], ENV)
 
+    def test_overlapping_lanes_and_failed_join(self):
+        ui = marks(['telegram', 'assets', 'ui-package', 'resources', 'success'])
+        main = marks(['dependencies', 'native-compile', 'dex', 'native-assemble', 'native-end',
+                      'abi-join', 'failed'])
+        rows = {row['name']: row for row in report(main, ENV, ui)['stages']}
+        self.assertEqual(rows['assets']['started_ms'], rows['native-compile']['started_ms'])
+        self.assertEqual(rows['native-assemble']['duration_ms'], 1000)
+        self.assertEqual(rows['abi-join']['status'], 'failed')
+        self.assertNotIn('native-end', rows)
+        with self.assertRaises(ValueError):
+            report(main, ENV, marks(['dex', 'failed']))
+
     def test_shell_records_failed_stage_and_preserves_original_exit(self):
         source = (ROOT / 'android/build.sh').read_text()
         functions = source[source.index('timed_build='):source.index("trap '")]

@@ -29,6 +29,14 @@ The next signed page embeds this reviewed history. Labels do not change distribu
 
 The read-only **QA eligibility** job waits for Checks on the build commit. Only **Public QA updates** joins the channel queue. Pending promotions can wait together. A delayed retry cannot lower the advertised version. The publisher verifies the exact build and Checks attempts again before staging packages and switching the feed. Development has its own queue and does not wait for QA eligibility.
 
+### Parallel Android builds
+
+The APK job prepares Kotlin, Java, DEX, native core and UI resources on the same runner while the four client jobs compile WhatsApp and Meta. With four or more logical CPUs and at least 4 GiB available, the UI and native compilers also run concurrently. Smaller runners prepare those inputs sequentially. The `abi-join` timing covers the remaining wait and verified downloads. Concurrent stage times overlap, so compare elapsed timestamps for the full build.
+
+The join accepts only successful matrix jobs for this run and commit. It checks each archive digest, the two expected filenames and their ELF architectures before signing credentials become available. A failed client job blocks packaging. On a partial rerun, an unchanged sibling can come only from a successful attempt of the same run. Rerun all jobs if an artifact expired or the bounded join timed out. Local `android/build.sh` remains a single command.
+
+Run `python3 -B android/test-abi-join.py` and `python3 -B android/test-build-timing.py` for offline checks.
+
 ### Owner commands
 
 Start from a clean local `main` with the reviewed Android change committed. Use the full commit ID from the review. Run these commands from the repository root. The first command pushes exactly that commit to the public repository and starts the normal signed pipeline. It never signs on the phone or uploads arbitrary files.

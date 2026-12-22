@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src/meta/**', 'android/meta.sh', 'src/whatsapp/*.go', 'src/whatsapp/go.*', 'src/whatsapp/cmd/android/**', 'android/whatsapp.sh', 'src/core/**', 'android/core/**', 'android/core.sh', 'android/app/**', 'android/telegram/**', 'src/panels/**', 'src/chat/photos/**', 'src/chat/emoji.woff2', 'src/chat/media/**', 'src/home.webp', 'src/duplex/backdrop.webp', 'android/res/**', 'android/AndroidManifest.xml', 'android/build.sh', 'android/build_timing.py', 'android/apkpack/compress.sh', 'android/apkpack/join.go', 'android/PhotoAsset.java', 'android/SignUI.java', 'android/ui-host.py', 'android/deps.sh', 'android/native.sh', 'android/native.lock', 'docs/device/irohman_web*', 'android/pack.cjs', 'android/protocol.cjs', 'src/composer/engine/realtime-writer.js', 'docs/demo/index.html', '.github/workflows/android-build.yml']
+    paths: ['src/meta/**', 'android/meta.sh', 'src/whatsapp/*.go', 'src/whatsapp/go.*', 'src/whatsapp/cmd/android/**', 'android/whatsapp.sh', 'src/core/**', 'android/core/**', 'android/core.sh', 'android/app/**', 'android/telegram/**', 'src/panels/**', 'src/chat/photos/**', 'src/chat/emoji.woff2', 'src/chat/media/**', 'src/home.webp', 'src/duplex/backdrop.webp', 'android/res/**', 'android/AndroidManifest.xml', 'android/build.sh', 'android/build_timing.py', 'android/abi_join.py', 'android/apkpack/compress.sh', 'android/apkpack/join.go', 'android/PhotoAsset.java', 'android/SignUI.java', 'android/ui-host.py', 'android/deps.sh', 'android/native.sh', 'android/native.lock', 'docs/device/irohman_web*', 'android/pack.cjs', 'android/protocol.cjs', 'src/composer/engine/realtime-writer.js', 'docs/demo/index.html', '.github/workflows/android-build.yml']
 permissions:
   contents: read
 jobs:
@@ -33,37 +33,44 @@ jobs:
       - run: bash android/meta.sh build/wa "${{ matrix.abi }}"
       - uses: actions/upload-artifact@v4
         with:
-          name: wa-${{ matrix.abi }}
+          name: wa-${{ matrix.abi }}-${{ github.run_attempt }}
           path: build/wa/${{ matrix.abi }}/*.so
           if-no-files-found: error
           retention-days: 1
   apk:
-    needs: whatsapp
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 17
+    permissions:
+      actions: read
+      contents: read
+    env:
+      GENIE_PARALLEL_APK: 1
+      GENIE_BUILD_TIMING: 1
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: wa-*
-          path: build/wa
-      - run: |
-          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
-            mv "build/wa/wa-$abi" "build/wa/$abi"
-          done
-      - name: Package and sign
+      - name: Prepare Android inputs
+        timeout-minutes: 4
+        run: time android/build.sh prepare
+      - name: Join client libraries
+        id: clients
+        timeout-minutes: 12
         env:
-          GENIE_PARALLEL_APK: 1
-          GENIE_BUILD_TIMING: 1
-          GENIE_WA_LIBS: build/wa
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -ISB android/abi_join.py
+      - name: Record failed client join
+        if: failure() && steps.clients.outcome == 'failure'
+        continue-on-error: true
+        run: android/build.sh failed
+      - name: Package and sign
+        timeout-minutes: 4
+        env:
+          GENIE_WA_LIBS: ${{ runner.temp }}/genie-abi
           GENIE_QA_KEY: ${{ secrets.GENIE_QA_KEY }}
           GENIE_QA_PASS: ${{ secrets.GENIE_QA_PASS }}
-        run: |
-          : "${GENIE_QA_KEY:?Set the QA signing secrets}"
-          time android/build.sh
+        run: time android/build.sh finish
       - name: Record signed files for this build attempt
         run: python3 -B android/publish_updates.py --manifest
       - uses: actions/upload-artifact@v4

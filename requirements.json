@@ -1016,6 +1016,14 @@
               "priority": 0
             },
             {
+              "id": "R-WA-AUDIO-END",
+              "request": "Release WhatsApp call audio promptly when the call ends, including remote hangup, a stalled microphone or a quick replacement call. Avoid a stale busy state that blocks updates.",
+              "progress": 80,
+              "quality": "test",
+              "priority": 0,
+              "note": "The native worker rechecks ownership during silence and interruption. It resets only its own routing and mode before another worker starts. Synthetic tests exercise termination and replacement. Verify on two real devices."
+            },
+            {
               "id": "R178",
               "request": "Use the same WhatsApp engine, conversations and interaction design across platforms.",
               "progress": 84,
@@ -3836,7 +3844,7 @@
               "progress": 70,
               "quality": "test",
               "priority": 0,
-              "note": "A session and upstream speech were observed. A media focus request, route label and volume control address silent playback. Audible output needs device verification."
+              "note": "The signed client reported an active session, a change from muted media to speaker and assistant playback. Keep route status current even during silence. Audible Live playback confirmed. Verify sustained use and both emoji actions on hardware."
             },
             {
               "id": "R-DEV-LIVE-CAPTIONS",
@@ -3845,6 +3853,14 @@
               "quality": "test",
               "priority": 0,
               "note": "Two lines, RTL, interruption cleanup and confirmed or absent model metadata passed synthetic checks. Verify real responses."
+            },
+            {
+              "id": "R-DEV-DIRECT-CAPTIONS",
+              "request": "Stream partial and final user speech directly to the paired developer during explicit development Live without requiring a model delegation. Separate previews and receipts from agent actions. Reply through phone banners and keep the original voice channel available.",
+              "progress": 75,
+              "quality": "test",
+              "priority": 0,
+              "note": "A dedicated receiver accepts bounded in-memory updates for the current session. Acknowledgments follow final receipt. Confirm on the phone with a real utterance and banner reply. Independent external development still requires an active paired agent."
             },
             {
               "id": "R-DEV-LIVE-VIDEO",
@@ -3901,7 +3917,7 @@
               "progress": 80,
               "quality": "test",
               "priority": 0,
-              "note": "The development timeline shows overlapping build, check and publication jobs, application signing and verification as distinct durations, and local measurements of phone actions. The first timing artifact had all 17 stages. Parallel compression reduced packaging in one measured comparison, while overall build duration stayed flat. Check equivalent end-to-end samples and retain the serial fallback. Verify an end-to-end early update and compare equivalent cohorts before claiming speedups."
+              "note": "The development timeline shows overlapping build, check and publication jobs, application signing and verification as distinct durations, and local measurements of phone actions. The first timing artifact had all 17 stages. Parallel compression reduced packaging in one measured comparison, while overall build duration stayed flat. Check equivalent end-to-end samples and retain the serial fallback. Verify an end-to-end early update and compare equivalent cohorts before claiming speedups. The new build prepares APK inputs alongside native clients and checks all client artifacts before signing. Hosted comparison pending."
             },
             {
               "id": "R-DEV-STAGES",
@@ -3918,6 +3934,14 @@
               "quality": "test",
               "priority": 0,
               "note": "Builds 276 and 277 and their interfaces were confirmed twice on an eligible phone before regular checks finished. Sharing resumed. Verify opt-out. Early promotion is confined to signed development APKs."
+            },
+            {
+              "id": "R-DEV-CALL-UPDATES",
+              "request": "Discover and show signed development updates during active voice, calls and sharing. Prepare the download in advance and preserve the conversation until installation is safe. Let development Live yield automatically to an eligible update while protecting ordinary calls.",
+              "progress": 80,
+              "quality": "test",
+              "priority": 0,
+              "note": "Synthetic APK and OTA transfers work during development Live. Busy calls allow cache-only work and notices. Verify the live transition and return on hardware."
             },
             {
               "id": "R-DEV-AWAKE",

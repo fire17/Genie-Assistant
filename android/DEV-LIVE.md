@@ -17,3 +17,9 @@ The app uses the same automatic model choice and native media playback as Jerry.
 A compatible companion and an actively listening operator are required for Lab. An old companion must load the updated module at its next normal start. A missing listener leads to timeout, never a simulated success. Verification includes separate checks for the actual model, returned speech, partial and final captions, the local tool call, Lab request arrival, explicit reply and rendering on the device.
 
 During foreground sharing the paired developer can issue a temporary text-only bulletin. It expires locally. A matching Lab return requests a spoken acknowledgment through the current voice session. This confirms neither audible playback nor unrestricted delegation.
+
+## Direct Live captions
+
+On a supported phone the Start Live disclosure identifies the active paired developer. During that foreground session, a dedicated listener can receive partial dictation and final user text directly, independently of Codex handoffs. Each caption is limited to 1,600 characters. Partials replace the preview and never invoke tools. Up to eight final utterances remain in volatile memory for up to 30 seconds awaiting receipt. A receipt counts transport to the listening bridge only. It is separate from an agent reply. Stop, exit or loss of the grant clears the buffer. No caption enters diagnostics, update manifests, or general device inspection.
+
+Development Live may yield to Android installation review or a safe inbox refresh. The active microphone session ends during the transition. Ordinary calls still defer activation but show an update notice and allow signed preparation.

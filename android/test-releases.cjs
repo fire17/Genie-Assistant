@@ -146,6 +146,31 @@ async function check(browser,html,width,height,dir){
   assert.match(await toggle.innerText(),/Settings|הגדרות/);
   await show('available');
   await back();
+  const callNotice=p.locator('#releaseCallNotice');
+  for(const during of ['strip','wa','codex','jerry']){
+   await show('idle');
+   await p.evaluate(kind=>{
+    const stage=document.querySelector('#stage');
+    if(kind==='strip')stage.setAttribute('data-call-strip','');
+    if(kind==='wa')stage.dataset.waScreen='calling';
+    if(kind==='codex'){
+     const tile=document.createElement('div');tile.id='deviceDevLiveProofs';document.body.append(tile)
+    }
+    if(kind==='jerry'){
+     const dialog=document.createElement('dialog');dialog.id='jerryLive';dialog.dataset.phase='active';
+     document.body.append(dialog);dialog.showModal()
+    }
+   },during);
+   await show('deferred');await callNotice.waitFor();await fits(callNotice);
+   assert.match(await callNotice.innerText(),/Genie 194/);
+   assert(await callNotice.evaluate(el=>el.getAttribute('role')==='status'&&getComputedStyle(el).pointerEvents==='none'));
+   await show('idle');assert.equal(await callNotice.count(),0);
+   await p.evaluate(()=>{
+    const stage=document.querySelector('#stage');
+    stage.removeAttribute('data-call-strip');delete stage.dataset.waScreen;
+    document.querySelector('#deviceDevLiveProofs')?.remove();document.querySelector('#jerryLive[open]')?.remove()
+   })
+  }
   for(const phase of ['available','installing','deferred']){
    await show(phase);await banner.waitFor();await fits(banner);
    assert(await banner.isDisabled()&&!await banner.locator('.releaseCTA').count());
@@ -198,7 +223,7 @@ async function check(browser,html,width,height,dir){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'release-fixture-'));let browser;
  try{
   const file=path.join(dir,'android.html');
-  execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
+  execFileSync(process.execPath,['android/pack.cjs',file,'--preview-build'],{cwd:root});
   const fixture=[{},{},{stage:'development'},{stage:'qa'},{stage:'beta-ready'},{stage:'stable'},
    {stage:'experiment',cohort:'B2'},{}].map((tag,i)=>({version:195-i,...tag,
     title:{he:'דוגמה',en:'Example'},changes:{he:['פרטים'],en:['Details']}}));

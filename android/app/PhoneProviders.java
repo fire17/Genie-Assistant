@@ -91,7 +91,12 @@ final class PhoneProviders {
     private boolean active(){return !closed&&visible.getAsBoolean()&&!activity.isFinishing()&&!activity.isDestroyed();}
     private void emit(String js){web.post(()->{if(active())web.evaluateJavascript(js,null);});}
     void browserClosed(int request){gpt.browserClosed(request);}
-    boolean signingIn(){return awaitingPlan||gpt.signingIn()||cat!=null||setup.holdsPage();}
+    boolean signingIn(){return blocksUpdate(false);}
+    boolean blocksUpdate(boolean developmentLive){
+        CatCall session=cat;
+        return awaitingPlan||gpt.signingIn()||setup.holdsPage()||
+            session!=null&&(!developmentLive||session.jerry());
+    }
     void resume(){
         changed();
         if(!active())return;

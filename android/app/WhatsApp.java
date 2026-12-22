@@ -1184,10 +1184,28 @@ final class WhatsApp {
         volatile boolean running=true;
         private volatile boolean interruptedAudio;
         private boolean paused(){return interruptedAudio||GeniePhone.controlsAudio();}
+        private boolean active(){
+            try{
+                byte[] state=new JSONObject().put("op","state").put("id",token).toString().getBytes(StandardCharsets.UTF_8);
+                return new JSONObject(new String(callControl(host,state),StandardCharsets.UTF_8)).optBoolean("active");
+            }catch(Exception|LinkageError unavailable){return false;}
+        }
         public void run(){
+            // Android mode belongs to the process. A successor must not capture
+            // its predecessor's temporary mode or race its final route release.
+            // Only these audio workers wait here, never the UI/service thread.
+            try{
+                synchronized(Sound.class){if(running&&active())pump();}
+            }catch(RuntimeException|LinkageError failure){}
+            finally{
+                running=false;
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(stopped);
+            }
+        }
+        private void pump(){
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
             AudioManager manager=host.getSystemService(AudioManager.class);
-            int previous=manager.getMode();
+            boolean focused=false,claimed=false;
             AudioRecord mic=null;AudioTrack speaker=null;AcousticEchoCanceler aec=null;
             AudioAttributes attrs=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
@@ -1197,8 +1215,12 @@ final class WhatsApp {
                     interruptedAudio=change<0;
                 }).build();
             try{
-                if(manager.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)throw new IllegalStateException();
-                manager.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                focused=manager.requestAudioFocus(focus)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+                if(!focused||!running)return;
+                if(manager.getMode()==AudioManager.MODE_NORMAL&&!GeniePhone.controlsAudio()){
+                    manager.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                    claimed=true;
+                }
                 routes=manager;current=this;
                 CallRecCapture.phoneAudioClaimed();
                 int input=AudioFormat.CHANNEL_IN_MONO,output=AudioFormat.CHANNEL_OUT_MONO,pcm=AudioFormat.ENCODING_PCM_16BIT;
@@ -1213,40 +1235,62 @@ final class WhatsApp {
                 byte[] key=token.getBytes(StandardCharsets.UTF_8);
                 byte[] frame=Arrays.copyOf(key,key.length+1+1920);
                 boolean streaming=false;
+                long nextCheck=0;
                 while(running){
                     // Transient focus loss (including a waiting phone call) is
                     // not a hangup. Release capture and discard queued audio.
                     if(paused()){
                         if(streaming){mic.stop();speaker.pause();speaker.flush();streaming=false;}
+                        if(SystemClock.elapsedRealtime()>=nextCheck){
+                            if(!active())break;
+                            nextCheck=SystemClock.elapsedRealtime()+450;
+                        }
                         SystemClock.sleep(90);continue;
                     }
                     if(!streaming){mic.startRecording();speaker.play();streaming=true;}
                     boolean record=CallRecCapture.recording(this);
                     int n=key.length+1;
-                    while(n<frame.length&&running){
-                        int count=mic.read(frame,n,frame.length-n);
-                        if(count<=0)throw new IllegalStateException();
-                        n+=count;
+                    while(n<frame.length&&running&&!paused()){
+                        int count=mic.read(frame,n,frame.length-n,AudioRecord.READ_NON_BLOCKING);
+                        if(count<0)throw new IllegalStateException();
+                        if(count>0)n+=count;
+                        else{
+                            if(SystemClock.elapsedRealtime()>=nextCheck){
+                                if(!active())return;
+                                nextCheck=SystemClock.elapsedRealtime()+450;
+                            }
+                            SystemClock.sleep(Math.min(20,Math.max(1,(frame.length-n)/32)));
+                        }
                     }
                     if(!running)break;
                     if(paused())continue;
-                    byte[] out=exchange(path,record?14:10,frame);
-                    int length=out.length;
-                    if(record){
-                        if(length==0){CallRecCapture.stopWhatsApp(this);continue;}
-                        byte disposition=out[--length];
-                        if(!paused()&&running)CallRecCapture.frame(this,frame,key.length+1,out,disposition!=2);
+                    // The tagged PCM bridge returns one status byte even on
+                    // silence. Empty means this exact call no longer owns audio.
+                    byte[] out=exchange(path,14,frame);
+                    if(out.length==0)break;
+                    nextCheck=SystemClock.elapsedRealtime()+450;
+                    int length=out.length-1;
+                    if(record&&!paused()&&running)CallRecCapture.frame(this,frame,key.length+1,out,out[length]!=2);
+                    int sent=0;
+                    long deadline=SystemClock.elapsedRealtime()+60;
+                    while(sent<length&&running&&!paused()){
+                        int wrote=speaker.write(out,sent,length-sent,AudioTrack.WRITE_NON_BLOCKING);
+                        if(wrote<0)throw new IllegalStateException();
+                        sent+=wrote;
+                        if(sent==length||SystemClock.elapsedRealtime()>=deadline)break;
+                        if(wrote==0)SystemClock.sleep(5);
                     }
-                    if(length>0&&!paused())speaker.write(out,0,length);
                 }
-            }catch(RuntimeException failure){}
+            }
             finally{
                 running=false;
-                CallRecCapture.stopWhatsApp(this);
-                if(aec!=null)aec.release();if(mic!=null)mic.release();if(speaker!=null)speaker.release();
+                try{CallRecCapture.stopWhatsApp(this);}catch(RuntimeException ignored){}
+                if(aec!=null)try{aec.release();}catch(RuntimeException ignored){}
+                if(mic!=null)try{mic.release();}catch(RuntimeException ignored){}
+                if(speaker!=null)try{speaker.release();}catch(RuntimeException ignored){}
                 releaseRoute();
-                manager.setMode(previous);manager.abandonAudioFocusRequest(focus);
-                new android.os.Handler(android.os.Looper.getMainLooper()).post(stopped);
+                if(claimed)try{manager.setMode(AudioManager.MODE_NORMAL);}catch(RuntimeException ignored){}
+                if(focused)try{manager.abandonAudioFocusRequest(focus);}catch(RuntimeException ignored){}
             }
         }
     }
