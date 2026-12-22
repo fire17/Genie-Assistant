@@ -25,6 +25,8 @@
  const ready=()=>{try{return host.deviceDevReady()===true}catch{return false}};
  const continuous=typeof host.deviceDevContinue==='function'&&typeof host.deviceDevSettings==='function';
  const settings=()=>{try{return continuous?host.deviceDevSettings():14}catch{return 0}};
+ const windowMode=continuous&&typeof host.deviceDevWindowSupported==='function'&&host.deviceDevWindowSupported()===true;
+ const appActive=()=>windowMode&&!!(settings()&16);
  const remembersPreviews=typeof host.deviceDevPreviews==='function'&&typeof host.deviceDevSetPreviews==='function';
  const savedPreviews=()=>{try{return remembersPreviews&&host.deviceDevPreviews()===true}catch{return false}};
  const local=e=>e.isTrusted&&!document.hidden&&e.currentTarget.isConnected&&!e.currentTarget.closest('[inert],[hidden]');
@@ -51,15 +53,16 @@
  function renderBar(){
   if(!running())return place();
   const selected=sources.filter(k=>audio[k]);
-  bar.dir=stage.dir;bar.dataset.state=state;bar.setAttribute('aria-label',status());
-  stop.textContent=t('עצירה','Stop');
+  const liveApp=appActive();
+  bar.dir=stage.dir;bar.dataset.mode=liveApp?'window':'layout';bar.dataset.state=state;bar.setAttribute('aria-label',status());
+  stop.textContent=liveApp?t('עצירת מסך','Stop view'):t('עצירה','Stop');
   stop.setAttribute('aria-label',t('עצירת השיתוף לפיתוח','Stop developer sharing'));
   toggle.setAttribute('aria-expanded',String(expanded));
   toggle.setAttribute('aria-label',t('שמע משותף','Shared audio')+' · '+(selected.map(label).join(', ')||t('כבוי','Off')));
   toggle.textContent=state==='active'?(selected.length?t('שמע ','Audio ')+selected.length:t('שקט','Off')):'…';
   tray.hidden=!expanded;
   if(expanded){
-   tray.replaceChildren(make('strong',null,status()));
+   tray.replaceChildren(make('strong',null,liveApp?t('חלון ג׳יני בשיתוף','Sharing the Genie window'):status()));
    for(const key of selected){
     const disable=make('button',null,label(key));
     disable.append(make('span',null,t('כיבוי','Turn off')));
@@ -121,7 +124,7 @@
   state='authorizing';returnFrom=sheet;
   setState('authorizing');
   try{
-   if(continuous)host.deviceDevContinue(choices.previews,(choices.voice?2:0)|(choices.mic?4:0)|(choices.media?8:0));
+   if(continuous)host.deviceDevContinue(choices.previews,(choices.voice?2:0)|(choices.mic?4:0)|(choices.app?16:choices.media?8:0));
    else host.deviceDevStart(choices.previews,choices.voice,choices.mic,choices.media)
   }
   catch{try{host.deviceDevStop()}finally{setState('blocked')}}
@@ -132,7 +135,8 @@
   const old=by('deviceDevCard');
   if(dev.getAttribute('aria-checked')!=='true'){
    old?.remove();
-   if(running())stopSharing();
+   // A newly mounted sheet may still show default values. Native owns revocation.
+   if(!continuous&&running())stopSharing();
    return
   }
   if(old?.dataset.state===state&&old.dir===stage.dir)return;
@@ -149,15 +153,37 @@
    ' אחרי עדכון מאומת, שיתוף פעיל יכול להתחדש רק לזמן שנותר. ייתכן ש־Android יבקש שוב אישור לשיתוף שמע המכשיר.',
    ' After a verified update, active sharing can resume for the time left. Android may ask again to share device audio.'));
   else info.append(t(' ייתכן ש־Android יבקש אישור.',' Android may ask for permission.'));
-  card.append(title,info);
+  const bits=settings();
+  const choices={app:windowMode&&!!(bits&16),previews:savedPreviews(),voice:!!(bits&2),mic:!!(bits&4),media:!!(bits&8)};
+  const layoutText=info.textContent;
+  const modes=make('div','deviceDevModes');
+  function showMode(){
+   card.dataset.mode=choices.app?'window':'layout';
+   info.textContent=choices.app?t(
+    'המחשב המקושר יראה את חלון ג׳יני, כולל ההודעות שמוצגות, וישמע רק את המקורות שסימנת. אפשר לנווט בתיבה ולסגור את ג׳רי. מסכי כניסה ומצב פרטי מוסתרים. השיתוף חוזר בפתיחה עד לעצירה או כיבוי מצב פיתוח.',
+    'Your paired computer sees the Genie window, including visible messages, hears selected sources and can navigate the inbox and close Jerry. Sign-in and Incognito screens stay hidden. Returns on reopen until you stop or leave development mode.'):layoutText;
+   for(const b of modes.children)b.setAttribute('aria-pressed',String((b.dataset.mode==='window')===choices.app));
+   const start=card.querySelector('#deviceDevStart');
+   if(start)start.textContent=choices.app?t('שיתוף חלון ג׳יני','Share Genie window'):t('התחלת שיתוף','Start sharing')
+  }
+  card.append(title);
+  if(windowMode&&!running()){
+   modes.setAttribute('role','group');modes.setAttribute('aria-label',t('תצוגה במחשב','Computer view'));
+   for(const mode of ['layout','window']){
+    const b=make('button',null,mode==='layout'?t('מבנה בלבד','Layout'):t('חלון ג׳יני','Genie window'));
+    b.dataset.mode=mode;
+    b.onclick=e=>{if(local(e)&&!running()){choices.app=mode==='window';showMode()}};
+    modes.append(b)
+   }
+   card.append(modes)
+  }
+  info.setAttribute('aria-live','polite');card.append(info);
   if(status()){
    const note=make('p','deviceDevStatus',status());note.setAttribute('role','status');card.append(note)
   }
   if(!running()){
-   // Reload only the checkbox preference on each open. Only Android owns lease continuity.
-   const bits=settings(),choices={previews:savedPreviews(),voice:!!(bits&2),mic:!!(bits&4),media:!!(bits&8)};
    for(const id of [...sources,'previews']){
-    const option=make('button',null,label(id));
+    const option=make('button',null,label(id));option.dataset.source=id;
     option.setAttribute('role','checkbox');option.setAttribute('aria-checked',String(choices[id]));
     option.onclick=e=>{
      if(!local(e)||running())return;
@@ -184,6 +210,7 @@
    const end=make('button','deviceDevEnd',t('עצירת השיתוף','Stop sharing'));
    end.onclick=e=>{if(local(e))stopSharing()};card.append(end)
   }
+  showMode();
   if(old)old.replaceWith(card);else dev.after(card)
  }
  // Only the Releases panel is observed. Never traverse conversation mutations.
@@ -250,7 +277,7 @@
    add('status',by('jerryLine'));add('panel',by('jerryBody'));
    for(const id of ['jerryClose','jerryMute','jerryEnd','jerryStart'])add('button',by(id));
    if(quiet&&jerry?.canClose())out.actions.push('jerry.close');
-   // Jerry's art is the only eligible pixel region. Captions, account
+   // Layout mode allows only Jerry's art. Captions, account
    // controls, sharing toolbar and status live in separate grid tracks.
    if(rect&&['preview','active','waiting'].includes(out.phase)&&!expanded&&exposed(scene)&&
       modal.contains(scene)&&modal.contains(bar)&&!scene.contains(bar)&&
@@ -307,7 +334,29 @@
   }
   return out
  }
- window.genieDeviceDevInspect=()=>JSON.stringify(measure());
+ // Same foreground and content exclusions as the shake report. Check again
+ // on both sides of the native frame copy, even when navigation was local.
+ function canFrame(){
+  if(!windowMode||state!=='active'||bar.dataset.mode!=='window'||!bar.isConnected||
+     document.hidden||!document.hasFocus()||devicePage!=='ready'||!stage.matches('.in-chat')||
+     stage.matches('[data-setup],[data-peer],[data-ringing],[data-call-strip],[data-wa-screen]')||
+     window.geniePrivacy?.incognito?.()!==false||window.waPlayback?.privateClip?.()||
+     voiceNote||call||glass.inert||!floatLayer.hidden||!by('gcLayer').hidden)return false;
+  if(document.querySelector('dialog[open]:not(#jerryLive),#jerryLive[open][data-setup]'))return false;
+  if(!chatInfo.hidden&&!chatInfo.querySelector('#releaseSheet'))return false;
+  if(document.querySelector('#jerryLive[open]')&&!['preview','active','waiting'].includes(by('jerryLive').dataset.phase))return false;
+  if(chatInfo.hidden&&glass.dataset.page!=='chat')return false;
+  for(const el of document.querySelectorAll('input[type=password],input[autocomplete=one-time-code],input[autocomplete=current-password],input[autocomplete=new-password],[data-sensitive],[data-private]')){
+   if(el.getClientRects().length)return false
+  }
+  return true
+ }
+ window.genieDeviceDevCanFrame=canFrame;
+ window.genieDeviceDevInspect=()=>{
+  const data=measure();
+  if(canFrame())data.appFrame=true;
+  return JSON.stringify(data)
+ };
  window.genieDeviceDevAct=action=>{
   if(!measure().actions.includes(action))return false;
   if(action==='menu.open'){by('inboxMore').click();return !menu.hidden}

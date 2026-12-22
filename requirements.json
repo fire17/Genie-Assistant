@@ -4179,6 +4179,14 @@
               "note": "A live phone confirmed a paired close and an idle inbox. Old versions treated focus loss as Stop. New starts remember selected sources and resume on a fresh connection. Legacy sessions keep their original expiry. Local choice checks cover revoked and mismatched pairings. Verify physical lock, reconnect, APK and OTA return, signed preview selection and durable Stop. Other apps’ playback still needs fresh system approval."
             },
             {
+              "id": "R-DEV-WINDOW",
+              "request": "Let the paired developer follow the visible Genie window and selected app audio with a separate foreground mode based on Shake reporting, without system screen projection. Keep the layout-only option. Make sharing visible, reversible and safe around sensitive views.",
+              "progress": 74,
+              "quality": "test",
+              "priority": 0,
+              "note": "An explicit window selection shares bounded in-memory frames with the paired viewer. Source checks cover lock, lost focus, opt-out, timeouts, private views and stale callbacks. Selected microphone and Jerry audio are supported. Verify screen and audio together on the physical phone. Other in-app media sources and additional approved screens still need coverage."
+            },
+            {
               "id": "R299",
               "request": "Put the previous Genie controls in Settings → Genie Assistant, reachable before and after linking. Retain Genie Link, Magic line, voice, widgets, background services and Android defaults.",
               "progress": 100,

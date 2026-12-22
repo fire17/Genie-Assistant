@@ -21,6 +21,8 @@ jobs:
           python3 -B android/provider/test-stage.py
           python3 -B android/test-codex-installer.py
           python3 -B android/tests/CodexSetupCheck.py
+          python3 -B android/tests/DeviceDevFramesCheck.py
+          node android/tests/DeviceDevPolicy.cjs
           python3 -B android/tests/JerryAudioRouteCheck.py
           python3 -B android/tests/NativeVoiceCheck.py --ci
           python3 -B android/test-genie-dialogs.py

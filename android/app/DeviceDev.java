@@ -38,6 +38,7 @@ final class DeviceDev {
     private final GenieChat host;
     private final boolean preview;
     private final boolean persistent;
+    private final DeviceDevFrames frames;
     private final DeviceAudio sound;
     private final int build;
     private volatile boolean linked;
@@ -51,6 +52,8 @@ final class DeviceDev {
     private DeviceDev(GenieSurface owner,boolean preview,boolean voice,boolean mic,boolean media,long until,String pair){
         this.until=until;this.pair=pair;this.persistent=until==Long.MAX_VALUE;
         this.owner=owner;this.host=(GenieChat)owner.getBaseContext();this.preview=preview;
+        int selected=DeviceDevChoice.selected(owner);
+        frames=persistent&&selected>=0&&(selected&DeviceDevChoice.APP)!=0?new DeviceDevFrames():null;
         build=UiUpdates.installed(owner);
         sound=new DeviceAudio(voice,mic,media);
     }
@@ -85,13 +88,14 @@ final class DeviceDev {
     // Legacy pages retain their one-shot, 15-minute contract. A remembered
     // preview checkbox or an upgrade alone never grants ongoing sharing.
     static void start(GenieSurface s,boolean preview,boolean voice,boolean mic,boolean media){
-        start(s,preview,voice,mic,media,false);
+        start(s,preview,voice,mic,media,false,false);
     }
     static void begin(GenieSurface s,boolean preview,int mask){
-        if((mask&~14)!=0)return;
-        start(s,preview,(mask&2)!=0,(mask&4)!=0,(mask&8)!=0,true);
+        boolean app=(mask&DeviceDevChoice.APP)!=0;
+        if((mask&~30)!=0||app&&(mask&DeviceDevChoice.MEDIA)!=0){state(s,"blocked");return;}
+        start(s,preview,(mask&2)!=0,(mask&4)!=0,(mask&8)!=0,true,app);
     }
-    private static void start(GenieSurface s,boolean preview,boolean voice,boolean mic,boolean media,boolean persistent){
+    private static void start(GenieSurface s,boolean preview,boolean voice,boolean mic,boolean media,boolean persistent,boolean app){
         if(current!=null){refresh(s);return;}
         if(!ready(s)||!s.releaseReady()||!s.web.hasWindowFocus()||!DeviceDevChoice.unlocked(s)||DeviceDevCapture.pending((GenieChat)s.getBaseContext())||!((GenieChat)s.getBaseContext()).consumeSmsGesture()){
             state(s,"blocked");return;
@@ -99,7 +103,7 @@ final class DeviceDev {
         DeviceDevReturn.cancel(s);
         DeviceDevReturn.remember(s,preview);
         clearRetry();failures=0;
-        if(persistent)DeviceDevChoice.begin(s,(voice?2:0)|(mic?4:0)|(media?8:0));
+        if(persistent)DeviceDevChoice.begin(s,(voice?2:0)|(mic?4:0)|(media?8:0)|(app?DeviceDevChoice.APP:0));
         else DeviceDevChoice.stop(s);
         continueSharing(s,preview,voice,mic,media,persistent?Long.MAX_VALUE:0,DeviceDevReturn.pair(s));
     }
@@ -297,8 +301,15 @@ final class DeviceDev {
                 try{
                     if(live(id)!=d)return CLOSED;
                     ByteArrayOutputStream out=new ByteArrayOutputStream();
-                    if(view.art.compress(Bitmap.CompressFormat.JPEG,78,out)&&out.size()<128000)
-                        view.data.put("format","jpeg").put("image",Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP));
+                    // Compression stays off the UI thread. Never exceed the wire budget.
+                    for(int quality=78;quality>=42;quality-=18){
+                        out.reset();
+                        if(live(id)!=d||!view.art.compress(Bitmap.CompressFormat.JPEG,quality,out))break;
+                        if(out.size()<128000){
+                            view.data.put("format","jpeg").put("image",Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP));
+                            break;
+                        }
+                    }
                 }finally{view.art.recycle();}
             }
             return live(id)==d?view.data.toString():CLOSED;
@@ -313,6 +324,12 @@ final class DeviceDev {
                 if(reply.isDone()||!safe()||raw==null||raw.length()>8192){reply.complete(null);return;}
                 JSONObject data=project(new JSONObject((String)new JSONTokener(raw).nextValue()));
                 if(frame&&data.optJSONArray("rect")!=null){
+                    if(frames!=null){
+                        frames.request(host,web,()->!reply.isDone()&&safe(),art->{
+                            if(!reply.complete(new View(data,art))&&art!=null)art.recycle();
+                        });
+                        return;
+                    }
                     if(expected==null){
                         web.postVisualStateCallback(id,new WebView.VisualStateCallback(){
                             public void onComplete(long ignored){inspect(reply,true,raw);}
@@ -351,7 +368,11 @@ final class DeviceDev {
             out.put("scrollMax",Math.max(0,raw.optInt("scrollMax"))).put("scrollY",Math.max(0,raw.optInt("scrollY")));
         }
         out.put("rect",JSONObject.NULL);
-        if(screen.equals("jerry")&&!phase.equals("setup")&&!phase.equals("idle")&&raw.optJSONArray("rect")!=null)
+        if(frames!=null){
+            int w=out.getInt("width"),h=out.getInt("height");
+            if(Boolean.TRUE.equals(raw.opt("appFrame"))&&w>0&&h>0&&w<=16384&&h<=16384)
+                out.put("rect",new JSONArray().put(0).put(0).put(w).put(h));
+        }else if(screen.equals("jerry")&&!phase.equals("setup")&&!phase.equals("idle")&&raw.optJSONArray("rect")!=null)
             out.put("rect",box(raw.getJSONArray("rect"),0));
         JSONArray nodes=new JSONArray(),actions=new JSONArray();
         JSONArray list=raw.getJSONArray("nodes");

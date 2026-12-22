@@ -53,3 +53,17 @@
  #jerryLive #deviceDevBar button{padding-inline:4px;font-size:11px}
  #jerryLive header:has(#deviceDevBar) #jerryModel{font-size:12px;gap:1px}
 }
+#deviceDevModes{
+ display:flex;gap:3px;border-radius:16px;padding:3px;margin:6px 0;
+ background:#07152d66;box-shadow:inset 0 0 0 1px #a9c7f32b
+}
+#releaseSheet #deviceDevCard #deviceDevModes button{
+ flex:1;justify-content:center;min-width:0;padding:6px;text-align:center;line-height:1.2;
+ font-weight:600;color:#cbd8e8
+}
+#releaseSheet #deviceDevCard #deviceDevModes [aria-pressed=true]{
+ color:#08243c;background:linear-gradient(120deg,#96f7e8,#d6d6ff)
+}
+#releaseSheet #deviceDevCard[data-mode=window] [data-source=media],
+#releaseSheet #deviceDevCard[data-mode=window] [data-source=media]+small{display:none}
+#deviceDevBar[data-mode=window] #deviceDevStop{color:#ffdae6}

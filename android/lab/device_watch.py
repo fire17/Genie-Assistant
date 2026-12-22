@@ -190,7 +190,7 @@ class Window:
             c.create_rectangle(*point(x,y),*point(x+w,y+h),outline=color)
             if h*scale > 16 and w*scale > 50:
                 c.create_text(*point(x+w/2,y+h/2),text=role,fill=color)
-        if s['screen']=='jerry' and s.get('rect') and s.get('image'):
+        if s.get('rect') and s.get('image'):
             try:
                 from PIL import Image, ImageTk
                 x,y,w,h = s['rect']
@@ -293,7 +293,7 @@ async def observe(root, ui, owner):
                 if data.get('errors',0)>faults:
                     faults=data['errors']
                     report('interface-error',count=faults,line=data.get('errorLine',0),kind=data.get('fault','unknown'))
-                frame = bool(ui and data['screen']=='jerry' and data.get('rect'))
+                frame = bool(ui and data.get('rect'))
                 flag = flags.read(data)
                 if ui:
                     if ui.notice.cget('text')=='Refreshing…':
@@ -309,7 +309,7 @@ async def observe(root, ui, owner):
                             ('build','ui','screen','phase','seconds','rx','playback','level','age','filter','scrollY','scrollMax') if k in data})
                         pulse = now + 5
                     previous = key
-                due = now + (.2 if data['screen']=='jerry' else .38)
+                due = now + (.16 if frame else .2 if data['screen']=='jerry' else .38)
             if ui and ui.speaker.source and clock() >= audio:
                 speaker = ui.speaker
                 source, stream = speaker.source, speaker.stream

@@ -821,6 +821,7 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public void deviceDevStart(boolean previews,boolean voice,boolean mic,boolean media){
             runOnUiThread(()->DeviceDev.start(GenieSurface.this,previews,voice,mic,media));
         }
+        @JavascriptInterface public boolean deviceDevWindowSupported(){return true;}
         @JavascriptInterface public int deviceDevSettings(){return DeviceDevChoice.settings(GenieSurface.this);}
         @JavascriptInterface public void deviceDevContinue(boolean previews,int options){
             runOnUiThread(()->DeviceDev.begin(GenieSurface.this,previews,options));

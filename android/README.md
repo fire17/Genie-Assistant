@@ -117,6 +117,8 @@ The phone sends up to 96 recent observations per heartbeat, with a bounded app-p
 
 In Releases → Development, start sharing once to remember the selected sources for that pairing. Leaving Genie, locking the screen and installing an update end the current stream. When the same paired phone returns to an unlocked, focused Genie window in development mode, the app opens a fresh stream. Stop sharing, disabling development, pausing the link or revoking screen timing ends automatic return. Signed preview approval is separate. Upgrading a previous one-time session never converts it to continuous sharing.
 
+Choose **Layout** for controls and a text-free diagram with only Jerry’s scene in pixels. Choose **Genie window** before starting to show the paired viewer visible messages in the supported chat, inbox, release and Jerry views. Window mode uses a bounded foreground copy like Shake reports, without a system screen-sharing request. It excludes sign-in, protected dialogs, Incognito and view-once playback. Other apps and Android UI are outside the capture. Only the selected microphone and original Jerry voice are available in this mode. It does not capture general playback, calls or every audio path.
+
 Jerry’s original audio and an authorized microphone can reconnect. Android requires fresh approval for other apps’ playback. Use the audio menu to grant it. The viewer clears frames, pending actions and audio on disconnect. It can follow new sessions from the same pairing within its observation window.
 
 ## Three separate workflows

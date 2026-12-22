@@ -32,6 +32,7 @@ async function exercise(browser,file,width,dir){
   Object.assign(messages[2],{replyId:'msg3',reply:'Message 3',replyAuthor:'Lee',replyMine:false});
   window.GenieWhatsApp={request(id,raw){
    const {op}=JSON.parse(raw),result=({state:{phase:'online',linked:true,rev:1},list:{chats},thread:{messages}})[op]||{};
+   if(op==='thread')window.readThread=true;
    setTimeout(()=>waReply(id,JSON.stringify(result)),8)
   }};
   // Translate each paint operation to the same 390-unit coordinates as
@@ -90,14 +91,29 @@ async function exercise(browser,file,width,dir){
   else deviceInsets(innerWidth,innerHeight,32,24,0);
   document.querySelector('#stage').dir=d
  },dir);
- await page.waitForFunction(()=>layer('contacts')?.taps.some(t=>t.label.includes('Lee')));
- await page.evaluate(()=>{
+ // A first list paint may still be replaced during hydration. Require the
+ // same live row and native target on consecutive frames, then tap once in
+ // that frame. A detached target is intentionally ignored by panelClient.
+ await page.waitForFunction(()=>{
+  const row=document.querySelector('#chatRows .contact');
+  const tap=layer('contacts')?.taps.find(t=>t.label.includes('Lee'));
+  if(!row||!tap||row.closest('[hidden],[inert]')||row.disabled){window.readyRow=null;return false}
+  if(window.readyRow!==row||window.readyTap!==tap.id){
+   window.readyRow=row;window.readyTap=tap.id;return false
+  }
   press('contacts','#chatRows .contact','tap');
   function sample(){if(document.querySelector('[data-wa-id=msg0]'))checkFrame();requestAnimationFrame(sample)}
-  requestAnimationFrame(sample)
+  requestAnimationFrame(sample);
+  return true
  });
  const native=()=>page.waitForFunction(()=>!!(layer('history')&&layer('tray')&&layer('draft')));
- await native();
+ try{await native()}catch(error){
+  console.error(width,dir,errors,await page.evaluate(()=>({
+   threadRequested:!!window.readThread,rows:document.querySelectorAll('[data-wa-id]').length,
+   layers:['contacts','history','tray','draft'].filter(layerName=>layer(layerName)),issues:[...issues]
+  })));
+  throw error
+ }
  await page.evaluate(()=>{
   if(!layer('history').top)throw Error('Fixture must exercise scrolled history');
   anchor()

@@ -1,5 +1,20 @@
 [
   {
+    "version": 273,
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "חדש בפיתוח • חלון ג׳יני בשידור חי למחשב המקושר, עם שמע לבחירתך וללא שיתוף מסך של Android"
+      ],
+      "en": [
+        "Share the Genie window and selected audio with your paired developer without Android screen sharing"
+      ]
+    }
+  },
+  {
     "version": 272,
     "title": {
       "en": "What’s new in Genie",
