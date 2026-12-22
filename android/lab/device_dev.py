@@ -17,6 +17,29 @@ OPS=('inspect','frame','audio','audio.voice','audio.mic','audio.media',*ACTIONS,
      'stop','page.status','page.restore')
 ROLES=set('button header list input bubble media panel row status'.split())
 ERRORS=set('inactive unavailable denied blocked busy stale oversize timeout failed unsupported invalid interrupted unsafe closed expired cancelled'.split())
+LAB_POLL='lab.poll'
+LAB_ID=re.compile('[0-9a-f]{16}')
+LAB_SYMBOLS=re.compile(
+    r'[\u2600-\u2604\u260e\u2611\u2614-\u2615\u2618\u261d\u2620\u2622-\u2623\u2626\u262a\u262e-\u262f'
+    r'\u2638-\u263a\u2640\u2642\u2648-\u2653\u265f-\u2660\u2663\u2665-\u2666\u2668\u267b\u267e-\u267f'
+    r'\u2692-\u2697\u2699\u269b-\u269c\u26a0-\u26a1\u26a7\u26aa-\u26ab\u26b0-\u26b1\u26bd-\u26be'
+    r'\u26c4-\u26c5\u26c8\u26ce-\u26cf\u26d1\u26d3-\u26d4\u26e9-\u26ea\u26f0-\u26f5\u26f7-\u26fa'
+    r'\u26fd\u2702\u2705\u2708-\u270d\u270f\u2712\u2714\u2716\u271d\u2721\u2728\u2733-\u2734\u2744'
+    r'\u2747\u274c\u274e\u2753-\u2755\u2757\u2763-\u2764\u2795-\u2797\u27a1\u27b0\u27bf]')
+
+
+def lab_emoji(code):
+    """A canonical lowercase hex scalar, never a transcript or a sequence."""
+    if type(code) is not str or not re.fullmatch('[1-9a-f][0-9a-f]{3,4}',code):return False
+    n=int(code,16)
+    return bool(LAB_SYMBOLS.fullmatch(chr(n)) or 0x1f300<=n<=0x1f64f or
+                0x1f680<=n<=0x1f6ff or 0x1f900<=n<=0x1faff)
+
+
+def lab_reply(op):
+    if not op.startswith('emoji.'):return False
+    fields=op.split('.')
+    return len(fields)==3 and bool(LAB_ID.fullmatch(fields[1])) and lab_emoji(fields[2])
 
 
 def require(valid):
@@ -39,6 +62,12 @@ def project(op,value):
     if 'error' in value:
         e=value['error']
         return dict(error=e if e in ERRORS else 'failed')
+    if op==LAB_POLL:
+        require(value.get('ok') is True)
+        if 'id' not in value and 'emoji' not in value:return dict(ok=True)
+        require(type(value.get('id')) is str and LAB_ID.fullmatch(value['id']) and lab_emoji(value.get('emoji')))
+        return dict(ok=True,id=value['id'],emoji=value['emoji'])
+    if op.startswith('emoji.'):require(lab_reply(op))
     if op.startswith('audio'):
         require(value.get('format')=='pcm16' and value.get('rate')==16000 and value.get('channels')==1)
         data=value['data']
@@ -50,6 +79,7 @@ def project(op,value):
         screen,phase=value['screen'],value['phase']
         require(screen in ('inbox','menu','jerry','releases','other') and phase in ('idle','preview','setup','waiting','active'))
         out=dict(screen=screen,phase=phase)
+        if op=='inspect' and value.get('lab') is True:out['lab']=True
         for key in ('width','height','build','ui','playback','rx','level','age','seconds','errors','errorLine'):
             if key in value:out[key]=integer(value[key],-1 if key=='age' else 0)
         fault=value.get('fault','none')
@@ -127,6 +157,8 @@ class Session:
         self.seq=0
         self.pending=None
         self.open=True
+        self.lab_capable=False
+        self.lab_expected=None
 
     async def receive(self):
         try:
@@ -143,14 +175,21 @@ class Session:
     async def rpc(self,op,reader,writer,owns):
         # Drop competing polls. Let an action or signed preview take a slot after
         # one viewer read, without replaying a request already sent to Android.
-        if self.slot.locked() and op not in ACTIONS and not op.startswith('page.'):return dict(error='busy')
-        try:await asyncio.wait_for(self.slot.acquire(),.35 if op in ACTIONS else 1.8)
+        action=op in ACTIONS or lab_reply(op)
+        if self.slot.locked() and not action and not op.startswith('page.'):return dict(error='busy')
+        try:await asyncio.wait_for(self.slot.acquire(),.35 if action else 1.8)
         except TimeoutError:return dict(error='busy')
         try:return await self.dispatch(op,reader,writer,owns)
         finally:self.slot.release()
 
     async def dispatch(self,op,reader,writer,owns):
         if not self.open or not owns():return dict(error='inactive')
+        # Unknown operations close legacy streams. Only probe a phone which
+        # explicitly advertised support on this lease. Consume before sending.
+        if op==LAB_POLL and not self.lab_capable:return dict(error='unsupported')
+        if op.startswith('emoji.'):
+            if not self.lab_capable or op!=self.lab_expected:return dict(error='stale')
+            self.lab_expected=None
         self.seq+=1
         upload=UPLOAD.fullmatch(op)
         try:
@@ -170,7 +209,13 @@ class Session:
                         remaining-=len(block)
                 result=await asyncio.wait_for(asyncio.shield(self.pending),12)
             require(owns())
-            return project(op,json.loads(result))
+            data=project(op,json.loads(result))
+            if op=='inspect':
+                self.lab_capable=data.get('lab') is True
+                if not self.lab_capable:self.lab_expected=None
+            elif op==LAB_POLL:
+                self.lab_expected=f"emoji.{data['id']}.{data['emoji']}" if 'id' in data else None
+            return data
         except (Exception,asyncio.CancelledError) as exc:
             self.open=False
             # Discard stream on malformed input or a partial transfer.
@@ -197,11 +242,12 @@ async def watch_connection(conn,directory,owns,update=None):
                 scope,op=op[1:].split(' ',1)
                 require(re.fullmatch('[a-f0-9]{16}',scope))
             upload=UPLOAD.fullmatch(op)
-            require(op in (*OPS,*UPDATES,'status') or upload and int(upload[1])<=2147483647 and int(upload[2])<=LIMIT)
+            require(op in (*OPS,*UPDATES,'status') or upload and int(upload[1])<=2147483647 and int(upload[2])<=LIMIT
+                    or scope and (op==LAB_POLL or lab_reply(op)))
             target=session
             require(owns())
             if op=='status':
-                result=dict(state='active',session=target.generation) if target and target.open else dict(state='waiting')
+                result=dict(state='active',session=target.generation,labRelay=True) if target and target.open else dict(state='waiting')
             elif op in UPDATES:
                 # Independent of the optional UI-sharing lease, no access to its stream.
                 require(scope is None and update)
@@ -254,7 +300,7 @@ async def request(root,op,body=None,*,scope=None):
         reader,writer=await asyncio.wait_for(asyncio.open_unix_connection(str(path),limit=MAX+256),1)
         upload=UPLOAD.fullmatch(op)
         if upload:require(body is not None and len(body)==int(upload[2])<=LIMIT)
-        else:require(op in (*OPS,*UPDATES,'status') and body is None)
+        else:require((op in (*OPS,*UPDATES,'status') or scope and (op==LAB_POLL or lab_reply(op))) and body is None)
         if scope is not None:require(re.fullmatch('[a-f0-9]{16}',scope))
         prefix='@'+scope+' ' if scope else ''
         writer.write((prefix+op).encode('ascii')+b'\n')
@@ -270,7 +316,9 @@ async def request(root,op,body=None,*,scope=None):
             require(reply.get('state') in ('waiting','active'))
             if reply['state']=='active' and 'session' in reply:
                 require(re.fullmatch('[a-f0-9]{16}',reply['session']))
-                return dict(state='active',session=reply['session'])
+                status=dict(state='active',session=reply['session'])
+                if reply.get('labRelay') is True:status['labRelay']=True
+                return status
             return dict(state=reply['state'])
         return project(op,reply)
     except Exception as exc:
@@ -425,6 +473,7 @@ async def main():
     elif op in ACTIONS:result=await action(args.directory,op,verify=args.verify)
     else:result=await request(args.directory,op,body)
     result.pop('session',None)
+    result.pop('labRelay',None)
     print(json.dumps(result,separators=(',',':')))
     return int('error' in result or result.get('ok') is False)
 

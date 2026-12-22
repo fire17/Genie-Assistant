@@ -62,6 +62,7 @@ final class DeviceDev {
         return s.getBaseContext() instanceof GenieChat&&!GenieSurface.synthetic()&&
             DebugStory.enabled()&&AppUpdates.development(s)&&prefs.contains("box")&&!prefs.getBoolean("paused",false);
     }
+    static boolean linked(GenieSurface s){DeviceDev d=live(lease());return d!=null&&d.owner==s;}
     static boolean active(GenieSurface s){DeviceDev d=current;return d!=null&&d.owner==s;}
     static long lease(){
         DeviceDev d=current;
@@ -210,6 +211,7 @@ final class DeviceDev {
     private void finish(boolean failed){
         if(current!=this)return;
         current=null;linked=false;main.removeCallbacks(check);sound.close();
+        DeviceDevLive.end(owner,null);
         DeviceDevCapture.stop(host);DeviceDevStream.changed();
         state(owner,failed?"blocked":"off");DeviceDevPage.stop(id,owner);
         if(failed&&persistent)retry(owner);
@@ -285,7 +287,14 @@ final class DeviceDev {
                 if(reply.isDone()||now()>deadline||surface(id)!=d.owner){reply.complete(null);return;}
                 if("stop".equals(op)){stop(d.host);reply.complete(null);return;}
                 if(!d.owner.releaseReady()||DeviceDevPage.loading(d.owner)){reply.complete(null);return;}
-                if(index(ACTIONS,op)>=0){
+                if("lab.poll".equals(op)||op.startsWith("emoji.")){
+                    try{
+                        DeviceDevLive call=d.owner.devLive;
+                        JSONObject data=call!=null?call.command(id,op):("lab.poll".equals(op)?
+                            new JSONObject().put("ok",true):new JSONObject().put("error","stale"));
+                        reply.complete(new View(data,null));
+                    }catch(Exception failure){reply.complete(null);}
+                }else if(index(ACTIONS,op)>=0){
                     d.owner.web.evaluateJavascript("window.genieDeviceDevAct?.('"+op+"')",v->{
                         try{reply.complete(new View(new JSONObject().put("ok","true".equals(v)),null));}
                         catch(Exception e){reply.complete(null);}
@@ -387,6 +396,7 @@ final class DeviceDev {
         list=raw.getJSONArray("actions");
         for(int i=0;i<list.length()&&i<ACTIONS.length;i++)if(index(ACTIONS,list.getString(i))>=0)actions.put(list.getString(i));
         out.put("nodes",nodes).put("actions",actions).put("build",build).put("ui",Math.max(build,owner.currentPage()));
+        out.put("lab",true);
         out.put("playback",playback).put("rx",replies).put("level",level).put("seconds",(now()-start)/1000)
             .put("age",lastSound==0?-1:now()-lastSound);
         out.put("errors",errors).put("errorLine",errorLine).put("fault",fault);

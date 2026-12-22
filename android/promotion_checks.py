@@ -25,7 +25,7 @@ def checks_run(sha):
     if (run['path'] != '.github/workflows/android-checks.yml' or run['head_sha'] != sha or
             run['head_branch'] != 'main' or run['event'] != 'push' or
             run['repository']['full_name'] != REPO or run['head_repository']['full_name'] != REPO or
-            run['actor']['login'] != REPO.split('/')[0] or
+            run['actor']['login'] != REPO.split('/')[0] or run['triggering_actor']['login'] != REPO.split('/')[0] or
             any(type(run[k]) is not int or run[k] < 1 for k in ('id', 'run_attempt'))):
         raise ValueError('Android Checks does not match the trusted main push')
     return run
@@ -60,7 +60,7 @@ def passing_run(sha, delays=()):
             return run
         if not delay or run['status'] not in PENDING or run['conclusion'] is not None:
             raise ValueError(f"Android Checks {run['id']} has not passed. After it passes, "
-                             'rerun the failed Public QA updates job in this publication run.')
+                             'rerun the failed QA eligibility job in this publication run.')
         print(f"Waiting {delay}s for Android Checks {run['id']}", file=sys.stderr)
         time.sleep(delay)
 

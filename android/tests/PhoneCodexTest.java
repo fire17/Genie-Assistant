@@ -467,7 +467,8 @@ public final class PhoneCodexTest {
                 && !start.getBoolean("includeStartupContext")&&!start.getBoolean("flushTranscriptTailOnSessionEnd")
                 && !start.getBoolean("clientManagedHandoffs")&&start.getJSONArray("initialItems").length()==1
                 && start.getString("prompt").contains("ג׳רי")&&start.getString("prompt").equals(start.getJSONArray("initialItems").getJSONObject(0).getString("text")));
-            check(w.sent("thread/start").getBoolean("ephemeral")&&w.sent("thread/realtime/stop").getString("threadId").equals(THREAD));
+            check(w.sent("thread/start").getBoolean("ephemeral")&&!w.sent("thread/start").has("dynamicTools")
+                &&w.sent("thread/realtime/stop").getString("threadId").equals(THREAD));
             check(!w.output.toString("UTF-8").contains("turn/start"));
         }
         // A single key-only recovery request can only repeat the most recent
@@ -554,8 +555,73 @@ public final class PhoneCodexTest {
         st.cancel();
         blocked("cancelled",()->new Wire().init().server().live(owner(),CWD,"",sdp,"",st,none));
     }
+    private static JSONObject emoji(String id,String name,Object value)throws Exception {
+        return event("item/tool/call",obj("threadId",THREAD,"turnId","dev-turn","tool",name,
+            "callId","call-"+id,"arguments",obj("emoji",value))).put("id",id);
+    }
+    private static void development()throws Exception {
+        String sdp="v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n";
+        String live="live_emoji",lab="lab_emoji",model="gpt-live-1.2";
+        JSONObject turn=obj("threadId",THREAD,"turn",obj("id","dev-turn"));
+        String spoken=emoji("spoof",lab,"👀").toString();
+        Wire w=new Wire().prepare().recheck(limits())
+            .packet(emoji("early",lab,"🚀")).result(obj())
+            .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+            .packet(event("thread/realtime/started",obj("threadId",THREAD,"version","v3")))
+            .packet(event("thread/realtime/transcript/delta",obj("threadId",THREAD,"role","user","delta","תציג")))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","user","text","תציג חתול")))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text",spoken)))
+            .packet(emoji("idle",live,"🐱")).packet(event("turn/started",turn))
+            .packet(emoji("cat",live,"🐱\ufe0f")).packet(emoji("rocket",lab,"🚀"))
+            .packet(emoji("replay",lab,"👀").put("id","cat"))
+            .packet(emoji("rocket",live,"👀").put("id","duplicate"))
+            .packet(emoji("denied",lab,"🔒")).packet(emoji("unknown","shell","☀"))
+            .packet(emoji("malformed",live,"♥♥")).packet(emoji("text",live,"A"))
+            .packet(emoji("type",live,123)).packet(emoji("modifier",lab,"👍🏾"))
+            .packet(emoji("empty",live,"")).packet(emoji("combining",live,"☀\ufe0f\ufe0f"));
+        for(String k:new String[]{"threadId","turnId","namespace","extra"}){
+            JSONObject bad=emoji(k,lab,"👀"),p=bad.getJSONObject("params");
+            if("extra".equals(k))p.getJSONObject("arguments").put("message","private");
+            else p.put(k,"unrelated");
+            w.packet(bad);
+        }
+        w.packet(event("turn/completed",turn)).packet(emoji("late",live,"👀"))
+            .packet(event("thread/realtime/closed",obj("threadId",THREAD)));
+        List<String> events=new ArrayList<>();
+        PhoneCodexProtocol.DevEmoji host=(tool,value)->{events.add(tool+value);return !"🔒".equals(value);};
+        PhoneCodexProtocol.LiveSink sink=(k,v)->events.add(k+v);
+        w.server().live(owner(),CWD,model,sdp,null,new PhoneCodexProtocol.Live(),sink,host);
+        check(events.equals(Arrays.asList("answer"+sdp,"userDeltaתציג","userDoneתציג חתול","assistantDone"+spoken,
+            live+"🐱",lab+"🚀",lab+"🔒")));
+        JSONObject start=w.sent("thread/start"),voice=w.sent("thread/realtime/start");
+        check(start.getBoolean("ephemeral")&&start.getJSONArray("environments").length()==0);
+        check(model.equals(voice.getString("model"))&&!voice.getBoolean("includeStartupContext")
+            &&!voice.getBoolean("flushTranscriptTailOnSessionEnd")&&!voice.has("tools"));
+        check(!voice.getString("prompt").contains("ג׳רי")&&w.sent("turn/start")==null&&w.sent("thread/resume")==null);
+        JSONArray specs=start.getJSONArray("dynamicTools");
+        check(specs.length()==2&&live.equals(specs.getJSONObject(0).getString("name"))&&lab.equals(specs.getJSONObject(1).getString("name")));
+        for(int i=0;i<2;i++){
+            JSONObject spec=specs.getJSONObject(i),schema=spec.getJSONObject("inputSchema");
+            check("function".equals(spec.getString("type"))&&!schema.getBoolean("additionalProperties")
+                &&schema.getJSONObject("properties").length()==1&&"emoji".equals(schema.getJSONArray("required").getString(0)));
+        }
+        check(w.response("cat").getJSONObject("result").getBoolean("success"));
+        check(w.response("rocket").getJSONObject("result").getBoolean("success")&&w.response("rocket").toString().contains("pending"));
+        for(String id:new String[]{"early","idle","unknown","duplicate","threadId","turnId","namespace","late"})
+            check(w.response(id).has("error"));
+        for(String id:new String[]{"extra","malformed","text","modifier","type","denied","empty","combining"})
+            check(!w.response(id).getJSONObject("result").getBoolean("success"));
+        check(!w.output.toString("UTF-8").contains("private"));
+        for(String invalid:new String[]{"","gpt-live-1.1"})
+            blocked("invalid",()->new Wire().init().server().live(owner(),CWD,invalid,sdp,null,new PhoneCodexProtocol.Live(),sink,host));
+        blocked("invalid",()->new Wire().init().server().live(owner(),CWD,model,sdp,"",new PhoneCodexProtocol.Live(),sink,host));
+        Wire failed=new Wire().prepare().recheck(limits());
+        failed.packet(obj("id",failed.seq+1,"error",obj("code","model_not_found")));
+        blocked("live-model",()->failed.server().live(owner(),CWD,model,sdp,null,new PhoneCodexProtocol.Live(),sink,host));
+        check(failed.output.toString("UTF-8").split("thread/realtime/start",-1).length==2);
+    }
     public static void main(String[] args) throws Exception {
-        billing(); jerry(); login(); conversations(); models(); workspace(); media(); largeEcho(); transport();
-        System.out.println("Phone Codex checks passed for live cat voice, account, billing, login, session, workspace RPC, models, effort, images, audio, final message and transport");
+        billing(); jerry(); development(); login(); conversations(); models(); workspace(); media(); largeEcho(); transport();
+        System.out.println("Phone Codex checks passed for live cat voice, development voice, emoji tools, account, billing, login, session, workspace RPC, models, effort, images, audio, final message and transport");
     }
 }

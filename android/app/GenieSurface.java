@@ -37,6 +37,7 @@ final class GenieSurface extends ContextWrapper {
     private final Runnable revealChat=this::revealChatFrame;
     private final WhatsApp whatsapp;
     private final PhoneProviders providers;
+    DeviceDevLive devLive;
     private final ChatSms sms;
     private final CallRec recordings;
     private final ChatScreenshots screenshots;
@@ -146,6 +147,7 @@ final class GenieSurface extends ContextWrapper {
     final DeviceDevPage devPage=new DeviceDevPage(this);
     void reloadDevPage(){
         if(destroyed)return;
+        DeviceDevLive.end(this,null);
         viewport.stop();
         web.stopLoading();
         loadEpoch++;loaded=false;healthyPage=-1;updatesHeld=true;storyGesture=0;
@@ -813,6 +815,15 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public boolean autoUpdates(){return AppUpdates.enabled(GenieSurface.this);}
         // A renderer veto can only narrow the native foreground/idle checks.
         @JavascriptInterface public void holdUpdates(boolean held){updatesHeld=held;}
+        @JavascriptInterface public int deviceDevLiveReady(){
+            return DeviceDevLive.ready(GenieSurface.this,providers);
+        }
+        @JavascriptInterface public void deviceDevLiveStart(String session,boolean video,boolean lab){
+            runOnUiThread(()->DeviceDevLive.start(GenieSurface.this,providers,session,video,lab));
+        }
+        @JavascriptInterface public void deviceDevLiveStop(String session){
+            if(session!=null)runOnUiThread(()->DeviceDevLive.end(GenieSurface.this,session));
+        }
         @JavascriptInterface public boolean deviceDevReady(){return DeviceDev.ready(GenieSurface.this);}
         @JavascriptInterface public boolean deviceDevPreviews(){return DeviceDevReturn.previews(GenieSurface.this);}
         @JavascriptInterface public void deviceDevSetPreviews(boolean on){

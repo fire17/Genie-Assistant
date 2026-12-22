@@ -543,7 +543,7 @@ final class PhoneProviders {
     // One trusted tap owns one native session. Only controls, captions and
     // a coarse animation level cross the UI boundary, never SDP or audio.
     private volatile CatCall cat;
-    private final class CatCall implements NativeVoiceSession.Host {
+    private class CatCall implements NativeVoiceSession.Host {
         final String key,model;
         final long epoch=pauseVersion;
         final Turn turn;
@@ -559,10 +559,33 @@ final class PhoneProviders {
         boolean offered;
         String owner;
         CatCall(String key,String model,boolean callMode){
-            this.key=key;this.model=model;turn=new Turn("jerry",key);
+            this(key,model,callMode,"jerry");
+        }
+        CatCall(String key,String model,boolean callMode,String room){
+            this.key=key;this.model=model;turn=new Turn(room,key);
             audio=new JerryAudioRoute(activity,callMode);
             voice=new NativeVoiceSession(activity,callMode,model,this);
         }
+        void start(){
+            cat=this;
+            web.postDelayed(()->{if(cat==this&&!voice.started())fail("timeout");},40000);
+            if(!enqueue(()->{
+                try{
+                    if(!valid())return;
+                    if(store==null)store=new PhoneConversations(activity.getNoBackupFilesDir());
+                    owner=codex.owner();
+                    String phase=status(CODEX,owner);
+                    if(!"ready".equals(phase)){end(phase);return;}
+                    if(fetching.contains(CODEX)||running.containsKey(CODEX)){end("busy");return;}
+                    web.post(()->{
+                        if(!allowed()){fail("blocked");return;}
+                        DeviceDevCapture.jerry(true);DebugStory.voice(1);audio.connect();voice.start();
+                    });
+                }catch(Exception e){end(safe(e));}
+            }))end("busy");
+        }
+        boolean jerry(){return true;}
+        void notifyUI(String type,String value){liveEvent(key,type,value);}
         boolean valid(){return cat==this&&!closed&&epoch==pauseVersion&&!state.stopped();}
         public boolean allowed(){return valid()&&active()&&activity.hasWindowFocus()&&jerryHasMic();}
         public boolean quiet(){return "muted".equals(audio.status());}
@@ -571,13 +594,13 @@ final class PhoneProviders {
                 DeviceDev.signal(type,value);
                 if("started".equals(type))DebugStory.voice(2);
                 else if("level".equals(type)&&!"0".equals(value))DebugStory.voice(3);
-                liveEvent(key,type,value);
+                notifyUI(type,value);
             }
         }
         public void fail(String reason){
             if(cat!=this)return;
             closeCat();
-            if(active())liveEvent(key,"end",reason);
+            if(active())notifyUI("end",reason);
         }
         public void interrupt(){state.interruptReplay();}
         public boolean replay(){
@@ -600,6 +623,14 @@ final class PhoneProviders {
             if(!enqueue(()->connect(sdp)))fail("busy");
         }
         void end(String result){web.post(()->fail(result));}
+        void receive(String type,String value){
+            if(valid()&&!"pcm".equals(type))web.post(()->{
+                if(valid()&&active())voice.fromProvider(type,value);
+            });
+        }
+        void open(String sdp)throws IOException {
+            adapter.live(owner,model,sdp,packagedProfile(),state,this::receive);
+        }
         void connect(String sdp){
             if(!valid())return;
             if(!owner.equals(codex.owner())){end("account");return;}
@@ -609,11 +640,7 @@ final class PhoneProviders {
                 workers.execute(()->{
                     String result="";
                     try{
-                        if(valid())adapter.live(owner,model,sdp,packagedProfile(),state,(type,value)->{
-                            if(valid()&&!"pcm".equals(type))web.post(()->{
-                                if(valid()&&active())voice.fromProvider(type,value);
-                            });
-                        });
+                        if(valid())open(sdp);
                     }catch(Exception e){result=safe(e);}
                     finally{
                         if(running.remove(CODEX,turn))changed();
@@ -622,6 +649,64 @@ final class PhoneProviders {
                 });
             }catch(RejectedExecutionException e){running.remove(CODEX,turn);end("busy");}
         }
+    }
+    // Native-only launch. The Dev controller owns the foreground authorization
+    // and revokes it on stop. No arbitrary model, prompt or tool crosses the UI.
+    interface DevListener {
+        boolean allowed();
+        void event(String type,String value);
+        boolean emoji(String tool,String emoji);
+    }
+    private final class DevCall extends CatCall {
+        final DevListener listener;
+        DevCall(String key,DevListener listener){
+            super(key,PhoneCodexProtocol.DEV_MODEL,false,"dev-live");
+            this.listener=listener;
+        }
+        @Override boolean jerry(){return false;}
+        @Override public boolean allowed(){return super.allowed()&&listener.allowed();}
+        @Override void notifyUI(String type,String value){
+            if("end".equals(type)||allowed())listener.event(type,value);
+            else fail("blocked");
+        }
+        @Override void open(String sdp)throws IOException {
+            adapter.live(owner,model,sdp,null,state,this::receive,this::emoji);
+        }
+        // Only the stdio reader waits, with a deadline. A stale queued action
+        // cannot cross a hangup, new call, account change or permission loss.
+        private boolean emoji(String tool,String value)throws Exception {
+            if(!valid()||!owner.equals(codex.owner()))return false;
+            long until=System.nanoTime()+1_500_000_000L;
+            FutureTask<Boolean> request=new FutureTask<>(()->System.nanoTime()<until&&allowed()
+                &&voice.started()&&running.get(CODEX)==turn&&listener.emoji(tool,value));
+            if(!web.post(request))return false;
+            try{return request.get(1500,TimeUnit.MILLISECONDS);}
+            finally{request.cancel(false);}
+        }
+    }
+    // Safe to query from the bridge. Eligibility, install and account checks
+    // are asynchronous after the user chooses to start.
+    boolean devReady(){
+        CatCall current=cat;
+        return !closed&&!setup.busy()&&(current==null?!running.containsKey(CODEX):!current.jerry());
+    }
+    // Codex v3 exposes audio and text only.
+    boolean devCanVideo(){return false;}
+    void devStart(String key,DevListener listener){
+        if(key==null||!key.matches("[0-9a-f]{32}")||!active()||!activity.hasWindowFocus()||!listener.allowed()){
+            listener.event("end","blocked");return;
+        }
+        if(!jerryHasMic()){listener.event("end","mic");return;}
+        if(cat!=null){listener.event("end","busy");return;}
+        new DevCall(key,listener).start();
+    }
+    void devStop(String key){
+        CatCall c=cat;
+        if(c!=null&&!c.jerry()&&c.key.equals(key))closeCat();
+    }
+    void devMute(String key,boolean muted){
+        CatCall c=cat;
+        if(c!=null&&!c.jerry()&&c.key.equals(key)&&c.valid()&&(muted||c.allowed()))c.voice.mute(muted);
     }
     private void liveEvent(String key,String type,String value){
         emit("window.genieJerryEvent?.("+JSONObject.quote(key)+","+JSONObject.quote(type)+","+JSONObject.quote(value)+")");
@@ -697,38 +782,23 @@ final class PhoneProviders {
             }
             if(!jerryHasMic()){liveEvent(key,"end","mic");return;}
             if(cat!=null){liveEvent(key,"end","busy");return;}
-            CatCall c=cat=new CatCall(key,model,callMode);
-            web.postDelayed(()->{if(cat==c&&!c.voice.started())c.fail("timeout");},40000);
-            if(!enqueue(()->{
-                try{
-                    if(!c.valid())return;
-                    if(store==null)store=new PhoneConversations(activity.getNoBackupFilesDir());
-                    c.owner=codex.owner();
-                    String phase=status(CODEX,c.owner);
-                    if(!"ready".equals(phase)){c.end(phase);return;}
-                    if(fetching.contains(CODEX)||running.containsKey(CODEX)){c.end("busy");return;}
-                    web.post(()->{
-                        if(!c.allowed()){c.fail("blocked");return;}
-                        DeviceDevCapture.jerry(true);DebugStory.voice(1);c.audio.connect();c.voice.start();
-                    });
-                }catch(Exception e){c.end(safe(e));}
-            }))c.end("busy");
+            new CatCall(key,model,callMode).start();
         });
     }
     @JavascriptInterface public void jerryMute(String key,boolean muted){
         web.post(()->{
             CatCall c=cat;
-            if(c!=null&&c.key.equals(key)&&c.valid()&&(muted||c.allowed()))c.voice.mute(muted);
+            if(c!=null&&c.jerry()&&c.key.equals(key)&&c.valid()&&(muted||c.allowed()))c.voice.mute(muted);
         });
     }
     @JavascriptInterface public void jerryHush(String key,boolean muted){
         web.post(()->{
             CatCall c=cat;
-            if(c!=null&&c.key.equals(key)&&c.valid()&&(muted||c.allowed()))c.voice.hush(muted);
+            if(c!=null&&c.jerry()&&c.key.equals(key)&&c.valid()&&(muted||c.allowed()))c.voice.hush(muted);
         });
     }
     @JavascriptInterface public void jerryStop(String key){
-        web.post(()->{if(cat!=null&&cat.key.equals(key))closeCat();});
+        web.post(()->{if(cat!=null&&cat.jerry()&&cat.key.equals(key))closeCat();});
     }
     void destroy(){
         closed=true;deferred=null;web.removeJavascriptInterface("GenieProviders");

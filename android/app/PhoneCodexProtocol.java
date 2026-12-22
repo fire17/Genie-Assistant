@@ -454,7 +454,9 @@ final class PhoneCodexProtocol {
                 send(obj("id",validId?id:JSONObject.NULL,"error",obj("code",-32602,"message","Invalid tool request")));
                 return;
             }
-            require(calls.size()<24,"agent-limit");
+            // A regular workspace is one turn. A live session may span many
+            // turns, but must still bound the replay ledger for its lifetime.
+            require(calls.size()<(tools instanceof DevTools?512:24),"agent-limit");
             calls.add(callId);
             requests.add(id);
             send(obj("id",id,"result",invoke(name,p.getJSONObject("arguments"))));
@@ -681,14 +683,59 @@ final class PhoneCodexProtocol {
             "30ee8df40fca609d493704bc683081c5538324a3dc556a69fd2e724d5c42ed97"),"invalid");
         return profile;
     }
+    // The v3 voice endpoint has no custom tools field. Its backing ephemeral
+    // Codex thread can invoke dynamic tools through ordinary item/tool/call.
+    // Speech and transcripts are never treated as calls.
+    static final String DEV_MODEL="gpt-live-1.2";
+    interface DevEmoji { boolean show(String tool,String emoji)throws Exception; }
+    private static final class DevTools implements PhoneAgentTools {
+        private final DevEmoji host;
+        DevTools(DevEmoji host){this.host=host;}
+        public String instructions(){
+            return "You are Genie's live development assistant. Answer briefly in the speaker's language. "
+                +"For explicit requests to show an emoji, use Codex delegation to invoke one function with one simple emoji. "
+                +"Default to live_emoji on this phone, e.g. תציג אימוג׳י של חתול. "
+                +"Only use lab_emoji for an explicit Lab, brain or agent delegation request, "
+                +"e.g. תבקש מהמוח להציג רקטה, תעביר למעבדה or דלגציה לסוכן. "
+                +"Ask if the emoji is unclear. Never claim success without a successful tool result. "
+                +"A Lab request is only queued, never proof of display. "
+                +"You have no access to the screen, camera, files, chats, shell or any other tools.";
+        }
+        public JSONArray specs()throws Exception {
+            JSONObject args=obj("type","object","additionalProperties",false,"required",new JSONArray().put("emoji"),
+                "properties",obj("emoji",obj("type","string","description","One simple emoji, e.g. 😊 or 🚀.")));
+            return new JSONArray()
+                .put(obj("name","live_emoji","description","Show one emoji in the live phone view.","parameters",args))
+                .put(obj("name","lab_emoji","description","Send one emoji to the paired Lab.","parameters",args));
+        }
+        public JSONObject call(String name,JSONObject args)throws Exception {
+            String emoji=string(args,"emoji");
+            if(emoji.endsWith("\ufe0f"))emoji=emoji.substring(0,emoji.length()-1);
+            int cp=emoji.isEmpty()?0:emoji.codePointAt(0);
+            boolean valid=args.length()==1&&emoji.length()==Character.charCount(cp)&&
+                ((cp>=0x1f300&&cp<=0x1f5ff)||(cp>=0x1f600&&cp<=0x1f64f)||
+                 (cp>=0x1f680&&cp<=0x1f6ff)||(cp>=0x1f900&&cp<=0x1faff)||(cp>=0x2600&&cp<=0x27bf));
+            boolean accepted=valid&&host.show(name,emoji);
+            String result="lab_emoji".equals(name)?"Queued for the Lab, pending.":"Accepted by the phone.";
+            return obj("success",accepted,"text",accepted?result:"Invalid or unavailable.");
+        }
+    }
     void live(String owner,String cwd,String model,String offer,String profile,Live state,LiveSink sink)throws Exception {
+        live(owner,cwd,model,offer,profile,state,sink,null);
+    }
+    void live(String owner,String cwd,String model,String offer,String profile,Live state,LiveSink sink,DevEmoji dev)throws Exception {
         require(liveModel(model)&&audioSdp(offer),"invalid");
-        String persona=catProfile(profile);
+        require(dev==null||(DEV_MODEL.equals(model)&&profile==null),"invalid");
+        DevTools tools=dev==null?null:new DevTools(dev);
+        String persona=tools==null?catProfile(profile):tools.instructions();
         require(!state.stopped(),"cancelled");
         require(identity().equals(owner),"account");
-        JSONObject info=call("thread/start",obj("cwd",cwd,"ephemeral",true,"environments",new JSONArray(),
+        JSONObject options=obj("cwd",cwd,"ephemeral",true,"environments",new JSONArray(),
             "modelProvider","openai","approvalPolicy","never","sandbox","read-only","config",overrides,
-            "developerInstructions",persona));
+            "developerInstructions",persona);
+        Workspace workspace=tools==null?null:new Workspace(tools,false);
+        if(workspace!=null)options.put("dynamicTools",workspace.specs);
+        JSONObject info=call("thread/start",options);
         String thread=checkedThread(info,owner,false,"","");
         JSONObject params=obj("threadId",thread,"version","v3","outputModality","audio",
             "transport",obj("type","webrtc","sdp",offer),"prompt",persona,
@@ -698,11 +745,16 @@ final class PhoneCodexProtocol {
         if(!model.isEmpty())params.put("model","gpt-live-1.1".equals(model)?"gpt-live-1.1-codex":model);
         state.start(this,thread,obj("id",++seq,"method","thread/realtime/start","params",params));
         boolean accepted=false,answered=false;
-        String pending=null;
+        String pending=null,turn="";
         try{
             while(true){
-                JSONObject frame=receive(false);
+                JSONObject frame=receive(workspace!=null);
                 if(state.stopped())return;
+                if(workspace!=null&&frame.has("id")&&TOOL_CALL.equals(frame.opt("method"))){
+                    if(turn.isEmpty())send(obj("id",frame.get("id"),"error",obj("code",-32602,"message","No active turn")));
+                    else workspace.dispatch(frame,thread,turn);
+                    continue;
+                }
                 if(!frame.has("method")&&state.rejected(frame)){
                     sink.event("replayRejected","");
                     continue;
@@ -718,6 +770,12 @@ final class PhoneCodexProtocol {
                 if(!thread.equals(string(p,"threadId")))continue;
                 String method=string(frame,"method");
                 switch(method){
+                    case "turn/started":
+                        if(workspace!=null&&accepted&&answered)turn=string(p.optJSONObject("turn"),"id");
+                        break;
+                    case "turn/completed":
+                        if(turn.equals(string(p.optJSONObject("turn"),"id")))turn="";
+                        break;
                     case "thread/realtime/sdp":
                         String sdp=string(p,"sdp");
                         require(!answered&&audioSdp(sdp),"live-sdp");

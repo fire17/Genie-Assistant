@@ -1,5 +1,21 @@
 [
   {
+    "version": 277,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "במצב פיתוח, ניסיון Live 1.2 עם תמלול זמני ופעולות אימוג׳י נפרדות של Codex והמעבדה."
+      ],
+      "en": [
+        "Try Live 1.2 in developer sharing with temporary captions and separate Codex and Lab emoji actions."
+      ]
+    }
+  },
+  {
     "version": 276,
     "stage": "development",
     "title": {

@@ -163,11 +163,13 @@ class Channel(unittest.TestCase):
         publishers = [file for file in workflows.glob('*.y*ml')
                       if 'android/publish_updates.py' in file.read_text().replace('android/publish_updates.py --manifest', '')]
         self.assertCountEqual(publishers, [lab, workflows/'android-development.yml'])
-        device, publisher = lab.read_text().split('\n  publish:\n')
+        device, automatic = lab.read_text().split('\n  eligibility:\n')
+        eligibility, publisher = automatic.split('\n  publish:\n')
         self.assertNotIn('contents: write', device)
-        self.assertNotIn('needs: device', publisher)
-        self.assertNotIn('boot.sh', publisher)
-        self.assertNotIn('Genie-proof', publisher)
+        self.assertNotIn('contents: write', eligibility)
+        self.assertNotIn('needs: device', automatic)
+        self.assertNotIn('boot.sh', automatic)
+        self.assertNotIn('Genie-proof', automatic)
         manual = device.split('  device:')[1].split('runs-on:')[0]
         self.assertIn("github.event_name == 'workflow_dispatch'", manual)
         self.assertNotIn('||', manual)
@@ -178,10 +180,7 @@ class Channel(unittest.TestCase):
         self.assertIn('name: Genie-packages', builder)
         self.assertIn('path: build/packages.json', builder)
         self.assertIn('name: Genie-packages', publisher)
-        guard = publisher.split('if: >-')[1].split('runs-on:')[0]
-        self.assertNotIn('||', guard)
-        checks = {clause.strip() for clause in guard.split('&&')}
-        self.assertTrue({
+        required = {
             "github.actor == github.repository_owner",
             "github.triggering_actor == github.repository_owner",
             "github.event_name == 'workflow_run'",
@@ -194,13 +193,27 @@ class Channel(unittest.TestCase):
             "github.event.workflow_run.head_repository.full_name == github.repository",
             "github.event.workflow_run.head_branch == 'main'",
             "github.event.workflow_run.path == '.github/workflows/android-build.yml'"
-        } <= checks)
+        }
+        for job in (eligibility, publisher):
+            guard = job.split('if: >-')[1].split('runs-on:')[0]
+            self.assertNotIn('||', guard)
+            self.assertTrue(required <= {clause.strip() for clause in guard.split('&&')})
+            self.assertIn('ref: ${{ github.sha }}', job)
+            self.assertIn('BUILD_SHA: ${{ github.event.workflow_run.head_sha }}', job)
         self.assertEqual(publisher.count('run-id: ${{ github.event.workflow_run.id }}'), 4)
         self.assertNotIn('promotion_checks.py', device)
-        self.assertIn('ref: ${{ github.sha }}', publisher)
-        self.assertIn('BUILD_SHA: ${{ github.event.workflow_run.head_sha }}', publisher)
-        self.assertIn('CHECKS_APPROVAL: ${{ steps.checks.outputs.approval }}', publisher)
-        self.assertLess(publisher.index('promotion_checks.py'), publisher.index('actions/download-artifact'))
+        self.assertNotIn('concurrency:', device + eligibility)
+        self.assertIn('android/promotion_checks.py >> "$GITHUB_OUTPUT"', eligibility)
+        self.assertIn('approval: ${{ steps.checks.outputs.approval }}', eligibility)
+        self.assertNotIn('actions/download-artifact', eligibility)
+        self.assertNotIn('promotion_checks.py', publisher)
+        self.assertIn('needs: eligibility', publisher)
+        self.assertIn("needs.eligibility.result == 'success'", publisher)
+        self.assertIn("needs.eligibility.outputs.approval != ''", publisher)
+        self.assertIn('CHECKS_APPROVAL: ${{ needs.eligibility.outputs.approval }}', publisher)
+        self.assertIn('group: android-qa-updates', publisher)
+        self.assertIn('queue: max', publisher)
+        self.assertIn('cancel-in-progress: false', publisher)
         self.assertIn('BUILD_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}', publisher)
         self.assertIn('BUILD_ID: ${{ github.event.workflow_run.id }}', publisher)
         self.assertIn('VERSION: ${{ github.event.workflow_run.run_number }}', publisher)
@@ -232,6 +245,8 @@ class Channel(unittest.TestCase):
         self.assertNotIn('workflow_dispatch',dev)
         self.assertIn("github.event.workflow_run.event == 'push'",dev)
         self.assertNotIn('promotion_checks',dev)
+        self.assertIn('group: android-development-updates',dev)
+        self.assertNotIn('android-qa-updates',dev)
 
     def test_publication(self):
         self.publish()
@@ -331,6 +346,15 @@ class Channel(unittest.TestCase):
         self.assets['Genie-11-arm64.apk'] = b'11'
         self.publish()
         self.assertFalse(self.ops)
+
+    def test_older_retry_cannot_regress_a_newer_feed_even_if_its_assets_are_missing(self):
+        old = b'qa1 11 1 '+b'0'*64+b' 1 '+b'1'*64+b'\n'
+        self.assets['update.txt'] = old
+        with self.assertRaisesRegex(ValueError, 'advertised version'):
+            self.publish()
+        self.assertEqual(self.assets['update.txt'], old)
+        self.assertNotIn('update.txt', self.ops)
+        self.probe.check_feed.assert_not_called()
 
     def test_no_replacement(self):
         self.assets['Genie-10-arm64.apk'] = b'other'

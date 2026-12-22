@@ -42,10 +42,155 @@
  bar.setAttribute('role','group');bar.setAttribute('data-web-gesture','');
  tray.setAttribute('aria-live','polite');toggle.setAttribute('aria-controls',tray.id);
  bar.append(stop,toggle,tray);
+ // Live is a separate, foreground-only grant. The native host owns all proof
+ // events. No transcript, option, session or result survives the grant.
+ function createDevLive(){
+  if(!['deviceDevLiveReady','deviceDevLiveStart','deviceDevLiveStop'].every(k=>typeof host[k]==='function'))return null;
+  const capability=()=>{try{return host.deviceDevLiveReady()&7}catch{return 0}};
+  let current=null;
+  function permitted(){
+   return state==='active'&&bar.isConnected&&!document.hidden&&document.hasFocus()&&devicePage==='ready'&&
+    stage.matches('.in-chat')&&!stage.matches('[data-setup],[data-peer],[data-ringing],[data-call-strip],[data-wa-screen]')
+  }
+  function stopLive(notify=true){
+   const s=current;if(!s)return;
+   current=null;clearTimeout(s.expire);clearTimeout(s.connect);
+   s.guard.disconnect();s.caption.textContent='';s.proofs.replaceChildren();s.head.remove();s.proofs.remove();
+   delete bar.dataset.liveDock;
+   if(notify)try{host.deviceDevLiveStop(s.id)}catch{stopSharing()}
+   const panel=by('deviceDevLiveCard');
+   if(panel)panel.replaceWith(card())
+  }
+  const endButton=id=>{
+   const btn=make('button',id,t('סיום Live','End Live'));
+   btn.onclick=e=>{if(local(e))stopLive()};
+   return btn
+  };
+  function card(){
+   const panel=make('div','deviceDevLiveCard'),info=make('p','deviceDevLiveInfo');
+   panel.append(make('strong',null,'Live 1.2 · Codex'),info);
+   if(current){
+    info.textContent=t('שיחה פעילה עד לסיום או יציאה מג׳יני.','Live ends when you stop or leave Genie.');
+    panel.append(endButton('deviceDevLiveEnd'));
+    return panel
+   }
+   const caps=capability();
+   if(!(caps&1)){
+    info.textContent=t('נדרש חיבור ל־Codex ואישור למיקרופון.','Live needs Codex and microphone access.');
+    return panel
+   }
+   info.textContent=t('הקול שלך יישלח ל־OpenAI דרך Codex. תמלול זמני יוצג כאן עד לסיום או יציאה מג׳יני.',
+    'Your microphone goes to OpenAI via Codex. Live captions appear here until you stop or leave Genie.');
+   function option(id,text){
+    const button=make('button',id,text);
+    button.setAttribute('role','checkbox');button.setAttribute('aria-checked','false');
+    button.onclick=e=>{if(local(e)&&!current)button.setAttribute('aria-checked',String(!checked()))};
+    panel.append(button);
+    function checked(){return button.getAttribute('aria-checked')==='true'}
+    return checked
+   }
+   const video=caps&2&&appActive()?option('deviceDevLiveVideo',t('לשתף עם OpenAI את חלון ג׳יני, כולל הודעות גלויות','Share the Genie window with OpenAI, including visible messages')):()=>false;
+   const lab=caps&4?option('deviceDevLiveLab',t('לאפשר שליחת אימוג׳י לסוכן ב־Lab','Allow sending emoji to the Lab agent')):()=>false;
+   const begin=make('button','deviceDevLiveStart',t('התחלת Live','Start Live'));
+   begin.setAttribute('aria-describedby',info.id);
+   begin.onclick=e=>{
+    if(!local(e)||current||panel!==by(panel.id)||chatInfo.hidden||!chatInfo.contains(panel)||
+       by('releaseDevelopment')?.getAttribute('aria-checked')!=='true'||!permitted()||document.querySelector('dialog[open]')||!ready())return;
+    const allowVideo=video(),allowLab=lab(),needed=1|(allowVideo?2:0)|(allowLab?4:0);
+    if((capability()&needed)!==needed||allowVideo&&!canFrame()){
+     panel.replaceWith(card());notice(t('ההרשאות השתנו. יש לבחור מחדש.','Permissions changed. Review your choices.'));return
+    }
+    start(allowVideo,allowLab)
+   };
+   panel.append(begin);
+   return panel
+  }
+  function proof(id,title,hint){
+   const tile=make('div',id),badge=make('span'),status=make('bdi',null,hint);
+   tile.append(badge,make('bdi',null,title),status);
+   tile.setAttribute('role','status');tile.dataset.proof='waiting';
+   return {tile,show(state,icon,detail){
+    tile.dataset.proof=state;badge.textContent=icon;status.textContent=detail
+   }}
+  }
+  function start(video,lab){
+   const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+   const head=make('div','deviceDevLiveHead'),proofs=make('div','deviceDevLiveProofs');
+   const move=make('button','deviceDevLiveDock'),caption=make('bdi','deviceDevLiveCaption',t('מתחברים…','Connecting…'));
+   const localProof=proof('deviceDevLiveTool','Live · Codex',t('ממתין לכלי','Awaiting tool'));
+   const labProof=proof('deviceDevLiveAgent',t('Lab · סוכן','Lab · Agent'),lab?t('ממתין לבקשה','Awaiting request'):t('כבוי','Off'));
+   const s=current={id,video,lab,localProof,labProof,head,proofs,caption,sheet:by('releaseSheet')};
+   // Native rechecks the lease for each event. Keep partial captions free
+   // of synchronous WebView bridge calls and conversation DOM scans.
+   s.guard=new MutationObserver(()=>{if(current===s&&!permitted())stopLive()});
+   s.guard.observe(stage,{attributes:true,attributeFilter:['class','data-setup','data-peer','data-ringing','data-call-strip','data-wa-screen']});
+   const dock=bottom=>{
+    bar.dataset.liveDock=bottom?'bottom':'top';
+    move.textContent=bottom?'↑':'↓';
+    move.setAttribute('aria-label',bottom?t('העברה למעלה','Move to top'):t('העברה למטה','Move to bottom'))
+   };
+   dock(true);
+   move.onclick=e=>{if(local(e)&&current===s){expanded=false;renderBar();dock(bar.dataset.liveDock!=='bottom')}};
+   head.append(move,endButton('deviceDevLiveStop'));
+   proofs.append(caption,localProof.tile,labProof.tile);
+   proofs.dataset.phase='connecting';
+   expanded=false;renderBar();bar.prepend(head);bar.append(proofs);
+   by('deviceDevLiveCard')?.replaceWith(card());
+   s.connect=setTimeout(()=>{if(current===s){stopLive();notice(t('אין מענה מ־Live','Live did not respond'))}},30000);
+   try{host.deviceDevLiveStart(id,video,lab)}catch{stopLive();notice(t('לא ניתן להפעיל את Live','Couldn’t start Live'))}
+  }
+  function idle(s){
+   s.caption.textContent=s.video?t('מקשיב · חלון ג׳יני משותף','Listening · Genie window shared'):t('מקשיב…','Listening…')
+  }
+  function validProof(text,ms){
+   return typeof text==='string'&&Number.isSafeInteger(ms)&&ms>=0&&
+    /^[\u{1F300}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F900}-\u{1FAFF}\u2600-\u27BF]\uFE0F?$/u.test(text)
+  }
+  window.genieDeviceDevLive=(id,kind,text,ms)=>{
+   const s=current;
+   if(!s||s.id!==id)return;
+   if(kind==='paused')return stopLive();
+   if(kind==='stopped'||kind==='failed'){
+    stopLive(false);
+    if(kind==='failed'&&!document.hidden)notice(t('חיבור Live הופסק','Live connection ended'));
+    return
+   }
+   if(!permitted())return stopLive();
+   if(kind==='listening'&&!s.active){
+    clearTimeout(s.connect);s.active=true;s.proofs.dataset.phase='listening';idle(s);
+    if(s.sheet&&s.sheet===by('releaseSheet')&&!chatInfo.hidden)window.genieReleases?.back();
+    s.sheet=null;return
+   }
+   if(!s.active)return;
+   if(kind==='transcript'||kind==='transcript-done'){
+    if(typeof text!=='string')return;
+    clearTimeout(s.expire);
+    s.caption.textContent=Array.from(text.slice(-120)).slice(-36).join('').replace(/[\u0000-\u001F\u202A-\u202E\u2066-\u2069]/g,' ');
+    s.expire=setTimeout(()=>idle(s),kind==='transcript-done'?5000:9000);
+    return
+   }
+   if(kind==='lab-pending'&&s.lab&&validProof(text,ms)){
+    s.pending=text;s.labProof.show('pending','',t('ממתין לסוכן…','Waiting for agent…'))
+   }else if(kind==='lab-timeout'&&s.pending){
+    s.pending=false;s.labProof.show('expired','',t('אין מענה','Timed out'))
+   }else if((kind==='local-tool'||kind==='lab-reply'&&s.pending===text)&&validProof(text,ms)){
+    if(kind==='lab-reply')s.pending=false;
+    const result=kind==='local-tool'?s.localProof:s.labProof;
+    result.show('verified',text,ms===0?'✓':'✓ '+(ms<1000?ms+' ms':(ms/1000).toFixed(2)+' s'))
+   }
+  };
+  window.genieDeviceDevLiveCanFrame=id=>!!(current?.active&&current.video&&current.id===id&&permitted()&&ready()&&canFrame());
+  for(const event of ['pagehide','blur'])window.addEventListener(event,()=>stopLive());
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopLive()});
+  document.addEventListener('freeze',()=>stopLive());
+  return {card,stop:stopLive}
+ }
+ const live=createDevLive();
  function place(){
   if(!running()){bar.remove();return}
   // Dialogs in the top layer make the rest of the document inert.
   const dialogs=document.querySelectorAll('dialog[open]');
+  if(dialogs.length)live?.stop();
   const top=dialogs[dialogs.length-1],header=top?.id==='jerryLive'&&top.querySelector('header');
   const parent=header||top||document.body;
   if(bar.parentNode!==parent)parent.prepend(bar)
@@ -80,6 +225,7 @@
  }
  function stopSharing(){
   if(!running())return;
+  live?.stop();
   // Keep the visible stop control until the host confirms that the lease
   // has actually ended, including when the Android bridge is unavailable.
   try{host.deviceDevStop()}catch{
@@ -94,6 +240,7 @@
   // A signed, approved UI refresh reattaches to the still-active native lease.
   if((next==='active'||next==='waiting'||next==='reconnecting'||next==='authorizing')&&!sessionWatch)observeSession();
   state=next;
+  if(next!=='active')live?.stop();
   if(!running()){
    clearTimeout(timer);sessionWatch?.disconnect();sessionWatch=null;
    if(owner===by('jerryLive')&&owner?.open)jerry?.dismiss();
@@ -134,7 +281,7 @@
   if(!dev)return;
   const old=by('deviceDevCard');
   if(dev.getAttribute('aria-checked')!=='true'){
-   old?.remove();
+   live?.stop();old?.remove();
    // A newly mounted sheet may still show default values. Native owns revocation.
    if(!continuous&&running())stopSharing();
    return
@@ -204,9 +351,11 @@
     card.append(option);
     if(id==='media')card.append(make('small',null,continuous?t('שמע מאפליקציות אחרות מחייב אישור של Android בכל חיבור מחדש. אפשר לאשר מתפריט השמע.','Other apps’ audio needs fresh Android approval. Use the audio menu after reconnecting.'):t('כולל שמע מאפליקציות ש־Android מאפשרת לשתף, ללא שיחות טלפון או תוכן מוגן.','Includes permitted app playback. Phone calls and protected audio are excluded.')))
    }
+   if(live)card.append(make('small',null,t('לאחר השיתוף אפשר להפעיל כאן את Live 1.2.','After sharing starts, return here to start Live 1.2.')));
    const start=make('button','deviceDevStart',t('התחלת שיתוף','Start sharing'));
    start.setAttribute('aria-describedby',info.id);start.onclick=e=>startSharing(e,choices);card.append(start)
   }else{
+   if(live&&state==='active')card.append(live.card());
    const end=make('button','deviceDevEnd',t('עצירת השיתוף','Stop sharing'));
    end.onclick=e=>{if(local(e))stopSharing()};card.append(end)
   }

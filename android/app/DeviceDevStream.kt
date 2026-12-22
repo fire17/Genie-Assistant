@@ -12,6 +12,7 @@ internal object DeviceDevStream {
     private val operations=setOf("inspect","frame","audio","audio.voice","audio.mic","audio.media","jerry.open","jerry.close",
         "releases.open","releases.close","menu.open","menu.close","list.up","list.down","list.top","list.bottom","filter.all","filter.unread","filter.favorites","filter.groups",
         "stop","page.status","page.restore")
+    private val lab=Regex("emoji[.][0-9a-f]{16}[.][0-9a-f]{4,5}")
     private val upload=Regex("page[.]begin ([1-9][0-9]{0,9}) ([1-9][0-9]{0,7}) ([0-9a-f]{64})")
     private var active: Channel<Unit>?=null
 
@@ -79,7 +80,7 @@ internal object DeviceDevStream {
                             val fields=upload.matchEntire(op)?.groupValues ?: throw IllegalArgumentException()
                             receive(recv,lease,fields){write(prefix+"ready")}
                         }else{
-                            require(op in operations)
+                            require(op in operations || op=="lab.poll" || lab.matches(op))
                             if(op=="page.status" || op=="page.restore")DeviceDevPage.command(lease,op)
                             else DeviceDev.handle(lease,op)
                         }

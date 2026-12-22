@@ -3745,13 +3745,77 @@
               "note": "Build 270 reached the signed feed with the hosted device job skipped. The local observer selected a physical phone with active development sharing. Eleven routing tests cover fallback selection, timeout, reconnect and cancellation. Check a full mode change with an updated phone and companion."
             },
             {
+              "id": "R-DEV-LIVE-SESSION",
+              "request": "Start a separate on-phone Live 1.2 voice session by explicit choice during developer sharing. Validate the model, keep normal Jerry sessions independent, end voice on interruption and consider optional use without computer sharing.",
+              "progress": 65,
+              "quality": "test",
+              "priority": 0,
+              "note": "A native session requests Live 1.2 through the connected subscription. Android compilation and protocol tests passed. Confirm a real model receipt and sustained spoken response. Independent use outside sharing remains open."
+            },
+            {
+              "id": "R-DEV-LIVE-CAPTIONS",
+              "request": "Stream partial and final user dictation during development calls, preserving Hebrew and English and clearing it on exit.",
+              "progress": 75,
+              "quality": "test",
+              "priority": 0,
+              "note": "Partial user text is coalesced for display and final text expires. No transcript is a tool command. Verify actual provider timing and interruptions on the target."
+            },
+            {
+              "id": "R-DEV-LIVE-VIDEO",
+              "request": "Offer explicit, revocable, app-only visual input to the live model during development. Never conflate paired viewing with model access.",
+              "progress": 15,
+              "quality": "test",
+              "priority": 1,
+              "note": "A separate capability and consent boundary are present. The current Codex voice transport has no supported frame input. No frames are submitted to the model."
+            },
+            {
+              "id": "R-DEV-LIVE-TOOL",
+              "request": "Prove a live model can invoke a local emoji display tool during speech, separately from delegated actions.",
+              "progress": 55,
+              "quality": "test",
+              "priority": 0,
+              "note": "A typed request from the backing Codex thread drives the first indicator. Structured events, replay protection and stale-turn cases are tested. Direct live-model invocation and a physical result are unverified."
+            },
+            {
+              "id": "R-DEV-LIVE-LAB",
+              "request": "Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths.",
+              "progress": 65,
+              "quality": "test",
+              "priority": 0,
+              "note": "The paired operator accepts a single short-lived request. Only a matching returned tool action can complete it. Offline transport, scope, expiry and replacement checks passed. Verify actual delivery to an active agent, latency and displayed result."
+            },
+            {
+              "id": "R-DEV-LIVE-CONTEXT",
+              "request": "Support scoped real-time delegation of relevant transcript excerpts and later optional audio with separate consent.",
+              "progress": 10,
+              "quality": "test",
+              "priority": 1,
+              "note": "Only the requested emoji and request ID are eligible on this path. General text and audio forwarding remain off."
+            },
+            {
+              "id": "R-DEV-LIVE-VISUAL",
+              "request": "After owner acceptance of both proofs, support visual-only live changes without a remote development agent.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 2,
+              "note": "Deferred for owner acceptance. No editing authorization is implied by a tool test."
+            },
+            {
+              "id": "R-DEV-LIVE-ROUTE",
+              "request": "Classify visual requests separately from feature development, then optionally route development to the authorized on-device Codex harness.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 2,
+              "note": "Deferred until visual editing is accepted. No implicit tool or workspace permission."
+            },
+            {
               "id": "R-DEV-TIMING",
               "vision": 24,
               "request": "Make agent development a real-time, continuously improving loop on the actual target. Measure every iteration and the full path to a working feature, visualize overlapping work and delays, and reduce avoidable human steering without sacrificing quality or consent.",
               "progress": 80,
               "quality": "test",
               "priority": 0,
-              "note": "The development timeline shows overlapping build, check and publication jobs, application signing and verification as distinct durations, and local measurements of phone actions. The first build timing artifact had all 17 stages. ABI compression is now parallel on eligible build hosts with the original serial fallback. Compare actual timings and APK identity. Verify an end-to-end early update and compare equivalent cohorts before claiming speedups."
+              "note": "The development timeline shows overlapping build, check and publication jobs, application signing and verification as distinct durations, and local measurements of phone actions. The first timing artifact had all 17 stages. Parallel compression reduced packaging in one measured comparison, while overall build duration stayed flat. Check equivalent end-to-end samples and retain the serial fallback. Verify an end-to-end early update and compare equivalent cohorts before claiming speedups."
             },
             {
               "id": "R-DEV-STAGES",
@@ -3767,7 +3831,7 @@
               "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "Build 274 published both validated APKs through the independent developer workflow while regular QA was still running. Confirm a later early release on an eligible physical client. No early OTA or activation outside automatic development mode."
+              "note": "Build 276 and its interface were confirmed twice on an eligible phone after early publication while regular checks were still running. Sharing resumed. Verify deliberate opt-out and comparison across upgrades. No early OTA or activation outside automatic development mode."
             },
             {
               "id": "R-DEV-AWAKE",

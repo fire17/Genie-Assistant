@@ -16,7 +16,7 @@ PIN = SHA + ':71:1'
 def runs(**changes):
     run = dict(id=71, run_attempt=1, head_sha=SHA, head_branch='main', event='push',
                repository={'full_name': gate.REPO}, head_repository={'full_name': gate.REPO},
-               actor={'login': 'fire17'}, path='.github/workflows/android-checks.yml',
+               actor={'login': 'fire17'}, triggering_actor={'login': 'fire17'}, path='.github/workflows/android-checks.yml',
                status='completed', conclusion='success')
     run.update(changes)
     return json.dumps(dict(total_count=1, workflow_runs=[run]))
@@ -52,7 +52,8 @@ class Promotion(unittest.TestCase):
                          runs(head_sha='b' * 40), runs(head_branch='other'), runs(event='workflow_dispatch'),
                          runs(event='pull_request'), runs(path='.github/workflows/android-build.yml'),
                          runs(head_repository={'full_name': 'other/fork'}), runs(repository={'full_name': 'other/fork'}),
-                         runs(actor={'login': 'other'}), runs(id=-1), runs(run_attempt=0)]:
+                         runs(actor={'login': 'other'}), runs(triggering_actor={'login': 'other'}),
+                         runs(id=-1), runs(run_attempt=0)]:
             self.api.return_value = response
             with self.subTest(response=response), self.assertRaises(ValueError):
                 gate.approval(SHA)
