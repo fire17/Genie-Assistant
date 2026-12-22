@@ -62,7 +62,18 @@ async function checkSms(browser){
   await q('#history [data-feed=sms] .caption').waitFor();
   assert.deepEqual(await sends(),[{op:'sendNumber',ticket:'single-route',phone:'+12025550123',text:'first SMS'}]);
   assert(!await p.evaluate(()=>requests.some(r=>r.op==='thread')));
-  await draft.fill('next draft');
+  const editorState=()=>draft.evaluate(el=>[el.value,el===document.activeElement,el.selectionStart,el.selectionEnd]);
+  const face=locator=>locator.evaluate(el=>{
+   const style=getComputedStyle(el);
+   return [style.fontFamily,style.fontSize,style.fontWeight,style.letterSpacing]
+  });
+  assert.deepEqual(await face(draft),await face(q('#history [data-feed=sms] .caption').first()));
+  assert.deepEqual(await editorState(),['',true,0,0]);
+  // No refocus or fill. Start the next message on the same keyboard
+  // while the temporary destination still awaits its real thread.
+  const followUp='המשך 123';
+  await p.keyboard.insertText(followUp);
+  await draft.evaluate(el=>el.setSelectionRange(2,5));
   await p.evaluate(()=>{
    const at=Date.now();
    window.smsChats=[{jid:'9@sms',phone:'+12025550123',text:'first SMS',mine:true,at,canSend:true}];
@@ -73,7 +84,7 @@ async function checkSms(browser){
   await p.evaluate(()=>releaseSend());
   await q('#history [data-feed=sms] .waReceipt[data-status="2"]').waitFor();
   assert.equal(await q('#history [data-feed=sms]').count(),1);
-  assert.equal(await draft.inputValue(),'next draft');
+  assert.deepEqual(await editorState(),[followUp,true,2,5],'First SMS thread and ACK keep the selection');
   await p.evaluate(()=>{window.stall=true;smsChanged(true,true)});
   await p.waitForFunction(()=>!!window.releaseList);
   await p.evaluate(()=>{
@@ -83,9 +94,9 @@ async function checkSms(browser){
    releaseList()
   });
   await q('#history [data-feed=sms]').filter({hasText:'late arrival'}).waitFor();
-  assert.equal(await draft.inputValue(),'next draft');
+  assert.deepEqual(await editorState(),[followUp,true,2,5],'Incoming SMS updates keep the selection');
   await tap('#send');
-  assert.deepEqual((await sends()).at(-1),{op:'send',jid:'9@sms',phone:'+12025550123',text:'next draft'});
+  assert.deepEqual((await sends()).at(-1),{op:'send',jid:'9@sms',phone:'+12025550123',text:followUp});
   await leave();await open('Verified number');await tap('.feedRoute');
   assert.match(await q('[data-route=sms]').innerText(),/12025550126/);
   await tap('#chatInfo .infoBar button');await leave();

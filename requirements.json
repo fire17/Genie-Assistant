@@ -492,7 +492,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Packaged chat tests compare the editor with regular messages by face, weight, size and tracking, including paired and provider chats. The Android scene carries system typography to the editor, placeholder and message paint. Hebrew and English inbox tests include groups, stacks and unread rows, with explicit bold formatting preserved. Narrow web views retain a minimum input size to prevent keyboard zoom. Script fallback and keyboard appearance can vary by phone."
+              "note": "Packaged chat tests compare the editor with regular messages by face, weight, size and tracking, including paired chats, provider chats and the first SMS to a contact. The Android scene carries system typography to the editor, placeholder and message paint. Hebrew and English inbox tests include groups, stacks and unread rows, with explicit bold formatting preserved. Narrow web views retain a minimum input size to prevent keyboard zoom. Script fallback and keyboard appearance can vary by phone."
             },
             {
               "id": "R442",
@@ -522,7 +522,7 @@
               "progress": 99,
               "quality": "verified",
               "priority": 0,
-              "note": "A regression test reproduced an Android selection echo restoring sent text. The bridge rejects stale snapshots, flushes pending edits before Send and keeps the editor through unobstructed delivery notices. Touch checks cover WhatsApp and Telegram acknowledgements, failed delivery, mixed routes, paired and provider chats, captionless media and Direct. Returning to Latest also keeps the current selection. Android build 236 passed device lab 51037661516. The keyboard stayed open through two sends, including a wrapped draft. The field returned to its original bounds and accepted a third draft without another tap. Chrome and WebKit passed the web chat tests. Physical keyboard variants and live language switches remain to check."
+              "note": "A regression test reproduced an Android selection echo restoring sent text. The bridge rejects stale snapshots, flushes pending edits before Send and keeps the editor through unobstructed delivery notices. Touch checks cover WhatsApp and Telegram acknowledgements, failed delivery, mixed routes, paired and provider chats, captionless media and Direct. A first SMS thread, its delayed acknowledgment and an incoming burst preserve the next Hebrew selection in the packaged chat fixture. Returning to Latest also keeps the current selection. Android build 236 passed device lab 51037661516. The keyboard stayed open through two sends, including a wrapped draft. The field returned to its original bounds and accepted a third draft without another tap. Chrome and WebKit passed the web chat tests. Physical keyboard variants and live language switches remain to check."
             },
             {
               "id": "R312",
@@ -1829,7 +1829,7 @@
               "progress": 96,
               "quality": "good",
               "priority": 0,
-              "note": "Build 121 requested missing read permissions once. The Android candidate combines provider observers, unlock refresh and a foreground check of the latest SMS ID. Synthetic tests cover refresh bursts, thread updates, draft preservation, permission revocation and locked reads. Verify delayed and missed notifications on devices. SMS only. MMS and RCS are outside this connector."
+              "note": "Build 121 requested missing read permissions once. Android build 237 combines provider observers, unlock refresh and an unlocked foreground check of the latest SMS ID every ten seconds. Synthetic tests cover refresh bursts, thread updates, draft preservation, permission revocation and locked reads. Verify delayed and missed notifications on devices. SMS only. MMS and RCS are outside this connector."
             },
             {
               "id": "R469",
@@ -1837,7 +1837,7 @@
               "progress": 95,
               "quality": "good",
               "priority": 1,
-              "note": "The Android candidate checks the selected number and SIM at Send, including after a permission prompt. The picker blocks automatic page replacement. Synthetic checks cover separate and unified chats, unique phone matching, switching to WhatsApp, retiring a transferred draft and preserving the next draft after Back when the first SMS arrives before its acknowledgment. Verify the Android picker, SIM selection and carrier callback on hardware."
+              "note": "Android build 237 checks the selected number and SIM at Send, including after a permission prompt. The picker blocks automatic page replacement. Synthetic checks cover separate and unified chats, unique phone matching, switching to WhatsApp, retiring a transferred draft and preserving the next draft after Back when the first SMS arrives before its acknowledgment. Verify the Android picker, SIM selection and carrier callback on hardware."
             },
             {
               "id": "R275",
