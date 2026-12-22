@@ -110,13 +110,15 @@ async function exercise(browser,dir) {
     other.toggleAttribute('data-muted',true)
     check(plot(other)==='none','provider update')
     row.classList.add('unseen')
-    mutate('present',{changes:{marks:{effect:{...pen,curve:['abs','x']}}}})
+    mutate('present',{changes:{marks:{effect:{curve:['abs','x']}}}})
+    const kept=call('inspect',{name:'marks'}).edit
+    check(kept.effect.height===pen.height&&kept.effect.color===pen.color,'preserve existing stroke')
     check(plot(row)!==line&&plot(row)!=='none'&&plot(other)==='none','renderer changed')
     mutate('undo');check(plot(row)===line&&plot(other)==='none','undo drawing only')
     other.toggleAttribute('data-draft',true)
     mutate('undo');check(plot(row)==='none'&&plot(other)===line,'undo source on fresh data')
     for (const proposal of [{from:'constructor'},{from:'unread, body'},{from:['any','unread','contactName']},
-          {effect:wave},{order:['body']},{when:[]},{opacity:0}]){
+          {effect:wave},{effect:{}},{effect:null},{effect:{curve:['eval']}},{effect:{color:'red'}},{order:['body']},{when:[]},{opacity:0}]){
       const result=call('present',{changes:{marks:proposal}})
       check(result.error&&result.revision===base&&plot(other)===line,'bad binding')
     }
@@ -137,12 +139,22 @@ async function exercise(browser,dir) {
     const mark=()=>getComputedStyle(bar,'::after').clipPath
     const pulse=name=>['recent',name,1500]
     const change=marker=>({changes:{marker}})
+    const originalIdle=window.requestIdleCallback,originalCancel=window.cancelIdleCallback
+    let refine
+    window.requestIdleCallback=fn=>{refine=fn;return 1}
+    window.cancelIdleCallback=()=>{refine=null}
     const candidate=call('prepare',change({during:['all','focus',pulse('first')],effect:pen}))
     check(candidate.candidate&&!listeners.size,'no speculative subscription')
     mutate('apply',{candidate:candidate.candidate})
     const notify=listeners.get('first')
     notify()
+    const rough=mark()
+    await new Promise(resolve=>requestAnimationFrame(resolve))
+    refine({timeRemaining:()=>20})
+    window.requestIdleCallback=originalIdle
+    window.cancelIdleCallback=originalCancel
     const path=mark()
+    check(path.split(',').length>rough.split(',').length,'idle detail increased')
     check(path!=='none'&&listeners.size===1,'active pulse')
     mutate('present',change({effect:{...pen,curve:['abs','x']}}))
     check(mark()!==path&&mark()!=='none'&&listeners.get('first')===notify,'reuse subscription')
@@ -179,7 +191,7 @@ async function exercise(browser,dir) {
     const unmount=v.freeze()
     access=false
     listeners.get('second')()
-    check(mark()===path,'local save no longer belongs to the live session')
+    check(mark()===path,'saved drawing retains full detail outside the live session')
     unmount()
     check(mark()==='none'&&!listeners.size&&styles()===start,'saved view unmounted')
     // The runtime is independent of the inbox and knows no playback command.
@@ -199,7 +211,7 @@ async function exercise(browser,dir) {
     const marker=()=>getComputedStyle(player.lastChild,'::after').clipPath
     const seek=()=>player.firstChild.dispatchEvent(new Event('scroll'))
     seek()
-    check(momentary.applied&&marker()===path,'second surface')
+    check(momentary.applied&&marker()===rough,'second surface')
     await new Promise(resolve=>setTimeout(resolve,160))
     check(marker()==='none','expires without polling')
     seek()

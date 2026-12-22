@@ -44,6 +44,19 @@ const openVisualSession = (() => {
     }
   }
 
+  // Changes to a binding preserve the validated effect object's identity.
+  // Reuse its best sample set as a unit, so animation frames always agree on
+  // point count. Keys expire with the bounded candidates and undo history.
+  const drawings = new WeakMap()
+  function sample(effect,steps,vertical) {
+    const current = drawings.get(effect)
+    if (current && current.steps >= steps && current.vertical === vertical) return current.paths
+    const plot = curve(effect.curve)
+    const paths = Array.from({length:effect.period===undefined?1:13},(_,i)=>plot(i/12,steps,vertical))
+    drawings.set(effect,{steps,vertical,paths})
+    return paths
+  }
+
   function rules(scope, region, change, id, steps=48, plan) {
     if (region.states && Object.hasOwn(change,'when')) {
       const {when,...base} = change
@@ -94,20 +107,20 @@ const openVisualSession = (() => {
       const height = number(effect.height,1,decoration)
       const color = effect.color
       if (typeof color !== 'string' || color.length!==7 || !/^#[\da-f]{6}$/i.test(color)) fail('color')
-      const plot = curve(effect.curve)
+      const duration = effect.period===undefined ? null : number(effect.period,1200,12000)
+      const paths = sample(effect,steps,region.edge==='start')
       // No per-record animation. The marker occupies space inside the
       // existing gutter and never participates in hit testing or layout.
       if (region.edge==='start') {
         return target+'::before{content:"";position:absolute;inset-block:17%;inset-inline-start:1px;width:'+
-          height+'px;pointer-events:none;opacity:.85;background:'+color+';clip-path:'+plot(0,steps,true)+'}'
+          height+'px;pointer-events:none;opacity:.85;background:'+color+';clip-path:'+paths[0]+'}'
       }
       const condition = change.during == null ? '' : visualWindow(region,change.during,plan)
       const layer = scope+condition+' '+selector+match+'::after'
       pieces.push(layer+'{content:"";position:absolute;inset: auto 12% 0;height:'+height+
-        'px;pointer-events:none;opacity:.7;animation:none;background:'+color+';clip-path:'+plot(0,steps)+'}')
-      if (effect.period !== undefined) {
-        const duration = number(effect.period,1200,12000)
-        const frames = Array.from({length:13},(_,i)=> (i*100/12)+'%{clip-path:'+plot(i/12,steps)+'}').join('')
+        'px;pointer-events:none;opacity:.7;animation:none;background:'+color+';clip-path:'+paths[0]+'}')
+      if (duration !== null) {
+        const frames = paths.map((path,i)=> (i*100/12)+'%{clip-path:'+path+'}').join('')
         pieces.push('@keyframes '+id+'{'+frames+'}',
           '@media (prefers-reduced-motion:no-preference){'+layer+
           '{animation:'+id+' '+duration+'ms linear infinite alternate}}')
@@ -135,9 +148,10 @@ const openVisualSession = (() => {
       return Object.entries(spec).map(([name,edit],i)=>
         rules('['+attr+'="'+id+'"]',regions[name],edit,id+'x'+i,steps,plan)).join('\n')
     }
+    const hasDrawing = spec => Object.values(spec).some(part=>part.effect||part.when?.some(rule=>rule.set.effect))
     function refine(next) {
       if (!window.requestIdleCallback || !window.cancelIdleCallback || next.refined ||
-          !Object.values(next.spec).some(part=>part.effect||part.when?.some(rule=>rule.set.effect))) return
+          !hasDrawing(next.spec)) return
       const expected=revision
       frame=requestAnimationFrame(()=>{
         frame=undefined
@@ -202,7 +216,15 @@ const openVisualSession = (() => {
         if (change === null) {delete spec[name]; continue}
         if (!change || Object.getPrototypeOf(change)!==Object.prototype ||
             !Object.keys(change).length) fail('empty-change')
-        spec[name] = {...spec[name],...change}
+        const before = spec[name]
+        spec[name] = {...before,...change}
+        // Redrawing an existing mark may change just the curve. Revalidate the
+        // complete merged effect below, without modifying the undo snapshot.
+        if (regions[name].signals && before?.effect && change.effect) {
+          object(change.effect,['height','color','curve'])
+          if (!Object.keys(change.effect).length) fail('empty-change')
+          spec[name].effect = {...before.effect,...change.effect}
+        }
         for (const key of Object.keys(change)) {
           if (Object.hasOwn(regions[name].parameters || {},key)) last = {name,key,value:change[key]}
         }
@@ -314,6 +336,12 @@ const openVisualSession = (() => {
       const selected = history[index]
       if (!selected.id) {close();return ()=>{}}
       const sheet = sheets.get(selected.id)
+      // Reloading a saved design starts with a fresh effect object. Freezing
+      // cancels idle work, so finish this one drawing before detaching it.
+      if (!selected.refined && hasDrawing(selected.spec)) {
+        try { sheet.textContent=render(selected.id,selected.spec,96) }
+        catch { /* Keep the first validated sheet on refinement failure. */ }
+      }
       sheets.delete(selected.id)
       const retained = bindings
       retained?.freeze()

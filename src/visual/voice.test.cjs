@@ -50,7 +50,7 @@ test('a delayed cancellation preserves the next utterance and its own tool budge
   assert.equal(f.driver.audible(),false)
   f.done(first,'too-late','cancelled')
   assert.equal(f.requests().length,2)
-  assert.equal(f.requests()[1].tool_choice,'auto')
+  assert.equal(f.requests()[1].tool_choice,'required')
   assert.equal(f.edits.length,0)
   f.done(first,'stale')
   f.tick(14000)
@@ -135,4 +135,37 @@ test('bounded continuations do not restore exhausted tool permissions',()=>{
   f.done(f.latest(),'extra')
   assert.equal(f.edits.length,8)
   assert.equal(f.timers(),0)
+})
+
+test('inspection and a past success never authorize a spoken edit acknowledgement',()=>{
+  const sent=[],seen=[]
+  const make=factory({now:()=>1},()=>0,()=>{},require('node:crypto').webcrypto)
+  const d=make({allowed:()=>true,finish(){},notify(){},send:m=>sent.push(m),
+    present:q=>{
+      seen.push(q.op)
+      return q.op==='present'?{revision:1,applied:true}:{revision:1,edit:{}}
+    }})
+  const turn=item_id=>d.event({type:'input_audio_buffer.committed',item_id})
+  const latest=()=>sent.at(-1).response
+  const done=op=>d.event({type:'response.done',response:{metadata:latest().metadata,status:'completed',
+    output:op?[{type:'function_call',call_id:'c'+sent.length,name:'inbox_view',
+      arguments:JSON.stringify({op}),status:'completed'}]:[]}})
+  turn('draw')
+  done('present')
+  assert.equal(latest().tool_choice,'auto')
+  assert.equal(latest().output_modalities,undefined)
+  done()
+  turn('redraw')
+  done('inspect')
+  assert.deepEqual(latest().output_modalities,['text'])
+  assert.equal(latest().tool_choice,'required')
+  done('no_edit')
+  assert.equal(latest().tool_choice,'none')
+  assert.match(latest().instructions,/No change was applied/)
+  done()
+  turn('missing')
+  done()
+  assert.match(latest().instructions,/No change was applied/)
+  assert.deepEqual(seen,['present','inspect'])
+  d.close()
 })

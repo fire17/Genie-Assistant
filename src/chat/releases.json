@@ -1,5 +1,13 @@
 [
   {
+    "version": 249,
+    "title": {"he": "דיוק בשינויים קוליים", "en": "Finer voice edits"},
+    "changes": {
+      "he": ["אפשר לבקש לשנות רק את צורת הסימון. הצבע, העובי ובחירת השיחות נשמרים.", "במצב זמן אמת גל שצויר ברמת פירוט גבוהה נשאר חד גם בהחלפת מקור ובשמירה."],
+      "en": ["Change just the shape of a mark and keep its color, thickness and selected chats.", "Detailed waves stay sharp when switching sources and saving the design."]
+    }
+  },
+  {
     "version": 248,
     "title": {"he": "זמן אמת מתחת לקו הקסם", "en": "Realtime under the Magic Line"},
     "changes": {
