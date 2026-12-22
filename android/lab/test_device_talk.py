@@ -104,6 +104,13 @@ class TestTalk(unittest.IsolatedAsyncioTestCase):
         self.assertIn('error',await self.call(PLAY))
         self.assertNotIn(PLAY,self.phone.ops)
 
+    async def test_clip_review_cannot_follow_a_replaced_lease(self):
+        other='a'*16 if self.scope!='a'*16 else 'b'*16
+        for body in (None,SAMPLE):
+            self.assertEqual(await dev.talk(self.root,body,expected_scope=other),dict(ok=False,error='stale'))
+        self.assertEqual(self.phone.ops,[])
+        self.assertEqual(await dev.talk(self.root,SAMPLE,expected_scope=self.scope),dict(ok=True,submitted=True))
+
     async def test_stop_forgets_stage(self):
         await self.call('inspect')
         self.assertTrue((await self.call(header(SAMPLE),SAMPLE))['ok'])

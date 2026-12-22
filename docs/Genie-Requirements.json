@@ -3997,7 +3997,7 @@
               "progress": 85,
               "quality": "test",
               "priority": 0,
-              "note": "Foreground player and paired relay are installed. Stop, mute, call protection, session expiry and replay passed offline. Direct Live readout requires a recent acknowledged user final and expires after one reply. Verify audio identity, playback, and quiet-Live recovery on the real device."
+              "note": "Android foreground player installed. The paired sender now pins preparation and play to a single active sharing session. Clip replacement, cancellation, mute, opt-out, duration and no-retry checks passed. Live readback was observed for typed tasks. The independent audio route still needs a verified clip and a playback check on the phone."
             },
             {
               "id": "R-DEV-FLAGS",

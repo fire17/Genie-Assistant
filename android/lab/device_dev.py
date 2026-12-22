@@ -657,12 +657,13 @@ async def update_check(root,targets,seconds):
         latest.pop('development',None)
 
 
-async def talk(root,pcm=None):
+async def talk(root,pcm=None,*,expected_scope=None):
     """Stop or submit one bounded clip. Acknowledgement does not prove audible output."""
     if pcm is not None and (type(pcm) is not bytes or not 4800<=len(pcm)<=TALK_LIMIT or len(pcm)%2):
         return dict(ok=False,error='invalid')
     state=await request(root,'status')
     scope=state.get('session')
+    if expected_scope is not None and scope!=expected_scope:return dict(ok=False,error='stale')
     if not scope or state.get('talkRelay') is not True:return dict(ok=False,error='unsupported')
     # Retry only the availability check if another reader holds the transport.
     for _ in range(16):
