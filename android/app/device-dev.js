@@ -23,6 +23,8 @@
  const held=new Set();
  const running=()=>['authorizing','waiting','active'].includes(state);
  const ready=()=>{try{return host.deviceDevReady()===true}catch{return false}};
+ const remembersPreviews=typeof host.deviceDevPreviews==='function'&&typeof host.deviceDevSetPreviews==='function';
+ const savedPreviews=()=>{try{return remembersPreviews&&host.deviceDevPreviews()===true}catch{return false}};
  const local=e=>e.isTrusted&&!document.hidden&&e.currentTarget.isConnected&&!e.currentTarget.closest('[inert],[hidden]');
  const status=()=>({
   authorizing:t('ממתינים לאישור של Android…','Waiting for Android permission…'),
@@ -127,20 +129,37 @@
   card.dir=stage.dir;card.dataset.state=state;
   title.append(make('small',null,t('עד 15 דקות','Up to 15 min')));
   const info=make('p','deviceDevInfo',t(
-   'המחשב המקושר יראה את מבנה המסך בג׳יני ללא טקסט, את התמונה של ג׳רי ויקבל את השמע שסימנת. הוא יוכל לגלול ולסנן את התיבה, לפתוח תפריטים ותצוגה שקטה של ג׳רי ולסגור את ג׳רי גם בזמן שיחה. Android עשוי לבקש אישור. השיתוף נעצר ביציאה מג׳יני.',
-   'Your paired computer can see Genie’s layout without text and Jerry’s scene, hear selected audio, scroll and filter the inbox, open menus, preview Jerry silently and close Jerry even during a call. Android may ask for permission. Sharing stops when you leave Genie.'));
+   'המחשב המקושר יראה את מבנה המסך בג׳יני ללא טקסט ואת התמונה של ג׳רי, וישמע את השמע שסימנת. הוא יוכל לגלול ולסנן את התיבה, לפתוח תפריטים ותצוגה שקטה של ג׳רי ולסגור את ג׳רי גם בזמן שיחה. יציאה מג׳יני עוצרת את השיתוף.',
+   'Your paired computer can see Genie’s layout without text and Jerry’s scene, hear selected audio, scroll and filter the inbox, open menus, preview Jerry silently and close Jerry even during a call. Leaving Genie stops sharing.'));
+  if(remembersPreviews)info.append(t(
+   ' אחרי עדכון מאומת, שיתוף פעיל יכול להתחדש רק לזמן שנותר. ייתכן ש־Android יבקש שוב אישור לשיתוף שמע המכשיר.',
+   ' After a verified update, active sharing can resume for the time left. Android may ask again to share device audio.'));
+  else info.append(t(' ייתכן ש־Android יבקש אישור.',' Android may ask for permission.'));
   card.append(title,info);
   if(status()){
    const note=make('p','deviceDevStatus',status());note.setAttribute('role','status');card.append(note)
   }
   if(!running()){
-   const choices={previews:false,voice:true,mic:true,media:true};
+   // Reload only the checkbox preference on each open. Only Android owns lease continuity.
+   const choices={previews:savedPreviews(),voice:true,mic:true,media:true};
    for(const id of [...sources,'previews']){
     const option=make('button',null,label(id));
     option.setAttribute('role','checkbox');option.setAttribute('aria-checked',String(choices[id]));
     option.onclick=e=>{
      if(!local(e)||running())return;
-     choices[id]=!choices[id];option.setAttribute('aria-checked',String(choices[id]))
+     choices[id]=!choices[id];option.setAttribute('aria-checked',String(choices[id]));
+     if(id==='previews'&&remembersPreviews){
+      try{host.deviceDevSetPreviews(choices.previews)}
+      catch{
+       let note=card.querySelector('#deviceDevSaveError');
+       if(!note){
+        note=make('small','deviceDevSaveError',t('לא ניתן לשמור את הבחירה לפעם הבאה.','Couldn’t save this choice for next time.'));
+        note.setAttribute('role','status');option.after(note)
+       }
+       return
+      }
+      card.querySelector('#deviceDevSaveError')?.remove()
+     }
     };
     card.append(option);
     if(id==='media')card.append(make('small',null,t('כולל שמע מאפליקציות ש־Android מאפשרת לשתף, ללא שיחות טלפון או תוכן מוגן.','Includes permitted app playback. Phone calls and protected audio are excluded.')))

@@ -83,7 +83,7 @@ public final class GenieChat extends Genie {
         super.onWindowFocusChanged(focus);
         if(!focus&&surface!=null&&DeviceDev.active(surface))DeviceDev.stop(surface);
         AppUpdates.focus(this,focus);
-        if(focus&&surface!=null){surface.chatFocused();continueUpdate();}
+        if(focus&&surface!=null){surface.chatFocused();continueUpdate();DeviceDevReturn.resume(surface);}
     }
     @Override protected void onRestart(){
         super.onRestart();
@@ -99,6 +99,12 @@ public final class GenieChat extends Genie {
     @Override public void onPause(){released=0;AppUpdates.pause(this);super.onPause();}
     @Override protected void onStop(){AppUpdates.stopped(this);super.onStop();}
     @Override public void onCreate(android.os.Bundle state){
+        // A completed developer install returns to a fresh launch. Do not
+        // replay a saved setup page, a notification target or any extras.
+        if(UpdateReturn.inbox(getIntent())){
+            setIntent(android.content.Intent.makeMainActivity(getComponentName()));
+            state=null;
+        }
         restoring=state!=null&&android.content.Intent.ACTION_MAIN.equals(getIntent().getAction());
         if(restoring)pendingSetup.set(validSetupPage(state.getInt(SETUP_PAGE,0)));
         super.onCreate(state);
@@ -115,6 +121,8 @@ public final class GenieChat extends Genie {
     }
     @Override protected void onNewIntent(android.content.Intent intent){
         super.onNewIntent(intent);
+        // If Android already restored us, leave the owner's current screen alone.
+        if(UpdateReturn.inbox(intent))return;
         restoring=false;pendingSetup.set(0);setupPage=0;
         route(intent);
     }

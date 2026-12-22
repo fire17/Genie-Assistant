@@ -25,8 +25,8 @@ async def connect(ep,phone):
     if not secrets.compare_digest(str(conn.remote_id()),phone):raise ValueError()
     return conn,Channel(await asyncio.wait_for(conn.open_bi(),6))
 
-async def heartbeat(ch, debug=False):
-    await ch.send(b'time' if debug else b'ping')
+async def heartbeat(ch, debug=False, wake=False):
+    await ch.send(b'wake' if wake else b'time' if debug else b'ping')
     reply=await asyncio.wait_for(ch.read(),10)
     if reply==b'online':return {}
     if len(reply)>16384:raise ValueError()
@@ -37,23 +37,69 @@ async def heartbeat(ch, debug=False):
         return health(data)
     info=observation(data)
     if 'state' in data:info.update(health(data))
+    if data.get('updateWake') is True:info['updateWake']=True
+    if wake:info['updateCheck']=data.get('updateCheck')
     return info
 
-async def monitor(ch,history,publish):
+class UpdateWake:
+    """One local hint per authenticated connection at a time. Never replay on reconnect."""
+    def __init__(self,owns):
+        self.owns=owns
+        self.signal=asyncio.Event()
+        self.pending=None
+        self.capable=False
+        self.info={}
+        self.seen=self.next=0
+
+    async def request(self,op):
+        now=time.monotonic()
+        if now-self.seen>15:return dict(error='stale')
+        if op=='update.status':return dict(ok=True,status='online',**self.info)
+        if not self.capable:return dict(error='unsupported')
+        if self.pending:return dict(ok=False,status='busy',**self.info)
+        if now<self.next:return dict(ok=False,status='limited',**self.info)
+        self.next=now+5
+        self.pending=asyncio.get_running_loop().create_future()
+        self.signal.set()
+        try:return await asyncio.wait_for(self.pending,10)
+        except TimeoutError:return dict(error='timeout')
+        finally:
+            self.pending=None
+            self.signal.clear()
+
+    def observe(self,info,capable,ack,sent):
+        self.seen=time.monotonic()
+        self.capable=capable
+        # Already consent-filtered by story.observation, never a staged version.
+        self.info={k:info[k] for k in ('build','chatUi') if k in info}
+        if sent is self.pending and sent is not None and not sent.done():
+            if ack not in ('checking','busy','limited','disabled'):ack='unconfirmed'
+            sent.set_result(dict(ok=ack=='checking',status=ack,**self.info))
+
+async def monitor(ch,history,publish,wake=None):
     # Negotiate on each authenticated connection. Never probe older phones.
     eligible=requested=False
     while True:
-        request=eligible and history.armed()
-        info=await heartbeat(ch,request)
+        sent=None
+        if wake and wake.signal.is_set():
+            wake.signal.clear()
+            if not wake.owns():return
+            if wake.capable and wake.pending and not wake.pending.done():sent=wake.pending
+        request=sent is None and eligible and history.armed()
+        info=await heartbeat(ch,request,sent is not None)
+        capable=info.pop('updateWake',False)
+        ack=info.pop('updateCheck',None)
         requested |= request
         if publish('online',info) is False:return
+        if wake:wake.observe(info,capable,ack,sent)
         eligible=not requested and info.get('story')=='eligible'
-        if eligible and history.armed():
-            await asyncio.sleep(1)
-        elif info.get('timeline',{}).get('current') or 'state' in info:
-            await asyncio.sleep(3)
+        if eligible and history.armed():delay=1
+        elif info.get('timeline',{}).get('current') or 'state' in info:delay=3
+        else:delay=8 if 'build' in info else 18
+        if not wake:await asyncio.sleep(delay)
         else:
-            await asyncio.sleep(8 if 'build' in info else 18)
+            try:await asyncio.wait_for(wake.signal.wait(),delay)
+            except TimeoutError:pass
 
 async def follow(record,history,publish):
     failures=0
@@ -72,9 +118,10 @@ async def follow(record,history,publish):
                     def owns():
                         try:return json.loads((directory/'owner.json').read_text())==record
                         except Exception:return False
-                    dev=asyncio.create_task(watch_connection(conn,directory,owns))
+                    wake=UpdateWake(owns)
+                    dev=asyncio.create_task(watch_connection(conn,directory,owns,wake.request))
                     try:
-                        await monitor(ch,history,observed)
+                        await monitor(ch,history,observed,wake)
                     finally:
                         dev.cancel()
                         await asyncio.gather(dev,return_exceptions=True)

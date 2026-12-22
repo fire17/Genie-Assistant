@@ -13,7 +13,7 @@ import java.util.Arrays;
 import java.util.concurrent.*;
 import java.util.function.BooleanSupplier;
 
-/** Discovery is shared. Automatic transfer is limited to foreground development sessions. */
+/** Discovery is shared. Only the local development opt-in allows automatic transfer and Android review. */
 final class AppUpdates {
     private static final Handler main=new Handler(Looper.getMainLooper());
     private static final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -25,7 +25,7 @@ final class AppUpdates {
     private static int prepared,failed,permissionNeeded;
     private static final String DEVELOPMENT="development", HOLD="developmentHold";
     private static final String SEEN="releaseSeen", OFFER="releaseOffer";
-    private static long nextCheck,nextManual;
+    private static long nextCheck,nextManual,nextWake;
     private static UpdateFeed ready;
     private static boolean cacheLoaded;
     private static String checkResult="idle";
@@ -50,11 +50,13 @@ final class AppUpdates {
         if(screen!=chat||!chat.surface.releaseReady())return;
         synchronized(AppUpdates.class){prefs(chat).edit().putBoolean(DEVELOPMENT,on).apply();}
         if(automaticTransfer)generation++;
+        if(!on){DevelopmentReview.cancel(chat);DeviceDevReturn.cancel(chat);}
         deferred=false;
         publish();
         checkSoon();
     }
     static void directChanged(Context app){
+        DevelopmentReview.cancel(app);DeviceDevReturn.cancel(app);
         generation++;
         prefs(app).edit().remove(OFFER).apply();
         cacheLoaded=true;
@@ -74,6 +76,7 @@ final class AppUpdates {
             main.post(()->setEnabled(app,enabled));return;
         }
         if(enabled(app)==enabled)return;
+        if(!enabled){DevelopmentReview.cancel(app);DeviceDevReturn.cancel(app);}
         prefs(app).edit().putBoolean("automatic",enabled).remove(OFFER).apply();
         generation++;
         cacheLoaded=true;
@@ -109,7 +112,6 @@ final class AppUpdates {
     }
     static void pause(Activity activity){
         if(screen!=activity)return;
-        if(automaticTransfer)generation++;
         pausedEditing=!((GenieChat)activity).surface.updateSafe()||!keyboardClosed(activity);
         UpdateReturn.focus(activity,false);
         screen=null;
@@ -117,12 +119,12 @@ final class AppUpdates {
     }
     static void focus(Activity activity,boolean focused){
         if(screen==activity)UpdateReturn.focus(activity,focused);
-        if(screen==activity&&automaticTransfer&&!focused)generation++;
+
     }
     static void stopped(Activity activity){
         if(screen==null)UpdateReturn.stopped(activity);
     }
-    private static boolean audioIdle(Context context){
+    static boolean audioIdle(Context context){
         AudioManager audio=context.getSystemService(AudioManager.class);
         return !Assistant.overlayActive()&&!ChatCallService.inCall()&&!GeniePhone.inCall()&&audio!=null&&audio.getMode()==AudioManager.MODE_NORMAL;
     }
@@ -134,7 +136,12 @@ final class AppUpdates {
         return development(app)?DEVELOPMENT_INTERVAL:MINUTE;
     }
     private static boolean idle(GenieChat chat){
-        return !DeviceDev.active(chat.surface)&&chat.surface.releaseReady()&&chat.surface.idleInbox()&&quiet(chat);
+        return DeviceDev.canUpdate(chat.surface)&&chat.surface.releaseReady()&&chat.surface.idleInbox()&&quiet(chat);
+    }
+    // Android reviews are allowed on any ready development screen. Recreating
+    // an OTA page still waits for a safe inbox so a draft cannot be lost.
+    private static boolean reviewReady(GenieChat chat){
+        return available()&&chat==screen&&DeviceDev.canUpdate(chat.surface)&&chat.surface.releaseReady()&&chat.surface.reviewSafe();
     }
     private static void check(){
         if(!(screen instanceof GenieChat)||!enabled(screen))return;
@@ -144,7 +151,7 @@ final class AppUpdates {
         // Poll only the local idle gate while an offer is waiting. Refresh the
         // signed channel on becoming idle, never transfer from a cached offer.
         boolean busy=!available();
-        if(automaticTransfer&&!idle(chat))generation++;
+        if(automaticTransfer&&!reviewReady(chat))generation++;
         if(!busy&&!checking&&!installing&&(now>=nextCheck||deferred&&idle(chat))){
             deferred=false;
             nextCheck=now+interval(chat);
@@ -206,6 +213,17 @@ final class AppUpdates {
         }
         return action==ReleaseControl.Decision.OFFER||action==ReleaseControl.Decision.STAGE?feed:null;
     }
+    // Authenticated presence can request a normal channel check, never supply an artifact.
+    static String wakeFromLink(Context app){
+        if(!enabled(app)||!development(app)||GenieSurface.synthetic())return "disabled";
+        if(checking||installing||!audioIdle(app))return "busy";
+        long now=SystemClock.elapsedRealtime();
+        if(now<nextWake)return "limited";
+        nextWake=now+10000;
+        nextCheck=now+interval(app);
+        start(app,()->true,()->{});
+        return "checking";
+    }
     static boolean background(Context app,BooleanSupplier running,Runnable done){
         if(!enabled(app)||checking||installing||screen!=null||!audioIdle(app)||GenieSurface.synthetic())return false;
         start(app,running,done);
@@ -254,6 +272,7 @@ final class AppUpdates {
             boolean reached=success;
             main.post(()->{
                 checking=false;
+                boolean transferred=false;
                 try{
                     if(active.getAsBoolean()&&!installing){
                         checkResult=reached?"current":"offline";
@@ -262,16 +281,22 @@ final class AppUpdates {
                             remember(app,feed);
                             if(origin==screen&&screen instanceof GenieChat)autoInstall((GenieChat)screen,feed);
                             else if(screen!=null&&enabled(app)&&development(app))checkSoon();
+                            else if(screen==null&&ready!=null&&enabled(app)&&development(app)&&
+                                    !held(app,ready)&&audioIdle(app)&&!GenieSurface.synthetic()&&
+                                    !DevelopmentReview.waiting(ready)){
+                                transfer(app,ready,true,running,done);
+                                transferred=true;
+                            }
                         }
                     }
                     publish();
                     if(token!=generation&&enabled(app))checkSoon();
-                }finally{done.run();}
+                }finally{if(!transferred)done.run();}
             });
         });
     }
     private static boolean quiet(Activity a){
-        if(a!=screen||!available()||DeviceDev.active(((GenieChat)a).surface)||!((GenieChat)a).surface.updateSafe())return false;
+        if(a!=screen||!available()||!DeviceDev.canUpdate(((GenieChat)a).surface)||!((GenieChat)a).surface.updateSafe())return false;
         return keyboardClosed(a);
     }
     static boolean keyboardClosed(Activity a){
@@ -330,6 +355,15 @@ final class AppUpdates {
     }
     // Manual retry remains available even after an installer cancellation,
     // a failed download or an OTA that failed to reach the healthy-page callback.
+    static boolean acceptReview(Context app,UpdateFeed feed){
+        if(feed==null||!feed.sameApk(ready)||held(app,feed)||!enabled(app)||!development(app)||
+                !feed.newer(UiUpdates.installed(app),UiUpdates.version(app))||
+                !ReleaseControlClient.offered(app,feed.version)||!audioIdle(app)||GenieSurface.synthetic()||
+                !app.getPackageManager().canRequestPackageInstalls()||
+                !new File(UpdateProvider.directory(app),feed.name).isFile())return false;
+        hold(app,feed);
+        return true;
+    }
     private static boolean held(Context app,UpdateFeed feed){
         return (feed.name+":"+feed.sha).equals(prefs(app).getString(HOLD,null));
     }
@@ -343,7 +377,6 @@ final class AppUpdates {
         return true;
     }
     private static void autoInstall(GenieChat chat,UpdateFeed feed){
-        deferred=false;
         if(feed!=null&&ready==null&&feed.version>chat.surface.currentPage()&&
                 ReleaseControlClient.mayStage(chat,feed.version)&&idle(chat)){
             preload(chat.getApplicationContext(),feed);
@@ -351,7 +384,7 @@ final class AppUpdates {
         }
         if(!enabled(chat)||!development(chat)||ready==null||held(chat,ready))return;
         if(permissionNeeded==ready.version&&!chat.getPackageManager().canRequestPackageInstalls())return;
-        if(!idle(chat)){
+        if(!reviewReady(chat)||prepared==ready.version&&deferred&&!idle(chat)){
             deferred=true;
             wake(IDLE_RETRY);
             return;
@@ -365,11 +398,16 @@ final class AppUpdates {
         if(installing||request==null||!enabled(chat)||!ReleaseControlClient.offered(chat,revision)||
                 !request.matches(revision,UiUpdates.installed(chat),chat.surface.currentPage())||
                 !chat.surface.releaseReady())return;
-        if(automatic&&(!development(chat)||!idle(chat)))return;
-        if(!quiet(chat)){failed=revision;publish();return;}
-        Context app=chat.getApplicationContext();
+        if(automatic&&(!development(chat)||!reviewReady(chat)))return;
+        if(!automatic&&!quiet(chat)){failed=revision;publish();return;}
+        transfer(chat.getApplicationContext(),request,automatic,()->true,()->{});
+    }
+    // Keep the scheduler's job alive through verification. A cancelled job or
+    // revoked preference invalidates the same checks as a foreground transfer.
+    private static void transfer(Context app,UpdateFeed request,boolean automatic,BooleanSupplier running,Runnable done){
+        int revision=request.version;
         int token=generation;
-        BooleanSupplier active=()->generation==token;
+        BooleanSupplier active=()->generation==token&&running.getAsBoolean();
         installing=true;
         automaticTransfer=automatic;
         deferred=false;
@@ -378,30 +416,33 @@ final class AppUpdates {
         publish();
         worker.execute(()->{
             UiUpdates.Pending pending=new UiUpdates.Pending();
-            boolean handed=false;
+            UpdateFeed candidate=request;
+            Result outcome=Result.ERROR;
             try{
-                // Automatic requests arrive directly from a fresh foreground
-                // check. A manual tap might refer to a cached or superseded offer.
-                UpdateFeed feed=automatic?request:discover(app,active);
-                if(!request.sameApk(feed)||!ReleaseControlClient.offered(app,revision)){
-                    main.post(()->finish(app,token,feed,Result.CHANGED,null));
-                    return;
+                if(!automatic)candidate=discover(app,active);
+                UpdateFeed feed=candidate;
+                if(!request.sameApk(feed)||!ReleaseControlClient.offered(app,revision))outcome=Result.CHANGED;
+                else{
+                    Result verified=prepare(app,feed,active,pending);
+                    if(verified==Result.APK&&(automatic||feed.direct)){
+                        candidate=discover(app,active);
+                        if(!feed.sameApk(candidate))verified=Result.CHANGED;
+                    }else if(verified==Result.APK||verified==Result.PAGE)ReleaseControlClient.refresh(app,active);
+                    outcome=verified;
                 }
-                Result result=prepare(app,feed,active,pending);
-                if(result==Result.APK&&(automatic||feed.direct)){
-                    UpdateFeed latest=discover(app,active);
-                    if(!feed.sameApk(latest)){
-                        main.post(()->finish(app,token,latest,Result.CHANGED,null));
-                        return;
+            }catch(Exception unavailable){candidate=request;}
+            UpdateFeed result=candidate;
+            Result status=outcome;
+            if(!main.post(()->{
+                try{
+                    if(active.getAsBoolean())finish(app,token,result,status,pending);
+                    else{
+                        installing=automaticTransfer=false;
+                        if(enabled(app))checkSoon();
+                        publish();
                     }
-                }else if(result==Result.APK||result==Result.PAGE)ReleaseControlClient.refresh(app,active);
-                handed=main.post(()->{
-                    try{finish(app,token,feed,result,pending);}
-                    finally{pending.close();}
-                });
-            }catch(Exception unavailable){
-                main.post(()->finish(app,token,request,Result.ERROR,null));
-            }finally{if(!handed)pending.close();}
+                }finally{pending.close();done.run();}
+            }))pending.close();
         });
     }
 
@@ -487,13 +528,24 @@ final class AppUpdates {
         remember(app,feed);
         failed=result==Result.ERROR?feed.version:0;
         permissionNeeded=result==Result.PERMISSION?feed.version:0;
-        if(result==Result.ERROR)hold(app,feed);
+        if(result==Result.ERROR&&screen!=null)hold(app,feed);
         prepared=result==Result.PAGE||result==Result.APK?feed.version:0;
-        if(automatic&&prepared>0&&screen instanceof GenieChat&&!idle((GenieChat)screen)){
+        if(automatic&&screen==null&&feed!=null&&ready!=null&&feed.sameApk(ready)&&
+                audioIdle(app)&&!GenieSurface.synthetic()&&!held(app,feed)){
+            if(result==Result.PAGE&&pending!=null){
+                if(pending.activate(app,feed.version))hold(app,feed);
+            }else if(result==Result.APK&&feed.newer(UiUpdates.installed(app),UiUpdates.version(app))){
+                DevelopmentReview.offer(app,feed);
+            }else if(result==Result.PERMISSION)DevelopmentReview.permission(app,feed);
+            return;
+        }
+        boolean review=automatic&&result==Result.APK;
+        if(automatic&&prepared>0&&screen instanceof GenieChat&&
+                !(review?reviewReady((GenieChat)screen):idle((GenieChat)screen))){
             deferred=true;wake(IDLE_RETRY);
         }
         publish();
-        if(deferred||prepared==0||!(screen instanceof GenieChat)||!quiet(screen))return;
+        if(deferred||prepared==0||!(screen instanceof GenieChat)||!review&&!quiet(screen))return;
         GenieChat chat=(GenieChat)screen;
         if(!chat.surface.releaseReady()||!feed.matches(feed.version,UiUpdates.installed(chat),chat.surface.currentPage()))return;
         if(result==Result.PAGE){
@@ -501,6 +553,7 @@ final class AppUpdates {
             if(pending!=null&&!pending.activate(app,feed.version)){
                 failed=feed.version;publish();return;
             }
+            DeviceDev.handoff(chat.surface,feed.version,true);
             chat.recreate();
             return;
         }
@@ -513,11 +566,15 @@ final class AppUpdates {
                         Uri.parse("package:"+chat.getPackageName())));
             }else{
                 hold(app,feed);
-                UpdateReturn.arm(chat,feed.version,true,true);
+                DevelopmentReview.cancel(chat);
+                DeviceDev.handoff(chat.surface,feed.version,false);
+                if(automatic)UpdateReturn.armDevelopment(chat,feed.version,true);
+                else UpdateReturn.arm(chat,feed.version,true,true);
                 chat.startActivity(new Intent(Intent.ACTION_INSTALL_PACKAGE,UpdateProvider.uri(feed.name))
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
             }
         }catch(RuntimeException unavailable){
+            DeviceDevReturn.cancel(chat);
             UpdateReturn.clear(chat);
             failed=feed.version;
             hold(app,feed);

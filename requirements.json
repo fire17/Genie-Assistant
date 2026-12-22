@@ -3722,19 +3722,19 @@
             },
             {
               "id": "R-DEV-UPDATES",
-              "request": "Keep tap-to-update and release notes for regular users. In development mode, automatically check, download and apply compatible updates when idle, show progress and confirm the active version.",
-              "progress": 86,
+              "request": "Keep tap-to-update and release notes for regular users. In development mode, automatically check, download and apply compatible updates when idle, show progress and confirm the active version. In development, promptly open Android review for verified APKs even when another app is foreground, where the OS permits. Preserve system approval, avoid repeated prompts after cancellation and resume development after replacement.",
+              "progress": 87,
               "quality": "test",
               "priority": 0,
-              "note": "Android release fixtures in both languages cover status, toggling and banner expiry. Synthetic update tests cover deferred activation, cancellation, restart and foreground guards. Android may require installation approval. Verify on-device performance and interrupted transfers."
+              "note": "The developer path now requests Android review outside the inbox. A short-lived notification is available if permitted. A successful exact install can return to a clean inbox. The older client held updates during sharing. Verify the new foreground and background paths, dismissal, unlock, fallback and return on a physical phone."
             },
             {
               "id": "R-DIRECT-UPDATES",
-              "request": "Offer signed Android packages to one opted-in installation or a chosen group through Genie Updates without a companion or a linked computer.",
-              "progress": 78,
+              "request": "Offer signed Android packages to one opted-in installation or a chosen group through Genie Updates without a companion or a linked computer. Support prompt native delivery on the regular and targeted channels without transferring an APK through the voice link. Distinguish an offered version from the installed binary and healthy UI.",
+              "progress": 81,
               "quality": "test",
               "priority": 0,
-              "note": "The native clipboard and device keystore keep the delivery code outside the page. Synthetic checks cover two recipients, an outsider, expiry and incomplete publication. Only discovery is targeted. Signed APKs remain public. Verify the operator path and a physical delivery after setup."
+              "note": "The ordinary signed channel published version 267. Fresh retrieval avoided an observed stale manifest. A fixed authenticated update hint now triggers normal discovery on opted-in developer devices. A recipient-specific offer still needs a physical device check. APK contents remain public."
             },
             {
               "id": "R-RELEASE-CONTROL",
@@ -4133,18 +4133,18 @@
             {
               "id": "R201",
               "request": "Prepare beta journey analysis for onboarding and later product flows. Make screen timing automatic for paired test devices with clear notice and an off switch. Give the paired developer direct, content-free launch and call diagnostics so failures can be detected without a tester manually reporting each step. Preserve pause and opt-out. During active QA monitoring, promptly alert the owner to an observed failure before beginning the repair. Distinguish a received signal from sound confirmed at the speaker. Diagnose interruptions, silence and recovery promptly without recording words or media. Offer a live, content-free development feed with prompt crash and error alerts for an authorized device.",
-              "progress": 80,
+              "progress": 81,
               "quality": "test",
-              "note": "The device reported a call start and end around a verified developer close. Temporary UI reload produced console errors. The new developer feed classifies the stage, error category and line number without exporting console text. Confirm cause and resolution on the current target.",
+              "note": "On-device UI replacement and restoration each produced three script errors. The renderer now pauses viewport updates and waits for a healthy page before sending resume events. Confirm resolution with the live diagnostic categories and line numbers.",
               "priority": 0
             },
             {
               "id": "R-DEVICE-LOOP",
-              "request": "Develop and verify directly on the selected real device. Give the paired developer a live view, reversible actions, error alerts and rapid signed UI previews. Include selectively shared original voice, microphone and eligible device audio by default during explicit developer sharing. Allow individual sources to stop. Measure the complete path from detection to verified recovery, target a hundredfold speedup and keep improvements only when quality holds. Allow an explicit close of the current Jerry window during sharing. Verify each offered action from fresh observations on the same device. Improve both individual iterations and the whole path to working functionality.",
-              "progress": 68,
+              "request": "Develop and verify directly on the selected real device. Give the paired developer a live view, reversible actions, error alerts and rapid signed UI previews. Include selectively shared original voice, microphone and eligible device audio by default during explicit developer sharing. Allow individual sources to stop. Measure the complete path from detection to verified recovery, target a hundredfold speedup and keep improvements only when quality holds. Allow an explicit close of the current Jerry window during sharing. Verify each offered action from fresh observations on the same device. Improve both individual iterations and the whole path to working functionality. Remember signed preview selection per pairing. Continue a running foreground share after a verified update only on the same device and pairing, within the original time remaining and the selected sources. Respect Android permissions. Stopping sharing or development mode must prevent automatic resumption.",
+              "progress": 71,
               "quality": "test",
               "priority": 0,
-              "note": "On a physical Android, a paired developer loaded a signed temporary UI without reinstalling, opened and closed a silent Jerry preview and Releases, and closed a locally opened Jerry window during connection. The phone confirmed the inbox and a call-end event. Mic samples were nonzero. Menu, filters, scrolling, failure details, sustained playback, restoration, more screens and comparable timing windows need device evidence."
+              "note": "A physical phone confirmed a paired close during connection and an idle inbox. Signed UI preview and microphone samples were observed. Both preview entry and restore produced console events. Validate sustained original audio, controls, resumed sharing, decline and expiry after real APK and OTA updates."
             },
             {
               "id": "R299",

@@ -3,6 +3,7 @@ import argparse, asyncio, base64, hashlib, io, json, os, re, secrets, stat, sys,
 from pathlib import Path
 
 SOCKET='dev.sock'
+UPDATES=('update.check','update.status')
 MAX=184320
 LIMIT=16777216
 UPLOAD=re.compile(r'page[.]begin ([1-9][0-9]{0,9}) ([1-9][0-9]{0,7}) ([0-9a-f]{64})')
@@ -82,6 +83,12 @@ def project(op,value):
         return out
     require(type(value.get('ok')) is bool)
     out=dict(ok=value['ok'])
+    if op in UPDATES:
+        state=value['status']
+        require(state in ('online','checking','disabled','limited','busy','unconfirmed'))
+        out['status']=state
+        if 'build' in value:out['build']=integer(value['build'],44,2100000000)
+        if 'chatUi' in value:out['chatUi']=integer(value['chatUi'],out['build'],2100000000)
     if op.startswith('page.'):
         state=value['status']
         require(state in ('base','preview','loading','restoring','blocked','wrong-host','invalid','timeout'))
@@ -170,7 +177,7 @@ class Session:
         finally:self.pending=None
 
 
-async def watch_connection(conn,directory,owns):
+async def watch_connection(conn,directory,owns,update=None):
     """Only the Android application initiates a second owner-authenticated stream."""
     from wire import Channel
     session=None
@@ -187,11 +194,15 @@ async def watch_connection(conn,directory,owns):
                 scope,op=op[1:].split(' ',1)
                 require(re.fullmatch('[a-f0-9]{16}',scope))
             upload=UPLOAD.fullmatch(op)
-            require(op in (*OPS,'status') or upload and int(upload[1])<=2147483647 and int(upload[2])<=LIMIT)
+            require(op in (*OPS,*UPDATES,'status') or upload and int(upload[1])<=2147483647 and int(upload[2])<=LIMIT)
             target=session
             require(owns())
             if op=='status':
                 result=dict(state='active',session=target.generation) if target and target.open else dict(state='waiting')
+            elif op in UPDATES:
+                # Independent of the optional UI-sharing lease, no access to its stream.
+                require(scope is None and update)
+                result=await update(op)
             elif not target or scope and target.generation!=scope:result=dict(error='inactive')
             else:result=await target.rpc(op,reader,writer,owns)
             if owns():
@@ -240,7 +251,7 @@ async def request(root,op,body=None,*,scope=None):
         reader,writer=await asyncio.wait_for(asyncio.open_unix_connection(str(path),limit=MAX+256),1)
         upload=UPLOAD.fullmatch(op)
         if upload:require(body is not None and len(body)==int(upload[2])<=LIMIT)
-        else:require(op in (*OPS,'status') and body is None)
+        else:require(op in (*OPS,*UPDATES,'status') and body is None)
         if scope is not None:require(re.fullmatch('[a-f0-9]{16}',scope))
         prefix='@'+scope+' ' if scope else ''
         writer.write((prefix+op).encode('ascii')+b'\n')
@@ -358,18 +369,44 @@ async def listen(root,seconds,source):
     return True
 
 
+async def update_check(root,targets,seconds):
+    """Send one hint. An optional wait reads only live local heartbeat metadata."""
+    def pairing():
+        p=(Path(root)/'owner.json').stat()
+        return p.st_dev,p.st_ino,p.st_mtime_ns
+    owner=pairing()
+    receipt=await request(root,'update.check')
+    if not targets or receipt.get('status') not in ('checking','busy','limited'):return receipt
+    deadline=time.monotonic()+seconds
+    latest=receipt
+    while True:
+        if owner!=pairing():return dict(ok=False,error='stale')
+        if all(latest.get(k)==v for k,v in targets.items()):
+            return dict(latest,ok=True,verified=True,check=receipt['status'])
+        if time.monotonic()>=deadline:
+            return dict(ok=False,verified=False,error='unconfirmed',check=receipt['status'])
+        await asyncio.sleep(.75)
+        latest=await request(root,'update.status')
+
+
 async def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory',type=Path)
-    parser.add_argument('operation',choices=(*OPS,'status','page.begin','listen'))
+    parser.add_argument('operation',choices=(*OPS,*UPDATES,'status','page.begin','listen'))
     parser.add_argument('revision',nargs='?',type=int)
     parser.add_argument('file',nargs='?',type=Path)
-    parser.add_argument('--seconds',type=int,choices=range(1,21),default=5)
+    parser.add_argument('--seconds',type=int)
+    parser.add_argument('--wait-build',type=int,help='Wait for the exact installed APK build after update.check')
+    parser.add_argument('--wait-ui',type=int,help='Wait for a healthy active UI with timing permission')
     parser.add_argument('--source',choices=('voice','mic','media','mix'),default='mix')
     parser.add_argument('--verify',action='store_true',help='Observe the effect of one offered UI action')
     args=parser.parse_args()
     op=args.operation
     if args.verify and op not in ACTIONS:parser.error('--verify requires a UI action')
+    targets={k:integer(v,44,2100000000) for k,v in (('build',args.wait_build),('chatUi',args.wait_ui)) if v is not None}
+    if targets and op!='update.check':parser.error('Version targets require update.check')
+    if args.seconds is None:args.seconds=90 if targets else 5
+    require(1<=args.seconds<=(300 if targets else 20))
     body=None
     if op=='page.begin':
         require(args.revision and 0<args.revision<=2147483647 and args.file and args.file.is_file())
@@ -380,7 +417,8 @@ async def main():
     else:require(args.revision is None and args.file is None)
     if op=='listen':
         return 0 if await listen(args.directory,args.seconds,args.source) else 1
-    if op in ACTIONS:result=await action(args.directory,op,verify=args.verify)
+    if op=='update.check':result=await update_check(args.directory,targets,args.seconds)
+    elif op in ACTIONS:result=await action(args.directory,op,verify=args.verify)
     else:result=await request(args.directory,op,body)
     result.pop('session',None)
     print(json.dumps(result,separators=(',',':')))

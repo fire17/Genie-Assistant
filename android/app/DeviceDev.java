@@ -27,7 +27,8 @@ final class DeviceDev {
     private static final String CLOSED="{\"error\":\"inactive\"}", BUSY="{\"error\":\"busy\"}";
     private static volatile DeviceDev current;
     private static long serial;
-    private final long id=++serial, start=now();
+    private final long id=++serial, start=now(),until;
+    private final String pair;
     private final GenieSurface owner;
     private final GenieChat host;
     private final boolean preview;
@@ -41,7 +42,8 @@ final class DeviceDev {
     private String fault="none";
     private static long now(){return SystemClock.elapsedRealtime();}
 
-    private DeviceDev(GenieSurface owner,boolean preview,boolean voice,boolean mic,boolean media){
+    private DeviceDev(GenieSurface owner,boolean preview,boolean voice,boolean mic,boolean media,long until,String pair){
+        this.until=until;this.pair=pair;
         this.owner=owner;this.host=(GenieChat)owner.getBaseContext();this.preview=preview;
         build=UiUpdates.installed(owner);
         sound=new DeviceAudio(voice,mic,media);
@@ -54,7 +56,7 @@ final class DeviceDev {
     static boolean active(GenieSurface s){DeviceDev d=current;return d!=null&&d.owner==s;}
     static long lease(){
         DeviceDev d=current;
-        return d==null||now()-d.start>=900000?0L:d.id;
+        return d==null||now()>=d.until?0L:d.id;
     }
     private static DeviceDev live(long id){
         DeviceDev d=current;
@@ -79,20 +81,26 @@ final class DeviceDev {
         if(!ready(s)||!s.releaseReady()||!s.web.hasWindowFocus()||!((GenieChat)s.getBaseContext()).consumeSmsGesture()){
             state(s,"blocked");return;
         }
+        DeviceDevReturn.cancel(s);
+        DeviceDevReturn.remember(s,preview);
+        continueSharing(s,preview,voice,mic,media,0,DeviceDevReturn.pair(s));
+    }
+    static void continueSharing(GenieSurface s,boolean preview,boolean voice,boolean mic,boolean media,long until,String pair){
         GenieChat host=(GenieChat)s.getBaseContext();
         state(s,"authorizing");
         DeviceDevCapture.request(host,mic,media,()->{
-            if(current!=null||!ready(s)||!s.releaseReady()||!host.hasWindowFocus()){
+            if(current!=null||!ready(s)||!s.releaseReady()||!host.hasWindowFocus()||
+                    pair.isEmpty()||!pair.equals(DeviceDevReturn.pair(s))||until>0&&(now()>=until||!AppUpdates.enabled(s))){
                 DeviceDevCapture.stop(host);state(s,"blocked");return;
             }
-            DeviceDev d=new DeviceDev(s,preview,voice,mic,media);
+            DeviceDev d=new DeviceDev(s,preview,voice,mic,media,until>0?until:now()+900000,pair);
             current=d;d.show();DeviceDevStream.changed();main.postDelayed(d.check,500);
         });
     }
     private final Runnable check=new Runnable(){
         @Override public void run(){
             if(current!=DeviceDev.this)return;
-            if(lease()!=id||!host.hasWindowFocus()||!ready(owner)||(!linked&&now()-start>12000)){
+            if(lease()!=id||!host.hasWindowFocus()||!ready(owner)||!pair.equals(DeviceDevReturn.pair(owner))||(!linked&&now()-start>12000)){
                 finish(!linked);return;
             }
             sound.expire();main.postDelayed(this,500);
@@ -105,8 +113,20 @@ final class DeviceDev {
             d.linked=true;DeviceDevCapture.start(d.host,id);d.show();
         });
     }
+    static boolean canUpdate(GenieSurface s){
+        DeviceDev d=current;
+        return d==null||d.owner==s&&d.linked&&s.devPage.base();
+    }
+    static void handoff(GenieSurface s,int target,boolean page){
+        DeviceDev d=current;
+        if(d==null||d.owner!=s||!d.linked||lease()!=d.id||!d.pair.equals(DeviceDevReturn.pair(s)))return;
+        int mask=(d.preview?1:0)|(d.sound.enabled(0)?2:0)|(d.sound.enabled(1)?4:0)|(d.sound.enabled(2)?8:0);
+        DeviceDevReturn.arm(s,target,page,d.until,mask);
+        d.finish(false);
+    }
     static void stop(GenieChat host){
         if(Looper.myLooper()!=Looper.getMainLooper()){main.post(()->stop(host));return;}
+        DeviceDevReturn.cancel(host);
         DeviceDev d=current;
         if(d!=null&&d.host==host)d.finish(false);
         else{DeviceDevCapture.stop(host);if(host.surface!=null)state(host.surface,"off");}

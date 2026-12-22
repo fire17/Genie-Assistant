@@ -350,7 +350,7 @@ class Channel(unittest.TestCase):
     def test_tap_binds_the_exact_offer_and_rechecks_focus(self):
         source = (ROOT/'app/AppUpdates.java').read_text().split('static void install(')[1]
         for guard in ['if(chat.consumeSmsGesture())begin(chat,ready,revision)', '!enabled(chat)', '!request.matches(revision,',
-                      '!chat.surface.releaseReady()', '!quiet(chat)', '!request.sameApk(feed)']:
+                      '!chat.surface.releaseReady()', '!automatic&&!quiet(chat)', 'automatic&&(!development(chat)||!reviewReady(chat))', '!request.sameApk(feed)']:
             self.assertLess(source.index(guard), source.index('prepare(app,feed,active,pending)'))
         self.assertLess(source.index('feed.verify(apk)'), source.index('validate(pm,apk,feed,current)'))
         self.assertLess(source.index('validate(pm,part,feed,current)'), source.index('part.renameTo(apk)'))

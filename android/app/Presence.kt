@@ -6,10 +6,11 @@ import computer.iroh.Incoming
 import computer.iroh.presetN0
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
+import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicLong
 
-/** The owner-authenticated presence stream accepts only fixed status and QA timing requests. */
+/** Fixed status, QA timing and signed-feed wake requests from the pinned owner. */
 internal class Presence(
     private val secret: ByteArray,
     private val owner: String,
@@ -58,6 +59,7 @@ internal class Presence(
                 val send = stream.send()
                 val ping = byteArrayOf(0,0,0,4,112,105,110,103)
                 val timing = byteArrayOf(0,0,0,4,116,105,109,101)
+                val wake = byteArrayOf(0,0,0,4,119,97,107,101) // wake, never a URL or artifact
                 var greeted = false
                 coroutineScope {
                     var development: Job?=null
@@ -65,8 +67,19 @@ internal class Presence(
                         while (currentCoroutineContext().isActive) {
                             val request = withTimeout(55000) { recv.readExact(8u) }
                             val requested = greeted && request.contentEquals(timing)
-                            require(requested || request.contentEquals(ping))
-                            val data = reply(requested)
+                            val hint = greeted && request.contentEquals(wake)
+                            require(requested || hint || request.contentEquals(ping))
+                            val data = if (!hint) reply(requested) else {
+                                // Validate current pairing again after the dispatcher hop.
+                                withContext(Dispatchers.Main.immediate) {
+                                    val base = reply(false)
+                                    runCatching {
+                                        val fields = JSONObject(base.decodeToString())
+                                        if (!fields.optBoolean("updateWake")) base
+                                        else fields.put("updateCheck", DebugStory.updateWake()).toString().encodeToByteArray()
+                                    }.getOrDefault(base)
+                                }
+                            }
                             if(!greeted)development=launch(Dispatchers.IO) {
                                 // A development fault never closes the original status channel.
                                 try { DeviceDevStream.listen(conn) }

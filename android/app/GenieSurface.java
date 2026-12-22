@@ -146,6 +146,7 @@ final class GenieSurface extends ContextWrapper {
     final DeviceDevPage devPage=new DeviceDevPage(this);
     void reloadDevPage(){
         if(destroyed)return;
+        viewport.stop();
         web.stopLoading();
         loadEpoch++;loaded=false;healthyPage=-1;updatesHeld=true;storyGesture=0;
         ((GenieChat)getBaseContext()).consumeSmsGesture();
@@ -164,11 +165,14 @@ final class GenieSurface extends ContextWrapper {
             ",available:"+available+",phase:"+JSONObject.quote(phase)+",whatsNew:"+notes+
             ",check:"+JSONObject.quote(check)+",development:"+AppUpdates.development(this)+"})",null);
     }
+    boolean reviewSafe(){
+        return foreground&&loaded&&live==null&&chooser==null&&!requesting&&noteMic==null&&
+            (providers==null||!providers.signingIn())&&(sms==null||!sms.pickingContact());
+    }
     boolean updateSafe(){
         // The browser covers the provider panel during sign-in. A staged page
         // must not destroy its pending connection or replace the return screen.
-        return foreground&&loaded&&live==null&&chooser==null&&!requesting&&noteMic==null&&
-            (providers==null||!providers.signingIn())&&(sms==null||!sms.pickingContact())&&
+        return reviewSafe()&&
             ("inbox".equals(storyScreen)||"settings".equals(storyScreen)||"preferences".equals(storyScreen));
     }
     private volatile long storyGesture;
@@ -385,7 +389,11 @@ final class GenieSurface extends ContextWrapper {
                     boolean preview=devPage.finished(healthy);
                     if(epoch!=loadEpoch)return;
                     healthyPage=healthy?revision:-1;
-                    if(healthy)DeviceDev.refresh(GenieSurface.this);
+                    if(healthy&&foreground)ready();
+                    if(healthy){
+                        DeviceDev.refresh(GenieSurface.this);
+                        DeviceDevReturn.resume(GenieSurface.this);
+                    }
                     if(healthy&&chatVisible==GenieSurface.this)phoneChanged();
                     if(foreground&&chatVisible==GenieSurface.this)DebugStory.chatPage(storyHost,healthyPage);
                     if(healthy&&getBaseContext() instanceof GenieChat)AppUpdates.publish();
@@ -408,7 +416,6 @@ final class GenieSurface extends ContextWrapper {
                         lab.start();
                     }
                 }
-                if(foreground)ready();
             }
         });
         web.setWebChromeClient(new WebChromeClient(){
@@ -626,7 +633,8 @@ final class GenieSurface extends ContextWrapper {
         web.evaluateJavascript("window.waChat?.trimImages?.();window.panelClient?.trimImages?.()",null);
     }
     void destroy(){
-        DeviceDev.stop(this);
+        if(DeviceDev.active(this))DeviceDev.stop(this);
+        else if(getBaseContext() instanceof GenieChat)DeviceDevCapture.stop((GenieChat)getBaseContext());
         pause();destroyed=true;loaded=false;
         if(feedback!=null)feedback.destroy();
         if(providers!=null)providers.destroy();
@@ -807,6 +815,10 @@ final class GenieSurface extends ContextWrapper {
         // A renderer veto can only narrow the native foreground/idle checks.
         @JavascriptInterface public void holdUpdates(boolean held){updatesHeld=held;}
         @JavascriptInterface public boolean deviceDevReady(){return DeviceDev.ready(GenieSurface.this);}
+        @JavascriptInterface public boolean deviceDevPreviews(){return DeviceDevReturn.previews(GenieSurface.this);}
+        @JavascriptInterface public void deviceDevSetPreviews(boolean on){
+            runOnUiThread(()->DeviceDevReturn.select(GenieSurface.this,on));
+        }
         @JavascriptInterface public void deviceDevStart(boolean previews,boolean voice,boolean mic,boolean media){
             runOnUiThread(()->DeviceDev.start(GenieSurface.this,previews,voice,mic,media));
         }
@@ -1074,6 +1086,7 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public boolean install(String sealed){
             boolean replacing=phone.paired();
             if(!phone.install(sealed))return false;
+            runOnUiThread(()->DeviceDev.stop(GenieSurface.this));
             DebugStory.paired(replacing);
             runOnUiThread(()->{if(foreground&&!destroyed)GenieLinkService.sync(GenieSurface.this);});
             DebugStory.pause(false);

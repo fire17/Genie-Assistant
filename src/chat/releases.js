@@ -125,7 +125,7 @@ window.genieReleases=(()=>{
   if(!button)return;
   button.setAttribute('aria-checked',String(state.development));
   const text=state.check==='disabled'?l('כדי להפעיל, יש לאפשר בדיקת עדכונים בהגדרות.','Turn on update checks in Settings to use this mode.'):
-   l('התקנה אוטומטית כשג׳יני פנויה. ייתכן שאנדרואיד תבקש אישור.','Install automatically when Genie is idle. Android may ask for approval.');
+   l('עדכון אוטומטי. כשנדרש אישור, ג׳יני תנסה לפתוח את מתקין Android גם מעל אפליקציות אחרות.','Update automatically. When approval is needed, Genie tries to open the Android installer even over other apps.');
   const hint=button.querySelector('#developmentHint');
   if(hint.textContent!==text)hint.textContent=text
  }

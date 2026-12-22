@@ -65,6 +65,8 @@
   <provider android:name=".CallRecShare" android:authorities="io.akeyo.genie.qa.callrec" android:exported="false" android:grantUriPermissions="true"/>
   <provider android:name=".ChatDocument" android:authorities="io.akeyo.genie.qa.document" android:exported="false" android:grantUriPermissions="true"/>
   <provider android:name=".ChatCapture" android:authorities="io.akeyo.genie.qa.capture" android:exported="false" android:grantUriPermissions="true"/>
+  <activity android:name=".DevelopmentReview" android:exported="false" android:theme="@android:style/Theme.NoDisplay"
+      android:excludeFromRecents="true" android:taskAffinity="io.akeyo.genie.qa.review" android:noHistory="true"/>
   <activity android:name=".MetaLogin" android:exported="false" android:process=":meta_login"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
       android:windowSoftInputMode="adjustResize" android:theme="@android:style/Theme.Material.NoActionBar"/>

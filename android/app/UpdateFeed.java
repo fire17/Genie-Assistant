@@ -121,7 +121,10 @@ final class UpdateFeed {
         return fetchAt(BASE,file,limit,active,reader);
     }
     private static <T,E extends Exception> T fetchAt(String base,String file,int limit,BooleanSupplier active,Reader<T,E> reader)throws IOException,E{
-        URL url=new URL(base+file);
+        // A CDN may cache a redirect to yesterday's manifest even with useCaches off.
+        // Share a short public bucket across installations. Never put a device ID in a URL.
+        boolean metadata=file.equals("update.txt")||file.startsWith("control-v1")||file.equals("offers.txt");
+        URL url=new URL(base+file+(metadata?"?t="+System.currentTimeMillis()/10000L:""));
         for(int redirects=0;redirects<=3&&trusted(url);redirects++){
             if(!active.getAsBoolean())throw new InterruptedIOException();
             HttpsURLConnection connection=(HttpsURLConnection)url.openConnection();

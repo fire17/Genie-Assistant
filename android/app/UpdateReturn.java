@@ -10,18 +10,43 @@ import java.util.function.UnaryOperator;
 final class UpdateReturn {
     private static final String VERSION="returnVersion", AT="returnAt", MANUAL="returnManual";
     private static final String FOREGROUND="returnForeground";
+    private static final String DEV="returnDeveloper",BOOT="returnBoot";
+    private static final String INBOX="io.akeyo.genie.qa.updated-inbox";
     private static final int NOTICE=0x7142;
     private static final String CHANNEL="update-return";
     private static boolean checked;
 
     static void arm(Context c,int version,boolean manual,boolean foreground){
+        write(c,version,manual,foreground,false);
+    }
+    static void armDevelopment(Context c,int version){armDevelopment(c,version,true);}
+    // Only the verified Genie installer calls this, immediately before Android review.
+    // A download, discovery, or background check alone must never arm a return.
+    static void armDevelopment(Context c,int version,boolean review){
+        if(version<=UiUpdates.installed(c)||!AppUpdates.enabled(c)||!AppUpdates.development(c)){
+            clear(c);return;
+        }
+        write(c,version,review,true,true);
+    }
+    private static int boot(Context c){
+        try{return android.provider.Settings.Global.getInt(c.getContentResolver(),
+            android.provider.Settings.Global.BOOT_COUNT,-1);}
+        catch(RuntimeException unavailable){return -1;}
+    }
+    static boolean inbox(Intent intent){
+        // A public Intent can only request a clean inbox, never grant any access.
+        return Intent.ACTION_MAIN.equals(intent.getAction())&&INBOX.equals(intent.getIdentifier());
+    }
+    private static void write(Context c,int version,boolean manual,boolean foreground,boolean dev){
         // Package replacement can kill the process before an asynchronous write lands.
         AppUpdates.prefs(c).edit().putInt(VERSION,version).putLong(AT,SystemClock.elapsedRealtime())
-            .putBoolean(MANUAL,manual).putBoolean(FOREGROUND,foreground).commit();
+            .putBoolean(MANUAL,manual).putBoolean(FOREGROUND,foreground)
+            .putBoolean(DEV,dev).putInt(BOOT,dev?boot(c):-1).commit();
     }
-    static void clear(Context c){
+    static boolean clear(Context c){
         SharedPreferences p=AppUpdates.prefs(c);
-        if(p.contains(VERSION))p.edit().remove(VERSION).remove(AT).remove(MANUAL).remove(FOREGROUND).commit();
+        return !p.contains(VERSION)||p.edit().remove(VERSION).remove(AT).remove(MANUAL)
+            .remove(FOREGROUND).remove(DEV).remove(BOOT).commit();
     }
     private static UpdateReturnState state(SharedPreferences p){
         // Older APKs recorded a ticket only for a foreground submission.
@@ -44,7 +69,8 @@ final class UpdateReturn {
         update(c,s->s.resume(c.hasWindowFocus()));
         if(!checked){
             checked=true;
-            c.getSystemService(NotificationManager.class).cancel(NOTICE);
+            try{c.getSystemService(NotificationManager.class).cancel(NOTICE);}
+            catch(RuntimeException unavailable){}
         }
     }
     static void replaced(Context c){
@@ -54,12 +80,26 @@ final class UpdateReturn {
         long at=p.getLong(AT,0);
         boolean manual=p.getBoolean(MANUAL,false);
         UpdateReturnState state=state(p);
-        clear(c);
-        if(!state.notifyUser()||!UpdateFeed.restore(target,UiUpdates.installed(c),at,SystemClock.elapsedRealtime(),manual,
-                c.getSystemService(PowerManager.class).isInteractive(),
-                c.getSystemService(KeyguardManager.class).isKeyguardLocked()))return;
+        boolean dev=p.getBoolean(DEV,false);
+        int armedBoot=p.getInt(BOOT,-1);
+        // Consume before any launch or notification. Never retry a replacement.
+        if(!clear(c))return;
+        try{
+            if(!state.notifyUser()||!UpdateFeed.restore(target,UiUpdates.installed(c),at,SystemClock.elapsedRealtime(),manual,
+                    c.getSystemService(PowerManager.class).isInteractive(),
+                    c.getSystemService(KeyguardManager.class).isKeyguardLocked()))return;
+            if(dev){
+                if(!AppUpdates.enabled(c)||!AppUpdates.development(c)||armedBoot!=boot(c))return;
+                // The installer or its fingerprint sheet can fully cover Genie.
+                // Only a fresh, exact replacement following development review
+                // may return from that state. Calls still get the quiet fallback.
+                if(!AppUpdates.audioIdle(c)||armedBoot<0)state=UpdateReturnState.HIDDEN_REVIEW;
+                else if(manual&&state==UpdateReturnState.HIDDEN_REVIEW)state=UpdateReturnState.REVIEW;
+            }
+        }catch(RuntimeException unavailable){return;}
         Intent chat=Intent.makeMainActivity(new ComponentName(c,GenieChat.class))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if(dev)chat.setIdentifier(INBOX);
         // Android can silently decline an activity launch. Leave a silent, short-lived
         // way back in that case. Normal onResume removes it immediately.
         checked=false;
@@ -70,8 +110,8 @@ final class UpdateReturn {
                 boolean he=c.getResources().getConfiguration().getLayoutDirection()==android.view.View.LAYOUT_DIRECTION_RTL;
                 nm.notify(NOTICE,new Notification.Builder(c,CHANNEL).setSmallIcon(android.R.drawable.stat_notify_chat)
                     .setContentTitle(he?"ג׳יני עודכנה":"Genie updated")
-                    .setContentText(he?"חזרה לצ׳אט":"Return to chat")
-                    .setAutoCancel(true).setTimeoutAfter(120000)
+                    .setContentText(dev?(he?"חזרה לתיבת השיחות":"Return to inbox"):(he?"חזרה לצ׳אט":"Return to chat"))
+                    .setOnlyAlertOnce(true).setAutoCancel(true).setTimeoutAfter(120000)
                     .setContentIntent(PendingIntent.getActivity(c,NOTICE,chat,PendingIntent.FLAG_IMMUTABLE)).build());
             }
         }catch(RuntimeException unavailable){}

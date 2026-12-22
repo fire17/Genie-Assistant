@@ -51,6 +51,7 @@ final class DeviceDevPage {
         }
         return p;
     }
+    boolean base(){return !loading&&!restoring&&digest==null;}
     private boolean idle(){
         return !loading&&owner.idleInbox()&&owner.releaseReady()&&owner.updateSafe()
             &&owner.web.hasWindowFocus()&&AppUpdates.keyboardClosed((GenieChat)owner.getBaseContext())

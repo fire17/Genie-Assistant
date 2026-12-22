@@ -151,7 +151,15 @@ class Assistant {static boolean overlayActive(){return false;}}
 class GeniePhone {static boolean busy;static boolean inCall(){return busy;}}
 class ChatCallService extends GeniePhone {}
 class UpdateJob {static void schedule(Context c,boolean on){}}
+class DevelopmentReview {
+    static int offers,permissions;
+    static boolean waiting(UpdateFeed f){return false;}
+    static void offer(Context app,UpdateFeed f){assert AppUpdates.acceptReview(app,f);offers++;}
+    static void permission(Context app,UpdateFeed f){permissions++;}
+    static void cancel(Context app){}
+}
 class UpdateReturn {
+    static void armDevelopment(Context c,int v,boolean review){assert review;}
     static void resumed(Context c){} static void stopped(Context c){} static void clear(Context c){}
     static void focus(Context c,boolean x){} static void arm(Context c,int v,boolean a,boolean b){}
 }
@@ -181,13 +189,20 @@ class UiUpdates {
         attempts++;return page;
     }
 }
-class DeviceDev { static boolean active(GenieSurface surface){return false;} }
+class DeviceDev {
+    static boolean active(GenieSurface surface){return false;}
+    static boolean canUpdate(GenieSurface surface){return true;}
+    static void handoff(GenieSurface surface,int target,boolean page){}
+}
+class DeviceDevReturn {static void cancel(Context c){}}
 class GenieSurface {
     String check,phase;
     boolean idle=true,safe=true;
     int offer,page;
     static boolean synthetic(){return false;}
     boolean updateSafe(){return safe;}
+    boolean reviewSafe(){return safe&&(idle||otherScreen);}
+    boolean otherScreen;
     boolean idleInbox(){return idle;}
     boolean releaseReady(){return true;}
     int currentPage(){return page;}
@@ -248,7 +263,7 @@ class Discovery {
             if(url.getPath().endsWith("/control-v1.bin"))return new ByteArrayInputStream(control);
             if(url.getPath().endsWith("/control-v1-reserve.bin"))return new ByteArrayInputStream(reserve);
             if(url.getPath().endsWith("/genie-direct/offers.txt")){
-                assert directCode!=null&&url.getQuery()==null;
+                assert directCode!=null&&url.getQuery().matches("t=[0-9]+");
                 directReads++;
                 return new ByteArrayInputStream(direct);
             }
@@ -271,6 +286,7 @@ class Discovery {
         assert AppUpdates.enabled(chat);
         if(phase.equals("manual")){
             assert !AppUpdates.development(chat);
+            assert AppUpdates.wakeFromLink(chat).equals("disabled");
             AppUpdates.resume(chat);cycle();
             assert ui.offer==102&&ui.phase.equals("available")&&UiUpdates.attempts==0&&downloads==0;
             AppUpdates.setDevelopment(chat,true);
@@ -287,12 +303,28 @@ class Discovery {
         assert AppUpdates.development(chat)&&AppUpdates.prefs(chat).getBoolean("development",false);
         Context.marker=false;
         assert AppUpdates.development(chat)&&Context.reads==1;
-        if(phase.equals("background")){
-            assert AppUpdates.background(chat,()->true,()->{});
-            Handler.complete();assert checks==1&&UiUpdates.attempts==0&&Handler.pending==null;
+        if(phase.equals("background")||phase.equals("wake")||phase.equals("cancel-job")||phase.equals("wake-ota")){
+            boolean[] done={false},alive={true};
+            boolean fromLink=phase.startsWith("wake");
+            UiUpdates.page=phase.equals("wake-ota");
+            chat.getPackageManager().approved=fromLink;
+            if(fromLink){
+                assert AppUpdates.wakeFromLink(chat).equals("checking");
+                assert AppUpdates.wakeFromLink(chat).equals("busy");
+            }else assert AppUpdates.background(chat,()->alive[0],()->done[0]=true);
+            Handler.complete();
+            assert !done[0]&&Handler.pending==null;
+            if(phase.equals("cancel-job"))alive[0]=false;
+            Handler.complete();
+            assert done[0]!=fromLink;
+            assert chat.installs==0&&chat.recreates==0;
+            assert DevelopmentReview.offers==(phase.equals("wake")?1:0);
+            assert DevelopmentReview.permissions==(phase.equals("background")?1:0);
+            assert UiUpdates.activations==(UiUpdates.page?1:0);
+            if(fromLink)assert AppUpdates.wakeFromLink(chat).equals("limited");
             version=100;
             AppUpdates.resume(chat);cycle();
-            assert ui.offer==0&&UiUpdates.attempts==0;
+            assert ui.offer==0;
             return;
         }
         AppUpdates.resume(chat);
@@ -338,6 +370,12 @@ class Discovery {
             return;
         }
         chat.getPackageManager().approved=true;
+        if(phase.equals("other-screen")){
+            ui.idle=false;ui.otherScreen=true;
+            cycle();Handler.complete();
+            assert chat.installs==1&&chat.recreates==0;
+            return;
+        }
         advance=phase.equals("changed");
         corrupt=phase.equals("digest");
         chat.getPackageManager().invalid=phase.equals("version");
@@ -349,6 +387,7 @@ class Discovery {
         Handler.complete();
         assert chat.permission==null&&chat.recreates==0;
         if(phase.equals("master")||phase.equals("channel")||phase.equals("pause")){
+            assert DevelopmentReview.offers==(phase.equals("pause")?1:0);
             assert chat.installs==0;
             return;
         }
@@ -534,7 +573,7 @@ def test_discovery(root):
     for phase in ('discover', 'replacement', 'active', 'restart'):
         subprocess.run(['java', '-ea', '-cp', root, 'io.akeyo.genie.qa.Discovery', phase],
                        cwd=root, check=True, timeout=15)
-    for phase in ('manual', 'background', 'optout', 'defer', 'ota-optout', 'permission', 'changed', 'digest',
+    for phase in ('manual', 'background', 'wake', 'cancel-job', 'wake-ota', 'other-screen', 'optout', 'defer', 'ota-optout', 'permission', 'changed', 'digest',
                   'version', 'master', 'channel', 'pause', 'late', 'cancel'):
         with tempfile.TemporaryDirectory(dir=root) as sandbox:
             subprocess.run(['java', '-ea', '-cp', root, 'io.akeyo.genie.qa.Discovery', 'dev-' + phase],

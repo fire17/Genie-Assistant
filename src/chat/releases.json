@@ -1,5 +1,13 @@
 [
   {
+    "version": 268,
+    "title": {"he": "ממשיכים לפתח אחרי עדכון", "en": "Keep working across updates"},
+    "changes": {
+      "he": ["במצב פיתוח ג׳יני תנסה לפתוח את המתקין גם מחוץ לאפליקציה. במצב רגיל ההתקנה נשארת לבחירתך.", "הבחירה בתצוגות חתומות נשמרת. שיתוף פעיל יכול להתחדש אחרי עדכון לזמן שנותר, בכפוף להרשאות Android."],
+      "en": ["Development mode can request Android installation even outside Genie. Regular updates still wait for your tap.", "Genie remembers signed previews and can resume an active share after an update for the remaining time, with Android permissions."]
+    }
+  },
+  {
     "version": 267,
     "title": {"he": "שליטה בזמן שיתוף לפיתוח", "en": "Controls during developer sharing"},
     "changes": {

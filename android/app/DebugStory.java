@@ -23,6 +23,7 @@ final class DebugStory {
     private static final ScheduledExecutorService writer=Executors.newSingleThreadScheduledExecutor();
     private static final StoryClock clock=new StoryClock();
     private static SharedPreferences settings;
+    private static Application application;
     private static String session="", policy="off";
     private static long build, installed;
     private static ActivityManager activity;
@@ -40,6 +41,7 @@ final class DebugStory {
             installed=pkg.lastUpdateTime;
             if(build<44)return;
             settings=app.getSharedPreferences("phone.link",Context.MODE_PRIVATE);
+            application=app;
             paused=settings.getBoolean("paused",false);
             // Older versions persisted "off" even before a choice. storySince
             // distinguishes an explicit opt-out from this legacy default.
@@ -192,11 +194,22 @@ final class DebugStory {
             .put("current",clock.current).put("elapsed",clock.elapsed(now()));
     }
 
+    /** Only at the authenticated heartbeat's main-thread handoff. The update
+     * controller rechecks both local update switches and all delivery gates. */
+    static String updateWake(){
+        synchronized(DebugStory.class){
+            if(!qa||paused||!settings.contains("box")||settings.getBoolean("paused",false))return "disabled";
+        }
+        return AppUpdates.wakeFromLink(application);
+    }
+
     /** Called only for the pinned peer after an authenticated presence handshake. */
     static synchronized void append(JSONObject reply,boolean requested) throws JSONException{
         if(!qa||paused||!settings.contains("box"))return;
         if(requested && "eligible".equals(policy))choose(true);
         reply.put("build",build).put("installed",installed).put("story",policy);
+        // Protocol support only, independent of the owner's settings and timing consent.
+        reply.put("updateWake",true);
         if(enabled()){
             // Zero identifies a healthy bundled page. Omit paused or unverified pages.
             if(chatPage>=0)reply.put("chatUi",chatPage==0?build:chatPage);
