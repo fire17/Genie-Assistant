@@ -266,7 +266,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Android packaged-page tests cover RTL and LTR touch, native targets, keyboard, Back, retained filters, cancellation and settings. Landscape and native search checks passed. Android first. OTA activation on hardware remains to be confirmed."
+              "note": "Android packaged-page tests cover RTL and LTR touch, native targets, keyboard, Back, retained filters, cancellation and settings. Landscape and native search checks passed. Android OTA proof 51055145652 verified the public banner, one-tap UI 241 activation over APK 238, notes and offline restart with the same APK. Physical phone activation unconfirmed."
             },
             {
               "id": "R316",
