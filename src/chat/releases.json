@@ -1,5 +1,13 @@
 [
   {
+    "version": 260,
+    "title": {"he": "חוזרים לדבר עם ג׳רי", "en": "Call Jerry again"},
+    "changes": {
+      "he": ["תיקנו מצב שבו לחיצה על החתול אחרי סיום שיחה לא פתחה את ג׳רי. סגירת החלון משחררת את המיקרופון גם אם חיבור השמע כבר נותק."],
+      "en": ["Fixed a stuck cat button after hangup. Closing Jerry releases the microphone even when the remote audio track is already gone."]
+    }
+  },
+  {
     "version": 259,
     "title": {"he": "שמע ישיר לג׳רי באנדרואיד", "en": "Jerry audio on Android"},
     "changes": {

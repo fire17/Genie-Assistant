@@ -39,14 +39,30 @@
  const back=window.deviceBack;
  window.deviceBack=()=>{if(!screen)return back();close();return true};
  const show=(el,on)=>{el.hidden=!on};
+ // A track, bridge or renderer can already be gone when Android closes
+ // a modal. Teardown of one resource must never strand the rest of the call.
+ const safely=action=>{try{action()}catch{}};
  function close(){
-  if(!screen)return;
-  const cancel=screen.pending;
-  clearTimeout(screen.probe);
-  finish();screen.renderer?.close();screen=null;dialog.close();dialog.replaceChildren();button.focus({preventScroll:true});
-  if(cancel)native.jerryCancelSetup()
+  const x=screen;
+  if(!x)return;
+  screen=null;clearTimeout(x.probe);
+  finish();
+  safely(()=>x.renderer?.close());
+  if(x.pending)safely(()=>native.jerryCancelSetup());
+  if(dialog.open)dialog.close();
+  dialog.replaceChildren();
+  if(button.isConnected&&!document.hidden)button.focus({preventScroll:true})
  }
+ // A WebView or another overlay may dismiss the dialog without calling
+ // our buttons. A queued close event from the old call must spare a new one.
+ const dismissed=()=>{if(screen&&!dialog.open)close()};
+ dialog.addEventListener('close',dismissed);
+ new MutationObserver(dismissed).observe(dialog,{attributes:true,attributeFilter:['open']});
  dialog.oncancel=e=>{e.preventDefault();close()};
+ window.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||!dialog.open)return;
+  e.preventDefault();e.stopImmediatePropagation();close()
+ },true);
  const onCall=()=>stage.hasAttribute('data-call-strip')||stage.getAttribute('data-wa-screen')==='calling';
  // The installer and sign-in browser pause the activity. Preserve only a
  // setup in progress. A live call or a microphone grant never survives pause.
@@ -64,7 +80,7 @@
  window.addEventListener('pagehide',close);
  window.addEventListener('genieRecordingInterrupted',interrupt);
  new MutationObserver(()=>{if(screen&&onCall())close()}).observe(stage,{attributes:true,attributeFilter:['data-call-strip','data-wa-screen']});
- const release=stream=>stream?.getTracks().forEach(track=>track.stop());
+ const release=stream=>stream?.getTracks().forEach(track=>safely(()=>track.stop()));
  // Android owns installation, account approval and resumption. The page
  // receives only a phase and an optional download percentage.
  function setup(phase,percent=-1){
@@ -159,10 +175,13 @@
   const s=session;session=null;
   if(s){
    clearTimeout(s.timeout);clearTimeout(s.disconnect);clearTimeout(s.ice);s.resolveIce?.();
-   releaseOutput(s);
-   if(s.granted)native.jerryStop(s.key);
-   release(s.mic);s.pc?.close();s.context?.close().catch(()=>{});
-   screen?.renderer?.level(0);
+   // Stop capture and signal the native owner before touching remote media.
+   safely(()=>release(s.mic));
+   if(s.granted)safely(()=>native.jerryStop(s.key));
+   safely(()=>releaseOutput(s));
+   safely(()=>s.pc?.close());
+   safely(()=>s.context?.close().catch(()=>{}));
+   safely(()=>screen?.renderer?.level(0));
   }
   if(!screen)return;
   const x=screen;
@@ -289,7 +308,9 @@
   source.connect(pump);pump.connect(s.context.destination);s.pump=pump
  }
  function enter(e){
-  if(screen||!e?.isTrusted||!button.isConnected||document.hidden||onCall()||call||voiceNote)return;
+  if(!e?.isTrusted||!button.isConnected||document.hidden)return;
+  dismissed();
+  if(screen||onCall()||call||voiceNote)return;
   dialog.dir=stage.dir;
   const portrait=personal?'https://appassets.androidplatform.net/art/jerry.png':assets.image;
   const models=['','gpt-live-1.1','gpt-live-1.2'];
@@ -488,11 +509,16 @@
   discardPcm(s);delete dialog.dataset.source;
   clearTimeout(s.watchSound);s.watchSound=0;cancelAnimationFrame(s.raf);
   s.heard=0;s.route='';s.needsPlayback=false;
-  if(s.pump){s.pump.onaudioprocess=null;s.pump.disconnect();s.pump=null}
-  if(s.feeding){s.feeding=false;native.jerrySilence(s.key)}
-  if(s.remote)s.remote.getAudioTracks()[0].onunmute=null;
-  if(s.audio){s.audio.muted=true;s.audio.pause();s.audio.srcObject=null;s.audio.remove();s.audio=null}
-  for(const node of [s.source,s.meter,s.gain])if(node)node.disconnect();
+  if(s.pump){s.pump.onaudioprocess=null;safely(()=>s.pump.disconnect());s.pump=null}
+  if(s.feeding){s.feeding=false;safely(()=>native.jerrySilence(s.key))}
+  if(s.receivedTrack)s.receivedTrack.onunmute=null;
+  s.receivedTrack=null;
+  if(s.audio){
+   const audio=s.audio;s.audio=null;
+   safely(()=>{audio.muted=true;audio.pause()});
+   safely(()=>{audio.srcObject=null});audio.remove()
+  }
+  for(const node of [s.source,s.meter,s.gain])if(node)safely(()=>node.disconnect());
   s.remote=null;s.source=s.meter=s.gain=null
  }
  function meter(s,stream,receiver){
@@ -510,7 +536,8 @@
   source.connect(meter);meter.connect(gain);gain.connect(context.destination);
   try{phoneSink(s,meter)}catch{}
   selectOutput(s,s.pump?'phone':'direct');
-  stream.getAudioTracks()[0].onunmute=()=>{
+  s.receivedTrack=stream.getAudioTracks()[0];
+  if(s.receivedTrack)s.receivedTrack.onunmute=()=>{
    if(session===s&&s.audio===sound&&sound.paused)selectOutput(s,s.route)
   };
   animateSpeech(s,receiver)

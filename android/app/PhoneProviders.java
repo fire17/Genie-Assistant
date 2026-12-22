@@ -31,7 +31,7 @@ final class PhoneProviders {
     private final PhoneDictation dictation;
     private final java.util.Set<String> fetching=new java.util.HashSet<>();
     private final ThreadPoolExecutor serial=pool(1,48),workers=pool(4,6);
-    private final Map<String,Turn> running=new HashMap<>();
+    private final Map<String,Turn> running=new ConcurrentHashMap<>();
     private boolean looking;
     private long nextLookup;
     private Runnable deferred;
@@ -589,8 +589,9 @@ final class PhoneProviders {
         void offer(String sdp,String profile){
             if(!valid())return;
             if(!owner.equals(codex.owner())){end("account");return;}
-            if(running.containsKey(CODEX)||fetching.contains(CODEX)){end("busy");return;}
-            running.put(CODEX,turn);
+            if(fetching.contains(CODEX)||running.putIfAbsent(CODEX,turn)!=null){end("busy");return;}
+            // Hangup on the UI thread can race this queued offer.
+            if(!valid()){running.remove(CODEX,turn);return;}
             try{
                 workers.execute(()->{
                     String result="";
@@ -598,7 +599,7 @@ final class PhoneProviders {
                         if(valid())adapter.live(owner,model,sdp,packagedProfile(profile),state,this::event);
                     }catch(Exception e){result=safe(e);}
                     finally{
-                        enqueue(()->{running.remove(CODEX,turn);changed();});
+                        if(running.remove(CODEX,turn))changed();
                         end(result);
                     }
                 });
@@ -611,12 +612,16 @@ final class PhoneProviders {
     private void closeCat(){
         CatCall c=cat;
         if(c==null)return;
-        cat=null;c.output.close();c.audio.close();c.state.cancel();
+        cat=null;c.state.cancel();
+        // Let the next foreground gesture start immediately. A late worker
+        // may release only its own turn, never a new call or a chat.
+        if(running.remove(CODEX,c.turn))changed();
+        c.output.close();c.audio.close();
         if(!c.offered)return;
         // Prefer the official stop RPC, then reap this session's own child if stalled.
         try{workers.execute(c.state::finish);}catch(RejectedExecutionException ignored){}
         if(closed)c.adapter.cancel();
-        else web.postDelayed(c.adapter::cancel,1200);
+        else new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(c.adapter::cancel,300);
     }
     // The preflight only reports a coarse local state. A fresh foreground tap
     // is mandatory for the installation or account authorization path.

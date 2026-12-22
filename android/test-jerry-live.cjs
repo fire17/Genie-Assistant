@@ -6,7 +6,7 @@ const {execFileSync}=require('node:child_process');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cat-rtc-'));
 function host({personal,onboarding}){
  Object.assign(window,{needMic:true,offers:0,starts:0,stops:0,tracks:[],answers:0,plays:0,setup:0,requested:'',receiveAudio:false});
- window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,
+ window.GenieHost={leaveChatTask(){window.leftTask=true},chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,
   overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){}};
  const capture=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
  navigator.mediaDevices.getUserMedia=async options=>{
@@ -484,6 +484,51 @@ async function check(browser,html,width,height,dir){
    assert(await p.evaluate(n=>!pcm.bad&&pcm.packets===n,closed.packets))
   }
   await p.evaluate(()=>document.querySelector('#stage').removeAttribute('data-wa-screen'));
+  if(personal){
+   // Every exit has to release microphone + peer and leave the inbox cat
+   // actionable. Late callbacks from an old call must not end its successor.
+   const reopen=async()=>{
+    const before=await p.evaluate(()=>({starts,stops,key}));
+    assert(await q('Key').evaluate(el=>{
+     const r=el.getBoundingClientRect();
+     return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+    }));
+    await tap('Key');await q('Mute').waitFor();
+    await p.evaluate(old=>genieJerryEvent(old,'end','ended'),before.key);
+    assert(await p.evaluate(prev=>key!==prev.key&&starts===prev.starts+1&&stops===prev.stops&&tracks.at(-1).enabled,before));
+    return before.stops
+   };
+   const verifyExit=async before=>{
+    await stopped();
+    assert.equal(await p.evaluate(()=>stops),before+1);
+    assert.equal(await q('Close').count(),0)
+   };
+   let n=await reopen();
+   await tap('Close');await verifyExit(n);
+   n=await reopen();
+   assert(await p.evaluate(()=>deviceBack()));await verifyExit(n);
+   n=await reopen();
+   await p.evaluate(()=>dataChannel.close());
+   await p.waitForFunction(()=>peer.connectionState==='closed'&&tracks.at(-1).readyState==='ended');
+   if(await q('Live').isVisible())await tap('Close');
+   await verifyExit(n);
+   n=await reopen();
+   await p.evaluate(()=>{
+    const remote=document.querySelector('#jerryLive audio').srcObject;
+    remote.removeTrack(remote.getAudioTracks()[0])
+   });
+   await tap('End');await verifyExit(n);
+   n=await reopen();
+   // The browser can dismiss an HTML dialog without clicking our controls.
+   await q('Live').evaluate(el=>el.close());
+   await verifyExit(n);
+   n=await reopen();
+   await p.keyboard.press('Escape');await verifyExit(n);
+   assert.equal(await p.evaluate(()=>window.leftTask),undefined);
+   n=await reopen();
+   await p.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'))});
+   await tap('End');await verifyExit(n)
+  }
   for(let i=0;i<5;i++)await title.tap();
   assert.equal(await q('Key').count(),0);
   assert.equal(await p.evaluate(()=>localStorage.getItem('genie.jerry.visible.v1')),'0');
