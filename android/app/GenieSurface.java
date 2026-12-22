@@ -492,6 +492,7 @@ final class GenieSurface extends ContextWrapper {
             @Override public boolean onConsoleMessage(ConsoleMessage msg) {
                 if (msg.messageLevel()==ConsoleMessage.MessageLevel.ERROR){
                     DebugStory.event("script_error");
+                    DeviceDev.scriptError(GenieSurface.this,msg.lineNumber(),msg.message());
                     android.util.Log.w("Genie","script error at line "+msg.lineNumber());
                 }
                 return true;

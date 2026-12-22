@@ -4133,18 +4133,18 @@
             {
               "id": "R201",
               "request": "Prepare beta journey analysis for onboarding and later product flows. Make screen timing automatic for paired test devices with clear notice and an off switch. Give the paired developer direct, content-free launch and call diagnostics so failures can be detected without a tester manually reporting each step. Preserve pause and opt-out. During active QA monitoring, promptly alert the owner to an observed failure before beginning the repair. Distinguish a received signal from sound confirmed at the speaker. Diagnose interruptions, silence and recovery promptly without recording words or media. Offer a live, content-free development feed with prompt crash and error alerts for an authorized device.",
-              "progress": 79,
+              "progress": 80,
               "quality": "test",
-              "note": "Consent-based status, launch, response and playback events reached the paired developer from a physical phone. The passive console keeps personal content out of the feed. Silent speaker detection and coverage during an outage remain limited. Separate foreground developer sharing is managed independently.",
+              "note": "The device reported a call start and end around a verified developer close. Temporary UI reload produced console errors. The new developer feed classifies the stage, error category and line number without exporting console text. Confirm cause and resolution on the current target.",
               "priority": 0
             },
             {
               "id": "R-DEVICE-LOOP",
-              "request": "Develop and verify directly on the selected real device. Give the paired developer a live view, reversible actions, error alerts and rapid signed UI previews. Include selectively shared original voice, microphone and eligible device audio by default during explicit developer sharing. Allow individual sources to stop. Measure the complete path from detection to verified recovery, target a hundredfold speedup and keep improvements only when quality holds.",
-              "progress": 51,
+              "request": "Develop and verify directly on the selected real device. Give the paired developer a live view, reversible actions, error alerts and rapid signed UI previews. Include selectively shared original voice, microphone and eligible device audio by default during explicit developer sharing. Allow individual sources to stop. Measure the complete path from detection to verified recovery, target a hundredfold speedup and keep improvements only when quality holds. Allow an explicit close of the current Jerry window during sharing. Verify each offered action from fresh observations on the same device. Improve both individual iterations and the whole path to working functionality.",
+              "progress": 68,
               "quality": "test",
               "priority": 0,
-              "note": "Android sources compile. Foreground sessions offer a redacted layout, a bounded Jerry image, navigation for Jerry and Releases, an in-memory audio stream and optional signed temporary pages. Other screens still need more actions. Android controls capture eligibility. Verify a real session, physical playback, sustained use, expiration, rollback and comparable end-to-end timings."
+              "note": "On a physical Android, a paired developer loaded a signed temporary UI without reinstalling, opened and closed a silent Jerry preview and Releases, and closed a locally opened Jerry window during connection. The phone confirmed the inbox and a call-end event. Mic samples were nonzero. Menu, filters, scrolling, failure details, sustained playback, restoration, more screens and comparable timing windows need device evidence."
             },
             {
               "id": "R299",

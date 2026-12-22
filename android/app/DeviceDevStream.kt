@@ -10,7 +10,8 @@ import kotlinx.coroutines.channels.Channel
  * connection. Heartbeats, diagnostics and development use separate flow control. */
 internal object DeviceDevStream {
     private val operations=setOf("inspect","frame","audio","audio.voice","audio.mic","audio.media","jerry.open","jerry.close",
-        "releases.open","releases.close","stop","page.status","page.restore")
+        "releases.open","releases.close","menu.open","menu.close","list.up","list.down","list.top","list.bottom","filter.all","filter.unread","filter.favorites","filter.groups",
+        "stop","page.status","page.restore")
     private val upload=Regex("page[.]begin ([1-9][0-9]{0,9}) ([1-9][0-9]{0,7}) ([0-9a-f]{64})")
     private var active: Channel<Unit>?=null
 

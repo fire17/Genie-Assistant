@@ -6,8 +6,14 @@ SOCKET='dev.sock'
 MAX=184320
 LIMIT=16777216
 UPLOAD=re.compile(r'page[.]begin ([1-9][0-9]{0,9}) ([1-9][0-9]{0,7}) ([0-9a-f]{64})')
-OPS=('inspect','frame','audio','audio.voice','audio.mic','audio.media','jerry.open','jerry.close',
-     'releases.open','releases.close','stop','page.status','page.restore')
+FILTERS=('all','unread','favorites','groups')
+ACTIONS={'jerry.open':'Preview Jerry','jerry.close':'Close Jerry',
+         'menu.open':'Menu','menu.close':'Close menu',
+         'releases.open':'Releases','releases.close':'Close releases',
+         'list.top':'Top','list.up':'Scroll up','list.down':'Scroll down','list.bottom':'Bottom',
+         **{'filter.'+name:name.title() for name in FILTERS}}
+OPS=('inspect','frame','audio','audio.voice','audio.mic','audio.media',*ACTIONS,
+     'stop','page.status','page.restore')
 ROLES=set('button header list input bubble media panel row status'.split())
 ERRORS=set('inactive unavailable denied blocked busy stale oversize timeout failed unsupported invalid interrupted unsafe closed expired cancelled'.split())
 
@@ -41,16 +47,27 @@ def project(op,value):
         return dict(format='pcm16',rate=16000,channels=1,data=data,seq=integer(value['seq']))
     if op in ('inspect','frame'):
         screen,phase=value['screen'],value['phase']
-        require(screen in ('inbox','jerry','releases','other') and phase in ('idle','preview','setup','waiting','active'))
+        require(screen in ('inbox','menu','jerry','releases','other') and phase in ('idle','preview','setup','waiting','active'))
         out=dict(screen=screen,phase=phase)
-        for key in ('width','height','build','ui','playback','rx','level','age','seconds'):
+        for key in ('width','height','build','ui','playback','rx','level','age','seconds','errors','errorLine'):
             if key in value:out[key]=integer(value[key],-1 if key=='age' else 0)
+        fault=value.get('fault','none')
+        if re.fullmatch(r'(?:page|reload)-(?:type|reference|syntax|promise|resource|policy|console)',fault):
+            out['fault']=fault
         for key in ('voice','mic','media'):
             if key in value:out[key]=value[key] is True
+        if 'filter' in value:
+            require(value['filter'] in (*FILTERS,'other'))
+            out['filter']=value['filter']
+        for key in ('scrollY','scrollMax'):
+            if key in value:
+                n=value[key]
+                require(type(n) in (int,float) and 0<=n<=2147483647)
+                out[key]=n
         if 'rect' in value:out['rect']=box(value['rect']) if value['rect'] is not None else None
         actions=value.get('actions',[])
         require(type(actions) is list and len(actions)<=len(OPS))
-        out['actions']=[a for a in actions if a in OPS]
+        out['actions']=list(dict.fromkeys(a for a in actions if a in ACTIONS))
         nodes=value.get('nodes',[])
         require(type(nodes) is list and len(nodes)<=40)
         out['nodes']=[]
@@ -114,10 +131,10 @@ class Session:
             if self.pending and not self.pending.done():self.pending.cancel()
 
     async def rpc(self,op,reader,writer,owns):
-        # Drop competing polls. Let a signed preview take the next slot after
+        # Drop competing polls. Let an action or signed preview take a slot after
         # one viewer read, without replaying a request already sent to Android.
-        if self.slot.locked() and not op.startswith('page.'):return dict(error='busy')
-        try:await asyncio.wait_for(self.slot.acquire(),1.8)
+        if self.slot.locked() and op not in ACTIONS and not op.startswith('page.'):return dict(error='busy')
+        try:await asyncio.wait_for(self.slot.acquire(),.35 if op in ACTIONS else 1.8)
         except TimeoutError:return dict(error='busy')
         try:return await self.dispatch(op,reader,writer,owns)
         finally:self.slot.release()
@@ -249,6 +266,67 @@ async def request(root,op,body=None,*,scope=None):
         if writer:writer.close()
 
 
+def observed(op,before,after):
+    """Require the particular transition, never just an accepted action."""
+    item,command=op.split('.')
+    if command=='open':
+        return (before['screen']!=item and after['screen']==item and
+                (item!='jerry' or after['phase']=='preview'))
+    if command=='close':return before['screen']==item and after['screen']=='inbox'
+    if before['screen']!=after['screen']:return False
+    if item=='filter':
+        return 'filter' in before and before['filter']!=command and after.get('filter')==command
+    if 'scrollY' not in before or 'scrollY' not in after:return False
+    a,b=before['scrollY'],after['scrollY']
+    if command=='up':return b<a
+    if command=='down':return b>a
+    if command=='top':return b<a and b<=1
+    return command=='bottom' and b>a and 'scrollMax' in after and abs(after['scrollMax']-b)<=1
+
+
+async def action(root,op,*,verify=False,scope=None,expected=None):
+    """Read the current offer, dispatch once, and optionally check a new observation."""
+    require(op in ACTIONS)
+    started=time.monotonic()
+    result=dict(action=op,ok=False)
+    if verify:result['verified']=False
+    if scope is None:scope=(await request(root,'status')).get('session')
+    if not scope:return dict(result,error='inactive')
+
+    async def sample(until):
+        while (left:=until-time.monotonic())>0:
+            try:data=await asyncio.wait_for(request(root,'inspect',scope=scope),left)
+            except TimeoutError:break
+            if data.get('error')!='busy':return data
+            await asyncio.sleep(.05)
+        return dict(error='timeout')
+
+    def summary(data):
+        return {k:data[k] for k in ('build','ui','screen','phase','filter','scrollY','scrollMax') if k in data}
+
+    before=await sample(started+1.8)
+    if 'error' in before:return dict(result,error=before['error'])
+    if verify:result['before']=summary(before)
+    if expected and expected!=(before['screen'],before['phase']):return dict(result,error='stale')
+    if op not in before['actions']:return dict(result,error='not-offered')
+    # The phone rechecks the offer at execution time. Never retry a mutation,
+    # even when a busy response, timeout or disconnect leaves its outcome unclear.
+    ack=await request(root,op,scope=scope)
+    if not verify:return ack
+    result['accepted']=ack.get('ok') is True
+    if not result['accepted']:return dict(result,error=ack.get('error','denied'))
+    deadline=time.monotonic()+3
+    while time.monotonic()<deadline:
+        after=await sample(deadline)
+        if 'error' in after:return dict(result,error=after['error'])
+        result['after']=summary(after)
+        if observed(op,before,after):
+            if (await request(root,'status')).get('session')!=scope:return dict(result,error='stale')
+            return dict(result,ok=True,verified=True,elapsedMs=round((time.monotonic()-started)*1000))
+        await asyncio.sleep(.08)
+    return dict(result,error='unconfirmed')
+
+
 async def listen(root,seconds,source):
     """Pull only explicitly granted new samples. A WAV can go to a pipe, never to a file."""
     require(stat.S_ISFIFO(os.fstat(sys.stdout.fileno()).st_mode))
@@ -288,8 +366,10 @@ async def main():
     parser.add_argument('file',nargs='?',type=Path)
     parser.add_argument('--seconds',type=int,choices=range(1,21),default=5)
     parser.add_argument('--source',choices=('voice','mic','media','mix'),default='mix')
+    parser.add_argument('--verify',action='store_true',help='Observe the effect of one offered UI action')
     args=parser.parse_args()
     op=args.operation
+    if args.verify and op not in ACTIONS:parser.error('--verify requires a UI action')
     body=None
     if op=='page.begin':
         require(args.revision and 0<args.revision<=2147483647 and args.file and args.file.is_file())
@@ -300,7 +380,8 @@ async def main():
     else:require(args.revision is None and args.file is None)
     if op=='listen':
         return 0 if await listen(args.directory,args.seconds,args.source) else 1
-    result=await request(args.directory,op,body)
+    if op in ACTIONS:result=await action(args.directory,op,verify=args.verify)
+    else:result=await request(args.directory,op,body)
     result.pop('session',None)
     print(json.dumps(result,separators=(',',':')))
     return int('error' in result or result.get('ok') is False)

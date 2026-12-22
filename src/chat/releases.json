@@ -1,5 +1,13 @@
 [
   {
+    "version": 267,
+    "title": {"he": "שליטה בזמן שיתוף לפיתוח", "en": "Controls during developer sharing"},
+    "changes": {
+      "he": ["בזמן שיתוף, המחשב המקושר יכול לסגור את ג׳רי, גם בשיחה, ולנווט בתפריט ובמסנני התיבה.", "אפשר לבדוק שהפעולה שינתה את המסך בלי לשתף את תוכן ההודעות."],
+      "en": ["During sharing, the paired computer can close Jerry even in a call, scroll the inbox and change filters.", "The developer can check the result on your phone without seeing message text."]
+    }
+  },
+  {
     "version": 266,
     "title": {"he": "פיתוח ישירות על הטלפון", "en": "Develop on your phone"},
     "changes": {

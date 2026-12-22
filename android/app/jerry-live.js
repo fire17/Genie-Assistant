@@ -413,8 +413,18 @@
    catch{close();return false}
   },
   dismiss(){
+   // Automatic lease cleanup owns only a silent, untouched preview.
    if(!screen?.preview||session||!dialog.open)return false;
    close();return true
+  },
+  canClose(){
+   return !!(screen&&dialog.open&&!screen.pending&&!screen.away&&!screen.phase&&
+    !dialog.hasAttribute('data-setup')&&!document.hidden&&!voiceNote&&!call&&!onCall())
+  },
+  closeVisible(){
+   if(!this.canClose())return false;
+   // Same teardown as the local X. It stops only this call's key.
+   close();return !dialog.open&&!screen&&!session
   }
  });
  function start(){

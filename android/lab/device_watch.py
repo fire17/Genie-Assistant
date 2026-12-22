@@ -3,11 +3,9 @@ import argparse, asyncio, base64, io, json, sys, time
 from contextlib import suppress
 from pathlib import Path
 from threading import Lock
-from device_dev import request
+from device_dev import ACTIONS, action, request
 
 SOURCES = ('voice', 'mic', 'media')
-ACTIONS = {'jerry.open':'Preview Jerry', 'jerry.close':'Close preview',
-           'releases.open':'Releases', 'releases.close':'Close releases'}
 clock = time.monotonic
 
 
@@ -105,29 +103,54 @@ class Window:
         self.canvas.pack(padx=8,fill='both',expand=True)
         self.alert = line(13,'#ffb996')
         self.notice = line(12,'#9df9de')
+        self.toolbar = ttk.Frame(w)
+        self.toolbar.pack(pady=3)
+        self.commands = {k:ttk.Button(self.toolbar,text=title,command=lambda key=k:self.choose(key))
+                         for k,title in ACTIONS.items()}
+        self.offers = None
         self.buttons = {}
-        for options in (ACTIONS, dict(voice='Hear Jerry',mic='Hear mic',media='Hear media',mix='Hear mix')):
-            bar = ttk.Frame(w)
-            bar.pack(pady=4)
-            for key,title in options.items():
-                b = ttk.Button(bar,text=title,command=lambda k=key:self.choose(k),state='disabled')
-                b.pack(side='left')
-                self.buttons[key] = b
+        bar = ttk.Frame(w)
+        bar.pack(pady=4)
+        for key,title in dict(voice='Hear Jerry',mic='Hear mic',media='Hear media',mix='Hear mix').items():
+            b = ttk.Button(bar,text=title,command=lambda k=key:self.choose(k),state='disabled')
+            b.pack(side='left')
+            self.buttons[key] = b
         line(11,'#a1b5d6').configure(text='Signal is measured in the app. Speaker volume is unknown.')
         self.clear()
 
     def clear(self):
         self.speaker.stop()
         self.pending = self.photo = None
+        self.update_actions()
         self.canvas.delete('all')
         self.heading.configure(text='Waiting for sharing')
         self.metric.configure(text='')
         self.notice.configure(text='Listening off')
         for b in self.buttons.values(): b.configure(state='disabled')
 
+    def update_actions(self,s=None):
+        offers = None
+        if s and not self.pending:
+            offers = ((s['screen'],s['phase']),tuple(k for k in ACTIONS if k in s['actions']))
+        if self.offers == offers: return
+        self.offers = offers
+        for b in self.commands.values(): b.grid_remove()
+        if not offers: return
+        row = 0
+        for group in (('jerry','menu','releases'),('list',),('filter',)):
+            keys = [k for k in offers[1] if k.split('.')[0] in group]
+            for i,key in enumerate(keys):
+                b = self.commands[key]
+                if key=='jerry.close':
+                    b.configure(text='End Jerry call' if s['phase'] in ('waiting','active') else 'Close Jerry')
+                b.grid(row=row+i//4,column=i%4,sticky='ew')
+            row += (len(keys)+3)//4
+
     def choose(self,key):
         if key in ACTIONS:
-            if self.pending is None: self.pending = key, clock()
+            if self.offers and key in self.offers[1] and not self.pending:
+                self.pending = key, clock(), self.offers[0]
+                self.update_actions()
             return
         try:
             self.speaker.toggle(key)
@@ -138,10 +161,14 @@ class Window:
 
     def render(self,s,flag):
         self.heading.configure(text=f"{s['screen'].title()}  ·  {s['phase']}    {s.get('build','–')} / {s.get('ui','–')}")
-        self.metric.configure(text=f"{s.get('seconds',0)}s    Replies {s.get('rx',0)}    Playout {s.get('playback',0)}    Level {s.get('level',0)}")
+        if s['screen']=='inbox' and 'filter' in s:
+            text = f"{s['filter'].title()}    Scroll {s.get('scrollY','–')} / {s.get('scrollMax','–')}"
+        else:
+            text = f"{s.get('seconds',0)}s    Replies {s.get('rx',0)}    Playout {s.get('playback',0)}    Level {s.get('level',0)}"
+        self.metric.configure(text=text)
         self.alert.configure(text=flag or '')
-        allowed = set(s['actions']) & ACTIONS.keys()
-        allowed.update(k for k in SOURCES if s.get(k))
+        self.update_actions(s)
+        allowed = {k for k in SOURCES if s.get(k)}
         if allowed.intersection(SOURCES): allowed.add('mix')
         for key,b in self.buttons.items():
             b.configure(state='normal' if key in allowed else 'disabled')
@@ -214,17 +241,21 @@ async def watch(root, ui):
         pulse = due = audio = 0
         frame = False
         fresh = clock()
+        faults = 0
         while True:
             if ui and ui.pending:
-                action,stamp = ui.pending
+                op,stamp,expected = ui.pending
+                answer = await action(root,op,scope=session,expected=expected) if clock()-stamp < .6 else {}
                 ui.pending = None
-                if clock()-stamp < .6 and not (await get(action)).get('ok'):
-                    ui.notice.configure(text='Action unavailable')
+                if not await probe(): return
+                ui.notice.configure(text='Refreshing…' if answer.get('ok') else 'Action unavailable')
+                frame = False
                 due = 0
             if clock() >= due:
                 data = await get('frame' if frame else 'inspect')
                 now = clock()
                 if 'error' in data:
+                    if ui: ui.update_actions()
                     if now-fresh > 1.8 and previous!='stalled':
                         if ui: ui.clear()
                         report('feed-stalled')
@@ -233,18 +264,23 @@ async def watch(root, ui):
                     await asyncio.sleep(.15)
                     continue
                 fresh = now
+                if data.get('errors',0)>faults:
+                    faults=data['errors']
+                    report('interface-error',count=faults,line=data.get('errorLine',0),kind=data.get('fault','unknown'))
                 frame = bool(ui and data['screen']=='jerry' and data.get('rect'))
                 flag = flags.read(data)
                 if ui:
+                    if ui.notice.cget('text')=='Refreshing…':
+                        ui.notice.configure(text='Listening to '+ui.speaker.source if ui.speaker.source else 'Listening off')
                     ui.render(data,flag)
                     if flag and previous!=flag: report(flag)
                     previous = flag or 'sample'
                     data.pop('image',None)
                 else:
-                    key = data['screen'],data['phase'],flag,data.get('rx'),0<=data.get('age',-1)<1000
+                    key = data['screen'],data['phase'],flag,data.get('rx'),0<=data.get('age',-1)<1000,data.get('filter'),data.get('scrollY')
                     if key!=previous or now>=pulse:
                         report(flag or 'sample', **{k:data[k] for k in
-                            ('build','ui','screen','phase','seconds','rx','playback','level','age') if k in data})
+                            ('build','ui','screen','phase','seconds','rx','playback','level','age','filter','scrollY','scrollMax') if k in data})
                         pulse = now + 5
                     previous = key
                 due = now + (.2 if data['screen']=='jerry' else .38)

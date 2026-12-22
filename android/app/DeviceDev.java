@@ -21,7 +21,8 @@ import org.json.JSONTokener;
 final class DeviceDev {
     private static final Handler main=new Handler(Looper.getMainLooper());
     private static final String[] SOURCES={"voice","mic","media"};
-    private static final String[] ACTIONS={"jerry.open","jerry.close","releases.open","releases.close"};
+    private static final String[] ACTIONS={"jerry.open","jerry.close","releases.open","releases.close",
+        "menu.open","menu.close","list.up","list.down","list.top","list.bottom","filter.all","filter.unread","filter.favorites","filter.groups"};
     private static final String[] ROLES={"button","header","list","input","bubble","media","panel","row","status"};
     private static final String CLOSED="{\"error\":\"inactive\"}", BUSY="{\"error\":\"busy\"}";
     private static volatile DeviceDev current;
@@ -36,6 +37,8 @@ final class DeviceDev {
     private volatile int audioEpoch;
     private int playback,replies,level;
     private long lastSound;
+    private int errors,errorLine;
+    private String fault="none";
     private static long now(){return SystemClock.elapsedRealtime();}
 
     private DeviceDev(GenieSurface owner,boolean preview,boolean voice,boolean mic,boolean media){
@@ -136,6 +139,23 @@ final class DeviceDev {
         DeviceDev d=live(id);if(d==null)return;
         int i=index(SOURCES,source);if(i>=0)d.sound.append(i,bytes,length,rate,channels);
     }
+    // Do not forward console text, URLs, user values or stack traces.
+    static void scriptError(GenieSurface s,int line,String message){
+        DeviceDev d=current;
+        if(d==null||!d.linked||d.owner!=s)return;
+        d.errors++;
+        d.errorLine=line>0&&line<500000?line:0;
+        String label="console";
+        if(message!=null){
+            if(message.startsWith("Uncaught TypeError"))label="type";
+            else if(message.startsWith("Uncaught ReferenceError"))label="reference";
+            else if(message.startsWith("Uncaught SyntaxError"))label="syntax";
+            else if(message.startsWith("Uncaught (in promise)"))label="promise";
+            else if(message.startsWith("Failed to load resource"))label="resource";
+            else if(message.startsWith("Refused to "))label="policy";
+        }
+        d.fault=(DeviceDevPage.loading(s)?"reload-":"page-")+label;
+    }
     static void signal(String type,String value){
         DeviceDev d=current;if(d==null||!d.linked)return;
         if("assistantDone".equals(type))d.replies++;
@@ -231,9 +251,15 @@ final class DeviceDev {
     private JSONObject project(JSONObject raw)throws Exception{
         JSONObject out=new JSONObject();
         String screen=raw.getString("screen"),phase=raw.getString("phase");
-        if(!Arrays.asList("inbox","releases","jerry","other").contains(screen)||
+        if(!Arrays.asList("inbox","releases","jerry","other","menu").contains(screen)||
            !Arrays.asList("idle","preview","setup","waiting","active").contains(phase))throw new IllegalArgumentException();
         out.put("screen",screen).put("phase",phase).put("width",raw.getInt("width")).put("height",raw.getInt("height"));
+        if("inbox".equals(screen)){
+            String filter=raw.optString("filter");
+            if(Arrays.asList("all","unread","groups","favorites","other").contains(filter))
+                out.put("filter",filter);
+            out.put("scrollMax",Math.max(0,raw.optInt("scrollMax"))).put("scrollY",Math.max(0,raw.optInt("scrollY")));
+        }
         out.put("rect",JSONObject.NULL);
         if(screen.equals("jerry")&&!phase.equals("setup")&&!phase.equals("idle")&&raw.optJSONArray("rect")!=null)
             out.put("rect",box(raw.getJSONArray("rect"),0));
@@ -248,10 +274,11 @@ final class DeviceDev {
             nodes.put(node);
         }
         list=raw.getJSONArray("actions");
-        for(int i=0;i<list.length()&&i<4;i++)if(index(ACTIONS,list.getString(i))>=0)actions.put(list.getString(i));
+        for(int i=0;i<list.length()&&i<ACTIONS.length;i++)if(index(ACTIONS,list.getString(i))>=0)actions.put(list.getString(i));
         out.put("nodes",nodes).put("actions",actions).put("build",build).put("ui",Math.max(build,owner.currentPage()));
         out.put("playback",playback).put("rx",replies).put("level",level).put("seconds",(now()-start)/1000)
             .put("age",lastSound==0?-1:now()-lastSound);
+        out.put("errors",errors).put("errorLine",errorLine).put("fault",fault);
         for(int i=0;i<SOURCES.length;i++)out.put(SOURCES[i],sound.enabled(i));
         return out;
     }

@@ -127,8 +127,8 @@
   card.dir=stage.dir;card.dataset.state=state;
   title.append(make('small',null,t('עד 15 דקות','Up to 15 min')));
   const info=make('p','deviceDevInfo',t(
-   'המחשב המקושר יראה את מבנה המסך בג׳יני ללא טקסט, את התמונה של ג׳רי ויקבל את השמע שסימנת. הוא יוכל לפתוח גרסאות ותצוגה שקטה של ג׳רי. Android עשוי לבקש אישור. השיתוף נעצר ביציאה מג׳יני.',
-   'Your paired computer can see Genie’s layout without text and Jerry’s scene, hear selected audio, and open Releases or a silent Jerry preview. Android may ask for permission. Sharing stops when you leave Genie.'));
+   'המחשב המקושר יראה את מבנה המסך בג׳יני ללא טקסט, את התמונה של ג׳רי ויקבל את השמע שסימנת. הוא יוכל לגלול ולסנן את התיבה, לפתוח תפריטים ותצוגה שקטה של ג׳רי ולסגור את ג׳רי גם בזמן שיחה. Android עשוי לבקש אישור. השיתוף נעצר ביציאה מג׳יני.',
+   'Your paired computer can see Genie’s layout without text and Jerry’s scene, hear selected audio, scroll and filter the inbox, open menus, preview Jerry silently and close Jerry even during a call. Android may ask for permission. Sharing stops when you leave Genie.'));
   card.append(title,info);
   if(status()){
    const note=make('p','deviceDevStatus',status());note.setAttribute('role','status');card.append(note)
@@ -165,7 +165,7 @@
  // Native ends the lease on activity pause or destruction. A page swap
  // within the same activity does not imply that the owner left Genie.
  // A real interaction always takes ownership of a remote preview. The
- // peer cannot dismiss it after the user has touched or started anything.
+ // peer can close Jerry only through an explicit command after interaction has stopped.
  const input=e=>{
   if(!running()||!e.isTrusted)return;
   if(e.type==='pointerdown')held.add(e.pointerId);
@@ -216,7 +216,7 @@
    const scene=by('jerryScene'),rect=add('media',scene);
    add('status',by('jerryLine'));add('panel',by('jerryBody'));
    for(const id of ['jerryClose','jerryMute','jerryEnd','jerryStart'])add('button',by(id));
-   if(owner===modal&&quiet&&out.phase==='preview')out.actions.push('jerry.close');
+   if(quiet&&jerry?.canClose())out.actions.push('jerry.close');
    // Jerry's art is the only eligible pixel region. Captions, account
    // controls, sharing toolbar and status live in separate grid tracks.
    if(rect&&['preview','active','waiting'].includes(out.phase)&&!expanded&&exposed(scene)&&
@@ -230,12 +230,18 @@
    }
    return out
   }
+  if(!menu.hidden&&by('inboxMore')?.getAttribute('aria-expanded')==='true'&&!active){
+   out.screen='menu';add('panel',menu);
+   for(const entry of menu.querySelectorAll('button'))add('button',entry);
+   if(quiet)out.actions.push('menu.close');
+   return out
+  }
   if(document.body.hasAttribute('data-web-modal')||!menu.hidden||!by('chatActions').hidden||mailPickers)return out;
   if(sheet&&!chatInfo.hidden&&chatInfo.contains(sheet)){
    out.screen='releases';add('header',sheet.querySelector('.infoBar'));add('list',sheet.querySelector('.infoBody'));
    for(const id of ['releaseBack','releaseDevelopment','releaseCheckNow','releaseInstall'])add('button',by(id));
    add('panel',by('deviceDevCard'));add('panel',sheet.querySelector('.releaseHero'));
-   if(owner===sheet&&quiet&&exposed(by('releaseBack')))out.actions.push('releases.close');
+   if(quiet&&exposed(by('releaseBack')))out.actions.push('releases.close');
    return out
   }
   if(!chatInfo.hidden||glass.dataset.page!=='chat'||glass.dataset.picking)return out;
@@ -248,6 +254,20 @@
   add('header',glass.querySelector('#inbox .titlebar'));add('input',search);add('list',by('contacts'));
   for(const id of ['jerryKey','inboxMore','compose','chatKinds'])add('button',by(id));
   rows('row','#chatRows > *');
+  out.scrollMax=Math.max(0,box.scrollHeight-box.clientHeight);
+  out.scrollY=Math.max(0,Math.min(out.scrollMax,Math.round(box.scrollTop)));
+  out.filter=filter==='fav'?'favorites':['all','groups','unread'].includes(filter)?filter:'other';
+  if(quiet&&!inbox.inert){
+   if(exposed(by('inboxMore')))out.actions.push('menu.open');
+   if(out.scrollY>0)out.actions.push('list.up','list.top');
+   if(out.scrollY<out.scrollMax)out.actions.push('list.down','list.bottom');
+   for(const b of inboxRail.querySelectorAll('[data-filter]')){
+    if(!['all','unread','fav','groups'].includes(b.dataset.filter))continue;
+    add('button',b);
+    if(!b.disabled&&b.dataset.filter!==filter&&exposed(b))
+     out.actions.push('filter.'+(b.dataset.filter==='fav'?'favorites':b.dataset.filter))
+   }
+  }
   if(quiet){
    if(jerry&&exposed(by('jerryKey')))out.actions.push('jerry.open');
    if(window.genieReleases?.current&&exposed(by('inboxMore')))out.actions.push('releases.open')
@@ -257,11 +277,25 @@
  window.genieDeviceDevInspect=()=>JSON.stringify(measure());
  window.genieDeviceDevAct=action=>{
   if(!measure().actions.includes(action))return false;
+  if(action==='menu.open'){by('inboxMore').click();return !menu.hidden}
+  if(action==='menu.close'){hideMenu();return menu.hidden}
+  if(action.startsWith('list.')){
+   const step=Math.max(1,Math.floor(box.clientHeight*.75)),before=box.scrollTop;
+   box.scrollTop=action==='list.top'?0:action==='list.bottom'?box.scrollHeight:
+     before+(action==='list.up'?-step:step);
+   return box.scrollTop!==before
+  }
+  if(action.startsWith('filter.')){
+   const kind=action==='filter.favorites'?'fav':action.slice(7);
+   const button=[...inboxRail.querySelectorAll('[data-filter]')].find(b=>b.dataset.filter===kind);
+   if(!button||button.disabled||!exposed(button))return false;
+   pickInboxFilter(button);return filter===kind
+  }
   if(action==='jerry.open'&&jerry.open()){owner=by('jerryLive');return true}
   if(action==='releases.open'&&window.genieReleases.open()){owner=by('releaseSheet');return true}
   if(action==='jerry.close'||action==='releases.close'){
    owner=null;
-   return action==='jerry.close'?jerry.dismiss():window.genieReleases.back()
+   return action==='jerry.close'?jerry.closeVisible():window.genieReleases.back()
   }
   return false
  };
