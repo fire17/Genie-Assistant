@@ -25,7 +25,27 @@ async function exercise(browser,dir) {
     const start=styles()
     const controller=new AbortController()
     const open=()=>openVisualSession({root,regions:inboxVisualRegions,authorized:()=>true,signal:controller.signal})
+    const invalidTree=(regions,error)=>{
+      let caught
+      try{openVisualSession({root,regions,authorized:()=>true,signal:controller.signal})}
+      catch(e){caught=e.message}
+      check(caught===error&&styles()===start,'invalid topology')
+    }
+    invalidTree({a:{parent:'b'},b:{parent:'a'}},'region-cycle')
+    invalidTree({a:{parent:'outside'}},'unknown-parent')
     let v=open()
+    const original=root.querySelector
+    let reads=0
+    root.querySelector=function(...args){reads++;return original.apply(this,args)}
+    const brief=v.brief()
+    const hierarchy=v.call('{"op":"catalog"}')
+    check(reads===0 && hierarchy.parents.search==='shelf' && brief.search.parent==='shelf','no initial DOM read')
+    brief.search.ranges.radius[0]=-100
+    const branch=v.call('{"op":"inspect","name":"shelf"}')
+    const leafInfo=v.call('{"op":"inspect","name":"search"}')
+    check(reads===2&&branch.children.join()==='sources,search'&&leafInfo.ranges.radius[0]===0,'targeted lookup')
+    check(!/searchBox|#contacts|#sourceStrip|selector"|listen"|border-radius|\.sourceRail/.test(JSON.stringify(brief)),'public fields only')
+    delete root.querySelector
     let base=0
     const call=(op,fields={})=>v.call(JSON.stringify({op,base,...fields}))
     const mutate=(op,fields={})=>{
@@ -199,6 +219,7 @@ async function exercise(browser,dir) {
     const playerView=openVisualSession({root:player,authorized:()=>true,signal:controller.signal,
       regions:{meter:{selector:'.meter',decoration:6,events:{seek:scrollSource('seek','button')},parameters:{gap:['padding-inline',0,16]},
         states:{playing:'[data-playing]',keyboard:':focus-within'}}}})
+    check(Object.keys(playerView.brief()).join()==='meter','host scoped tree')
     const reply=playerView.call(JSON.stringify({op:'present',base:0,changes:{
       meter:{when:[{if:['all','playing',['not','keyboard']],set:{gap:7}}]}}}))
     check(reply.applied,'other surface')
@@ -219,6 +240,9 @@ async function exercise(browser,dir) {
     seek()
     check(marker()==='none'&&!player.hasAttribute('data-vpulse-seek-100'),'no events after revoke')
     check(pad()===0&&styles()===start,'revocation cleans up')
+    let denied=false
+    try{playerView.brief()}catch{denied=true}
+    check(denied,'index requires active grant')
   })
   assert.deepEqual(errors,[])
   await page.close()

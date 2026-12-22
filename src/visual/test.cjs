@@ -90,12 +90,14 @@ async function run(b,html,dir,width){
     contract.regions.search.ranges.radius[1]===24 && !latest().instructions.includes('searchBox'),'fast contract')
   check(contract.regions.search.events.includes('listScroll'),'event index')
   const before=command({op:'catalog'})
-  check(before.regions.includes('search'),'find')
+  check(before.regions.includes('search')&&before.parents.search==='shelf'&&
+    before.parents.marks==='rows'&&contract.regions.search.parent===before.parents.search,'find')
   const port=command({op:'inspect',name:'marks'})
   check(port.signals.includes('unread') && !port.bounds &&
     contract.regions.marks.signals.includes('draft'),'data ports')
   const inspect=command({op:'inspect',name:'search'})
-  check(inspect.revision===0 && inspect.ranges.radius,'inspect')
+  check(inspect.revision===0 && inspect.ranges.radius && inspect.parent==='shelf' &&
+    JSON.stringify(inspect.events)===JSON.stringify(contract.regions.search.events),'inspect')
   const first=command({op:'present',base:0,changes:{search:{radius:10}}})
   check(first.applied && first.revision===1 && first.last.value===10,'first view')
   const fine=command({op:'adjust',delta:2})

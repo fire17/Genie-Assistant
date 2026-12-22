@@ -4,7 +4,7 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
   const definition = {
     type:'function',name:'inbox_view',
     description:'Inspect or temporarily change the inbox design at the speaker’s request. '+
-      'catalog returns regions and revision. inspect needs name. Mutations need the current base revision. '+
+      'catalog lists regions, parents and revision. inspect takes one name and includes child regions. Mutations need the current base revision. '+
       'present takes changes keyed by region, each with optional order (all slots), numeric parameters or '+
       'a search effect {height:1..6,color:"#RRGGBB",period:1200..12000,curve:expression}. '+
       'Write curves with x and phase in [0,1], numbers and arrays [sin,arg], [cos,arg], [abs,arg], '+

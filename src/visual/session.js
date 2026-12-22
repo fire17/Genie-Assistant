@@ -129,12 +129,53 @@ const openVisualSession = (() => {
     return pieces.join('\n')
   }
 
+  // The host supplies semantic parent links. Never crawl the DOM or expose
+  // selectors, parameters' CSS names, event handlers or row values in a catalog.
+  function visualDirectory(regions,names) {
+    const links = new Map(names.map(name=>[name,[]]))
+    const parents = new Map(), queue = []
+    for (const name of names) {
+      const parent = regions[name].parent
+      if (parent === undefined) { queue.push(name); continue }
+      if (!links.has(parent)) fail('unknown-parent')
+      links.get(parent).push(name)
+      parents.set(name,parent)
+    }
+    for (let i=0;i<queue.length;i++) for (const child of links.get(queue[i])) queue.push(child)
+    if (queue.length!==names.length) fail('region-cycle')
+    // A grant owns its index. Structural descriptions are computed on demand.
+    // Geometry and the current edit are always read afresh on targeted inspect.
+    const descriptions = new Map()
+    function describe(name) {
+      if (!descriptions.has(name)) {
+        const r=regions[name]
+        descriptions.set(name,{
+          ...(parents.has(name)?{parent:parents.get(name)}:{}),
+          slots:Object.keys(r.slots||{}),
+          ranges:Object.fromEntries(Object.entries(r.parameters||{}).map(([key,p])=>[key,p.slice(1)])),
+          ...(r.events?{events:Object.keys(r.events)}:{}),
+          ...(r.signals?{signals:Object.keys(r.signals)}:{}),
+          ...(r.states?{states:Object.keys(r.states)}:{}),
+          decorationHeight:r.decoration
+        })
+      }
+      return descriptions.get(name)
+    }
+    return {
+      parents:()=>Object.fromEntries(parents),
+      children:name=>links.get(name).slice(),
+      describe:name=>structuredClone(describe(name)),
+      brief:()=>structuredClone(Object.fromEntries(names.map(name=>[name,describe(name)])))
+    }
+  }
+
   return function open({root, regions, authorized, signal, shift, lifetime=120000}) {
     if (!root?.isConnected || sessions.has(root) || root.hasAttribute(attr) ||
         !signal || signal.aborted || authorized() !== true) fail('unavailable')
     number(lifetime,1,1200000)
     const expires = performance.now()+lifetime
     const names = Object.keys(regions)
+    const directory = visualDirectory(regions,names)
     // Exact same program and animation identity. Refine curves only after
     // the complete first view has painted. Never retain a second live tree.
     let idle, frame
@@ -274,7 +315,7 @@ const openVisualSession = (() => {
         if (typeof input !== 'string' || input.length>8192) fail('packet')
         const q = JSON.parse(input)
         object(q,['op','base','name','changes','candidate','delta'])
-        if (q.op === 'catalog') return {revision,regions:names.slice(),customized:Object.keys(history[index].spec),
+        if (q.op === 'catalog') return {revision,regions:names.slice(),parents:directory.parents(),customized:Object.keys(history[index].spec),
           last:history[index].last && {...history[index].last}, operations:Object.keys(ops),
           commands:['inspect','prepare','apply','present','adjust','undo','redo','stock',...(shift?['move']:[])],
           ...(shift?{shift:history[index].offset}:{})}
@@ -285,10 +326,9 @@ const openVisualSession = (() => {
           const node = region.signals ? null : root.querySelector(region.selector)
           const rect = node?.getBoundingClientRect()
           const bounds = rect ? [rect.x,rect.y,rect.width,rect.height].map(Math.round) : null
-          const ranges = Object.fromEntries(Object.entries(region.parameters || {}).map(([k,v])=>[k,v.slice(1)]))
-          return {revision,...(region.events?{events:Object.keys(region.events)}:{}),...(region.signals?{signals:Object.keys(region.signals)}:{}),...(region.states?{states:Object.keys(region.states)}:{}),role:region.role,axis:region.axis,slots:Object.keys(region.slots||{}),
-            bounds,ranges,direction:node && getComputedStyle(node).direction,
-            decorationHeight:region.decoration,edit:structuredClone(history[index].spec[q.name] || {})}
+          return {revision,...directory.describe(q.name),role:region.role,axis:region.axis,
+            children:directory.children(q.name),bounds,direction:node && getComputedStyle(node).direction,
+            edit:structuredClone(history[index].spec[q.name] || {})}
         }
         if (q.base !== revision) fail('stale')
         switch (q.op) {
@@ -354,7 +394,7 @@ const openVisualSession = (() => {
         sheet.remove()
       }
     }
-    return {call,close,freeze,snapshot(){
+    return {call,close,freeze,brief(){guard();return directory.brief()},snapshot(){
       guard()
       return structuredClone(history[index].spec)
     }}

@@ -39,7 +39,7 @@ TOOLS = {t["name"]:t for t in [
     tool("genie_status","Check this thread's Genie Chat connection. No chat transcript or other threads."),
     tool("genie_ui_view",
          "Only for a requested, opted-in foreground inbox edit in the latest paired phone message. "
-         "Start with {op:catalog}, then {op:inspect,name:region}. Use the returned revision as base. "
+         "Start with {op:catalog} for regions and parents, then {op:inspect,name:region} for one region and its direct children. Use the returned revision as base. "
          "Use {op:present,base,changes:{region:{order:[all slot names],spacing:number}}} for a complete preview. "
          "Supply only supported fields per region. On search you can author an effect with height, #RRGGBB color, "
          "optional period in ms (1200..12000) and curve as a prefix array expression of add, sub, mul, sin, cos, abs, "

@@ -1,5 +1,13 @@
 [
   {
+    "version": 250,
+    "title": {"he": "עריכה קולית ממוקדת", "en": "Focused voice editing"},
+    "changes": {
+      "he": ["במצב זמן אמת ג׳יני יכולה לזהות את הקשר בין שדה החיפוש, פס המקורות וסימוני השיחות. מפת הרכיבים אינה כוללת טקסט משיחות או ערכי טיוטות."],
+      "en": ["Realtime can locate search, source controls and chat marks within the inbox. The component map leaves out messages and draft contents."]
+    }
+  },
+  {
     "version": 249,
     "title": {"he": "דיוק בשינויים קוליים", "en": "Finer voice edits"},
     "changes": {

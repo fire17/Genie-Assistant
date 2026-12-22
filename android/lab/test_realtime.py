@@ -14,6 +14,18 @@ peer=studio.peer
 
 
 class Realtime(unittest.IsolatedAsyncioTestCase):
+    def test_component_metadata(self):
+        tree=dict(revision=1,regions=["rows","marks"],parents={"marks":"rows"})
+        self.assertEqual(peer.view_receipt(dict(tree,raw="ignored")),tree)
+        branch=dict(revision=1,parent="rows",children=[],signals=["draft"])
+        self.assertEqual(peer.view_receipt(dict(branch,content="ignored")),branch)
+        for links in ({"rows":"marks","marks":"rows"},{"rows":"rows"},{"rows":"outside"},
+                      {"rows":["marks"]},{"marks":1},["rows"]):
+            self.assertIsNone(peer.view_receipt(dict(tree,parents=links)))
+        for invalid in ({"parent":"#abcdef"},{"children":"marks"},{"children":["private text"]},
+                        {"children":[{"name":"marks"}]},{"children":["x"]*33}):
+            self.assertIsNone(peer.view_receipt(dict(branch,**invalid)))
+
     async def asyncSetUp(self):
         folder=Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.object(peer,"HOME",folder))
@@ -102,14 +114,14 @@ class Realtime(unittest.IsolatedAsyncioTestCase):
         async def write(m):
             sent.append(m)
             design.receive(dict(kind="designAck",sid=m["sid"],id=m["id"],view=dict(
-                revision=3,regions=["search"],text="synthetic")))
+                revision=3,regions=["shelf","search"],parents={"search":"shelf"},text="synthetic")))
         design.receive(start)
         design.mark(msg)
         self.assertIn("error",await design.preview(query,write))
         design.close()
         design.receive(dict(start,views=1))
         design.mark(msg)
-        self.assertEqual(await design.preview(query,write),dict(revision=3,regions=["search"]))
+        self.assertEqual(await design.preview(query,write),dict(revision=3,regions=["shelf","search"],parents={"search":"shelf"}))
         self.assertEqual(sent[0]["audience"],"single")
         design.mark(dict(msg,id="c"*32))
         late = dict(op="design",id=msg["id"],changes={"text":"large"})

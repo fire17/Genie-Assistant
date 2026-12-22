@@ -721,6 +721,31 @@ def view_receipt(result):
     if type(result) is not dict or type(result.get("revision")) is not int:return None
     data={k:v for k,v in result.items() if k in ("revision","last","regions","customized","operations","commands",
         "bounds","direction","ranges","axis","slots","states","signals","events","decorationHeight","edit","error","candidate","applied")}
+    # The component tree contains identifiers only. A catalog cannot link
+    # another host. An inspected branch can list direct names, never values.
+    def name(v):
+        return type(v) is str and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{0,48}",v)
+    if "parents" in result:
+        names=data.get("regions")
+        links=result["parents"]
+        if type(names) is not list or len(names)>32 or not all(map(name,names)):return None
+        if type(links) is not dict or len(links)>32:return None
+        for child,parent in links.items():
+            if not name(child) or not name(parent) or child not in names or parent not in names:return None
+            seen={child}
+            while parent in links:
+                if not name(parent) or parent in seen:return None
+                seen.add(parent)
+                parent=links[parent]
+                if not name(parent):return None
+        data["parents"]=links
+    if "parent" in result:
+        if not name(result["parent"]):return None
+        data["parent"]=result["parent"]
+    if "children" in result:
+        children=result["children"]
+        if type(children) is not list or len(children)>32 or not all(map(name,children)):return None
+        data["children"]=children
     if view_data(data) and len(encode(data))<=12288:return data
     return None
 

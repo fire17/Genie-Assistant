@@ -236,14 +236,7 @@ function createRealtime(link,chatFor,refreshRoom){
    context:()=>{
     const info=visualCommand(owner.peer,{audience:'single',view:{op:'catalog'}});
     if(!Number.isSafeInteger(info?.revision))return null;
-    // Only host-defined identifiers, enums and numbers. Never serialize DOM text.
-    const regions=Object.fromEntries(Object.entries(inboxVisualRegions).map(([name,r])=>[name,{
-     slots:Object.keys(r.slots||{}),
-     ...(r.events?{events:Object.keys(r.events)}:{}),
-     ranges:Object.fromEntries(Object.entries(r.parameters||{}).map(([key,p])=>[key,p.slice(1)])),
-     ...(r.signals?{signals:Object.keys(r.signals)}:{states:Object.keys(r.states||{})}),
-     decorationHeight:r.decoration
-    }]));
+    const regions=owner.session.brief();
     return {revision:info.revision,customized:info.customized,direction:stage.dir==='rtl'?'rtl':'ltr',shift:info.shift,last:info.last,regions}
    },
    present:view=>visualCommand(owner.peer,{audience:'single',view}),

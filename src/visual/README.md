@@ -38,6 +38,12 @@ After inspecting the shelf and search regions, use the current revision as the b
 
 The next request can adjust the last numeric target. A later revision supersedes any candidates prepared for the previous base. Every region and slot is registered in signed host code. A model can compose new functions using arithmetic, sine, cosine and absolute value. The compiler bounds input length, complexity, coordinates, gain and period. It cannot call application actions, execute JavaScript or add a network dependency.
 
+## A scoped capability index
+
+The signed host supplies named regions and optional semantic parent names. The index belongs to the authorized session. Each host defines its own tree, independent of how the current screen lays out the components. Missing parents and cycles fail before the session reserves its root.
+
+The first voice turn and targeted inspection use the same capability descriptions. `catalog` lists the region names and the parent links. `inspect` requests one name and returns its direct children, mutable ranges, input names, current edit and permitted geometry. Building the index reads no DOM nodes. Host selectors, native property names, event handlers and message content stay local. Changes to the returned data cannot alter the host contract. Revoking the session prevents further access.
+
 ## Independent data and display
 
 A trusted surface can expose local Boolean signals on its records. The model gets a list of names through the index. It can supply a predicate, a drawing, or change one while keeping the other. The host matches rows as normal provider updates arrive. A view revision holds the expression and its input binding. It cannot take a snapshot of the matching chats. Restoring a revision uses current rows.

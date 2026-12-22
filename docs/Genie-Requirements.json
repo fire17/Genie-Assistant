@@ -4133,10 +4133,10 @@
             {
               "id": "R-UI-EMERGENCE",
               "request": "Let Genie compose a new behavior during a conversation from authorized events, data and actions, preview it live, refine it by interruption and let the owner keep or undo it across surfaces.",
-              "progress": 50,
+              "progress": 52,
               "quality": "good",
               "priority": 1,
-              "note": "Packaged inbox tests cover host-projected row flags, conditional curves, focus and a saved local scroll effect. Synthetic voice turns move the same drawing between the list and channel rail without transmitting scroll events. Isolated tests cover independent redraws, a second host, failed subscriptions, stale events, expiry, undo and revocation. Real phone use, broader surfaces, authorized actions, local inference and promotion remain open.",
+              "note": "A shared per-session capability tree serves the voice model and targeted inspection. Tests cover a second host, no layout reads for discovery, rejected cycles and revoked access, touch scrolling and rebinding a drawing without sending events, fresh data on undo and keeping draft focus. Production bindings remain inbox-only. Real phone conversation, more surfaces, authorized workflows, local inference and shared promotion remain open.",
               "vision": 23
             },
             {

@@ -16,13 +16,13 @@ const inboxVisualRegions = {
     parameters:{spacing:['row-gap',0,10]}
   },
   sources: {
-    role:'source navigation', selector:'#sourceStrip:not([hidden])', axis:'columns',
+    parent:'shelf', role:'source navigation', selector:'#sourceStrip:not([hidden])', axis:'columns',
     slots:{main:{selector:'button[data-inbox-source="main"]',track:'minmax(42px,auto)'},
       rail:{selector:'.sourceRail',track:'minmax(0,1fr)'}, grid:{selector:'#sourceGridKey',track:'42px'}},
     parameters:{spacing:['column-gap',0,12]}
   },
   search: {
-    role:'search input container', selector:'.lookup:has(> #searchBox)',
+    parent:'shelf', role:'search input container', selector:'.lookup:has(> #searchBox)',
     events:{listScroll:scrollSource('list','#contacts'),sourceScroll:scrollSource('sources','.sourceRail')},
     parameters:{radius:['border-radius',0,24]}, decoration:6
   },
@@ -36,7 +36,7 @@ const inboxVisualRegions = {
 // The same paint program can follow different host-projected records.
 // Each new or recycled row is matched locally. No values enter the index.
 inboxVisualRegions.marks = {
-  role:'row edge drawing', selector:inboxVisualRegions.rows.selector+'[data-markable]',
+  parent:'rows', role:'row edge drawing', selector:inboxVisualRegions.rows.selector+'[data-markable]',
   decoration:6, edge:'start', signals:Object.freeze({
     unread:'.unseen', pinned:'[data-pinned]', muted:'[data-muted]', draft:'[data-draft]'
   })
