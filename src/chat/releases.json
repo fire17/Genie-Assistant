@@ -1,5 +1,13 @@
 [
   {
+    "version": 240,
+    "title": {"he": "יותר מקום לחיפוש", "en": "More room for search"},
+    "changes": {
+      "he": ["שדה החיפוש ובאנר העדכון מיושרים עכשיו לשני הקצוות של שורת המקורות במסך הראשי."],
+      "en": ["Search and the update banner now line up with both edges of the Main source row."]
+    }
+  },
+  {
     "version": 239,
     "title": {"he": "בחירת מספר ברורה יותר", "en": "A clearer number picker"},
     "changes": {

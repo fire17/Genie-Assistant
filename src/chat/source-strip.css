@@ -3,8 +3,8 @@
 #sourceSettings span,#sourceGridKey span,#sourceGrid button>span:first-child{display:grid;place-items:center}
 #glass #sourceSettings svg{width:22px;height:22px}
 #stage #glass:has(#sourceSettings:not([hidden])) #menu.kindOptions{inset-inline-end:92px}
-.sourceShelf{display:contents}
-#sourceStrip:not([hidden]){display:flex;align-items:center;gap:1px;margin:-3px 9px 1px;flex:none;height:49px}
+.sourceShelf{display:contents;--inbox-edge:9px}
+#sourceStrip:not([hidden]){display:flex;align-items:center;gap:1px;margin:-3px var(--inbox-edge) 1px;flex:none;height:49px}
 #glass #sourceStrip button{height:40px;min-width:0;flex:1;gap:6px;border-radius:23px;color:#e2e8ff}
 #glass #sourceStrip button[aria-pressed=true]{
  flex:0 0 auto;padding-inline:13px;background:#a1faee20;box-shadow:inset 0 0 0 1px #afffeb70;

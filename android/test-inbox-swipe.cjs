@@ -281,6 +281,13 @@ async function checkInboxScroll(page,native){
   for(const banner of [true,false]){
    await page.evaluate(banner=>genieReleases.update({installed:125,current:127,available:banner?129:0,phase:'available'}),banner);
    assert.equal(await page.locator('#releaseBanner').isVisible(),banner);
+   const [sources,search,update]=await page.evaluate(()=>['#sourceStrip','#inbox .lookup','#releaseBanner'].map(selector=>{
+    const {left,right}=document.querySelector(selector).getBoundingClientRect();
+    return [left,right]
+   }));
+   assert(sources[1]>sources[0]);
+   assert.deepEqual(search,sources,'Search should align to both edges of Main');
+   if(banner)assert.deepEqual(update,sources,'The update banner should align to both edges of Main');
    assert.equal(await page.locator('#archiveEntry').isVisible(),archived);
    if(native)await page.waitForFunction(()=>!!hit('contacts','[data-filter=all]')&&!!hit('contacts','#chatRows .contact'));
    const start=await at(0);

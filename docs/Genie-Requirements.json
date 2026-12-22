@@ -3626,11 +3626,11 @@
             },
             {
               "id": "R391",
-              "request": "Show a compact, cheerful update banner in the inbox, a browsable release history, and a one-time summary of changes after the new version becomes active.",
+              "request": "Show a compact, cheerful update banner in the inbox, a browsable release history, and a one-time summary of changes after the new version becomes active. Align Search and the update banner to both edges of the Main source row.",
               "progress": 99,
               "quality": "verified",
               "priority": 1,
-              "note": "Android and browser inboxes share a banner and bilingual release sheet. Signed emulators covered Android activation. Chrome and WebKit covered a welcome screen update, stale downloads, two windows, offline restarts and one-time notes. Verify the first launch after updating physical devices."
+              "note": "The inbox banner and Search share the Main row inset. English and Hebrew Android fixtures verified both edges at widths of 320, 390 and 430, including install and retry states. Signed emulators covered Android activation. Chrome and WebKit covered a welcome screen update, stale downloads, two windows, offline restarts and one-time notes. Verify the first launch after updating physical devices."
             },
             {
               "id": "R309",

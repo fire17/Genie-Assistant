@@ -3,7 +3,7 @@
 .releaseTop{display:contents}
 #glass #releaseBanner,#releaseSheet #releaseInstall{
  position:relative;isolation:isolate;overflow:hidden;
- justify-content:flex-start;gap:9px;flex:none;margin:0 15px 5px;padding:6px 8px;padding-inline-start:11px;
+ justify-content:flex-start;gap:9px;flex:none;margin:0 var(--inbox-edge,15px) 5px;padding:6px 8px;padding-inline-start:11px;
  min-height:46px;border-radius:18px;color:#f8fcff;background:linear-gradient(112deg,#183846de,#262e51e6 65%,#3c365be0);
  box-shadow:inset 0 0 0 1px #cbfaff40,0 3px 10px #080d2014;
  text-align:start;font:510 14px/1.3 Heebo,system-ui,sans-serif

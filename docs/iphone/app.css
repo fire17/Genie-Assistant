@@ -1869,7 +1869,7 @@ main:not(.editing):has(#floatLayer[hidden]):has(#stage[data-open=false]) .alarmR
 #glass #exitChat{margin-right:-7px;margin-left:-5px;width:33px}
 #glass #inboxMore{width:34px}
 #inboxMore svg,#roomMore svg{transform:rotate(90deg)}
-#inbox .lookup{position:relative;margin:2px 15px 5px;min-height:39px;border-radius:17px}
+#inbox .lookup{position:relative;margin:2px var(--inbox-edge) 5px;min-height:39px;border-radius:17px}
 #inbox .lookup>[data-i]{pointer-events:none}
 #inbox #searchBox{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;text-align:start}
 #stage[dir=ltr] #searchBox{padding:0 13px 0 41px}
@@ -5624,7 +5624,7 @@ html[data-assistant] #stage.landscape #deviceUI:is([data-page=settings],[data-pa
 .releaseTop{display:contents}
 #glass #releaseBanner,#releaseSheet #releaseInstall{
  position:relative;isolation:isolate;overflow:hidden;
- justify-content:flex-start;gap:9px;flex:none;margin:0 15px 5px;padding:6px 8px;padding-inline-start:11px;
+ justify-content:flex-start;gap:9px;flex:none;margin:0 var(--inbox-edge,15px) 5px;padding:6px 8px;padding-inline-start:11px;
  min-height:46px;border-radius:18px;color:#f8fcff;background:linear-gradient(112deg,#183846de,#262e51e6 65%,#3c365be0);
  box-shadow:inset 0 0 0 1px #cbfaff40,0 3px 10px #080d2014;
  text-align:start;font:510 14px/1.3 Heebo,system-ui,sans-serif
@@ -5730,8 +5730,8 @@ html[data-assistant] #stage.landscape #deviceUI:is([data-page=settings],[data-pa
 #sourceSettings span,#sourceGridKey span,#sourceGrid button>span:first-child{display:grid;place-items:center}
 #glass #sourceSettings svg{width:22px;height:22px}
 #stage #glass:has(#sourceSettings:not([hidden])) #menu.kindOptions{inset-inline-end:92px}
-.sourceShelf{display:contents}
-#sourceStrip:not([hidden]){display:flex;align-items:center;gap:1px;margin:-3px 9px 1px;flex:none;height:49px}
+.sourceShelf{display:contents;--inbox-edge:9px}
+#sourceStrip:not([hidden]){display:flex;align-items:center;gap:1px;margin:-3px var(--inbox-edge) 1px;flex:none;height:49px}
 #glass #sourceStrip button{height:40px;min-width:0;flex:1;gap:6px;border-radius:23px;color:#e2e8ff}
 #glass #sourceStrip button[aria-pressed=true]{
  flex:0 0 auto;padding-inline:13px;background:#a1faee20;box-shadow:inset 0 0 0 1px #afffeb70;
@@ -6934,7 +6934,7 @@ html:has(#genieDirect[open]){overflow:hidden}
 #stage.webWide #glass #inbox :is(#compose,#inboxMore,#exitChat):hover{filter:brightness(1.13);box-shadow:0 0 0 3px #bafff21c}
 #stage.webWide #glass #inbox #compose span{display:grid;place-items:center}
 #stage.webWide #glass #inbox #compose svg{width:21px;height:21px;stroke-width:2.4;transform:none}
-#stage.webWide #glass #inbox .sourceShelf{display:flex;flex-direction:column;flex:none;background:var(--web-header);border-bottom:var(--web-rule);padding:0 12px 10px}
+#stage.webWide #glass #inbox .sourceShelf{--inbox-edge:0px;display:flex;flex-direction:column;flex:none;background:var(--web-header);border-bottom:var(--web-rule);padding:0 12px 10px}
 #stage.webWide #glass #inbox .lookup{
  display:flex;align-items:center;margin:0;height:39px;border-radius:12px;
  background:#0e18299c;box-shadow:inset 0 0 0 1px #c1d4f612;padding-inline:12px 4px;gap:7px
