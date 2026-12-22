@@ -42,11 +42,12 @@ class Channel(unittest.TestCase):
         self.enterContext(patch.object(updates, 'recheck'))
         self.build_gate = self.enterContext(patch.object(updates, 'check_build'))
 
-    def release(self):
+    def release(self, tag=updates.TAG):
+        self.assertEqual(tag,getattr(self, "tag", "genie-qa"))
         return {name: {'digest': digest(data)} for name, data in self.assets.items()}
 
     def github(self, command, op, tag, *args):
-        self.assertEqual((command, tag), ('release', 'genie-qa'))
+        self.assertEqual((command, tag), ('release', getattr(self, 'tag', 'genie-qa')))
         if op == 'download':
             (Path(args[-1])/'update.txt').write_bytes(self.assets['update.txt'])
         elif op == 'upload':
@@ -63,7 +64,7 @@ class Channel(unittest.TestCase):
         else:
             self.fail('Unexpected operation')
 
-    def publish(self):
+    def publish(self, dev=False):
         def verify(apk, version, arm64):
             return hashlib.sha256(apk.read_bytes()).hexdigest(), 'test'
         def verify_ui(ui, version, cert, apks):
@@ -71,7 +72,7 @@ class Channel(unittest.TestCase):
             return hashlib.sha256(ui.read_bytes()).hexdigest()
         with patch.object(updates, 'gh', self.github), patch.object(updates, 'release', self.release), \
                 patch.object(updates, 'verify', verify), patch.object(updates, 'verify_ui', verify_ui):
-            updates.publish(self.root, 10, self.files, checks=(self.pin[0], 'approval'), build=self.pin)
+            updates.publish(self.root, 10, self.files, checks=None if dev else (self.pin[0], 'approval'), build=self.pin, development=dev)
 
     def test_checks_changed_during_download(self):
         with patch.object(updates, 'recheck', side_effect=ValueError('superseded')), \
@@ -161,7 +162,7 @@ class Channel(unittest.TestCase):
         lab = workflows/'android-lab.yml'
         publishers = [file for file in workflows.glob('*.y*ml')
                       if 'android/publish_updates.py' in file.read_text().replace('android/publish_updates.py --manifest', '')]
-        self.assertEqual(publishers, [lab])
+        self.assertCountEqual(publishers, [lab, workflows/'android-development.yml'])
         device, publisher = lab.read_text().split('\n  publish:\n')
         self.assertNotIn('contents: write', device)
         self.assertNotIn('needs: device', publisher)
@@ -203,6 +204,34 @@ class Channel(unittest.TestCase):
         self.assertIn('BUILD_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}', publisher)
         self.assertIn('BUILD_ID: ${{ github.event.workflow_run.id }}', publisher)
         self.assertIn('VERSION: ${{ github.event.workflow_run.run_number }}', publisher)
+
+    def test_development_isolated(self):
+        self.tag = 'genie-development'
+        self.publish(True)
+        self.assertEqual(self.ops, ['Genie-10-arm64.apk', 'Genie-10.apk', 'update.txt'])
+        self.assertEqual([a.args[0] for a in self.probe.client.call_args_list], ['early-assets','early-feed'])
+        self.assertEqual(self.build_gate.call_count, 2)
+        updates.recheck.assert_not_called()
+        self.assertTrue(self.assets['update.txt'].startswith(b'qa1 10 '))
+
+    def test_early_corrupt_or_unreachable(self):
+        self.tag = 'genie-development'
+        self.probe.client.side_effect = OSError('unavailable')
+        with self.assertRaises(OSError):
+            self.publish(True)
+        self.assertEqual(self.assets['update.txt'], b'prior')
+
+    def test_early_cannot_switch_qa(self):
+        with self.assertRaises(ValueError):
+            updates.publish(self.root,10,self.files,checks=None,build=self.pin)
+        with self.assertRaises(ValueError):
+            updates.publish(self.root,10,self.files,checks=(self.pin[0],'approval'),build=self.pin,development=True)
+        dev=(ROOT.parent/'.github/workflows/android-development.yml').read_text()
+        self.assertIn('CHANNEL: development',dev)
+        self.assertIn('github.event.workflow_run.head_repository.full_name == github.repository',dev)
+        self.assertNotIn('workflow_dispatch',dev)
+        self.assertIn("github.event.workflow_run.event == 'push'",dev)
+        self.assertNotIn('promotion_checks',dev)
 
     def test_publication(self):
         self.publish()

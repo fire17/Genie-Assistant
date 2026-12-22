@@ -1,5 +1,20 @@
 [
   {
+    "version": 274,
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "עדכונים חתומים מוקדמים במצב פיתוח כשהעדכונים האוטומטיים פעילים, עם מדידה נפרדת של בנייה וחתימה."
+      ],
+      "en": [
+        "Development phones with automatic updates can receive verified early APKs while QA continues. Build and signing times are measured separately."
+      ]
+    }
+  },
+  {
     "version": 273,
     "title": {
       "en": "What’s new in Genie",

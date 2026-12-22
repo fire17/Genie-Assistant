@@ -226,7 +226,7 @@ class GenieChat extends android.app.Activity {
     void recreate(){recreates++;}
 }
 class Discovery {
-    static int version=101,checks,downloads;
+    static int version=101,checks,downloads,early,earlyChecks,earlyDownloads;
     static java.security.KeyPair keys;
     static byte[] control,interrupt,reserve,direct;
     static int reserveReads,directReads;
@@ -253,6 +253,11 @@ class Discovery {
     static class Server extends HttpsURLConnection {
         Server(URL u){super(u);}
         public int getResponseCode(){
+            if(url.getPath().endsWith("/genie-development/update.txt")){
+                assert url.getQuery().matches("t=[0-9]+");
+                earlyChecks++;
+                return early==0?404:200;
+            }
             if(url.getPath().endsWith("/control-v1-reserve.bin")){
                 reserveReads++;
                 return reserve==null?404:200;
@@ -272,6 +277,10 @@ class Discovery {
                 directReads++;
                 return new ByteArrayInputStream(direct);
             }
+            if(url.getPath().endsWith("/genie-development/update.txt")){
+                String apk=" 1 "+UpdateFeed.SIGNER;
+                return new ByteArrayInputStream(("qa1 "+early+apk+apk+"\\n").getBytes());
+            }
             if(url.getPath().endsWith("/update.txt")){
                 checks++;
                 String apk=" 1 "+UpdateFeed.SIGNER;
@@ -279,6 +288,7 @@ class Discovery {
             }
             assert url.getPath().endsWith("/Genie-102-arm64.apk");
             downloads++;
+            if(url.getPath().endsWith("/genie-development/Genie-102-arm64.apk"))earlyDownloads++;
             if(interrupt!=null)control=interrupt;
             if(advance)version=103;
             return new ByteArrayInputStream(new byte[]{(byte)(corrupt?2:1)});
@@ -309,10 +319,11 @@ class Discovery {
             return;
         }
         if(phase.equals("manual")){
+            early=103;
             assert !AppUpdates.development(chat);
             assert AppUpdates.wakeFromLink(chat).equals("disabled");
             AppUpdates.resume(chat);cycle();
-            assert ui.offer==102&&ui.phase.equals("available")&&UiUpdates.attempts==0&&downloads==0;
+            assert earlyChecks==0&&ui.offer==102&&ui.phase.equals("available")&&UiUpdates.attempts==0&&downloads==0;
             AppUpdates.setDevelopment(chat,true);
             assert AppUpdates.development(chat)&&Handler.after<1500;
             AppUpdates.setEnabled(chat,false);
@@ -353,6 +364,31 @@ class Discovery {
         }
         AppUpdates.resume(chat);
         assert Handler.after<1500;
+        if(phase.startsWith("early")){
+            early=102;version=101;UiUpdates.page=true;
+            chat.getPackageManager().approved=true;
+            ui.idle=false;cycle();
+            assert ui.offer==102&&earlyChecks==1&&!AppUpdates.prefs(chat).contains("releaseOffer");
+            if(phase.equals("early-off")){
+                AppUpdates.setDevelopment(chat,false);
+                assert ui.offer==0;
+                resume();cycle();
+                assert ui.offer==101&&earlyChecks==1&&downloads==0;
+                return;
+            }
+            if(phase.equals("early-master")){
+                AppUpdates.setEnabled(chat,false);
+                assert ui.offer==0&&!AppUpdates.prefs(chat).contains("releaseOffer")&&downloads==0;
+                return;
+            }
+            ui.idle=true;cycle();
+            if(phase.equals("early-cancel"))AppUpdates.setDevelopment(chat,false);
+            Handler.complete();
+            assert UiUpdates.attempts==0&&chat.recreates==0;
+            if(phase.equals("early-cancel"))assert ui.offer==0&&chat.installs==0;
+            else assert earlyDownloads==1&&earlyChecks==3&&chat.installs==1;
+            return;
+        }
         if(phase.equals("optout")){
             AppUpdates.setDevelopment(chat,false);
             resume();cycle();
@@ -458,6 +494,16 @@ class Discovery {
             assert ui.check.equals("offline")&&checks==1&&downloads==0;
             control=change("open 102");resume();cycle();Handler.complete();
             assert reserveReads==4&&downloads==1&&chat.installs==1;
+            return;
+        }
+        if(phase.equals("early")){
+            version=101;early=102;ui.idle=false;
+            control=change("freeze 102");
+            AppUpdates.resume(chat);cycle();
+            assert ui.offer==101&&downloads==0;
+            control=change("open 102");interrupt=change("cancel 102");
+            ui.idle=true;resume();cycle();Handler.complete();
+            assert ui.offer==101&&earlyDownloads==1&&chat.installs==0;
             return;
         }
         if(phase.equals("audience")){
@@ -590,14 +636,14 @@ def test_discovery(root):
     subprocess.run(['javac', '-d', root, APP / 'AppUpdates.java', APP / 'DevelopmentChannel.java',
                     APP / 'ReleaseControl.java', APP / 'ReleaseControlClient.java', APP.parent / 'ReleaseControlTool.java',
                     *root.glob('*.java')], check=True)
-    for phase in ('control-freeze', 'control-preload', 'control-recover', 'control-reserve', 'control-audience'):
+    for phase in ('control-early', 'control-freeze', 'control-preload', 'control-recover', 'control-reserve', 'control-audience'):
         with tempfile.TemporaryDirectory(dir=root) as sandbox:
             subprocess.run(['java', '-ea', '-cp', root, 'io.akeyo.genie.qa.Discovery', phase],
                            cwd=sandbox, check=True, timeout=15)
     for phase in ('discover', 'replacement', 'active', 'restart'):
         subprocess.run(['java', '-ea', '-cp', root, 'io.akeyo.genie.qa.Discovery', phase],
                        cwd=root, check=True, timeout=15)
-    for phase in ('screen', 'manual', 'background', 'wake', 'cancel-job', 'wake-ota', 'other-screen', 'optout', 'defer', 'ota-optout', 'permission', 'changed', 'digest',
+    for phase in ('early', 'early-off', 'early-master', 'early-cancel', 'screen', 'manual', 'background', 'wake', 'cancel-job', 'wake-ota', 'other-screen', 'optout', 'defer', 'ota-optout', 'permission', 'changed', 'digest',
                   'version', 'master', 'channel', 'pause', 'late', 'cancel'):
         with tempfile.TemporaryDirectory(dir=root) as sandbox:
             subprocess.run(['java', '-ea', '-cp', root, 'io.akeyo.genie.qa.Discovery', 'dev-' + phase],

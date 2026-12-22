@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntUnaryOperator;
 import javax.net.ssl.HttpsURLConnection;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -18,15 +19,17 @@ final class UpdateFeed {
     static final long TRANSFER_NANOS=180_000_000_000L;
     private static final String BASE="https://github.com/fire17/Genie-Assistant/releases/download/genie-qa/";
     private static final String DIRECT="https://github.com/fire17/Genie-Assistant/releases/download/genie-direct/";
+    private static final String EARLY="https://github.com/fire17/Genie-Assistant/releases/download/genie-development/";
     private static final int DIRECT_LIMIT=4608;
-    final boolean direct;
+    final boolean direct,early;
     private final String offer;
     private final long expires;
     final int version,bytes;
     final String sha,name;
     private final String manifest;
 
-    private UpdateFeed(int version,boolean arm64,int bytes,String sha,String manifest,String offer,long expires){
+    private UpdateFeed(int version,boolean arm64,int bytes,String sha,String manifest,String offer,long expires,boolean early){
+        this.early=early;
         this.offer=offer;
         this.expires=expires;
         direct=!offer.isEmpty();
@@ -37,19 +40,22 @@ final class UpdateFeed {
         this.manifest=manifest;
     }
     static UpdateFeed parse(String data,boolean arm64)throws IOException{
+        return parse(data,arm64,false);
+    }
+    static UpdateFeed parse(String data,boolean arm64,boolean early)throws IOException{
         String asset=" [1-9][0-9]{0,8} [0-9a-f]{64}";
         if(!data.matches("qa1 [1-9][0-9]{0,9}"+asset+asset+"\n"))throw new IOException();
         String[] fields=data.trim().split(" ");
         long code=Long.parseLong(fields[1]);
         int arm=Integer.parseInt(fields[2]),all=Integer.parseInt(fields[4]);
         if(code>Integer.MAX_VALUE||arm>MAX_BYTES||all>MAX_BYTES)throw new IOException();
-        return new UpdateFeed((int)code,arm64,arm64?arm:all,fields[arm64?3:5],data,"",0);
+        return new UpdateFeed((int)code,arm64,arm64?arm:all,fields[arm64?3:5],data,"",0,early);
     }
     // A display hint bound to this installation and ABI. On tap the live
     // manifest must still match this exact offer before any transfer.
     String snapshot(long base,long installedAt){
-        // Never persist recipient-specific metadata or resurrect an expired offer.
-        if(direct)return "";
+        // Only a standard QA offer can survive a restart as a display hint.
+        if(direct||early)return "";
         return base+" "+installedAt+" "+name+"\n"+manifest;
     }
     static UpdateFeed cached(String snapshot,long base,long installedAt,boolean arm64){
@@ -64,7 +70,7 @@ final class UpdateFeed {
         return valid()&&version>Math.max(installed,staged);
     }
     boolean sameApk(UpdateFeed other){
-        return other!=null&&valid()&&offer.equals(other.offer)&&name.equals(other.name)&&bytes==other.bytes&&sha.equals(other.sha);
+        return other!=null&&valid()&&early==other.early&&offer.equals(other.offer)&&name.equals(other.name)&&bytes==other.bytes&&sha.equals(other.sha);
     }
     boolean matches(int requested,long installed,int page){
         return requested==version&&newer(installed,page);
@@ -151,9 +157,14 @@ final class UpdateFeed {
         throw new IOException();
     }
     static UpdateFeed latest(boolean arm64,BooleanSupplier active)throws IOException{
-        ByteArrayOutputStream buffer=new ByteArrayOutputStream();
-        fetch("update.txt",buffer,256,null,active);
-        return parse(new String(buffer.toByteArray(),StandardCharsets.US_ASCII),arm64);
+        return channel(arm64,active,false);
+    }
+    static UpdateFeed channel(boolean arm64,BooleanSupplier active,boolean early)throws IOException{
+        return fetchAt(early?EARLY:BASE,"update.txt",256,active,in->{
+            ByteArrayOutputStream buffer=new ByteArrayOutputStream();
+            copy(in,buffer,256,null,active);
+            return parse(new String(buffer.toByteArray(),StandardCharsets.US_ASCII),arm64,early);
+        });
     }
     // All opted-in installations request the same object. The recipient code
     // stays local. Only matching an unexpired scope can select the separate tag.
@@ -181,38 +192,43 @@ final class UpdateFeed {
                 matched=lines[i];
             }
         }
-        return matched==null?null:new UpdateFeed(apk.version,arm64,apk.bytes,apk.sha,apk.manifest,matched,expires);
+        return matched==null?null:new UpdateFeed(apk.version,arm64,apk.bytes,apk.sha,apk.manifest,matched,expires,false);
     }
     static UpdateFeed latest(boolean arm64,BooleanSupplier active,String code)throws IOException{
-        return latest(arm64,active,code,v->1);
+        return latest(arm64,active,code,false,v->1);
     }
-    static UpdateFeed latest(boolean arm64,BooleanSupplier active,String code,java.util.function.IntUnaryOperator priority)throws IOException{
-        if(code==null||!code.matches("GDU1-[0-9a-f]{64}"))return latest(arm64,active);
-        UpdateFeed regular=null;
-        try{regular=latest(arm64,active);}catch(IOException unavailable){/* Independent release. */}
+    // Visible offers beat preloads. A tie stays with the earlier source,
+    // so the regular QA channel wins once the same build has been promoted.
+    private static UpdateFeed choose(UpdateFeed current,UpdateFeed candidate,IntUnaryOperator priority){
+        if(current==null)return candidate;
+        if(candidate==null)return current;
+        int a=priority.applyAsInt(current.version),b=priority.applyAsInt(candidate.version);
+        return b>a||b==a&&candidate.version>current.version?candidate:current;
+    }
+    static UpdateFeed latest(boolean arm64,BooleanSupplier active,String code,boolean early,IntUnaryOperator priority)throws IOException{
+        UpdateFeed selected=null;
+        try{selected=latest(arm64,active);}catch(IOException unavailable){/* Independent channels. */}
         if(!active.getAsBoolean())throw new InterruptedIOException();
-        try{
-            UpdateFeed selected=fetchAt(DIRECT,"offers.txt",DIRECT_LIMIT,active,in->{
+        if(code!=null&&code.matches("GDU1-[0-9a-f]{64}"))try{
+            UpdateFeed targeted=fetchAt(DIRECT,"offers.txt",DIRECT_LIMIT,active,in->{
                 ByteArrayOutputStream buffer=new ByteArrayOutputStream();
                 copy(in,buffer,DIRECT_LIMIT,null,active);
                 return direct(new String(buffer.toByteArray(),StandardCharsets.US_ASCII),arm64,code,System.currentTimeMillis()/1000L);
             });
-            if(selected!=null&&active.getAsBoolean()){
-                if(regular==null)return selected;
-                // An actionable offer beats a hidden preload. Compare versions
-                // only within one priority, preferring the normal feed on ties.
-                int directRank=priority.applyAsInt(selected.version),regularRank=priority.applyAsInt(regular.version);
-                if(directRank>regularRank||directRank==regularRank&&selected.version>regular.version)return selected;
-            }
-        }catch(IOException unavailable){/* An optional channel cannot block a normal release. */}
+            selected=choose(selected,targeted,priority);
+        }catch(IOException unavailable){/* Optional. */}
         if(!active.getAsBoolean())throw new InterruptedIOException();
-        if(regular==null)throw new IOException();
-        return regular;
+        if(early)try{
+            selected=choose(selected,channel(arm64,active,true),priority);
+        }catch(IOException unavailable){/* A missing developer feed leaves the existing channels usable. */}
+        if(!active.getAsBoolean())throw new InterruptedIOException();
+        if(selected==null)throw new IOException();
+        return selected;
     }
     void download(File target,BooleanSupplier active)throws IOException{
         if(!valid())throw new IOException();
         try(OutputStream out=new FileOutputStream(target)){
-            fetchAt(direct?DIRECT:BASE,name,bytes,active,in->{
+            fetchAt(early?EARLY:direct?DIRECT:BASE,name,bytes,active,in->{
                 copy(in,out,bytes,sha,()->active.getAsBoolean()&&valid());
                 return null;
             });

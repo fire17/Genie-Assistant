@@ -24,6 +24,8 @@
 - Build Genie Medical for hospitals and healthcare organizations with care-team access and clinical privacy safeguards.
 - Let Genie compose a new behavior during a conversation from authorized events, data and actions, preview it live, refine it by interruption and let the owner keep or undo it across surfaces. Use a dynamic app-wide architecture for authorized OTA surfaces. Expose a bounded live interface to agents without a manual inventory of individual controls.
 
+- Make agent development a real-time, continuously improving loop on the actual target. Measure every iteration and the full path to a working feature, visualize overlapping work and delays, and reduce avoidable human steering without sacrificing quality or consent.
+
 Thoughts for the near-future:
 
 for me, for the lab, and for people

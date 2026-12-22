@@ -7,10 +7,29 @@ platform="$sdk/platforms/android-35/android.jar"
 mkdir -p build
 out="$PWD/build"
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+# The Linux runner supplies wall time in Bash and a monotonic clock in /proc.
+# Record only fixed labels. A failed measurement must never change a build's exit.
+timed_build=${GENIE_BUILD_TIMING:-}
+mark_stage() {
+  [[ "$timed_build" == 1 ]] || return 0
+  local uptime
+  if ! read -r uptime _ </proc/uptime ||
+      ! printf '%s %s %s\n' "$1" "${EPOCHREALTIME:-}" "$uptime" >>"$tmp/timing.txt"; then
+    timed_build=
+  fi
+}
+export_times() {
+  [[ "$timed_build" == 1 ]] || return 0
+  if [[ "$1" == 0 ]]; then mark_stage success; else mark_stage failed; fi
+  python3 -ISB android/build_timing.py "$tmp/timing.txt" 2>/dev/null || true
+}
+trap 'export_times "$?"; rm -rf "$tmp"' EXIT
 mkdir "$tmp/assets" "$tmp/classes"
+mark_stage dependencies
 bash android/deps.sh
+mark_stage telegram
 bash android/telegram/build.sh "$tmp/assets/telegram.js"
+mark_stage assets
 cp docs/device/irohman_web{.js,_bg.wasm} docs/device/LICENSE.txt "$tmp/assets/"
 cp android/app/WebRTC-LICENSE.txt "$tmp/assets/"
 cp android/jerry/paper-cat.txt "$tmp/assets/genie-cat.txt"
@@ -24,13 +43,18 @@ cp src/home.webp src/duplex/backdrop.webp src/chat/media/{opal1.jpg,opal2.jpg,op
 cp src/heebo/LICENSE "$tmp/assets/fonts/LICENSE"
 cp -R src/chat/photos "$tmp/assets/photos"
 java -Djava.awt.headless=true android/PhotoAsset.java src/chat/photos/sun.jpg "$tmp/assets/art/sun.png"
+mark_stage ui-package
 node android/pack.cjs "$tmp/assets/index.html" "$tmp/assets/art/sun.png" --apk-font --apk-art
 python3 android/ui-host.py > "$tmp/assets/ui-host.txt"
+mark_stage resources
 aapt2 compile --dir android/res -o "$tmp/res.zip"
 aapt2 link -0 webp -0 jpg -0 png -0 mp4 -I "$platform" --manifest android/AndroidManifest.xml --version-code "${GITHUB_RUN_NUMBER:-1}" --replace-version -A "$tmp/assets" -o "$tmp/base.apk" "$tmp/res.zip"
+mark_stage native-compile
 bash android/native.sh "$tmp/classes"
+mark_stage dex
 jar cf "$tmp/app.jar" -C "$tmp/classes" .
 d8 --lib "$platform" --min-api 29 --output "$tmp" "$tmp/app.jar" build/lib/{okhttp,okio}.jar build/native/*.jar
+mark_stage native-assemble
 for aar in build/native/*.aar; do
  unzip -qo "$aar" 'jni/arm64-v8a/*' 'jni/armeabi-v7a/*' 'jni/x86_64/*' 'jni/x86/*' -d "$tmp"
 done
@@ -43,6 +67,7 @@ else
   bash android/whatsapp.sh "$tmp/jni"
   bash android/meta.sh "$tmp/jni"
 fi
+mark_stage apk-package
 # Compress the bytecode and all native modules once. Both packages use
 # identical assets and ARM64 payloads by default.
 (cd "$tmp" && mv jni lib && zip -q -9 -r base.apk classes*.dex lib)
@@ -50,10 +75,12 @@ cp "$tmp/base.apk" "$tmp/arm64.apk"
 zip -qd "$tmp/arm64.apk" 'lib/armeabi-v7a/*' 'lib/x86/*' 'lib/x86_64/*'
 # Only explicitly requested ARM64 distributions preload a signed runtime.
 if [[ -n "${GENIE_PRELOAD_CODEX_APK:-}" ]]; then
+  mark_stage runtime-stage
   python3 android/provider/stage.py "$GENIE_PRELOAD_CODEX_APK" --out "$tmp/preload"
   (cd "$tmp/preload" && zip -q -9 -r "$tmp/arm64.apk" lib assets)
   unzip -p "$tmp/arm64.apk" lib/arm64-v8a/libcodex_app_server.so | cmp - "$tmp/preload/lib/arm64-v8a/libcodex_app_server.so"
 fi
+mark_stage key
 if [[ -n "${GENIE_QA_KEY:-}" ]]; then
   printf '%s' "$GENIE_QA_KEY" | base64 -d > "$tmp/qa.jks"
 else
@@ -61,8 +88,11 @@ else
   keytool -genkeypair -keystore "$tmp/qa.jks" -alias qa -keyalg RSA -keysize 2048 -validity 30 -storepass:env GENIE_QA_PASS -dname "CN=Local Genie Test"
 fi
 sign_genie_package() {
+  mark_stage "$3-align"
   zipalign -f 4 "$tmp/$1.apk" "$tmp/unsigned.apk"
+  mark_stage "$3-sign"
   apksigner sign --ks "$tmp/qa.jks" --ks-pass env:GENIE_QA_PASS --out "$out/$2.apk" "$tmp/unsigned.apk"
+  mark_stage "$3-content"
   unzip -p "$out/$2.apk" assets/fonts/emoji.woff2 | cmp - src/chat/emoji.woff2
   # AssetFileDescriptor requires uncompressed APK entries for bounded seeks.
   python3 - "$out/$2.apk" "$tmp/assets/art" <<'PY_ART'
@@ -75,6 +105,7 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
             raise SystemExit('Invalid Android artwork asset ' + path.name)
 PY_ART
 }
-sign_genie_package arm64 Genie-arm64
-sign_genie_package base Genie
+sign_genie_package arm64 Genie-arm64 arm64
+sign_genie_package base Genie universal
+mark_stage ui-sign
 java android/SignUI.java "$tmp/qa.jks" "$tmp/assets" "${GITHUB_RUN_NUMBER:-1}" "$out/Genie.ui"

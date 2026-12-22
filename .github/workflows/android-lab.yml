@@ -218,3 +218,12 @@ jobs:
           BUILD_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           CHECKS_APPROVAL: ${{ steps.checks.outputs.approval }}
         run: python3 -B android/publish_updates.py "$RUNNER_TEMP/qa"
+      - name: Save verification timings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Genie-publish-timing
+          path: ${{ runner.temp }}/qa/timing.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7

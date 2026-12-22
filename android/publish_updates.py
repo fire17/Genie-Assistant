@@ -1,4 +1,4 @@
-"""Advance the single public QA prerelease using standard build artifacts only."""
+"""Advance the public QA or isolated early development prerelease using standard build artifacts only."""
 import hashlib
 import json
 import os
@@ -18,6 +18,7 @@ from promotion_checks import API, REPO, recheck
 from ship import QA_CERT, gh
 
 TAG = 'genie-qa'
+DEV_TAG = 'genie-development'
 FEED = 'update.txt'
 ASSET = re.compile(r'Genie-([1-9][0-9]*)(?:(?:-arm64)?[.]apk|[.]ui)')
 MAX_BYTES = 256 * 1024 * 1024
@@ -128,14 +129,14 @@ def verify_ui(path, version, cert, apks):
     return hashlib.sha256(data).hexdigest()
 
 
-def release():
-    row = json.loads(gh('api', 'repos/{owner}/{repo}/releases/tags/'+TAG))
+def release(tag=TAG):
+    row = json.loads(gh('api', 'repos/{owner}/{repo}/releases/tags/'+tag))
     if not row['prerelease'] or row['draft']:
         raise ValueError('Expected the public QA prerelease')
     return {item['name']: item for item in row['assets']}
 
 
-def prune(assets, keep, feed_digest):
+def prune(assets, keep, feed_digest, tag=TAG):
     # Publication already succeeded. A transient GitHub error while deleting
     # obsolete files must not make an advertised update look like a failure.
     for name, original in assets.items():
@@ -146,7 +147,7 @@ def prune(assets, keep, feed_digest):
             try:
                 if delay:
                     time.sleep(delay)
-                    current = release()
+                    current = release(tag)
                     if current.get(FEED, {}).get('digest') != feed_digest:
                         print('::warning::Channel changed during cleanup. Retaining older downloads.')
                         return
@@ -155,7 +156,7 @@ def prune(assets, keep, feed_digest):
                     if current[name].get('digest') != original.get('digest'):
                         print('::warning::Asset changed during cleanup. Retaining older downloads.')
                         return
-                gh('release', 'delete-asset', TAG, name, '--yes')
+                gh('release', 'delete-asset', tag, name, '--yes')
                 break
             except (subprocess.SubprocessError, OSError):
                 continue
@@ -164,38 +165,58 @@ def prune(assets, keep, feed_digest):
             return
 
 
-def publish(root, version, files, *, checks, build):
+def publish(root, version, files, *, checks, build, development=False, timings=None):
     if not 0 < version <= 2147483647:
         raise ValueError('Invalid version')
 
+    tag = DEV_TAG if development else TAG
+    if development != (checks is None) or version != build[3] or (checks and checks[0] != build[0]):
+        raise ValueError('Channel approval does not match the build')
+
+    def timed(name, fn, *args):
+        started = time.time_ns() // 1_000_000
+        before = time.monotonic_ns()
+        status = 'failed'
+        try:
+            result = fn(*args)
+            status = 'success'
+            return result
+        finally:
+            if timings is not None:
+                duration = (time.monotonic_ns() - before) // 1_000_000
+                timings.append(dict(name=name, started_ms=started, ended_ms=started+duration,
+                                    duration_ms=duration, status=status))
+
     def gate():
         check_build(*build)
-        recheck(*checks)
+        if not development:
+            recheck(*checks)
 
     packages = []
     fields = ['qa1', str(version)]
     for folder, suffix in (('arm64', '-arm64'), ('universal', '')):
         original = root/folder/f'Genie{suffix}.apk'
-        sha, cert = verify(original, version, bool(suffix))
+        sha, cert = timed(folder+'-verify', verify, original, version, bool(suffix))
         check_package(files, original, sha)
         target = root/f'Genie-{version}{suffix}.apk'
         original.rename(target)
         fields.extend((str(target.stat().st_size), sha))
         packages.append((target, 'sha256:'+sha))
     ui = root/'ui'/'Genie.ui'
-    ui_digest = verify_ui(ui, version, cert, [item[0] for item in packages])
+    ui_digest = timed('ui-verify', verify_ui, ui, version, cert, [item[0] for item in packages])
     check_package(files, ui, ui_digest)
     ui_target = root/f'Genie-{version}.ui'
     ui.rename(ui_target)
-    packages.append((ui_target, 'sha256:'+ui_digest))
+    if not development:
+        packages.append((ui_target, 'sha256:'+ui_digest))
 
     gate()
     try:
-        assets = release()
+        assets = release(tag)
     except subprocess.CalledProcessError:
-        gh('release', 'create', TAG, '--prerelease', '--target', 'main', '--title', 'Android QA updates',
-           '--notes', 'Signed Genie Chat QA builds. The current build number and SHA-256 checksums are in update.txt.')
-        assets = release()
+        gh('release', 'create', tag, '--prerelease', '--target', 'main', '--title', 'Android Development' if development else 'Android QA updates',
+           '--notes', 'Signed early APKs for Dev. QA may still be running.' if development else 'Signed Genie Chat QA builds. The current build number and SHA-256 checksums are in update.txt.')
+        assets = release(tag)
     versions = {int(match[1]) for name in assets if (match := ASSET.fullmatch(name))}
     if any(number > version for number in versions):
         print('A newer build is already staged')
@@ -205,8 +226,8 @@ def publish(root, version, files, *, checks, build):
             raise ValueError('Cannot replace an existing build with different bytes')
     for package, digest in packages:
         if package.name not in assets:
-            gh('release', 'upload', TAG, str(package))
-    uploaded = release()
+            gh('release', 'upload', tag, str(package))
+    uploaded = release(tag)
     for package, digest in packages:
         if uploaded.get(package.name, {}).get('digest') != digest:
             raise ValueError('Published update checksum mismatch')
@@ -216,17 +237,27 @@ def publish(root, version, files, *, checks, build):
     feed.write_text(' '.join(fields)+'\n', encoding='ascii')
     # The upload API can see assets a phone cannot. Fetch the exact signed
     # bytes over the Android client's public URLs before switching the feed.
-    check_channel.check_assets(feed, ui_target, ui_digest)
+    if development:
+        check_channel.client('early-assets', feed)
+    else:
+        check_channel.check_assets(feed, ui_target, ui_digest)
+
+    def probe():
+        if development:
+            check_channel.client('early-feed', feed)
+        else:
+            check_channel.check_feed(feed)
+
     feed_digest = 'sha256:'+hashlib.sha256(feed.read_bytes()).hexdigest()
     if uploaded.get(FEED, {}).get('digest') == feed_digest:
         # Retrying after a propagation timeout must not take the feed offline.
         gate()
-        check_channel.check_feed(feed)
+        probe()
         return
     previous = None
     with tempfile.TemporaryDirectory() as backup:
         if FEED in uploaded:
-            gh('release', 'download', TAG, '--pattern', FEED, '--dir', backup)
+            gh('release', 'download', tag, '--pattern', FEED, '--dir', backup)
             old = re.match(rb'qa1 ([1-9][0-9]{0,9}) ', (Path(backup)/FEED).read_bytes())
             if old:
                 previous = int(old[1])
@@ -234,18 +265,18 @@ def publish(root, version, files, *, checks, build):
                     raise ValueError('Cannot replace an equal or newer advertised version')
         gate()
         try:
-            gh('release', 'upload', TAG, str(feed), '--clobber')
+            gh('release', 'upload', tag, str(feed), '--clobber')
         except subprocess.CalledProcessError:
-            if (Path(backup)/FEED).exists() and FEED not in release():
-                gh('release', 'upload', TAG, str(Path(backup)/FEED))
+            if (Path(backup)/FEED).exists() and FEED not in release(tag):
+                gh('release', 'upload', tag, str(Path(backup)/FEED))
             raise
-    if release()[FEED]['digest'] != feed_digest:
+    if release(tag)[FEED]['digest'] != feed_digest:
         raise ValueError('Published feed checksum mismatch')
-    check_channel.check_feed(feed)
+    probe()
     # A staged candidate may never have been advertised. Keep the previous
     # public version available to clients finishing a download during rollout.
     keep = {version, previous} if previous else sorted(versions | {version})[-2:]
-    prune(assets, keep, feed_digest)
+    prune(assets, keep, feed_digest, tag)
 
 
 if __name__ == '__main__':
@@ -257,9 +288,21 @@ if __name__ == '__main__':
     else:
         if os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('GITHUB_EVENT_NAME') != 'workflow_run':
             raise SystemExit('Expected the automatic publication workflow')
-        checks = (os.environ['BUILD_SHA'], os.environ['CHECKS_APPROVAL'])
+        development = os.environ.get('CHANNEL') == 'development'
+        if development and os.environ.get('GITHUB_WORKFLOW_REF', '') != (
+                REPO+'/.github/workflows/android-development.yml@refs/heads/main'):
+            raise SystemExit('Invalid development publisher')
+        checks = None if development else (os.environ['BUILD_SHA'], os.environ['CHECKS_APPROVAL'])
         version = int(os.environ['VERSION'])
-        build = (checks[0], int(os.environ['BUILD_ID']), int(os.environ['BUILD_ATTEMPT']), version)
+        build = (os.environ['BUILD_SHA'], int(os.environ['BUILD_ID']), int(os.environ['BUILD_ATTEMPT']), version)
         root = Path(sys.argv[1])
         files = read_manifest(root/'packages.json', *build)
-        publish(root, version, files, checks=checks, build=build)
+        stages = []
+        try:
+            publish(root, version, files, checks=checks, build=build, development=development, timings=stages)
+        finally:
+            try:
+                (root/'timing.json').write_text(json.dumps(dict(schema=1, sha=build[0], stages=stages,
+                    run=int(os.environ['GITHUB_RUN_ID']), attempt=int(os.environ['GITHUB_RUN_ATTEMPT']))))
+            except (OSError, KeyError, ValueError):
+                print('::warning::Verification timings unavailable')

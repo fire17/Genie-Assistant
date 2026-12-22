@@ -24,7 +24,7 @@ public final class PublicUpdates {
 
     private static UpdateFeed discover(boolean arm64, UpdateFeed expected) throws IOException {
         return retry("update.txt",()->{
-            UpdateFeed actual=UpdateFeed.latest(arm64,()->true);
+            UpdateFeed actual=UpdateFeed.channel(arm64,()->true,expected!=null&&expected.early);
             if(expected!=null&&!expected.sameApk(actual))throw new IOException();
             return actual;
         },2,5,12,20,30);
@@ -39,6 +39,20 @@ public final class PublicUpdates {
     }
 
     public static void main(String[] args) throws IOException {
+        if(args[0].equals("early-feed")||args[0].equals("early-assets")){
+            String data=new String(Files.readAllBytes(Paths.get(args[1])),StandardCharsets.US_ASCII);
+            for(boolean arm64:new boolean[]{true,false}){
+                UpdateFeed expected=UpdateFeed.parse(data,arm64,true);
+                if(args[0].equals("early-feed"))discover(arm64,expected);
+                else{
+                    File apk=File.createTempFile("genie-dev-", ".apk");
+                    try{retry(expected.name,()->{expected.download(apk,()->true);return null;},2,6);}
+                    finally{Files.deleteIfExists(apk.toPath());}
+                }
+            }
+            System.out.println(UpdateFeed.parse(data,true,true).version);
+            return;
+        }
         boolean live=args[0].equals("live");
         File dir=live?new File(args[1]):null;
         String manifest=live?null:new String(Files.readAllBytes(Paths.get(args[1])),StandardCharsets.US_ASCII);

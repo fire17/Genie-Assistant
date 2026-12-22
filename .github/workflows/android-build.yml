@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src/meta/**', 'android/meta.sh', 'src/whatsapp/*.go', 'src/whatsapp/go.*', 'src/whatsapp/cmd/android/**', 'android/whatsapp.sh', 'src/core/**', 'android/core/**', 'android/core.sh', 'android/app/**', 'android/telegram/**', 'src/panels/**', 'src/chat/photos/**', 'src/chat/emoji.woff2', 'src/chat/media/**', 'src/home.webp', 'src/duplex/backdrop.webp', 'android/res/**', 'android/AndroidManifest.xml', 'android/build.sh', 'android/PhotoAsset.java', 'android/SignUI.java', 'android/ui-host.py', 'android/deps.sh', 'android/native.sh', 'android/native.lock', 'docs/device/irohman_web*', 'android/pack.cjs', 'android/protocol.cjs', 'src/composer/engine/realtime-writer.js', 'docs/demo/index.html', '.github/workflows/android-build.yml']
+    paths: ['src/meta/**', 'android/meta.sh', 'src/whatsapp/*.go', 'src/whatsapp/go.*', 'src/whatsapp/cmd/android/**', 'android/whatsapp.sh', 'src/core/**', 'android/core/**', 'android/core.sh', 'android/app/**', 'android/telegram/**', 'src/panels/**', 'src/chat/photos/**', 'src/chat/emoji.woff2', 'src/chat/media/**', 'src/home.webp', 'src/duplex/backdrop.webp', 'android/res/**', 'android/AndroidManifest.xml', 'android/build.sh', 'android/build_timing.py', 'android/PhotoAsset.java', 'android/SignUI.java', 'android/ui-host.py', 'android/deps.sh', 'android/native.sh', 'android/native.lock', 'docs/device/irohman_web*', 'android/pack.cjs', 'android/protocol.cjs', 'src/composer/engine/realtime-writer.js', 'docs/demo/index.html', '.github/workflows/android-build.yml']
 permissions:
   contents: read
 jobs:
@@ -56,6 +56,7 @@ jobs:
           done
       - name: Package and sign
         env:
+          GENIE_BUILD_TIMING: 1
           GENIE_WA_LIBS: build/wa
           GENIE_QA_KEY: ${{ secrets.GENIE_QA_KEY }}
           GENIE_QA_PASS: ${{ secrets.GENIE_QA_PASS }}
@@ -90,4 +91,15 @@ jobs:
           path: build/Genie.ui
           if-no-files-found: error
           compression-level: 0
+          retention-days: 7
+      - name: Report build stages
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: Genie-build-timing
+          path: ${{ runner.temp }}/timing.json
+          if-no-files-found: ignore
+          overwrite: true
           retention-days: 7

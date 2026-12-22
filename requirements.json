@@ -3745,6 +3745,31 @@
               "note": "Build 270 reached the signed feed with the hosted device job skipped. The local observer selected a physical phone with active development sharing. Eleven routing tests cover fallback selection, timeout, reconnect and cancellation. Check a full mode change with an updated phone and companion."
             },
             {
+              "id": "R-DEV-TIMING",
+              "vision": 24,
+              "request": "Make agent development a real-time, continuously improving loop on the actual target. Measure every iteration and the full path to a working feature, visualize overlapping work and delays, and reduce avoidable human steering without sacrificing quality or consent.",
+              "progress": 65,
+              "quality": "test",
+              "priority": 0,
+              "note": "Job and step timestamps separate concurrent work from wait time. APK signing previously shared a step with packaging. New builds record bounded per-stage durations for Android and UI signing and verification. Validate timing artifacts and repeat the comparison on a real development device. No hundredfold speedup has been established."
+            },
+            {
+              "id": "R-DEV-STAGES",
+              "request": "Label releases by development, QA, beta readiness, stable or experiment. Support an optional non-identifying experiment cohort. Never infer readiness from a successful build.",
+              "progress": 20,
+              "quality": "test",
+              "priority": 1,
+              "note": "Separate development and QA publishing workflows. Verify the release history labels in both languages and the explicit promotion path."
+            },
+            {
+              "id": "R-DEV-EARLY",
+              "request": "Offer signed APKs to development phones as soon as the build is verified, independently of ordinary release checks. Require development mode and automatic updates. Preserve release controls, Android approval and normal QA and direct updates.",
+              "progress": 80,
+              "quality": "test",
+              "priority": 0,
+              "note": "An independent development workflow checks the exact owner build, release artifacts, signature and anonymous downloads. The Android client uses a separate development feed and rechecks APK identity and policy before review. Offline tests cover both APK choices, fallback, precedence, withdrawal, opt-out and cancellation. Verify publication and early receipt on an upgraded physical phone."
+            },
+            {
               "id": "R-DEV-AWAKE",
               "request": "Keep the display awake while Genie is in focus in development mode. Restore normal timeout behavior when focus is lost, Genie is paused or development ends. Preserve manual screen lock and independent media controls.",
               "progress": 90,

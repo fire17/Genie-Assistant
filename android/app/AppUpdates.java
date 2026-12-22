@@ -58,8 +58,12 @@ final class AppUpdates {
         if(screen!=chat||!chat.surface.releaseReady())return;
         synchronized(AppUpdates.class){prefs(chat).edit().putBoolean(DEVELOPMENT,on).apply();}
         developmentScreen(chat,chat.hasWindowFocus());
-        if(automaticTransfer)generation++;
-        if(!on){DevelopmentReview.cancel(chat);DeviceDevReturn.cancel(chat);}
+        // Invalidate any in-flight lookup or manual retry from the previous mode.
+        generation++;
+        if(!on){
+            DevelopmentReview.cancel(chat);DeviceDevReturn.cancel(chat);
+            if(ready!=null&&ready.early)remember(chat,null);
+        }
         deferred=false;
         publish();
         checkSoon();
@@ -207,7 +211,7 @@ final class AppUpdates {
         int page=UiUpdates.version(app);
         if(active.getAsBoolean()&&ReleaseControlClient.recover(app,page))UiUpdates.restoreBundled(app,page);
         long applied=Math.max(installed.getLongVersionCode(),UiUpdates.version(app));
-        UpdateFeed feed=UpdateFeed.latest(ARM64,active,DirectUpdates.key(app),version->{
+        UpdateFeed feed=UpdateFeed.latest(ARM64,active,DirectUpdates.key(app),enabled(app)&&development(app),version->{
             if(version<=applied)return 0;
             ReleaseControl.Decision action=ReleaseControlClient.decision(app,version,true);
             return action==ReleaseControl.Decision.OFFER?2:action==ReleaseControl.Decision.STAGE?1:0;
@@ -246,7 +250,7 @@ final class AppUpdates {
     private static void remember(Context app,UpdateFeed feed){
         // An active OTA can be newer than the installed APK. Skip the write
         // entirely rather than persisting and clearing it on every poll.
-        if(feed!=null&&!ReleaseControlClient.offered(app,feed.version))feed=null;
+        if(feed!=null&&(feed.early&&!development(app)||!ReleaseControlClient.offered(app,feed.version)))feed=null;
         if(feed!=null&&screen instanceof GenieChat){
             GenieSurface surface=((GenieChat)screen).surface;
             if(surface.releaseReady()&&feed.version<=surface.currentPage())feed=null;
@@ -407,7 +411,7 @@ final class AppUpdates {
         begin(chat,request,revision,false);
     }
     private static void begin(GenieChat chat,UpdateFeed request,int revision,boolean automatic){
-        if(installing||request==null||!enabled(chat)||!ReleaseControlClient.offered(chat,revision)||
+        if(installing||request==null||!enabled(chat)||request.early&&!development(chat)||!ReleaseControlClient.offered(chat,revision)||
                 !request.matches(revision,UiUpdates.installed(chat),chat.surface.currentPage())||
                 !chat.surface.releaseReady())return;
         if(automatic&&(!development(chat)||!reviewReady(chat)))return;
@@ -436,7 +440,7 @@ final class AppUpdates {
                 if(!request.sameApk(feed)||!ReleaseControlClient.offered(app,revision))outcome=Result.CHANGED;
                 else{
                     Result verified=prepare(app,feed,active,pending);
-                    if(verified==Result.APK&&(automatic||feed.direct)){
+                    if(verified==Result.APK&&(automatic||feed.direct||feed.early)){
                         candidate=discover(app,active);
                         if(!feed.sameApk(candidate))verified=Result.CHANGED;
                     }else if(verified==Result.APK||verified==Result.PAGE)ReleaseControlClient.refresh(app,active);
@@ -498,7 +502,7 @@ final class AppUpdates {
         int current=UiUpdates.installed(app);
         if(!active.getAsBoolean()||feed.version<=current)throw new IOException();
         int staged=UiUpdates.version(app);
-        if(staged==feed.version&&!feed.direct)return Result.PAGE;
+        if(staged==feed.version&&!feed.early&&!feed.direct)return Result.PAGE;
         if(!feed.newer(current,staged))throw new IOException();
         File dir=UpdateProvider.directory(app);
         if(!dir.isDirectory()&&!dir.mkdir())throw new IOException();
@@ -513,7 +517,7 @@ final class AppUpdates {
             }catch(IOException invalid){if(!apk.delete())throw invalid;}
         }
         pending.cache(new File(dir,feed.name+".ui"));
-        if(!feed.direct&&UiUpdates.stage(app,feed,current,active,pending))return Result.PAGE;
+        if(!feed.early&&!feed.direct&&UiUpdates.stage(app,feed,current,active,pending))return Result.PAGE;
         if(automaticTransfer&&!pm.canRequestPackageInstalls()&&!ReleaseControlClient.mayStage(app,feed.version))return Result.PERMISSION;
         if(!active.getAsBoolean()||dir.getUsableSpace()<2L*feed.bytes)throw new IOException();
         File part=new File(dir,"download.apk");
@@ -529,7 +533,7 @@ final class AppUpdates {
     private static void finish(Context app,int token,UpdateFeed feed,Result result,UiUpdates.Pending pending){
         boolean automatic=automaticTransfer;
         installing=automaticTransfer=false;
-        if(token!=generation||!enabled(app)||automatic&&!development(app)){
+        if(token!=generation||!enabled(app)||(automatic||feed!=null&&feed.early)&&!development(app)){
             if(automatic&&screen!=null&&enabled(app)&&development(app))checkSoon();
             publish();return;
         }

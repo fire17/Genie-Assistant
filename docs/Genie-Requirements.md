@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-22 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 173/502 done · 89% complete · 272/496 good or verified
+**Current work** · 173/505 done · 89% complete · 272/499 good or verified
 
 **Future scope** · 18 requests
 
@@ -1051,43 +1051,49 @@ Rank 1 · P0 · 1/23 done · 85% complete · 7/23 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 30/76 done · 88% complete · 43/75 good or verified
+Rank 4 · P0 · 30/79 done · 87% complete · 43/78 good or verified
 
 ### Independent build and delivery
 
-Rank 1 · P0 · 4/16 done · 93% complete · 7/16 good or verified
+Rank 1 · P0 · 4/19 done · 87% complete · 7/19 good or verified
 
-- [ ] **R122 · P1 · #12 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
+- [ ] **R122 · P1 · #15 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
 - [ ] **R123 · P0 · #2 · 99% · Needs testing** — Run checks in parallel and use their findings to improve subsequent builds.
   - Automatic promotion now requires all six Android jobs for the exact push, rechecked by attempt before publishing. Thirty offline policy and publisher tests pass, including a retry during upload. The lab installs its helper before measuring onboarding. Confirm the new gate on a hosted release.
-- [ ] **R124 · P1 · #10 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
+- [ ] **R124 · P1 · #12 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
   - The two test devices last reported builds 184 and 156. Build 186 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately. Host 156 needs a one-time APK update. Host 184 supports a signed interface update. Its active UI version still needs confirmation.
-- [x] **R297 · P1 · #14 · 100% · Verified** — Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.
+- [x] **R297 · P1 · #17 · 100% · Verified** — Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.
   - Build 186 from run 50581363848 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50581577517 verified the package and published a signed UI update. Check installation separately.
-- [x] **R189 · P1 · #15 · 100% · Verified** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
+- [x] **R189 · P1 · #18 · 100% · Verified** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
   - The phone verified the 18,655,422-byte signed ARM64 APK. It is 72.3% smaller than build 36. The universal APK is 61,697,335 bytes. All 28 shared payload files matched by SHA-256, with only 12 libraries for other CPUs omitted.
-- [x] **R260 · P1 · #16 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
+- [x] **R260 · P1 · #19 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
   - Temporary phone staging passed success, failure, signature rejection, concurrent transfer and explicit retention tests. Local generated APKs, obsolete fixtures and project-specific Go archives were cleared. Hosted artifacts remain available during their retention period.
 - [ ] **R308 · P0 · #1 · 96% · Needs a fix** — Check for Android updates by default on mobile data and Wi-Fi every minute while active and periodically in the background. Offer the exact release in a small top banner and wait for a tap before transferring or installing.
   - Foreground and scheduled checks fetch only metadata. The welcome screen and Releases work before pairing. Check now respects opt-out. Tests cover persisted offers, offline restart, stale releases, cancellation and permission return. Lab 50826526465 verified APK 220 waited for a tap on cellular, checked 223 against the public digest and reached Android approval without installing. Public package signatures verified for 243 and 244. During a rapid channel change anonymous checks briefly saw the previous feed. Recheck physical banner visibility and timing in focused idle, busy and search states. Verify approval and return on physical phones.
-- [ ] **R391 · P1 · #13 · 99% · Verified** — Show a compact, cheerful update banner in the inbox, a browsable release history, and a one-time summary of changes after the new version becomes active. Align Search and the update banner to both edges of the Main source row. Keep inbox Search borderless at rest and during input, with a visible focus indicator.
+- [ ] **R391 · P1 · #16 · 99% · Verified** — Show a compact, cheerful update banner in the inbox, a browsable release history, and a one-time summary of changes after the new version becomes active. Align Search and the update banner to both edges of the Main source row. Keep inbox Search borderless at rest and during input, with a visible focus indicator.
   - The inbox banner and Search share the Main row inset. Android fixtures check the borderless field and focus icon in both directions. English and Hebrew Android fixtures verified both edges at widths of 320, 390 and 430, including install and retry states. Signed emulators covered Android activation. Chrome and WebKit covered a welcome screen update, stale downloads, two windows, offline restarts and one-time notes. Verify the first launch after updating physical devices.
 - [ ] **R309 · P0 · #3 · 97% · Needs testing** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
   - Lab 50823753848 published the signed 1,017,848-byte UI for Android 223 and both APKs. Unpaired guests upgraded from 219 to UI 220 and from 222 to UI 223 over cellular. Offline tests cover signature, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. Verify interrupted updates on physical phones and distribution to native desktop clients.
-- [x] **R441 · P0 · #9 · 100% · Verified** — Publish signed OTA and full APK updates once for all Android QA clients. Allow discovery and download without an account, a Genie Link pairing or an online owner system.
+- [x] **R441 · P0 · #11 · 100% · Verified** — Publish signed OTA and full APK updates once for all Android QA clients. Allow discovery and download without an account, a Genie Link pairing or an online owner system.
   - Lab 50823753848 published release 223. Android’s public transport fetched and verified the signed UI, ARM64 and universal APKs without credentials. Unpaired cellular guests verified both update paths in runs 50826526465 and 50826801061. The owner command reports the actual channel version. Offline tests cover partial publication, retries, stale manifests and cleanup failures.
 - [ ] **R-DEV-UPDATES · P0 · #4 · 88% · Needs testing** — Keep tap-to-update and release notes for regular users. In development mode, automatically check, download and apply compatible updates when idle, show progress and confirm the active version. In development, promptly open Android review for verified APKs even when another app is foreground, where the OS permits. Preserve system approval, avoid repeated prompts after cancellation and resume development after replacement.
   - Native compilation and updater contract checks passed for regular and development modes, cancellation, APK review, background requests and OTA activation. Verify real Android review and return with an active developer share. Android may restrict opening over another app.
 - [ ] **R-DEV-ROUTING · P0 · #5 · 89% · Needs testing** — Automatically use only the selected physical Android phone for device testing during development. When development is explicitly off, allow an asynchronous server comparison. Changing modes must not require a developer command. Results are diagnostic and must never gate feature work or distribution. Keep signature and package integrity checks.
   - Build 270 reached the signed feed with the hosted device job skipped. The local observer selected a physical phone with active development sharing. Eleven routing tests cover fallback selection, timeout, reconnect and cancellation. Check a full mode change with an updated phone and companion.
-- [ ] **R-DEV-AWAKE · P1 · #11 · 90% · Needs testing** — Keep the display awake while Genie is in focus in development mode. Restore normal timeout behavior when focus is lost, Genie is paused or development ends. Preserve manual screen lock and independent media controls.
+- [ ] **R-DEV-TIMING · P0 · #6 · 65% · Needs testing** — Make agent development a real-time, continuously improving loop on the actual target. Measure every iteration and the full path to a working feature, visualize overlapping work and delays, and reduce avoidable human steering without sacrificing quality or consent.
+  - Job and step timestamps separate concurrent work from wait time. APK signing previously shared a step with packaging. New builds record bounded per-stage durations for Android and UI signing and verification. Validate timing artifacts and repeat the comparison on a real development device. No hundredfold speedup has been established.
+- [ ] **R-DEV-STAGES · P1 · #13 · 20% · Needs testing** — Label releases by development, QA, beta readiness, stable or experiment. Support an optional non-identifying experiment cohort. Never infer readiness from a successful build.
+  - Separate development and QA publishing workflows. Verify the release history labels in both languages and the explicit promotion path.
+- [ ] **R-DEV-EARLY · P0 · #7 · 80% · Needs testing** — Offer signed APKs to development phones as soon as the build is verified, independently of ordinary release checks. Require development mode and automatic updates. Preserve release controls, Android approval and normal QA and direct updates.
+  - An independent development workflow checks the exact owner build, release artifacts, signature and anonymous downloads. The Android client uses a separate development feed and rechecks APK identity and policy before review. Offline tests cover both APK choices, fallback, precedence, withdrawal, opt-out and cancellation. Verify publication and early receipt on an upgraded physical phone.
+- [ ] **R-DEV-AWAKE · P1 · #14 · 90% · Needs testing** — Keep the display awake while Genie is in focus in development mode. Restore normal timeout behavior when focus is lost, Genie is paused or development ends. Preserve manual screen lock and independent media controls.
   - The app view owns the request independently of system settings and other windows. Controller checks cover opt-in, pause, delayed focus, resume, replacement and opt-out. The release switch explains the behavior in English and Hebrew. Verify idle timeout and manual lock on a physical phone.
-- [ ] **R-PARALLEL-DELIVERY · P0 · #8 · 92% · Verified** — Let agents develop and submit reviewed changes independently. Batch compatible updates in one release, regenerate shared artifacts, preserve each task and route actual conflicts back to their authors without blocking unrelated work.
+- [ ] **R-PARALLEL-DELIVERY · P0 · #10 · 92% · Verified** — Let agents develop and submit reviewed changes independently. Batch compatible updates in one release, regenerate shared artifacts, preserve each task and route actual conflicts back to their authors without blocking unrelated work.
   - Three concurrent submissions, including two independent edits of the same tracker, produced one confirmed remote commit (c6d8ec9). Tests cover detached workers, interrupted pushes, branch races, conflicting decisions, invalid inputs and recovery. Check Android release grouping under competing manual build dispatches and review semantic interactions on the real target.
-- [ ] **R-DIRECT-UPDATES · P0 · #6 · 82% · Needs testing** — Offer signed Android packages to one opted-in installation or a chosen group through Genie Updates without a companion or a linked computer. Support prompt native delivery on the regular and targeted channels without transferring an APK through the voice link. Distinguish an offered version from the installed binary and healthy UI.
+- [ ] **R-DIRECT-UPDATES · P0 · #8 · 82% · Needs testing** — Offer signed Android packages to one opted-in installation or a chosen group through Genie Updates without a companion or a linked computer. Support prompt native delivery on the regular and targeted channels without transferring an APK through the voice link. Distinguish an offered version from the installed binary and healthy UI.
   - Signed package manifests bind both APKs and the UI to the exact commit, version, run and attempt for ordinary and targeted offers. Direct package mismatch and audience checks passed. Verify a targeted offer and automatic discovery on physical devices.
-- [ ] **R-RELEASE-CONTROL · P0 · #7 · 64% · Needs testing** — Allow authorized operators to freeze, cancel or stage a hidden update for a timed reveal, select stable progressive or A/B cohorts, and restore a working baseline on affected installations.
+- [ ] **R-RELEASE-CONTROL · P0 · #9 · 64% · Needs testing** — Allow authorized operators to freeze, cancel or stage a hidden update for a timed reveal, select stable progressive or A/B cohorts, and restore a working baseline on affected installations.
   - Signed release policy, staged visibility, freeze, withdrawal, stable rollout buckets and return to the bundled UI are integrated. Native recovery still requires a signed forward build. Check publication, adoption, offline recovery and resumed rollout on real devices.
 
 ### Android digital assistant

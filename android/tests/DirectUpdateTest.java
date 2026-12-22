@@ -8,7 +8,7 @@ import javax.net.ssl.HttpsURLConnection;
 
 /** The manifests come from the Python publisher on stdin. No external I/O. */
 public final class DirectUpdateTest {
-    private static String regular,offer;
+    private static String regular,offer,early;
     private static int publicReads,directReads;
     private static final String ROOT="/fire17/Genie-Assistant/releases/download/";
     private static void check(boolean ok){if(!ok)throw new AssertionError();}
@@ -28,6 +28,9 @@ public final class DirectUpdateTest {
             }else check(url.getQuery()==null);
             String body;
             switch(url.getPath()){
+                case ROOT+"genie-development/update.txt": body=early;break;
+                case ROOT+"genie-development/Genie-101-arm64.apk": body="arm";break;
+                case ROOT+"genie-development/Genie-101.apk": body="all";break;
                 case ROOT+"genie-qa/update.txt": publicReads++;body=regular;break;
                 case ROOT+"genie-direct/offers.txt": directReads++;body=offer;break;
                 case ROOT+"genie-direct/Genie-101-arm64.apk": body="arm";break;
@@ -68,6 +71,16 @@ public final class DirectUpdateTest {
         check(!a.accepts(100,"wrong",101,UpdateFeed.SIGNER));
         download(a,"arm");
         download(b,"all");
+        early=signed.split("\n")[1]+"\n";
+        UpdateFeed dev=UpdateFeed.latest(true,()->true,null,true,v->1);
+        check(dev.early&&!dev.direct&&dev.version==101&&dev.snapshot(100,1).isEmpty());
+        check(!dev.sameApk(a)&&!dev.sameApk(UpdateFeed.parse(early,true)));
+        download(dev,"arm");
+        download(UpdateFeed.latest(false,()->true,null,true,v->1),"all");
+        check(UpdateFeed.latest(true,()->true,first,true,v->1).direct);
+        check(!UpdateFeed.latest(true,()->true,null,true,v->v==101?0:1).early);
+        early="malformed";
+        check(UpdateFeed.latest(true,()->true,null,true,v->1).version==100);
         long issued=Long.parseLong(signed.split(" ")[1]);
         check(UpdateFeed.direct(signed,true,first,issued-1)==null);
         check(UpdateFeed.direct(signed,true,first,issued+3600)==null);
