@@ -606,13 +606,15 @@ final class PhoneCodexProtocol {
         void discardReplay(Object token){
             synchronized(replies){if(token==ticket){ticket=null;reply=null;}}
         }
-        // Only the host's closed set of acknowledgments after a one-shot return.
-        // The paired computer cannot provide speech text or arbitrary instructions.
-        synchronized boolean announceLab(boolean hebrew){
-            if(stopped||server==null)return false;
+        boolean announceLab(boolean hebrew){
+            return labAnswer(hebrew?"הסוכן במעבדה החזיר את האימוג׳י שביקשת.":"The Lab agent returned your requested emoji.");
+        }
+        // A one-shot answer goes to the original voice output, never back as user input.
+        synchronized boolean labAnswer(String text){
+            if(stopped||server==null||text==null||text.trim().isEmpty()||text.codePointCount(0,text.length())>160)return false;
             try{
                 server.send(obj("id",speechId--,"method","thread/realtime/appendSpeech",
-                    "params",obj("threadId",thread,"text",hebrew?"הסוכן במעבדה החזיר את האימוג׳י שביקשת.":"The Lab agent returned your requested emoji.")));
+                    "params",obj("threadId",thread,"text",text)));
                 return true;
             }catch(Exception ignored){return false;}
         }
@@ -696,7 +698,25 @@ final class PhoneCodexProtocol {
     // The v3 voice endpoint has no custom tools field. Its backing ephemeral
     // Codex thread can invoke dynamic tools through ordinary item/tool/call.
     // Speech and transcripts are never treated as calls.
-    static final String DEV_MODEL="gpt-live-1.2";
+    static String delegation(String raw){
+        if(raw==null||raw.length()>1600)return "";
+        StringBuilder out=new StringBuilder();
+        boolean visible=false;
+        for(int i=0;i<raw.length();){
+            int c=raw.codePointAt(i);i+=Character.charCount(c);
+            if(Character.isWhitespace(c)||Character.isSpaceChar(c))c=' ';
+            int kind=Character.getType(c);
+            if(kind==Character.FORMAT||c>=0xfe00&&c<=0xfe0f||c>=0xe0100&&c<=0xe01ef||
+                c==0x34f||c==0x115f||c==0x1160||c>=0x17b4&&c<=0x17b5||c>=0x180b&&c<=0x180f||
+                c==0x2800||c==0x3164||c==0xffa0)continue;
+            if(kind==Character.CONTROL||kind==Character.SURROGATE||kind==Character.PRIVATE_USE||kind==Character.UNASSIGNED)return "";
+            if(c!=' '&&kind!=Character.NON_SPACING_MARK&&kind!=Character.ENCLOSING_MARK&&kind!=Character.COMBINING_SPACING_MARK)visible=true;
+            out.appendCodePoint(c);
+        }
+        String value=out.toString().trim();
+        return visible&&value.codePointCount(0,value.length())<=400?value:"";
+    }
+    static final String DEV_MODEL=""; // Same automatic choice as Jerry.
     interface DevEmoji { boolean show(String tool,String emoji)throws Exception; }
     private static final class DevTools implements PhoneAgentTools {
         private final DevEmoji host;
@@ -707,12 +727,15 @@ final class PhoneCodexProtocol {
                 +"The user is the developer testing this on the actual phone. Our shared goal is to shorten "
                 +"the entire feature-to-phone cycle by 100x while keeping the app reliable. That is a goal, not a result. "
                 +"Your partner is the separate Codex development agent on the paired computer, called Lab, brain, "
-                +"המעבדה, המוח or הסוכן. The agent can develop and ship Genie. This proof can send only one "
-                +"requested emoji to that agent and receive an explicit tool action back. You cannot do its work for it. "
+                +"המעבדה, המוח or הסוכן. The agent can develop and ship Genie. "
+                +"When explicitly asked to delegate a task or ask the Lab, use your normal Codex handoff immediately and have the backing thread call send_to_agent once with the task. "
+                +"For an emoji demonstration call only the appropriate emoji tool instead. Include only the specific request in the user's language, at most 400 characters. "
+                +"Acknowledge it briefly aloud. Never invent the Lab's answer or claim delivery. "
+                +"Your local Codex thread cannot act for the external agent. "
                 +"There are two separate slots. The first is a local phone action via your backing Codex thread. "
                 +"The second slot only changes after the remote agent returns a matching action over Genie Link. "
                 +"The user is testing who acted and how fast. For both slots use two distinct calls if asked. "
-                +"Do not send general requests, personal data, transcripts or audio to the agent. Do not infer delivery. "
+                +"Do not forward unrelated conversation, sensitive data, transcripts or audio. Do not infer delivery. "
                 +"If asked who we are, explain the two roles. For ordinary conversation reply aloud without tools. "
                 +"Never speak tool syntax. Keep responses short and allow interruption. "
                 +"For explicit requests to show an emoji, use Codex delegation to invoke one function with one simple emoji. "
@@ -726,11 +749,19 @@ final class PhoneCodexProtocol {
         public JSONArray specs()throws Exception {
             JSONObject args=obj("type","object","additionalProperties",false,"required",new JSONArray().put("emoji"),
                 "properties",obj("emoji",obj("type","string","description","One simple emoji, e.g. 😊 or 🚀.")));
+            JSONObject message=obj("type","object","additionalProperties",false,"required",new JSONArray().put("message"),
+                "properties",obj("message",obj("type","string","maxLength",400)));
             return new JSONArray()
                 .put(obj("name","live_emoji","description","Show one emoji in the live phone view.","parameters",args))
-                .put(obj("name","lab_emoji","description","Send one emoji to the paired Lab.","parameters",args));
+                .put(obj("name","lab_emoji","description","Send one emoji to the paired Lab.","parameters",args))
+                .put(obj("name","send_to_agent","description","Delegate an explicit user request to the paired Lab developer.","parameters",message));
         }
         public JSONObject call(String name,JSONObject args)throws Exception {
+            if("send_to_agent".equals(name)){
+                String message=delegation(string(args,"message"));
+                boolean ok=args.length()==1&&!message.isEmpty()&&host.show(name,message);
+                return obj("success",ok,"text",ok?"Queued for the paired agent. Wait for a separate answer.":"Unavailable.");
+            }
             String emoji=string(args,"emoji");
             if(emoji.endsWith("\ufe0f"))emoji=emoji.substring(0,emoji.length()-1);
             int cp=emoji.isEmpty()?0:emoji.codePointAt(0);
@@ -763,11 +794,13 @@ final class PhoneCodexProtocol {
             "transport",obj("type","webrtc","sdp",offer),"prompt",persona,
             "initialItems",new JSONArray().put(obj("role","developer","text",persona)),
             "includeStartupContext",false,"clientManagedHandoffs",false,"flushTranscriptTailOnSessionEnd",false);
+        if(dev!=null)params.put("realtimeStartInstructions","Speak aloud in the user’s language. Ask briefly how you can help. Use Codex delegation for explicit Lab requests.");
         // Match Codex v3's published 1.1 ID. Auto leaves the choice with Codex.
         if(!model.isEmpty())params.put("model","gpt-live-1.1".equals(model)?"gpt-live-1.1-codex":model);
         state.start(this,thread,obj("id",++seq,"method","thread/realtime/start","params",params));
         boolean accepted=false,answered=false;
         String pending=null,turn="";
+        Set<String> handed=new LinkedHashSet<>();
         try{
             while(true){
                 JSONObject frame=receive(workspace!=null);
@@ -797,6 +830,20 @@ final class PhoneCodexProtocol {
                         break;
                     case "turn/completed":
                         if(turn.equals(string(p.optJSONObject("turn"),"id")))turn="";
+                        break;
+                    case "thread/realtime/item/started":
+                    case "thread/realtime/item/completed":
+                    case "thread/realtime/itemAdded":
+                        if(workspace!=null&&accepted&&answered){
+                            JSONObject item=p.optJSONObject("item");
+                            if(!"turnInputAccepted".equals(string(item,"type")))break;
+                            String id=string(item,"handoffId"),legacy=string(item,"handoff_id"),mode=string(item,"mode");
+                            if(id.isEmpty())id=legacy;
+                            if(!legacy.isEmpty()&&!id.equals(legacy))break;
+                            if(id.isEmpty()||id.length()>128||!("start".equals(mode)||"steer".equals(mode))||!handed.add(id))break;
+                            if(handed.size()>64)handed.remove(handed.iterator().next());
+                            sink.event("handoff",mode); // A local turn is not authorization to forward its input.
+                        }
                         break;
                     case "thread/realtime/sdp":
                         String sdp=string(p,"sdp");

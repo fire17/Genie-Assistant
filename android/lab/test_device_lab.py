@@ -28,7 +28,9 @@ class LabProjection(unittest.TestCase):
         raw=dict(screen='inbox',phase='idle',devText='untrusted')
         baseline=dev.project('inspect',raw)
         self.assertFalse(set(baseline)&{'devLive','devFault','devText'})
-        for field,labels in [('devLive','idle attempt requested connecting listening speaking local pending returned failed blocked ended'),
+        for field,labels in [('devRoute','muted headset speaker earpiece unknown focus-denied interrupted'),
+                             ('devHandoff','idle pending accepted returned expired failed'),
+                             ('devLive','idle attempt requested connecting listening speaking local pending returned failed blocked ended'),
                              ('devFault','live-model mic busy account live-start live-sdp live-event limit blocked timeout unknown none')]:
             for label in labels.split():
                 data=dict(raw,**{field:label})
@@ -65,6 +67,18 @@ class LabProjection(unittest.TestCase):
         for suffix in ('FF','ff','4A','4','41\n','20','4142.stop','edb080'):
             self.assertFalse(dev.is_bulletin('bulletin.'+suffix))
 
+    def test_only_handoff_poll_sees_explicit_bounded_request(self):
+        raw=dict(ok=True,id=ID,input='😀'*400,screen='inbox',phase='idle',handoff=True,other='secret')
+        self.assertEqual(dev.project('handoff.poll',raw),dict(ok=True,id=ID,input=raw['input']))
+        self.assertNotIn('input',dev.project('inspect',raw))
+        self.assertTrue(dev.project('inspect',raw)['handoff'])
+        self.assertNotIn('handoff',dev.project('frame',raw))
+        self.assertNotIn('handoff',dev.project('inspect',dict(raw,handoff=1)))
+        for bad in ('',' ','a'*401,'x\n','x\u200d','x\u202e',1,[],None):
+            with self.assertRaises(ValueError):dev.project('handoff.poll',dict(raw,input=bad))
+        for bad in ('','41FF','41.','c0ff','41'*161,'0a'):
+            self.assertFalse(dev.handoff_reply('respond.'+ID+'.'+bad))
+
     def test_no_message_in_diagnostics(self):
         raw=dict(ok=True,screen='inbox',phase='idle',lab=True,id=ID,emoji='1f680',text='untrusted',actions=[OP])
         for op in ('inspect','frame'):
@@ -93,8 +107,10 @@ class LocalChannel:
         if raw==b'ready':return
         seq,op=raw.decode().split(' ',1)
         self.calls.append(op)
-        if op=='inspect':reply=dict(screen='inbox',phase='idle',lab=self.capable,bulletin=self.capable)
+        if op=='inspect':reply=dict(screen='inbox',phase='idle',lab=self.capable,bulletin=self.capable,handoff=self.capable)
         elif dev.is_bulletin(op):reply=dict(ok=True,text='untrusted')
+        elif op=='handoff.poll':reply=dict(ok=True,id=ID,input='request')
+        elif dev.handoff_reply(op):reply=dict(ok=True,text='private')
         elif op=='lab.poll':reply=self.offer
         elif op==OP:reply=dict(ok=True)
         else:raise AssertionError('unexpected operation')
@@ -138,12 +154,23 @@ class LocalScope(unittest.IsolatedAsyncioTestCase):
                 notice='😀'.encode()*160
                 op=dev.bulletin_op(notice)
                 self.assertEqual(await call(op),dict(ok=False))
+                self.assertEqual(await call('handoff.poll'),dict(error='unsupported'))
                 self.assertEqual(link.calls,['inspect'])
                 link.capable=True
                 self.assertEqual(await dev.bulletin(root,notice),dict(ok=True))
                 self.assertEqual(await call(op),dict(ok=False))
                 self.assertIn('error',await dev.request(root,op))
                 self.assertEqual(link.calls.count(op),1)
+                answer='respond.'+ID+'.'+notice.hex()
+                self.assertIn('error',await dev.request(root,'handoff.poll'))
+                self.assertIn('error',await call(answer))
+                self.assertEqual(await call('handoff.poll'),dict(ok=True,id=ID,input='request'))
+                self.assertIn('error',await call(answer.replace(ID,'b'*16)))
+                self.assertIn('error',await dev.request(root,answer))
+                self.assertEqual(await call(answer),dict(ok=True))
+                self.assertIn('error',await call(answer))
+                self.assertEqual(await call('handoff.poll'),dict(ok=True))
+                self.assertEqual(link.calls.count(answer),1)
                 await call('inspect')
                 self.assertIn('error',await call(OP))
                 self.assertEqual(await call('lab.poll'),link.offer)

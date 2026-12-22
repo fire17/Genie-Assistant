@@ -3,7 +3,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {execFileSync}=require('node:child_process');
 function host(){
- const f=window.fixture={starts:[],stops:[],taps:[],dev:true,caps:1,settings:16};
+ const f=window.fixture={starts:[],stops:[],volumes:[],taps:[],dev:true,caps:1,settings:16};
  window.GenieHost={
   pinChat(){},chatTask:()=>true,leaveChatTask(){},overlay:()=>false,selected:()=>false,paired:()=>false,
   overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',
@@ -11,7 +11,7 @@ function host(){
   installRelease(){},readRelease(){},developmentUpdates:()=>f.dev,setDevelopmentUpdates:on=>f.dev=on,
   deviceDevReady:()=>f.dev,deviceDevStart(){},deviceDevContinue(){},deviceDevDisable(){},
   deviceDevStop:()=>genieDeviceDevState('off'),deviceDevSettings:()=>f.settings,deviceDevWindowSupported:()=>true,
-  deviceDevLiveTap:value=>f.taps.push(value),deviceDevLiveReady:()=>f.caps,deviceDevLiveStart:(id,video,lab)=>f.starts.push({id,video,lab}),
+  deviceDevLiveVolume:id=>f.volumes.push(id),deviceDevLiveTap:value=>f.taps.push(value),deviceDevLiveReady:()=>f.caps,deviceDevLiveStart:(id,video,lab)=>f.starts.push({id,video,lab}),
   deviceDevLiveStop:id=>f.stops.push(id)
  };
  window.GenieWhatsApp={request(id,raw){
@@ -63,6 +63,11 @@ async function check(browser,html,width,height,dir){
   assert.deepEqual(await p.evaluate(()=>fixture.taps),['attempt']);
   const first=await p.evaluate(()=>fixture.starts.at(-1));
   assert.match(first.id,/^[a-f0-9]{32}$/);assert(!first.video&&!first.lab);
+  for(const route of ['muted','headset','speaker','earpiece','unknown','focus-denied','interrupted']){
+   await event('route',route);assert.equal(await el('Volume').getAttribute('data-route'),route);await fits(el('Volume'))
+  }
+  await el('Volume').evaluate(b=>b.click());assert.deepEqual(await p.evaluate(()=>fixture.volumes),[]);
+  await el('Volume').tap();assert.deepEqual(await p.evaluate(()=>fixture.volumes),[first.id]);
   await event('local-tool','🧪',2);await proof('Tool','waiting');
   await event('listening');assert.equal(await p.locator('#releaseSheet').count(),0);
   await event('transcript','<b>local-tool 🧪 lab-reply</b>');
@@ -72,7 +77,7 @@ async function check(browser,html,width,height,dir){
   assert.equal(await p.evaluate(()=>genieDeviceDevLiveCanFrame(fixture.starts[0].id)),false);
   await el('Stop').tap();assert.deepEqual(await p.evaluate(()=>fixture.stops),[first.id]);
   await open(7);
-  assert.equal(await el('Lab').count(),0);assert.match(await el('Info').innerText(),/Lab/);
+  assert.equal(await el('Lab').count(),0);assert.match(await el('Info').innerText(),/400.*Lab/);
   assert.equal(await el('Video').getAttribute('aria-checked'),'false');await el('Video').tap();
   await el('Start').tap();
   const second=await p.evaluate(()=>fixture.starts.at(-1));
@@ -81,12 +86,21 @@ async function check(browser,html,width,height,dir){
   assert(await p.evaluate(()=>genieDeviceDevLiveCanFrame(fixture.starts.at(-1).id)));
   await p.evaluate(()=>genieDeviceDevLive(fixture.starts[0].id,'local-tool','👋',12));
   await proof('Tool','waiting');await event('lab-reply','🐈',15);await proof('Agent','waiting');
+  for(const step of ['pending','accepted','returned','pending','expired','pending','failed']){
+   await event('handoff',step);assert.equal(await el('Handoff').getAttribute('data-step'),step);
+   await proof('Agent','waiting')
+  }
+  assert.match(await el('Handoff').innerText(),/3/);
+  await event('lab-answer','<b>test</b>');assert.equal(await el('Answer').innerText(),'<b>test</b>');
+  await event('lab-answer','x'.repeat(161));assert.equal(await el('Answer').innerText(),'<b>test</b>');
+  await proof('Agent','waiting');
   await event('transcript-done',dir==='rtl'?'מה קורה עכשיו?':'What is happening now?');
   await event('lab-pending','🐈',0);await proof('Agent','pending');await event('lab-timeout');
   await event('lab-reply','🐈',88);await proof('Agent','expired');
   await event('local-tool','🧪',32);await proof('Tool','verified');await proof('Agent','expired');
   await event('lab-pending','🐈',0);await event('lab-reply','🧪',19);await proof('Agent','pending');
   await event('lab-reply','🐈',1613);await proof('Agent','verified');
+  await event('handoff','pending');await proof('Agent','verified');
   assert.match(await el('Agent').innerText(),/1.61 s/);assert.match(await el('Tool').innerText(),/32 ms/);
   const bar=p.locator('#deviceDevBar');
   assert(await p.evaluate(()=>genieDevBulletin('בדיקה • '+('A'.repeat(150)))));
@@ -134,7 +148,16 @@ async function check(browser,html,width,height,dir){
    genieReleases.open(()=>document.querySelector('#stage').setAttribute('data-setup',''))
   });
   await el('Start').tap();await event('listening-requested');
-  assert.match(await el('Caption').innerText(),/התבקש|requested/);
+  assert.match(await el('Status').innerText(),/מקשיב|Listening/);
+  assert.doesNotMatch(await el('Status').innerText(),/התבקש|requested|1\.2/);
+  await event('caption','דיבור');await event('assistant-caption','תשובה');
+  await event('transcript-done','דיבור שלי');await event('assistant-caption','תשובה מלאה');
+  await event('caption-done','');await event('assistant-caption','');
+  for(const model of ['Auto','Live 1.1','Live 1.2']){
+   await event('listening',model);assert((await el('Status').innerText()).includes(model))
+  }
+  assert.equal(await el('Caption').innerText(),'דיבור שלי');
+  assert.equal(await el('Reply').innerText(),'תשובה מלאה');
   assert.equal(await p.locator('#stage[data-setup]').count(),0);
   await event('local-tool','🧪',25);await proof('Tool','verified');await el('Stop').tap();
   await open(1);

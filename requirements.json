@@ -3832,19 +3832,19 @@
             },
             {
               "id": "R-DEV-LIVE-SESSION",
-              "request": "Start a separate on-phone Live 1.2 voice session by explicit choice during developer sharing. Validate the model, keep normal Jerry sessions independent, end voice on interruption and consider optional use without computer sharing. Explain the phone and development agent roles in spoken replies. After voice acceptance, combine development start and stop while protecting microphone consent.",
-              "progress": 65,
+              "request": "Start a separate on-phone Live 1.2 voice session by explicit choice during developer sharing. Validate the model, keep normal Jerry sessions independent, end voice on interruption and consider optional use without computer sharing. Explain the phone and development agent roles in spoken replies. After voice acceptance, combine development start and stop while protecting microphone consent. Use the same automatic model selection and native media playback as Jerry for the first combined trial. Show an actual model only when reported.",
+              "progress": 70,
               "quality": "test",
               "priority": 0,
-              "note": "Handle missing model metadata as requested, reject explicit mismatch, and close only the originating sheet on voice acceptance. An actual model and audio receipt on the phone remains open."
+              "note": "A session and upstream speech were observed. A media focus request, route label and volume control address silent playback. Audible output needs device verification."
             },
             {
               "id": "R-DEV-LIVE-CAPTIONS",
-              "request": "Stream partial and final user dictation during development calls, preserving Hebrew and English and clearing it on exit.",
-              "progress": 75,
+              "request": "Stream partial and final user dictation during development calls, preserving Hebrew and English and clearing it on exit. Show the assistant reply as it streams on a separate labeled line beside the latest user speech. Keep both visible between turns.",
+              "progress": 85,
               "quality": "test",
               "priority": 0,
-              "note": "Partial user text is coalesced for display and final text expires. No transcript is a tool command. Verify actual provider timing and interruptions on the target."
+              "note": "Two lines, RTL, interruption cleanup and confirmed or absent model metadata passed synthetic checks. Verify real responses."
             },
             {
               "id": "R-DEV-LIVE-VIDEO",
@@ -3864,19 +3864,19 @@
             },
             {
               "id": "R-DEV-LIVE-LAB",
-              "request": "Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent.",
-              "progress": 70,
+              "request": "Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent. Show each regular Live delegation as a native event, distinguishing local acceptance, actual Lab receipt and reply.",
+              "progress": 75,
               "quality": "test",
               "priority": 0,
-              "note": "The paired phone and listener negotiated the channel. A matching reply requests a bounded voice acknowledgment. Verify actual spoken delivery and playback. Open-ended voice handoff remains pending."
+              "note": "The Codex turn event indicates local delegation only. Explicit send_to_agent can queue a bounded request on the paired link. A separate reply can reach the screen and original speech service. End-to-end receipt, voice and remote emoji still need proof."
             },
             {
               "id": "R-DEV-LIVE-CONTEXT",
-              "request": "Support scoped real-time delegation of relevant transcript excerpts and later optional audio with separate consent.",
-              "progress": 10,
+              "request": "Support scoped real-time delegation of relevant transcript excerpts and later optional audio with separate consent. Forward explicit delegated requests to the active developer and return a short spoken and written response.",
+              "progress": 65,
               "quality": "test",
               "priority": 1,
-              "note": "Only the requested emoji and request ID are eligible on this path. General text and audio forwarding remain off."
+              "note": "A dedicated action carries up to 400 characters and a single reply up to 160 for 45 seconds. It does not read the ambient transcript. Live testing and optional audio remain open."
             },
             {
               "id": "R-DEV-LIVE-VISUAL",

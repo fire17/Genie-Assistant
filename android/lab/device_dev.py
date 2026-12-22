@@ -18,8 +18,11 @@ OPS=('inspect','frame','audio','audio.voice','audio.mic','audio.media',*ACTIONS,
 ROLES=set('button header list input bubble media panel row status'.split())
 ERRORS=set('inactive unavailable denied blocked busy stale oversize timeout failed unsupported invalid interrupted unsafe closed expired cancelled'.split())
 LAB_POLL='lab.poll'
+HANDOFF_POLL='handoff.poll'
 LAB_ID=re.compile('[0-9a-f]{16}')
 DEV_LABELS={
+    'devRoute':frozenset('muted headset speaker earpiece unknown focus-denied interrupted'.split()),
+    'devHandoff':frozenset('idle pending accepted returned expired failed'.split()),
     'devLive':frozenset('idle attempt requested connecting listening speaking local pending returned failed blocked ended'.split()),
     'devFault':frozenset('live-model mic busy account live-start live-sdp live-event limit blocked timeout unknown none'.split()),
 }
@@ -47,12 +50,26 @@ def lab_reply(op):
     return len(fields)==3 and bool(LAB_ID.fullmatch(fields[1])) and lab_emoji(fields[2])
 
 
+def plain(text,limit):
+    return (type(text) is str and 1<=len(text)<=limit and text.isprintable() and not BULLETIN_HIDDEN.search(text)
+            and any(c!=' ' and not unicodedata.category(c).startswith('M') for c in text))
+
+
+def handoff_reply(op):
+    if not op.startswith('respond.'):return False
+    fields=op.split('.')
+    return len(fields)==3 and bool(LAB_ID.fullmatch(fields[1])) and is_bulletin('bulletin.'+fields[2])
+
+
+def scoped(op):
+    return op in (LAB_POLL,HANDOFF_POLL) or lab_reply(op) or handoff_reply(op) or is_bulletin(op)
+
+
 def bulletin_op(data):
     if type(data) is not bytes or not 1<=len(data)<=640:return None
     try:text=data.decode('utf-8')
     except UnicodeDecodeError:return None
-    if len(text)>160 or not text.isprintable() or BULLETIN_HIDDEN.search(text):return None
-    if not any(c!=' ' and not unicodedata.category(c).startswith('M') for c in text):return None
+    if not plain(text,160):return None
     return 'bulletin.'+data.hex()
 
 
@@ -83,6 +100,12 @@ def project(op,value):
     if 'error' in value:
         e=value['error']
         return dict(error=e if e in ERRORS else 'failed')
+    if op==HANDOFF_POLL:
+        require(value.get('ok') is True)
+        if 'id' not in value and 'input' not in value:return dict(ok=True)
+        require(type(value.get('id')) is str and LAB_ID.fullmatch(value['id']) and plain(value.get('input'),400))
+        return dict(ok=True,id=value['id'],input=value['input'])
+    if op.startswith('respond.'):require(handoff_reply(op))
     if op==LAB_POLL:
         require(value.get('ok') is True)
         if 'id' not in value and 'emoji' not in value:return dict(ok=True)
@@ -101,6 +124,7 @@ def project(op,value):
         require(screen in ('inbox','menu','jerry','releases','other') and phase in ('idle','preview','setup','waiting','active'))
         out=dict(screen=screen,phase=phase)
         if op=='inspect':
+            if value.get('handoff') is True:out['handoff']=True
             if value.get('lab') is True:out['lab']=True
             if type(value.get('bulletin')) is bool:out['bulletin']=value['bulletin']
             for field in ('devAttempt','devStep'):
@@ -186,6 +210,9 @@ class Session:
         self.seq=0
         self.pending=None
         self.open=True
+        self.handoff_capable=False
+        self.handoff_expected=None
+        self.handoff_consumed=None
         self.lab_capable=False
         self.bulletin_capable=False
         self.lab_expected=None
@@ -205,7 +232,7 @@ class Session:
     async def rpc(self,op,reader,writer,owns):
         # Drop competing polls. Let an action or signed preview take a slot after
         # one viewer read, without replaying a request already sent to Android.
-        action=op in ACTIONS or lab_reply(op) or op.startswith('bulletin.')
+        action=op in ACTIONS or lab_reply(op) or op.startswith(('bulletin.','respond.'))
         if self.slot.locked() and not action and not op.startswith('page.'):return dict(error='busy')
         try:await asyncio.wait_for(self.slot.acquire(),.35 if action else 1.8)
         except TimeoutError:return dict(error='busy')
@@ -216,6 +243,12 @@ class Session:
         if not self.open or not owns():return dict(error='inactive')
         # Unknown operations close legacy streams. Only probe a phone which
         # explicitly advertised support on this lease. Consume before sending.
+        if op==HANDOFF_POLL and not self.handoff_capable:return dict(error='unsupported')
+        if op.startswith('respond.'):
+            if not self.handoff_capable or not handoff_reply(op) or op.split('.')[1]!=self.handoff_expected:
+                return dict(error='stale')
+            self.handoff_consumed=self.handoff_expected
+            self.handoff_expected=None
         if op==LAB_POLL and not self.lab_capable:return dict(error='unsupported')
         if op.startswith('bulletin.'):
             if not self.bulletin_capable or not is_bulletin(op):return dict(ok=False)
@@ -244,9 +277,16 @@ class Session:
             require(owns())
             data=project(op,json.loads(result))
             if op=='inspect':
+                self.handoff_capable=data.get('handoff') is True
+                if not self.handoff_capable:self.handoff_expected=None
                 self.bulletin_capable=data.get('bulletin') is True
                 self.lab_capable=data.get('lab') is True
                 if not self.lab_capable:self.lab_expected=None
+            elif op==HANDOFF_POLL:
+                self.handoff_expected=data.get('id')
+                if self.handoff_expected and self.handoff_expected==self.handoff_consumed:
+                    self.handoff_expected=None
+                    return dict(ok=True)
             elif op==LAB_POLL:
                 self.lab_expected=f"emoji.{data['id']}.{data['emoji']}" if 'id' in data else None
             return data
@@ -277,11 +317,11 @@ async def watch_connection(conn,directory,owns,update=None):
                 require(re.fullmatch('[a-f0-9]{16}',scope))
             upload=UPLOAD.fullmatch(op)
             require(op in (*OPS,*UPDATES,'status') or upload and int(upload[1])<=2147483647 and int(upload[2])<=LIMIT
-                    or scope and (op==LAB_POLL or lab_reply(op) or is_bulletin(op)))
+                    or scope and scoped(op))
             target=session
             require(owns())
             if op=='status':
-                result=dict(state='active',session=target.generation,labRelay=True) if target and target.open else dict(state='waiting')
+                result=dict(state='active',session=target.generation,labRelay=True,handoffRelay=True) if target and target.open else dict(state='waiting')
             elif op in UPDATES:
                 # Independent of the optional UI-sharing lease, no access to its stream.
                 require(scope is None and update)
@@ -301,7 +341,7 @@ async def watch_connection(conn,directory,owns,update=None):
     if path.exists():
         identity(path)
         path.unlink()
-    server=await asyncio.start_unix_server(local,path=str(path),limit=1320,backlog=4)
+    server=await asyncio.start_unix_server(local,path=str(path),limit=1340,backlog=4)
     os.chmod(path,0o600)
     bound=identity(path)
     try:
@@ -334,7 +374,7 @@ async def request(root,op,body=None,*,scope=None):
         reader,writer=await asyncio.wait_for(asyncio.open_unix_connection(str(path),limit=MAX+256),1)
         upload=UPLOAD.fullmatch(op)
         if upload:require(body is not None and len(body)==int(upload[2])<=LIMIT)
-        else:require((op in (*OPS,*UPDATES,'status') or scope and (op==LAB_POLL or lab_reply(op) or is_bulletin(op))) and body is None)
+        else:require((op in (*OPS,*UPDATES,'status') or scope and scoped(op)) and body is None)
         if scope is not None:require(re.fullmatch('[a-f0-9]{16}',scope))
         prefix='@'+scope+' ' if scope else ''
         writer.write((prefix+op).encode('ascii')+b'\n')
@@ -351,6 +391,7 @@ async def request(root,op,body=None,*,scope=None):
             if reply['state']=='active' and 'session' in reply:
                 require(re.fullmatch('[a-f0-9]{16}',reply['session']))
                 status=dict(state='active',session=reply['session'])
+                if reply.get('handoffRelay') is True:status['handoffRelay']=True
                 if reply.get('labRelay') is True:status['labRelay']=True
                 return status
             return dict(state=reply['state'])
@@ -523,6 +564,7 @@ async def main():
     elif op in ACTIONS:result=await action(args.directory,op,verify=args.verify)
     else:result=await request(args.directory,op,body)
     result.pop('session',None)
+    result.pop('handoffRelay',None)
     result.pop('labRelay',None)
     print(json.dumps(result,separators=(',',':')))
     return int('error' in result or result.get('ok') is False)

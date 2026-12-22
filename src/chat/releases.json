@@ -1,5 +1,21 @@
 [
   {
+    "version": 282,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בדיקת Live עם שמע מדיה כמו ג׳רי, שתי שורות תמלול וחיווי להעברה למעבדה"
+      ],
+      "en": [
+        "Test Live with Jerry’s media path, two caption lines and paired Lab replies"
+      ]
+    }
+  },
+  {
     "version": 281,
     "stage": "development",
     "title": {

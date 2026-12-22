@@ -669,6 +669,12 @@ final class PhoneProviders {
             if("end".equals(type)||allowed())listener.event(type,value);
             else fail("blocked");
         }
+        @Override void receive(String type,String value){
+            if(!"handoff".equals(type)){super.receive(type,value);return;}
+            if(valid())web.post(()->{
+                if(allowed()&&voice.started()&&running.get(CODEX)==turn)listener.event(type,value);
+            });
+        }
         @Override void open(String sdp)throws IOException {
             adapter.live(owner,model,sdp,null,state,this::receive,this::emoji);
         }
@@ -711,6 +717,16 @@ final class PhoneProviders {
             workers.execute(()->{
                 if(c.valid()&&running.get(CODEX)==c.turn&&c.owner.equals(codex.owner())&&c.valid())
                     c.state.announceLab(hebrew);
+            });
+        }catch(RejectedExecutionException ignored){}
+    }
+    void devLabAnswer(String key,String text){
+        CatCall c=cat;
+        if(c==null||c.jerry()||!c.key.equals(key)||!c.allowed()||!c.voice.started())return;
+        try{
+            workers.execute(()->{
+                if(c.valid()&&running.get(CODEX)==c.turn&&c.owner.equals(codex.owner())&&c.valid())
+                    c.state.labAnswer(text);
             });
         }catch(RejectedExecutionException ignored){}
     }

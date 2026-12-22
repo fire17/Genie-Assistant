@@ -1076,11 +1076,11 @@ Rank 1 · P0 · 1/23 done · 85% complete · 7/23 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 30/89 done · 83% complete · 43/86 good or verified
+Rank 4 · P0 · 30/89 done · 84% complete · 43/86 good or verified
 
 ### Independent build and delivery
 
-Rank 1 · P0 · 4/29 done · 74% complete · 7/27 good or verified
+Rank 1 · P0 · 4/29 done · 77% complete · 7/27 good or verified
 
 - [ ] **R122 · P1 · #23 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
@@ -1106,18 +1106,18 @@ Rank 1 · P0 · 4/29 done · 74% complete · 7/27 good or verified
   - Native compilation and updater contract checks passed for regular and development modes, cancellation, APK review, background requests and OTA activation. Verify real Android review and return with an active developer share. Android may restrict opening over another app.
 - [ ] **R-DEV-ROUTING · P0 · #5 · 89% · Needs testing** — Automatically use only the selected physical Android phone for device testing during development. When development is explicitly off, allow an asynchronous server comparison. Changing modes must not require a developer command. Results are diagnostic and must never gate feature work or distribution. Keep signature and package integrity checks.
   - Build 270 reached the signed feed with the hosted device job skipped. The local observer selected a physical phone with active development sharing. Eleven routing tests cover fallback selection, timeout, reconnect and cancellation. Check a full mode change with an updated phone and companion.
-- [ ] **R-DEV-LIVE-SESSION · P0 · #6 · 65% · Needs testing** — Start a separate on-phone Live 1.2 voice session by explicit choice during developer sharing. Validate the model, keep normal Jerry sessions independent, end voice on interruption and consider optional use without computer sharing. Explain the phone and development agent roles in spoken replies. After voice acceptance, combine development start and stop while protecting microphone consent.
-  - Handle missing model metadata as requested, reject explicit mismatch, and close only the originating sheet on voice acceptance. An actual model and audio receipt on the phone remains open.
-- [ ] **R-DEV-LIVE-CAPTIONS · P0 · #7 · 75% · Needs testing** — Stream partial and final user dictation during development calls, preserving Hebrew and English and clearing it on exit.
-  - Partial user text is coalesced for display and final text expires. No transcript is a tool command. Verify actual provider timing and interruptions on the target.
+- [ ] **R-DEV-LIVE-SESSION · P0 · #6 · 70% · Needs testing** — Start a separate on-phone Live 1.2 voice session by explicit choice during developer sharing. Validate the model, keep normal Jerry sessions independent, end voice on interruption and consider optional use without computer sharing. Explain the phone and development agent roles in spoken replies. After voice acceptance, combine development start and stop while protecting microphone consent. Use the same automatic model selection and native media playback as Jerry for the first combined trial. Show an actual model only when reported.
+  - A session and upstream speech were observed. A media focus request, route label and volume control address silent playback. Audible output needs device verification.
+- [ ] **R-DEV-LIVE-CAPTIONS · P0 · #7 · 85% · Needs testing** — Stream partial and final user dictation during development calls, preserving Hebrew and English and clearing it on exit. Show the assistant reply as it streams on a separate labeled line beside the latest user speech. Keep both visible between turns.
+  - Two lines, RTL, interruption cleanup and confirmed or absent model metadata passed synthetic checks. Verify real responses.
 - [ ] **R-DEV-LIVE-VIDEO · P1 · #19 · 15% · Needs testing** — Offer explicit, revocable, app-only visual input to the live model during development. Never conflate paired viewing with model access.
   - A separate capability and consent boundary are present. The current Codex voice transport has no supported frame input. No frames are submitted to the model.
 - [ ] **R-DEV-LIVE-TOOL · P0 · #8 · 55% · Needs testing** — Prove a live model can invoke a local emoji display tool during speech, separately from delegated actions.
   - A typed request from the backing Codex thread drives the first indicator. Structured events, replay protection and stale-turn cases are tested. Direct live-model invocation and a physical result are unverified.
-- [ ] **R-DEV-LIVE-LAB · P0 · #9 · 70% · Needs testing** — Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent.
-  - The paired phone and listener negotiated the channel. A matching reply requests a bounded voice acknowledgment. Verify actual spoken delivery and playback. Open-ended voice handoff remains pending.
-- [ ] **R-DEV-LIVE-CONTEXT · P1 · #20 · 10% · Needs testing** — Support scoped real-time delegation of relevant transcript excerpts and later optional audio with separate consent.
-  - Only the requested emoji and request ID are eligible on this path. General text and audio forwarding remain off.
+- [ ] **R-DEV-LIVE-LAB · P0 · #9 · 75% · Needs testing** — Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent. Show each regular Live delegation as a native event, distinguishing local acceptance, actual Lab receipt and reply.
+  - The Codex turn event indicates local delegation only. Explicit send_to_agent can queue a bounded request on the paired link. A separate reply can reach the screen and original speech service. End-to-end receipt, voice and remote emoji still need proof.
+- [ ] **R-DEV-LIVE-CONTEXT · P1 · #20 · 65% · Needs testing** — Support scoped real-time delegation of relevant transcript excerpts and later optional audio with separate consent. Forward explicit delegated requests to the active developer and return a short spoken and written response.
+  - A dedicated action carries up to 400 characters and a single reply up to 160 for 45 seconds. It does not read the ambient transcript. Live testing and optional audio remain open.
 - [ ] **R-DEV-LIVE-VISUAL · P2 · #28 · 0% · Unrated** — After owner acceptance of both proofs, support visual-only live changes without a remote development agent.
   - Deferred for owner acceptance. No editing authorization is implied by a tool test.
 - [ ] **R-DEV-LIVE-ROUTE · P2 · #29 · 0% · Unrated** — Classify visual requests separately from feature development, then optionally route development to the authorized on-device Codex harness.
