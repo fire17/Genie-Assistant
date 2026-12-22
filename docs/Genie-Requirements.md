@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-22 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 172/475 done · 90% complete · 260/470 good or verified
+**Current work** · 172/479 done · 90% complete · 262/474 good or verified
 
 **Future scope** · 20 requests
 
@@ -85,11 +85,11 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 69/270 done · 91% complete · 133/268 good or verified
+Rank 10 · P0 · 69/274 done · 90% complete · 135/272 good or verified
 
 ### Navigation and lists
 
-Rank 4 · P0 · 24/34 done · 97% complete · 30/34 good or verified
+Rank 5 · P0 · 24/34 done · 97% complete · 30/34 good or verified
 
 - [x] **R022 · P2 · #24 · 100% · Looks good** — Show Chat, Wishes, Projects and Calls in reading order. Mirror the dock for RTL. Keep one Magic Line without a delayed duplicate during transitions.
   - Wishes now comes before Projects. The compact dock replaces the earlier launcher-height target. Navigation tests cover both directions, selected highlights, tap targets and keyboard focus. Verify physical accessibility traversal.
@@ -162,7 +162,7 @@ Rank 4 · P0 · 24/34 done · 97% complete · 30/34 good or verified
 
 ### Inside a conversation
 
-Rank 3 · P0 · 10/25 done · 89% complete · 13/25 good or verified
+Rank 4 · P0 · 10/25 done · 89% complete · 13/25 good or verified
 
 - [ ] **R028 · P0 · #1 · 95% · Looks good** — Hide the dock in an open chat. Keep the Magic Line directly above the message field with no intervening channel selector, including during keyboard and route changes.
   - The send route no longer occupies space between the line and the input. Checked the shared Hebrew and English thread layouts and the packaged narrow keyboard layout. Earlier inset tests covered 12 width and navigation combinations. Recheck live transitions on phones. The Magic Line hit target and visual layer now follow Android window bounds immediately. Rotation and split-screen behavior still need a physical phone check.
@@ -217,7 +217,7 @@ Rank 3 · P0 · 10/25 done · 89% complete · 13/25 good or verified
 
 ### Text composer and voice notes
 
-Rank 5 · P0 · 9/24 done · 93% complete · 10/24 good or verified
+Rank 6 · P0 · 9/24 done · 93% complete · 10/24 good or verified
 
 - [x] **R033 · P3 · #24 · 100% · Looks good** — Let the composer span the screen with the later requested small, balanced outer insets. Keep the button and the far end of the field equally comfortable to touch.
   - The input row uses balanced insets. Check narrow device sizes with large system text.
@@ -270,14 +270,22 @@ Rank 5 · P0 · 9/24 done · 93% complete · 10/24 good or verified
 
 ### Wishes and call history
 
-Rank 6 · P1 · 1/3 done · 70% complete · 1/3 good or verified
+Rank 2 · P0 · 1/7 done · 73% complete · 3/7 good or verified
 
-- [x] **R038 · P2 · #3 · 100% · Looks good** — Organize wishes by type and distinguish agent work from finished assets. Include images, video, generated apps and a library.
+- [x] **R038 · P2 · #7 · 100% · Looks good** — Organize wishes by type and distinguish agent work from finished assets. Include images, video, generated apps and a library.
   - Wish views include types, tasks, apps and a media library with sample content.
-- [ ] **R039 · P1 · #1 · 45% · Needs testing** — Keep trivial phone tasks lightweight. Track consequential requests, such as changing a restaurant reservation, through verified completion.
+- [ ] **R039 · P1 · #3 · 45% · Needs testing** — Keep trivial phone tasks lightweight. Track consequential requests, such as changing a restaurant reservation, through verified completion.
   - Status and task UI exist. Real reservation execution and independent completion checks remain open.
-- [ ] **R040 · P2 · #2 · 65% · Needs testing** — List recent and older calls with a path back to chat. Later, optionally open a scrollable half-screen conversation during live transcription.
+- [ ] **R040 · P2 · #5 · 65% · Needs testing** — List recent and older calls with a path back to chat. Later, optionally open a scrollable half-screen conversation during live transcription.
   - Recent and older calls have chat links. The optional half-screen transcript is deferred.
+- [ ] **R471 · P0 · #1 · 84% · Needs testing** — Bring offline CallRec to Android Calls. Start or stop a local recording, arm a phone call, see signal and time, and keep a visible notification with Stop.
+  - Synthetic tests cover one explicitly armed cellular call within 15 minutes, local microphone fallback, silence detection, stop, and interrupted WAV recovery. Verify audio on real devices and dual SIM. Android can withhold either side. Persistent automatic capture and external VoIP detection remain open.
+- [ ] **R472 · P0 · #2 · 93% · Looks good** — Record audio from both sides of an active WhatsApp call in Genie only on explicit request. Preserve mute and stop at hangup.
+  - Go and Java tests verify exact call routing, notification mute, PCM mix and stale call rejection. Packaged UI tests exercise start, cancel, stop and rotation. Verify audio, interruptions and notification controls on hardware.
+- [ ] **R473 · P1 · #4 · 92% · Looks good** — Keep a compact, offline Calls library with playback, search, labels, notes, favorites, sharing, removal and import of earlier CallRec audio.
+  - Synthetic tests cover RTL and narrow screens, seek and speed, sorting, notes and legacy filenames. Verify the original Android share sheet, document picker and playback with the system decoder. The private library uses no backup or network sync.
+- [ ] **R474 · P2 · #6 · 30% · Needs testing** — Keep transcription manual and replaceable. Defer connecting a transcription provider until one is selected. Preserve the preference for the linked ChatGPT plan.
+  - A disabled interface accepts only an explicit single-use request. Offline tests cover cancellation and refusing background requests. No transcription engine, account access or audio upload is enabled. Live transcripts, summaries and transcript navigation are deferred.
 
 ### Linked WhatsApp account
 
@@ -602,7 +610,7 @@ Rank 1 · P0 · 19/158 done · 90% complete · 61/157 good or verified
 
 ### AI provider chats
 
-Rank 2 · P0 · 5/24 done · 91% complete · 16/23 good or verified
+Rank 3 · P0 · 5/24 done · 91% complete · 16/23 good or verified
 
 - [x] **R363 · P1 · #22 · 100% · Verified** — Open a new agent conversation from Genie using a paired, owner-operated subscription host and a separate sign-in for each supported provider.
   - Packaged phone flows exercised in both directions through real Python routing and a simulated transport. Real private loopback pairing and a live Codex turn passed separately. Physical phone pairing remains a user step.

@@ -6,7 +6,7 @@ async function callsPanel(){
  const l=(he,en)=>rtl?he:en;
  const heading=pageTitle(peer?l('פרטי שיחה','Call details'):l('שיחות WhatsApp','WhatsApp calls'));
  heading.querySelector('.next').setAttribute('aria-label',peer?l('חזרה לרשימה','Back to calls'):l('חזרה לצ׳אט','Back to chats'));
- if(!peer)phoneControl(heading);
+ if(!peer)phoneControl(heading);else callRec.status(heading);
  const list=pageList();list.classList.add('waLog');
  const valid=()=>live&&attempt===account&&tab==='calls'&&list.isConnected;
  const labels={
@@ -86,6 +86,7 @@ async function callsPanel(){
    actions.append(chat,callButton(t,true));card.append(actions)
   }else card.append(node('small','',l('אין צ׳אט מקושר','No linked conversation')));
   list.append(card);
+  if(known)callRec.contact(card,t.name);
   let previous,selected;
   for(const e of entries){
    if(previous!==dateKey(e.at)){previous=dateKey(e.at);list.append(sectionTitle(day(e.at)))}

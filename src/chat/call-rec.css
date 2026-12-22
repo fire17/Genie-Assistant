@@ -1,0 +1,125 @@
+/* Recorder lives in the Calls dock. The small status bar keeps the phone
+   control and call filters accessible even while capturing. */
+#dockPage .crBar,#dockPage .crPlayer,#dockPage .crPrompt{
+ --shell:linear-gradient(115deg,#b6fff013,#dbbaff15);
+ background:var(--shell);border-radius:22px;
+ box-shadow:inset 0 0 0 1px #e8f3ff22,inset 0 1px #eaffff12,0 6px 14px #0d14351a
+}
+#dockPage :is(.crBar,.crLibrary,.crContact,.crImport,.crStar) svg{width:20px;height:20px;display:block}
+#dockPage .crBar{display:flex;align-items:center;flex:none;gap:6px;min-width:0;padding:6px 8px 6px 12px;min-height:56px}
+#dockPage>.crBar{margin:0 18px 9px}
+#dockPage .crMain{display:flex;flex:1;min-width:0;gap:10px;align-items:center;justify-content:start;text-align:start;min-height:44px;border-radius:16px}
+#dockPage .crCrest,#dockPage .crBadge{display:grid;flex:none;place-items:center;width:36px;height:36px;border-radius:50%;background:linear-gradient(130deg,#9effec,#d2c5ff);color:#1b2c4f}
+#dockPage .crCrest svg{width:23px;height:23px;stroke-width:2.3}
+.crHeading,.crSummary{display:grid;min-width:0;gap:1px}
+.crHeading :is(strong,small),.crSummary :is(strong,small),.crContext bdi{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.crHeading strong,.crSummary strong{font-size:16px;font-weight:620;line-height:1.3}
+.crHeading small,.crSummary small{font-size:13px;color:var(--quiet);line-height:1.3}
+#dockPage :is(.crRecord,.crStop,.crArm,.crImport,.crContact,.crMore,.crSettings,.crButtons button){
+ display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:22px;font-size:14px;line-height:1.22;gap:6px;
+ font-weight:590;padding:6px 12px;background:var(--wash);color:var(--pane);min-width:0
+}
+#dockPage .crBar :is(.crRecord,.crStop){background:#ffadb01a;color:#ffd1d7}
+.crRecord:before,.crStop:before{content:'';width:11px;height:11px;flex:none;border-radius:50%;background:#ff818e;box-shadow:0 0 0 2px #4f3b52,0 0 0 3.5px #ffacb7;margin-inline:4px}
+.crStop:before{background:#fff;border-radius:2px;box-shadow:none}
+#dockPage .crBar .crStop{background:#c42d4e;color:white}
+#dockPage .crBar[data-phase=recording]{background:linear-gradient(108deg,#ff87871d,#ca76ae18);box-shadow:inset 0 0 0 1px #ffa3ac54}
+.crMeter{display:flex;flex:none;align-items:center;direction:ltr;gap:2px;height:30px}
+.crMeter i{display:block;width:3px;background:#ff9fb3;border-radius:3px;height:3px;transition:height .24s ease}
+.crClock,.crDuration,.crTimes,.crSpeed{font-variant-numeric:tabular-nums;direction:ltr}
+.crClock{font-weight:550;font-size:16px;margin-inline:auto 4px}
+#dockPage .crImport{background:#a0ffea15;color:#aeffef;box-shadow:inset 0 0 0 1px #a3ffeb24}
+#dockPage .crContact{margin:8px auto 0;background:none}
+#dockPage .crContact svg{width:17px}
+.crError,.crResult{font-size:14px;line-height:1.4;margin:10px 3px;overflow-wrap:anywhere;color:#ffc0bc}
+#dockPage>.crError{margin:0 20px 10px}
+.crError:empty{display:none}
+#dockPage .crSettings{display:inline-flex;margin-inline-start:6px}
+.crResult{color:#abffeb}
+#dockPage .crLibrary{padding-top:5px;container-type:inline-size;container-name:recordings}
+#dockPage .crLibrary .crBar{padding-inline:10px;position:relative}
+#dockPage .crLibrary .crBar[data-phase=recording],#dockPage .crLibrary .crBar[data-phase=armed]{position:sticky;top:6px;z-index:2;background-color:#28324a}
+#dockPage .crLibrary .crMain{gap:7px}
+#dockPage .crLibrary .crBar.crAsking{padding:0}
+#dockPage .crLibrary .crAsking>:not(.crPrompt){display:none}
+#dockPage .crPrompt,#dockPage .crPlayer{padding:17px;width:100%;overflow-wrap:anywhere}
+.crPrompt strong,.crForm label{font-weight:600;font-size:16px}
+.crPrompt p,.crEmpty p{color:var(--quiet);font-size:15px;line-height:1.5;margin:6px 0}
+#dockPage .crButtons{display:flex;gap:7px;align-items:center;margin-top:14px}
+#dockPage .crButtons button{flex:1}
+#dockPage .crButtons :is(.crStart,.crSave,.crConfirm){flex:1.5;background:var(--silica);color:var(--ink)}
+#dockPage .crButtons .crDelete{color:#ffc2cc;background:#fe9eaa16}
+#dockPage .crButtons .crConfirm{background:#bd3050;color:#fff}
+#dockPage .crButtons svg{width:17px;height:17px}
+#dockPage .crContext{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--quiet)}
+.crContext bdi{flex:1;color:#fff}
+.crFilters,.crFind,.crTools,.crRow,.crItem,.crTransport,.crTimes{display:flex;align-items:center}
+.crFilters{gap:10px;margin:14px 0 4px}
+.crFind{flex:1;min-width:0;padding-inline:14px 9px;gap:9px;border-radius:18px;min-height:44px;color:var(--quiet);background:#10183154;box-shadow:inset 0 0 0 1px #ffffff22}
+#dockPage .crSearch{padding:0;border:0;outline:none;background:none;color:#fff;flex:1;min-width:0;min-height:44px;font:inherit;font-size:16px;unicode-bidi:plaintext}
+.crFind:focus-within{box-shadow:inset 0 0 0 1.5px var(--pane)}
+.crSearch::placeholder{color:var(--dim)}
+#dockPage :is(.crClear,.crFilter,.crStar){display:grid;place-items:center;border-radius:50%;height:44px;width:44px;color:var(--dim)}
+#dockPage .crFilter{background:#ffffff0e;box-shadow:inset 0 0 0 1px #ffffff22}
+#dockPage :is(.crStar,.crFilter)[aria-pressed=true] svg{fill:#ffe3ad;color:#ffe3ad}
+#dockPage .crFilter[aria-pressed=true]{background:#ffe3ad22}
+.crTools,.crTimes{justify-content:space-between;gap:8px}
+.crTools strong{font-size:14px;font-weight:550;color:var(--pane)}
+.crSort{min-height:44px;border:0;background:transparent;font:inherit;font-size:14px;color:var(--quiet);color-scheme:dark}
+#dockPage .crLibrary .pageSection{font-size:14px;margin:10px 0 1px;color:var(--quiet)}
+.crRow+.crRow{border-top:1px solid #e4edff14}
+#dockPage .crItem{flex:1;min-width:0;min-height:65px;gap:12px;justify-content:flex-start;text-align:start;border-radius:12px}
+.crSummary{flex:1;gap:4px}
+.crSummary strong,.crPlayer h3{text-align:match-parent}
+#dockPage .crSummary small svg{display:inline;width:14px;height:14px;vertical-align:middle;margin-inline-start:6px}
+#dockPage .crBadge{background:#cdafff1c;color:var(--pane);width:39px;height:39px;box-shadow:inset 0 0 0 1px #d9caff29}
+#dockPage .crBadge svg{width:16px;height:16px;fill:currentColor}
+.crDuration{font-size:14px;color:var(--quiet)}
+#dockPage .crOlder summary,#dockPage .crMore{display:flex;justify-content:space-between;align-items:center;min-height:48px;border-radius:16px;background:#ffffff0b;padding:8px 12px;color:var(--pane);margin-top:10px;cursor:pointer}
+.crOlder summary strong{font-size:15px;font-weight:550}
+.crOlder summary::-webkit-details-marker{display:none}
+.crOlder summary svg{transform:rotate(90deg)}
+.crOlder[open] summary svg{transform:rotate(-90deg)}
+#dockPage .crMore{justify-content:center;width:100%}
+.crEmpty{text-align:center;margin:36px auto;max-width:275px}
+#dockPage .crEmpty svg{width:45px;height:45px;margin:0 auto 13px;color:var(--pane)}
+.crPlayer h3{font-size:21px;font-weight:630;margin:0;line-height:1.33}
+.crMeta{font-size:13px;line-height:1.5;color:var(--quiet);margin:7px 0 0}
+.crRail{margin:18px 1px}
+#dockPage input.crSeek{display:block;width:100%;min-height:42px;cursor:pointer;margin:0;accent-color:var(--pane);appearance:none;background:transparent}
+.crSeek::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(to right,#91ede6,var(--pane) var(--played),#d4c9ff35 var(--played))}
+.crSeek::-webkit-slider-thumb{appearance:none;background:#ebddff;border:2px solid #fff3;border-radius:50%;width:17px;height:17px;margin-top:-5.5px;box-shadow:0 2px 8px #16142d77}
+.crTimes{font-size:14px;color:var(--quiet);line-height:1}
+.crTimes bdi:first-child{color:#b7fff1}
+.crTransport{gap:7px;justify-content:center;margin-bottom:3px}
+#dockPage .crTransport button{display:grid;place-items:center;width:46px;min-height:46px;color:#f5f4ff}
+#dockPage .crTransport .crPlay{background:var(--silica);color:#12213e;width:58px;min-height:58px;border-radius:50%}
+#dockPage .crPlay svg{width:22px;height:22px;fill:currentColor;stroke-width:2.5}
+#dockPage .crPlay .notePause{stroke-width:4px}
+#dockPage .crTransport .crJump{position:relative;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+#dockPage .crJump span{position:absolute;inset:0;display:grid;place-items:center}
+#dockPage .crJump svg{width:36px;height:36px;stroke-width:1.25}
+.crAhead svg{transform:scaleX(-1)}
+#dockPage .crTransport .crSpeed{border-radius:20px;background:var(--wash);font-size:14px;font-weight:600;width:58px;color:var(--pane)}
+.crMemo{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.5;user-select:text}
+#dockPage .crForm label{display:grid;gap:7px;margin:9px 0 15px}
+#dockPage .crForm :is(input,textarea){display:block;width:100%;min-width:0;background:#111a3844;border-radius:15px;padding:11px 14px;resize:vertical;border:1px solid #dfdeff38;color:#fff;font:400 16px/1.4 Heebo,sans-serif}
+#dockPage .crForm :is(input,textarea):focus{outline:1px solid var(--pane)}
+#dockPage :is(.crLibrary,.crBar) button:disabled{opacity:.5}
+#dockPage :is(.crLibrary,.crBar) [hidden]{display:none!important}
+@container recordings (max-width:390px){
+ #dockPage .crLibrary .crBar:has(.crArm:not([hidden])) .crCrest{display:none}
+ #dockPage .crLibrary :is(.crRecord,.crArm,.crButtons button){padding-inline:9px}
+}
+@container recordings (max-width:330px){
+ #dockPage .crLibrary .crBar:not(.crAsking):has(.crArm:not([hidden])) .crMain{display:none}
+ #dockPage .crLibrary :is(.crRecord,.crArm){flex:1}
+ #dockPage .crButtons svg{display:none}
+}
+#stage.landscape #dockPage>.crBar{padding-block:0;margin-bottom:4px;min-height:44px}
+#stage.landscape #dockPage>.crBar .crHeading{display:flex;align-items:baseline;gap:12px}
+@media(prefers-reduced-motion:reduce){.crMeter i{transition:none}}
+#dockPage .crBar[hidden]{display:none!important}
+#dockPage .crDetail .crBar{margin-bottom:10px}
+#dockPage .crPlayer[data-busy] :is(.crRail,.crTransport){opacity:.42}
+.crSilent{display:block;margin-top:12px;font-size:14px;color:#ffcead}

@@ -61,11 +61,22 @@
     <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
    </intent-filter>
   </receiver>
+  <provider android:name=".CallRecShare" android:authorities="io.akeyo.genie.qa.callrec" android:exported="false" android:grantUriPermissions="true"/>
   <provider android:name=".ChatDocument" android:authorities="io.akeyo.genie.qa.document" android:exported="false" android:grantUriPermissions="true"/>
   <provider android:name=".ChatCapture" android:authorities="io.akeyo.genie.qa.capture" android:exported="false" android:grantUriPermissions="true"/>
   <activity android:name=".MetaLogin" android:exported="false" android:process=":meta_login"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
       android:windowSoftInputMode="adjustResize" android:theme="@android:style/Theme.Material.NoActionBar"/>
+  <activity android:name=".CallRecImport" android:label="Genie · CallRec"
+      android:exported="true" android:excludeFromRecents="true" android:taskAffinity=""
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+      android:theme="@android:style/Theme.Material.NoActionBar">
+   <intent-filter>
+    <action android:name="android.intent.action.SEND"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+    <data android:mimeType="audio/mp4"/>
+   </intent-filter>
+  </activity>
   <activity android:name=".GenieChat" android:label="Genie Chat" android:icon="@drawable/opal_chat" android:theme="@style/GenieChatTheme"
       android:exported="true" android:launchMode="singleTask" android:taskAffinity="io.akeyo.genie.qa.chat"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
@@ -108,6 +119,7 @@
    <intent-filter><action android:name="android.telecom.InCallService"/></intent-filter>
   </service>
   <receiver android:name=".GeniePhone$Control" android:exported="false"/>
+  <service android:name=".CallRecCapture" android:exported="false" android:foregroundServiceType="microphone"/>
   <service android:name=".ChatCallService" android:exported="false" android:foregroundServiceType="microphone"/>
   <service android:name=".ChatNotificationService" android:exported="false" android:foregroundServiceType="remoteMessaging"/>
   <service android:name=".Assistant" android:label="Genie" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION">

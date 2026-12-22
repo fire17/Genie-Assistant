@@ -104,3 +104,28 @@ func TestNotificationActionsAndMediaAreCallScoped(t *testing.T) {
 		t.Fatal("wrong media owner")
 	}
 }
+
+func TestRecordingUsesActualCallAndMute(t *testing.T) {
+	e, s := local(t)
+	s.offerID, s.mode, s.sound = "selected", "active", newAudio()
+	packet := append([]byte("selected\x00"), bytes.Repeat([]byte{8}, mc.FrameSamples*2)...)
+	if e.RecordingFrame(packet[:len(packet)-1]) != nil {
+		t.Fatal("short frame")
+	}
+	s.sound.out <- []byte{10, 21}
+	if got := e.RecordingFrame(packet); !bytes.Equal(got, []byte{10, 21, 2}) || len(s.sound.in) != 1 {
+		t.Fatal("live audio")
+	}
+	e.CallControl([]byte(`{"op":"mute","id":"selected"}`))
+	s.sound.out <- []byte{23, 55}
+	if got := e.RecordingFrame(packet); !bytes.Equal(got, []byte{23, 55, 1}) || len(s.sound.in) != 0 {
+		t.Fatal("notification mute")
+	}
+	if got := e.RecordingFrame(packet); !bytes.Equal(got, []byte{1}) {
+		t.Fatal("silent downlink")
+	}
+	s.offerID = "another"
+	if e.RecordingFrame(packet) != nil {
+		t.Fatal("wrong session")
+	}
+}

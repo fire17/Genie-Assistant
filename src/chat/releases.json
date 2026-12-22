@@ -1,5 +1,13 @@
 [
   {
+    "version": 242,
+    "title": {"he": "הקלטות שיחה במכשיר", "en": "CallRec in Calls"},
+    "changes": {
+      "he": ["בלשונית שיחות אפשר להקליט עכשיו או להתכונן לשיחה הסלולרית הבאה. קליטת הצד השני תלויה במכשיר.", "בשיחת WhatsApp בתוך ג׳יני אפשר להקליט את שני הצדדים אחרי קבלת הסכמה. ההקלטה נעצרת בסיום השיחה.", "חיפוש, סימון מועדפים, הערות וייבוא הקלטות קודמות. הכל במכשיר, בלי תמלול אוטומטי."],
+      "en": ["Open Calls to record now or prepare for the next cellular call. What the microphone picks up depends on the phone.", "In a WhatsApp call inside Genie, record both sides after getting consent. Recording stops at hangup.", "Find recordings, add notes, star favorites or import earlier recordings. Everything stays on this device. No automatic transcription."]
+    }
+  },
+  {
     "version": 241,
     "title": {"he": "החלקה בין אנשים לסוכנים", "en": "Swipe between people and agents"},
     "changes": {

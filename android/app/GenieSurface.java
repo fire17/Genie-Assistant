@@ -38,6 +38,7 @@ final class GenieSurface extends ContextWrapper {
     private final WhatsApp whatsapp;
     private final PhoneProviders providers;
     private final ChatSms sms;
+    private final CallRec recordings;
     private final ChatScreenshots screenshots;
     private final LabCapture feedback;
     private final ChatGallery gallery;
@@ -187,7 +188,7 @@ final class GenieSurface extends ContextWrapper {
         }catch(IOException|RuntimeException e){chosen(CHOOSE_MEDIA,Activity.RESULT_CANCELED,null);}
     }
     private PermissionRequest noteMic;
-    void chatFocused(){if(sms!=null)sms.focused();}
+    void chatFocused(){if(sms!=null)sms.focused();if(recordings!=null)recordings.focused();}
     void smsContact(int result,android.content.Intent data){if(sms!=null)sms.contactResult(result,data);}
     private boolean chatOrigin(){
         return whatsapp!=null&&!destroyed&&loaded&&asset.equals(web.getUrl());
@@ -219,6 +220,7 @@ final class GenieSurface extends ContextWrapper {
             return;
         }
         if(code==PhoneAgentExport.REQUEST&&providers!=null){providers.chosen(result,data);return;}
+        if(code==CallRec.PICK&&recordings!=null){recordings.chosen(result,data);return;}
         if(code==ChatSaveCopy.REQUEST&&copies!=null){copies.chosen(result,data);return;}
         if(meta!=null&&meta.chosen(code,result))return;
         if(gmail!=null&&gmail.chosen(code,result,data))return;
@@ -298,6 +300,8 @@ final class GenieSurface extends ContextWrapper {
             ()->foreground&&chatOrigin()&&"thread".equals(storyScreen));
         copies=screenshots==null?null:new ChatSaveCopy((GenieChat)context,web,
             ()->foreground&&chatOrigin()&&"thread".equals(storyScreen));
+        recordings=screenshots==null?null:new CallRec((GenieChat)context,web,
+            ()->foreground&&chatOrigin()&&live==null);
         sms=context instanceof GenieChat?new ChatSms((GenieChat)context,web,
             ()->foreground&&chatOrigin(),((GenieChat)context)::consumeSmsGesture):null;
         gmail=context instanceof GenieChat?new ChatGmail((GenieChat)context,web,
@@ -318,6 +322,8 @@ final class GenieSurface extends ContextWrapper {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {return true;}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 String url = req.getUrl().toString();
+                if(recordings!=null&&!req.isForMainFrame()&&url.startsWith(CallRecMedia.PREFIX))
+                    return recordings.media.open(req);
                 if(gallery!=null&&!req.isForMainFrame()&&url.startsWith(ChatGallery.PREFIX))
                     return gallery.thumbnail(req);
                 if (whatsapp!=null && !req.isForMainFrame() && url.startsWith(FriendFiles.PREFIX))
@@ -564,6 +570,7 @@ final class GenieSurface extends ContextWrapper {
         if(overlay==null)GenieLinkService.sync(this);
         if(feedback!=null)feedback.resume();
         if(sms!=null)sms.resume();
+        if(recordings!=null)recordings.focused();
         if(screenshots!=null)screenshots.update();
         if(gallery!=null)gallery.resume();
         if(copies!=null)copies.resume();
@@ -611,6 +618,7 @@ final class GenieSurface extends ContextWrapper {
         phone.cancel();
         if(recognizer!=null)recognizer.destroy();
         if(sms!=null)sms.destroy();
+        if(recordings!=null)recordings.destroy();
         if(screenshots!=null)screenshots.destroy();
         if(gallery!=null)gallery.destroy();
         if(copies!=null)copies.destroy();
@@ -685,6 +693,7 @@ final class GenieSurface extends ContextWrapper {
             if(allowed)req.grant(req.getResources());else req.deny();
             return;
         }
+        if(recordings!=null&&code==CallRec.PERMISSION){recordings.permissions();return;}
         if(sms!=null&&sms.permissions(code))return;
         if(whatsapp!=null&&whatsapp.permission(code))return;
         requesting=false;
@@ -720,6 +729,10 @@ final class GenieSurface extends ContextWrapper {
     // Only the bundled Chat document has this interface, including during initial
     // script evaluation before onPageFinished. Never send a late reply to another URL.
     public final class ChatHost extends Host {
+        @JavascriptInterface public void callRec(String json){
+            if(recordings!=null&&json!=null&&json.length()<=12288)
+                runOnUiThread(()->recordings.request(json));
+        }
         // No phone URI, recipient, role change or in-call action is accepted here.
         @JavascriptInterface public void openCalls(){
             runOnUiThread(()->{

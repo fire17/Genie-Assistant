@@ -129,3 +129,18 @@
  #waGate .waPage>.waCallScreen:first-child{--space:6px;--key:40px;min-height:206px}
  #waGate .waCallTray button{font-size:12px}
 }
+
+/* CallRec stays in the current call, including on a short landscape display. */
+#waGate .waRec .waCallGlyph{color:#ff9eae}
+#waGate .waRec[aria-pressed=true] .waCallGlyph{color:#fff;background:#ac3550}
+#waGate .waRec[aria-pressed=true] .waKeyName{font-size:clamp(10px,3.25cqw,13px)}
+.waCallStatus.waRecLive{color:#ffcad1}
+.waRecNotice:not([hidden]){
+ display:grid;justify-items:center;gap:9px;max-width:min(316px,94%);
+ border:1px solid #c5e8ff26;background:#162238ee;border-radius:26px;padding:17px 18px 9px
+}
+.waRecNotice p{font-size:14px;line-height:1.4;color:#d1dcef;margin:0 0 3px}
+#waGate button.waRecAccept,#waGate button.waRecCancel{min-height:42px;padding:8px 15px;border-radius:24px}
+#waGate button.waRecAccept{background:#ffb7c2;color:#41172a;font-weight:650;gap:8px}
+#waGate button.waRecAccept svg{width:19px;height:19px;display:block}
+#waGate button.waRecCancel{background:transparent;color:#c6d6e7}

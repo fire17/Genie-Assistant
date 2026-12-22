@@ -96,7 +96,30 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   await click('More');assert(await gate.locator('.waCallChat').isVisible());
   await p.evaluate(()=>deviceBack());assert(await gate.locator('.waCallChat').isHidden());
   await p.evaluate(()=>deviceBack());assert(await gate.isHidden());
+  await p.evaluate(()=>{
+   window.recOps=[];
+   GenieHost.callRec=raw=>{
+    const r=JSON.parse(raw);recOps.push(r);
+    if(r.op==='waStart')current.recording=true;
+    if(r.op==='stop')current.recording=false;
+    requestAnimationFrame(()=>genieCallRec(r.request,{ok:true}))
+   }
+  });
   await p.locator('.waReturnCall').tap();
+  const record=gate.locator('.waRec');
+  await record.tap();
+  await gate.locator('.waRecAccept').waitFor();
+  assert.deepEqual(await p.evaluate(()=>recOps),[]);
+  await gate.locator('.waRecCancel').tap();
+  assert.deepEqual(await p.evaluate(()=>recOps),[]);
+  await record.tap();await gate.locator('.waRecAccept').tap();
+  await gate.locator('.waRec[aria-pressed=true]').waitFor();
+  assert.equal(await p.evaluate(()=>recOps[0].callId),'offer-a');
+  await layout(660,320,'rtl',0,40);
+  await layout(390,900,'ltr');
+  await gate.locator('.waRec[aria-pressed=true]').tap();
+  await gate.locator('.waRec[aria-pressed=false]').waitFor();
+  assert.deepEqual(await p.evaluate(()=>recOps.map(x=>x.op)),['waStart','stop']);
   await click('Speaker');
   await gate.locator('.waSpeaker[aria-pressed=true]').waitFor();
   assert.deepEqual(await ops('speaker'),[{op:'speaker',id:'offer-a',flag:true}]);

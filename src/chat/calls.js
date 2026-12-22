@@ -54,6 +54,7 @@ function callRow(entry,person){
  open.title='פתיחה בצ׳אט';row.append(details,open);return row
 }
 function phoneControl(heading){
+ callRec.attach(heading);
  if(typeof window.GenieHost?.openCalls!=='function')return;
  const b=btn(null,'phoneDialer',()=>GenieHost.openCalls());
  b.append(iconEl('waPhone'),node('span','',inboxLabel('טלפון','Phone')));
@@ -61,8 +62,17 @@ function phoneControl(heading){
  heading.append(b)
 }
 function renderCalls(){
+ if(detail?.callRec){callRec.render();return}
  if(window.waChat?.live){
   window.waChat.callsPanel();return
+ }
+ // A disconnected Android phone still owns its local recording library.
+ // Never mix demo people and calls into the native call log.
+ if(typeof window.GenieHost?.callRec==='function'){
+  detail=null;
+  phoneControl(pageTitle(inboxLabel('שיחות','Calls')));
+  pageList().append(node('p','logEmpty',inboxLabel('שיחות WhatsApp יופיעו כאן לאחר החיבור.','WhatsApp calls will appear here after linking.')));
+  return
  }
  if(detail!==null){
   const entry=callHistory[detail],person=chats.find(c=>c.id===entry.id);
@@ -111,6 +121,7 @@ function renderCalls(){
 // The bridge serves only completed local sessions. Audio is read on demand.
 const recordingUrls=new Set();
 function releaseCallAudio(){
+ callRec.release();
  for(const el of page.querySelectorAll('.realCalls audio')){el.pause();el.removeAttribute('src')}
  for(const url of recordingUrls)URL.revokeObjectURL(url);
  recordingUrls.clear()

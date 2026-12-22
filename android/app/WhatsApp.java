@@ -1056,7 +1056,8 @@ final class WhatsApp {
                     try{
                         JSONObject response=new JSONObject(result),info=response.optJSONObject("call");
                         if(info!=null&&"active".equals(info.optString("phase"))&&owner.token.equals(info.optString("id"))){
-                            info.put("speaker",owner.isSpeaker());reply(id,response.toString());return;
+                            info.put("speaker",owner.isSpeaker()).put("recording",CallRecCapture.recording(owner));
+                            reply(id,response.toString());return;
                         }
                     }catch(RuntimeException|org.json.JSONException unavailable){}
                 }
@@ -1135,6 +1136,11 @@ final class WhatsApp {
             this.token=id;this.stopped=stopped;
         }
         private static volatile Sound current;
+        static boolean talking(){return current!=null;}
+        static Sound recordable(String id){
+            Sound s=current;
+            return s!=null&&s.running&&!s.paused()&&s.token.equals(id)?s:null;
+        }
         private AudioManager routes;
         private boolean changedRoute,initialSpeaker;
         @SuppressWarnings("deprecation")
@@ -1194,6 +1200,7 @@ final class WhatsApp {
                 if(manager.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)throw new IllegalStateException();
                 manager.setMode(AudioManager.MODE_IN_COMMUNICATION);
                 routes=manager;current=this;
+                CallRecCapture.phoneAudioClaimed();
                 int input=AudioFormat.CHANNEL_IN_MONO,output=AudioFormat.CHANNEL_OUT_MONO,pcm=AudioFormat.ENCODING_PCM_16BIT;
                 mic=new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION,16000,input,pcm,
                     Math.max(7680,AudioRecord.getMinBufferSize(16000,input,pcm)));
@@ -1214,6 +1221,7 @@ final class WhatsApp {
                         SystemClock.sleep(90);continue;
                     }
                     if(!streaming){mic.startRecording();speaker.play();streaming=true;}
+                    boolean record=CallRecCapture.recording(this);
                     int n=key.length+1;
                     while(n<frame.length&&running){
                         int count=mic.read(frame,n,frame.length-n);
@@ -1222,11 +1230,19 @@ final class WhatsApp {
                     }
                     if(!running)break;
                     if(paused())continue;
-                    byte[] out=exchange(path,10,frame);
-                    if(out.length>0&&!paused())speaker.write(out,0,out.length);
+                    byte[] out=exchange(path,record?14:10,frame);
+                    int length=out.length;
+                    if(record){
+                        if(length==0){CallRecCapture.stopWhatsApp(this);continue;}
+                        byte disposition=out[--length];
+                        if(!paused()&&running)CallRecCapture.frame(this,frame,key.length+1,out,disposition!=2);
+                    }
+                    if(length>0&&!paused())speaker.write(out,0,length);
                 }
             }catch(RuntimeException failure){}
             finally{
+                running=false;
+                CallRecCapture.stopWhatsApp(this);
                 if(aec!=null)aec.release();if(mic!=null)mic.release();if(speaker!=null)speaker.release();
                 releaseRoute();
                 manager.setMode(previous);manager.abandonAudioFocusRequest(focus);

@@ -935,6 +935,38 @@
               "quality": "test",
               "priority": 2,
               "note": "Recent and older calls have chat links. The optional half-screen transcript is deferred."
+            },
+            {
+              "id": "R471",
+              "request": "Bring offline CallRec to Android Calls. Start or stop a local recording, arm a phone call, see signal and time, and keep a visible notification with Stop.",
+              "progress": 84,
+              "quality": "test",
+              "priority": 0,
+              "note": "Synthetic tests cover one explicitly armed cellular call within 15 minutes, local microphone fallback, silence detection, stop, and interrupted WAV recovery. Verify audio on real devices and dual SIM. Android can withhold either side. Persistent automatic capture and external VoIP detection remain open."
+            },
+            {
+              "id": "R472",
+              "request": "Record audio from both sides of an active WhatsApp call in Genie only on explicit request. Preserve mute and stop at hangup.",
+              "progress": 93,
+              "quality": "good",
+              "priority": 0,
+              "note": "Go and Java tests verify exact call routing, notification mute, PCM mix and stale call rejection. Packaged UI tests exercise start, cancel, stop and rotation. Verify audio, interruptions and notification controls on hardware."
+            },
+            {
+              "id": "R473",
+              "request": "Keep a compact, offline Calls library with playback, search, labels, notes, favorites, sharing, removal and import of earlier CallRec audio.",
+              "progress": 92,
+              "quality": "good",
+              "priority": 1,
+              "note": "Synthetic tests cover RTL and narrow screens, seek and speed, sorting, notes and legacy filenames. Verify the original Android share sheet, document picker and playback with the system decoder. The private library uses no backup or network sync."
+            },
+            {
+              "id": "R474",
+              "request": "Keep transcription manual and replaceable. Defer connecting a transcription provider until one is selected. Preserve the preference for the linked ChatGPT plan.",
+              "progress": 30,
+              "quality": "test",
+              "priority": 2,
+              "note": "A disabled interface accepts only an explicit single-use request. Offline tests cover cancellation and refusing background requests. No transcription engine, account access or audio upload is enabled. Live transcripts, summaries and transcript navigation are deferred."
             }
           ]
         },

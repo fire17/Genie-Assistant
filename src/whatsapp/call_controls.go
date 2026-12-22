@@ -48,5 +48,21 @@ func (e *Engine) CallFrame(input []byte) []byte {
 	if !ok || len(key) == 0 || len(frame) != mc.FrameSamples*2 {
 		return nil
 	}
-	return e.pcm(string(key), frame)
+	return e.pcm(string(key), frame, nil)
+}
+
+// RecordingFrame is native-only. It performs one normal exchange and appends
+// its input disposition after the even-length 16-bit playback samples.
+// Empty means the call no longer owns this stream.
+func (e *Engine) RecordingFrame(input []byte) []byte {
+	key, frame, ok := bytes.Cut(input, []byte{0})
+	if !ok || len(key) == 0 || len(frame) != mc.FrameSamples*2 {
+		return nil
+	}
+	var disposition byte
+	down := e.pcm(string(key), frame, &disposition)
+	if disposition == 0 {
+		return nil
+	}
+	return append(down, disposition)
 }

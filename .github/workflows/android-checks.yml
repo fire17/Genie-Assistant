@@ -54,6 +54,10 @@ jobs:
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.VoiceTurnsTest
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/StoryClock.java android/tests/StoryClockTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.StoryClockTest
+          javac --release 8 -d "$RUNNER_TEMP/echo" android/app/CallRec{Session,Library,Names,Transcript}.java android/tests/CallRec*Test.java
+          for suite in Capture Library Names Transcript; do
+            java -cp "$RUNNER_TEMP/echo" "io.akeyo.genie.qa.CallRec${suite}Test"
+          done
           javac --release 8 -d "$RUNNER_TEMP/echo" android/app/ChatCallTap.java android/tests/ChatCallTapTest.java android/app/ChatAlertDelivery.java android/tests/ChatAlertDeliveryTest.java
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.ChatCallTapTest
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.ChatAlertDeliveryTest
@@ -183,6 +187,7 @@ jobs:
           node android/test-send-mentions.cjs
           node android/test-date-scroll.cjs
           node android/test-linked-calls.cjs
+          node android/test-callrec.cjs
           node android/test-earlier.cjs
           node android/test-catch-up.cjs
           node android/test-latest.cjs

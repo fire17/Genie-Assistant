@@ -1,0 +1,53 @@
+package io.akeyo.genie.qa;
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.stream.Stream;
+
+public final class CallRecLibraryTest {
+    private static void expect(boolean ok){if(!ok)throw new AssertionError();}
+    private static File file(CallRecLibrary lib)throws Exception{
+        File out=File.createTempFile("fixture-",".tmp",lib.folder());
+        CallRecLibrary.copy(new ByteArrayInputStream(new byte[32044]),out);
+        return out;
+    }
+    public static void main(String[] args)throws Exception{
+        Path root=Files.createTempDirectory("private-library");
+        try{
+            CallRecLibrary lib=new CallRecLibrary(root.toFile());
+            String id=UUID.randomUUID().toString();
+            File wav=new File(lib.folder(),id+".wav");
+            Files.move(file(lib).toPath(),wav.toPath());
+            Files.write(new File(lib.folder(),id+".source").toPath(),"whatsapp".getBytes("UTF-8"));
+            File pending=new File(lib.folder(),UUID.randomUUID()+".wav.part");
+            Files.write(pending.toPath(),new byte[32044]);
+            expect(lib.search("",false,"newest").size()==1);
+            CallRecLibrary.Item e=lib.get(id);
+            expect(e.ms==1000&&e.source.equals("whatsapp")&&!e.imported);
+            e.edit("קול", "A private note <script>",true);lib.save(e);
+            CallRecLibrary.Item imported=lib.install(file(lib),"Recording","audio/mp4",123456,2200,true);
+            CallRecLibrary again=new CallRecLibrary(root.toFile());
+            expect(again.get(imported.id).silent&&again.get(imported.id).imported);
+            expect(again.get(imported.id).extension().equals("m4a"));
+            expect(again.search("PRIVATE",true,"newest").get(0).title.equals("קול"));
+            expect(again.search("קול",false,"newest").size()==1);
+            expect(again.search("",false,"newest").get(0).id.equals(id));
+            expect(again.search("",false,"duration").get(0).id.equals(imported.id));
+            expect(again.search("",false,"oldest").get(0).id.equals(imported.id));
+            try{e.edit(String.join("",Collections.nCopies(101,"a")),"",false);throw new AssertionError();}
+            catch(IOException ok){}
+            try{again.get("../outside");throw new AssertionError();}catch(IOException ok){}
+            try{again.install(file(lib),"Bad","text/html",1,20,false);throw new AssertionError();}catch(IOException ok){}
+            expect(again.search("",false,"newest").size()==2);
+            again.remove(e);again.remove(imported);
+            expect(again.search("",false,"newest").isEmpty()&&pending.isFile());
+            expect(!new File(lib.folder(),id+".source").exists()&&!new File(lib.folder(),id+".meta").exists());
+            System.out.println("CallRec private library, metadata, sorting, filters, interrupted imports and deletion passed");
+        }finally{
+            try(Stream<Path> paths=Files.walk(root)){
+                for(Path path:paths.sorted(Comparator.reverseOrder()).toArray(Path[]::new))Files.deleteIfExists(path);
+            }
+        }
+    }
+}

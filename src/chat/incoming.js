@@ -11,6 +11,7 @@ const callSurface=(()=>{
   callShare:'M5 4h14q3 0 3 3v10q0 3-3 3H5q-3 0-3-3V7q0-3 3-3',
   callCamera:'M4 4h10q2 0 2 2v4l4-3.5q2-1.5 2 .5v10q0 2-2 .5L16 14v4q0 2-2 2H4q-2 0-2-2V6q0-2 2-2',
   callEnd:'M1 12Q12 3 23 12q1 1 0 2l-2.7 2.5q-.7.8-1.6.2L16 14.5v-3.4a13 13 0 0 0-8 0v3.4l-2.7 2.2q-.9.6-1.6-.2L1 14q-1-1 0-2',
+  callRecord:'M12 3a9 9 0 1 0 .01 0ZM12 8a4 4 0 1 0 .01 0Z',
   callDots:'M5 12h.1m6.9 0h.1m6.9 0h.1'
  });
  const extra={
@@ -158,9 +159,36 @@ const callSurface=(()=>{
  }
  function details(on){
   if(!view?.more)return;
+  if(view.recNotice){
+   view.recNotice.hidden=true;view.details.firstChild.hidden=false;view.chat.hidden=false
+  }
   view.details.hidden=!on;
   view.more.setAttribute('aria-expanded',String(on));
   view.face.hidden=on
+ }
+ // A fresh native tap authorizes only the call on screen. The live
+ // service (including its notification Stop) owns the actual state.
+ function requestRecording(v){
+  if(view!==v||lastCall?.phase!=='active'||v.starting)return;
+  if(lastCall.recording){recordCall(v,false);return}
+  details(true);v.details.firstChild.hidden=true;v.chat.hidden=true;
+  v.recNotice.hidden=false;v.details.scrollTop=0
+ }
+ async function recordCall(v,start){
+  const target=lastCall;
+  if(v.starting||view!==v||target?.phase!=='active'||!!target.recording===start)return;
+  v.starting=true;v.error.hidden=true;details(false);paint();
+  const result=await window.genieRecAsk(start?'waStart':'stop',{callId:target.id,...(start?{title:(target.name||'').slice(0,100)}:{})});
+  v.starting=false;
+  if(!same(target,lastCall))return;
+  if(result.ok){
+   if(!start)lastCall.recording=false;
+  }else if(result.error!=='cancelled'){
+   fail(result.error==='notifications'?l('יש לאפשר התראות כדי להקליט.','Enable notifications to record.'):
+    result.error==='busy'?l('כבר מתבצעת הקלטה.','Another recording is active.'):
+    l('ההקלטה אינה זמינה כרגע.','Recording is unavailable right now.'))
+  }
+  paint();schedule(100)
  }
  function openChat(){
   const t=lastCall;
@@ -208,7 +236,9 @@ const callSurface=(()=>{
    v.video=key('waCallVideo','callCamera',l('וידאו','Video'),video);
    v.mute=key('waMute','callSilence','',()=>act('mute'));
    v.more=key('waCallMore','callDots',l('עוד','More'),()=>details(v.details.hidden));
-   key('waCallShare','callShare',l('שיתוף','Share'),null);
+   if(typeof window.GenieHost?.callRec==='function'&&window.genieRecAsk){
+    v.rec=key('waRec','callRecord',l('הקלטה','Record'),()=>requestRecording(v))
+   }else key('waCallShare','callShare',l('שיתוף','Share'),null);
    v.end=key('waEnd','callEnd',l('סיום','End'),()=>act('hangup'));
    v.end.setAttribute('aria-label',l('סיום השיחה','End call'));
    v.more.setAttribute('aria-expanded','false');
@@ -217,6 +247,16 @@ const callSurface=(()=>{
    chat.append(iconEl('bubble'),node('span','',l('מעבר לצ׳אט','Go to chat')));
    chat.disabled=!info.jid;
    v.details.append(node('strong','',info.group?l('שיחה קבוצתית ב־WhatsApp','WhatsApp group call'):l('שיחה קולית ב־WhatsApp','WhatsApp voice call')),chat);
+   if(v.rec){
+    v.chat=chat;
+    const notice=v.recNotice=node('section','waRecNotice');notice.hidden=true;
+    const confirm=button('',()=>recordCall(v,true),'waRecAccept');
+    confirm.append(iconEl('callRecord'),node('span','',l('התחלת הקלטה','Start recording')));
+    notice.append(node('strong','',l('הקלטה במכשיר','Record on this device')),
+     node('p','',l('שני צדי השיחה יישמרו במכשיר. יש לקבל את הסכמת המשתתפים לפני ההקלטה.','Both sides will be saved on this device. Get everyone’s consent before recording.')),
+     confirm,button(l('ביטול','Cancel'),()=>details(false),'waRecCancel'));
+    v.details.append(notice)
+   }
    v.request=node('div','waCallRequest',l('בקשת וידאו · קבלה תשתף את המצלמה הקדמית','Video request · Accept to share your front camera'));
    v.request.setAttribute('role','status');v.request.hidden=true;
    center.append(v.details,v.request)
@@ -226,7 +266,7 @@ const callSurface=(()=>{
   return v
  }
  function paint(){
-  const info=lastCall,description=status(info);
+  const info=lastCall,description=(info.recording?l('● בהקלטה · ','● Recording · '):'')+status(info);
   if(mini){
    const text='WhatsApp · '+(info.name?info.name+' · ':'')+description;
    set(mini.lastChild,text);
@@ -246,6 +286,13 @@ const callSurface=(()=>{
    return
   }
   v.end.disabled=pending.has('hangup');
+  if(v.rec){
+   const on=!!info.recording;
+   v.rec.disabled=v.end.disabled||info.phase!=='active'||!!v.starting;
+   v.rec.setAttribute('aria-pressed',String(on));
+   set(v.rec.lastChild,on?l('עצירת הקלטה','Stop recording'):l('הקלטה','Record'));
+   v.state.classList.toggle('waRecLive',on)
+  }
   v.speaker.disabled=v.end.disabled||pending.has('speaker')||typeof info.speaker!=='boolean';
   v.speaker.setAttribute('aria-pressed',!!info.speaker);
   v.mute.disabled=v.end.disabled||pending.has('mute');

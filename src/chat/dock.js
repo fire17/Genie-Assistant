@@ -134,6 +134,7 @@ function renderDock(){
  if(tab==='calls')renderCalls()
 }
 function dockBack(){
+ if(tab==='calls'&&detail?.callRec)return callRec.back();
  if(tab==='chat')return false;
  if(tab==='wishes'&&detail!==null){backWish();return true}
  if(detail!==null){detail=null;renderDock()}
@@ -148,7 +149,7 @@ function switchDock(next,home=false){
  if(!by('dictationBar').hidden)endDictation();
  if(!home&&document.activeElement?.closest('#glass .glass-content'))document.activeElement.blur();
  const was=tab;
- if(was==='calls')releaseCallAudio();
+ if(was==='calls'&&(was!==next||detail!==null||home))releaseCallAudio();
  const list=page.querySelector('.pageList');
  if(list&&detail===null)scrollPlaces[tab]=list.scrollTop;
  if(was==='wishes'){stopMedia();wishTrail=[]}

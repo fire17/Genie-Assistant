@@ -211,8 +211,8 @@ func (s *session) placeVoice(j types.JID, name string, invited []string, place f
 	})
 	return s.state(), nil
 }
-func (e *Engine) PCM(data []byte) []byte { return e.pcm("", data) }
-func (e *Engine) pcm(callID string, data []byte) []byte {
+func (e *Engine) PCM(data []byte) []byte { return e.pcm("", data, nil) }
+func (e *Engine) pcm(callID string, data []byte, disposition *byte) []byte {
 	s := e.current.Load()
 	if s == nil {
 		return nil
@@ -227,7 +227,15 @@ func (e *Engine) pcm(callID string, data []byte) []byte {
 	if a == nil {
 		return nil
 	}
+	// Decide local inclusion under the same lock as mute, including
+	// notification controls. Never infer it from delayed UI state.
+	if disposition != nil {
+		*disposition = 1
+	}
 	if len(data) == mc.FrameSamples*2 && !muted {
+		if disposition != nil {
+			*disposition = 2
+		}
 		f := make([]float32, mc.FrameSamples)
 		for i := range f {
 			f[i] = float32(int16(binary.LittleEndian.Uint16(data[i*2:]))) / 32768
