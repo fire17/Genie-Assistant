@@ -508,6 +508,7 @@ public final class PhoneCodexTest {
                 if(k.equals("userDelta"))check(!live.replay(ticket[0]));
             }
         });
+        check(!live.announceLab(true));
         check(rejectedSpeech[0]&&live.stopped()&&live.reserveReplay()==null&&!live.replay(ticket[0]));
         JSONObject repeated=speech.sent("thread/realtime/appendSpeech");
         check(repeated.length()==2&&THREAD.equals(repeated.getString("threadId"))&&exact.equals(repeated.getString("text")));

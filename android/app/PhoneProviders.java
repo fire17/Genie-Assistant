@@ -704,6 +704,16 @@ final class PhoneProviders {
         CatCall c=cat;
         if(c!=null&&!c.jerry()&&c.key.equals(key))closeCat();
     }
+    void devLabReceipt(String key,boolean hebrew){
+        CatCall c=cat;
+        if(c==null||c.jerry()||!c.key.equals(key)||!c.allowed()||!c.voice.started())return;
+        try{
+            workers.execute(()->{
+                if(c.valid()&&running.get(CODEX)==c.turn&&c.owner.equals(codex.owner())&&c.valid())
+                    c.state.announceLab(hebrew);
+            });
+        }catch(RejectedExecutionException ignored){}
+    }
     void devMute(String key,boolean muted){
         CatCall c=cat;
         if(c!=null&&!c.jerry()&&c.key.equals(key)&&c.valid()&&(muted||c.allowed()))c.voice.mute(muted);

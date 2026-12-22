@@ -42,15 +42,41 @@
  bar.setAttribute('role','group');bar.setAttribute('data-web-gesture','');
  tray.setAttribute('aria-live','polite');toggle.setAttribute('aria-controls',tray.id);
  bar.append(stop,toggle,tray);
+ // One ephemeral, text-only status from the paired developer. It has no
+ // navigation or command surface, and never survives a sharing interruption.
+ const bulletin=make('aside','deviceDevBulletin'),update=make('bdi'),dismiss=make('button','deviceDevDismiss','×');
+ let bulletinTimer;
+ update.setAttribute('role','status');update.setAttribute('aria-atomic','true');
+ function clearBulletin(){
+  clearTimeout(bulletinTimer);bulletin.remove();update.textContent=''
+ }
+ dismiss.onclick=e=>{if(local(e))clearBulletin()};
+ window.genieDevBulletin=message=>{
+  if(state!=='active'||!bar.isConnected||document.hidden||!document.hasFocus()||!ready()||
+     typeof message!=='string'||message.length>320||Array.from(message).length>160)return false;
+  const text=message.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/gi,' ').trim();
+  if(!text||/(?:[a-z][a-z0-9+.-]*:\/\/|\b(?:www\.|mailto:|tel:|data:|javascript:)|\b[\w-]+\.[a-z]{2,}\b)/i.test(text))return false;
+  clearBulletin();
+  dismiss.setAttribute('aria-label',t('סגירת עדכון פיתוח','Dismiss development update'));
+  bulletin.replaceChildren(make('strong',null,t('עדכון פיתוח','Development update')),update,dismiss);
+  bar.append(bulletin);update.textContent=text;
+  bulletinTimer=setTimeout(clearBulletin,10000);
+  return true
+ };
+ for(const event of ['pagehide','blur'])window.addEventListener(event,clearBulletin);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearBulletin()});
+ document.addEventListener('freeze',clearBulletin);
  // Live is a separate, foreground-only grant. The native host owns all proof
  // events. No transcript, option, session or result survives the grant.
  function createDevLive(){
   if(!['deviceDevLiveReady','deviceDevLiveStart','deviceDevLiveStop'].every(k=>typeof host[k]==='function'))return null;
   const capability=()=>{try{return host.deviceDevLiveReady()&7}catch{return 0}};
   let current=null;
+  const tap=event=>{try{host.deviceDevLiveTap?.(event)}catch{}};
+  function blocked(code){tap('blocked');failed(code)}
   function permitted(){
    return state==='active'&&bar.isConnected&&!document.hidden&&document.hasFocus()&&devicePage==='ready'&&
-    stage.matches('.in-chat')&&!stage.matches('[data-setup],[data-peer],[data-ringing],[data-call-strip],[data-wa-screen]')
+    !stage.matches('[data-setup],[data-peer],[data-ringing],[data-call-strip],[data-wa-screen]')
   }
   function stopLive(notify=true){
    const s=current;if(!s)return;
@@ -69,6 +95,10 @@
   function failed(code){
    if(document.hidden)return;
    const messages=new Map([
+    ['screen',t('חזרו לג׳יני, סגרו חלונות פתוחים ונסו שוב.','Return to Genie, close open dialogs and retry.')],
+    ['review',t('ההרשאות השתנו. בדקו אותן ולחצו שוב על התחלת Live.','Permissions changed. Review them and tap Start Live again.')],
+    ['video',t('כבו את שיתוף החלון ונסו שוב.','Turn off window sharing and retry.')],
+    ['timeout',t('אין מענה מ־Live. בדקו את הרשת ונסו שוב.','Live timed out. Check your network and retry.')],
     ['live-model',t('Live 1.2 אינו זמין. בדקו את הגישה ב־Codex.','Live 1.2 unavailable. Check access in Codex.')],
     ['mic',t('אפשרו גישה למיקרופון בהגדרות Android.','Allow microphone access in Android settings.')],
     ['busy',t('סיימו את השיחה הפעילה ונסו שוב.','End the current call and try again.')],
@@ -82,6 +112,7 @@
    const message=messages.get(code)||t('חיבור Live הופסק. נסו שוב.','Live ended. Try again.');
    const panel=by('deviceDevLiveCard');
    if(!panel)return notice(message);
+   panel.querySelector('#deviceDevLiveError')?.remove();
    const warning=make('p','deviceDevLiveError',message);
    warning.setAttribute('role','alert');panel.prepend(warning);warning.scrollIntoView({block:'nearest'})
   }
@@ -115,14 +146,22 @@
    const begin=make('button','deviceDevLiveStart',t('התחלת Live','Start Live'));
    begin.setAttribute('aria-describedby',info.id);
    begin.onclick=e=>{
-    if(!local(e)||current||panel!==by(panel.id)||chatInfo.hidden||!chatInfo.contains(panel)||
-       by('releaseDevelopment')?.getAttribute('aria-checked')!=='true'||!permitted()||document.querySelector('dialog[open]')||!ready())return;
-    const allowVideo=video(),needed=1|(allowVideo?2:0)|(allowLab?4:0);
-    const fresh=capability();
-    if((fresh&needed)!==needed||!!(fresh&4)!==allowLab||allowVideo&&!canFrame()){
-     panel.replaceWith(card());notice(t('ההרשאות השתנו. יש לבחור מחדש.','Permissions changed. Review your choices.'));return
-    }
-    start(allowVideo,allowLab)
+    if(!e.isTrusted)return;
+    tap('attempt');
+    try{
+     if(current)return blocked('busy');
+     const sheet=by('releaseSheet');
+     if(!local(e)||panel!==by(panel.id)||chatInfo.hidden||!sheet||!chatInfo.contains(sheet)||!sheet.contains(panel)||
+        document.querySelector('dialog[open]'))return blocked('screen');
+     if(state!=='active'||sheet.querySelector('#releaseDevelopment')?.getAttribute('aria-checked')!=='true'||!ready())return blocked('blocked');
+     if(!permitted())return blocked('screen');
+     const allowVideo=video(),needed=1|(allowVideo?2:0)|(allowLab?4:0),fresh=capability();
+     if((fresh&needed)!==needed||!!(fresh&4)!==allowLab){
+      panel.replaceWith(card());return blocked('review')
+     }
+     if(allowVideo&&!canFrame())return blocked('video');
+     start(allowVideo,allowLab)
+    }catch{stopLive();blocked('live-start')}
    };
    panel.append(begin);
    return panel
@@ -158,11 +197,11 @@
    proofs.dataset.phase='connecting';
    expanded=false;renderBar();bar.prepend(head);bar.append(proofs);
    by('deviceDevLiveCard')?.replaceWith(card());
-   s.connect=setTimeout(()=>{if(current===s){stopLive();failed('live-start')}},30000);
-   try{host.deviceDevLiveStart(id,video,lab)}catch{stopLive();failed('live-start')}
+   s.connect=setTimeout(()=>{if(current===s){tap('timeout');stopLive();failed('timeout')}},45000);
+   host.deviceDevLiveStart(id,video,lab)
   }
   function idle(s){
-   s.caption.textContent=s.video?t('מקשיב · חלון ג׳יני משותף','Listening · Genie window shared'):t('מקשיב…','Listening…')
+   s.caption.textContent=s.requested?t('התבקש Live 1.2','Live 1.2 requested'):s.video?t('מקשיב · חלון ג׳יני משותף','Listening · Genie window shared'):t('מקשיב…','Listening…')
   }
   function validProof(text,ms){
    return typeof text==='string'&&Number.isSafeInteger(ms)&&ms>=0&&
@@ -178,9 +217,12 @@
     return
    }
    if(!permitted())return stopLive();
-   if(kind==='listening'&&!s.active){
+   if((kind==='listening'||kind==='listening-requested')&&!s.active){
+    s.requested=kind==='listening-requested';
     clearTimeout(s.connect);s.active=true;s.proofs.dataset.phase='listening';idle(s);
-    if(s.sheet&&s.sheet===by('releaseSheet')&&!chatInfo.hidden)window.genieReleases?.back();
+    // Settings supplies a Back callback which would reopen setup and
+    // immediately revoke the new session. Only dismiss this exact sheet.
+    if(s.sheet&&s.sheet===by('releaseSheet')&&!chatInfo.hidden&&chatInfo.contains(s.sheet))closeChatInfo();
     s.sheet=null;return
    }
    if(!s.active)return;
@@ -256,7 +298,7 @@
  }
  function stopSharing(){
   if(!running())return;
-  live?.stop();
+  clearBulletin();live?.stop();
   // Keep the visible stop control until the host confirms that the lease
   // has actually ended, including when the Android bridge is unavailable.
   try{host.deviceDevStop()}catch{
@@ -271,7 +313,7 @@
   // A signed, approved UI refresh reattaches to the still-active native lease.
   if((next==='active'||next==='waiting'||next==='reconnecting'||next==='authorizing')&&!sessionWatch)observeSession();
   state=next;
-  if(next!=='active')live?.stop();
+  if(next!=='active'){clearBulletin();live?.stop()}
   if(!running()){
    clearTimeout(timer);sessionWatch?.disconnect();sessionWatch=null;
    if(owner===by('jerryLive')&&owner?.open)jerry?.dismiss();
@@ -459,7 +501,7 @@
    if(quiet&&jerry?.canClose())out.actions.push('jerry.close');
    // Layout mode allows only Jerry's art. Captions, account
    // controls, sharing toolbar and status live in separate grid tracks.
-   if(rect&&['preview','active','waiting'].includes(out.phase)&&!expanded&&exposed(scene)&&
+   if(!bulletin.isConnected&&rect&&['preview','active','waiting'].includes(out.phase)&&!expanded&&exposed(scene)&&
       modal.contains(scene)&&modal.contains(bar)&&!scene.contains(bar)&&
       (!window.visualViewport||visualViewport.scale===1)&&
       getComputedStyle(scene).backgroundColor==='rgb(5, 9, 16)'&&getComputedStyle(modal).opacity==='1'){

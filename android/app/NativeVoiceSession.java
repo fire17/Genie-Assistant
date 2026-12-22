@@ -103,8 +103,8 @@ final class NativeVoiceSession implements NativeVoicePeer.Sink, AutoCloseable {
                 code.matches("model_not_found|invalid_model|unsupported_model")?"live-model":"live-event");
         }else if("session.started".equals(type)||"session.updated".equals(type)){
             JSONObject info=event.optJSONObject("session");
-            String model=event.optString("model","");
-            if(info!=null)model=info.optString("model",model);
+            String model=event.isNull("model")?"":event.optString("model","");
+            if(info!=null&&!info.isNull("model"))model=info.optString("model",model);
             boolean known=model.matches("gpt-live-1[.][12](-codex)?(-[0-9]{4}-[0-9]{2}-[0-9]{2})?");
             if(!requested.isEmpty()&&!model.isEmpty()&&(!known||!model.startsWith(requested))){
                 fail("live-model");return;

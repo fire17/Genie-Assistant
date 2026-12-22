@@ -1,5 +1,21 @@
 [
   {
+    "version": 280,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "תיקוני כניסה ל־Live מהגדרות ולחיבור בלי מזהה מודל, דיווח על ניסיונות, באנר פיתוח זמני ואישור קולי לבקשה שחזרה מהמעבדה."
+      ],
+      "en": [
+        "Keep Live open when a model name is absent or Settings closes. Add start diagnostics, development banners and voice acknowledgment for a returned Lab action."
+      ]
+    }
+  },
+  {
     "version": 279,
     "stage": "development",
     "title": {

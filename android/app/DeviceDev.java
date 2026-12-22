@@ -253,10 +253,22 @@ final class DeviceDev {
         d.fault=(DeviceDevPage.loading(s)?"reload-":"page-")+label;
     }
     private String devLive="idle",devFault="none";
+    private int devAttempt,devStep;
+    private long lastBulletin;
+    static void liveTap(GenieSurface owner,String label){
+        DeviceDev d=current;
+        if(d==null||d.owner!=owner||!d.linked||!owner.releaseReady()||!owner.devPage.base())return;
+        if("attempt".equals(label)){
+            d.devAttempt++;
+            reportLive(d.id,"attempt","none");
+        }else if("blocked".equals(label))reportLive(d.id,"blocked","blocked");
+        else if("timeout".equals(label))reportLive(d.id,"failed","timeout");
+    }
     static void reportLive(long lease,String phase,String fault){
         DeviceDev d=live(lease);
         if(d==null)return;
-        d.devLive=phase;
+        if("ended".equals(phase)&&"failed".equals(d.devLive))return;
+        d.devStep++;d.devLive=phase;
         d.devFault=fault;
     }
     static void signal(String type,String value){
@@ -294,7 +306,19 @@ final class DeviceDev {
                 if(reply.isDone()||now()>deadline||surface(id)!=d.owner){reply.complete(null);return;}
                 if("stop".equals(op)){stop(d.host);reply.complete(null);return;}
                 if(!d.owner.releaseReady()||DeviceDevPage.loading(d.owner)){reply.complete(null);return;}
-                if("lab.poll".equals(op)||op.startsWith("emoji.")){
+                if(op.startsWith("bulletin.")){
+                    String line=DevBulletin.decode(op);
+                    if(line.isEmpty()||!d.owner.devPage.base()||d.lastBulletin>0&&now()-d.lastBulletin<800){
+                        reply.complete(null);return;
+                    }
+                    d.lastBulletin=now();
+                    d.owner.web.evaluateJavascript("window.genieDevBulletin?.("+JSONObject.quote(line)+")",v->{
+                        try{
+                            boolean ok=live(id)==d&&"true".equals(v);
+                            reply.complete(new View(new JSONObject().put("ok",ok),null));
+                        }catch(Exception e){reply.complete(null);}
+                    });
+                }else if("lab.poll".equals(op)||op.startsWith("emoji.")){
                     try{
                         DeviceDevLive call=d.owner.devLive;
                         JSONObject data=call!=null?call.command(id,op):("lab.poll".equals(op)?
@@ -403,7 +427,8 @@ final class DeviceDev {
         list=raw.getJSONArray("actions");
         for(int i=0;i<list.length()&&i<ACTIONS.length;i++)if(index(ACTIONS,list.getString(i))>=0)actions.put(list.getString(i));
         out.put("nodes",nodes).put("actions",actions).put("build",build).put("ui",Math.max(build,owner.currentPage()));
-        out.put("lab",true).put("devLive",devLive).put("devFault",devFault);
+        out.put("lab",true).put("devLive",devLive).put("devFault",devFault)
+           .put("bulletin",true).put("devAttempt",devAttempt).put("devStep",devStep);
         out.put("playback",playback).put("rx",replies).put("level",level).put("seconds",(now()-start)/1000)
             .put("age",lastSound==0?-1:now()-lastSound);
         out.put("errors",errors).put("errorLine",errorLine).put("fault",fault);

@@ -10,6 +10,8 @@ In Releases, enable development, start sharing with a paired Genie Link, then ex
 
 ## Boundaries
 
-The app requests Live 1.2, checks the reported model and uses the normal Codex thread tool interface. This test does not establish a direct tool call from the voice model. The checked app-server voice interface does not expose a video-input operation. Window sharing with the developer and sharing with a model are separate grants. No frames go to the model in this implementation. Automatic editing, provider switching, and further delegation are outside the proof.
+The app requests Live 1.2, labels missing metadata as requested and rejects explicit model conflicts and uses the normal Codex thread tool interface. This test does not establish a direct tool call from the voice model. The checked app-server voice interface does not expose a video-input operation. Window sharing with the developer and sharing with a model are separate grants. No frames go to the model in this implementation. Automatic editing, provider switching, and further delegation are outside the proof.
 
 A compatible companion and an actively listening operator are required for Lab. An old companion must load the updated module at its next normal start. A missing listener leads to timeout, never a simulated success. Verification includes separate checks for the actual model, returned speech, partial and final captions, the local tool call, Lab request arrival, explicit reply and rendering on the device.
+
+During foreground sharing the paired developer can issue a temporary text-only bulletin. It expires locally. A matching Lab return requests a spoken acknowledgment through the current voice session. This confirms neither audible playback nor unrestricted delegation.

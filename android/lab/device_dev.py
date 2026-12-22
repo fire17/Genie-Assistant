@@ -1,5 +1,5 @@
 """Local developer console. Only the foreground phone can open a lease."""
-import argparse, asyncio, base64, hashlib, io, json, os, re, secrets, stat, sys, time, wave
+import argparse, asyncio, base64, hashlib, io, json, os, re, secrets, stat, sys, time, unicodedata, wave
 from pathlib import Path
 
 SOCKET='dev.sock'
@@ -20,9 +20,10 @@ ERRORS=set('inactive unavailable denied blocked busy stale oversize timeout fail
 LAB_POLL='lab.poll'
 LAB_ID=re.compile('[0-9a-f]{16}')
 DEV_LABELS={
-    'devLive':frozenset('idle connecting listening speaking local pending returned failed ended'.split()),
-    'devFault':frozenset('live-model mic busy account live-start live-sdp live-event limit blocked unknown none'.split()),
+    'devLive':frozenset('idle attempt requested connecting listening speaking local pending returned failed blocked ended'.split()),
+    'devFault':frozenset('live-model mic busy account live-start live-sdp live-event limit blocked timeout unknown none'.split()),
 }
+BULLETIN_HIDDEN=re.compile(r'[\u034f\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]')
 LAB_SYMBOLS=re.compile(
     r'[\u2600-\u2604\u260e\u2611\u2614-\u2615\u2618\u261d\u2620\u2622-\u2623\u2626\u262a\u262e-\u262f'
     r'\u2638-\u263a\u2640\u2642\u2648-\u2653\u265f-\u2660\u2663\u2665-\u2666\u2668\u267b\u267e-\u267f'
@@ -46,6 +47,19 @@ def lab_reply(op):
     return len(fields)==3 and bool(LAB_ID.fullmatch(fields[1])) and lab_emoji(fields[2])
 
 
+def bulletin_op(data):
+    if type(data) is not bytes or not 1<=len(data)<=640:return None
+    try:text=data.decode('utf-8')
+    except UnicodeDecodeError:return None
+    if len(text)>160 or not text.isprintable() or BULLETIN_HIDDEN.search(text):return None
+    if not any(c!=' ' and not unicodedata.category(c).startswith('M') for c in text):return None
+    return 'bulletin.'+data.hex()
+
+
+def is_bulletin(op):
+    return bool(re.fullmatch(r'bulletin[.](?:[0-9a-f]{2}){1,640}',op) and bulletin_op(bytes.fromhex(op[9:]))==op)
+
+
 def require(valid):
     if not valid:raise ValueError()
 
@@ -63,6 +77,9 @@ def box(row):
 def project(op,value):
     """Project only bounded, recognized values for each explicit request."""
     require(type(value) is dict)
+    if op.startswith('bulletin.'):
+        require(is_bulletin(op))
+        return dict(ok=value.get('ok') is True and 'error' not in value)
     if 'error' in value:
         e=value['error']
         return dict(error=e if e in ERRORS else 'failed')
@@ -85,6 +102,10 @@ def project(op,value):
         out=dict(screen=screen,phase=phase)
         if op=='inspect':
             if value.get('lab') is True:out['lab']=True
+            if type(value.get('bulletin')) is bool:out['bulletin']=value['bulletin']
+            for field in ('devAttempt','devStep'):
+                n=value.get(field)
+                if type(n) is int and 0<=n<=2147483647:out[field]=n
             for field,allowed in DEV_LABELS.items():
                 label=value.get(field)
                 if type(label) is str and label in allowed:out[field]=label
@@ -166,6 +187,7 @@ class Session:
         self.pending=None
         self.open=True
         self.lab_capable=False
+        self.bulletin_capable=False
         self.lab_expected=None
 
     async def receive(self):
@@ -183,7 +205,7 @@ class Session:
     async def rpc(self,op,reader,writer,owns):
         # Drop competing polls. Let an action or signed preview take a slot after
         # one viewer read, without replaying a request already sent to Android.
-        action=op in ACTIONS or lab_reply(op)
+        action=op in ACTIONS or lab_reply(op) or op.startswith('bulletin.')
         if self.slot.locked() and not action and not op.startswith('page.'):return dict(error='busy')
         try:await asyncio.wait_for(self.slot.acquire(),.35 if action else 1.8)
         except TimeoutError:return dict(error='busy')
@@ -195,6 +217,9 @@ class Session:
         # Unknown operations close legacy streams. Only probe a phone which
         # explicitly advertised support on this lease. Consume before sending.
         if op==LAB_POLL and not self.lab_capable:return dict(error='unsupported')
+        if op.startswith('bulletin.'):
+            if not self.bulletin_capable or not is_bulletin(op):return dict(ok=False)
+            self.bulletin_capable=False
         if op.startswith('emoji.'):
             if not self.lab_capable or op!=self.lab_expected:return dict(error='stale')
             self.lab_expected=None
@@ -219,6 +244,7 @@ class Session:
             require(owns())
             data=project(op,json.loads(result))
             if op=='inspect':
+                self.bulletin_capable=data.get('bulletin') is True
                 self.lab_capable=data.get('lab') is True
                 if not self.lab_capable:self.lab_expected=None
             elif op==LAB_POLL:
@@ -251,7 +277,7 @@ async def watch_connection(conn,directory,owns,update=None):
                 require(re.fullmatch('[a-f0-9]{16}',scope))
             upload=UPLOAD.fullmatch(op)
             require(op in (*OPS,*UPDATES,'status') or upload and int(upload[1])<=2147483647 and int(upload[2])<=LIMIT
-                    or scope and (op==LAB_POLL or lab_reply(op)))
+                    or scope and (op==LAB_POLL or lab_reply(op) or is_bulletin(op)))
             target=session
             require(owns())
             if op=='status':
@@ -275,7 +301,7 @@ async def watch_connection(conn,directory,owns,update=None):
     if path.exists():
         identity(path)
         path.unlink()
-    server=await asyncio.start_unix_server(local,path=str(path),limit=128,backlog=4)
+    server=await asyncio.start_unix_server(local,path=str(path),limit=1320,backlog=4)
     os.chmod(path,0o600)
     bound=identity(path)
     try:
@@ -308,7 +334,7 @@ async def request(root,op,body=None,*,scope=None):
         reader,writer=await asyncio.wait_for(asyncio.open_unix_connection(str(path),limit=MAX+256),1)
         upload=UPLOAD.fullmatch(op)
         if upload:require(body is not None and len(body)==int(upload[2])<=LIMIT)
-        else:require((op in (*OPS,*UPDATES,'status') or scope and (op==LAB_POLL or lab_reply(op))) and body is None)
+        else:require((op in (*OPS,*UPDATES,'status') or scope and (op==LAB_POLL or lab_reply(op) or is_bulletin(op))) and body is None)
         if scope is not None:require(re.fullmatch('[a-f0-9]{16}',scope))
         prefix='@'+scope+' ' if scope else ''
         writer.write((prefix+op).encode('ascii')+b'\n')
@@ -449,8 +475,24 @@ async def update_check(root,targets,seconds):
         latest.pop('development',None)
 
 
+async def bulletin(root,data):
+    """One fresh offer and one send on the same active lease. Never retry."""
+    op=bulletin_op(data)
+    if not op:return dict(ok=False)
+    scope=(await request(root,'status')).get('session')
+    if not scope or (await request(root,'inspect',scope=scope)).get('bulletin') is not True:return dict(ok=False)
+    ack=await request(root,op,scope=scope)
+    return dict(ok=ack.get('ok') is True and (await request(root,'status')).get('session')==scope)
+
+
 async def main():
-    parser=argparse.ArgumentParser(description=__doc__)
+    # Keep message content out of command lines, argument errors and diagnostics.
+    if sys.argv[2:3]==['bulletin']:
+        result=dict(ok=False)
+        if len(sys.argv)==3:result=await bulletin(Path(sys.argv[1]),sys.stdin.buffer.read(641))
+        print(json.dumps(result,separators=(',',':')))
+        return int(not result['ok'])
+    parser=argparse.ArgumentParser(description=__doc__,epilog='DIR bulletin reads up to 160 printable UTF-8 characters from stdin without a newline.')
     parser.add_argument('directory',type=Path)
     parser.add_argument('operation',choices=(*OPS,*UPDATES,'status','page.begin','listen'))
     parser.add_argument('revision',nargs='?',type=int)

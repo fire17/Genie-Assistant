@@ -16,7 +16,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     private final String key;
     private final DevLiveProof proof;
     private final Handler main=new Handler(Looper.getMainLooper());
-    private boolean listening,closed,captionPosted;
+    private boolean listening,closed,captionPosted,hebrew,requested;
     private String caption="";
     private long speechStart;
     private static long now(){return SystemClock.elapsedRealtime();}
@@ -39,7 +39,8 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         if(video||id==0||s.devLive!=null||(ready(s,provider)&1)==0||!s.releaseReady()||
                 DeviceDev.surface(id)!=s||!s.devPage.base()||!DeviceDevChoice.unlocked(s)||
                 !((GenieChat)s.getBaseContext()).consumeSmsGesture()){
-            send(s,key,"failed","",0);return;
+            DeviceDev.reportLive(id,"blocked","blocked");
+            send(s,key,"failed","blocked",0);return;
         }
         DeviceDevLive call=new DeviceDevLive(s,provider,key,id,lab);
         s.devLive=call;
@@ -57,7 +58,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         main.removeCallbacksAndMessages(null);
         if(owner.devLive==this)owner.devLive=null;
         boolean failed="failed".equals(reason);
-        String safe=code!=null&&code.matches("live-model|mic|busy|account|live-start|live-sdp|live-event|limit|blocked")?code:"unknown";
+        String safe=code!=null&&code.matches("live-model|mic|busy|account|live-start|live-sdp|live-event|limit|blocked|timeout")?code:"unknown";
         DeviceDev.reportLive(lease,failed?"failed":"ended",failed?safe:"none");
         try{provider.devStop(key);}finally{send(owner,key,reason,failed?safe:"",0);}
     }
@@ -78,7 +79,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     private final Runnable expire=this::expireRequest;
     private void expireRequest(){
         if(allowed()&&!proof.request().isEmpty()){
-            proof.clear();DeviceDev.reportLive(lease,"listening","none");send(owner,key,"lab-timeout","",0);
+            proof.clear();DeviceDev.reportLive(lease,requested?"requested":"listening","none");send(owner,key,"lab-timeout","",0);
         }
     }
     private static String tail(String data){
@@ -94,20 +95,24 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
             stop("end".equals(type)&&("".equals(data)||"stopped".equals(data))?"stopped":"failed",data);return;
         }
         if("started".equals(type)){
-            if(data==null||!data.matches("gpt-live-1[.]2(-codex)?(-[0-9]{4}-[0-9]{2}-[0-9]{2})?")){
+            requested=data==null||data.isEmpty();
+            if(!requested&&!data.matches("gpt-live-1[.]2(-codex)?(-[0-9]{4}-[0-9]{2}-[0-9]{2})?")){
                 stop("failed","live-model");return;
             }
-            DeviceDev.reportLive(lease,"listening","none");
-            listening=true;send(owner,key,"listening","",0);return;
+            // NativeVoiceSession rejects any explicitly different model before unmuting.
+            DeviceDev.reportLive(lease,requested?"requested":"listening","none");
+            listening=true;send(owner,key,requested?"listening-requested":"listening","",0);return;
         }
         if(!listening||data==null)return;
         if("userDelta".equals(type)){
-            if(speechStart==0)speechStart=now();
+            if(speechStart==0){speechStart=now();hebrew=false;}
             caption=tail(caption+data);
+            if(data.matches("(?s).*[֐-׿].*"))hebrew=true;
             if(!captionPosted){captionPosted=true;main.postDelayed(flush,40);}
         }else if("userDone".equals(type)){
-            if(speechStart==0)speechStart=now();
+            if(speechStart==0){speechStart=now();hebrew=false;}
             main.removeCallbacks(flush);captionPosted=false;
+            if(data.matches("(?s).*[֐-׿].*"))hebrew=true;
             send(owner,key,"transcript-done",data.isEmpty()?caption:tail(data),0);caption="";
         }
     }
@@ -142,6 +147,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         main.removeCallbacks(expire);
         DeviceDev.reportLive(lease,"returned","none");
         send(owner,key,"lab-reply",value,proof.elapsed(at));
+        provider.devLabReceipt(key,hebrew);
         return result.put("ok",true);
     }
 }

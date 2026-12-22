@@ -1,12 +1,13 @@
-"""Offline projection and lease checks for the one-symbol Lab operation."""
+"""Offline projection and lease checks for Lab operations and developer notices."""
 import asyncio
+import io
 import json
 from pathlib import Path
 import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import device_dev as dev
 
@@ -27,8 +28,8 @@ class LabProjection(unittest.TestCase):
         raw=dict(screen='inbox',phase='idle',devText='untrusted')
         baseline=dev.project('inspect',raw)
         self.assertFalse(set(baseline)&{'devLive','devFault','devText'})
-        for field,labels in [('devLive','idle connecting listening speaking local pending returned failed ended'),
-                             ('devFault','live-model mic busy account live-start live-sdp live-event limit blocked unknown none')]:
+        for field,labels in [('devLive','idle attempt requested connecting listening speaking local pending returned failed blocked ended'),
+                             ('devFault','live-model mic busy account live-start live-sdp live-event limit blocked timeout unknown none')]:
             for label in labels.split():
                 data=dict(raw,**{field:label})
                 self.assertEqual(dev.project('inspect',data),dict(baseline,**{field:label}))
@@ -39,6 +40,30 @@ class LabProjection(unittest.TestCase):
                          dict(baseline,devLive='failed',devFault='mic'))
         self.assertEqual(dev.project('inspect',dict(raw,devLive='failed',devFault='untrusted')),
                          dict(baseline,devLive='failed'))
+
+    def test_bulletin_and_step_fields_are_bounded_and_inspect_only(self):
+        raw=dict(screen='inbox',phase='idle',bulletinText='untrusted')
+        baseline=dev.project('inspect',raw)
+        for flag in (False,True):
+            fields=dict(devStep=0,devAttempt=2147483647,bulletin=flag)
+            self.assertEqual(dev.project('inspect',dict(raw,**fields)),dict(baseline,**fields))
+            self.assertFalse(set(dev.project('frame',dict(raw,**fields)))&fields.keys())
+        for invalid in (-1,2147483648,1.0,None,'x',{},[]):
+            self.assertEqual(dev.project('inspect',dict(raw,devStep=invalid,devAttempt=invalid,bulletin=invalid)),baseline)
+        self.assertEqual(dev.project('inspect',dict(raw,devStep=True,devAttempt=False,bulletin=1)),baseline)
+
+    def test_bulletin_canonical_printable_only(self):
+        for text in ('בדיקה 🚀','ok','😀'*160):
+            op=dev.bulletin_op(text.encode())
+            self.assertEqual(op,'bulletin.'+text.encode().hex())
+            self.assertTrue(dev.is_bulletin(op))
+            self.assertEqual(dev.project(op,dict(ok=True,text='untrusted')),dict(ok=True))
+            self.assertEqual(dev.project(op,dict(ok=True,error='untrusted')),dict(ok=False))
+        for text in ('','   ','\u0301','a'*161,'😀'*161,'x\n','x\0','x\u200d','x\u202e','x\u2066','x\ufe0f','x\u034f','x\u2800'):
+            self.assertIsNone(dev.bulletin_op(text.encode()))
+            self.assertFalse(dev.is_bulletin('bulletin.'+text.encode().hex()))
+        for suffix in ('FF','ff','4A','4','41\n','20','4142.stop','edb080'):
+            self.assertFalse(dev.is_bulletin('bulletin.'+suffix))
 
     def test_no_message_in_diagnostics(self):
         raw=dict(ok=True,screen='inbox',phase='idle',lab=True,id=ID,emoji='1f680',text='untrusted',actions=[OP])
@@ -68,7 +93,8 @@ class LocalChannel:
         if raw==b'ready':return
         seq,op=raw.decode().split(' ',1)
         self.calls.append(op)
-        if op=='inspect':reply=dict(screen='inbox',phase='idle',lab=self.capable)
+        if op=='inspect':reply=dict(screen='inbox',phase='idle',lab=self.capable,bulletin=self.capable)
+        elif dev.is_bulletin(op):reply=dict(ok=True,text='untrusted')
         elif op=='lab.poll':reply=self.offer
         elif op==OP:reply=dict(ok=True)
         else:raise AssertionError('unexpected operation')
@@ -79,6 +105,17 @@ class LocalChannel:
 
 
 class LocalScope(unittest.IsolatedAsyncioTestCase):
+    async def test_cli_bulletin_no_replay_or_echo(self):
+        for answers,count in (([{}],1),([dict(session=ID),{}],2),
+                              ([dict(session=ID),dict(bulletin=True),dict(error='busy')],3),
+                              ([dict(session=ID),dict(bulletin=True),dict(ok=True),dict(session='a'*16)],4)):
+            with patch.object(sys,'argv',['dev','dir','bulletin']),patch.object(sys,'stdin',SimpleNamespace(buffer=io.BytesIO(b'untrusted'))),\
+                 patch.object(sys,'stdout',io.StringIO()) as output,patch.object(dev,'request',AsyncMock(side_effect=answers)) as call:
+                self.assertEqual(await dev.main(),1)
+                self.assertEqual(output.getvalue(),'{"ok":false}\n')
+                self.assertEqual(call.await_count,count)
+                if count>=3:self.assertEqual(call.await_args_list[2].kwargs,dict(scope=ID))
+
     async def test_new_operation_requires_advertisement_active_scope_and_exact_pending_request(self):
         link=LocalChannel()
         with tempfile.TemporaryDirectory() as temp,patch.dict(sys.modules,wire=SimpleNamespace(Channel=lambda stream:link)):
@@ -98,8 +135,15 @@ class LocalScope(unittest.IsolatedAsyncioTestCase):
                 self.assertIn('error',await dev.request(root,'lab.poll',scope='f'*16 if scope!='f'*16 else '0'*16))
                 await call('inspect')
                 self.assertEqual(await call('lab.poll'),dict(error='unsupported'))
+                notice='😀'.encode()*160
+                op=dev.bulletin_op(notice)
+                self.assertEqual(await call(op),dict(ok=False))
                 self.assertEqual(link.calls,['inspect'])
                 link.capable=True
+                self.assertEqual(await dev.bulletin(root,notice),dict(ok=True))
+                self.assertEqual(await call(op),dict(ok=False))
+                self.assertIn('error',await dev.request(root,op))
+                self.assertEqual(link.calls.count(op),1)
                 await call('inspect')
                 self.assertIn('error',await call(OP))
                 self.assertEqual(await call('lab.poll'),link.offer)

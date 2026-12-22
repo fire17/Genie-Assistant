@@ -606,6 +606,16 @@ final class PhoneCodexProtocol {
         void discardReplay(Object token){
             synchronized(replies){if(token==ticket){ticket=null;reply=null;}}
         }
+        // Only the host's closed set of acknowledgments after a one-shot return.
+        // The paired computer cannot provide speech text or arbitrary instructions.
+        synchronized boolean announceLab(boolean hebrew){
+            if(stopped||server==null)return false;
+            try{
+                server.send(obj("id",speechId--,"method","thread/realtime/appendSpeech",
+                    "params",obj("threadId",thread,"text",hebrew?"הסוכן במעבדה החזיר את האימוג׳י שביקשת.":"The Lab agent returned your requested emoji.")));
+                return true;
+            }catch(Exception ignored){return false;}
+        }
         synchronized boolean replay(Object token){
             String text;int id;
             synchronized(replies){
