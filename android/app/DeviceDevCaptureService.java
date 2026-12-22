@@ -18,7 +18,7 @@ public final class DeviceDevCaptureService extends Service {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final Object route=new Object();
     private final MediaProjection.Callback revoked=new MediaProjection.Callback(){
-        @Override public void onStop(){if(projection!=null)DeviceDevCapture.cancel(id);}
+        @Override public void onStop(){if(projection!=null){DeviceDev.projectionEnded(lease);lost("media");}}
     };
     private final AudioManager.AudioRecordingCallback recorders=new AudioManager.AudioRecordingCallback(){
         @Override public void onRecordingConfigChanged(List<AudioRecordingConfiguration> active){

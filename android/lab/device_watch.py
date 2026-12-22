@@ -1,4 +1,4 @@
-"""View one foreground Genie sharing session. --follow reads metrics only."""
+"""Follow foreground Genie shares from one paired phone. --follow reads metrics only."""
 import argparse, asyncio, base64, io, json, sys, time
 from contextlib import suppress
 from pathlib import Path
@@ -203,7 +203,31 @@ class Window:
                 self.notice.configure(text='Scene unavailable')
 
 
+def pairing(root):
+    record = Path(root) / 'owner.json'
+    if record.is_symlink() or not record.is_file():
+        return None
+    info = record.stat()
+    return info.st_dev, info.st_ino, info.st_mtime_ns
+
+
 async def watch(root, ui):
+    # No queued input, image, sound or session token survives a disconnect.
+    # Reattach to a new phone-approved stream only for the original pairing.
+    owner = pairing(root)
+    while owner and pairing(root) == owner:
+        try:
+            if not await observe(root, ui, owner):
+                return
+        except (ConnectionError, TimeoutError):
+            pass
+        finally:
+            if ui and not ui.closed:
+                ui.clear()
+        await asyncio.sleep(.4)
+
+
+async def observe(root, ui, owner):
     flags = Flags()
     session = None
 
@@ -213,6 +237,8 @@ async def watch(root, ui):
 
     async def probe():
         nonlocal session
+        if pairing(root) != owner:
+            return False
         status = await asyncio.wait_for(request(root,'status'), .65)
         if session and status.get('session') != session:
             report('link-lost' if status['state']=='offline' else 'sharing-ended')
@@ -299,9 +325,10 @@ async def watch(root, ui):
     runner = asyncio.create_task(collect())
     try:
         while not runner.done():
-            if not await probe(): return
+            if not await probe(): return True
             await asyncio.wait([runner],timeout=.17)
         await runner
+        return True
     finally:
         runner.cancel()
         await asyncio.gather(runner,return_exceptions=True)

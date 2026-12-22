@@ -21,12 +21,15 @@
  let state='off',audio={},jerry=null,owner=null,returnFrom=null,sheetWatch,sessionWatch,timer;
  let expanded=false,quietUntil=0;
  const held=new Set();
- const running=()=>['authorizing','waiting','active'].includes(state);
+ const running=()=>['authorizing','waiting','reconnecting','active'].includes(state);
  const ready=()=>{try{return host.deviceDevReady()===true}catch{return false}};
+ const continuous=typeof host.deviceDevContinue==='function'&&typeof host.deviceDevSettings==='function';
+ const settings=()=>{try{return continuous?host.deviceDevSettings():14}catch{return 0}};
  const remembersPreviews=typeof host.deviceDevPreviews==='function'&&typeof host.deviceDevSetPreviews==='function';
  const savedPreviews=()=>{try{return remembersPreviews&&host.deviceDevPreviews()===true}catch{return false}};
  const local=e=>e.isTrusted&&!document.hidden&&e.currentTarget.isConnected&&!e.currentTarget.closest('[inert],[hidden]');
  const status=()=>({
+  reconnecting:t('מתחברים מחדש…','Reconnecting…'),
   authorizing:t('ממתינים לאישור של Android…','Waiting for Android permission…'),
   waiting:t('ממתינים למחשב המקושר…','Waiting for the paired computer…'),
   active:t('שיתוף בפיתוח פעיל','Developer sharing is active'),
@@ -63,6 +66,11 @@
     disable.onclick=e=>{if(local(e)&&audio[key])try{host.deviceDevDisable(key)}catch{stopSharing()}};
     tray.append(disable)
    }
+   if(state==='active'&&continuous&&!audio.media&&(settings()&8)&&typeof host.deviceDevRestoreMedia==='function'){
+    const authorize=make('button',null,t('אישור שמע המכשיר ב־Android','Allow device audio in Android'));
+    authorize.onclick=e=>{if(local(e))host.deviceDevRestoreMedia()};
+    tray.append(authorize)
+   }
    tray.append(make('small',null,selected.length?t('אפשר להפעיל מחדש רק בשיתוף חדש.','Start a new session to turn audio back on.'):t('אין שיתוף שמע','No audio shared')))
   }
   place()
@@ -79,9 +87,9 @@
  stop.onclick=e=>{if(local(e))stopSharing()};
  toggle.onclick=e=>{if(local(e)){expanded=!expanded;renderBar()}};
  function setState(next){
-  if(!['authorizing','waiting','active','off','blocked'].includes(next))next='blocked';
+  if(!['authorizing','waiting','reconnecting','active','off','blocked'].includes(next))next='blocked';
   // A signed, approved UI refresh reattaches to the still-active native lease.
-  if((next==='active'||next==='waiting'||next==='authorizing')&&!sessionWatch)observeSession();
+  if((next==='active'||next==='waiting'||next==='reconnecting'||next==='authorizing')&&!sessionWatch)observeSession();
   state=next;
   if(!running()){
    clearTimeout(timer);sessionWatch?.disconnect();sessionWatch=null;
@@ -104,7 +112,7 @@
  function observeSession(){
   sessionWatch=new MutationObserver(place);
   sessionWatch.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
-  timer=setTimeout(stopSharing,15*60000)
+  if(!continuous)timer=setTimeout(stopSharing,15*60000)
  }
  function startSharing(e,choices){
   if(!local(e)||running()||!document.hasFocus())return;
@@ -112,7 +120,10 @@
   if(!sheet||sheet!==by('releaseSheet')||!sheet.contains(by('releaseDevelopment'))||!ready())return setState('blocked');
   state='authorizing';returnFrom=sheet;
   setState('authorizing');
-  try{host.deviceDevStart(choices.previews,choices.voice,choices.mic,choices.media)}
+  try{
+   if(continuous)host.deviceDevContinue(choices.previews,(choices.voice?2:0)|(choices.mic?4:0)|(choices.media?8:0));
+   else host.deviceDevStart(choices.previews,choices.voice,choices.mic,choices.media)
+  }
   catch{try{host.deviceDevStop()}finally{setState('blocked')}}
  }
  function renderCard(){
@@ -127,11 +138,14 @@
   if(old?.dataset.state===state&&old.dir===stage.dir)return;
   const card=make('section','deviceDevCard'),title=make('strong',null,t('שיתוף לפיתוח','Developer sharing'));
   card.dir=stage.dir;card.dataset.state=state;
-  title.append(make('small',null,t('עד 15 דקות','Up to 15 min')));
+  title.append(make('small',null,continuous?t('עד לעצירה','Until stopped'):t('עד 15 דקות','Up to 15 min')));
   const info=make('p','deviceDevInfo',t(
    'המחשב המקושר יראה את מבנה המסך בג׳יני ללא טקסט ואת התמונה של ג׳רי, וישמע את השמע שסימנת. הוא יוכל לגלול ולסנן את התיבה, לפתוח תפריטים ותצוגה שקטה של ג׳רי ולסגור את ג׳רי גם בזמן שיחה. יציאה מג׳יני עוצרת את השיתוף.',
    'Your paired computer can see Genie’s layout without text and Jerry’s scene, hear selected audio, scroll and filter the inbox, open menus, preview Jerry silently and close Jerry even during a call. Leaving Genie stops sharing.'));
-  if(remembersPreviews)info.append(t(
+  if(continuous)info.textContent=t(
+   'המחשב המקושר יראה את מבנה ג׳יני בלי טקסט ואת תמונת ג׳רי, ישמע את השמע שסימנת ויוכל לנווט בתיבה ולסגור את ג׳רי. השיתוף מושהה ביציאה וחוזר כשתחזרו לג׳יני, גם אחרי עדכון. עצירה או כיבוי מצב פיתוח מבטלים את החזרה.',
+   'Your paired computer sees the layout without text and Jerry’s scene, hears selected audio, and can navigate the inbox and close Jerry. Sharing pauses when you leave and resumes when you return, even after updates. Stop or turn off development to end it.');
+  else if(remembersPreviews)info.append(t(
    ' אחרי עדכון מאומת, שיתוף פעיל יכול להתחדש רק לזמן שנותר. ייתכן ש־Android יבקש שוב אישור לשיתוף שמע המכשיר.',
    ' After a verified update, active sharing can resume for the time left. Android may ask again to share device audio.'));
   else info.append(t(' ייתכן ש־Android יבקש אישור.',' Android may ask for permission.'));
@@ -141,7 +155,7 @@
   }
   if(!running()){
    // Reload only the checkbox preference on each open. Only Android owns lease continuity.
-   const choices={previews:savedPreviews(),voice:true,mic:true,media:true};
+   const bits=settings(),choices={previews:savedPreviews(),voice:!!(bits&2),mic:!!(bits&4),media:!!(bits&8)};
    for(const id of [...sources,'previews']){
     const option=make('button',null,label(id));
     option.setAttribute('role','checkbox');option.setAttribute('aria-checked',String(choices[id]));
@@ -162,7 +176,7 @@
      }
     };
     card.append(option);
-    if(id==='media')card.append(make('small',null,t('כולל שמע מאפליקציות ש־Android מאפשרת לשתף, ללא שיחות טלפון או תוכן מוגן.','Includes permitted app playback. Phone calls and protected audio are excluded.')))
+    if(id==='media')card.append(make('small',null,continuous?t('שמע מאפליקציות אחרות מחייב אישור של Android בכל חיבור מחדש. אפשר לאשר מתפריט השמע.','Other apps’ audio needs fresh Android approval. Use the audio menu after reconnecting.'):t('כולל שמע מאפליקציות ש־Android מאפשרת לשתף, ללא שיחות טלפון או תוכן מוגן.','Includes permitted app playback. Phone calls and protected audio are excluded.')))
    }
    const start=make('button','deviceDevStart',t('התחלת שיתוף','Start sharing'));
    start.setAttribute('aria-describedby',info.id);start.onclick=e=>startSharing(e,choices);card.append(start)
@@ -181,7 +195,7 @@
   sheetWatch.observe(sheet,{subtree:true,attributes:true,attributeFilter:['aria-checked']});
   renderCard()
  }).observe(chatInfo,{childList:true});
- // Native ends the lease on activity pause or destruction. A page swap
+ // Pausing ends the transport. Only explicit Stop revokes auto-return. A page swap
  // within the same activity does not imply that the owner left Genie.
  // A real interaction always takes ownership of a remote preview. The
  // peer can close Jerry only through an explicit command after interaction has stopped.

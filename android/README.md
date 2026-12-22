@@ -113,6 +113,12 @@ The phone uses a monotonic clock for active time and tracks the frontmost Genie 
 
 The phone sends up to 96 recent observations per heartbeat, with a bounded app-private cache for short restarts. The private companion merges overlapping sequences, keeps up to 500 observations across 13 sessions and 32 build records for up to seven days. Older events can roll off while offline. Test new identifiers in both the Android and companion allowlists. A public or multi-tester upload service is outside this QA channel.
 
+### Developer sharing
+
+In Releases → Development, start sharing once to remember the selected sources for that pairing. Leaving Genie, locking the screen and installing an update end the current stream. When the same paired phone returns to an unlocked, focused Genie window in development mode, the app opens a fresh stream. Stop sharing, disabling development, pausing the link or revoking screen timing ends automatic return. Signed preview approval is separate. Upgrading a previous one-time session never converts it to continuous sharing.
+
+Jerry’s original audio and an authorized microphone can reconnect. Android requires fresh approval for other apps’ playback. Use the audio menu to grant it. The viewer clears frames, pending actions and audio on disconnect. It can follow new sessions from the same pairing within its observation window.
+
 ## Three separate workflows
 
 - **Android · Build APK** packages and signs the app on main. It uploads the smaller `Genie-APK-arm64/Genie-arm64.apk` for ARM64 phones and the universal `Genie-APK/Genie.apk` for other devices and the emulator. Both use maximum ZIP compression on native libraries and bytecode. The ARM64 package installs directly and keeps every feature. It has no dependency on checks and no test step. The signing secrets are a dedicated base64 QA keystore and its password. Local builds without secrets use a temporary key.

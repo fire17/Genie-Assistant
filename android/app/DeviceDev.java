@@ -1,6 +1,8 @@
 package io.akeyo.genie.qa;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -27,11 +29,15 @@ final class DeviceDev {
     private static final String CLOSED="{\"error\":\"inactive\"}", BUSY="{\"error\":\"busy\"}";
     private static volatile DeviceDev current;
     private static long serial;
+    private static Runnable retry;
+    private static GenieSurface retryOwner;
+    private static int failures;
     private final long id=++serial, start=now(),until;
     private final String pair;
     private final GenieSurface owner;
     private final GenieChat host;
     private final boolean preview;
+    private final boolean persistent;
     private final DeviceAudio sound;
     private final int build;
     private volatile boolean linked;
@@ -43,7 +49,7 @@ final class DeviceDev {
     private static long now(){return SystemClock.elapsedRealtime();}
 
     private DeviceDev(GenieSurface owner,boolean preview,boolean voice,boolean mic,boolean media,long until,String pair){
-        this.until=until;this.pair=pair;
+        this.until=until;this.pair=pair;this.persistent=until==Long.MAX_VALUE;
         this.owner=owner;this.host=(GenieChat)owner.getBaseContext();this.preview=preview;
         build=UiUpdates.installed(owner);
         sound=new DeviceAudio(voice,mic,media);
@@ -76,21 +82,83 @@ final class DeviceDev {
         owner.web.evaluateJavascript("window.genieDeviceDevAudio?.("+sound.enabled(0)+","+sound.enabled(1)+","+sound.enabled(2)+")",null);
     }
     static void refresh(GenieSurface s){DeviceDev d=current;if(d!=null&&d.owner==s)d.show();}
+    // Legacy pages retain their one-shot, 15-minute contract. A remembered
+    // preview checkbox or an upgrade alone never grants ongoing sharing.
     static void start(GenieSurface s,boolean preview,boolean voice,boolean mic,boolean media){
+        start(s,preview,voice,mic,media,false);
+    }
+    static void begin(GenieSurface s,boolean preview,int mask){
+        if((mask&~14)!=0)return;
+        start(s,preview,(mask&2)!=0,(mask&4)!=0,(mask&8)!=0,true);
+    }
+    private static void start(GenieSurface s,boolean preview,boolean voice,boolean mic,boolean media,boolean persistent){
         if(current!=null){refresh(s);return;}
-        if(!ready(s)||!s.releaseReady()||!s.web.hasWindowFocus()||!((GenieChat)s.getBaseContext()).consumeSmsGesture()){
+        if(!ready(s)||!s.releaseReady()||!s.web.hasWindowFocus()||!DeviceDevChoice.unlocked(s)||DeviceDevCapture.pending((GenieChat)s.getBaseContext())||!((GenieChat)s.getBaseContext()).consumeSmsGesture()){
             state(s,"blocked");return;
         }
         DeviceDevReturn.cancel(s);
         DeviceDevReturn.remember(s,preview);
-        continueSharing(s,preview,voice,mic,media,0,DeviceDevReturn.pair(s));
+        clearRetry();failures=0;
+        if(persistent)DeviceDevChoice.begin(s,(voice?2:0)|(mic?4:0)|(media?8:0));
+        else DeviceDevChoice.stop(s);
+        continueSharing(s,preview,voice,mic,media,persistent?Long.MAX_VALUE:0,DeviceDevReturn.pair(s));
+    }
+    static void resume(GenieSurface s){
+        if(!ready(s)||current!=null||DeviceDevCapture.pending((GenieChat)s.getBaseContext()))return;
+        if(DeviceDevChoice.selected(s)>=0)DeviceDevChoice.resume(s);
+        else DeviceDevReturn.resume(s);
+    }
+    static void restore(GenieSurface s,int mask,String pair){
+        if(current!=null||DeviceDevCapture.pending((GenieChat)s.getBaseContext()))return;
+        boolean record=s.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED&&
+            (Build.VERSION.SDK_INT<33||s.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)&&
+            ChatNotifications.allowed(s);
+        // Never replay a projection token or solicit system consent on every focus change.
+        continueSharing(s,DeviceDevReturn.previews(s),(mask&2)!=0,record&&(mask&4)!=0,false,Long.MAX_VALUE,pair);
+    }
+    static void restoreMedia(GenieSurface s){
+        DeviceDev d=current;
+        if(d==null||d.owner!=s||!d.persistent||!d.linked||d.sound.enabled(2)||
+           !d.safe()||!s.devPage.base()||!d.host.consumeSmsGesture())return;
+        int mask=DeviceDevChoice.selected(s);
+        if(mask<0||(mask&8)==0)return;
+        d.finish(false);
+        continueSharing(s,d.preview,(mask&2)!=0,(mask&4)!=0,true,Long.MAX_VALUE,d.pair);
+    }
+    static void projectionEnded(long id){
+        DeviceDev d=live(id);
+        if(d!=null&&d.persistent)DeviceDevChoice.disable(d.owner,DeviceDevChoice.MEDIA);
+    }
+    private static void clearRetry(){
+        if(retry!=null)main.removeCallbacks(retry);
+        retry=null;retryOwner=null;
+    }
+    private static void retry(GenieSurface s){
+        if(!ready(s)||!s.releaseReady()||!s.web.hasWindowFocus()||DeviceDevChoice.selected(s)<0)return;
+        clearRetry();
+        state(s,"reconnecting");
+        retryOwner=s;
+        retry=()->{if(retryOwner==s){clearRetry();DeviceDevChoice.resume(s);}};
+        main.postDelayed(retry,Math.min(10000,500L<<Math.min(5,failures++)));
+    }
+    static void interrupted(GenieChat host){
+        if(host.surface==null)return;
+        DeviceDev d=current;
+        if(d!=null&&d.host==host)d.finish(true);
+        else{state(host.surface,"blocked");retry(host.surface);}
+    }
+    static void suspend(GenieSurface s){
+        if(retryOwner==s)clearRetry();
+        DeviceDev d=current;
+        if(d!=null&&d.owner==s)d.finish(false);
     }
     static void continueSharing(GenieSurface s,boolean preview,boolean voice,boolean mic,boolean media,long until,String pair){
         GenieChat host=(GenieChat)s.getBaseContext();
-        state(s,"authorizing");
+        clearRetry();state(s,"authorizing");
         DeviceDevCapture.request(host,mic,media,()->{
             if(current!=null||!ready(s)||!s.releaseReady()||!host.hasWindowFocus()||
-                    pair.isEmpty()||!pair.equals(DeviceDevReturn.pair(s))||until>0&&(now()>=until||!AppUpdates.enabled(s))){
+                    !DeviceDevChoice.unlocked(s)||pair.isEmpty()||!pair.equals(DeviceDevReturn.pair(s))||
+                    (until==Long.MAX_VALUE?DeviceDevChoice.selected(s)<0:until>0&&(now()>=until||!AppUpdates.enabled(s)))){
                 DeviceDevCapture.stop(host);state(s,"blocked");return;
             }
             DeviceDev d=new DeviceDev(s,preview,voice,mic,media,until>0?until:now()+900000,pair);
@@ -100,7 +168,7 @@ final class DeviceDev {
     private final Runnable check=new Runnable(){
         @Override public void run(){
             if(current!=DeviceDev.this)return;
-            if(lease()!=id||!host.hasWindowFocus()||!ready(owner)||!pair.equals(DeviceDevReturn.pair(owner))||(!linked&&now()-start>12000)){
+            if(lease()!=id||!host.hasWindowFocus()||!DeviceDevChoice.unlocked(owner)||!ready(owner)||!pair.equals(DeviceDevReturn.pair(owner))||(!linked&&now()-start>12000)){
                 finish(!linked);return;
             }
             sound.expire();main.postDelayed(this,500);
@@ -109,24 +177,24 @@ final class DeviceDev {
     static void connected(long id,boolean online){
         main.post(()->{
             DeviceDev d=current;if(d==null||d.id!=id)return;
-            if(!online||lease()!=id||!d.host.hasWindowFocus()||!ready(d.owner)){d.finish(true);return;}
-            d.linked=true;DeviceDevCapture.start(d.host,id);d.show();
+            if(!online||lease()!=id||!d.host.hasWindowFocus()||!DeviceDevChoice.unlocked(d.owner)||!ready(d.owner)||!d.pair.equals(DeviceDevReturn.pair(d.owner))){d.finish(true);return;}
+            failures=0;d.linked=true;DeviceDevCapture.start(d.host,id);d.show();
         });
     }
     static boolean canUpdate(GenieSurface s){
         DeviceDev d=current;
-        return d==null||d.owner==s&&d.linked&&s.devPage.base();
+        return d==null||d.owner==s&&(d.linked||d.persistent)&&s.devPage.base();
     }
     static void handoff(GenieSurface s,int target,boolean page){
         DeviceDev d=current;
-        if(d==null||d.owner!=s||!d.linked||lease()!=d.id||!d.pair.equals(DeviceDevReturn.pair(s)))return;
+        if(d==null||d.owner!=s||(!d.linked&&!d.persistent)||lease()!=d.id||!d.pair.equals(DeviceDevReturn.pair(s)))return;
         int mask=(d.preview?1:0)|(d.sound.enabled(0)?2:0)|(d.sound.enabled(1)?4:0)|(d.sound.enabled(2)?8:0);
-        DeviceDevReturn.arm(s,target,page,d.until,mask);
+        if(!d.persistent)DeviceDevReturn.arm(s,target,page,d.until,mask);
         d.finish(false);
     }
     static void stop(GenieChat host){
         if(Looper.myLooper()!=Looper.getMainLooper()){main.post(()->stop(host));return;}
-        DeviceDevReturn.cancel(host);
+        clearRetry();DeviceDevChoice.stop(host);DeviceDevReturn.cancel(host);
         DeviceDev d=current;
         if(d!=null&&d.host==host)d.finish(false);
         else{DeviceDevCapture.stop(host);if(host.surface!=null)state(host.surface,"off");}
@@ -140,10 +208,12 @@ final class DeviceDev {
         current=null;linked=false;main.removeCallbacks(check);sound.close();
         DeviceDevCapture.stop(host);DeviceDevStream.changed();
         state(owner,failed?"blocked":"off");DeviceDevPage.stop(id,owner);
+        if(failed&&persistent)retry(owner);
     }
     static void disable(GenieSurface s,String source){
         DeviceDev d=current;if(d==null||d.owner!=s)return;
         int i=index(SOURCES,source);if(i<0)return;
+        if(d.persistent)DeviceDevChoice.disable(s,2<<i);
         d.sound.disable(i);d.audioEpoch++;DeviceDevCapture.disable(source);d.show();
     }
     static boolean allow(long id,String source){
@@ -209,7 +279,7 @@ final class DeviceDev {
             long deadline=now()+1300;
             main.post(()->{
                 if(reply.isDone()||now()>deadline||surface(id)!=d.owner){reply.complete(null);return;}
-                if("stop".equals(op)){d.finish(false);reply.complete(null);return;}
+                if("stop".equals(op)){stop(d.host);reply.complete(null);return;}
                 if(!d.owner.releaseReady()||DeviceDevPage.loading(d.owner)){reply.complete(null);return;}
                 if(index(ACTIONS,op)>=0){
                     d.owner.web.evaluateJavascript("window.genieDeviceDevAct?.('"+op+"')",v->{

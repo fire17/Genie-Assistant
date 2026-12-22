@@ -392,7 +392,7 @@ final class GenieSurface extends ContextWrapper {
                     if(healthy&&foreground)ready();
                     if(healthy){
                         DeviceDev.refresh(GenieSurface.this);
-                        DeviceDevReturn.resume(GenieSurface.this);
+                        DeviceDev.resume(GenieSurface.this);
                     }
                     if(healthy&&chatVisible==GenieSurface.this)phoneChanged();
                     if(foreground&&chatVisible==GenieSurface.this)DebugStory.chatPage(storyHost,healthyPage);
@@ -605,7 +605,7 @@ final class GenieSurface extends ContextWrapper {
         if(loaded)ready();
     }
     void pause(){
-        if(DeviceDev.active(this))DeviceDev.stop(this);
+        DeviceDev.suspend(this);
         if(!foreground)return;
         if(providers!=null)providers.pause();
         if(launchCover!=null)web.removeCallbacks(revealChat);
@@ -633,8 +633,7 @@ final class GenieSurface extends ContextWrapper {
         web.evaluateJavascript("window.waChat?.trimImages?.();window.panelClient?.trimImages?.()",null);
     }
     void destroy(){
-        if(DeviceDev.active(this))DeviceDev.stop(this);
-        else if(getBaseContext() instanceof GenieChat)DeviceDevCapture.stop((GenieChat)getBaseContext());
+        if(getBaseContext() instanceof GenieChat)DeviceDevCapture.stop((GenieChat)getBaseContext());
         pause();destroyed=true;loaded=false;
         if(feedback!=null)feedback.destroy();
         if(providers!=null)providers.destroy();
@@ -821,6 +820,13 @@ final class GenieSurface extends ContextWrapper {
         }
         @JavascriptInterface public void deviceDevStart(boolean previews,boolean voice,boolean mic,boolean media){
             runOnUiThread(()->DeviceDev.start(GenieSurface.this,previews,voice,mic,media));
+        }
+        @JavascriptInterface public int deviceDevSettings(){return DeviceDevChoice.settings(GenieSurface.this);}
+        @JavascriptInterface public void deviceDevContinue(boolean previews,int options){
+            runOnUiThread(()->DeviceDev.begin(GenieSurface.this,previews,options));
+        }
+        @JavascriptInterface public void deviceDevRestoreMedia(){
+            runOnUiThread(()->DeviceDev.restoreMedia(GenieSurface.this));
         }
         @JavascriptInterface public void deviceDevStop(){
             runOnUiThread(()->DeviceDev.stop(GenieSurface.this));

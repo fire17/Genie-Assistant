@@ -1,5 +1,20 @@
 [
   {
+    "version": 272,
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "שיתוף בפיתוח חוזר כשפותחים שוב את ג׳יני, עד שעוצרים אותו"
+      ],
+      "en": [
+        "Developer sharing resumes when you return to Genie until you stop it"
+      ]
+    }
+  },
+  {
     "version": 271,
     "title": {
       "en": "What’s new in Genie",

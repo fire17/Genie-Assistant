@@ -43,6 +43,10 @@ final class DeviceDevCapture {
         if(Looper.myLooper()==Looper.getMainLooper())job.run();
         else main.post(job);
     }
+    static boolean pending(GenieChat host){
+        DeviceDevCapture c=current;
+        return c!=null&&c.host==host&&c.approved!=null;
+    }
     static void request(GenieChat host,boolean mic,boolean media,Runnable approved){
         ui(()->{
             if(current!=null)stop(current.host);
@@ -80,6 +84,8 @@ final class DeviceDevCapture {
             }catch(RuntimeException denied){token=null;}
         }
         mic=wantMic&&permitted;media=wantMedia&&permitted&&token!=null;
+        if(wantMic&&!mic)DeviceDevChoice.disable(host,DeviceDevChoice.MIC);
+        if(wantMedia&&!media)DeviceDevChoice.disable(host,DeviceDevChoice.MEDIA);
         Runnable proceed=approved;approved=null;
         proceed.run();
     }
@@ -132,11 +138,11 @@ final class DeviceDevCapture {
     }
     static void cancel(int id){
         DeviceDevCapture c=current;
-        if(c!=null&&c.code==id)c.timeout();
+        if(c!=null&&c.code==id)DeviceDev.stop(c.host);
     }
     private void timeout(){
         if(current!=this)return;
-        stop(host);DeviceDev.stop(host);
+        stop(host);DeviceDev.interrupted(host);
     }
     static void stop(GenieChat host){
         DeviceDevCapture c=current;
