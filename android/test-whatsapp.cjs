@@ -767,7 +767,7 @@ async function pairedUpdateGuard(p,dir){
   await warning(ltr?'Finish the current action before opening the notification.':'יש לסיים את הפעולה הנוכחית לפני המעבר לשיחה');
   await p.evaluate(()=>transition({alertChat:null}))
  };
- await p.locator('#chatKinds').tap();await p.locator('[role=menuitemradio][data-kind=agents]').tap();
+ await p.locator('#chatKinds').tap();await p.locator('#chatKinds [role=radio][data-kind=agents]').tap();
  const agent=p.locator('.agentRow[data-contact^=agent-a]');
  await agent.waitFor();await check('');
  assert.equal(await p.evaluate(()=>savedSetup),0,'a linked inbox cannot restore the onboarding settings');

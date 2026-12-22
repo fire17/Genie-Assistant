@@ -443,7 +443,8 @@ function geniePanels(host){
       layer(by('happy'),'emoji')
      }
     }else{
-     layer(q('#inbox .titlebar'),'header');
+     // A tap proxy would eat the selector's horizontal touch sequence.
+     layer(q('#inbox .titlebar'),'header',false,false,'.kindSlot');
      layer(by('searchBox'),'search');
      // The native list scrolls vertically. Keep the whole surface in the
      // browser for a horizontal rail, editable lists or rich-text ellipsis.

@@ -175,7 +175,7 @@ async function run(browser,dir,html){
  await page.addInitScript(fixture);await page.goto('https://example.invalid/?phone&messages');
  await page.locator('#stage.in-chat').evaluate((el,d)=>el.dir=d,dir);
  const q=s=>page.locator(s),tap=s=>q(s).tap(),primary=q('[data-contact^="pr-phone-b"]');
- async function kind(name){await tap('#chatKinds');await tap('#menu [data-kind="'+name+'"]')}
+ async function kind(name){await tap('#chatKinds');await tap('#chatKinds [data-kind="'+name+'"]')}
  async function mark(open=true){
   if(open)await tap('#inboxMore');
   await q('#menu button').filter({hasText:/^(Mark (all|listed chats) as read|סימון .* כנקרא[ו]?)$/}).tap()

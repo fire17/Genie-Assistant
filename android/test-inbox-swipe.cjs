@@ -5,7 +5,6 @@ const {execFileSync}=require('node:child_process');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {chromium}=require('playwright-core');
 
-// The header is a native target, but the open menu must own all three choices.
 async function checkOrder(page,list,dir){
  const names=()=>page.locator('#chatRows .contact .meta strong').allTextContents();
  const arrange=page.locator('.listBody>.listArrange'),ordered=page.locator('.listPosition');
@@ -152,20 +151,70 @@ async function checkLongOrder(page,dir){
  assert.deepEqual(await stored(),unchanged,'navigation and cancelled edits never persist an anchor or an order');
  assert.deepEqual(await page.evaluate(()=>operations.filter(k=>['pin','archive','thread','seen','send'].includes(k))),[]);
 }
+// Drive the same surface with and without native tap proxies. A preview
+// gesture must leave the actual filter and its persisted value alone.
+async function checkGlass(page,dir,touch){
+ const picker=page.locator('#chatKinds'),forward=dir==='rtl'?-1:1;
+ const view=()=>picker.getAttribute('data-kind');
+ const setting=(group,n)=>page.locator('.kindGroup').nth(group).locator('button').nth(n);
+ const options=async()=>{
+  await page.locator('#inboxMore').tap();
+  await page.getByText(dir==='rtl'?'בורר שיחות':'Chat selector',{exact:true}).tap()
+ };
+ const settle=()=>page.waitForFunction(()=>{
+  const b=document.getElementById('chatKinds');
+  return b.style.getPropertyValue('--track')===(b.getAttribute('aria-expanded')==='true'?'1':'0')&&
+   b.querySelector('.kindLens').style.getPropertyValue('--shine')==='0'
+ });
+ async function swipe(sign,cancel=false){
+  await settle();
+  const {x,y,width,height}=await picker.boundingBox(),start=x+width/2;
+  const point=d=>({x:start+sign*d,y:y+height/2});
+  await touch('touchStart',point(0));
+  for(const dx of [8,16,24,32,45])await touch('touchMove',point(dx));
+  await touch(cancel?'touchCancel':'touchEnd');
+  await page.waitForTimeout(290)
+ }
+ assert.equal(await view(),'people');
+ await swipe(forward,true);assert.equal(await view(),'people');
+ await swipe(forward);assert.equal(await view(),'agents');
+ assert.equal(await picker.getAttribute('aria-expanded'),'false');
+ assert.equal(await page.locator('.kindHint>span').nth(1).evaluate(e=>e.style.opacity),'1');
+ await swipe(-forward);assert.equal(await view(),'people');
+ await picker.tap();await page.waitForTimeout(380);
+ await swipe(forward);assert.equal(await view(),'agents');
+ assert.equal(await picker.getAttribute('aria-expanded'),'true');
+ await swipe(-forward);assert.equal(await view(),'people');
+ await page.evaluate(()=>deviceBack());await page.waitForTimeout(380);
+ await options();await setting(0,1).tap();await setting(1,1).tap();await setting(2,0).tap();
+ await page.evaluate(()=>deviceBack());await page.waitForTimeout(400);
+ assert(await picker.locator('[data-kind=people] b').isVisible());
+ const left=async()=>picker.evaluate(b=>b.getBoundingClientRect().left);
+ const x=await left();await picker.tap();await page.waitForTimeout(290);
+ assert.equal(await view(),'agents');assert.equal(await picker.getAttribute('aria-expanded'),'false');
+ await options();await setting(2,2).tap();await page.evaluate(()=>deviceBack());await page.waitForTimeout(400);
+ assert(await left()>x+30);
+ await options();await setting(1,2).tap();await page.evaluate(()=>deviceBack());await page.waitForTimeout(380);
+ await picker.locator('[data-kind=people]').tap();await page.waitForTimeout(380);
+ assert.equal(await view(),'people');assert.equal(await picker.getAttribute('aria-expanded'),'true');
+ await options();await setting(0,0).tap();await setting(1,0).tap();await setting(2,1).tap();
+ await page.evaluate(()=>deviceBack());await page.waitForTimeout(400);
+ assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('genie.inbox.selector'))),{layout:'auto',labels:false,edge:'auto'});
+ assert.equal(await picker.getAttribute('aria-expanded'),'false')
+}
 async function checkPicker(page,native,dir,touch){
  const picker=page.locator('#chatKinds'),menu=page.locator('#menu');
- const option=k=>menu.locator('[data-kind='+k+']');
+ const option=k=>picker.locator('[data-kind='+k+']');
  async function open(){
   if(native){
-   await page.waitForFunction(()=>!!hit('header','#chatKinds'));
-   await page.evaluate(()=>panelClient.action(hit('header','#chatKinds').id,'tap',0));
-   await page.waitForFunction(()=>!layer('header')&&!layer('contacts'))
-  }else await picker.tap();
-  await menu.waitFor();
+   await page.waitForFunction(()=>!!hit('header','#inboxMore')||!!hit('header','#exitChat'));
+   assert(await page.evaluate(()=>![...document.querySelectorAll('#chatKinds button')].some(b=>hit('header','#chatKinds [data-kind='+b.dataset.kind+']'))))
+  }
+  await picker.tap();
   assert.equal(await picker.getAttribute('aria-expanded'),'true');
-  assert.equal(await menu.getByRole('menuitemradio').count(),3);
-  assert.equal(await menu.locator('[aria-checked=true]').getAttribute('data-kind'),await picker.getAttribute('data-kind'));
-  assert.equal(await option('both').textContent(),'');
+  assert.equal(await picker.getByRole('radio').count(),3);
+  assert.equal(await picker.locator('[aria-checked=true]').getAttribute('data-kind'),await picker.getAttribute('data-kind'));
+  assert(await option('both').locator('b').isHidden());
   assert.equal(await option('both').locator('svg.people,svg.agents').count(),2)
  }
  async function choose(kind){
@@ -173,10 +222,10 @@ async function checkPicker(page,native,dir,touch){
   assert.equal(await picker.getAttribute('aria-expanded'),'false');
   assert.equal(await picker.getAttribute('data-kind'),kind)
  }
- assert.equal(await picker.textContent(),dir==='rtl'?'אנשים':'People');
+ assert.equal(await option('people').getAttribute('aria-label'),dir==='rtl'?'אנשים':'People');
  await page.locator('[data-filter=unread]').tap();
- await choose('both');assert.equal(await picker.textContent(),'');
- assert.equal(await picker.locator('svg.people,svg.agents').count(),2);
+ await choose('both');assert.equal(await picker.locator('b:visible').count(),0);
+ assert.equal(await option('both').locator('svg.people,svg.agents').count(),2);
  await page.locator('#inbox .listAdd').tap();
  await page.locator('.listBody label input').fill('Family');
  await page.locator('.listBody input[type=search]').fill('Example 1');
@@ -184,14 +233,14 @@ async function checkPicker(page,native,dir,touch){
  await page.locator('.listSave').tap();
  assert.equal(await page.locator('#chatRows .contact').count(),1);
  await page.locator('[data-filter=all]').tap();
- await choose('agents');assert.equal(await picker.textContent(),dir==='rtl'?'סוכנים':'Agents');
+ await choose('agents');assert.equal(await option('agents').getAttribute('aria-label'),dir==='rtl'?'סוכנים':'Agents');
  assert.equal(await page.locator('#chatRows .contact:not(.agentRow)').count(),0);
  assert(await page.locator('[data-filter=groups]').isHidden());
  await choose('people');
  assert.equal(await page.locator('[data-filter=unread]').getAttribute('aria-pressed'),'true');
  await page.locator('[data-filter=all]').tap();
  await open();await page.evaluate(()=>deviceBack());
- await menu.waitFor({state:'hidden'});assert.equal(await picker.getAttribute('data-kind'),'people');
+ assert.equal(await picker.getAttribute('aria-expanded'),'false');assert.equal(await picker.getAttribute('data-kind'),'people');
  await open();await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
  assert.equal(await picker.getAttribute('data-kind'),'agents');
  // A cold page with a newly restored linked inbox must keep the explicit choice.
@@ -248,7 +297,7 @@ async function checkPicker(page,native,dir,touch){
  await list.tap();await page.locator('.listHeader button').last().tap();
  await choose('people');
  const search=page.locator('#searchBox'),compose=page.locator('#compose'),title=page.locator('#boxTitle');
- assert.equal(await search.getAttribute('placeholder'),label('חיפוש בשיחות עם אנשים','Search'));
+ assert.equal(await search.getAttribute('placeholder'),label('חיפוש בשיחות עם אנשים','Search chats with people'));
  assert.equal(await compose.getAttribute('aria-label'),label('שיחה חדשה','New chat'));
  const yesterday=page.locator('#chatRows .contact').filter({hasText:'Example 13'}).locator('time');
  assert.equal(await yesterday.textContent(),label('אתמול','Yesterday'));
@@ -415,6 +464,7 @@ async function check(browser,html,native,dir){
   await page.goto('https://appassets.androidplatform.net/index.html');
   await page.evaluate(dir=>{deviceInsets(390,900,32,24,0);document.querySelector('#stage').dir=dir},dir);
   await first.waitFor();await first.locator('.count').waitFor();
+  if(!native)await checkGlass(page,dir,touch);
   await checkPicker(page,native,dir,touch);
   await checkInboxScroll(page,native);
   if(!native){

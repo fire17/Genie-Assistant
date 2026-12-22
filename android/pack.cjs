@@ -47,6 +47,9 @@ patch(' c.clearRect(-1,H-311,W+2,312);', [
  ' }',
  ' c.clearRect(-1,H-311,W+2,312);'
 ].join('\n'));
+patch(/<button id="chatKinds" [^>]*><\/button>/,'<div class="kindSlot"><div id="chatKinds" role="group"></div></div>');
+patch('const kindGlass=null;',read('android/app/inbox-glass.js')+'\nconst kindGlass=makeInboxGlass();');
+patch('</style>',read('android/app/inbox-glass.css')+'\n</style>');
 patch('function save(){','function save(){nativePreset();');
 patch('if(call?.direct)GenieHost.volume(v/100);','nativePreset();if(call?.direct)GenieHost.volume(v/100);');
 patch('toggle(\'demo\',e.detail?', "toggle('live',e.detail?");

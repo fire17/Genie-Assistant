@@ -1,5 +1,13 @@
 [
   {
+    "version": 241,
+    "title": {"he": "החלקה בין אנשים לסוכנים", "en": "Swipe between people and agents"},
+    "changes": {
+      "he": ["מחליקים על בורר השיחות כדי להחליף תצוגה גם כשהוא מכווץ. לחיצה פותחת את כל הבחירות.", "בתפריט שלוש הנקודות, בוחרים בבורר שיחות כדי להוסיף טקסט, לבחור צד או להשאיר את הבורר פתוח."],
+      "en": ["Swipe the chat selector even when compact, or tap to see all three views.", "Open More options → Chat selector to add labels, choose a side or keep it open."]
+    }
+  },
+  {
     "version": 240,
     "title": {"he": "יותר מקום לחיפוש", "en": "More room for search"},
     "changes": {

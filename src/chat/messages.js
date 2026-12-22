@@ -278,10 +278,14 @@ function syncKindTitle(button){
  button.title=button.getAttribute('aria-label')+(count?' · '+count+(stage.dir==='ltr'?' unread':' לא נקראו'):'');
  if(button.dataset.kind===chatKind)chatKinds.title=button.title
 }
+// The Android pack installs its continuous gesture control here. Other
+// hosts retain their menu while sharing selection, filters and counts.
+const kindGlass=null;
 function renderChatKind(){
  const en=stage.dir==='ltr';
  const labels=en?{both:'People and agents',people:'People',agents:'Agents'}:{both:'אנשים וסוכנים',people:'אנשים',agents:'סוכנים'};
  const group=en?'Chats with':'שיחות עם';
+ if(kindGlass)return kindGlass.render(labels,group);
  if(menu.classList.contains('kindOptions'))menu.setAttribute('aria-label',group);
  for(const button of [...kindButtons,chatKinds]){
   const trigger=button===chatKinds,kind=trigger?chatKind:button.dataset.kind;
@@ -292,6 +296,7 @@ function renderChatKind(){
   button.replaceChildren(...(kind==='both'?[iconEl('people'),iconEl('agents')]:[iconEl(kind),labels[kind]]))
  }
 }
+if(!kindGlass){
 chatKinds.onclick=()=>{
  if(!menu.hidden)return hideMenu();
  menu.replaceChildren(...kindButtons);
@@ -310,6 +315,7 @@ menu.addEventListener('keydown',e=>{
  const next={ArrowDown:(index+1)%n,ArrowUp:(index+n-1)%n,Home:0,End:n-1}[e.key];
  if(Number.isInteger(next)){e.preventDefault();kindButtons[next].focus()}
 });
+}
 function notice(text){
  const el=by('notice');clearTimeout(noticeTimer);el.textContent=text;el.hidden=false;noticeTimer=setTimeout(()=>el.hidden=true,1850)
 }
@@ -558,6 +564,7 @@ function syncInboxSearch(){
  }else{
   search.placeholder=label(compactSearch?'חיפוש':chatKind==='agents'?'חיפוש בשיחות עם סוכנים':chatKind==='both'?'חיפוש בשיחות':'חיפוש בשיחות עם אנשים','Search')
  }
+ kindGlass?.hint(mode!=='new'&&!compactSearch);
  search.setAttribute('aria-label',search.placeholder)
 }
 function syncDraftHint(){
@@ -1024,6 +1031,7 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ...(superLists.canOpen()?[['layer','SuperLists',()=>superLists.open(by('inboxMore'))]]:[]),
  ...receiptPrivacy.controls(),
  ['settings',inboxLabel('הגדרות ג׳יני','Settings'),inboxSettings],
+ ...(kindGlass?[['people',inboxLabel('בורר שיחות','Chat selector'),kindGlass.settings]]:[]),
  ...(window.genieLab?[['agents',inboxLabel('מעבדת ג׳יני','Genie Lab'),()=>window.genieLab.open()]]:[]),
  ['photo',mediaStorage.name(),mediaStorage.open],
  ...window.waChat.menuItems(),
@@ -1454,6 +1462,7 @@ function goBack(){
  if(!by("utilities").hidden&&by("floatPill").hidden)return quickBack();
  if(!by("dictationBar").hidden)return endDictation();
  if(!menu.hidden)return hideMenu();
+ if(!active&&kindGlass?.back())return;
  if(!by('emojis').hidden)return hideEmojis();
  if(window.waChat?.cancelInboxOpen?.())return;
  if(dockBack())return;

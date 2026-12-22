@@ -40,7 +40,7 @@ async function check(browser,dir){
  for(const frame of [[812,375,32,8],[660,320,0,40],[930,440,48,0],[520,360,8,0]]){
   await size(...frame);
   for(const kind of ['agents','people','both']){
-   await q('#chatKinds').tap();await q('#menu [data-kind='+kind+']').tap();
+   await q('#chatKinds').tap();await q('#chatKinds [data-kind='+kind+']').tap();
    assert(await q('#magicButton').isHidden());
    disjoint(await Promise.all(['#boxTitle','#searchBox','#chatKinds','#sourceSettings','#compose','#inboxMore'].map(s=>inside(s))));
   }

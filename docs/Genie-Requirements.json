@@ -262,11 +262,11 @@
             },
             {
               "id": "R023",
-              "request": "Use a compact People, Agents or Both picker beside the menu. Show only the selection, using the two icons together for Both. Expand on tap and collapse on selection. Remember the choice until changed and combine by most recent activity.",
+              "request": "Keep People, Agents and Both beside the inbox menu, remember the choice and combine by latest activity. On Android default to compact icons with two icons for Both. Tap to expand and choose to collapse. Support swiping in either state, optional labels, fixed compact or open mode, and automatic or physical left/right alignment. Follow movement with the glass glimmer, leave no dark compact rim and animate only changing search words in Hebrew and English.",
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Replaced the always-visible selector. Hebrew and English tests cover native and touch input, keyboard controls, per-view filters and restoring a saved view after the linked inbox reloads."
+              "note": "Android packaged-page tests cover RTL and LTR touch, native targets, keyboard, Back, retained filters, cancellation and settings. Landscape and native search checks passed. Android first. OTA activation on hardware remains to be confirmed."
             },
             {
               "id": "R316",

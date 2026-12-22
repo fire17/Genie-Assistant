@@ -235,7 +235,7 @@ async function check(browser,html,width,height,dir){
    const f=await p.evaluate(()=>ui('search').edit[0]);
    assert.equal(f.rtl,textDir==='rtl');
    assert.equal(f.name,f.hint);
-   if(direction==='ltr')assert.equal(f.hint,'Search');
+   if(direction==='ltr')assert.match(f.hint,/^Search chats( with (people|agents))?$/);
    else assert.match(f.hint,/^חיפוש/);
    assert.deepEqual([f.pad[0],f.pad[2]],direction==='rtl'?[13,41]:[41,13])
   };

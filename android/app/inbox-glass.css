@@ -1,0 +1,63 @@
+/* Keep the neighbouring hit targets fixed. Only the glass inside the slot moves. */
+#stage #glass #inbox .titlebar:has(.kindSlot) #boxTitle{flex:none;margin-inline-end:auto}
+.kindSlot{position:relative;height:44px;flex:0 1 206px;min-width:138px}
+.kindSlot:has(#chatKinds[hidden]){display:none}
+#stage #glass #inbox .kindSlot #chatKinds{
+ position:absolute;isolation:isolate;overflow:hidden;top:0;height:44px;border-radius:24px;
+ padding:0;border:0;background:none;box-shadow:none;touch-action:pan-y;user-select:none;
+ -webkit-tap-highlight-color:transparent;-webkit-touch-callout:none
+}
+#stage #glass #inbox #chatKinds::before,#stage #glass #inbox #chatKinds::after,.kindLens,.kindLens::after{
+ content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit
+}
+#stage #glass #inbox #chatKinds::before{
+ background:#0c18375c;box-shadow:inset 0 0 0 1px #dff9ff26,inset 0 3px 6px #08132b26;
+ opacity:var(--track,0)
+}
+#stage #glass #inbox #chatKinds::after,.kindLens::after{
+ width:auto;height:auto;border:none;margin:0;transition:none;
+ background:radial-gradient(ellipse 22% 10% at 50% 2%,#ffffffdc,transparent),
+  linear-gradient(112deg,transparent 30%,#bdf8ff30 43%,#efffff83 51%,#eadcff24 58%,transparent 70%);
+ transform:translateX(var(--sweep,-100%));opacity:var(--shine,0);z-index:1
+}
+#stage #glass #inbox .kindLens{
+ inset:3px auto 3px 0;overflow:hidden;border-radius:22px;
+ background:linear-gradient(118deg,#a3fff73a,#bfd6f92f 58%,#e6c8ff37);
+ box-shadow:inset 0 1.4px 1.8px -.4px #ffffff77,inset 0 0 0 1px #d2faff39,inset 0 -1.2px 2px -1px #a5e7ff70
+}
+#stage #glass #chatKinds button{
+ position:absolute;display:flex;align-items:center;justify-content:center;top:0;
+ height:100%;gap:5px;touch-action:pan-y;border-radius:22px;z-index:2;color:#effbff;
+ background:none;transition:none;cursor:pointer
+}
+#stage #glass #chatKinds button>*{pointer-events:none}
+#stage #glass #chatKinds button:disabled{pointer-events:none}
+#glass #chatKinds button b{display:none;font-size:13px;font-weight:560}
+#glass #chatKinds[data-labels] button b{display:block}
+#glass #chatKinds[data-labels] button[data-kind=both] span,
+#glass #chatKinds[data-labels][data-tight] button span{display:none}
+#glass #chatKinds[data-labels] button svg{width:17px;height:17px}
+#glass #chatKinds[data-labels][data-tight] b{font-size:12px}
+#glass #inbox .lookup .kindHint{
+ position:absolute;inset-inline:41px 13px;inset-block:0;display:flex;align-items:center;
+ pointer-events:none;white-space:nowrap;overflow:hidden;gap:.25em;color:var(--quiet);font-size:16px
+}
+.kindHint>span:last-child{display:grid}
+.kindHint>span:last-child span{grid-area:1/1}
+#glass #inbox .lookup #searchBox:not(:placeholder-shown)+.kindHint,
+#glass #inbox .lookup .kindHint[hidden]{display:none}
+#glass #inbox #searchBox:has(+.kindHint:not([hidden]))::placeholder{color:transparent;-webkit-text-fill-color:transparent!important}
+#stage #glass #menu:has(.kindGroup){width:min(286px,90%);padding:14px}
+.kindGroup+.kindGroup{margin-top:12px}
+.kindGroup:last-child>div{direction:ltr}
+.kindGroup strong{font-size:14px;color:#e7eafd}
+.kindGroup>div{display:flex;gap:2px;border-radius:22px;background:#0c193752;padding:3px;margin-top:5px}
+#stage #glass #menu .kindGroup button{flex:1;justify-content:center;height:40px;padding:0;font-size:14px;border-radius:21px}
+#stage #glass #menu .kindGroup button[aria-pressed=true]{color:var(--ice);background:#d5fff324;box-shadow:inset 0 1px 1px #e5ffff42}
+#stage.landscape #inbox .kindSlot{flex-basis:clamp(148px,calc(var(--view-width) - 522px),214px)}
+#stage.landscape #glass #inbox:has(.kindSlot #chatKinds) #compose{inset-inline-end:calc(112px + clamp(148px,calc(var(--view-width) - 522px),214px))}
+@media(min-width:561px){
+ #stage.landscape #glass #inbox:has(.kindSlot) .lookup{inset-inline-end:calc(172px + clamp(148px,calc(var(--view-width) - 522px),214px))}
+ #stage.landscape #glass #inbox:has(#exitChat:not([hidden])) .lookup{inset-inline-end:calc(26px + clamp(148px,calc(var(--view-width) - 522px),214px))}
+ #stage.landscape #glass #inbox:has(#chatKinds[hidden]) .lookup{inset-inline-end:16px}
+}
