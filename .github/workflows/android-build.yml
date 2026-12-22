@@ -62,6 +62,14 @@ jobs:
         run: |
           : "${GENIE_QA_KEY:?Set the QA signing secrets}"
           time android/build.sh
+      - name: Record signed files for this build attempt
+        run: python3 -B android/publish_updates.py --manifest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Genie-packages
+          path: build/packages.json
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: Genie-APK-arm64

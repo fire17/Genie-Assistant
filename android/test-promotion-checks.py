@@ -77,6 +77,15 @@ class Promotion(unittest.TestCase):
         self.api.side_effect = [pending, runs(), jobs(self.all_jobs)]
         self.assertEqual(gate.approval(SHA), PIN)
 
+    def test_automatic_gate_can_wait_for_concurrent_checks(self):
+        path = str(Path(__file__).with_name('promotion_checks.py'))
+        pending = runs(status='in_progress', conclusion=None)
+        with patch.dict(os.environ, BUILD_SHA=SHA), patch('ship.gh', side_effect=[pending]*8 + [runs(), jobs(self.all_jobs)]), \
+                patch('builtins.print') as output:
+            runpy.run_path(path, run_name='__main__')
+        self.assertEqual(self.delay.call_args_list, [call(15)]*8)
+        output.assert_called_with('approval=' + PIN)
+
     def test_partial_rerun_accepts_only_newest_job_result(self):
         rows = [j for j in self.all_jobs if j['name'] != 'linked-chat']
         rows += [job('linked-chat', 2), job('linked-chat', 1, 'failure')]
@@ -113,7 +122,7 @@ class Promotion(unittest.TestCase):
             with self.assertRaisesRegex(KeyError, 'CHECKS_APPROVAL'):
                 runpy.run_path(path, run_name='__main__')
             os.environ['GITHUB_EVENT_NAME'] = 'workflow_dispatch'
-            with self.assertRaisesRegex(SystemExit, 'automatic labs'):
+            with self.assertRaisesRegex(SystemExit, 'automatic publication'):
                 runpy.run_path(path, run_name='__main__')
         self.api.assert_not_called()
 

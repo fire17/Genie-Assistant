@@ -2,6 +2,7 @@
 from pathlib import Path
 import gzip
 import hashlib
+import json
 import os
 import ssl
 import struct
@@ -12,6 +13,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from unittest.mock import patch
 import publish_updates as updates
+from publish_updates import check_build
 
 ROOT = Path(__file__).resolve().parent
 
@@ -25,15 +27,20 @@ class Channel(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
+        self.pin = ('a' * 40, 567, 2, 10)
+        self.files = {}
         for folder, name in [('arm64', 'Genie-arm64.apk'), ('universal', 'Genie.apk'), ('ui', 'Genie.ui')]:
             (self.root/folder).mkdir()
             (self.root/folder/name).write_bytes(folder.encode())
+            self.files[name] = dict(size=len(folder), sha256=digest(folder.encode())[7:])
         self.assets = {'Genie-8.apk': b'8', 'Genie-9.apk': b'9', 'Genie-8.ui': b'8', 'Genie-9.ui': b'9',
                        'update.txt': b'prior', 'other': b'other'}
         self.ops = []
         self.fault = ''
         self.corrupt = ''
         self.probe = self.enterContext(patch.object(updates, 'check_channel'))
+        self.enterContext(patch.object(updates, 'recheck'))
+        self.build_gate = self.enterContext(patch.object(updates, 'check_build'))
 
     def release(self):
         return {name: {'digest': digest(data)} for name, data in self.assets.items()}
@@ -56,7 +63,7 @@ class Channel(unittest.TestCase):
         else:
             self.fail('Unexpected operation')
 
-    def publish(self, tested_apk=hashlib.sha256(b'universal').hexdigest(), *, checks=None):
+    def publish(self):
         def verify(apk, version, arm64):
             return hashlib.sha256(apk.read_bytes()).hexdigest(), 'test'
         def verify_ui(ui, version, cert, apks):
@@ -64,49 +71,118 @@ class Channel(unittest.TestCase):
             return hashlib.sha256(ui.read_bytes()).hexdigest()
         with patch.object(updates, 'gh', self.github), patch.object(updates, 'release', self.release), \
                 patch.object(updates, 'verify', verify), patch.object(updates, 'verify_ui', verify_ui):
-            updates.publish(self.root, 10, tested_apk, checks=checks)
+            updates.publish(self.root, 10, self.files, checks=(self.pin[0], 'approval'), build=self.pin)
 
     def test_checks_changed_during_download(self):
         with patch.object(updates, 'recheck', side_effect=ValueError('superseded')), \
                 self.assertRaisesRegex(ValueError, 'superseded'):
-            self.publish(checks=('revision', 'approval'))
+            self.publish()
         self.assertFalse(self.ops)
 
     def test_checks_changed_while_staging(self):
         with patch.object(updates, 'recheck', side_effect=[None, ValueError('superseded')]) as gate, \
                 self.assertRaisesRegex(ValueError, 'superseded'):
-            self.publish(checks=('revision', 'approval'))
-        gate.assert_called_with('revision', 'approval')
+            self.publish()
+        gate.assert_called_with(self.pin[0], 'approval')
         self.assertEqual(self.ops, ['Genie-10-arm64.apk', 'Genie-10.apk', 'Genie-10.ui'])
         self.assertEqual(self.assets['update.txt'], b'prior')
 
-    def test_lab_exercised_different_bytes(self):
-        with self.assertRaisesRegex(ValueError, 'device lab'):
-            self.publish(hashlib.sha256(b'another attempt').hexdigest())
+    def test_manifest_pins_every_build_coordinate_and_all_three_files(self):
+        path = self.root/'packages.json'
+        with self.assertRaises(ValueError):
+            updates.read_manifest(path, *self.pin)
+        for folder in ('arm64', 'universal', 'ui'):
+            for original in (self.root/folder).iterdir():
+                original.rename(self.root/original.name)
+        updates.write_manifest(self.root, *self.pin)
+        self.assertEqual(updates.read_manifest(path, *self.pin), self.files)
+        data = json.loads(path.read_bytes())
+        for key, invalid in [('sha', 'b'*40), ('run', 566), ('attempt', 3), ('version', 12),
+                             ('attempt', 2.0), ('files', {}), ('files', dict(self.files, extra={})),
+                             ('files', dict(self.files, **{'Genie.ui': dict(size=True, sha256='0'*64)})),
+                             ('files', dict(self.files, **{'Genie.apk': dict(size=9, sha256='bad')}))]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                path.write_text(json.dumps(dict(data, **{key: invalid})))
+                updates.read_manifest(path, *self.pin)
+
+    def test_each_signed_artifact_must_match_the_build(self):
+        for name in updates.PACKAGES:
+            original = self.files[name]
+            for key, bad in [('size', 999), ('sha256', '0'*64)]:
+                with self.subTest(name=name, key=key), self.assertRaisesRegex(ValueError, 'manifest'):
+                    updates.check_package({name: dict(original, **{key: bad})},
+                                          next(self.root.glob('*/'+name)), original['sha256'])
+        self.files['Genie.ui']['sha256'] = '0'*64
+        with self.assertRaisesRegex(ValueError, 'build manifest'):
+            self.publish()
         self.assertFalse(self.ops)
         self.assertEqual(self.assets['update.txt'], b'prior')
 
-    def test_no_lab_result(self):
-        with self.assertRaisesRegex(ValueError, 'device lab'):
-            self.publish('')
-        self.assertFalse(self.ops)
+    def test_build_rechecked_before_feed_switch(self):
+        self.build_gate.side_effect = [None, ValueError('rerun')]
+        with self.assertRaisesRegex(ValueError, 'rerun'):
+            self.publish()
+        self.build_gate.assert_called_with(*self.pin)
+        self.assertEqual(self.ops, ['Genie-10-arm64.apk', 'Genie-10.apk', 'Genie-10.ui'])
+        self.assertEqual(self.assets['update.txt'], b'prior')
 
-    def test_only_full_automatic_device_lab_can_publish(self):
+    def test_reject_replaced_build_and_untrusted_source(self):
+        sha, run, attempt, version = self.pin
+        repo, actor = dict(full_name=updates.REPO), dict(login='fire17')
+        row = dict(id=run, head_sha=sha, run_attempt=attempt, run_number=version,
+                   event='push', status='completed', conclusion='success', head_branch='main',
+                   actor=actor, triggering_actor=actor, repository=repo, head_repository=repo,
+                   path='.github/workflows/android-build.yml')
+        with patch.object(updates, 'gh', return_value=json.dumps(row)) as api:
+            check_build(*self.pin)
+            api.assert_called_once_with('api', updates.API+'/runs/567')
+            for field, bad in [('head_sha', 'b'*40), ('id', 456), ('run_number', 7), ('run_attempt', 3),
+                               ('head_branch', 'topic'), ('event', 'workflow_dispatch'), ('status', 'queued'),
+                               ('conclusion', 'failure'), ('actor', dict(login='other')), ('path', 'other.yml'),
+                               ('triggering_actor', dict(login='other')), ('head_repository', dict(full_name='other'))]:
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    api.return_value = json.dumps(dict(row, **{field: bad}))
+                    check_build(*self.pin)
+
+    def test_background_dispatch_accepts_only_an_unpaired_random_label(self):
+        workflow = (ROOT.parent/'.github/workflows/android-lab.yml').read_text()
+        self.assertIn("inputs.fallback && format('fallback-{0}', inputs.fallback) || inputs.ticket || 'proof'", workflow)
+        # Run only the inline input guard, without the GitHub or lab steps.
+        guard = workflow[workflow.index('if [[ -n "$FALLBACK" ]]; then'):].split('fi\n', 1)[0] + 'fi\n'
+        env = dict(FALLBACK='0123456789abcdef01234567', AGENT_ONLY='no', TICKET='', VIEWER='', OWNER='')
+        subprocess.run(['bash', '-eu', '-c', guard], env=env, check=True)
+        for key, value in [('FALLBACK', 'a'*23), ('FALLBACK', '0'*25), ('FALLBACK', 'G'*24),
+                           ('TICKET', 'a'), ('VIEWER', 'b'), ('OWNER', 'c'), ('AGENT_ONLY', 'yes')]:
+            with self.subTest(key=key), self.assertRaises(subprocess.CalledProcessError):
+                subprocess.run(['bash', '-eu', '-c', guard], env=dict(env, **{key: value}), check=True)
+
+    def test_publication_uses_signed_artifacts_and_never_starts_a_device(self):
         workflows = ROOT.parent/'.github/workflows'
         lab = workflows/'android-lab.yml'
-        publishers = [file for file in workflows.glob('*.y*ml') if 'android/publish_updates.py' in file.read_text()]
+        publishers = [file for file in workflows.glob('*.y*ml')
+                      if 'android/publish_updates.py' in file.read_text().replace('android/publish_updates.py --manifest', '')]
         self.assertEqual(publishers, [lab])
         device, publisher = lab.read_text().split('\n  publish:\n')
         self.assertNotIn('contents: write', device)
-        self.assertIn('needs: device', publisher)
-        self.assertIn('tested_apk: ${{ steps.proof.outputs.apk }}', device)
-        self.assertIn('.apkSha256', device)
-        self.assertIn("inputs.ticket && '0' || inputs.agent_only && 'only' || '1'", device)
+        self.assertNotIn('needs: device', publisher)
+        self.assertNotIn('boot.sh', publisher)
+        self.assertNotIn('Genie-proof', publisher)
+        manual = device.split('  device:')[1].split('runs-on:')[0]
+        self.assertIn("github.event_name == 'workflow_dispatch'", manual)
+        self.assertNotIn('||', manual)
+        self.assertNotIn('workflow_run', manual)
+        self.assertIn('github.actor == github.repository_owner', manual)
+        builder = (workflows/'android-build.yml').read_text()
+        self.assertLess(builder.index('time android/build.sh'), builder.index('publish_updates.py --manifest'))
+        self.assertIn('name: Genie-packages', builder)
+        self.assertIn('path: build/packages.json', builder)
+        self.assertIn('name: Genie-packages', publisher)
         guard = publisher.split('if: >-')[1].split('runs-on:')[0]
         self.assertNotIn('||', guard)
         checks = {clause.strip() for clause in guard.split('&&')}
         self.assertTrue({
-            "needs.device.result == 'success'",
+            "github.actor == github.repository_owner",
+            "github.triggering_actor == github.repository_owner",
             "github.event_name == 'workflow_run'",
             "github.repository == 'fire17/Genie-Assistant'",
             "github.event.repository.private == false",
@@ -118,16 +194,15 @@ class Channel(unittest.TestCase):
             "github.event.workflow_run.head_branch == 'main'",
             "github.event.workflow_run.path == '.github/workflows/android-build.yml'"
         } <= checks)
-        self.assertEqual(publisher.count('run-id: ${{ github.event.workflow_run.id }}'), 3)
+        self.assertEqual(publisher.count('run-id: ${{ github.event.workflow_run.id }}'), 4)
         self.assertNotIn('promotion_checks.py', device)
         self.assertIn('ref: ${{ github.sha }}', publisher)
         self.assertIn('BUILD_SHA: ${{ github.event.workflow_run.head_sha }}', publisher)
         self.assertIn('CHECKS_APPROVAL: ${{ steps.checks.outputs.approval }}', publisher)
         self.assertLess(publisher.index('promotion_checks.py'), publisher.index('actions/download-artifact'))
-        self.assertIn('.head_sha==$sha', publisher)
-        self.assertIn('TESTED_APK: ${{ needs.device.outputs.tested_apk }}', publisher)
-        self.assertLess(publisher.index('.run_attempt==$attempt'), publisher.index('android/publish_updates.py'))
-        self.assertIn('"$VERSION" "$TESTED_APK"', publisher)
+        self.assertIn('BUILD_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}', publisher)
+        self.assertIn('BUILD_ID: ${{ github.event.workflow_run.id }}', publisher)
+        self.assertIn('VERSION: ${{ github.event.workflow_run.run_number }}', publisher)
 
     def test_publication(self):
         self.publish()

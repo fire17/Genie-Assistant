@@ -60,7 +60,7 @@ def passing_run(sha, delays=()):
             return run
         if not delay or run['status'] not in PENDING or run['conclusion'] is not None:
             raise ValueError(f"Android Checks {run['id']} has not passed. After it passes, "
-                             'rerun the failed Public QA updates job in this automatic lab.')
+                             'rerun the failed Public QA updates job in this publication run.')
         print(f"Waiting {delay}s for Android Checks {run['id']}", file=sys.stderr)
         time.sleep(delay)
 
@@ -69,8 +69,8 @@ def identity(run):
     return f"{run['head_sha']}:{run['id']}:{run['run_attempt']}"
 
 
-def approval(sha):
-    run = passing_run(sha, delays=(15, 30, 45))
+def approval(sha, delays=(15, 30, 45)):
+    run = passing_run(sha, delays=delays)
     verify_jobs(run)
     return identity(run)
 
@@ -81,4 +81,6 @@ def recheck(sha, pinned):
 
 
 if __name__ == '__main__':
-    print('approval=' + approval(os.environ['BUILD_SHA']))
+    # The package workflow starts as soon as the build completes. Checks
+    # run independently and the longest job can take fourteen minutes.
+    print('approval=' + approval(os.environ['BUILD_SHA'], delays=(15,) * 60))

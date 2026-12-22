@@ -1,4 +1,4 @@
-"""Operate the owner Android pipeline. Only the automatic lab uploads releases."""
+"""Operate the owner Android pipeline. Only the automatic publisher uploads releases."""
 import argparse
 import ast
 import fnmatch
@@ -122,26 +122,26 @@ def status(sha=None, retry=None):
         require(retry is None, 'The original owner build must pass first.')
         return
     # workflow_run uses the default branch revision, which may have moved
-    # since the build. The automatic lab embeds the immutable build run ID.
+    # since the build. The publication title embeds the immutable build run ID.
     title = f"Android QA · {build['id']} · proof"
     labs = [r for r in workflow(LAB, 'workflow_run', 'per_page=100')
             if r['display_title'] == title and r['created_at'] >= build['run_started_at']]
     if not labs and retry is None:
-        print('No matching automatic lab among the last 100 runs. Recheck after Actions starts the lab.')
+        print('No matching publication among the last 100 runs. Recheck after Actions starts it.')
         return
-    require(len(labs) == 1, 'Expected one automatic lab for this build attempt.')
+    require(len(labs) == 1, 'Expected one automatic publication for this build attempt.')
     lab = labs[0]
     validate(lab, LAB, 'workflow_run')
-    report('Device lab', lab)
+    report('Public QA updates', lab)
     failed = lab['status'] == 'completed' and lab['conclusion'] == 'failure'
     if retry is not None:
-        require(failed and lab['id'] == retry, 'Only the exact failed automatic lab can be retried.')
+        require(failed and lab['id'] == retry, 'Only the exact failed publication can be retried.')
         owner()
         require(checks['status'] == 'completed' and checks['conclusion'] == 'success',
                 'Resolve the failed or pending Android Checks before retrying.')
         verify_jobs(checks)
         gh('run', 'rerun', str(retry), '--failed', '--repo', REPO)
-        print('Requested the failed jobs in the original automatic lab. Recheck with', COMMAND, 'status', sha)
+        print('Requested the failed jobs in the original publication run. Recheck with', COMMAND, 'status', sha)
     elif failed:
         print('After resolving the failure and passing Checks, run', COMMAND, 'retry', sha, lab['id'])
     elif lab['conclusion'] == 'success':
@@ -159,9 +159,9 @@ def main():
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('status', help='Inspect an exact push, defaulting to the latest owner Android build.').add_argument('sha', nargs='?')
     commands.add_parser('publish', help='Push a clean, reviewed local main revision.').add_argument('sha')
-    retry = commands.add_parser('retry', help='Rerun failed jobs in the original automatic lab.')
+    retry = commands.add_parser('retry', help='Rerun failed jobs in the original publication run.')
     retry.add_argument('sha')
-    retry.add_argument('lab', type=int)
+    retry.add_argument('publication', type=int)
     args = parser.parse_args()
     require(os.environ.get('GH_HOST', 'github.com') == 'github.com', 'Expected github.com.')
     os.environ['GH_HOST'] = 'github.com'
@@ -169,7 +169,7 @@ def main():
     if args.command == 'publish':
         publish(sha)
     else:
-        status(sha, getattr(args, 'lab', None))
+        status(sha, getattr(args, 'publication', None))
 
 
 if __name__ == '__main__':

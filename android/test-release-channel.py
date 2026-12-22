@@ -92,6 +92,7 @@ class Release(unittest.TestCase):
         self.lab['conclusion'] = 'success'
         operator.status()
         self.output.assert_any_call('Revision', SHA)
+        self.output.assert_any_call('Public QA updates', 'success', f'https://github.com/{REPO}/actions/runs/21')
         self.output.assert_any_call('Channel version', 120, '(matches build)')
         self.git.assert_not_called()
 
