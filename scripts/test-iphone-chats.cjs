@@ -150,7 +150,10 @@ async function test(b){
  await p.locator('#genieDirect').evaluate(d=>d.close());
  await click('#inboxMore');await click('#menu :text("Permissions and notifications")');
  await click('#geniePermissions .gpDone');
- await click('[data-dock=projects]');await p.fill('#dockPage .newEntry input','Offline project');
+ await click('[data-dock=projects]');
+ await p.locator('#dockPage .empty svg.dockSymbol').waitFor({state:'attached'});
+ await p.locator('#dockPage .empty :text("No projects yet")').waitFor();
+ await p.fill('#dockPage .newEntry input','Offline project');
  await click('#dockPage .newEntry .pearl');
  await click('[data-dock=wishes]');await click('#dockPage .pearl');
  await p.fill('#dockPage .workForm input','Offline wish');await click('#dockPage .workForm button[type=submit]');

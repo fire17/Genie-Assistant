@@ -147,7 +147,7 @@ function measureThread(){
   " form.append(kinds,help,label('בקשה',title),label('סוג',group),add,node('p','taskNote',inboxLabel('נשמר רק במכשיר הזה','Saved only on this device')));");
  patch("desk.projects.forEach((p,i)=>{",`if(!desk.projects.length){
   const empty=node('div','empty');
-  const mark=folder.cloneNode(true);mark.classList.add('dockSymbol');
+  const mark=by('appDock').querySelector('[data-dock=projects] svg').cloneNode(true);mark.classList.add('dockSymbol');
   empty.append(mark,node('div','',inboxLabel('אין עדיין פרויקטים','No projects yet')),
    node('span','',inboxLabel('תנו לפרויקט שם כדי להתחיל לארגן משימות.','Name a project above to start organizing tasks.')));
   list.append(empty)

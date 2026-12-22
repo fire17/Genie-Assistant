@@ -12023,7 +12023,7 @@ function renderProjects(){
  const list=pageList();
  if(!desk.projects.length){
   const empty=node('div','empty');
-  const mark=folder.cloneNode(true);mark.classList.add('dockSymbol');
+  const mark=by('appDock').querySelector('[data-dock=projects] svg').cloneNode(true);mark.classList.add('dockSymbol');
   empty.append(mark,node('div','',inboxLabel('אין עדיין פרויקטים','No projects yet')),
    node('span','',inboxLabel('תנו לפרויקט שם כדי להתחיל לארגן משימות.','Name a project above to start organizing tasks.')));
   list.append(empty)
@@ -42695,7 +42695,7 @@ function telegramAlerts(client,account,valid){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='ddb5634e446928272fd2',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='c68455268def0b477ea4',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

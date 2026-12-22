@@ -3287,7 +3287,7 @@
               "progress": 50,
               "quality": "test",
               "priority": 0,
-              "note": "Shared dock routing enforces local preferences. Simulated data and operations are scoped by profile. Tests cover 1,024 permission combinations, stale actions and isolated local calls. Live provider authorization is unchanged. Federated identity, centrally managed grants and independent auditing are pending."
+              "note": "Shared dock routing enforces local preferences. The empty web Projects view resolves its own icon independently of profile cards. Simulated data and operations are scoped by profile. Tests cover 1,024 permission combinations, stale actions and isolated local calls. Live provider authorization is unchanged. Federated identity, centrally managed grants and independent auditing are pending."
             },
             {
               "id": "R-BETA-MEMBERS",
