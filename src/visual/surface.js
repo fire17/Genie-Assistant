@@ -91,7 +91,7 @@ function localSurface({root,regions,placement,storage,title,saveTitle,l,surface,
   const {host,anchor,field,keep}=mount
   const controller=new AbortController(),{signal}=controller
   const row=node('div','rtInline'),status=node('span')
-  row.setAttribute('role','group');row.setAttribute('aria-label',title())
+  row.setAttribute('data-visual-editor','');row.setAttribute('role','group');row.setAttribute('aria-label',title())
   status.setAttribute('role','status')
   const owner=state={controller,row,timer:setTimeout(close,1200000)}
   // Revoke even if a host destroys a room without a pointer or Back event.
@@ -141,6 +141,7 @@ function localSurface({root,regions,placement,storage,title,saveTitle,l,surface,
    for(const media of host.querySelectorAll('audio,video'))if(!media.paused)media.pause()
    const voice=owner.voice={visualCall:(send,notify)=>visualVoiceTurns({
     surface,send,notify,allowed,finish:()=>{if(state===owner)close()},present:visit,
+    preflight:input=>owner.view.preflight(input),
     context:()=>{
      const info=visit({op:'catalog'})
      if(info.error)return null

@@ -144,7 +144,9 @@ public final class PhoneCodex {
             if (cause instanceof Blocked) return new IOException(cause.getMessage());
             return new IOException(server!=null && server.started ? "uncertain" : "unavailable");
         }
-        void showCode(String code) {
+        void openBrowser(String url){signInSheet(url,null);}
+        void showCode(String code){signInSheet(PhoneCodexProtocol.DEVICE_PAGE,code);}
+        void signInSheet(String url,String code) {
             activity.runOnUiThread(()->{
                 if (current!=this || cancelled || expired) return;
                 try {
@@ -156,22 +158,27 @@ public final class PhoneCodex {
                     TextView title=line(label("Sign in to Codex","כניסה ל־Codex"),22,0xffffffff);
                     title.setAccessibilityHeading(true);title.setTypeface(Typeface.DEFAULT_BOLD);
                     body.addView(title);
-                    TextView hint=line(label("Enter this code only at auth.openai.com, then return to Genie.",
-                        "יש להזין את הקוד רק באתר \u2066auth.openai.com\u2069 ולחזור לג׳יני."),15,0xffd9e6f5);
-                    hint.setPadding(0,dp(8),0,dp(18));hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+                    TextView hint=line(label("Finish signing in with ChatGPT in your browser, then return to Genie.",
+                        "יש להשלים את הכניסה עם ChatGPT בדפדפן ולחזור לג׳יני."),15,0xffd9e6f5);
+                    hint.setPadding(0,dp(10),0,dp(18));
+                    hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
                     body.addView(hint);
-                    TextView token=line(code,26,0xffacfff0);
-                    token.setTextDirection(View.TEXT_DIRECTION_LTR);token.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);
-                    token.setLetterSpacing(0.06f);token.setPadding(dp(8),dp(14),dp(8),dp(14));
-                    token.setSaveEnabled(false);token.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
-                    token.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO);
-                    token.setTextClassifier(android.view.textclassifier.TextClassifier.NO_OP);
-                    token.setTextIsSelectable(true);
-                    GradientDrawable inset=new GradientDrawable();
-                    inset.setColor(0x66101b31);inset.setCornerRadius(dp(16));inset.setStroke(dp(1),0x448ef8e6);
-                    token.setBackground(inset);body.addView(token);
-                    TextView status=line(label("Keep this code private.","אין לשתף את הקוד."),14,0xffbfd3e8);
-                    status.setPadding(0,dp(10),0,dp(18));body.addView(status);
+                    if(code!=null){
+                        hint.setText(label("Enter this code only at auth.openai.com, then return to Genie.",
+                            "יש להזין את הקוד רק באתר auth.openai.com ולחזור לג׳יני."));
+                        TextView token=line(code,26,0xffacfff0);
+                        token.setTextDirection(View.TEXT_DIRECTION_LTR);token.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);
+                        token.setLetterSpacing(0.06f);token.setPadding(dp(8),dp(14),dp(8),dp(14));
+                        token.setSaveEnabled(false);token.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+                        token.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO);
+                        token.setTextClassifier(android.view.textclassifier.TextClassifier.NO_OP);
+                        token.setTextIsSelectable(true);
+                        GradientDrawable inset=new GradientDrawable();
+                        inset.setColor(0x66101b31);inset.setCornerRadius(dp(16));inset.setStroke(dp(1),0x448ef8e6);
+                        token.setBackground(inset);body.addView(token);
+                        TextView status=line(label("Keep this code private.","אין לשתף את הקוד."),14,0xffbfd3e8);
+                        status.setPadding(0,dp(10),0,dp(18));body.addView(status);
+                    }
                     Button next=action(label("Continue with Codex","המשך עם Codex"),true);
                     Button cancel=action(activity.getString(android.R.string.cancel),false);
                     body.addView(next);body.addView(cancel);
@@ -181,23 +188,24 @@ public final class PhoneCodex {
                     window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
                     window.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
                     cancel.setOnClickListener(v->{if(dialog!=null)dialog.cancel();});
-                    // Only a tap opens the fixed verification page. Never pass the code in
-                    // an intent or copy it automatically. The runtime completes sign-in.
-                    next.setOnClickListener(v->{
-                        if(current!=this||cancelled||expired||!v.isAttachedToWindow()||!v.hasWindowFocus())return;
+                    // The user's sign-in gesture starts the standard browser flow.
+                    // Keep a retry on the phone if the browser was closed early.
+                    Runnable launch=()->{
+                        if(current!=this||cancelled||expired||activity.isFinishing()||activity.isDestroyed())return;
                         try {
-                            activity.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(PhoneCodexProtocol.DEVICE_PAGE))
+                            activity.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))
                                 .addCategory(Intent.CATEGORY_BROWSABLE));
-                            hint.setText(label("Waiting for approval at auth.openai.com…","ממתינים לאישור באתר \u2066auth.openai.com\u2069…"));
-                            next.setText(label("Reopen sign-in","פתיחה חוזרת של מסך הכניסה"));
+                            hint.setText(label("Waiting for approval in your browser…","ממתינים לאישור בדפדפן…"));
                         } catch(RuntimeException noBrowser) {
                             hint.setText(label("Couldn’t open a browser. Check your browser and try again.",
                                 "לא הצלחנו לפתוח דפדפן. כדאי לבדוק את הגדרות הדפדפן ולנסות שוב."));
                         }
-                    });
+                    };
+                    next.setOnClickListener(v->{if(v.isAttachedToWindow()&&v.hasWindowFocus())launch.run();});
                     dialog.show();
                     window.setLayout(Math.min(dp(460),activity.getResources().getDisplayMetrics().widthPixels),
                         WindowManager.LayoutParams.WRAP_CONTENT);
+                    if(code==null)launch.run();
                 } catch (RuntimeException gone) { stop(); }
             });
         }
@@ -286,13 +294,17 @@ public final class PhoneCodex {
             });
         }
     }
-    public void signIn() throws IOException {
+    public void signIn() throws IOException {signIn(false);}
+    void signIn(boolean deviceCode) throws IOException {
         synchronized (SESSION) {
             boolean fresh=!connected(), committed=false;
             try {
                 if (fresh) clear(root);
                 String owner=run(false,930,(op,cwd)->{
-                    if (fresh) op.server.login(op::showCode);
+                    if(fresh){
+                        if(deviceCode)op.server.deviceLogin(op::showCode);
+                        else op.server.login(op::openBrowser);
+                    }
                     String verified=op.server.identity();
                     if (!fresh && !verified.equals(owner())) throw new Blocked("account");
                     return verified;

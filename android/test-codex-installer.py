@@ -6,6 +6,9 @@ import subprocess
 import tempfile
 
 app = Path(__file__).resolve().parent / 'app'
+source = (app / 'CodexInstaller.java').read_text()
+assert 'createLink(' not in source and 'createSymbolicLink(' not in source
+assert 'CodexInstaller.resolve(name)' in (app / 'UpdateProvider.java').read_text()
 stubs = {
     'android.os.Build': 'public class Build {public static String[] SUPPORTED_ABIS={"arm64-v8a"};}',
     'android.net.Uri': 'public class Uri {public static String parse(String value){return value;}}',
@@ -114,6 +117,10 @@ class InstallerTest {
     static void reject(Action test)throws Exception{
         try{test.call();throw new AssertionError("expected rejection");}catch(IOException expected){}
     }
+    static void inaccessible(String name){
+        try{CodexInstaller.resolve(name);throw new AssertionError("stale URI");}
+        catch(IllegalArgumentException expected){}
+    }
     public static void main(String[] args)throws Exception{
         URL.setURLStreamHandlerFactory(s->new URLStreamHandler(){
             protected URLConnection openConnection(URL u){
@@ -132,7 +139,13 @@ class InstallerTest {
         a.pm.approved=true;
         assert installer.launch()&&a.opened.action.equals("install");
         String first=a.opened.url;
+        File verified=CodexInstaller.resolve(first);
+        assert verified.getName().equals("verified-123002.apk");
+        inaccessible(verified.getName());inaccessible("../"+first);
+        assert UpdateProvider.runtimeDirectory(a).list().length==1;
         installer.clean();
+        inaccessible(first);
+        assert verified.isFile();
         assert downloads==1&&UpdateProvider.runtimeDirectory(a).list().length==1;
         CodexInstaller retry=new CodexInstaller(a);
         retry.prepare(n->{});
@@ -142,6 +155,9 @@ class InstallerTest {
         prepare.call();
         assert !new File(UpdateProvider.runtimeDirectory(a),stale).exists();
         assert installer.launch()&&!a.opened.url.equals(stale)&&downloads==1;
+        inaccessible(stale);
+        retry.cancel();
+        assert CodexInstaller.resolve(a.opened.url).equals(verified);
         a.pm.installed=new PackageInfo(); // Another installer won this race.
         CodexInstaller.pruneInstalled(a,CodexPackage.installed(a));
         reject(installer::launch);

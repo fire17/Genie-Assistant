@@ -1,5 +1,13 @@
 [
   {
+    "version": 254,
+    "title": {"he": "כניסה רגילה ל־Codex", "en": "Standard Codex sign-in"},
+    "changes": {
+      "he": ["בג׳רי ובשיחות Codex הכניסה נפתחת בדפדפן בטלפון. קוד מכשיר זמין רק לבחירתכם.", "אם התקנת הרכיב נעצרה בסוף ההורדה, נסו שוב. ג׳יני יכולה להשתמש בעותק שכבר אומת.", "במצב עריכה חיה ג׳יני מזהה קבוצות פקדים חדשות באזור שאישרתם ומכינה שינויים בזמן הדיבור."],
+      "en": ["Jerry and Codex chats open the standard sign-in page in your phone browser. Device codes are optional.", "If installation stopped at the end of the download, retry to reuse the verified copy.", "Live editing can recognize new groups of controls within an approved area and prepare changes during a voice turn."]
+    }
+  },
+  {
     "version": 253,
     "title": {"he": "מתחברים ל־Codex מתוך ג׳רי", "en": "Sign in to Codex from Jerry"},
     "changes": {

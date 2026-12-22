@@ -31,6 +31,7 @@ final class Realtime extends WebSocketListener {
     private JSONObject session;
     private boolean model,writing,readingStarted;
     private String readTag="",readResponse="";
+    private String layoutTag="",layoutResponse="";
     private volatile boolean finishing;
     private final DuplexAudio audio;
     // A rapid close/reopen must not release the new call's communication route.
@@ -96,7 +97,7 @@ final class Realtime extends WebSocketListener {
                     ui.accept("realtime",raw);
                 }else if(!"response_cancel_not_active".equals(code))fail("service");
             }else if(ready){
-                if(type.equals("input_audio_buffer.speech_started"))silence();
+                if(type.equals("input_audio_buffer.speech_started")){layoutTag=layoutResponse="";silence();}
                 if(type.equals("response.output_audio.delta")||type.equals("response.audio.delta")){
                     // A cancelled response may still be in flight. During writing
                     // the only audible response is a specifically requested read.
@@ -106,9 +107,15 @@ final class Realtime extends WebSocketListener {
                         readingStarted=true;
                         ui.accept("realtime",new JSONObject().put("type","read.started").put("tag",readTag).toString());
                     }
+                }else if(type.equals("response.output_item.done")){
+                    if(!writing)forwardLayoutItem(evt);
                 }else if(type.equals("response.created")||type.equals("response.done")){
                     JSONObject response=evt.getJSONObject("response");
                     JSONObject meta=response.optJSONObject("metadata");
+                    if(!writing&&!layoutTag.isEmpty()&&meta!=null&&layoutTag.equals(meta.opt("layout"))){
+                        if(type.equals("response.created"))layoutResponse=response.optString("id","");
+                        else layoutTag=layoutResponse="";
+                    }
                     if(writing&&meta!=null&&meta.has("readback")){
                         if(readTag.isEmpty()||!readTag.equals(meta.optString("readback")))return;
                         if(type.equals("response.created"))readResponse=response.getString("id");
@@ -121,6 +128,23 @@ final class Realtime extends WebSocketListener {
                 }
             }
         }catch(Exception e){fail("configuration");}
+    }
+    // Forward a complete display call only within the requested voice turn.
+    // Never forward argument fragments, audio, transcripts or unrelated tools.
+    private void forwardLayoutItem(JSONObject evt)throws Exception{
+        if(layoutResponse.isEmpty()||!layoutResponse.equals(evt.opt("response_id")))return;
+        JSONObject item=evt.optJSONObject("item");
+        if(item==null||!"function_call".equals(item.opt("type"))||!"completed".equals(item.opt("status")))return;
+        String name=item.optString("name");
+        if(!"inbox_view".equals(name)&&!"surface_view".equals(name))return;
+        JSONObject payload=new JSONObject();
+        for(String key:new String[]{"id","type","call_id","status","name","arguments"}){
+            Object value=item.opt(key);
+            if(!(value instanceof String)||((String)value).length()>(key.equals("arguments")?8192:256))return;
+            payload.put(key,value);
+        }
+        ui.accept("realtime",new JSONObject().put("type","response.output_item.done")
+            .put("response_id",layoutResponse).put("item",payload).toString());
     }
     private void silence(){
         readResponse=readTag="";readingStarted=false;audio.cut();
@@ -157,8 +181,13 @@ final class Realtime extends WebSocketListener {
                 if(readTag.equals(msg.optString("tag")))silence();
                 return;
             }
+            if(type.equals("response.cancel"))layoutTag=layoutResponse="";
             if(type.equals("response.create")){
                 JSONObject r=msg.getJSONObject("response");
+                JSONObject metadata=r.optJSONObject("metadata");
+                String layout=metadata==null?"":metadata.optString("layout","");
+                layoutTag=!writing&&layout.startsWith("layout-")&&layout.length()<=256?layout:"";
+                layoutResponse="";
                 if(writing){
                     if(!"none".equals(r.optString("conversation")))return;
                     JSONObject meta=r.getJSONObject("metadata");

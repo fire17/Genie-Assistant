@@ -98,7 +98,9 @@ public class SetupCheck implements CodexSetup.Host {
         events.add((jerry?"":"provider/")+phase+(percent<0?"":":"+percent));
     }
     public boolean visible(){return foreground;}
-    public void signIn()throws IOException{
+    boolean codeLogin;
+    public void signIn(boolean code)throws IOException{
+        codeLogin=code;
         logins++;duringLogin.run();
         if(failure!=null)throw new IOException(failure);
     }
@@ -153,7 +155,11 @@ public class SetupCheck implements CodexSetup.Host {
         duringLogin=this::pause;
         resume();ends("authorizing");assert !setup.busy()&&setup.holdsPage()&&logins==1;
         resume();ends("ready");settled();
-        assert logins==1&&phone.downloads==0&&phone.launches==0;
+        assert !codeLogin&&logins==1&&phone.downloads==0&&phone.launches==0;
+    }
+    void explicitCode(){
+        state="signin";setup.start(true,true);drain();ends("ready");
+        assert codeLogin&&logins==1;settled();
     }
     void waiting(){
         phone.pm.granted=true;
@@ -191,7 +197,7 @@ public class SetupCheck implements CodexSetup.Host {
     }
     public static void main(String[] args){
         new SetupCheck().install();new SetupCheck().connected();new SetupCheck().update();
-        new SetupCheck().signInOnly();new SetupCheck().waiting();new SetupCheck().denied();
+        new SetupCheck().signInOnly();new SetupCheck().explicitCode();new SetupCheck().waiting();new SetupCheck().denied();
         new SetupCheck().lateResult();new SetupCheck().staleStatus();
         new SetupCheck().stop();new SetupCheck().destroy();
         System.out.println("Codex setup passed installation, auth, lifecycle, cancellation and replay checks");

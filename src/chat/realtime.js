@@ -21,8 +21,9 @@ function createRealtime(link,chatFor,refreshRoom){
  let current=null,layer={},live=null,modal=null,previousFocus,room=null,strip=null,saveTimer;
  let unmount=null,selectedView;
  const canCompose=typeof structuredClone==='function'&&CSS.supports('selector(:has(*))');
- function visualSession(authorized,withSelector=false){
+ function visualSession(authorized,withSelector=false,initial){
   return openVisualSession({root:by('inbox'),regions:inboxVisualRegions,authorized,
+   discover:true,restoreKeys:Object.keys(initial||{}),
    lifetime,signal:new AbortController().signal,
    shift:withSelector&&kindGlass?{
     read:()=>layer.shift||0,
@@ -35,7 +36,7 @@ function createRealtime(link,chatFor,refreshRoom){
   if(!canCompose||!view)return;
   let session;
   try{
-   session=visualSession(()=>true);
+   session=visualSession(()=>true,false,view);
    const result=session.call(JSON.stringify({op:'present',base:0,changes:view}));
    if(result.applied)unmount=session.freeze();
    else session.close()
@@ -47,9 +48,9 @@ function createRealtime(link,chatFor,refreshRoom){
   if(!owner.session){
    unmount?.();unmount=null;
    try{
-    owner.session=visualSession(()=>live===owner&&p===room&&Date.now()<owner.until&&
-     (owner.voice?!!modal&&!document.hidden:link.designReady(p)),!!owner.voice);
     const initial=owner.beforeView===undefined?library.homeView:owner.beforeView;
+    owner.session=visualSession(()=>live===owner&&p===room&&Date.now()<owner.until&&
+     (owner.voice?!!modal&&!document.hidden:link.designReady(p)),!!owner.voice,initial);
     if(initial)owner.session.call(JSON.stringify({op:'present',base:0,changes:initial}))
    }catch{restoreView();return false}
   }
@@ -247,6 +248,7 @@ function createRealtime(link,chatFor,refreshRoom){
     const regions=owner.session.brief();
     return {revision:info.revision,customized:info.customized,direction:stage.dir==='rtl'?'rtl':'ltr',shift:info.shift,last:info.last,regions}
    },
+   preflight:input=>owner.session?.preflight(input),
    present:view=>visualCommand(owner.peer,{audience:'single',view}),
    failure:()=>notice(l('התגובה התעכבה. פתחו שוב את העריכה בקול.','Response timed out. Restart voice editing.')),
    finish:()=>{if(live===owner)end()}
@@ -391,6 +393,7 @@ function createRealtime(link,chatFor,refreshRoom){
   if(field.showing()||modal||!stage.classList.contains('in-chat')||glass.inert)return;
   previousFocus=document.activeElement;
   const shade=modal=node('div','rtShade'),sheet=node('section','rtSheet'),bar=node('div','rtBar');
+  shade.setAttribute('data-visual-editor','');
   sheet.setAttribute('role','region');
   const title=node('h2','',l('מצב זמן אמת','Realtime'));title.id='rtTitle';sheet.setAttribute('aria-labelledby',title.id);
   const closeButton=btn('×','rtClose',close);closeButton.setAttribute('aria-label',l('סגירה','Close'));

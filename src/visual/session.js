@@ -169,13 +169,40 @@ const openVisualSession = (() => {
     }
   }
 
-  return function open({root, regions, authorized, signal, shift, lifetime=120000}) {
+  return function open({root, regions, authorized, signal, shift, lifetime=120000,
+                        discover=regions===undefined, restoreKeys=[]}) {
     if (!root?.isConnected || sessions.has(root) || root.hasAttribute(attr) ||
         !signal || signal.aborted || authorized() !== true) fail('unavailable')
     number(lifetime,1,1200000)
     const expires = performance.now()+lifetime
-    const names = Object.keys(regions)
-    const directory = visualDirectory(regions,names)
+    // The signed host grants a root. Semantic families are the default for
+    // new screens. A narrower contract (e.g. only a field) stays narrow.
+    const fixed=regions||{}
+    const discoverNow=()=>discover ? discoverVisualRegions(root,restoreKeys) : {}
+    let inferred=discoverNow()
+    regions={...inferred,...fixed}
+    let names=Object.keys(regions)
+    let directory=visualDirectory(regions,names)
+    let fingerprint=Object.keys(inferred).join(',')
+    function refresh(){
+      if(!discover)return
+      const next=discoverNow()
+      const key=Object.keys(next).join(',')
+      if(key===fingerprint)return
+      // A different contract invalidates queued edits. Retain dormant rules
+      // for undo and local save, without exposing absent targets for editing.
+      const active={...next,...fixed}
+      const keys=Object.keys(active)
+      const index=visualDirectory(active,keys)
+      regions={...regions,...active}
+      names=keys
+      directory=index
+      fingerprint=key
+      revision++
+      warm=null
+      pending.clear()
+      prune()
+    }
     // Exact same program and animation identity. Refine curves only after
     // the complete first view has painted. Never retain a second live tree.
     let idle, frame
@@ -214,10 +241,11 @@ const openVisualSession = (() => {
     const sheets = new Map(), pending = new Map()
     const stock = {id:null, spec:{}, last:null, offset:0}
     const history = [{...stock, offset:shift?.read() || 0}]
-    let index = 0, revision = 0, closed = false
+    let index = 0, revision = 0, closed = false, warm = null
     function close() {
       if (closed) return
       closed = true
+      warm = null
       bindings?.close()
       stopRefining()
       clearTimeout(timer)
@@ -245,7 +273,7 @@ const openVisualSession = (() => {
         if (!keep.has(id)) {style.remove(); sheets.delete(id)}
       }
     }
-    function stage(changes) {
+    function compile(changes) {
       object(changes,names)
       const targets = Object.keys(changes)
       if (!targets.length) fail('empty-change')
@@ -278,12 +306,27 @@ const openVisualSession = (() => {
       if (Object.values(spec).reduce((n,c)=>n+(Array.isArray(c.when)?c.when.length:0),0)>8) fail('behavior-budget')
       const plan = new Map()
       const css = render(id,spec,48,plan)
+      return {id,spec,plan,last,offset:current.offset,css}
+    }
+    // One private, detached plan per active turn. No listener, applied style,
+    // history entry, storage or public candidate is touched until approval.
+    function preflight(input) {
+      guard()
+      if(typeof input!=='string'||input.length>8192)return
+      const q=JSON.parse(input)
+      object(q,['op','base','changes'])
+      if(q.op!=='present'||q.base!==revision)return
+      const entry=warm={input,compiled:compile(q.changes)}
+      return ()=>{if(warm===entry)warm=null}
+    }
+    function stage(changes,input) {
+      const {id,spec,plan,last,offset,css}=warm && warm.input===input ? warm.compiled : compile(changes)
       const sheet = root.ownerDocument.createElement('style')
       sheet.textContent = css
       root.ownerDocument.head.append(sheet)
       if (!sheet.sheet || (css && !sheet.sheet.cssRules.length)) {sheet.remove();fail('style-blocked')}
       sheets.set(id,sheet)
-      pending.set(id,{id,spec,plan,last,offset:current.offset})
+      pending.set(id,{id,spec,plan,last,offset})
       if (pending.size>3) pending.delete(pending.keys().next().value)
       prune()
       return id
@@ -297,6 +340,7 @@ const openVisualSession = (() => {
       else root.removeAttribute(attr)
       if (shift && shift.read()!==next.offset) shift.write(next.offset)
       revision++
+      warm=null
       pending.clear()
       refine(next)
     }
@@ -318,6 +362,7 @@ const openVisualSession = (() => {
         if (typeof input !== 'string' || input.length>8192) fail('packet')
         const q = JSON.parse(input)
         object(q,['op','base','name','changes','candidate','delta'])
+        refresh()
         if (q.op === 'catalog') return {revision,regions:names.slice(),parents:directory.parents(),customized:Object.keys(history[index].spec),
           last:history[index].last && {...history[index].last}, operations:Object.keys(ops),
           commands:['inspect','prepare','apply','present','adjust','undo','redo','stock',...(shift?['move']:[])],
@@ -346,7 +391,7 @@ const openVisualSession = (() => {
           }
           case 'prepare': return {revision,candidate:stage(q.changes)}
           case 'apply': apply(q.candidate); break
-          case 'present': apply(stage(q.changes)); break
+          case 'present': apply(stage(q.changes,input)); break
           case 'adjust': {
             const {spec,last} = history[index]
             if (!last) fail('select-parameter')
@@ -399,7 +444,7 @@ const openVisualSession = (() => {
       unmount.resetEvents=()=>retained?.reset()
       return unmount
     }
-    return {call,close,freeze,brief(){guard();return directory.brief()},snapshot(){
+    return {call,close,freeze,preflight,brief(){guard();return directory.brief()},snapshot(){
       guard()
       return structuredClone(history[index].spec)
     }}

@@ -22,7 +22,7 @@
 - Use voluntary feedback about how people use personal changes to improve the shared release after testing and owner approval.
 - Build Genie 4School for schools with assignment-based access and student privacy controls.
 - Build Genie Medical for hospitals and healthcare organizations with care-team access and clinical privacy safeguards.
-- Let Genie compose a new behavior during a conversation from authorized events, data and actions, preview it live, refine it by interruption and let the owner keep or undo it across surfaces.
+- Let Genie compose a new behavior during a conversation from authorized events, data and actions, preview it live, refine it by interruption and let the owner keep or undo it across surfaces. Use a dynamic app-wide architecture for authorized OTA surfaces. Expose a bounded live interface to agents without a manual inventory of individual controls.
 
 Thoughts for the near-future:
 

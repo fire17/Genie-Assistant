@@ -63,3 +63,4 @@
  #jerryLive[data-phase=active] #jerryFace::before{transform:none;transition:none}
  #jerryProgress:indeterminate{animation:none;background-position:50% 0}
 }
+#jerryLive #jerryCode:not([hidden]){display:block;margin:3px auto 0;background:transparent;color:#bff6ef;font:inherit;font-size:14px;min-height:40px;padding:5px 14px}

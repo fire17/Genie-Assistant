@@ -8,7 +8,7 @@ import android.content.pm.Signature;
 import android.net.Uri;
 import android.provider.Settings;
 import java.io.*;
-import java.nio.file.Files;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.Enumeration;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
@@ -26,6 +26,26 @@ final class CodexInstaller {
     private volatile int generation;
     private boolean destroyed;
     private File ready;
+    // Android forbids file hard links for ordinary apps. Grant only a random
+    // read-only URI for the currently verified file, never a file-system name.
+    private static final class Grant {
+        final String name="Codex-"+UUID.randomUUID().toString().replace("-","")+".apk";
+        final File file;
+        final long started=System.nanoTime();
+        Grant(File file){this.file=file;}
+    }
+    private static final AtomicReference<Grant> current=new AtomicReference<>();
+    private Grant grant;
+    static File resolve(String name){
+        Grant g=current.get();
+        if(g==null||!g.name.equals(name)||System.nanoTime()-g.started>1200000000000L||!g.file.isFile())
+            throw new IllegalArgumentException("expired");
+        return g.file;
+    }
+    private void revoke(){
+        if(grant!=null)current.compareAndSet(grant,null);
+        grant=null;
+    }
     private long version;
     CodexInstaller(Activity activity){this.activity=activity;}
 
@@ -44,7 +64,7 @@ final class CodexInstaller {
     private void verify(File apk,long target)throws IOException{
         PackageManager pm=activity.getPackageManager();
         PackageInfo archive=pm.getPackageArchiveInfo(apk.getPath(),CodexPackage.FLAGS|PackageManager.GET_SIGNING_CERTIFICATES);
-        if(!CodexPackage.runtime(archive)||!signed(archive)||archive.getLongVersionCode()!=target)throw new IOException();
+        if(!CodexPackage.runtime(archive)||!signed(archive)||archive.getLongVersionCode()!=target)throw new IOException("verification");
         // The signed wrapper is a single ARM64 executable plus documentation.
         try(ZipFile zip=new ZipFile(apk)){
             boolean found=false;
@@ -94,7 +114,7 @@ final class CodexInstaller {
         }finally{c.disconnect();}
     }
     // Only the verifier writes this private directory. The durable name is
-    // never accepted by UpdateProvider. Each grant uses a fresh hard link.
+    // never accepted by UpdateProvider. Each launch has a distinct read grant.
     private static final Object WRITER=new Object();
     private static long cachedVersion(File f){
         String name=f.getName();
@@ -155,16 +175,22 @@ final class CodexInstaller {
             }
             if(!active.getAsBoolean())throw new InterruptedIOException();
             if(!reuse){
-                download(part,active,progress);
-                verify(part,target);
+                try{download(part,active,progress);}
+                catch(IOException e){
+                    if("storage".equals(e.getMessage()))throw e;
+                    throw new IOException("download",e);
+                }
+                try{verify(part,target);}
+                catch(IOException e){
+                    if("storage".equals(e.getMessage()))throw e;
+                    throw new IOException("verification",e);
+                }
                 if(!part.renameTo(cached))throw new IOException();
                 for(File f:old)if(cachedVersion(f)>0&&!f.equals(cached))f.delete();
             }
             synchronized(this){
                 if(!active.getAsBoolean())throw new InterruptedIOException();
-                File file=new File(dir,"Codex-"+id+".apk");
-                Files.createLink(file.toPath(),cached.toPath());
-                ready=file;
+                ready=cached;
                 version=target;
             }
             if(active.getAsBoolean())progress.accept(100);
@@ -179,14 +205,17 @@ final class CodexInstaller {
                 activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.getPackageName())));
                 return false;
             }
-            activity.startActivity(new Intent(Intent.ACTION_INSTALL_PACKAGE,UpdateProvider.uri(ready.getName()))
+            revoke();
+            grant=new Grant(ready);
+            current.set(grant);
+            activity.startActivity(new Intent(Intent.ACTION_INSTALL_PACKAGE,UpdateProvider.uri(grant.name))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
             return true;
-        }catch(RuntimeException unavailable){throw new IOException("unavailable",unavailable);}
+        }catch(RuntimeException unavailable){revoke();throw new IOException("unavailable",unavailable);}
     }
     synchronized void clean(){
         generation++;
-        if(ready!=null)ready.delete();
+        revoke();
         ready=null;
     }
     synchronized void cancel(){destroyed=true;clean();}

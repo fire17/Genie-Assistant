@@ -79,8 +79,8 @@ final class PhoneProviders {
                 web.evaluateJavascript("window."+fn+"?.("+JSONObject.quote(phase)+","+percent+")",null);
             }
             public void changed(){PhoneProviders.this.changed();}
-            public void signIn()throws IOException{
-                codex.signIn();
+            public void signIn(boolean deviceCode)throws IOException{
+                codex.signIn(deviceCode);
                 if(!codex.connected())throw new IOException("signin");
             }
             public void stopLogin(){codex.cancel();}
@@ -201,7 +201,7 @@ final class PhoneProviders {
                 if(requested!=pauseVersion||!activity.hasWindowFocus()||cat!=null||setup.busy()){
                     reply(id,"{\"error\":\"busy\"}");return;
                 }
-                setup.start(false);reply(id,"{\"ok\":true}");return;
+                setup.start(false,Boolean.TRUE.equals(params.opt("deviceCode")));reply(id,"{\"ok\":true}");return;
             }
             if(serial.getQueue().size()>=24||!enqueue(()->{
                 try{
@@ -297,7 +297,7 @@ final class PhoneProviders {
                     .put("update",CODEX.equals(type)&&update()));
             }
             return out.put("superGenie",true).put("superGenieEpoch",coordinatorEpoch.current(accounts.getOrDefault(GPT,"")))
-                .put("codexLogin",true).put("directLogin",true).put("chatTools",true).put("agentTools",true).put("providers",options).put("rooms",store.rooms(accounts))
+                .put("codexDeviceChoice",true).put("codexLogin",true).put("directLogin",true).put("chatTools",true).put("agentTools",true).put("providers",options).put("rooms",store.rooms(accounts))
                 .put("badges",store.badges(accounts))
                 .put("workLinks",store.workLinks(accounts.getOrDefault(GPT,""),accounts.getOrDefault(CODEX,""),p.optJSONArray("workKnown")));
         }
@@ -602,14 +602,16 @@ final class PhoneProviders {
     @JavascriptInterface public void jerrySetupStatus(){
         web.post(()->{if(active())setup.status();});
     }
-    @JavascriptInterface public void jerryConnect(){
+    @JavascriptInterface public void jerryConnect(){connectJerry(false);}
+    @JavascriptInterface public void jerryDeviceCode(){connectJerry(true);}
+    private void connectJerry(boolean deviceCode){
         long epoch=pauseVersion;
         web.post(()->{
             if(!active())return;
             if(epoch!=pauseVersion||!activity.hasWindowFocus()||cat!=null||!gesture.getAsBoolean()){
                 emit("window.genieJerrySetup?.('blocked',-1)");return;
             }
-            setup.start(true);
+            setup.start(true,deviceCode);
         });
     }
     @JavascriptInterface public void jerryCancelSetup(){

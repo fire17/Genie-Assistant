@@ -80,7 +80,7 @@ function phoneFixture(chatTools){
   if(op==='send'&&phone.lost){phone.lost=false;return reply({error:'unknown'})}
   if(phone.agentTools&&op==='agentSave')return reply({ok:true});
   if(phone.agentTools&&op==='agentClear'){phone.cleared=true;return reply({ok:true})}
-  if(op==='state')return reply({codexLogin:true,chatTools,agentTools:phone.agentTools,directLogin:phone.directLogin,providers:Object.entries(phases).map(([id,status])=>({id,status,reason:status})),
+  if(op==='state')return reply({codexLogin:true,codexDeviceChoice:true,chatTools,agentTools:phone.agentTools,directLogin:phone.directLogin,providers:Object.entries(phases).map(([id,status])=>({id,status,reason:status})),
    workLinks:[...rooms.values()].filter(r=>r.work&&!phone.hideLinks).map(({id:room,work,messages})=>{
     const latest=messages.findLast(x=>x.mine&&x.provider===work.provider);
     return {room,provider:work.provider,at:latest.at,status:latest.status,sources:m.workKnown?.includes(room)?undefined:work.sources}
@@ -619,7 +619,9 @@ async function exercise(browser,file,dir,chatTools){
  await answer(first.room,'What season are you considering?');
  await tap('#providerSwitch');await wait('#providerPicker');
  assert.equal(await q('#providerContext').isChecked(),false);
+ await wait('#providerPicker [data-codex-device]');
  await tap(card('codex'));await page.waitForFunction(()=>phoneMock.writes.some(m=>m.op==='connect'&&m.provider==='codex'));
+ assert.equal(await page.evaluate(()=>phoneMock.writes.some(m=>m.deviceCode)),false);
  await page.evaluate(()=>genieCodexSetup('downloading',42));
  assert.match(await q(card('codex')).innerText(),/42%/);
  await page.evaluate(()=>genieCodexSetup('ready',-1));

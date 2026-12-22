@@ -164,6 +164,7 @@ jobs:
           node android/test-jerry-live.cjs
           node src/visual/test.cjs
           node src/visual/behavior.test.cjs
+          node src/visual/discovery.test.cjs
           node src/visual/voice.test.cjs
           node android/test-feeds.cjs
           node android/test-meta.cjs

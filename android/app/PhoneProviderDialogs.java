@@ -152,8 +152,8 @@ final class PhoneProviderDialogs {
             if(GOOGLE.equals(k)){google();return;}
             b.setMessage(t("Use only your personal Plus or Pro plan. Sign in through OpenAI in your browser. Genie keeps this connection on this phone. The messages you send and any context you choose go to OpenAI. ",
                 "החיבור מיועד למינוי אישי Plus או Pro בלבד. הכניסה מתבצעת בדפדפן דרך OpenAI. החיבור נשמר בטלפון הזה. ההודעות וההקשר שנבחר ישותפו עם OpenAI. ")+
-                t("Turn off automatic credit purchases. Codex requires no available extra credits and device code login enabled.",
-                    "יש לכבות רכישה אוטומטית של קרדיטים ולאפשר כניסה עם קוד מכשיר. נדרשת יתרה של אפס קרדיטים נוספים."))
+                t("Turn off automatic credit purchases. Codex requires no available extra credits.",
+                    "יש לכבות רכישה אוטומטית של קרדיטים. נדרשת יתרה של אפס קרדיטים נוספים."))
                 .setPositiveButton(t("Continue","המשך"),(d,w)->api.action(k,who,"signin",""));
         }else{
             b.setMessage(GOOGLE.equals(k)?t("Connected to Termux on this phone. Keep its session running.","מחובר ל־Termux במכשיר זה. יש להשאיר אותו פעיל."):

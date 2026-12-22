@@ -2307,15 +2307,15 @@
               "progress": 94,
               "quality": "test",
               "priority": 0,
-              "note": "Lightweight Android builds fetch the signed companion once. A private verified download survives cancellation, restart and Genie updates. Fresh grants expire and installation releases the cached file. A build flag optionally preloads the server. Tests cover signature, package and storage checks, corrupt cache, restart, consent and browser return. Verify login on a real phone. Intel remains unavailable."
+              "note": "The light build reuses the verified runtime across restarts, cancellations and upgrades. A short-lived installation grant now references the verified file directly, removing a hard-link failure at the end of download. Tests cover expiry, bad grants, signatures, storage, cached retries and failure categories. Physical retry and login remain to verify. Intel remains unavailable."
             },
             {
               "id": "R371",
-              "request": "Offer personal ChatGPT plan sign-in from the phone with an explicit spending safeguard.",
+              "request": "Offer personal ChatGPT plan sign-in from the phone with an explicit spending safeguard. In Codex, default to the official browser login used by /login. Offer device codes only on explicit selection. Never switch to codes automatically.",
               "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "Phone authorization reached the connected state. The new flow opens the browser directly and replaces the forced settings round trip with a native plan-only confirmation. A personal plan with app credit use and automatic purchases disabled is self-confirmed. Genie cannot read those preferences. Recheck after login on a phone."
+              "note": "The standard flow passes the validated authorization URL intact to the system browser. Codex owns the local callback and credentials. Protocol and UI tests cover the separate code option, failures and cancellation. Plan-only use still relies on a user confirmation of spending settings. Verify real browser return on a phone."
             },
             {
               "id": "R372",
@@ -2331,7 +2331,7 @@
               "progress": 97,
               "quality": "test",
               "priority": 1,
-              "note": "Packaged tests cover English and Hebrew, older bridges, setup progress, cancellation and provider choice. Starting setup never sends a message. Check real device return from Android and browser approvals before closing."
+              "note": "Packaged provider tests cover browser setup, explicit selection of code login, cancellation, older bridges and switching in both languages. Verify return from the external browser on hardware."
             },
             {
               "id": "R374",
@@ -2439,11 +2439,11 @@
             },
             {
               "id": "R-JERRY-LIVE",
-              "request": "Open Jerry from a cat button in the Android inbox header. Talk through the on-device Codex subscription with automatic model choice or a request for GPT-Live 1.1 or 1.2. Offer Jerry as a hidden option with the shortcut visible by default on personalized installations. Offer direct Codex sign-in from the cat with a clear connected state. Start the microphone only from an explicit call action.",
-              "progress": 90,
+              "request": "Open Jerry from a cat button in the Android inbox header. Talk through the on-device Codex subscription with automatic model choice or a request for GPT-Live 1.1 or 1.2. Offer Jerry as a hidden option with the shortcut visible by default on personalized installations. Offer direct Codex sign-in from the cat with a clear connected state. Start the microphone only from an explicit call action. Use the same default browser sign-in as the unmodified Codex runtime.",
+              "progress": 91,
               "quality": "test",
               "priority": 0,
-              "note": "Signed build 251 reached a phone. Jerry now offers setup in place, holds the UI through browser return and shows account status. Synthetic setup, mute, cancellation, model selection, interruption and peer audio tests run in Hebrew and English. Confirm actual account authorization and two-way audio on a phone."
+              "note": "Signed setup reached a phone. Jerry starts the standard Codex login and keeps a separate device-code action. Packaged Hebrew and English checks cover account state, browser return, no automatic mic, cancellation, model selection, mute and synthetic audio. Confirm a real sign-in, the actual model and two-way voice response on a phone."
             },
             {
               "id": "R475",
@@ -3413,11 +3413,11 @@
             },
             {
               "id": "R190",
-              "request": "Deliver the first usable signed phone build immediately. Continue verification and improvements in parallel, then send any follow-up fixes.",
+              "request": "Deliver the first usable signed phone build immediately. Continue verification and improvements in parallel, then send any follow-up fixes. Prefer regular updates and compatible OTA releases. Use an already authorized paired install for time-sensitive native changes.",
               "progress": 100,
               "quality": "verified",
-              "note": "The phone received build 37 before the universal download finished. A simulated CI response and signed APK verified early handoff, version checks and proof dispatch ordering.",
-              "priority": 1
+              "note": "Signed updates reached Android devices through the update feed and paired installation. Delivery and reported installation are verified separately.",
+              "priority": 0
             },
             {
               "id": "R191",
@@ -4148,20 +4148,20 @@
             },
             {
               "id": "R-UI-EMERGENCE",
-              "request": "Let Genie compose a new behavior during a conversation from authorized events, data and actions, preview it live, refine it by interruption and let the owner keep or undo it across surfaces.",
-              "progress": 59,
-              "quality": "good",
+              "request": "Let Genie compose a new behavior during a conversation from authorized events, data and actions, preview it live, refine it by interruption and let the owner keep or undo it across surfaces. Use a dynamic app-wide architecture for authorized OTA surfaces. Expose a bounded live interface to agents without a manual inventory of individual controls.",
+              "progress": 63,
+              "quality": "test",
               "priority": 1,
-              "note": "The same scoped index, live voice loop and reversible projection now serve the inbox and message fields across people, agent and provider chats. Packaged UI tests cover local event rebinding, corrupt defaults, private drafts, focus, cancellation and late calls. Live service tests with synthetic Hebrew and English speech verified three changes on one connection per language, including the trigger, drawing and spoken confirmation. Real owner phone conversation, wider surface coverage, authorized workflows, local inference and shared promotion remain open. An isolated check verifies that switching rooms resets transient effects and that partial edits cannot change unrelated fields.",
+              "note": "An authorized root discovers semantic control families at runtime and refreshes its scoped directory when new structures mount. Tests cover unregistered screens, revocation, stale requests, private subtrees and undo in both directions. The inbox and shared composer support reversible views and event rebinding. Synthetic bilingual speech verified triggers, drawing and confirmation on the existing voice bridge. Extending host grants across the application, native and custom surfaces, local model integration, live phone testing and shared promotion remain open.",
               "vision": 23
             },
             {
               "id": "R-UI-STREAM",
-              "request": "Stream successive UI changes from a phone-started Realtime session to one client, selected clients or all eligible clients. Use a reusable mechanism for UI components, starting with moving the inbox selector while viewing the inbox. Preserve independent personal defaults after official updates.",
-              "progress": 85,
-              "quality": "good",
+              "request": "Stream successive UI changes from a phone-started Realtime session to one client, selected clients or all eligible clients. Use a reusable mechanism for UI components, starting with moving the inbox selector while viewing the inbox. Preserve independent personal defaults after official updates. Prepare live changes from the stream and discard stale or interrupted proposals before they reach the screen.",
+              "progress": 87,
+              "quality": "test",
               "priority": 1,
-              "note": "A shared editor catalog covers eight visual properties including Android selector placement. Synthetic tests cover consecutive frames on a visible inbox, restoration, stale edits, group opt-in, scoped delivery, expiry and revocation. The installed helper and the signed 244 UI acknowledged six successive position edits per language over an isolated transport, then closed the session. The signed 245 ARM64 page passed Hebrew and English tests for local two-pixel nudges, bounds, undo via saved revisions and no extra network message. Relative peer commands require an updated helper. Additional component coverage, cross-host targeting and a physical phone session are pending."
+              "note": "A matched complete tool item may prepare a detached preview before the end of the response. Only the authorized final turn can apply it. Tests cover late, interrupted, duplicate and invalid calls, scope and undo. Verify latency on a physical phone and expand eligibility across clients."
             },
             {
               "id": "R-UI-SWAP",

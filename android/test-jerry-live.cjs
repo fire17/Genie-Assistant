@@ -56,6 +56,7 @@ function host({personal,onboarding}){
   Object.assign(window,{phase:'missing',checks:0,cancellations:0,connects:0});
   Object.assign(window.GenieProviders,{
    jerrySetupStatus(){checks++;queueMicrotask(()=>genieJerrySetup(phase,-1))},
+   jerryDeviceCode(){window.codeClicks=(window.codeClicks||0)+1;genieJerrySetup('authorizing',-1)},
    jerryConnect(){connects++;genieJerrySetup('checking',-1)},
    jerryCancelSetup(){cancellations++}
   })
@@ -134,7 +135,7 @@ async function check(browser,html,width,height,dir){
    assert(await q('Live').isVisible());
    await phase('installing');assert(await fits());
    await phase('cancelled');
-   for(const error of ['cancelled','busy','blocked','offline','failed','credits','subscription','limit','storage','unavailable']){
+   for(const error of ['cancelled','busy','blocked','offline','preparation','verification','download','failed','credits','subscription','limit','storage','unavailable']){
     await phase(error);
     assert.equal(await q('Live').getAttribute('data-setup'),error);
     assert(await q('Setup').isVisible()&&await q('Start').isHidden()&&await q('Progress').isHidden()&&await fits(),error)
@@ -147,6 +148,10 @@ async function check(browser,html,width,height,dir){
    await p.evaluate(()=>{document.querySelector('#stage').removeAttribute('data-wa-screen');window.phase='signin'});
    await tap('Key');await q('Setup').waitFor();
    assert(!/96/.test(await q('Info').textContent()));
+   assert(await q('Code').isVisible());
+   await q('Code').evaluate(e=>e.click());assert.equal(await p.evaluate(()=>window.codeClicks||0),0);
+   await tap('Code');assert.equal(await p.evaluate(()=>window.codeClicks),1);assert(await q('Code').isHidden());
+   await phase('cancelled');
    await tap('Setup');await phase('authorizing');await snap('authorize');
    await p.evaluate(()=>{
     Object.defineProperty(document,'hidden',{configurable:true,value:true});

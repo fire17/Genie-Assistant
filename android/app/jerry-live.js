@@ -81,6 +81,9 @@
    busy:t('כבר יש משימה פעילה','Another task is in progress'),
    blocked:t('החיבור אינו זמין במכשיר הזה','Connection unavailable on this device'),
    offline:t('אין חיבור לרשת','You’re offline'),
+   verification:t('אימות הרכיב נכשל','Couldn’t verify Codex'),
+   preparation:t('ההכנה להתקנה נכשלה','Couldn’t prepare installation'),
+   download:t('ההורדה לא הושלמה','Download interrupted'),
    storage:t('אין מספיק מקום בטלפון','Not enough storage on this phone'),
    unavailable:t('החיבור ל־Codex לא זמין כרגע','Codex is unavailable right now'),
    cancelled:t('החיבור בוטל','Setup cancelled'),
@@ -102,6 +105,8 @@
   x.pending=working||phase==='checking'&&!!x.pending;
   x.phase=phase;dialog.dataset.setup=phase;
   show(x.picker,false);show(x.start,false);show(x.setup,!loading);show(x.cancel,x.pending);
+  show(x.code,!loading&&onboarding&&typeof native.jerryDeviceCode==='function'&&
+   ['signin','missing','update','cancelled','failed','unavailable'].includes(phase));
   show(x.progress,loading);
   const known=phase==='downloading'&&Number.isInteger(percent)&&percent>=0&&percent<=100;
   if(known)x.progress.value=percent;
@@ -118,6 +123,9 @@
    permission:t('אשרו התקנה ממקור זה וחזרו לג׳רי.','Allow installs from this source, then return to Jerry.'),
    installing:t('אשרו את ההתקנה במסך של Android וחזרו לג׳רי.','Confirm installation in Android, then return to Jerry.'),
    authorizing:t('אחרי האישור ב־OpenAI חזרו לג׳רי. המיקרופון יישאר כבוי.','Return to Jerry after approval at OpenAI. Your microphone stays off.'),
+   verification:t('ההתקנה נעצרה. נסו להוריד מחדש.','Installation stopped. Try downloading again.'),
+   preparation:t('נסו שוב כדי לבדוק את הקובץ בטלפון.','Try again to check the file on this phone.'),
+   download:t('בדקו את החיבור ואת המקום הפנוי ונסו שוב.','Check your connection and free space, then retry.'),
    storage:t('פנו מקום בטלפון ונסו שוב.','Free up space on this phone, then try again.'),
    offline:t('בדקו את החיבור לאינטרנט ונסו שוב.','Check your internet connection and try again.'),
    busy:t('נסו שוב כשהמשימה תסתיים.','Try again when the task finishes.'),
@@ -133,7 +141,7 @@
   if(!document.hidden)screen.away=false;
   setup(phase,percent)
  };
- function check(x,connect){
+ function check(x,connect,device=false){
   x.pending=connect;
   setup('checking');
   // Pause can race the bridge before Android accepts a tap. Watch only
@@ -143,7 +151,7 @@
    if(x.pending)native.jerryCancelSetup();
    setup('unavailable')
   },15000);
-  try{if(connect)native.jerryConnect();else native.jerrySetupStatus()}
+  try{if(device)native.jerryDeviceCode();else if(connect)native.jerryConnect();else native.jerrySetupStatus()}
   catch{setup('failed')}
  }
  function finish(reason=''){
@@ -159,7 +167,7 @@
   const x=screen;
   x.caption.textContent='';x.who.textContent='';x.version.textContent='';
   dialog.style.removeProperty('--power');delete dialog.dataset.phase;delete dialog.dataset.setup;
-  show(x.progress,false);show(x.cancel,false);x.info.textContent=x.disclosure;
+  show(x.progress,false);show(x.code,false);show(x.cancel,false);x.info.textContent=x.disclosure;
   show(x.picker,true);show(x.start,true);show(x.end,false);show(x.mute,false);
   show(x.setup,['missing','signin','update','account'].includes(reason));
   x.status.textContent=({
@@ -197,9 +205,10 @@
     '<button type="button" dir="auto" data-model="'+id+'" aria-pressed="'+!id+'">'+name+'</button>').join('')+'</div>'+
    '<div id="jerryWords"><strong id="jerryWho"></strong><span id="jerryCaption" dir="auto"></span></div>'+
    '<div id="jerryActions"><button id="jerrySetup" aria-describedby="jerryInfo"></button><button id="jerryCancel">'+t('ביטול','Cancel')+'</button><button id="jerryStart"></button><button id="jerryMute"></button><button id="jerryEnd"></button></div>'+
+   '<button hidden type="button" id="jerryCode">'+t('שימוש בקוד מכשיר','Use a device code')+'</button>'+
    '<p id="jerryInfo">'+t('השמע עובר ל־OpenAI דרך מנוי ChatGPT ב־Codex. ללא מצלמה או גישה לצ׳אטים.','Voice goes to OpenAI via your ChatGPT plan in Codex. No camera or chat access.')+'</p></div></section>';
   const x=screen={model:''};
-  for(const field of ['Status','Version','Picker','Caption','Who','Start','Mute','End','Setup','Cancel','Progress','Info'])x[field.toLowerCase()]=by('jerry'+field);
+  for(const field of ['Status','Version','Picker','Caption','Who','Start','Mute','End','Setup','Cancel','Progress','Info','Code'])x[field.toLowerCase()]=by('jerry'+field);
   x.disclosure=x.info.textContent;
   for(const b of x.picker.children)b.onclick=()=>{
    if(session||x.picker.hidden)return;
@@ -209,6 +218,10 @@
   };
   by('jerryClose').onclick=close;
   x.cancel.onclick=()=>{if(x.pending)close()};
+  x.code.onclick=e=>{
+   if(!e.isTrusted||!x.code.isConnected||x.code.hidden||session||document.hidden||onCall()||call||voiceNote)return;
+   check(x,true,true)
+  };
   x.setup.onclick=e=>{
    if(!e.isTrusted||!x.setup.isConnected||x.setup.hidden||session||document.hidden||onCall()||call||voiceNote)return;
    if(onboarding)return check(x,true);

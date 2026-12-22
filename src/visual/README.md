@@ -1,4 +1,6 @@
-# Editing a running inbox
+# Editing live surfaces
+
+A host grants a root for a bounded session. Standard HTML and ARIA families can be discovered as the screen changes. Narrow contracts can opt out. The model sees the permitted roles and operations. Content and input values stay local. A complete streamed tool item can warm a detached preview. The matching authorized final response controls application. Screen changes, interruption and revocation invalidate outstanding work. The inbox opts in today. Message fields use a narrower contract. Additional native surfaces still need a host boundary.
 
 The first implementation lets a user ask for a layout or a mathematical effect that was never saved as a preset. The inbox stays mounted. A voice or paired agent may propose a display change while the user keeps the only controls for saving a default. The host continues to own the input, focus, scroll, source order, routing, receipts and every action.
 

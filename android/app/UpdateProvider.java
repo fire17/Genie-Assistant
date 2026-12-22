@@ -17,7 +17,7 @@ public final class UpdateProvider extends ContentProvider {
     private File file(Uri request){
         String name=request.getLastPathSegment();
         if(name==null||!request.equals(uri(name)))throw new IllegalArgumentException();
-        if(name.matches("Codex-[0-9a-f]{32}[.]apk"))return new File(runtimeDirectory(getContext()),name);
+        if(name.matches("Codex-[0-9a-f]{32}[.]apk"))return CodexInstaller.resolve(name);
         if(!name.matches("Genie-[1-9][0-9]{0,9}(-arm64)?[.]apk"))throw new IllegalArgumentException();
         return new File(directory(getContext()),name);
     }

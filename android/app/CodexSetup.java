@@ -15,7 +15,7 @@ final class CodexSetup {
         void inspect(Consumer<String> result);
         void progress(boolean jerry, String phase, int percent);
         boolean visible();
-        void signIn() throws IOException;
+        void signIn(boolean deviceCode) throws IOException;
         void stopLogin();
         String error(Exception e);
         void changed();
@@ -48,7 +48,8 @@ final class CodexSetup {
             if(ticket==generation&&current==null)output(true,phase,-1);
         }));
     }
-    void start(boolean jerry){
+    void start(boolean jerry){start(jerry,false);}
+    void start(boolean jerry,boolean deviceCode){
         if(!foreground()||!activity.hasWindowFocus())return;
         if(current!=null){
             if(current.jerry==jerry)output(jerry,current.phase,current.percent);
@@ -56,7 +57,7 @@ final class CodexSetup {
             return;
         }
         ++generation;pending=null;
-        Attempt a=current=new Attempt(jerry);
+        Attempt a=current=new Attempt(jerry,deviceCode);
         a.show("checking",-1);
         a.later(()->a.finish("cancelled"),20*60*1000);
         host.inspect(phase->a.post(()->{
@@ -93,14 +94,14 @@ final class CodexSetup {
         ui.removeCallbacksAndMessages(null);
     }
     private final class Attempt {
-        final boolean jerry;
+        final boolean jerry,deviceCode;
         final CodexInstaller installer=new CodexInstaller(activity);
         String phase;
         int percent=-1,launch=0;
         boolean left,awaiting;
         volatile boolean inLogin;
         Runnable next;
-        Attempt(boolean jerry){this.jerry=jerry;}
+        Attempt(boolean jerry,boolean deviceCode){this.jerry=jerry;this.deviceCode=deviceCode;}
         void later(Runnable action,long delay){
             ui.postAtTime(()->{if(current==this)action.run();},this,SystemClock.uptimeMillis()+delay);
         }
@@ -130,7 +131,10 @@ final class CodexSetup {
                     }));
                     post(this::install);
                 }catch(Exception e){post(()->finish(e instanceof SecurityException?"blocked":
-                    "storage".equals(e.getMessage())?"storage":e instanceof IOException?"offline":"failed"));}
+                    "storage".equals(e.getMessage())?"storage":
+                    "verification".equals(e.getMessage())?"verification":
+                    "download".equals(e.getMessage())?"download":
+                    e instanceof java.net.UnknownHostException||e instanceof java.net.ConnectException?"offline":"preparation"));}
             });
         }
         void install(){
@@ -164,7 +168,7 @@ final class CodexSetup {
                     String result;
                     try{
                         if(current!=this)return;
-                        host.signIn();
+                        host.signIn(deviceCode);
                         result="ready";
                     }catch(Exception e){result=host.error(e);}
                     finally{inLogin=false;}

@@ -138,16 +138,37 @@ public final class PhoneCodexTest {
         }
     }
     private static void login() throws Exception {
-        JSONObject login=obj("type","chatgptDeviceCode","verificationUrl",PhoneCodexProtocol.DEVICE_PAGE,
-            "loginId","example","userCode","DEMO-ONLY");
+        String url="https://auth.openai.com/oauth/authorize?response_type=code&state=synthetic"+
+            "&code_challenge=synthetic&code_challenge_method=S256&redirect_uri=http%3A%2F%2F127.0.0.1%3A1455%2Fauth%2Fcallback";
+        JSONObject login=obj("type","chatgpt","authUrl",url,"loginId","example");
         JSONObject done=event("account/login/completed",obj("loginId","example","success",true));
-        Wire wire=new Wire().init().result(login).packet(done);
+        JSONObject other=event("account/login/completed",obj("loginId","other","success",false));
+        Wire wire=new Wire().init().result(login).packet(other).packet(done);
         StringBuilder shown=new StringBuilder();
         wire.server().login(shown::append);
-        check(shown.toString().equals("DEMO-ONLY") && !wire.output.toString("UTF-8").contains("DEMO-ONLY"));
-        check("chatgptDeviceCode".equals(wire.sent("account/login/start").opt("type")));
-        login.put("verificationUrl","https://auth.openai.com.example.invalid/codex/device");
-        blocked("unsafe",()->new Wire().init().result(login).packet(done).server().login(code->{ throw new AssertionError(); }));
+        check(shown.toString().equals(url) && !wire.output.toString("UTF-8").contains("oauth/authorize"));
+        check("chatgpt".equals(wire.sent("account/login/start").opt("type")));
+        check(PhoneCodexProtocol.browserLoginUrl(url.replace("127.0.0.1","localhost")));
+        for(String bad:new String[]{url.replace("openai.com","openai.com.example.invalid"),
+            url.replace("https:","http:"),url.replace("auth.openai.com","name@auth.openai.com"),
+            url.replace("authorize","elsewhere"),url.replace("127.0.0.1","example.invalid"),
+            url.replace("1455","70000"),url.replace("S256","plain"),url+"#else",
+            url+"&redirect_uri=invalid",url+"&%73tate=invalid",url.replace("callback","other")}){
+            login.put("authUrl",bad);
+            blocked("unsafe",()->new Wire().init().result(login).packet(done).server().login(v->{throw new AssertionError();}));
+        }
+        login.put("authUrl",url);
+        blocked("signin",()->new Wire().init().result(login)
+            .packet(event("account/login/completed",obj("loginId","example","success",false))).server().login(v->{}));
+        login.put("type","chatgptDeviceCode");
+        blocked("unsafe",()->new Wire().init().result(login).packet(done).server().login(v->{throw new AssertionError();}));
+        JSONObject codeLogin=obj("type","chatgptDeviceCode","verificationUrl",PhoneCodexProtocol.DEVICE_PAGE,
+            "loginId","example","userCode","DEMO-ONLY");
+        Wire byCode=new Wire().init().result(codeLogin).packet(done);
+        byCode.server().deviceLogin(v->check(v.equals("DEMO-ONLY")));
+        check("chatgptDeviceCode".equals(byCode.sent("account/login/start").opt("type")));
+        codeLogin.put("verificationUrl","https://auth.openai.com.example.invalid/codex/device");
+        blocked("unsafe",()->new Wire().init().result(codeLogin).packet(done).server().deviceLogin(v->{throw new AssertionError();}));
         Wire probe=new Wire().init().result(obj("account",JSONObject.NULL));
         check(probe.server().readAccount()==null && probe.sent("account/login/start")==null && probe.sent("thread/start")==null);
     }

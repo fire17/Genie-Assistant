@@ -3057,7 +3057,7 @@ window.genieWaPush=(()=>{
        <button data-filter="fav">מועדפים</button>
        <button data-filter="groups">קבוצות</button>
       </div>
-      <div id="chatRows"></div>
+      <div id="chatRows" data-visual-private></div>
      </div>
     </section>
     <section id="room" class="sheet" aria-label="שיחה" inert>
@@ -25981,6 +25981,9 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    return t(he,en)+' '+t('כדאי לבדוק לפני שליחה חוזרת.','Check before resending.')+(code?' · '+code:'')
   }
   switch(reason){
+   case 'verification':return t('אימות Codex נכשל','Couldn’t verify Codex');
+   case 'preparation':return t('ההכנה להתקנה נכשלה','Couldn’t prepare installation');
+   case 'download':return t('ההורדה לא הושלמה','Download interrupted');
    case 'agent-limit':return t('הסוכן הגיע למגבלת העבודה. בדקו את הקבצים לפני שתמשיכו.','Agent work limit reached. Check Files before continuing.');
    case 'invalid-path':return t('הקובץ כבר לא זמין','File no longer available.');
    case 'media-size':return t('הקובץ גדול מדי למודל הזה','This file exceeds the model’s input limit.');
@@ -26046,7 +26049,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  const usingPlan=()=>t('שימוש במינוי ChatGPT','Using ChatGPT plan');
  const actionLabel=k=>k==='chatgpt'?t('ניהול השימוש','Manage usage'):t('ניהול','Manage');
  const disclosure=()=>t('למינוי אישי Plus או Pro · ההודעות נשלחות ל־OpenAI','Personal Plus or Pro · Messages go to OpenAI');
- let codexLogin=false,codexProgress="",directLogin=false,chatTools=false,agentTools=false,starting=null;
+ let codexDeviceChoice=false,codexLogin=false,codexProgress="",directLogin=false,chatTools=false,agentTools=false,starting=null;
  // SuperGenie is a fixed conversation role on the phone, never a provider
  // to switch into or a source for the selected-message worker.
  let coordinatorAvailable=false,coordinatorEpoch,hub=null;
@@ -26126,7 +26129,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(!phone||!known(k))return;
   if(starting&&starting.k!==k)dismissSetup();
   starting=next;
-  const result=await link.providers(op,{provider:k});
+  const result=await link.providers(op,{provider:k,...(k==='codex'&&op==='connect'&&next.deviceCode?{deviceCode:true}:{})});
   if(!result.ok&&starting===next){
    starting=null;
    if(room?.k===k){room.error=result.error||'unavailable';controls(room)}
@@ -26278,6 +26281,12 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   settings.dataset.manage=k;
   settings.setAttribute('aria-label',actionLabel(k)+' · '+label(k));
   if(s?.update)tools.append(node('span','prUpdate',t('עדכון זמין','Update available')));
+  if(codexDeviceChoice&&k==='codex'&&!ok&&['missing','signin','update'].includes(s?.status)){
+   const code=btn(t('שימוש בקוד מכשיר','Use a device code'),'prLink',e=>{
+    if(e.isTrusted&&code.isConnected&&!starting)manage(k,'connect',{k,open:!room,deviceCode:true})
+   });
+   code.dataset.codexDevice='';tools.append(code)
+  }
   tools.append(settings);card.append(b,tools);
   return card
  }
@@ -27171,7 +27180,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  // Compare only the fields rendered by the quick chooser and inbox. The
  // active transcript must still reconcile same-ID edits and delivery changes.
  function optionsKey(){
-  return JSON.stringify([notice,directLogin,codexLogin,chatTools,agentTools,coordinatorAvailable,...keys.map(k=>{
+  return JSON.stringify([notice,directLogin,codexLogin,codexDeviceChoice,chatTools,agentTools,coordinatorAvailable,...keys.map(k=>{
    const s=state(k);return s&&[s.status,s.reason,s.update]
   })])
  }
@@ -27204,6 +27213,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     changedBadges=applyBadges(data.badges||{},request);
     coordinatorAvailable=phone&&data.superGenie===true;
     codexLogin=phone&&data.codexLogin===true;
+    codexDeviceChoice=codexLogin&&data.codexDeviceChoice===true;
     if(ready('codex'))codexProgress='';
     directLogin=phone&&data.directLogin===true;chatTools=phone&&data.chatTools===true;agentTools=chatTools&&data.agentTools===true;
     rooms=data.rooms.filter(r=>r&&known(r.provider)&&/^[0-9a-f]{32}$/.test(r.id)&&typeof r.title==='string').slice(0,256);
@@ -27766,6 +27776,100 @@ function visualSubscriptions(root, guard) {
   }
 }
 
+// This runs only inside a host-granted UI root. A region is a family of
+// presentation primitives, never a record or an instance in a list. Untrusted
+// renderers and non-semantic credential/editor panels must mark their boundary
+// data-visual-private. The host alone chooses the root and owns those markers.
+const discoverVisualRegions = (() => {
+  // Native semantics and their ARIA equivalents share one presentation type.
+  // Never derive a name, selector or capability from application data.
+  const kinds = {
+    banner: 'header:not([role]),[role="banner"]',
+    navigation: 'nav:not([role]),[role="navigation"]',
+    toolbar: '[role="toolbar"]',
+    tabs: '[role="tablist"]',
+    panel: '[role="tabpanel"]',
+    group: '[role="group"]',
+    region: 'section:not([role]),[role="region"]',
+    sidebar: 'aside:not([role]),[role="complementary"]',
+    main: 'main:not([role]),[role="main"]',
+    footer: 'footer:not([role]),[role="contentinfo"]'
+  }
+  const families = Object.entries(kinds).map(([name,parts]) => [name,':is('+parts+')'])
+  const landmark = Object.values(kinds).join(',')
+  const controls = ':is(button:not([role]),[role="button"],[role="tab"])'
+  const protectedRoles = [
+    'alert','alertdialog','dialog','form','textbox','searchbox','combobox',
+    'log','feed','article','list','listitem','listbox','option','grid','gridcell',
+    'row','tree','treegrid','treeitem','table','menu','menuitem','status'
+  ].map(role => '[role~="'+role+'"]').join(',')
+  const blocked = ':is('+[
+    '[hidden]','[inert]','[aria-hidden="true"]','[aria-modal="true"]','[contenteditable]',
+    '[data-visual-private]','[data-private]','[data-auth]','[data-visual-editor]',
+    'dialog','form','fieldset','input','textarea','select','output','label',
+    'article','ul','ol','li','table','iframe','object','embed','svg','canvas',
+    'video','audio','template','script','style','[popover]',protectedRoles,
+    ':has(> :is(input[type="password"],input[autocomplete~="one-time-code"],input[autocomplete~="current-password"],input[autocomplete~="new-password"]))'
+  ].join(',')+')'
+  const leaves = ':is(a,button,[role="button"],[role="tab"])'
+  // Recheck boundaries in the installed sheet too. A node can move or become
+  // private after discovery, including after a local design has been saved.
+  const safe = ':not(:where('+blocked+','+blocked+' *,'+leaves+' *))'
+  const radius = Object.freeze(['border-radius',0,24])
+  const spacing = Object.freeze(['column-gap',0,8])
+  function port(role,selector,group) {
+    return {role, selector:selector+safe, privateGeometry:true,
+      parameters:group ? {radius,spacing} : {radius}}
+  }
+  return function discoverVisualRegions(root,restoreKeys=[]) {
+    const regions = {}
+    if (!root?.isConnected || !root.matches) return regions
+    const found = new Set(), buttons = new Set()
+    // Only the local restore path may supply dormant keys. An arbitrary saved
+    // name cannot mint a new selector, role or permission.
+    if (Array.isArray(restoreKeys)) {
+      const saved = new Set(restoreKeys.slice(0,32))
+      if (saved.has('rootButtons')) buttons.add('root')
+      for (const [name] of families) {
+        if (saved.has(name+'Buttons')) buttons.add(name)
+        if (saved.has(name)||buttons.has(name)) found.add(name)
+      }
+    }
+    // Inspect structural primitives only. Limit depth, fanout and total work
+    // independently. No global walk, observers, node annotations or layout.
+    const queue = root.closest(blocked+','+leaves) ? [] : [[root,0,null]]
+    let remaining = 160
+    for (let i=0;i<queue.length && remaining>0;i++) {
+      const [parent,depth,kind] = queue[i]
+      let width = 0
+      for (let child=parent.firstElementChild;child && width<20 && remaining>0;child=child.nextElementSibling) {
+        width++;remaining--
+        if (child.matches(blocked)) continue
+        if (child.matches(controls)) {
+          if (kind) buttons.add(kind)
+          else if (parent===root) buttons.add('root')
+          continue
+        }
+        if (child.matches(leaves)) continue
+        const name = child.matches(landmark) && families.find(([,selector])=>child.matches(selector))?.[0]
+        if (name) found.add(name)
+        if (depth<7 && child.firstElementChild) queue.push([child,depth+1,name])
+      }
+    }
+    // Canonical order and names are invariant under localization, reordering,
+    // repeated instances and remounts. Selectors never cross the grant root.
+    if (buttons.has('root')) regions.rootButtons=port('buttons','> '+controls,false)
+    for (const [name,selector] of families) {
+      if (!found.has(name)) continue
+      regions[name]=port(name,selector,true)
+      if (buttons.has(name)) regions[name+'Buttons']={
+        ...port(name+'Buttons',selector+' > '+controls,false),parent:name
+      }
+    }
+    return regions
+  }
+})()
+
 // Local preview engine. Only the trusted host owns nodes, selectors, data and actions.
 // Each authorized caller gets a fresh closure. Never attach this function to a remote bridge.
 const openVisualSession = (() => {
@@ -27937,13 +28041,40 @@ const openVisualSession = (() => {
     }
   }
 
-  return function open({root, regions, authorized, signal, shift, lifetime=120000}) {
+  return function open({root, regions, authorized, signal, shift, lifetime=120000,
+                        discover=regions===undefined, restoreKeys=[]}) {
     if (!root?.isConnected || sessions.has(root) || root.hasAttribute(attr) ||
         !signal || signal.aborted || authorized() !== true) fail('unavailable')
     number(lifetime,1,1200000)
     const expires = performance.now()+lifetime
-    const names = Object.keys(regions)
-    const directory = visualDirectory(regions,names)
+    // The signed host grants a root. Semantic families are the default for
+    // new screens. A narrower contract (e.g. only a field) stays narrow.
+    const fixed=regions||{}
+    const discoverNow=()=>discover ? discoverVisualRegions(root,restoreKeys) : {}
+    let inferred=discoverNow()
+    regions={...inferred,...fixed}
+    let names=Object.keys(regions)
+    let directory=visualDirectory(regions,names)
+    let fingerprint=Object.keys(inferred).join(',')
+    function refresh(){
+      if(!discover)return
+      const next=discoverNow()
+      const key=Object.keys(next).join(',')
+      if(key===fingerprint)return
+      // A different contract invalidates queued edits. Retain dormant rules
+      // for undo and local save, without exposing absent targets for editing.
+      const active={...next,...fixed}
+      const keys=Object.keys(active)
+      const index=visualDirectory(active,keys)
+      regions={...regions,...active}
+      names=keys
+      directory=index
+      fingerprint=key
+      revision++
+      warm=null
+      pending.clear()
+      prune()
+    }
     // Exact same program and animation identity. Refine curves only after
     // the complete first view has painted. Never retain a second live tree.
     let idle, frame
@@ -27982,10 +28113,11 @@ const openVisualSession = (() => {
     const sheets = new Map(), pending = new Map()
     const stock = {id:null, spec:{}, last:null, offset:0}
     const history = [{...stock, offset:shift?.read() || 0}]
-    let index = 0, revision = 0, closed = false
+    let index = 0, revision = 0, closed = false, warm = null
     function close() {
       if (closed) return
       closed = true
+      warm = null
       bindings?.close()
       stopRefining()
       clearTimeout(timer)
@@ -28013,7 +28145,7 @@ const openVisualSession = (() => {
         if (!keep.has(id)) {style.remove(); sheets.delete(id)}
       }
     }
-    function stage(changes) {
+    function compile(changes) {
       object(changes,names)
       const targets = Object.keys(changes)
       if (!targets.length) fail('empty-change')
@@ -28046,12 +28178,27 @@ const openVisualSession = (() => {
       if (Object.values(spec).reduce((n,c)=>n+(Array.isArray(c.when)?c.when.length:0),0)>8) fail('behavior-budget')
       const plan = new Map()
       const css = render(id,spec,48,plan)
+      return {id,spec,plan,last,offset:current.offset,css}
+    }
+    // One private, detached plan per active turn. No listener, applied style,
+    // history entry, storage or public candidate is touched until approval.
+    function preflight(input) {
+      guard()
+      if(typeof input!=='string'||input.length>8192)return
+      const q=JSON.parse(input)
+      object(q,['op','base','changes'])
+      if(q.op!=='present'||q.base!==revision)return
+      const entry=warm={input,compiled:compile(q.changes)}
+      return ()=>{if(warm===entry)warm=null}
+    }
+    function stage(changes,input) {
+      const {id,spec,plan,last,offset,css}=warm && warm.input===input ? warm.compiled : compile(changes)
       const sheet = root.ownerDocument.createElement('style')
       sheet.textContent = css
       root.ownerDocument.head.append(sheet)
       if (!sheet.sheet || (css && !sheet.sheet.cssRules.length)) {sheet.remove();fail('style-blocked')}
       sheets.set(id,sheet)
-      pending.set(id,{id,spec,plan,last,offset:current.offset})
+      pending.set(id,{id,spec,plan,last,offset})
       if (pending.size>3) pending.delete(pending.keys().next().value)
       prune()
       return id
@@ -28065,6 +28212,7 @@ const openVisualSession = (() => {
       else root.removeAttribute(attr)
       if (shift && shift.read()!==next.offset) shift.write(next.offset)
       revision++
+      warm=null
       pending.clear()
       refine(next)
     }
@@ -28086,6 +28234,7 @@ const openVisualSession = (() => {
         if (typeof input !== 'string' || input.length>8192) fail('packet')
         const q = JSON.parse(input)
         object(q,['op','base','name','changes','candidate','delta'])
+        refresh()
         if (q.op === 'catalog') return {revision,regions:names.slice(),parents:directory.parents(),customized:Object.keys(history[index].spec),
           last:history[index].last && {...history[index].last}, operations:Object.keys(ops),
           commands:['inspect','prepare','apply','present','adjust','undo','redo','stock',...(shift?['move']:[])],
@@ -28114,7 +28263,7 @@ const openVisualSession = (() => {
           }
           case 'prepare': return {revision,candidate:stage(q.changes)}
           case 'apply': apply(q.candidate); break
-          case 'present': apply(stage(q.changes)); break
+          case 'present': apply(stage(q.changes,input)); break
           case 'adjust': {
             const {spec,last} = history[index]
             if (!last) fail('select-parameter')
@@ -28167,7 +28316,7 @@ const openVisualSession = (() => {
       unmount.resetEvents=()=>retained?.reset()
       return unmount
     }
-    return {call,close,freeze,brief(){guard();return directory.brief()},snapshot(){
+    return {call,close,freeze,preflight,brief(){guard();return directory.brief()},snapshot(){
       guard()
       return structuredClone(history[index].spec)
     }}
@@ -28231,7 +28380,7 @@ for (const region of Object.values(inboxVisualRegions)) if (!region.signals) reg
 
 // This isolated turn driver never dispatches phone actions. A fresh utterance
 // may continue through several visual tool calls on the same voice connection.
-function visualVoiceTurns({send, notify, present, allowed, finish, context, failure, surface}) {
+function visualVoiceTurns({send, notify, present, allowed, finish, context, failure, surface, preflight}) {
   const definition = {
     type:'function',name:'inbox_view',
     description:'Inspect or temporarily change the inbox design at the speaker’s request. '+
@@ -28277,6 +28426,8 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
       'Use exact measurements without rounding. For a numeric change, say only the final applied value '+
       'and units from the last result, omitting intermediate numbers and deltas. ')+
     'Ask if the request is unclear. '+
+    'Use only regions in the current catalog. Semantic families apply to matching controls as a group. '+
+    'On stale revisions refresh the catalog. Never guess a target or use a group for a single item. '+
     'Use inspect on one customized region for its current edit, dimensions and slots. For alternatives '+
     'prepare a variant and apply the chosen candidate in place. Do not ask for screenshots. '+
     (surface?'A drawing requires present. ':'Changing only the shape of a mark still requires present. ')+
@@ -28293,6 +28444,7 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
     if(closed)return
     closed=true
     clearTimeout(active?.timer)
+    release(active)
     active=pending=null
     turns.clear()
     calls.clear()
@@ -28312,6 +28464,7 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
   function interrupt() {
     if(!active||active.discard)return
     active.discard=true
+    release(active)
     watch(active,20000)
     send({type:'response.cancel'})
   }
@@ -28347,6 +28500,42 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
       ...(deciding?{output_modalities:['text']}:{})
     }})
   }
+  // Early work is private and detached. Only the matching final response
+  // can authorize activation or a receipt.
+  function release(turn) {
+    const drop=turn?.drop
+    if(drop){turn.drop=null;drop()}
+  }
+  function command(turn,item) {
+    const q=JSON.parse(item.arguments)
+    // Use only the revision shown to this inference. Never refresh a stale edit.
+    if(Number.isSafeInteger(turn.base) && !Object.hasOwn(q,'base') &&
+       q.op!=='catalog' && q.op!=='inspect')q.base=turn.base
+    return q
+  }
+  function completed(turn,item) {
+    return !turn.discard && turn.tools && remaining>0 && performance.now()<until &&
+      item?.type==='function_call' && item.status==='completed' && item.name===definition.name &&
+      validID(item.call_id) && typeof item.arguments==='string' && item.arguments.length<=8192
+  }
+  function matches(early,item) {
+    return early.id===item.id && early.call===item.call_id && early.args===item.arguments
+  }
+  function warm(e) {
+    const item=e.item
+    if(!preflight || !active?.responseId || e.response_id!==active.responseId ||
+       !completed(active,item) || !validID(item.id) || calls.has(item.call_id))return
+    if(active.early){
+      if(!matches(active.early,item)){active.conflict=true;release(active)}
+      return
+    }
+    try {
+      const q=command(active,item)
+      if(q.op!=='present')return
+      active.early={id:item.id,call:item.call_id,args:item.arguments}
+      active.drop=preflight(JSON.stringify(q))
+    }catch{} // A failed optimization leaves final validation in place.
+  }
   function event(e) {
     if(!alive())return
     if(e.type==='input_audio_buffer.speech_started'){
@@ -28362,14 +28551,18 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
       pending='utterance'
       request()
     }else if(e.type==='response.created' && active && e.response?.metadata?.layout===active.token){
+      if(validID(e.response.id))active.responseId??=e.response.id
       if(!active.discard)notify({type:'responding'})
+    }else if(e.type==='response.output_item.done'){
+      warm(e)
     }else if(e.type==='response.done'){
       if(!active||e.response?.metadata?.layout!==active.token)return
+      if(active.responseId && active.responseId!==e.response.id)return
       const old=active
       clearTimeout(old.timer)
       active=null
       notify({type:'done'})
-      if(!alive())return
+      if(!alive()){release(old);return}
       const items=Array.isArray(e.response.output)?e.response.output.filter(item=>item?.type==='function_call'):[]
       if(!old.discard && old.deciding && !items.length){
         remaining=0
@@ -28379,28 +28572,22 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
         if(!validID(item.call_id)||calls.has(item.call_id))continue
         calls.add(item.call_id)
         let result={error:'not-executed'}
-        if(!old.discard && old.tools && items.length===1 && remaining>0 && performance.now()<until &&
-           e.response.status==='completed' && item.status==='completed' && item.name===definition.name &&
-           typeof item.arguments==='string' && item.arguments.length<=8192){
+        if(items.length===1 && e.response.status==='completed' && completed(old,item) &&
+           !old.conflict && (!old.early||matches(old.early,item))){
           remaining--
           try {
-            const command=JSON.parse(item.arguments)
-            // Some models omit the revision on a relative follow-up. Bind only
-            // to the state already shown to this inference. Never look up a
-            // newer revision on receipt or overwrite an explicit stale base.
-            if(Number.isSafeInteger(old.base) && !Object.hasOwn(command,'base') &&
-               command.op!=='catalog' && command.op!=='inspect')command.base=old.base
-            if(command.op==='no_edit'){
+            const q=command(old,item)
+            if(q.op==='no_edit'){
               result={applied:false}
               remaining=0
             }else{
-              result=present(command)||result
+              result=present(q)||result
               if(result.applied===true)applied=true
             }
             if(!result.error && Number.isSafeInteger(result.revision))knownRevision=result.revision
           }catch{result={error:'invalid'}}
         }
-        if(!alive())return
+        if(!alive()){release(old);return}
         send({type:'conversation.item.create',item:{type:'function_call_output',call_id:item.call_id,
           output:JSON.stringify(result)}})
         if(!old.discard && old.tools){
@@ -28408,6 +28595,7 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
           pending='followup'
         }
       }
+      release(old)
       request()
     }
   }
@@ -28548,7 +28736,7 @@ function localSurface({root,regions,placement,storage,title,saveTitle,l,surface,
   const {host,anchor,field,keep}=mount
   const controller=new AbortController(),{signal}=controller
   const row=node('div','rtInline'),status=node('span')
-  row.setAttribute('role','group');row.setAttribute('aria-label',title())
+  row.setAttribute('data-visual-editor','');row.setAttribute('role','group');row.setAttribute('aria-label',title())
   status.setAttribute('role','status')
   const owner=state={controller,row,timer:setTimeout(close,1200000)}
   // Revoke even if a host destroys a room without a pointer or Back event.
@@ -28598,6 +28786,7 @@ function localSurface({root,regions,placement,storage,title,saveTitle,l,surface,
    for(const media of host.querySelectorAll('audio,video'))if(!media.paused)media.pause()
    const voice=owner.voice={visualCall:(send,notify)=>visualVoiceTurns({
     surface,send,notify,allowed,finish:()=>{if(state===owner)close()},present:visit,
+    preflight:input=>owner.view.preflight(input),
     context:()=>{
      const info=visit({op:'catalog'})
      if(info.error)return null
@@ -28694,8 +28883,9 @@ function localSurface({root,regions,placement,storage,title,saveTitle,l,surface,
  let current=null,layer={},live=null,modal=null,previousFocus,room=null,strip=null,saveTimer;
  let unmount=null,selectedView;
  const canCompose=typeof structuredClone==='function'&&CSS.supports('selector(:has(*))');
- function visualSession(authorized,withSelector=false){
+ function visualSession(authorized,withSelector=false,initial){
   return openVisualSession({root:by('inbox'),regions:inboxVisualRegions,authorized,
+   discover:true,restoreKeys:Object.keys(initial||{}),
    lifetime,signal:new AbortController().signal,
    shift:withSelector&&kindGlass?{
     read:()=>layer.shift||0,
@@ -28708,7 +28898,7 @@ function localSurface({root,regions,placement,storage,title,saveTitle,l,surface,
   if(!canCompose||!view)return;
   let session;
   try{
-   session=visualSession(()=>true);
+   session=visualSession(()=>true,false,view);
    const result=session.call(JSON.stringify({op:'present',base:0,changes:view}));
    if(result.applied)unmount=session.freeze();
    else session.close()
@@ -28720,9 +28910,9 @@ function localSurface({root,regions,placement,storage,title,saveTitle,l,surface,
   if(!owner.session){
    unmount?.();unmount=null;
    try{
-    owner.session=visualSession(()=>live===owner&&p===room&&Date.now()<owner.until&&
-     (owner.voice?!!modal&&!document.hidden:link.designReady(p)),!!owner.voice);
     const initial=owner.beforeView===undefined?library.homeView:owner.beforeView;
+    owner.session=visualSession(()=>live===owner&&p===room&&Date.now()<owner.until&&
+     (owner.voice?!!modal&&!document.hidden:link.designReady(p)),!!owner.voice,initial);
     if(initial)owner.session.call(JSON.stringify({op:'present',base:0,changes:initial}))
    }catch{restoreView();return false}
   }
@@ -28920,6 +29110,7 @@ function localSurface({root,regions,placement,storage,title,saveTitle,l,surface,
     const regions=owner.session.brief();
     return {revision:info.revision,customized:info.customized,direction:stage.dir==='rtl'?'rtl':'ltr',shift:info.shift,last:info.last,regions}
    },
+   preflight:input=>owner.session?.preflight(input),
    present:view=>visualCommand(owner.peer,{audience:'single',view}),
    failure:()=>notice(l('התגובה התעכבה. פתחו שוב את העריכה בקול.','Response timed out. Restart voice editing.')),
    finish:()=>{if(live===owner)end()}
@@ -29064,6 +29255,7 @@ function localSurface({root,regions,placement,storage,title,saveTitle,l,surface,
   if(field.showing()||modal||!stage.classList.contains('in-chat')||glass.inert)return;
   previousFocus=document.activeElement;
   const shade=modal=node('div','rtShade'),sheet=node('section','rtSheet'),bar=node('div','rtBar');
+  shade.setAttribute('data-visual-editor','');
   sheet.setAttribute('role','region');
   const title=node('h2','',l('מצב זמן אמת','Realtime'));title.id='rtTitle';sheet.setAttribute('aria-labelledby',title.id);
   const closeButton=btn('×','rtClose',close);closeButton.setAttribute('aria-label',l('סגירה','Close'));
@@ -42265,7 +42457,7 @@ function telegramAlerts(client,account,valid){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='7c312f44ba477e1c3487',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='c3a34cf69273314e6480',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

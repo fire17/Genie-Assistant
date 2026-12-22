@@ -9,11 +9,12 @@ import org.json.*;
 
 /** One stdio connection to an unmodified Codex App Server. No shell or HTTP API client. */
 final class PhoneCodexProtocol {
-    static final String DEVICE_PAGE = "https://auth.openai.com/codex/device";
     static final class Blocked extends IOException {
         Blocked(String reason) { super(reason); }
     }
+    static final String DEVICE_PAGE="https://auth.openai.com/codex/device";
     interface DisplayCode { void show(String code) throws Exception; }
+    interface Browser { void open(String url) throws Exception; }
     interface Guard { void check() throws Blocked; }
     private static final String TOOL_CALL = "item/tool/call";
     private static final String AGENT_PREFIX = "agent:v1:";
@@ -254,12 +255,49 @@ final class PhoneCodexProtocol {
     JSONObject readAccount() throws Exception {
         return call("account/read",obj("refreshToken",false)).optJSONObject("account");
     }
-    void login(DisplayCode display) throws Exception {
+    // The official server owns the state, PKCE challenge, loopback listener
+    // and credentials. Validate its destination and pass the original URL intact.
+    static boolean browserLoginUrl(String raw) {
+        if(raw==null||raw.length()>8192)return false;
+        try{
+            java.net.URI uri=new java.net.URI(raw);
+            if(!"https".equals(uri.getScheme())||!"auth.openai.com".equals(uri.getRawAuthority())
+                ||!"/oauth/authorize".equals(uri.getRawPath())||uri.getRawFragment()!=null||uri.getRawQuery()==null)return false;
+            Map<String,String> params=new HashMap<>();
+            for(String pair:uri.getRawQuery().split("&")){
+                int eq=pair.indexOf('=');
+                if(eq<=0)return false;
+                String key=java.net.URLDecoder.decode(pair.substring(0,eq),"UTF-8");
+                String value=java.net.URLDecoder.decode(pair.substring(eq+1),"UTF-8");
+                if(params.put(key,value)!=null)return false;
+            }
+            if(!"code".equals(params.get("response_type"))||!"S256".equals(params.get("code_challenge_method"))
+                ||params.getOrDefault("code_challenge","").isEmpty()||params.getOrDefault("state","").isEmpty())return false;
+            java.net.URI back=new java.net.URI(params.getOrDefault("redirect_uri",""));
+            return "http".equals(back.getScheme())&&back.getPort()>0&&back.getPort()<=65535
+                &&("127.0.0.1".equals(back.getHost())||"localhost".equals(back.getHost()))
+                &&back.getRawUserInfo()==null&&back.getRawQuery()==null&&back.getRawFragment()==null
+                &&"/auth/callback".equals(back.getRawPath());
+        }catch(Exception invalid){return false;}
+    }
+    void login(Browser browser) throws Exception {
+        JSONObject login=call("account/login/start",obj("type","chatgpt"));
+        String id=string(login,"loginId"),url=string(login,"authUrl");
+        require("chatgpt".equals(login.opt("type"))&&!id.isEmpty()&&browserLoginUrl(url),"unsafe");
+        guard.check();
+        browser.open(url);
+        awaitLogin(id);
+    }
+    void deviceLogin(DisplayCode display) throws Exception {
         JSONObject login=call("account/login/start",obj("type","chatgptDeviceCode"));
         String id=string(login,"loginId"), code=string(login,"userCode");
         require("chatgptDeviceCode".equals(login.opt("type")) && !id.isEmpty()
             && DEVICE_PAGE.equals(login.opt("verificationUrl")) && code.matches("[A-Za-z0-9-]{6,32}"), "unsafe");
+        guard.check();
         display.show(code);
+        awaitLogin(id);
+    }
+    private void awaitLogin(String id)throws Exception{
         while (true) {
             JSONObject event=early.isEmpty() ? receive(false) : early.remove();
             if (!"account/login/completed".equals(event.opt("method"))) continue;
