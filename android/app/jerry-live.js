@@ -14,6 +14,7 @@
   '<path stroke="#60382f" stroke-width="2.5" stroke-linecap="round" d="M24 46q4 6 8-1 4 7 8 1M32 45v-4M5 40l9 2M5 48l9-2M59 40l-9 2M59 48l-9-2"/>'+
   '<path fill="#b15442" d="M28 40q4-2 8 0l-4 4Z"/></svg>';
  const button=document.createElement('button');
+ button.setAttribute('data-web-gesture','');
  button.type='button';button.id='jerryKey';button.innerHTML=cat;button.setAttribute('aria-haspopup','dialog');
  // Keep the original inbox geometry until the cat is revealed.
  const personal=!!native.jerryPersonalized?.(),setting='genie.jerry.visible.v1';
@@ -49,6 +50,7 @@
   finish();
   safely(()=>x.renderer?.close());
   if(x.pending)safely(()=>native.jerryCancelSetup());
+  document.body.removeAttribute('data-web-modal');
   if(dialog.open)dialog.close();
   dialog.replaceChildren();
   if(button.isConnected&&!document.hidden)button.focus({preventScroll:true})
@@ -174,6 +176,17 @@
  function finish(reason=''){
   const s=session;session=null;
   if(s){
+   // Existing paired QA timing vocabulary only. Never pass a provider
+   // payload, room identifier, transcript, volume or audio to the link.
+   if(reason&&reason!=='ended'&&reason!=='allow'){
+    deviceStory('call_error');
+    if(reason==='mic')deviceStory('mic');
+    else if(reason==='timeout')deviceStory('timeout');
+    else if(reason==='live-model')deviceStory('model');
+    else if(reason==='offline'||reason==='live-link')deviceStory('connection');
+    else if(reason==='signin'||reason==='account')deviceStory('auth')
+   }
+   deviceStory('call_end');
    clearTimeout(s.timeout);clearTimeout(s.disconnect);clearTimeout(s.ice);s.resolveIce?.();
    // Stop capture and signal the native owner before touching remote media.
    safely(()=>release(s.mic));
@@ -310,7 +323,22 @@
  function enter(e){
   if(!e?.isTrusted||!button.isConnected||document.hidden)return;
   dismissed();
-  if(screen||onCall()||call||voiceNote)return;
+  if(screen)return;
+  deviceStory('call_connect');
+  if(onCall()||call||voiceNote){
+   deviceStory('call_error');deviceStory('call_end');
+   notice(voiceNote?t('יש לסיים את ההקלטה לפני שיחה עם ג׳רי','Finish recording before calling Jerry'):
+    t('יש לסיים את השיחה הפעילה לפני שיחה עם ג׳רי','End the current call before calling Jerry'));
+   return
+  }
+  try{openJerry()}catch{
+   deviceStory('script_error');deviceStory('call_error');
+   if(!session)deviceStory('call_end');
+   close();
+   notice(t('לא הצלחנו לפתוח את ג׳רי. נסו שוב','Couldn’t open Jerry. Try again.'))
+  }
+ }
+ function openJerry(){
   dialog.dir=stage.dir;
   const portrait=personal?'https://appassets.androidplatform.net/art/jerry.png':assets.image;
   const models=['','gpt-live-1.1','gpt-live-1.2'];
@@ -405,7 +433,7 @@
   x.start.onclick=e=>{
    if(!e.isTrusted||!x.start.isConnected||x.start.hidden)return;
    if(x.tryAuto)x.picker.firstElementChild.click();
-   start()
+   deviceStory('call_connect');start()
   };
   x.end.onclick=close;
   x.mute.onclick=e=>{
@@ -416,10 +444,16 @@
    x.mute.setAttribute('aria-pressed',String(!track.enabled))
   };
   finish();dialog.showModal();
+  // Native controls sit above the WebView, including its top layer.
+  document.body.setAttribute('data-web-modal','');
   // The trusted tap on the home cat is the call gesture. Native still
   // checks account, foreground, billing, current calls and mic permission.
   if(native.jerryHasMic())start();
-  else if(onboarding)check(x,false);
+  else{
+   // A setup screen is not an active call. Permission and retry need a new tap.
+   deviceStory('call_end');
+   if(onboarding)check(x,false)
+  }
   requestAnimationFrame(()=>{
    if(screen!==x)return;
    try{x.renderer=createJerryStage(x.face,portrait)}catch{}
@@ -563,6 +597,11 @@
       if(last&&now-last.timestamp<180&&last.audioLevel>0)level=last.audioLevel
      }catch{}
     }
+    // Measure the remote signal once per call. Captions and visual
+    // movement alone are not evidence that audio reached the receiver.
+    if(s.started&&!s.hushed&&!s.reportedVoice&&level>.006){
+     s.reportedVoice=true;deviceStory('call_speak')
+    }
     const power=Math.min(100,Math.round(level*600));
     if(power!==previous)line.style.setProperty('--power',String(power/100));
     if(power||previous>0)screen.renderer?.level(power/100,level===rms?data:null,context.sampleRate);
@@ -663,7 +702,7 @@
    if(s.started){if(s.confirmed)screen.version.textContent=s.confirmed;return}
    if(msg.type!=='session.started')return;
    if(document.hidden||onCall()||call||voiceNote)return finish('busy');
-   s.started=true;track.enabled=true;clearTimeout(s.timeout);dialog.dataset.phase='active';
+   s.started=true;track.enabled=true;deviceStory('call_listen');clearTimeout(s.timeout);dialog.dataset.phase='active';
    screen.status.textContent=s.needsPlayback?t('לשמיעה, לחצו על הרמקול','Tap the speaker for sound'):t('בשיחה','Live');
    screen.caption.textContent=t('אני מקשיב','I’m listening');
    screen.version.textContent=s.confirmed||(s.model?t('התבקש ','Requested ')+s.model:t('בחירה אוטומטית','Automatic model'));

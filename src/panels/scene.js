@@ -380,7 +380,7 @@ function geniePanels(host){
    if(moving)setTimeout(schedule,48)
   }
   const statusVisible=!hidden('phoneToast')||!hidden('notice');
-  const gated=!!glass.querySelector('.rtShade')||document.body.hasAttribute('data-lab')||glass.hasAttribute('data-reordering')||stage.hasAttribute('data-wa-screen')||moving||floatLayer.hasAttribute('data-arriving')||floatLayer.hasAttribute('data-motion')||floatLayer.hasAttribute('data-leaving')||document.hidden||stage.hasAttribute('data-setup')||!hidden('clockAlert')||
+  const gated=document.body.hasAttribute('data-web-modal')||!!glass.querySelector('.rtShade')||document.body.hasAttribute('data-lab')||glass.hasAttribute('data-reordering')||stage.hasAttribute('data-wa-screen')||moving||floatLayer.hasAttribute('data-arriving')||floatLayer.hasAttribute('data-motion')||floatLayer.hasAttribute('data-leaving')||document.hidden||stage.hasAttribute('data-setup')||!hidden('clockAlert')||
    !hidden('menu')||!hidden('picture')||!hidden('pickBar')||!hidden('localHideUndo')||!hidden('waUpload')||!hidden('chatActions')||!hidden('emojis')||!hidden('chatInfo')||!hidden('agentPanel')||!hidden('gcLayer');
   if(!gated&&performance.now()>=settling){
    if(statusVisible){
@@ -443,8 +443,9 @@ function geniePanels(host){
       layer(by('happy'),'emoji')
      }
     }else{
-     // A tap proxy would eat the selector's horizontal touch sequence.
-     layer(q('#inbox .titlebar'),'header',false,false,'.kindSlot');
+     // A native proxy calls el.click(). Keep the selector's raw swipe
+     // and trusted gestures (e.g. starting microphone capture) in WebView.
+     layer(q('#inbox .titlebar'),'header',false,false,'.kindSlot,[data-web-gesture]');
      layer(by('searchBox'),'search');
      // The native list scrolls vertically. Keep the whole surface in the
      // browser for a horizontal rail, editable lists or rich-text ellipsis.
@@ -571,7 +572,7 @@ function geniePanels(host){
     if(m.attributeName==='class'&&m.oldValue?.includes('in-chat')!==stage.classList.contains('in-chat')){settle(365);return}
    }
    if(m.target===glass&&m.attributeName==='class'&&m.oldValue?.split(/\s+/).includes('thread')!==glass.classList.contains('thread')){settle(250);return}
-   if((m.target===document.body&&m.attributeName==='data-lab')||
+   if((m.target===document.body&&(m.attributeName==='data-lab'||m.attributeName==='data-web-modal'))||
       (m.target===glass&&(m.attributeName==='data-page'||m.attributeName==='data-reordering'))||
       (m.target===stage&&m.attributeName==='data-wa-screen')||
       (m.attributeName==='hidden'&&!m.target.hidden&&m.target.matches('#pickBar,#localHideUndo,#picture,#chatActions,#emojis,#waUpload'))){settle(0);return}
@@ -581,7 +582,7 @@ function geniePanels(host){
   if(dirty)schedule()
  });
  observer.observe(stage,{attributes:true,attributeOldValue:true});
- observer.observe(document.body,{attributes:true,attributeOldValue:true,attributeFilter:['data-lab']});
+ observer.observe(document.body,{attributes:true,attributeOldValue:true,attributeFilter:['data-lab','data-web-modal']});
  for(const el of [glass,floatLayer,by('clockAlert'),by('phoneToast'),by('gcLayer')]){
   if(el)observer.observe(el,{attributes:true,childList:true,characterData:true,subtree:true,attributeOldValue:true,
    attributeFilter:['class','dir','hidden','disabled','aria-pressed','aria-checked','data-compact','data-motion','data-arriving','data-leaving','data-expanded','data-page','data-reordering','data-jump','data-quote-focus','data-write','data-recording','inert','placeholder','aria-valuenow','src','data-wa','data-feed-route','data-activity']})

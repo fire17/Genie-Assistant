@@ -2447,11 +2447,11 @@
             },
             {
               "id": "R-JERRY-LIVE",
-              "request": "Open Jerry from a cat button in the Android inbox header. Talk through the on-device Codex subscription with automatic model choice or a request for GPT-Live 1.1 or 1.2. Offer Jerry as a hidden option with the shortcut visible by default on personalized installations. Offer direct Codex sign-in from the cat with a clear connected state. Start the microphone only from an explicit call action. Use the same default browser sign-in as the unmodified Codex runtime. Make Auto, Live 1.1 and Live 1.2 use the stock on-device Codex voice transport. Distinguish model rejection from connection failures. Show the returned model when available and require a tap to retry with Auto. After setup, tapping the cat itself starts the voice call. Match the Mac call view with a large animated Jerry, five worlds, touch, voice-reactive movement, captions and direct controls. Keep audio off after backgrounding or setup until the next explicit action. Detect a silent incoming stream separately from muted device output, render a single audible voice from available Codex audio and let the user switch output during a call. Let a story change the background with a local opt-out. Every hangup, Android Back, external dismissal or remote disconnect must release the microphone and let the inbox cat start a fresh call.",
-              "progress": 92,
+              "request": "Open Jerry from a cat button in the Android inbox header. Talk through the on-device Codex subscription with automatic model choice or a request for GPT-Live 1.1 or 1.2. Offer Jerry as a hidden option with the shortcut visible by default on personalized installations. Offer direct Codex sign-in from the cat with a clear connected state. Start the microphone only from an explicit call action. Use the same default browser sign-in as the unmodified Codex runtime. Make Auto, Live 1.1 and Live 1.2 use the stock on-device Codex voice transport. Distinguish model rejection from connection failures. Show the returned model when available and require a tap to retry with Auto. After setup, tapping the cat itself starts the voice call. Match the Mac call view with a large animated Jerry, five worlds, touch, voice-reactive movement, captions and direct controls. Keep audio off after backgrounding or setup until the next explicit action. Detect a silent incoming stream separately from muted device output, render a single audible voice from available Codex audio and let the user switch output during a call. Let a story change the background with a local opt-out. Every hangup, Android Back, external dismissal or remote disconnect must release the microphone and let the inbox cat start a fresh call. Keep the cat on the original Android touch surface even after native header controls settle. Show a reason if another call or a voice recording prevents opening.",
+              "progress": 88,
               "quality": "test",
               "priority": 0,
-              "note": "Signed 260 delivered. The preceding build could lose the remote track during teardown and block the next tap. Checked four layouts on the signed page, twelve rapid cancel and redial cycles with delayed microphone access and seven native call handoff schedules. Synthetic audio and Android device lab passed. Confirm installation, repeated calls, audible replies, matching motion and Mac parity on a physical phone."
+              "note": "Reopened after a phone on 260 could not open Jerry. Reproduced a native proxy above the cat that converted the real gesture into a rejected script click. The fix preserves trusted touch and suspends underlying native controls during the modal. Verified first tap, reload, redial and geometry across languages and sizes. Confirm on-device launch, voice and movement."
             },
             {
               "id": "R475",
@@ -4108,10 +4108,10 @@
             },
             {
               "id": "R201",
-              "request": "Prepare beta journey analysis for onboarding and later product flows. Make screen timing automatic for paired test devices with clear notice and an off switch.",
-              "progress": 54,
+              "request": "Prepare beta journey analysis for onboarding and later product flows. Make screen timing automatic for paired test devices with clear notice and an off switch. Give the paired developer direct, content-free launch and call diagnostics so failures can be detected without a tester manually reporting each step. Preserve pause and opt-out.",
+              "progress": 58,
               "quality": "test",
-              "note": "Supersedes a separate opt-in for paired test phones. Local reporting remains limited to a trusted computer. Cross-tester aggregates, retention review and deletion checks remain.",
+              "note": "Paired QA timing uses the existing opt-out and event allowlist. Jerry emits only fixed call and fault categories, distinguishing captions from incoming voice signal. Confirm event delivery from a phone. Other calls share the vocabulary. Cross-tester aggregates, retention review and deletion checks remain.",
               "priority": 1
             },
             {

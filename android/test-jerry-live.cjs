@@ -8,6 +8,25 @@ function host({personal,onboarding}){
  Object.assign(window,{needMic:true,offers:0,starts:0,stops:0,tracks:[],answers:0,plays:0,setup:0,requested:'',receiveAudio:false});
  window.GenieHost={leaveChatTask(){window.leftTask=true},chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,
   overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){}};
+ // Android draws transparent tap targets above the WebView. A tap on one
+ // becomes an untrusted el.click(), even if the DOM hit test sees Jerry.
+ const panels=window.jerryPanels={layers:[],issues:[]};
+ Object.assign(GenieHost,{
+  rawInboxGestures:()=>true,panelBounds:()=>true,panelTray:()=>true,panelArt(){},
+  panelGlyphs:json=>'1'.repeat(JSON.parse(json).length),
+  clearPanels(){panels.issues.push('native renderer fallback');panels.layers=[]},
+  panels(raw){
+   const scene=JSON.parse(raw),prev=panels.layers;
+   panels.layers=scene.layers.map(l=>{
+    if(typeof l==='number')return prev.find(p=>p.id===l);
+    if(l.boundsOf)return {...prev.find(p=>p.id===l.boundsOf),b:l.b,top:l.top};
+    return l
+   });
+   if(scene.layoutWidth)panels.width=scene.layoutWidth;
+   if(panels.layers.length&&document.querySelector('#jerryLive[open]'))panels.issues.push('native controls above Jerry');
+   return true
+  }
+ });
  const capture=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
  navigator.mediaDevices.getUserMedia=async options=>{
   if(options.video||!options.audio)throw Error('Not audio only');
@@ -113,7 +132,9 @@ function host({personal,onboarding}){
    p.ontrack=e=>{window.receiveAudio=e.track.kind==='audio'};
    await p.setRemoteDescription({type:'offer',sdp});
    const ctx=window.testTone=new AudioContext(),tone=ctx.createOscillator(),out=ctx.createMediaStreamDestination();
-   tone.frequency.value=440;tone.connect(out);tone.start();await ctx.resume();
+   tone.frequency.value=440;tone.connect(out);
+   if(window.holdTone)window.beginTone=()=>tone.start();else tone.start();
+   await ctx.resume();
    const sample=window.sample=out.stream;
    p.addTrack(sample.getAudioTracks()[0],sample);
    await p.setLocalDescription(await p.createAnswer());
@@ -169,7 +190,25 @@ async function check(browser,html,width,height,dir){
   if(r.request().resourceType()==='document')return r.fulfill({contentType:'text/html',body:html});
   urls.push(r.request().url());return r.abort()
  });
- const q=name=>p.locator('#jerry'+name),tap=name=>q(name).tap();
+ const q=name=>p.locator('#jerry'+name);
+ async function inboxReady(){
+  await p.waitForFunction(()=>jerryPanels.layers.some(l=>l.kind==='header'&&l.taps.length));
+  const covering=await q('Key').evaluate(el=>{
+   const r=el.getBoundingClientRect(),scale=jerryPanels.width/innerWidth;
+   if(!Number.isFinite(scale)||!r.width||!r.height)throw Error('Missing panel hit geometry');
+   return jerryPanels.layers.flatMap(l=>l.taps.filter(({b})=>{
+    const left=l.b[0]+b[0],top=l.b[1]+b[1]-l.top;
+    return left<r.right*scale-.5&&left+b[2]>r.left*scale+.5&&
+     top<r.bottom*scale-.5&&top+b[3]>r.top*scale+.5
+   }).map(t=>t.label))
+  });
+  assert.deepEqual(covering,[],'A native panel would swallow the trusted cat tap')
+ }
+ async function tap(name){
+  if(name==='Key')await inboxReady();
+  await q(name).tap();
+  if(name==='Key')await p.waitForFunction(()=>document.querySelector('#jerryLive[open]')&&!jerryPanels.layers.length)
+ }
  const snap=async name=>{if(process.env.CAT_SHOTS)await p.screenshot({path:path.join(process.env.CAT_SHOTS,dir+width+name+'.png')})};
  try{
   const personal=width===390,onboarding=width!==840;
@@ -366,6 +405,7 @@ async function check(browser,html,width,height,dir){
   await p.waitForFunction(()=>directPlaying());
   await tap('Mute');assert.equal(await p.evaluate(()=>tracks.at(-1).enabled),true);
   await tap('End');await stopped();await ignoreKey();
+  await inboxReady();
   assert.equal(await q('Caption').count(),0);
   await p.evaluate(()=>{window.delayMic=true;window.old=key});
   await tap('Key');await p.waitForFunction(()=>window.releaseMic!==undefined);
@@ -421,7 +461,7 @@ async function check(browser,html,width,height,dir){
   await p.evaluate(()=>deviceEvent('pause',''));
   await q('Live').waitFor({state:'hidden'});
   assert(await p.evaluate(()=>tracks.every(t=>t.readyState==='ended')&&peer.connectionState==='closed'));
-  await p.evaluate(()=>window.reported='gpt-live-1.1-codex');
+  await p.evaluate(()=>{deviceEvent('resume','');window.reported='gpt-live-1.1-codex'});
   await tap('Key');
   await q('Start').waitFor();
   assert.match(await q('Status').textContent(),/unavailable|לא זמין/);
@@ -527,11 +567,55 @@ async function check(browser,html,width,height,dir){
    assert.equal(await p.evaluate(()=>window.leftTask),undefined);
    n=await reopen();
    await p.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'))});
-   await tap('End');await verifyExit(n)
+   await tap('End');await verifyExit(n);
+   // A new page after a restart or UI update must support the first tap
+   // with the mic already granted, without opening it during launch.
+   assert.deepEqual(await p.evaluate(()=>jerryPanels.issues),[]);
+   await p.reload();
+   await p.evaluate(([w,h,d])=>{
+    window.needMic=false;
+    document.getElementById('stage').dir=d;deviceInsets(w,h,24,16,0)
+   },[width,height,dir]);
+   await inboxReady();
+   assert.deepEqual(await p.evaluate(()=>[starts,offers,tracks.length]),[0,0,0]);
+   await p.evaluate(()=>{
+    // Keep only the approved event names, never an unexpected payload.
+    const allowed=new Set(['call_connect','call_listen','call_speak','call_end','call_error','connection']);
+    window.callStory=[];window.unsafeStory=false;window.holdTone=true;
+    GenieHost.story=function(kind,name){
+     if(arguments.length===2&&kind==='event'&&allowed.has(name))callStory.push(name);
+     else window.unsafeStory=true
+    }
+   });
+   const story=async(...expected)=>{
+    assert.deepEqual(await p.evaluate(()=>[unsafeStory,callStory]),[false,expected])
+   };
+   await ignoreKey();
+   await story();
+   await tap('Key');await q('Mute').waitFor();
+   await p.evaluate(()=>{
+    genieJerryEvent(key,'userDone','Synthetic prompt');
+    genieJerryEvent(key,'assistantDone','Synthetic caption');
+    dataChannel.send(JSON.stringify({type:'session.updated',session:{}}))
+   });
+   await p.waitForFunction(()=>directPlaying());
+   await story('call_connect','call_listen');
+   await p.evaluate(()=>beginTone());
+   await p.waitForFunction(()=>callStory.includes('call_speak'));
+   await story('call_connect','call_listen','call_speak');
+   await tap('End');await verifyExit(0);await inboxReady();
+   await story('call_connect','call_listen','call_speak','call_end');
+   await p.evaluate(()=>window.failure='live-link');
+   await tap('Key');await q('Start').waitFor();
+   const retried=['call_connect','call_listen','call_speak','call_end','call_connect','call_error','connection','call_end'];
+   await story(...retried);
+   await tap('Close');await inboxReady();
+   await story(...retried)
   }
   for(let i=0;i<5;i++)await title.tap();
   assert.equal(await q('Key').count(),0);
   assert.equal(await p.evaluate(()=>localStorage.getItem('genie.jerry.visible.v1')),'0');
+  assert.deepEqual(await p.evaluate(()=>jerryPanels.issues),[]);
   assert.deepEqual(errors,[]);assert.deepEqual(urls,[]);
   console.log('Jerry voice passed',dir,width,height)
  }finally{await p.close()}

@@ -1,5 +1,13 @@
 [
   {
+    "version": 261,
+    "title": {"he": "ג׳רי נפתח בנגיעה", "en": "Tap to open Jerry"},
+    "changes": {
+      "he": ["תיקנו שכבת מגע באנדרואיד שחסמה את כפתור החתול. בזמן השיחה הכפתורים שמאחוריה מפסיקים לקבל נגיעות.", "כשתיעוד האבחון ב־Genie Link מופעל, המחשב המצומד יכול לזהות התחברות, קבלת אות שמע ותקלות בלי לקבל שמע או טקסט."],
+      "en": ["Fixed an Android control that intercepted taps on the cat. Inbox controls now step aside during a call.", "When Genie Link diagnostics are enabled, the paired computer can see connection, voice signal and error events without receiving audio or text."]
+    }
+  },
+  {
     "version": 260,
     "title": {"he": "חוזרים לדבר עם ג׳רי", "en": "Call Jerry again"},
     "changes": {
