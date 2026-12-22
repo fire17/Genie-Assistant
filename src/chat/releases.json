@@ -1,5 +1,13 @@
 [
   {
+    "version": 245,
+    "title": {"he": "SuperGenie וכיוון עדין של הבורר", "en": "SuperGenie and fine selector controls"},
+    "changes": {
+      "he": ["באנדרואיד בחרו שיחה חדשה › ספקי AI › SuperGenie לתיאום מטרות בחדר נפרד עם חשבון ChatGPT. אפשר גם לתרגל עם דוגמה דמיונית בלי לשלוח דבר.", "בעורך זמן אמת הזיזו את בורר השיחות בשני פיקסלים בכל לחיצה. בשיחה חיה עם סוכן מחובר אפשר לכתוב ״תרחיק את הבורר״ ואז ״עוד טיפה שמאלה״."],
+      "en": ["On Android, choose New chat › AI providers › SuperGenie to plan goals in a separate room with your ChatGPT account. Try the fictional exercise offline without sending anything.", "Use the Realtime editor arrows to move the chat selector two pixels at a time. In a live editing session, try “move the selector away” and then “a bit left”."]
+    }
+  },
+  {
     "version": 244,
     "title": {"he": "כמה שיחות, הקלטה נפרדת לכל שיחה", "en": "Save each cellular call separately"},
     "changes": {

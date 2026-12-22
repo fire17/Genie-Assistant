@@ -824,6 +824,7 @@ window.agentPeer=(()=>{
    const text=field.value.trim();
    if(!text)return;
    const value=field.value;field.value='';update();
+   if(!replyNotes.has(p)&&realtime.quick(p,text)){refreshInbox();return}
    respond(p,{kind:'text',text},null,value)
   };
   field.oninput=()=>{pendingReplies.delete(p);update()};

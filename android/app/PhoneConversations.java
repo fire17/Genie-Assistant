@@ -60,6 +60,22 @@ final class PhoneConversations implements AutoCloseable {
                     db.setTransactionSuccessful();
                 }finally{db.endTransaction();}
             }
+            // Room identity is independent of visible messages and provider history.
+            // A downgraded client can still append ordinary turns, but cannot
+            // silently replace a coordinator with an ordinary or agent turn.
+            if(db.getVersion()==3){
+                db.beginTransaction();
+                try{
+                    db.execSQL("ALTER TABLE turns ADD COLUMN super_genie INTEGER NOT NULL DEFAULT 0 "+
+                        "CHECK(super_genie=0 OR (super_genie=1 AND provider='chatgpt' AND work_sources IS NULL))");
+                    db.execSQL("CREATE TRIGGER room_mode BEFORE INSERT ON turns WHEN EXISTS ("+
+                        "SELECT 1 FROM turns WHERE seq=(SELECT min(seq) FROM turns WHERE room=NEW.room) AND "+
+                        "(super_genie<>NEW.super_genie OR (super_genie=1 AND owner<>NEW.owner))) "+
+                        "BEGIN SELECT RAISE(ABORT,'room mode'); END");
+                    db.setVersion(4);
+                    db.setTransactionSuccessful();
+                }finally{db.endTransaction();}
+            }
             db.execSQL("UPDATE turns SET status='uncertain',error='uncertain' WHERE status='pending'");
         } catch(RuntimeException e){db.close();throw e;}
     }
@@ -73,13 +89,16 @@ final class PhoneConversations implements AutoCloseable {
     JSONArray rooms(Map<String,String> accounts) throws Exception {
         JSONArray result=new JSONArray();
         String sql="SELECT t.room,coalesce(nullif(substr(first.body,1,65),''),'📎'),t.provider,coalesce(t.received,t.sent),t.status,t.owner,"+
-            "CASE WHEN t.reply IS NULL AND t.status!='pending' AND t.body='' THEN t.extras END "+
+            "CASE WHEN t.reply IS NULL AND t.status!='pending' AND t.body='' THEN t.extras END,first.super_genie "+
             "FROM (SELECT min(seq) AS lo,max(seq) AS hi FROM turns GROUP BY room) r "+
             "JOIN turns first ON first.seq=r.lo JOIN turns t ON t.seq=r.hi ORDER BY 4 DESC,t.seq DESC LIMIT 256";
         try(Cursor c=db.rawQuery(sql,null)){
             while(c.moveToNext()){
+                boolean coordinator=c.getInt(7)==1;
+                if(coordinator&&!c.getString(5).equals(accounts.get("chatgpt")))continue;
                 JSONObject row=new JSONObject().put("id",c.getString(0)).put("title",c.getString(1).replaceAll("\\s+"," "))
                     .put("provider",c.getString(2)).put("at",c.getLong(3)).put("pending",c.getString(4).equals("pending"));
+                if(coordinator)row.put("superGenie",true);
                 // Only an unanswered, voice-only turn can be the current note.
                 // Do not export names, paths, or other local transcript extras.
                 if(!c.isNull(6)&&c.getString(5).equals(accounts.get(c.getString(2)))){
@@ -165,6 +184,8 @@ final class PhoneConversations implements AutoCloseable {
     }
     JSONObject thread(String room,Map<String,String> accounts,String cursor,boolean older,JSONArray retained) throws Exception {
         if(!room.equals(offeredRoom))forgetWindow();
+        boolean coordinator=superGenie(room);
+        if(coordinator)checkOwner(room,"chatgpt",accounts.getOrDefault("chatgpt",""));
         boolean page=cursor!=null,descending=!page||older;
         String range="";
         String[] args={room};
@@ -210,6 +231,7 @@ final class PhoneConversations implements AutoCloseable {
         }
         if(items.isEmpty())throw new IOException(page?"invalid":"unknown-room");
         JSONObject result=new JSONObject().put("messages",new JSONArray(items)).put("pending",pending(room));
+        if(coordinator)result.put("superGenie",true);
         if(!one("SELECT id FROM turns WHERE room=? AND seq<? LIMIT 1",room,lo).isEmpty())result.put("before",first);
         if(page&&!one("SELECT id FROM turns WHERE room=? AND seq>? LIMIT 1",room,hi).isEmpty())result.put("after",last);
         offeredRoom=room;suspended=false;
@@ -217,6 +239,20 @@ final class PhoneConversations implements AutoCloseable {
         if(page)history.addAll(exported);
         else{offered.clear();offered.addAll(exported);}
         return result;
+    }
+    boolean superGenie(String room){
+        return "1".equals(one("SELECT super_genie FROM turns WHERE room=? ORDER BY seq LIMIT 1",room));
+    }
+    void ordinaryOnly(String room)throws IOException{
+        if(superGenie(room))throw new IOException("unsupported");
+    }
+    void checkMode(String room,String provider,String owner,boolean coordinator)throws IOException{
+        if(coordinator&&!"chatgpt".equals(provider))throw new IOException("unsupported");
+        try(Cursor c=db.rawQuery("SELECT super_genie,owner FROM turns WHERE room=? ORDER BY seq LIMIT 1",new String[]{room})){
+            if(!c.moveToFirst())return;
+            if((c.getInt(0)==1)!=coordinator)throw new IOException("invalid");
+            if(coordinator&&!c.getString(1).equals(owner))throw new IOException("account");
+        }
     }
     void checkOwner(String room,String provider,String owner)throws IOException{
         if(owner.isEmpty())throw new IOException("signin");
@@ -240,6 +276,11 @@ final class PhoneConversations implements AutoCloseable {
         return begin(room,id,k,owner,text,extras,agent,null);
     }
     String begin(String room,String id,String k,String owner,String text,String extras,boolean agent,JSONArray sources)throws Exception{
+        return begin(room,id,k,owner,text,extras,agent,sources,false);
+    }
+    String begin(String room,String id,String k,String owner,String text,String extras,boolean agent,JSONArray sources,boolean coordinator)throws Exception{
+        checkMode(room,k,owner,coordinator);
+        if(coordinator&&(agent||sources!=null))throw new IOException("unsupported");
         if(sources!=null){
             if((!"chatgpt".equals(k)&&!"codex".equals(k))||sources.length()<1||sources.length()>256)
                 throw new IOException("invalid");
@@ -255,11 +296,12 @@ final class PhoneConversations implements AutoCloseable {
         checkOwner(room,k,owner);
         String handle=one("SELECT handle FROM turns WHERE room=? AND provider=? AND owner=? AND status='done' AND "+
             (agent?"handle LIKE 'agent:%'":"handle NOT LIKE 'agent:%'")+" ORDER BY seq DESC LIMIT 1",room,k,owner);
-        db.execSQL("INSERT INTO turns(id,room,provider,owner,body,sent,status,extras,work_sources) VALUES(?,?,?,?,?,?,'pending',?,?)",
-            new Object[]{id,room,k,owner,text,System.currentTimeMillis(),extras,sources==null?null:sources.toString()});
+        db.execSQL("INSERT INTO turns(id,room,provider,owner,body,sent,status,extras,work_sources,super_genie) VALUES(?,?,?,?,?,?,'pending',?,?,?)",
+            new Object[]{id,room,k,owner,text,System.currentTimeMillis(),extras,sources==null?null:sources.toString(),coordinator?1:0});
         return handle;
     }
     JSONArray history(String room,String owner,String message)throws Exception{
+        if(superGenie(room))checkOwner(room,"chatgpt",owner);
         ArrayDeque<JSONObject> input=new ArrayDeque<>();
         int chars=message.length();
         try(Cursor c=db.rawQuery("SELECT body,reply FROM turns WHERE room=? AND owner=? AND provider='chatgpt' AND status='done' ORDER BY seq DESC LIMIT 40",new String[]{room,owner})){
@@ -286,7 +328,7 @@ final class PhoneConversations implements AutoCloseable {
     }
     void recordSteps(String id,JSONObject extras){
         String value=extras.toString();
-        if(value.length()<=160000)db.execSQL("UPDATE turns SET extras=? WHERE id=? AND status='pending'",new Object[]{value,id});
+        if(value.length()<=160000)db.execSQL("UPDATE turns SET extras=? WHERE id=? AND status='pending' AND super_genie=0",new Object[]{value,id});
     }
     void finish(String id,String answer,String handle,String error){
         String status=error.isEmpty()?"done":uncertain(error)?"uncertain":"cancelled".equals(error)?"cancelled":"failed";

@@ -96,6 +96,17 @@
 #glass .rtShade[data-peek]{background:linear-gradient(transparent 47%,#050d2375)}
 .rtShade[data-peek] .rtSheet{max-height:60%}
 .rtShade[data-peek] .rtTarget{display:block}
+.rtFine{display:none}
+.rtShade[data-peek] .rtFine{display:flex;flex:none;direction:ltr;align-items:center;justify-content:space-between;margin:0 15px 8px;background:#07162e75;border-radius:23px}
+#glass .rtFine .rtNudge{min-width:54px;background:#97eee51a;color:var(--ice);font-size:21px;line-height:1}
+#glass .rtFine .rtNudge:active{background:#97eee54a}
+.rtReading{font-size:14px;font-variant-numeric:tabular-nums}
+#glass .rtStrip{max-width:96%;white-space:nowrap;overflow:hidden}
+@media(max-height:500px){
+ .rtShade[data-peek] .rtSheet{width:min(100%,730px)}
+ .rtShade[data-peek] .rtFoot:has(.rtEnd:not([hidden])){grid-template-columns:repeat(4,1fr)!important}
+ #glass .rtShade[data-peek] .rtChoices[data-key=selectorGap]{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
 .rtShade[data-peek] .rtTabs{display:none!important}
 .rtShade[data-peek] .rtBody{padding-block:0 6px}
 .rtShade[data-peek] .rtBar{padding-block:8px}
@@ -112,4 +123,10 @@
 }
 @media(prefers-reduced-motion:no-preference){
  #glass #inbox .lookup{transition:border-radius .28s ease}
+}
+@media(min-width:590px) and (max-height:500px){
+ .rtShade[data-peek] .rtSheet{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto}
+ .rtShade[data-peek] :is(.rtBar,.rtBody,.rtFoot){grid-column:1/-1}
+ .rtShade[data-peek] .rtFine{margin-inline-start:0}
+ [dir=rtl] .rtShade[data-peek] .rtFine{margin-inline:15px 0}
 }

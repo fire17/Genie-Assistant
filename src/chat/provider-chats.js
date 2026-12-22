@@ -108,7 +108,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   }
   drafts.delete(key);
   if(!slots.has(k)&&!attempts.has(key)&&work?.params(key,k).workSources)work.forget(key);
-  if(slots.size)drafts.set(key,{k:r.saved||slots.has(k)?k:slots.keys().next().value,slots});
+  if(slots.size)drafts.set(key,{superGenie:r.superGenie,k:r.saved||slots.has(k)?k:slots.keys().next().value,slots});
   if(drafts.size>24)for(const old of drafts.keys())if(!attempts.has(old)){forget(old);break}
  }
  function restore(r){
@@ -203,8 +203,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    default:return t('לא ניתן לאמת את החיבור','Couldn’t verify the connection')
   }
  }
- function mark(k){
-  const img=node('img','prMark');img.src=portrait(k);img.alt='';return img
+ function mark(k,sg=false){
+  const img=node('img','prMark');img.src=sg?agentImages.genie:portrait(k);img.alt='';return img
  }
  function detail(main,sub){
   const text=node('span','prText'),name=node('strong','',main);
@@ -223,6 +223,46 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  const actionLabel=k=>k==='chatgpt'?t('ניהול השימוש','Manage usage'):t('ניהול','Manage');
  const disclosure=()=>t('למינוי אישי Plus או Pro · ההודעות נשלחות ל־OpenAI','Personal Plus or Pro · Messages go to OpenAI');
  let directLogin=false,chatTools=false,agentTools=false,starting=null;
+ // SuperGenie is a fixed conversation role on the phone, never a provider
+ // to switch into or a source for the selected-message worker.
+ let coordinatorAvailable=false,coordinatorEpoch,hub=null;
+ const coordinatorKey=key=>phone&&(roomInfo(key)?.superGenie===true||drafts.get(key)?.superGenie===true||attempts.get(key)?.params.superGenie===true);
+ const roleName=(k,sg)=>sg?'SuperGenie':label(k);
+ const canSend=r=>ready(r.k)&&(!r.superGenie||coordinatorAvailable&&r.k==='chatgpt')&&!r.roleConflict;
+ // Native state exposes only an opaque generation, never an account ID.
+ // A valid ownership change invalidates staged data and retry envelopes as
+ // well as visible messages. A failed state read must preserve all three.
+ function revokeCoordinator(key,conflict=false){
+  attempts.delete(key);steps.delete(key);forget(key);
+  if(room?.superGenie&&room.id===key){
+   room.deleted=true; // Do not park the outgoing account's draft on leave.
+   if(conflict)openRoom(key,'chatgpt',room.inline,null,true,true);
+   else coordinatorHome(room.inline)
+  }
+ }
+ function coordinatorState(data,prior){
+  const epoch=typeof data.superGenieEpoch==='string'?data.superGenieEpoch:undefined;
+  const invalid=new Set(),current=new Set(rooms.filter(r=>r.superGenie).map(r=>r.id));
+  for(const old of prior)if(old.superGenie&&!current.has(old.id))invalid.add(old.id);
+  if(epoch!==coordinatorEpoch){
+   if(room?.superGenie)invalid.add(room.id);
+   for(const [key,d] of drafts)if(d.superGenie)invalid.add(key);
+   for(const [key,a] of attempts)if(a.params.superGenie)invalid.add(key)
+  }
+  coordinatorEpoch=epoch;
+  for(const key of invalid)revokeCoordinator(key)
+ }
+ function rejectCoordinator(r,out){
+  if(!r.superGenie)return false;
+  if(out.error==='account'){
+   rooms=rooms.filter(row=>row.id!==r.id);
+   revokeCoordinator(r.id);list(true);return true
+  }
+  if(Array.isArray(out.messages)&&!matchesRole(r,out)){
+   revokeCoordinator(r.id,true);return true
+  }
+  return false
+ }
  if(phone)window.genieAgentStep=(key,turn,tool)=>{
   if(![room?.id===key&&room.wait,attempts.get(key)?.params.id,steps.get(key)?.turn].includes(turn))return;
   steps.set(key,{turn,tool});
@@ -282,7 +322,81 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     b.append(mark(k),detail(label(k),verb));group.append(b)
    }
   }
+  group.append(coordinatorEntry(true));
   return group
+ }
+ function coordinatorEntry(inline){
+  const b=btn(null,inline?'prQuickChoice prCoordinator':'prRow prCoordinator',()=>coordinatorHome(inline));
+  b.id=inline?'superGenieEntry':'superGenieHomeEntry';
+  b.append(mark('chatgpt',true),detail('SuperGenie',t('תיאום מטרות והכנת משימות','Coordinate goals and prepare handoffs')),iconEl('next','gcForward'));
+  return b
+ }
+ function coordinatorHome(inline){
+  if(!phone)return;
+  leave();
+  const head=show('providers'),view=node('div','prHome'),intro=node('section','prWrap prCoordinatorIntro');
+  head.append(node('strong','prTitle','SuperGenie'));
+  intro.id='superGenieIntro';
+  const hero=node('div','gcArt');hero.append(mark('chatgpt',true));
+  const start=btn(null,'gcPrimary',()=>{
+   if(!start.isConnected||start.disabled||!coordinatorAvailable||overlay)return;
+   if(ready('chatgpt'))return openRoom(id(),'chatgpt',inline,null,true);
+   manage('chatgpt',directLogin?'connect':'manage',{k:'chatgpt',superGenie:true,open:true});
+   render()
+  });
+  start.id='superGenieStart';
+  const status=node('p','prHint');status.setAttribute('role','status');
+  const cancel=btn(t('ביטול ההתחברות','Cancel setup'),'prLink',()=>{dismissSetup();render()});
+  cancel.id='superGenieCancelSetup';
+  const practiceTitle=t('תרגול בתרחיש דמיוני','Fictional practice');
+  const practice=btn(null,'prRow prPractice',()=>{
+   if(!practice.isConnected||overlay)return;
+   if(starting?.superGenie){dismissSetup();render()}
+   const card=sheet(practiceTitle);card.id='superGeniePracticeSheet';
+   card.append(superGeniePractice({t,close:()=>{if(card.isConnected)dismiss()}}))
+  });
+  practice.id='superGeniePractice';
+  practice.append(iconEl('agents'),detail(practiceTitle,t('ללא חיבור או שליחה','Offline · Nothing sent')),iconEl('next','gcForward'));
+  const recent=node('div','prCoordinatorRecent');
+  intro.append(hero,node('h2','',t('מה נרצה לקדם יחד?','What should we tackle together?')),
+   node('p','prHint',t('נעקוב אחרי מטרות, נעדכן את התוכנית ונכין משימות שאפשר להעביר הלאה. רק אתם מחליטים מה לשתף ועם מי.',
+    'Track goals, adjust plans and prepare handoffs. You decide what to share and with whom.')),
+   recent,start,status,cancel,practice);
+  view.append(intro);pane.append(view);
+  function render(){
+   const connected=ready('chatgpt'),phase=state('chatgpt')?.status,waiting=starting?.superGenie;
+   start.disabled=!coordinatorAvailable||!phase||phase==='busy'||!!waiting&&phase!=='consent';
+   start.textContent=!phase?providerState('chatgpt'):!coordinatorAvailable?t('נדרש עדכון לאפליקציה','App update required'):
+    phase==='busy'&&!waiting?t('ChatGPT עסוק כרגע','ChatGPT is busy'):
+    connected?t('שיחה חדשה','New conversation'):phase==='consent'?t('אישור שימוש במינוי ChatGPT','Review ChatGPT usage'):
+    waiting?t('ממתינים לחיבור…','Waiting for sign-in…'):t('התחברות ל־ChatGPT','Connect ChatGPT');
+   cancel.hidden=!waiting;
+   status.textContent=notice||(!phase||!coordinatorAvailable?t('התרגול זמין גם בגרסה זו.','Practice is available on this version.'):
+    connected?t('דרך המינוי שלכם ב־ChatGPT. רק מה שתשלחו כאן יועבר ל־OpenAI. אין גישה לשיחות אחרות או לכלי ביצוע.',
+      'Uses your ChatGPT plan. Only what you send here goes to OpenAI. No access to other chats or tools.'):disclosure());
+   const savedByKey=new Map(rooms.filter(r=>r.superGenie).map(r=>[r.id,r]));
+   const keys=new Set([...attempts.keys(),...drafts.keys(),...savedByKey.keys()]);
+   let latest;
+   for(const key of keys){
+    const saved=savedByKey.get(key),parked=drafts.get(key),attempt=attempts.get(key);
+    if(!saved&&!parked?.superGenie&&!attempt?.params.superGenie)continue;
+    const draft=parked?.slots.get('chatgpt');
+    const at=Math.max(attempt?.turn.at||0,draft?.at||0,saved?.at||0);
+    if(!latest||at>latest.at)latest={key,saved,draft,attempt,at}
+   }
+   recent.hidden=!latest;
+   if(!latest){recent.replaceChildren();return}
+   const {key,saved,draft,attempt}=latest;
+   const resume=btn(null,'prRow',()=>{
+    if(resume.isConnected&&!overlay&&coordinatorKey(key))openRoom(key,saved?undefined:'chatgpt',inline)
+   });
+   resume.id='superGenieResume';resume.dataset.room=key;
+   const sub=attempt?.uncertain?t('בדיקת המסירה','Check delivery'):saved?.pending||attempt?t('ממתינים לתשובה','Awaiting reply'):
+    draft?t('טיוטה','Draft'):saved.title;
+   resume.append(detail(t('המשך השיחה','Resume conversation'),sub),iconEl('next','gcForward'));
+   recent.replaceChildren(resume)
+  }
+  hub={inline,render};render()
  }
  function providerState(k){
   const s=state(k);
@@ -336,16 +450,16 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   const parked=drafts.get(r.id);
   const d=parked?.slots.get(parked.k)||parked?.slots.values().next().value;
   if(!d||d.held)return {};
-  return {draftAt:d.at,draftPreview:label(parked.k)}
+  return {draftAt:d.at,draftPreview:roleName(parked.k,r.superGenie)}
  }
  function contacts(){
   const prefix=phone?'pr-phone-':'pr-';
   const archiveOwner=phone?'device':peer()?.key;
-  return rooms.map(r=>({...previewDraft(r),peer:true,archiveOwner,key:prefix+r.id,id:prefix+r.id,providerRoom:(phone?'phone:':'')+r.id,agent:true,providerKey:r.provider,providerName:label(r.provider),name:r.title,avatar:portrait(r.provider),
+  return rooms.map(r=>({...previewDraft(r),peer:true,archiveOwner,key:prefix+r.id,id:prefix+r.id,providerRoom:(phone?'phone:':'')+r.id,agent:true,providerKey:r.provider,providerName:roleName(r.provider,r.superGenie),name:r.title,avatar:r.superGenie?agentImages.genie:portrait(r.provider),
    online:ready(r.provider),unread:badges[r.id]?.count||0,readThrough:badges[r.id]?.through,
-   feedLabels:label(r.provider)+(switchMode?' · '+deviceLabel(phone):''),feedTerms:[label(r.provider),catalog[r.provider].brand],
+   feedLabels:roleName(r.provider,r.superGenie)+(switchMode?' · '+deviceLabel(phone):''),feedTerms:[roleName(r.provider,r.superGenie),label(r.provider),catalog[r.provider].brand],
    posts:[phone&&!r.pending&&r.recordingSeconds>0?{at:r.at,mine:true,voice:true,seconds:r.recordingSeconds,text:''}:
-    {at:r.at,text:r.pending?t('בתהליך…','Working…'):t('שיחת AI','AI chat')}]}))
+    {at:r.at,text:r.pending?t('בתהליך…','Working…'):r.superGenie?'SuperGenie':t('שיחת AI','AI chat')}]}))
  }
  function leave(){
   if(room){
@@ -353,7 +467,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(!room.deleted)park(room);
    room.tools.destroy(!room.deleted)
   }
-  dismissSetup();room=null;overlay=null;body=null;workPicker=null
+  dismissSetup();room=null;overlay=null;body=null;workPicker=null;hub=null
  }
  function dismiss(){
   if(!overlay)return;
@@ -363,7 +477,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  function back(){
   if(room?.tools.cancel()||room&&deleting.has(room.id))return;
-  if(overlay)dismiss();else if(room&&!room.inline)home();else close()
+  if(overlay)dismiss();
+  else if(room?.superGenie)coordinatorHome(room.inline);
+  else if(room&&!room.inline||hub&&!hub.inline)home();
+  else close()
  }
  function sheet(name){
   hideEmojis();dismiss();
@@ -395,7 +512,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  function resumeWork(source,key,onResult){
   const run=work?.runs(source).find(x=>x.room===key),inflight=attempts.get(key);
-  if(!agentTools||!run||deleting.has(key)||inflight&&inflight.params.provider!==run.provider)return false;
+  if(!agentTools||!run||coordinatorKey(key)||deleting.has(key)||inflight&&inflight.params.provider!==run.provider)return false;
   const saved=!!roomInfo(key)||run.status==='running';
   if(!saved&&!drafts.get(key)?.slots.has(run.provider)&&!inflight&&room?.id!==key)return false;
   bindWork(key,run.provider,onResult);
@@ -454,12 +571,13 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  function deviceLabel(local){return local?t('הטלפון הזה','This phone'):t('מחשב','Computer')}
  function paint(){
+  if(hub){hub.render();return}
   if(workPicker){workPicker();return}
   if(!body||room)return;
   const p=peer(),wrap=node('div','prWrap');
   if(!p){
    const logos=node('div','prLogos'),start=btn(t('חיבור המחשב שלי','Pair my computer'),'gcPrimary',()=>connect('assistants'));
-   logos.append(...keys.map(mark));start.id='providerPair';
+   logos.append(...keys.map(k=>mark(k)));start.id='providerPair';
    wrap.classList.add('prWelcome');
    wrap.append(logos,node('h2','',t('שיחה אחת, כמה ספקים','One chat, your choice')),
     node('p','prHint',t('מתחילים עם Codex או Antigravity דרך המינוי שלך. אפשר להחליף ספק ולבחור מה לשתף בכל שלב.','Start with Codex or Antigravity on your subscription. Switch mid-chat and choose what to share.')),
@@ -478,6 +596,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     const hint=node('small','prHint',!online()?explain('offline'):notice|| (checking?t('בודקים מינוי…','Checking subscriptions…'):t('רק השימוש הכלול במינוי. אין מעבר אוטומטי.','Included usage only. No automatic switching.')));
     hint.setAttribute('role','status');wrap.append(hint,node('h3','',t('שיחה חדשה','New chat')))
    }
+   if(phone)wrap.append(coordinatorEntry(false));
    for(const k of keys)wrap.append(option(k,()=>openRoom(id(),k)));
    if(!phone&&online()&&states.some(s=>s.status!=='ready')){
     const help=node('details','prHelp'),cmd=node('code','gcCmd','uv run --script scripts/genie_providers.py doctor');cmd.dir='ltr';
@@ -494,12 +613,13 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    for(const key of local){
     const d=drafts.get(key),a=attempts.get(key),k=a?.params.provider||d.k;
     const b=btn(null,'prRow prRecent',()=>openRoom(key,k));b.dataset.room=key;
-    b.append(mark(k),detail(a?t('ממתין לאישור','Awaiting confirmation'):t('טיוטה','Draft'),label(k)));wrap.append(b)
+    const sg=coordinatorKey(key);
+    b.append(mark(k,sg),detail(a?t('ממתין לאישור','Awaiting confirmation'):t('טיוטה','Draft'),roleName(k,sg)));wrap.append(b)
    }
    if(rooms.length)wrap.append(node('h3','',t('שיחות אחרונות','Recent chats')));
    for(const r of rooms){
     const b=btn(null,'prRow prRecent',()=>openRoom(r.id));b.dataset.room=r.id;
-    b.append(mark(r.provider),detail(r.title,label(r.provider)+(r.pending?' · '+t('בתהליך…','Working…'):'')),node('time','',when(r.at)));wrap.append(b)
+    b.append(mark(r.provider,r.superGenie),detail(r.title,roleName(r.provider,r.superGenie)+(r.pending?' · '+t('בתהליך…','Working…'):'')),node('time','',when(r.at)));wrap.append(b)
    }
   }
   body.replaceChildren(wrap)
@@ -530,7 +650,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   return ''
  }
  function picker(r){
-  if(r.wait||r.busy||r.loading||attempts.has(r.id))return;
+  if(r.superGenie||r.roleConflict||r.wait||r.busy||r.loading||attempts.has(r.id))return;
   const card=sheet(t('החלפת ספק','Switch provider'));card.id='providerPicker';
   card.append(node('p','prHint',t('כל ספק מקבל את ההודעות שלו בשיחה. אפשר לבחור מה לשתף עם ספק אחר.','Each provider sees its own messages. You choose what to share with another provider.')));
   const check=node('input',''),toggle=node('label','prToggle'),edit=node('textarea','prPreview');
@@ -554,7 +674,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   const ref=r.reply?{quote:r.reply,brief:r.brief||undefined}:r.brief;
   return (ref?prefix+JSON.stringify(ref)+delimiter:'')+r.field.value.trim()
  }
- const author=q=>q.from==='user'?t('אני','You'):label(q.from);
+ const author=q=>q.from==='user'?t('אני','You'):roleName(q.from,room?.superGenie);
  // Use only the selected visible body. Never recursively quote an earlier
  // reference, a provider handoff, tool results, paths or attachment contents.
  function replyText(m){
@@ -592,10 +712,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  function controls(r){
   const {k,field,send,stop,change,hint,context,del}=r;
   const step=steps.get(r.id),sent=attempts.get(r.id),size=!r.brief&&!r.reply&&field.value.length<11600?0:Array.from(envelope(r)).length;
-  if(change.dataset.choice!==k){
+  if(!r.superGenie&&change.dataset.choice!==k){
    change.dataset.choice=k;change.replaceChildren(mark(k),node('strong','',label(k)),node('span','','⌄'))
   }
-  change.disabled=!!(r.wait||r.busy||r.loading||sent);del.disabled=!!(r.wait||r.busy||sent);del.hidden=!r.saved;
+  change.disabled=!!(r.wait||r.busy||r.loading||sent||r.roleConflict||r.superGenie&&!coordinatorAvailable);del.disabled=!!(r.wait||r.busy||sent);del.hidden=!r.saved;
   r.find.disabled=!!(r.loading||r.paging);
   if(phone){
    const settings=r.settings;
@@ -607,13 +727,14 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   const prepared=r.tools.update(change.disabled);
   showReply(r);
   if(sent){r.tools.tray.hidden=true;r.quote.hidden=true}
-  send.disabled=send.disabled||!prepared||!ready(k)||size>12000;
+  send.disabled=send.disabled||!prepared||!canSend(r)||size>12000;
   r.review.hidden=!sent?.uncertain;
   context.hidden=!!sent||!r.brief;context.textContent=t('עם הקשר להודעה אחת · הסרה ×','Sharing context once · Remove ×');
-  hint.textContent=!online()?explain('offline'):sent?.uncertain?explain('unknown'):r.error?explain(r.error):
+  hint.textContent=r.roleConflict?t('לא ניתן לאמת את סוג השיחה. פתחו אותה מחדש.','Couldn’t verify the chat type. Reopen this chat.'):
+   r.superGenie&&!coordinatorAvailable?explain('unavailable'):!online()?explain('offline'):sent?.uncertain?explain('unknown'):r.error?explain(r.error):
    size>11600?size.toLocaleString()+' / 12,000':
    r.loading?t('טוענים שיחה…','Loading chat…'):!ready(k)&&!phone?explain(state(k)?.reason):
-   r.wait?(step?.turn===r.wait&&step.tool?r.tools.stepName(step.tool)+'…':label(k)+t(' עובד…',' is working…')):sent?t('שולחים…','Sending…'):'';
+   r.wait?(r.superGenie?t('ממתינים לתשובה…','Waiting for a reply…'):step?.turn===r.wait&&step.tool?r.tools.stepName(step.tool)+'…':label(k)+t(' עובד…',' is working…')):sent?t('שולחים…','Sending…'):'';
   hint.hidden=!hint.textContent
  }
  // Being at the bottom says nothing about older answers in a capped
@@ -717,7 +838,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   };
   r.failedPage=null;r.cancelPage=false;setBusy(side);
   const page=await link.providers('thread',{...threadParams(r,true),[side]:cursor});
-  if(room!==r)return;
+  if(room!==r||rejectCoordinator(r,page))return;
   setBusy(null);
   if(r.refreshAfterPage){
    r.refreshAfterPage=false;
@@ -726,7 +847,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(r.cancelPage||r.read!==read||current!==(r.past||r)||current[side]!==cursor||r.busy||overlay||deferred()||!visible()||box.inert)return;
   const edge=older?box.scrollTop:box.scrollHeight-box.clientHeight-box.scrollTop;
   if(edge>Math.max(180,box.clientHeight/2))return;
-  if(!validPage(current,page)){
+  if(!validPage(current,page)||!matchesRole(r,page)){
    r.failedPage=side;pageButton(r,side);return
   }
   const focus=manual&&document.activeElement===control;
@@ -853,7 +974,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(!entry.replyBound&&m.id&&m.status==='done'&&(text||m.extras?.media?.length)){
    entry.replyBound=true;
    bubble.tabIndex=0;
-   bubble.setAttribute('aria-label',t('מענה ל','Reply to ')+(m.mine?t('הודעה שלי','your message'):label(m.provider)));
+   bubble.setAttribute('aria-label',t('מענה ל','Reply to ')+(m.mine?t('הודעה שלי','your message'):roleName(m.provider,r.superGenie)));
    bubble.addEventListener('keydown',e=>{
     if(e.target===bubble&&e.key==='Enter'){e.preventDefault();replyTo(r,m)}
    });
@@ -876,7 +997,9 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    const key=r.k+':'+r.tools.agent()+':'+stage.dir;
    if(r.intro?.key!==key){
     const intro=node('div','prIntro');
-    intro.append(mark(r.k),node('h2','',label(r.k)),node('p','prHint',r.tools.agent()?
+    intro.append(mark(r.k,r.superGenie),node('h2','',roleName(r.k,r.superGenie)),node('p','prHint',r.superGenie?
+     t('מה המטרה הראשונה? אפשר להוסיף תיקונים ומטרות נוספות בכל שלב. הכנת משימה לא שולחת אותה לאף אחד.',
+       'What’s your first goal? Add corrections or another goal anytime. A prepared handoff stays here until you share it.'):r.tools.agent()?
      t('צרפו סרטון ובקשו לחתוך קטע או לחלץ את השמע. הקבצים זמינים לסוכן גם בהודעות הבאות.','Attach a video and ask me to trim a clip or extract the audio. I can reuse those files in later messages.'):
      t('זו שיחה נפרדת. אפשר להחליף ספק דרך השם למעלה.','This is a separate chat. Tap the name above to switch providers.')));
     r.intro={key,el:intro}
@@ -949,12 +1072,17 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   r.tools.releasePlayers(true);
   box.latest.after(view,follow)
  }
+ // The native role must agree with the room we opened. Never downgrade
+ // a missing marker to a regular provider chat or render another role’s data.
+ function matchesRole(r,out){
+  return !phone||r.superGenie===(out.superGenie===true)&&(!r.superGenie||out.messages.every(m=>m?.provider==='chatgpt'))
+ }
  async function loadRoom(r){
   if((!r.saved&&!attempts.has(r.id))||room!==r||!online()||deferred())return;
   const seq=++r.read;
   r.reading=seq;r.refreshAfterRead=false;
   const out=await link.providers('thread',threadParams(r));
-  if(room!==r||seq!==r.read)return;
+  if(room!==r||seq!==r.read||rejectCoordinator(r,out))return;
   r.reading=null;
   if(deferred())return;
   // Reconcile same-ID edits once the first snapshot can be displayed.
@@ -968,6 +1096,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    else r.error=out.error||'unavailable';
    controls(r);return
   }
+  if(!matchesRole(r,out)){r.roleConflict=true;controls(r);return}
+  r.roleConflict=false;
   r.messages=out.messages;r.wait=out.pending&&r.messages.at(-1)?.id;r.loading=false;r.saved=true;
   if(phone){
    r.before=out.before&&out.before===r.messages[0]?.id&&r.messages[0].mine?out.before:null;
@@ -1008,11 +1138,11 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  function reviewDelivery(r){
   const a=attempts.get(r.id);if(!a?.uncertain)return;
-  const card=sheet(label(a.params.provider)),preview=node('p','prContent prReview',a.params.text);preview.dir='auto';
+  const card=sheet(roleName(a.params.provider,r.superGenie)),preview=node('p','prContent prReview',a.params.text);preview.dir='auto';
   const retry=btn(t('ניסיון חוזר לאותה הודעה','Retry this exact message'),'gcPrimary',()=>{
-   if(attempts.get(r.id)===a&&a.uncertain&&ready(r.k)){dismiss();dispatch(r,a)}
+   if(attempts.get(r.id)===a&&a.uncertain&&canSend(r)){dismiss();dispatch(r,a)}
   });
-  retry.disabled=!ready(r.k);
+  retry.disabled=!canSend(r);
   card.id='providerDelivery';
   if(preview.textContent)card.append(preview);
   for(const m of a.media){
@@ -1027,9 +1157,11 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   }))
  }
  function submit(r){
-  if(room!==r||r.send.disabled||r.wait||!ready(r.k))return;
+  if(room!==r||r.send.disabled||r.wait||!canSend(r)||r.superGenie&&(overlay||document.hidden))return;
   if(attempts.size>=12){r.error='busy';controls(r);return}
-  dispatch(r,{params:{room:r.id,id:id(),provider:r.k,text:envelope(r),...r.tools.params(),...work?.params(r.id,r.k)},raw:r.field.value,media:r.tools.metadata()})
+  const role=r.superGenie?{superGenie:true,agent:false}:work?.params(r.id,r.k);
+  if(r.superGenie&&coordinatorEpoch!==undefined)role.superGenieEpoch=coordinatorEpoch;
+  dispatch(r,{params:{room:r.id,id:id(),provider:r.k,text:envelope(r),...r.tools.params(),...role},raw:r.field.value,media:r.tools.metadata()})
  }
  async function dispatch(r,a){
   const previous=a.uncertain;
@@ -1047,6 +1179,9 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   const out=await link.providers('send',a.params);
   if(attempts.get(r.id)!==a)return;
   const current=room?.id===r.id?room:null;
+  if(r.superGenie&&out.error==='account'){
+   rejectCoordinator(r,out);if(!room)paint();sync();return
+  }
   if(out.accepted===true){
    if(current){
     current.localTurn={...a.turn,status:'pending'};
@@ -1076,18 +1211,21 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(current){controls(current);history(current);if(out.accepted||a.uncertain)await loadRoom(current)}
   sync()
  }
- function openRoom(key,k,inline=false,workProvider){
+ function openRoom(key,k,inline=false,workProvider,superGenie=coordinatorKey(key),roleConflict=false){
   if(deleting.has(key))return;
   const saved=!k;
   k=attempts.get(key)?.params.provider||workProvider||drafts.get(key)?.k||k||roomInfo(key)?.provider;if(!known(k))return;
+  if(superGenie&&(!phone||k!=='chatgpt'||workProvider))return;
   leave();
   const head=show('providers'),stream=node('div','prStream');
   const ui=createMessageBar({pane,t,multiple:true,submit:()=>submit(r),voice:()=>r.tools.voice(),
    explainDisabled:(key,reason)=>r.tools.explainDisabled(key,reason),files:files=>r.tools.files(files)});
   const {field,bar,send}=ui,modelButton=btn(null,'prModel',null);
   modelButton.id='providerModel';modelButton.setAttribute('aria-haspopup','dialog');
-  const change=btn(null,'prSwitch',()=>picker(r)),hint=node('small','prStatus'),context=btn(null,'prLink prContext',()=>{r.brief='';controls(r)});
-  change.id='providerSwitch';change.setAttribute('aria-haspopup','dialog');
+  const change=superGenie?node('div','prCoordinatorTitle'):btn(null,'prSwitch',()=>picker(r)),hint=node('small','prStatus'),context=btn(null,'prLink prContext',()=>{r.brief='';controls(r)});
+  if(superGenie){
+   change.id='superGenieRoom';change.append(mark(k,true),node('strong','','SuperGenie'))
+  }else{change.id='providerSwitch';change.setAttribute('aria-haspopup','dialog')}
   const del=icon('trash',t('מחיקת שיחה','Delete chat'),()=>confirmOp(true,async()=>{
    if(room!==r)return;
    deleting.add(key);r.busy=true;r.read++;controls(r);
@@ -1108,12 +1246,12 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    r.busy=false;r.error=out.error||'';controls(r);await loadRoom(r);sync()
   });
   const review=btn(t('בדיקת ההודעה','Review delivery'),'prLink prContext',()=>reviewDelivery(r));review.id='providerReview';
-  const r=room={id:key,k,inline,saved,workProvider,stream,field,ui,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
+  const r=room={id:key,k,inline,saved,workProvider,superGenie,roleConflict,deleted:roleConflict,stream,field,ui,send,stop,change,hint,context,del,review,loading:saved,read:0,messages:[]};
   r.find=findButton(stream,()=>room===r&&!overlay);
-  head.append(change,modelButton,...chatControls.agentCalls(),r.find,del);
+  head.append(change,modelButton,...(superGenie?[]:chatControls.agentCalls()),r.find,del);
   r.tools=providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,modelButton,voiceAvatar,current:()=>room===r,
    sendVoice:()=>{if(room===r&&visible()&&!overlay&&!r.workProvider&&!work?.params(r.id,r.k)?.workSources)submit(r)},
-   enabled:()=>chatTools,agentEnabled:()=>agentTools,ready:()=>ready(r.k),refresh:()=>history(r),
+   enabled:()=>chatTools,agentEnabled:()=>agentTools,ready:()=>canSend(r),refresh:()=>history(r),
    resultHandler:()=>workReturns.get(key)?.provider===r.k?workReturns.get(key).onResult:null});
   stream.id='providerHistory';stream.setAttribute('role','log');
   field.id='providerDraft';field.dir='auto';field.rows=1;field.maxLength=24000;
@@ -1141,7 +1279,12 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   if(phone){
    const plan=node('div','prPlan');plan.id='providerPlan';
    r.status=node('span','');r.settings=btn(null,'prLink',()=>manage(r.k));
-   plan.append(r.tools.workspace,r.status,r.settings);pane.append(plan)
+   if(superGenie){
+    const exit=btn(t('יציאה','Exit'),'prLink',back);exit.id='superGenieExit';
+    exit.setAttribute('aria-label',t('יציאה מסופר ג׳יני','Exit SuperGenie'));
+    plan.append(exit)
+   }else plan.append(r.tools.workspace);
+   plan.append(r.status,r.settings);pane.append(plan)
   }
   r.quote=node('div','prReply');r.quote.id='providerReply';r.quote.setAttribute('role','status');
   pane.append(r.tools.prepare,r.tools.tray,node('div','gcRule'),r.quote,bar);
@@ -1165,12 +1308,12 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  // Compare only the fields rendered by the quick chooser and inbox. The
  // active transcript must still reconcile same-ID edits and delivery changes.
  function optionsKey(){
-  return JSON.stringify([notice,directLogin,chatTools,agentTools,...keys.map(k=>{
+  return JSON.stringify([notice,directLogin,chatTools,agentTools,coordinatorAvailable,...keys.map(k=>{
    const s=state(k);return s&&[s.status,s.reason,s.update]
   })])
  }
  function sameRoom(r,old){
-  return r&&old&&r.id===old.id&&r.title===old.title&&r.provider===old.provider&&r.at===old.at&&r.pending===old.pending&&r.recordingSeconds===old.recordingSeconds
+  return r&&old&&r.id===old.id&&r.superGenie===old.superGenie&&r.title===old.title&&r.provider===old.provider&&r.at===old.at&&r.pending===old.pending&&r.recordingSeconds===old.recordingSeconds
  }
  function sameRooms(prior){
   return rooms.length===prior.length&&rooms.every((r,i)=>sameRoom(r,prior[i]))
@@ -1192,13 +1335,20 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    // even in the background, but defer any follow-up thread request.
    if(seq!==version||p!==peer())return;
    if(!Array.isArray(data.providers)||!Array.isArray(data.rooms)){
-    states=[];notice=explain(data.error)
+    states=[];coordinatorAvailable=false;notice=explain(data.error)
    }else{
     states=data.providers.filter(s=>s&&known(s.id));notice='';
     changedBadges=applyBadges(data.badges||{},request);
+    coordinatorAvailable=phone&&data.superGenie===true;
     directLogin=phone&&data.directLogin===true;chatTools=phone&&data.chatTools===true;agentTools=chatTools&&data.agentTools===true;
     rooms=data.rooms.filter(r=>r&&known(r.provider)&&/^[0-9a-f]{32}$/.test(r.id)&&typeof r.title==='string').slice(0,256);
-    work?.sync(data.workLinks||[],rooms);
+    if(phone){
+     rooms=rooms.filter(r=>!r.superGenie||r.provider==='chatgpt'&&r.superGenie===true);
+     coordinatorState(data,prior);
+     work.sync(data.workLinks||[],rooms.filter(r=>!r.superGenie));
+     const info=room&&roomInfo(room.id);
+     if(info&&room.superGenie!==(info.superGenie===true))room.roleConflict=true
+    }
     if(phone)try{
      const key='genie.chat.phoneAI',saved=localStorage.getItem(key);
      if(rooms.length||states.some(s=>['consent','ready'].includes(s.status))){
@@ -1211,12 +1361,12 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    if(seq===version&&p===peer()){
     const hidden=deferred();
     if(starting&&!hidden){
-     const {k,inline,open}=starting;
+     const {k,inline,open,superGenie}=starting;
      const here=inline?pane.hidden&&!glass.inert&&!by('inbox').inert:visible();
-     if(!here||!state(k))dismissSetup();
+     if(!here||!state(k)||superGenie&&(!hub||!coordinatorAvailable))dismissSetup();
      else if(ready(k)&&!document.hidden){
       starting=null;
-      if(open&&!room)openRoom(id(),k,inline)
+      if(open&&!room)openRoom(id(),k,superGenie?hub.inline:inline,null,superGenie)
      }
     }
     const changedOptions=options!==optionsKey();

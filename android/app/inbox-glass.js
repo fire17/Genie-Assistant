@@ -14,16 +14,31 @@ function makeInboxGlass(){
  const gaps=new Map([['near',0],['small',8],['wide',30],['far',44]]);
  const preview=()=>glass.getAttribute('data-rt-selectorgap');
  let gap=preview();
- const placement=()=>gap==='center'?'center':gaps.has(gap)?'auto':edge;
- function offset(width){
+ const placement=(base=gap)=>base==='center'?'center':gaps.has(base)?'auto':edge;
+ const readShift=()=>Number(glass.getAttribute('data-rt-shift'))||0;
+ let shift=readShift();
+ function anchor(width,base){
   const free=Math.max(0,available-width);
-  const align=placement();
+  const align=placement(base);
   if(align==='center')return Math.min(free,Math.max(0,midpoint-width/2));
   if(align==='auto'){
-   const inset=Math.min(gaps.get(gap)??18,free/2);
+   const inset=Math.min(gaps.get(base)??18,free/2);
    return rtl()?free-inset:inset
   }
   return align==='right'?free:0
+ }
+ // Store the fine adjustment relative to the chosen anchor. Clamp every
+ // frame as the selector opens, rotates or changes size. No invisible overshoot.
+ function bounded(width,base,n){
+  const x=anchor(width,base),free=Math.max(0,available-width);
+  return Math.min(256,Math.floor(free-x),Math.max(-256,Math.ceil(-x),n))
+ }
+ function offset(width){
+  return anchor(width,gap)+bounded(width,gap,shift)
+ }
+ function nudge(base,n,delta){
+  const width=expanded?total:widths[selected]+6;
+  return bounded(width,base,bounded(width,base,n)+delta)
  }
  const clamp=x=>Math.min(1,Math.max(0,x)),ease=t=>t*t*(3-2*t);
  const px=x=>x+'px',index=()=>kindKeys.indexOf(chatKind);
@@ -234,16 +249,16 @@ function makeInboxGlass(){
   available=slot.offsetWidth;measure();rest()
  });
  resize.observe(slot);resize.observe(slot.parentElement);
- function realign(){
+ function realign(fine=false){
   if(drag)return;
   const from=parseFloat(bar.style.left),to=offset(parseFloat(bar.style.width));
   if(!Number.isFinite(from+to)||Math.abs(to-from)<.1)return;
-  animate(290,t=>paint(selected,selected,t,Number(expanded),0,Math.sign(to-from),from+(to-from)*ease(t)))
+  animate(fine?72:290,t=>paint(selected,selected,t,Number(expanded),0,Math.sign(to-from),from+(to-from)*ease(t)))
  }
  new MutationObserver(()=>{
-  const next=preview();
-  if(next!==gap){gap=next;realign()}
- }).observe(glass,{attributes:true,attributeFilter:['data-rt-selectorgap']});
+  const next=preview(),n=readShift(),fine=next===gap;
+  if(!fine||n!==shift){gap=next;shift=n;realign(fine)}
+ }).observe(glass,{attributes:true,attributeFilter:['data-rt-selectorgap','data-rt-shift']});
  function settings(){
   const trigger=by('inboxMore');
   function group(title,choices,value,change){
@@ -270,5 +285,5 @@ function makeInboxGlass(){
    })
   ])
  }
- return {render,back,hint,settings}
+ return {render,back,hint,settings,nudge}
 }

@@ -684,9 +684,16 @@ DESIGN = {
     "rowSpacing": ("stock","compact","relaxed")
 }
 
+# Steps are deliberately single-property operations. Each phone resolves a
+# step against its own current layout, without exposing personal settings.
+DESIGN_STEPS = {k: ("left","right","closer","further") if k=="selectorGap" else
+                ("next","previous") for k in DESIGN}
+
 def valid_design(changes):
     return (type(changes) is dict and 0 < len(changes) <= len(DESIGN) and
-            all(k in DESIGN and type(v) is str and v in DESIGN[k] for k,v in changes.items()))
+            all(k in DESIGN and type(v) is str and
+                (v in DESIGN[k] or len(changes)==1 and v in DESIGN_STEPS[k])
+                for k,v in changes.items()))
 
 class DesignWindow:
     def __init__(self):

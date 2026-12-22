@@ -22,7 +22,7 @@ public final class PhoneConversationsTest {
         s.finish(id(n),"Answer","private-handle","");
     }
     // Build 164 (a312a4a) used schema 2. Keep its explicit column lists
-    // independent of the current store, including when it sees schema 3.
+    // independent of the current store, including when it sees schema 4.
     private static SQLiteDatabase schema164(){
         SQLiteDatabase db=SQLiteDatabase.openOrCreateDatabase(new File("provider-rooms.db"),null);
         db.execSQL("CREATE TABLE turns(seq INTEGER PRIMARY KEY,id TEXT UNIQUE NOT NULL,room TEXT NOT NULL,provider TEXT NOT NULL,owner TEXT NOT NULL,body TEXT NOT NULL,sent INTEGER NOT NULL,reply TEXT,received INTEGER,status TEXT NOT NULL,error TEXT,handle TEXT,extras TEXT,work_sources TEXT)");
@@ -60,7 +60,7 @@ public final class PhoneConversationsTest {
         // reads and writes must work without resetting user_version.
         old=SQLiteDatabase.openOrCreateDatabase(new File(dir,"provider-rooms.db"),null);
         try{
-            assert old.getVersion()==3;
+            assert old.getVersion()==4;
             write164(old,4);
             try(Cursor rows=old.rawQuery("SELECT id,provider,body,sent,status,error,reply,received,extras FROM turns WHERE room=? ORDER BY seq DESC LIMIT 80",new String[]{ROOM})){
                 for(int n=4;n>=1;n--){
@@ -94,6 +94,81 @@ public final class PhoneConversationsTest {
             assert current.badges(owners).getJSONObject(ROOM).getInt("count")==2;
         }
         System.out.println("Build 164 SQL → current store → 164 SQL → current store preserved transcript and unread state.");
+    }
+    interface Action {void run()throws Exception;}
+    private static void rejects(String code,Action action)throws Exception{
+        try{action.run();throw new AssertionError("Expected "+code);}
+        catch(IOException e){assert code.equals(e.getMessage()):e.getMessage();}
+    }
+    private static void coordinator(File dir,Map<String,String> owners)throws Exception{
+        String chat="chatgpt",room=id(1700),question="Coordinate a picnic";
+        JSONObject request=new JSONObject().put("provider",chat).put("text","Start SuperGenie");
+        assert !SuperGenie.requested(request);
+        rejects("invalid",()->SuperGenie.requested(request.put("superGenie","true")));
+        assert SuperGenie.requested(request.put("superGenie",true));
+        rejects("unsupported",()->SuperGenie.requested(request.put("agent",true)));
+        rejects("unsupported",()->SuperGenie.requested(request.put("agent","false")));
+        assert SuperGenie.requested(request.put("agent",false).put("model","sample"));
+        for(String name:new String[]{"workSources","workProvider","workspace","tools"}){
+            rejects("unsupported",()->SuperGenie.requested(request.put(name,new JSONArray())));
+            request.remove(name);
+        }
+        rejects("unsupported",()->SuperGenie.requested(request.put("provider","codex")));
+        String policy=SuperGenie.outbound(new JSONArray()).getJSONObject(0).getString("content");
+        assert policy.contains("UNSENT")&&policy.contains("SG1");
+        try(PhoneConversations s=new PhoneConversations(dir)){
+            rejects("invalid",()->s.checkMode(ROOM,chat,OTHER,true));
+            rejects("unsupported",()->s.begin(room,id(1701),"codex",PHONE,question,null,false,null,true));
+            rejects("unsupported",()->s.begin(room,id(1701),chat,OTHER,question,null,true,null,true));
+            rejects("unsupported",()->s.begin(room,id(1701),chat,OTHER,question,null,false,new JSONArray().put(id(1)+id(2)),true));
+            assert !s.superGenie(room);
+            for(int n=1;n<=85;n++){
+                String turn=id(1700+n),body=n==1?question:"Message "+n;
+                s.begin(room,turn,chat,OTHER,body,null,false,null,true);
+                if(n==1){
+                    assert s.superGenie(room)&&s.duplicate(room,turn,chat,body);
+                    rejects("account",()->s.checkMode(room,chat,PHONE,true));
+                    rejects("invalid",()->s.checkMode(room,chat,OTHER,false));
+                    rejects("unsupported",()->s.ordinaryOnly(room));
+                    s.recordSteps(turn,new JSONObject().put("agent",true));
+                }
+                s.finish(turn,"Answer "+n,null,"");
+            }
+            assert !s.superGenie(ROOM);
+        }
+        try(PhoneConversations s=new PhoneConversations(dir)){
+            JSONObject card=s.rooms(owners).getJSONObject(0);
+            assert room.equals(card.getString("id"))&&card.getBoolean("superGenie")&&question.equals(card.getString("title"));
+            JSONObject thread=s.thread(room,owners);
+            assert thread.getBoolean("superGenie")&&!thread.toString().contains(question);
+            JSONObject first=s.thread(room,owners,thread.getString("before"),true,null);
+            assert first.getBoolean("superGenie")&&!first.toString().contains(policy);
+            JSONObject mine=first.getJSONArray("messages").getJSONObject(0);
+            assert question.equals(mine.getString("text"))&&!mine.has("extras");
+            JSONArray history=s.history(room,OTHER,"Next");
+            assert history.length()==81&&!history.toString().contains(question);
+            for(int i=0;i<2;i++){
+                JSONArray wire=SuperGenie.outbound(history);
+                assert wire.length()==82&&wire.getJSONObject(0).getString("content").equals(policy);
+                assert wire.getJSONObject(81).getString("content").equals("Next");
+            }
+            assert !history.toString().contains(policy)&&!s.rooms(owners).toString().contains(policy);
+            assert !s.history(ROOM,OTHER,"Next").toString().contains(policy);
+            assert s.workLinks(OTHER,PHONE,null).length()==0;
+            Map<String,String> changed=new HashMap<>(owners);changed.put(chat,PHONE);
+            assert !s.rooms(changed).toString().contains(room);
+            rejects("account",()->s.thread(room,changed));
+            rejects("account",()->s.history(room,PHONE,"Next"));
+            rejects("invalid",()->s.begin(room,id(1801),chat,OTHER,"Next"));
+            rejects("invalid",()->s.begin(room,id(1801),"codex",PHONE,"Switch"));
+            rejects("account",()->s.begin(room,id(1801),chat,PHONE,"Next",null,false,null,true));
+            s.delete(room);
+            s.begin(room,id(1801),chat,OTHER,"Start SuperGenie");
+            assert !s.thread(room,owners).has("superGenie");
+            s.finish(id(1801),"Ordinary",null,"");
+            s.delete(room);
+        }
+        System.out.println("Coordinator mode, history bounds, owner and workspace isolation passed.");
     }
     public static void main(String[] args)throws Exception{
         File dir=new File(".");
@@ -213,6 +288,7 @@ public final class PhoneConversationsTest {
             assert middle.getString("before").equals(id(2))&&middle.getString("after").equals(id(2));
             assert !s.thread(ROOM,owners,id(2),false,null).has("after");
         }
+        coordinator(dir,owners);
         System.out.println("Provider unread migration, window, paging, restart, account, race and deletion passed.");
     }
 }

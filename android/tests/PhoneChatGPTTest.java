@@ -259,6 +259,26 @@ public final class PhoneChatGPTTest {
         check(!next.toString().contains("base64") && next.getJSONArray("input").length() == 3);
         JSONObject captioned = sent(PhoneOpenAIInput.create(models, "vision", "high", followUp, both));
         check(captioned.getJSONArray("input").getJSONObject(2).getJSONArray("content").length() == 3);
+        // A coordinator turn uses the same subscription encoder, no worker tools
+        // or synthetic assistant answer, and only the current user-selected media.
+        JSONObject coordinated = sent(PhoneOpenAIInput.create(models, "vision", "high",
+            SuperGenie.outbound(followUp), both));
+        JSONArray rows = coordinated.getJSONArray("input");
+        check(!coordinated.has("tools") && !coordinated.getBoolean("store") && rows.length()==4);
+        check(rows.getJSONObject(0).getString("role").equals("user") &&
+            rows.getJSONObject(0).getString("content").contains("SuperGenie"));
+        check(rows.getJSONObject(2).getString("role").equals("assistant") &&
+            rows.getJSONObject(3).getJSONArray("content").length()==3);
+        check(!followUp.toString().contains("SuperGenie") && !captioned.toString().contains("SuperGenie"));
+        SuperGenie.Epoch epoch=new SuperGenie.Epoch();
+        JSONObject draft=new JSONObject();
+        check(!epoch.matches("first",draft));
+        draft.put("superGenieEpoch",epoch.current("first"));
+        check(epoch.matches("first",draft)&&!epoch.matches("second",draft));
+        check(!epoch.matches("first",draft));
+        draft.put("superGenieEpoch",epoch.current("first"));
+        check(!new SuperGenie.Epoch().matches("first",draft));
+        check(!epoch.matches("",draft)&&!epoch.matches("first",draft));
         rejects("unsafe", () -> PhoneOpenAIInput.create(models, "vision", "", history,
             new JSONArray().put(image.put("data", "bad\"text"))));
         rejects("unsupported", () -> PhoneOpenAIInput.create(models, "vision", "", history,

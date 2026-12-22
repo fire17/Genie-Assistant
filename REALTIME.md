@@ -8,6 +8,10 @@ Open **Realtime** in the inbox menu. Local editing works without an agent. To ta
 
 Choose **Preview inbox** in the editor to uncover the real, read-only inbox underneath the controls. The same chat stays mounted, so you can see changes while a session is active. No inbox contents are streamed. Use the component menu to try the same options on the phone without a connection. Close the panel to return to your chat. To test the Android selector, choose Near, Wide, Center, then Normal. Normal restores your manual alignment. The selector is available only with the Android glass renderer.
 
+Use the selector arrows to move two CSS pixels per tap, within the available space. In an active Codex editing session, try “move the selector away” followed by “left” or “again”. The phone handles these short follow-ups locally while that component is selected. A saved revision records the resulting position relative to its alignment, so reopening it never repeats a step.
+
+Updated helpers can submit one relative property per frame through `genie_ui_patch`. Use `left`, `right`, `closer` or `further` for `selectorGap`, and `next` or `previous` for the other controls. A new helper takes effect on its next start. The local arrows are available independently.
+
 ## Boundaries and compatibility
 
 The normal signed release supplies the editor, CSS rules and allowed properties. A live frame selects values for these rules. No frame carries CSS, selectors, HTML, executable code or a URL. Unspecified properties follow the current official release. Setting a property to `stock` removes its override. Changing the set of supported controls requires shipping the compatible renderer. Keep the same property meanings in subsequent versions. Use a new negotiated protocol version and a tested migration before changing their meaning.

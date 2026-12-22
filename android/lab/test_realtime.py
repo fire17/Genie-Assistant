@@ -43,7 +43,13 @@ class Realtime(unittest.IsolatedAsyncioTestCase):
         catalog=json.loads((Path(__file__).resolve().parents[2]/"src/chat/realtime-options.json").read_text())
         self.assertEqual(peer.DESIGN,{k:tuple(v[2]) for k,v in catalog.items()})
         self.assertTrue(peer.valid_design({"selectorGap":"center","searchShape":"round"}))
+        for key in catalog:
+            for step in peer.DESIGN_STEPS[key]:
+                self.assertTrue(peer.valid_design({key:step}))
         self.assertFalse(peer.valid_design({"selectorGap":"22px"}))
+        self.assertFalse(peer.valid_design({"shift":2}))
+        self.assertFalse(peer.valid_design({"selectorGap":"left","text":"small"}))
+        self.assertFalse(peer.valid_design({"text":"left"}))
         self.assertFalse(peer.valid_design({"selectorGap":"far","html":"example"}))
 
     async def test_targeting(self):

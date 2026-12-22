@@ -83,7 +83,7 @@ def run(folder):
     for name, text in (("Cursor", CURSOR), ("SQLiteDatabase", DATABASE)):
         (folder / (name + ".java")).write_text(text, encoding="utf8")
     sources = [folder / "Cursor.java", folder / "SQLiteDatabase.java",
-               ROOT / "app/PhoneConversations.java", ROOT / "tests/PhoneConversationsTest.java"]
+               ROOT / "app/PhoneConversations.java", ROOT / "app/SuperGenie.java", ROOT / "tests/PhoneConversationsTest.java"]
     subprocess.run(["javac", "--release", "8", "-encoding", "UTF-8", "-cp", jar, "-d", folder, *sources],
                    check=True, timeout=30)
     command = ["java", "-ea", "-Dpython=" + sys.executable, "-Dfixture=" + str(Path(__file__).resolve()),

@@ -158,7 +158,9 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
  modelButton.onclick=picker;
  // Each provider gets its own files and its own mode, even when the
  // conversation is shared. Older bridges never get an agent request.
- const available=()=>agentEnabled()&&!!selection();
+ // A coordinator can use only ordinary chat media, even if an old
+ // preference for the same provider would otherwise enable Agent mode.
+ const available=()=>!r.superGenie&&agentEnabled()&&!!selection();
  const agent=()=>available()&&selection().agent!==false;
  const modeName=on=>on?t('סוכן','Agent'):t('צ׳אט','Chat');
  const workspace=btn(null,'prWorkspace',()=>openFiles());
@@ -173,6 +175,7 @@ function providerTools(r,{pane,t,icon,link,sheet,dismiss,controls,explain,curren
   })[name]||modeName(true)
  }
  function activity(bubble,message){
+  if(r.superGenie)return;
   const steps=message.extras?.steps;
   if(!Array.isArray(steps)||!steps.length)return;
   const panel=node('details','prShared prActivity');

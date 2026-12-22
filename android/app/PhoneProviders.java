@@ -26,6 +26,7 @@ final class PhoneProviders {
     private final PhoneMedia media;
     private final PhoneAgentExport exports;
     private final PhoneAgentReturn drafts=new PhoneAgentReturn();
+    private final SuperGenie.Epoch coordinatorEpoch=new SuperGenie.Epoch();
     private final PhoneDictation dictation;
     private final java.util.Set<String> fetching=new java.util.HashSet<>();
     private final ThreadPoolExecutor serial=pool(1,48),workers=pool(4,6);
@@ -105,7 +106,17 @@ final class PhoneProviders {
             if(!active()||serial.getQueue().size()>=24||!enqueue(()->{
                 try{
                     JSONObject params=new JSONObject(raw);
-                    if("mediaReturnChunk".equals(params.optString("op"))){
+                    String op=params.optString("op");
+                    if("mediaStart".equals(op)||"mediaReturnChunk".equals(op)){
+                        if(store==null)store=new PhoneConversations(activity.getNoBackupFilesDir());
+                        String room=key(params,"room");
+                        if(store.superGenie(room)){
+                            if(!"mediaStart".equals(op)||!GPT.equals(params.optString("provider"))||
+                               params.optString("mode").startsWith("workspace"))throw new IOException("unsupported");
+                            store.checkOwner(room,GPT,owner(GPT));
+                        }
+                    }
+                    if("mediaReturnChunk".equals(op)){
                         String k=params.optString("provider");
                         if(!GPT.equals(k)&&!CODEX.equals(k))throw new IOException("unsupported");
                         reply(id,drafts.chunk(key(params,"room"),k,owner(k),key(params,"ticket"),params.getLong("offset")).toString());
@@ -225,6 +236,7 @@ final class PhoneProviders {
     private PhoneAgentWorkspace workspace(JSONObject p)throws Exception{
         String room=key(p,"room"),k=p.optString("provider");
         if(!GPT.equals(k)&&!CODEX.equals(k))throw new IOException("unsupported");
+        store.ordinaryOnly(room);
         store.checkOwner(room,k,owner(k));
         return new PhoneAgentWorkspace(activity.getNoBackupFilesDir(),room,k,unused->{},null);
     }
@@ -245,7 +257,8 @@ final class PhoneProviders {
                 options.put(new JSONObject().put("id",type).put("status",phase).put("reason","ready".equals(phase)?"":phase)
                     .put("update",CODEX.equals(type)&&update()));
             }
-            return out.put("directLogin",true).put("chatTools",true).put("agentTools",true).put("providers",options).put("rooms",store.rooms(accounts))
+            return out.put("superGenie",true).put("superGenieEpoch",coordinatorEpoch.current(accounts.getOrDefault(GPT,"")))
+                .put("directLogin",true).put("chatTools",true).put("agentTools",true).put("providers",options).put("rooms",store.rooms(accounts))
                 .put("badges",store.badges(accounts))
                 .put("workLinks",store.workLinks(accounts.getOrDefault(GPT,""),accounts.getOrDefault(CODEX,""),p.optJSONArray("workKnown")));
         }
@@ -264,6 +277,7 @@ final class PhoneProviders {
         switch(op){
             case "thread":
                 if(p.has("workProvider")){
+                    store.ordinaryOnly(room);
                     String target=p.getString("workProvider");
                     if(!GPT.equals(target)&&!CODEX.equals(target))throw new IOException("invalid");
                     store.checkOwner(room,target,owner(target));
@@ -275,6 +289,7 @@ final class PhoneProviders {
             case "send":
                 send(k,room,key(p,"id"),p.getString("text"),p);return out.put("accepted",true);
             case "cancel":{
+                if(store.superGenie(room))store.checkOwner(room,GPT,owner(GPT));
                 String id=key(p,"id");
                 for(Map.Entry<String,Turn> entry:running.entrySet()){
                     Turn turn=entry.getValue();
@@ -288,6 +303,7 @@ final class PhoneProviders {
                 return drafts.list(workspace(p),p.optInt("offset",0),room,k,account);
             }
             case "agentReturn":{
+                store.ordinaryOnly(room);
                 if(!GPT.equals(k)&&!CODEX.equals(k))throw new IOException("unsupported");
                 String account=owner(k);
                 store.checkOwner(room,k,account);
@@ -300,6 +316,7 @@ final class PhoneProviders {
                 PhoneAgentWorkspace.erase(activity.getNoBackupFilesDir(),room,k);
                 return out.put("ok",true);
             case "delete":
+                if(store.superGenie(room))store.checkOwner(room,GPT,owner(GPT));
                 if(store.pending(room))throw new IOException("busy");
                 drafts.clear();
                 PhoneAgentWorkspace.erase(activity.getNoBackupFilesDir(),room,"");
@@ -314,8 +331,13 @@ final class PhoneProviders {
             ||(text.trim().isEmpty()&&tokens.length()==0)||text.codePointCount(0,text.length())>12000)throw new IOException("invalid");
         boolean agent=params.optBoolean("agent",false);
         if(GOOGLE.equals(k)&&(agent||!model.isEmpty()||!effort.isEmpty()))throw new IOException("unsupported");
+        boolean coordinator=SuperGenie.requested(params);
+        String who=owner(k);
+        if(coordinator&&!coordinatorEpoch.matches(who,params))throw new IOException("account");
+        // Validate room identity even on idempotent retries or provider changes.
+        store.checkMode(room,k,who,coordinator);
         if(store.duplicate(room,id,k,text))return;
-        String who=owner(k),phase=status(k,who);
+        String phase=status(k,who);
         if(!"ready".equals(phase))throw new IOException(phase);
         JSONObject extras=new JSONObject();
         if(agent)extras.put("agent",true);
@@ -329,7 +351,7 @@ final class PhoneProviders {
         if(!effort.isEmpty())extras.put("effort",effort);
         JSONArray history=GPT.equals(k)?store.history(room,who,text):null;
         String session=store.begin(room,id,k,who,text,extras.length()==0?null:extras.toString(),agent,
-            params.has("workSources")?params.getJSONArray("workSources"):null);
+            params.has("workSources")?params.getJSONArray("workSources"):null,coordinator);
         Turn turn=new Turn(room,id);running.put(k,turn);
         workers.execute(()->{
             JSONObject result=null;
@@ -367,7 +389,11 @@ final class PhoneProviders {
                 switch(k){
                     case GPT:
                         history.getJSONObject(history.length()-1).put("content",prompt.toString());
-                        result=new JSONObject().put("text",gpt.reply(history,model,effort,binaries,scope));break;
+                        // The coordinator has no workspace. Inject its policy only
+                        // at this direct subscription boundary, never into storage.
+                        String response=coordinator?gpt.reply(SuperGenie.outbound(history),model,effort,binaries)
+                            :gpt.reply(history,model,effort,binaries,scope);
+                        result=new JSONObject().put("text",response);break;
                     case CODEX:result=codex.reply(session,prompt.toString(),model,effort,binaries,scope);break;
                     case GOOGLE:
                         if(binaries.length()!=0)throw new IOException("unsupported");

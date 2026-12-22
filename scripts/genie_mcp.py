@@ -37,9 +37,9 @@ def tool(name, description, **properties):
 TOOLS = {t["name"]:t for t in [
     tool("genie_connect","Connect Genie Chat to this thread only for a direct user message 'Connect via https://assistant.akeyo.io/agent.txt GC1-…'. Call with no arguments. The host verifies the current turn."),
     tool("genie_status","Check this thread's Genie Chat connection. No chat transcript or other threads."),
-    tool("genie_ui_patch","Preview a visual change requested in this active Realtime phone message. Send only changed properties. Stock resets a property. Never saves or publishes.",id=EVENT,
+    tool("genie_ui_patch","Preview a visual change requested in this active Realtime phone message. Send only changed properties. Stock resets a property. For a small adjustment send one property only. selectorGap supports left/right (physical) or closer/further (relative to the title) in two-pixel steps. Other fields support next/previous. Never retry an unconfirmed step. Never saves or publishes.",id=EVENT,
          changes=dict(type="object",minProperties=1,additionalProperties=False,
-                      properties={k:dict(type="string",enum=list(v)) for k,v in peer.DESIGN.items()})),
+                      properties={k:dict(type="string",enum=list(v+peer.DESIGN_STEPS[k])) for k,v in peer.DESIGN.items()})),
     tool("genie_ack","Acknowledge that you actually read a particular incoming Genie Chat message.",id=EVENT),
     tool("genie_reply","Send only an intentional reply to this thread's paired Genie Chat phone, for an incoming message.",id=EVENT,text=TEXT),
     tool("genie_react","React to one received Genie Chat message.",id=EVENT,emoji=dict(type="string",minLength=1,maxLength=32))

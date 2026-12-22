@@ -132,16 +132,31 @@ async function run(browser,dir,width,height,android){
    assert(await patch(4,{selectorGap:'stock',searchShape:'stock'}));await p.waitForTimeout(370);
    assert(Math.abs((await loc()).x-start.x)<1);
    assert.equal(await get('spacing'),null);
+   assert(!await patch(5,{shift:2}));
+   assert(!await patch(5,{selectorGap:'left',text:'large'}));
+   assert(await patch(5,{selectorGap:'left'}));
+   assert(!await patch(5,{selectorGap:'left'}));
+   await p.waitForTimeout(150);
+   assert(Math.abs((await loc()).x-start.x+2)<1);
+   await tap('.rtFine .rtNudge:last-child');
+   assert.equal(await get('shift'),null);
    await tap('.rtClose');assert.equal((await session()).sid,first.sid);
+   const count=()=>p.evaluate(()=>writes.filter(m=>m.kind==='text').length),before=await count();
+   for(const [text,shift] of [['עוד טיפה שמאלה','-2'],['עוד','-4'],['a bit right','-2'],['ימינה',null]]){
+    await q('.chatDraft').last().fill(text);await tap('#agentPanel .chatSend');
+    assert.equal(await get('shift'),shift)
+   }
+   assert.equal(await count(),before);
+   await q('.chatDraft').last().fill('Keep my draft');
   }else assert(!await patch(1,{selectorGap:'center'}));
-  assert(await patch(5,{palette:'apricot',shape:'soft'}));
-  assert(await patch(6,{text:'larger',wallpaper:'ocean'}));
+  assert(await patch(6,{palette:'apricot',shape:'soft'}));
+  assert(await patch(7,{text:'larger',wallpaper:'ocean'}));
   assert(!await patch(1,{palette:'lagoon'}));
   assert.equal(await get('palette'),'apricot');
   assert.equal(await q('.chatDraft').last().inputValue(),'Keep my draft');
   await screenshot('chat');
   await tap('.rtStrip');await tap('.rtSave');
-  assert(!await patch(7,{palette:'ice'}));
+  assert(!await patch(8,{palette:'ice'}));
   await tap('.rtHistory');await q('.rtLibrary summary').first().tap();await q('.rtStep').first().waitFor();await screenshot('history');
   await tap('.rtEdit');await q('.rtConsent input').check();await tap('.rtStart');
   const second=await session();assert.notEqual(second.sid,first.sid);
@@ -159,9 +174,11 @@ async function run(browser,dir,width,height,android){
   if(android){
    await menu();await tap('.rtPeek');await tap('[data-option=far]');
    assert.equal(await get('selectorGap'),'far');
+   await tap('.rtFine .rtNudge:first-child');assert.equal(await get('shift'),'-2');
    await tap('.rtSave');await tap('.rtClose');
    await p.reload();await q('#stage.in-chat').waitFor();assert.equal(await get('selectorGap'),'far');
-   await menu();await tap('.rtStock');await tap('.rtClose')
+   assert.equal(await get('shift'),'-2');
+   await menu();await tap('.rtStock');assert.equal(await get('shift'),null);await tap('.rtClose')
   }
   await p.reload();await q('#stage.in-chat').waitFor();assert.equal(await get('palette'),null);
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[])

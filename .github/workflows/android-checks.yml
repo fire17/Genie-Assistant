@@ -149,6 +149,7 @@ jobs:
           node android/test-provider-chats.cjs
           node android/test-provider-unread.cjs
           node android/test-phone-providers.cjs
+          node android/test-supergenie.cjs
           node android/test-chat-link.cjs
           node android/test-realtime.cjs
           node android/test-feeds.cjs

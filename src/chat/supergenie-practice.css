@@ -1,0 +1,17 @@
+#agentPanel .sgPractice{display:grid;width:100%;max-width:490px;align-self:center;gap:12px;min-width:0;font-size:15px;line-height:1.4;overflow-wrap:anywhere;text-align:start}
+#agentPanel .sgPractice [hidden]{display:none}
+#agentPanel .sgPractice p{margin:0}
+#agentPanel .sgLocal{color:var(--ice);font-size:13px;font-weight:620}
+#agentPanel .sgBrief{font-size:18px;text-wrap:pretty}
+#agentPanel .sgPractice>section{display:grid;gap:7px;padding:14px;border-radius:20px;border:1px solid #eff7ff26;background:linear-gradient(130deg,#72ffe414,#8eaaff0a)}
+#agentPanel .sgPractice .sgMonday{background:linear-gradient(130deg,#d7aaff15,#8eaaff09)}
+#agentPanel .sgGoalName{display:flex;align-items:center;gap:8px}
+#agentPanel .sgGoalName span{display:inline-flex;color:var(--ice)}
+#agentPanel .sgGoalName svg{width:19px;height:19px}
+#agentPanel .sgMonday .sgGoalName span{color:#dec8ff}
+#agentPanel .sgState,#agentPanel .sgNext,#agentPanel .sgCheckpoint{font-size:14px;color:var(--quiet)}
+#agentPanel .sgPractice :is(.sgPlan,.sgExercises){display:flex;gap:7px;flex-wrap:wrap}
+#agentPanel .sgChoice{flex:1 1 auto;min-height:44px;padding:7px 12px;border-radius:24px;font-size:14px;font-weight:570;background:#f1f8ff12;color:inherit}
+#agentPanel .sgPractice [data-sg-choice=revoke]{color:#ffcedf;justify-self:start;background:#37192b35}
+#agentPanel .sgPractice [aria-pressed=true],#agentPanel .sgPractice [data-sg-choice=stop]{background:var(--silica);color:#151934}
+#agentPanel .sgChoice:active{opacity:.78}

@@ -6,16 +6,19 @@ function createRealtime(link,chatFor){
  const catalog=REALTIME_OPTIONS,keys=Object.keys(catalog);
  const enabled=k=>k!=='selectorGap'||!!kindGlass;
  const valid=c=>c&&typeof c==='object'&&!Array.isArray(c)&&Object.keys(c).every(k=>
+  k==='shift'?Number.isInteger(c[k])&&Math.abs(c[k])<=256:
   keys.includes(k)&&typeof c[k]==='string'&&Object.hasOwn(catalog[k][2],c[k]));
  const titleOf=k=>l(catalog[k][0],catalog[k][1]);
  const value=(k,v)=>l(...catalog[k][2][v]);
- const desc=c=>keys.filter(k=>c[k]).map(k=>titleOf(k)+' · '+value(k,c[k])).join('  /  ')||'Stock Genie';
- const clean=c=>Object.fromEntries(keys.filter(k=>c[k]&&c[k]!=='stock').map(k=>[k,c[k]]));
+ const detail=(k,c)=>value(k,c[k]||'stock')+(k==='selectorGap'&&c.shift?'  ⁦'+(c.shift<0?'← ':'→ ')+Math.abs(c.shift)+' px⁩':'');
+ const desc=c=>keys.filter(k=>c[k]||k==='selectorGap'&&c.shift).map(k=>titleOf(k)+' · '+detail(k,c)).join('  /  ')||'Stock Genie';
+ const stored=[...keys,'shift'];
+ const clean=c=>Object.fromEntries(stored.filter(k=>c[k]&&c[k]!=='stock').map(k=>[k,c[k]]));
  const stamp=at=>new Date(at).toLocaleString(stage.dir==='ltr'?'en-GB':'he-IL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
  const goodTime=t=>Number.isSafeInteger(t)&&t>0&&t<8640000000000000;
  let library={sessions:[],home:{}},offline=false,conflict=false;
  let current=null,layer={},live=null,modal=null,previousFocus,room=null,strip=null,saveTimer;
- let signature=null,lastTarget=null;
+ let signature=null,lastTarget=null,lastMove=null;
  try{
   signature=localStorage.getItem(storage);
   if(signature){
@@ -50,7 +53,7 @@ function createRealtime(link,chatFor){
    return {el,bottom,row,y:row?.offsetTop}
   });
   layer=clean(patch);
-  for(const k of keys){
+  for(const k of stored){
    const key='data-rt-'+k;
    if(layer[k]){if(glass.getAttribute(key)!==layer[k])glass.setAttribute(key,layer[k])}else glass.removeAttribute(key)
   }
@@ -60,10 +63,66 @@ function createRealtime(link,chatFor){
   }
   sync()
  }
+ // A relative command is resolved on this device against its current layer.
+ // Only the result enters the library, so revisiting it never repeats a move.
+ const scales={
+  text:['small','stock','large','larger'],shape:['square','soft','stock','round'],
+  searchShape:['square','soft','stock','round'],spacing:['compact','stock','relaxed'],
+  rowSpacing:['compact','stock','relaxed']
+ };
+ function adjust(k,op){
+  if(!keys.includes(k)||!enabled(k))return false;
+  const base=layer[k]||'stock',forward=op==='next';
+  if(k==='selectorGap'){
+   if(!['left','right','closer','further'].includes(op))return false;
+   const dir=op==='right'?1:op==='left'?-1:(op==='further'?1:-1)*(stage.dir==='rtl'?-1:1);
+   const shift=kindGlass.nudge(base,layer.shift||0,dir*2);
+   if(shift===(layer.shift||0))return false;
+   change({shift})
+  }else{
+   if(!['next','previous'].includes(op))return false;
+   const list=scales[k]||Object.keys(catalog[k][2]),index=list.indexOf(base)+(forward?1:-1);
+   const next=scales[k]?list[index]:list[(index+list.length)%list.length];
+   if(!next)return false;
+   change({[k]:next})
+  }
+  lastMove={k,op};
+  return true
+ }
+ function apply(changes){
+  if(!changes||typeof changes!=='object'||Array.isArray(changes))return false;
+  const targets=Object.keys(changes);
+  if(!targets.length||!targets.every(k=>keys.includes(k)&&enabled(k)))return false;
+  if(!valid(changes))return targets.length===1&&adjust(targets[0],changes[targets[0]]);
+  return change(changes)
+ }
+ // Consume only short, unquoted instructions in the opted-in foreground chat.
+ // All other messages take the normal conversation path.
+ function quick(p,text){
+  if(!live||p!==room||live.peer!==p||!link.designReady(p)||Date.now()>=live.until||text.length>96)return false;
+  const word=text.toLowerCase().replace(/[.!…]+$/,'').replace(/\s+/g,' ');
+  let k=lastTarget,op;
+  if(/^(?:עוד|עוד קצת|עוד טיפה|again|a bit more)$/.test(word)&&lastMove){
+   ({k,op}=lastMove)
+  }else if(/^(?:תרחיק|להרחיק)(?: קצת| טיפה)? (?:את )?ה?בורר(?: קצת| טיפה)?(?: מהכותרת(?: של ג[׳']?יני)?)?$/.test(word)||/^move (?:the )?selector (?:a bit )?(?:away|further)(?: from the title)?$/.test(word)){
+   k='selectorGap';op='further'
+  }else if(k==='selectorGap'){
+   const direction=word.replace(/^(?:לא,? )?(?:עוד )?(?:קצת |טיפה |a (?:little|bit) )?/,'');
+   op=new Map([['שמאלה','left'],['ימינה','right'],['left','left'],['right','right'],['יותר רחוק','further'],['יותר קרוב','closer'],['closer','closer'],['further','further']]).get(direction)
+  }else if(k){
+   if(/^(?:הבא|next|עוד טיפה יותר גדול|קצת יותר גדול|bigger|a bit bigger)$/.test(word))op='next';
+   if(/^(?:הקודם|previous|קצת יותר קטן|smaller|a bit smaller)$/.test(word))op='previous'
+  }
+  if(!k||!op||!enabled(k))return false;
+  if(!adjust(k,op))notice(l('הגעת לקצה','Already at the limit'));
+  return true
+ }
  function change(diff){
   if(!valid(diff)||!Object.keys(diff).length)return false;
-  const set=clean({...layer,...diff});
-  if(JSON.stringify(set)===JSON.stringify(layer))return true;
+  lastTarget='selectorGap' in diff||'shift' in diff?'selectorGap':Object.keys(diff).at(-1);
+  lastMove=null;
+  const set=clean({...layer,...('selectorGap' in diff?{shift:0}:{}),...diff});
+  if(JSON.stringify(set)===JSON.stringify(layer)){sync();return true}
   if(!current){
    current={base:window.genieReleases?.current||releaseNotes[0]?.version||0,steps:[]};
    library.sessions.unshift(current);
@@ -80,17 +139,16 @@ function createRealtime(link,chatFor){
   const wasLive=!!live;
   if(live){clearTimeout(live.timer);live.grant.stop();live=null}
   if(current)persist();
-  current=null;
+  current=null;lastTarget=null;lastMove=null;
   if(wasLive&&modal?.querySelector('.rtSample'))modal.querySelector('.rtEdit').click();
   else sync()
  }
  function receive(p,m){
   if(!live||p!==room||live.peer!==p||live.grant.sid!==m.sid||!link.designReady(p)||
-     !Number.isSafeInteger(m.seq)||m.seq<=live.seq||m.seq>10000||!valid(m.changes)||!Object.keys(m.changes).every(enabled))return false;
+     !Number.isSafeInteger(m.seq)||m.seq<=live.seq||m.seq>10000)return false;
   if(Date.now()>=live.until){end();return false}
   if(m.audience==='group'&&!live.group)return false;
-  lastTarget=Object.hasOwn(m.changes,'selectorGap')?'selectorGap':Object.keys(m.changes).at(-1);
-  try{if(!change(m.changes))return false}finally{lastTarget=null}
+  if(!apply(m.changes))return false;
   live.seq=m.seq;
   return true
  }
@@ -116,7 +174,7 @@ function createRealtime(link,chatFor){
   if(strip){
    strip.hidden=!link.designReady(room);
    strip.toggleAttribute('data-live',!!live);
-   strip.textContent=live?(live.group?l('שידור קבוצתי פעיל','Group preview live'):l('עריכה חיה','Live editing'))+
+   strip.textContent=live&&lastTarget?l('עריכה חיה','Live')+' · '+titleOf(lastTarget)+' · '+detail(lastTarget,layer):live?(live.group?l('שידור קבוצתי פעיל','Group preview live'):l('עריכה חיה','Live editing'))+
     '  ·  '+l('תצוגה ושמירה','Preview & save'):l('עריכה בזמן אמת','Edit in real time')
   }
   if(!modal)return;
@@ -124,9 +182,10 @@ function createRealtime(link,chatFor){
    el.setAttribute('aria-pressed',String(el.dataset.option===(layer[el.dataset.setting]||'stock')))
   }
   const info=modal.querySelector('.rtStatus');
-  if(modal.hasAttribute('data-peek')&&live&&current){
+  if(modal.hasAttribute('data-peek')){
    const active=modal.querySelector('.rtTarget');
    if(lastTarget&&active.value!==lastTarget){active.value=lastTarget;active.onchange()}
+   modal.querySelector('.rtReading').textContent=detail(active.value,layer)
   }
   const altered=JSON.stringify(layer)!==JSON.stringify(clean(library.home));
   info.textContent=offline?l('אין גישה לאחסון. השינויים זמניים.','Storage unavailable. Changes are temporary.'):
@@ -173,7 +232,7 @@ function createRealtime(link,chatFor){
   if(show){
    modal.querySelector('.rtEdit').click();
    const picker=modal.querySelector('.rtTarget');
-   picker.value=enabled('selectorGap')?'selectorGap':'searchShape';
+   picker.value=lastTarget||(enabled('selectorGap')?'selectorGap':'searchShape');
    picker.onchange();
    toggle.focus({preventScroll:true})
   }
@@ -209,7 +268,21 @@ function createRealtime(link,chatFor){
   for(const k of keys.filter(enabled)){
    const item=node('option','',titleOf(k));item.value=k;picker.append(item)
   }
+  const fine=node('div','rtFine'),reading=node('bdi','rtReading');
+  reading.setAttribute('role','status');
+  const step=right=>btn(right?'→':'←','rtNudge',()=>{
+   const k=picker.value;
+   if(!adjust(k,k==='selectorGap'?(right?'right':'left'):(right?'next':'previous')))notice(l('הגעת לקצה','Already at the limit'))
+  });
+  const left=step(false),right=step(true);
+  fine.append(left,reading,right);
   picker.onchange=()=>{
+   const k=picker.value;
+   if(k!==lastTarget)lastMove=null;
+   lastTarget=k;
+   reading.textContent=detail(k,layer);
+   left.setAttribute('aria-label',k==='selectorGap'?l('שמאלה בשני פיקסלים','Move left two pixels'):l('הקודם','Previous'));
+   right.setAttribute('aria-label',k==='selectorGap'?l('ימינה בשני פיקסלים','Move right two pixels'):l('הבא','Next'));
    for(const row of body.querySelectorAll('.rtChoices'))row.toggleAttribute('data-current',row.dataset.key===picker.value);
    body.scrollTop=0
   };
@@ -259,7 +332,7 @@ function createRealtime(link,chatFor){
    }
    sync()
   }
-  sheet.append(bar,toolbar,tabs,body,foot);shade.append(sheet);glass.append(shade);peek(false);
+  sheet.append(bar,toolbar,fine,tabs,body,foot);shade.append(sheet);glass.append(shade);peek(false);
   shade.onclick=e=>{if(e.target===shade)close()};
   shade.onkeydown=e=>{
    if(e.key!=='Tab')return;
@@ -283,7 +356,7 @@ function createRealtime(link,chatFor){
   if((!e.key||e.key===storage)&&signature!==e.newValue){conflict=true;end()}
  });
  paint(library.home);
- return {open,back:close,receive,bind,status(p,event){
+ return {open,back:close,receive,bind,quick,status(p,event){
   if(live?.peer===p&&['offline','removed'].includes(event))end();
   if(room===p)sync()
  }}
