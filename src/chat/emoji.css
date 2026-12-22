@@ -5,13 +5,21 @@
  src:url(data:font/woff2;base64,EMOJI_FONT) format('woff2');
  font-style:normal;font-weight:400;font-display:swap;
 }
-#glass{--glyphs:GenieEmoji,'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif}
+:root{
+ --glyphs:GenieEmoji,'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif;
+ --chat-face:Roboto,"Noto Sans Hebrew",system-ui,var(--glyphs);
+ --chat-size:16.6px;--chat-tracking:-.007em
+}
 /* Prefer the installed Android text faces. Keep platform fallback for other
    scripts and the existing emoji chain for unsupported sequences. */
 #glass :is(.meta strong,.meta time,.summary small,#who strong,#who small,.caption,.gcText,.snippet,.stamp,#quoteBox span){
- font-family:Roboto,"Noto Sans Hebrew",system-ui,var(--glyphs)
+ font-family:var(--chat-face)
 }
-#glass :is(.waReactions,.face,#draft,#emojiSearch,.selReact button){
+#stage #glass :is(#draft,.chatDraft,.gaCaption,.selEdit,#waUpload textarea){
+ font-family:var(--chat-face);font-weight:400;letter-spacing:var(--chat-tracking);
+ font-size:max(var(--chat-size),var(--chat-input-min,0px))
+}
+#glass :is(.waReactions,.face,#emojiSearch,.selReact button){
  font-family:Heebo,var(--glyphs)
 }
 #emojis[hidden],#emojis [hidden]{display:none!important}

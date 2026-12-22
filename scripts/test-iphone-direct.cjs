@@ -167,7 +167,10 @@ const server=http.createServer((req,res)=>{
      });
      await p.locator('#genieDirect[data-compact-ime]').waitFor();await composerFits(p);
      assert(await panel(p).locator('.gdStream').evaluate(stream=>stream.scrollHeight-stream.scrollTop-stream.clientHeight<3),'Last message remains visible');
-     await primary(p).tap();await panel(p).locator('.gdMine').filter({hasText:'Hello'}).waitFor()
+     assert(await primary(p).evaluate(el=>!el.dispatchEvent(new MouseEvent('mousedown',{cancelable:true,button:0}))),
+      'a compatibility mouse press must not move focus to Send');
+     await primary(p).tap();await panel(p).locator('.gdMine').filter({hasText:'Hello'}).waitFor();
+     assert.deepEqual(await input.evaluate(el=>[document.activeElement===el,el.value,el.selectionStart,el.selectionEnd]),[true,'',0,0])
     }
    }
    // Simulate local storage loss in the same turn that the sender starts
@@ -197,6 +200,7 @@ const server=http.createServer((req,res)=>{
       bubble.querySelector('small')?.title===(he?'בשמירה':'Saving')&&
       getComputedStyle(bubble).animationName===(he?'none':'gdEnter');
      field.value='Next draft';field.dispatchEvent(new Event('input'));
+     field.setSelectionRange(1,4);
      if(switchRoom)genieDirect.open('direct-1');
      return immediate
     },desktop),'Outgoing text is visible before storage resolves');
@@ -207,6 +211,7 @@ const server=http.createServer((req,res)=>{
     }
     await failed.waitFor();
     await composerFits(p);
+    if(!desktop)assert.deepEqual(await input.evaluate(el=>[document.activeElement===el,el.selectionStart,el.selectionEnd]),[true,1,4]);
     assert.equal(await input.inputValue(),'Next draft');
     assert.equal(await failed.locator('span').first().textContent(),'First attempt');
     assert.equal(await failed.locator('.gdMark').count(),0);

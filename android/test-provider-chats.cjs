@@ -174,11 +174,19 @@ async function exercise(browser,file,dir){
  const firstPost=q('#providerHistory .mine[data-id="'+a.id+'"]');
  await firstPost.locator('.waReceipt[data-status="1"]').waitFor();
  const localBubble=await firstPost.locator('.bubble').elementHandle();
- assert.equal(await q('#providerDraft').inputValue(),'');
- await q('#providerDraft').fill(a.text);
+ const draft=q('#providerDraft');
+ const face=el=>el.evaluate(e=>{
+  const c=getComputedStyle(e);
+  return [c.fontFamily,c.fontSize,c.fontWeight,c.letterSpacing]
+ });
+ assert.deepEqual(await face(draft),await face(firstPost.locator('.caption')),'provider input matches message typography');
+ const editorState=()=>draft.evaluate(el=>[document.activeElement===el,el.value,el.selectionStart,el.selectionEnd]);
+ assert.deepEqual(await editorState(),[true,'',0,0],'keep typing after a tap on Send');
+ await page.keyboard.insertText(a.text);
+ await draft.evaluate(el=>el.setSelectionRange(1,5));
  await page.evaluate(()=>fixture.finishSend());
  await firstPost.locator('.waReceipt[data-status="2"]').waitFor();
- assert.equal(await q('#providerDraft').inputValue(),a.text);
+ assert.deepEqual(await editorState(),[true,a.text,1,5],'acknowledgement must leave the next selection alone');
  await q('#providerDraft').fill('');
  assert.equal(a.provider,'codex');assert.equal(a.text,'First private question');
  await reply(a.room,'First private answer');

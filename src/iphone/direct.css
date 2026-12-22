@@ -59,6 +59,9 @@ html:has(#genieDirect[open]){overflow:hidden}
 #genieDirect .gdStream>div:first-child{margin-top:auto}
 #genieDirect .gdMine{align-self:end;background:linear-gradient(115deg,#a7f0ed,#d5d2ff);border-end-end-radius:6px!important;color:#122041}
 #genieDirect .gdTheirs{align-self:start;background:#dbeaff18;border-end-start-radius:6px!important}
+#genieDirect .gdStream>div>span,#genieDirect .gdCompose textarea{
+ font-family:var(--chat-face,system-ui);font-size:var(--chat-size,16.6px);font-weight:400;letter-spacing:var(--chat-tracking,-.007em)
+}
 #genieDirect .gdStream>div>span{display:block;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 #genieDirect .gdStream small{margin-inline-start:auto;font-size:.76em;opacity:.78;direction:ltr;display:flex;align-items:center;gap:4px;line-height:1.4;white-space:nowrap}
 #genieDirect .gdStream small bdi{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}

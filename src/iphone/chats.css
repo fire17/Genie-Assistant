@@ -27,6 +27,7 @@ html:not([data-genie-install]) body main #stage{
 #stage #glass #picture img{max-height:calc(var(--usable) - 80px)}
 #stage #dockPage .waLog button[data-blocked]{opacity:.42;cursor:default}
 #stage #glass :is(input,textarea,[contenteditable="true"]){-webkit-user-select:text;user-select:text;touch-action:auto;font-size:16px}
+#stage #glass #genieDirect .gdCompose textarea{font-size:var(--chat-size)}
 #stage :is(#stripe,#voiceStrip){pointer-events:none}
 #stage[data-ime] :is(#voiceStrip,#stripe){transition:none!important}
 #stage #menu{top:calc(var(--content-top) + 52px);max-height:calc(100% - var(--content-top) - 66px);width:min(290px,90%)}

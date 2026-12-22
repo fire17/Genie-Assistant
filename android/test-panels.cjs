@@ -60,8 +60,13 @@ async function checkListCache(p){
  await p.waitForFunction(()=>!ui('history')&&getComputedStyle(document.getElementById('history')).opacity==='1');
  await p.locator(rich).evaluate(row=>row.removeAttribute('data-quote-focus'));
  await p.waitForFunction(()=>!!ui('history'));
- await p.evaluate(()=>document.getElementById('notice').hidden=false);
+ const editorId=await p.evaluate(()=>ui('draft').edit[0].id);
+ await p.evaluate(()=>{
+  const notice=document.getElementById('notice');
+  notice.textContent='Delivery pending';notice.hidden=false
+ });
  await p.waitForFunction(()=>!ui('history'));
+ assert.equal(await p.evaluate(()=>ui('draft')?.edit[0].id),editorId,'A delivery notice must not detach the active editor');
  await p.locator(rich+' .caption').evaluate(el=>el.textContent='Updated behind overlay');
  await p.evaluate(()=>document.getElementById('notice').hidden=true);
  await p.waitForFunction(()=>ui('history')?.paint.some(t=>t.value==='Updated behind overlay'));
@@ -371,6 +376,18 @@ async function check(browser,html,width,height,dir){
   await p.waitForTimeout(380);await match('draft','#draft');await match('history','#history');
   await tap('send');await p.waitForFunction(()=>ui('draft')?.edit[0]?.value==='');
   assert.equal(await p.locator('#history .caption').last().textContent(),sample);
+  // The final native selection callback can arrive after Send clears
+  // this exact text revision. It must not bring back the previous draft.
+  assert.deepEqual(await p.evaluate(text=>{
+   const field=document.getElementById('draft'),edit=ui('draft').edit[0];
+   panelClient.input(edit.id,text,3,1,3,false);
+   return [field.value,field.selectionStart,field.selectionEnd]
+  },sample),['',0,0]);
+  assert(await p.evaluate(()=>{
+   const edit=ui('draft').edit[0],css=getComputedStyle(document.getElementById('draft'));
+   return edit.composer&&edit.uiRtl===(document.getElementById('stage').dir==='rtl')&&
+    edit.lineHeight===parseFloat(css.lineHeight)&&edit.size===parseFloat(css.fontSize)
+  }),'The native draft needs the same metrics as the chat input');
   await stableHint('draft','#draft');
   await wait('tray');
   assert(await p.evaluate(()=>{
@@ -378,7 +395,7 @@ async function check(browser,html,width,height,dir){
    const text=tray.paint.find(x=>x.k==='text'&&x.value===input.placeholder);
    const record=document.getElementById('record'),r=record.getBoundingClientRect();
    return !tray.taps.length&&!tray.edit.length&&tray.paint.filter(x=>x.k==='image').length>=4&&
-    tray.paint.some(x=>x.k==='box'&&x.gradient)&&text&&text.rtl===(document.querySelector('#stage').dir==='rtl')&&
+    tray.paint.some(x=>x.k==='box'&&x.gradient)&&text?.composer&&text.rtl===(document.querySelector('#stage').dir==='rtl')&&
     getComputedStyle(document.querySelector('#sendForm')).opacity==='0'&&
     record.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
   }),'Stationary tray needs accurate hints, icons, gradient and raw record gestures');

@@ -823,7 +823,9 @@ window.agentPeer=(()=>{
   };
   field.oninput=()=>{pendingReplies.delete(p);update()};
   field.onkeydown=e=>{
-   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&field.value.trim()){e.preventDefault();submit.click()}
+   if(e.key!=='Enter'||e.shiftKey||e.isComposing||e.keyCode===229)return;
+   e.preventDefault();
+   if(!e.repeat&&field.value.trim())submit.click()
   };
   const rule=node('div','gcRule'),latest=latestTracker(stream,field,remaining=>{
    if(!window.geniePrivacy?.incognito()&&view==='chat'&&person===p&&p.unread>remaining)link.seen(p,remaining)

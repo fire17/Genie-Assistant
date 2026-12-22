@@ -2,6 +2,7 @@
    and the shorter visual viewport while the keyboard is in front. */
 @media (max-width:899px), (min-width:900px) and (max-height:499px) and (pointer:coarse){
  #stage #appDock button.webBell{display:none}
+ #stage #glass{--chat-input-min:calc(16px / var(--ratio))}
  #stage #glass :is(input,textarea,select,[contenteditable=true]){
   font-size:max(16px,calc(16px / var(--ratio)));
   scroll-margin-block:10px

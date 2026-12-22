@@ -488,11 +488,11 @@
             },
             {
               "id": "R419",
-              "request": "Use WhatsApp-style Android system typography for conversation text. Keep inbox names for chats and groups at regular weight, including unread rows.",
+              "request": "Use WhatsApp-style Android system typography for conversation text and match it in the typing field in every chat. Keep inbox names for chats and groups at regular weight, including unread rows.",
               "progress": 100,
               "quality": "verified",
-              "priority": 2,
-              "note": "The packed Android layout test checks regular names in both directions, Hebrew and English group text, collapsed stacks, unread counts and open messages. Preview formatting keeps explicit bold text. System font fallback varies by device."
+              "priority": 1,
+              "note": "Packaged chat tests compare the editor with regular messages by face, weight, size and tracking, including paired and provider chats. The Android scene carries system typography to the editor, placeholder and message paint. Hebrew and English inbox tests include groups, stacks and unread rows, with explicit bold formatting preserved. Narrow web views retain a minimum input size to prevent keyboard zoom. Script fallback and keyboard appearance can vary by phone."
             },
             {
               "id": "R442",
@@ -518,11 +518,11 @@
             },
             {
               "id": "R315",
-              "request": "Keep typing into the same field after tapping Send, without a second tap or keyboard restart.",
-              "progress": 95,
+              "request": "Keep typing in the same field after Send in every chat, without a second tap or keyboard restart. Keep the caret and selection in the next draft when delivery updates arrive.",
+              "progress": 97,
               "quality": "good",
               "priority": 0,
-              "note": "Touch tests cover consecutive messages, slow replies, failed sends, agent conversations and mixed routes. The Android lab now types a second draft without refocusing. Verify on physical keyboards and phones with live chats. A loaded search result can now return to Latest during typing without rebuilding the composer or restoring an older draft. Tested focus, reply and selection during a delayed response. In Android 14 lab 50575198282 the second draft appeared with the system keyboard still open on build 183."
+              "note": "A regression test reproduced an Android selection echo restoring sent text. The bridge rejects stale snapshots, flushes pending edits before Send and keeps the editor through unobstructed delivery notices. Touch checks cover WhatsApp and Telegram acknowledgements, failed delivery, mixed routes, paired and provider chats, captionless media and Direct. Returning to Latest also keeps the current selection. Recheck the multiline reset, language changes and rapid typing with physical phone keyboards."
             },
             {
               "id": "R312",

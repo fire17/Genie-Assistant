@@ -818,7 +818,13 @@
     save({id:post.id,text:post.text,at:Date.now(),mine:true,queued:true,media:post.media},true,post.file)
    },'gdRetry')
   }
-  send.addEventListener('pointerdown',event=>{if(document.activeElement===input)event.preventDefault()});
+  // Keep the existing editing session through touch and compatibility
+  // mouse presses, without reopening the keyboard after the write.
+  const keepEditing=event=>{
+   if(event.button===0&&document.activeElement===input)event.preventDefault()
+  };
+  send.addEventListener('pointerdown',keepEditing);
+  send.addEventListener('mousedown',keepEditing);
   const attach=iconButton(compose,l('Attach','צירוף'),clipPath,()=>toggleTray(tray.hidden),'gdAttach');
   function toggleTray(open){
    tray.hidden=!open;attach.setAttribute('aria-expanded',String(open));

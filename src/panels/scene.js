@@ -241,7 +241,7 @@ function geniePanels(host){
      if(tray){
       if(e.id==='draft'&&!e.value&&e.placeholder){
        const left=px(c.paddingLeft),right=px(c.paddingRight),hint=getComputedStyle(e,'::placeholder');
-       add('text',[b[0]+left,b[1],b[2]-left-right,b[3]],{...face,value:e.placeholder,
+       add('text',[b[0]+left,b[1],b[2]-left-right,b[3]],{...face,composer:true,value:e.placeholder,
         color:rgb(hint.color),rtl:c.textAlign==='right',ellipsis:true})
       }
       return
@@ -249,7 +249,8 @@ function geniePanels(host){
      if(e.matches('input:not([type]),input:is([type=text],[type=search],[type=tel],[type=number]),textarea')&&!e.disabled&&!e.readOnly&&rect.width){
       const state=edits.get(e)||{v:0};
       layer.edit.push({id:bind(e),b,...face,hint:e.placeholder,search:e.id==='searchBox'||undefined,value:e.value,name:e.getAttribute('aria-label')||e.placeholder,
-       uiRtl:e.id==='searchBox'?stage.dir==='rtl':undefined,
+       composer:e.id==='draft'||undefined,lineHeight:e.id==='draft'?px(c.lineHeight):undefined,
+       uiRtl:e.id==='searchBox'||e.id==='draft'?stage.dir==='rtl':undefined,
        hintColor:0,v:state.v,max:e.maxLength,number:e.type==='number',lines:e.tagName==='TEXTAREA',
        start:e.selectionStart,end:e.selectionEnd,focus:e===document.activeElement,
        pad:[c.paddingLeft,c.paddingTop,c.paddingRight,c.paddingBottom].map(px)})
@@ -327,7 +328,7 @@ function geniePanels(host){
        b[0]=box(rect)[0];b[2]=round(rect.width*scale);ellipsis=true
       }
       if(c.whiteSpace==='normal'||c.whiteSpace==='nowrap')value=value.replace(/\s+/g,' ').trim();
-      if(value)add('text',b,{...face,value,ellipsis})
+      if(value)add('text',b,{...face,value,ellipsis,composer:kind==='history'&&!!e.closest('.caption')||undefined})
      })
     }
     if(full&&e.matches('.callEvent')){
@@ -378,10 +379,21 @@ function geniePanels(host){
     Math.abs(frame(sheet).left-frame(glass).left)>.45||Number(style(sheet).opacity)<.995;
    if(moving)setTimeout(schedule,48)
   }
-  const gated=document.body.hasAttribute('data-lab')||glass.hasAttribute('data-reordering')||stage.hasAttribute('data-wa-screen')||moving||floatLayer.hasAttribute('data-arriving')||floatLayer.hasAttribute('data-motion')||floatLayer.hasAttribute('data-leaving')||document.hidden||stage.hasAttribute('data-setup')||!hidden('phoneToast')||!hidden('clockAlert')||
-   !hidden('menu')||!hidden('picture')||!hidden('pickBar')||!hidden('localHideUndo')||!hidden('waUpload')||!hidden('chatActions')||!hidden('emojis')||!hidden('chatInfo')||!hidden('agentPanel')||!hidden('notice')||!hidden('gcLayer');
+  const statusVisible=!hidden('phoneToast')||!hidden('notice');
+  const gated=document.body.hasAttribute('data-lab')||glass.hasAttribute('data-reordering')||stage.hasAttribute('data-wa-screen')||moving||floatLayer.hasAttribute('data-arriving')||floatLayer.hasAttribute('data-motion')||floatLayer.hasAttribute('data-leaving')||document.hidden||stage.hasAttribute('data-setup')||!hidden('clockAlert')||
+   !hidden('menu')||!hidden('picture')||!hidden('pickBar')||!hidden('localHideUndo')||!hidden('waUpload')||!hidden('chatActions')||!hidden('emojis')||!hidden('chatInfo')||!hidden('agentPanel')||!hidden('gcLayer');
   if(!gated&&performance.now()>=settling){
-   if(!hidden('floatLayer')&&!floatLayer.hasAttribute('data-motion')){
+   if(statusVisible){
+    // A delivery notice needs the browser history beneath it. Keep the
+    // existing native editor and Send target if the bar is unobstructed.
+    if(painted.has(by('draft'))&&hidden('floatLayer')&&hidden('voiceNote')){
+     const bar=frame(by('sendForm'));
+     if(['phoneToast','notice'].every(id=>hidden(id)||frame(by(id)).bottom<=bar.top||frame(by(id)).top>=bar.bottom)){
+      layer(by('draft'),'draft');
+      if(!glass.hasAttribute('data-feed-route'))layer(by('send'),'send')
+     }
+    }
+   }else if(!hidden('floatLayer')&&!floatLayer.hasAttribute('data-motion')){
     // Preserve the animated opal material, shaded grips and privileged controls.
     if(widgetKind!=='settings'&&hidden('floatPill')){
      if(floatLayer.hasAttribute('data-compact')){
@@ -408,8 +420,7 @@ function geniePanels(host){
      // subtitle and its touch targets back to the WebView until idle.
      if(!q('#who small[data-activity]'))layer(q('#room .roomHead'),'header');
      const history=by('history');
-     // PanelInk has a fixed Heebo face. Keep linked message text on the
-     // same surface as the system-font inbox, even in plain text threads.
+     // Keep linked message text on the same surface as the system-font inbox.
      const sharedText=host.rawInbox&&(active?.wa||active?.feed);
      nativeHistory=!sharedText&&hidden('recentShot')&&history.querySelectorAll('.waPreview .waThumb').length<=16&&
       !history.querySelector('.post[data-outgoing-media],.sendPop,audio,canvas,.mediaAlbum,.waShared,.post[data-feed=telegram] .waVisual,.post[data-feed=telegram] .waDoc,.waFormatted,.waPoll,.waDocText,.waMedia,.notePlayer,.voiceBubble,[data-jump],[data-quote-focus]');
@@ -490,6 +501,9 @@ function geniePanels(host){
   if(!e?.isConnected||!e.matches('textarea,input')||e.disabled||e.readOnly)return;
   const before=edits.get(e)?.v||0;
   if(rev<before)return;
+  // A native text change advances the revision. Selection-only callbacks
+  // can still carry the old string after Send or a draft switch.
+  if(e.id==='draft'&&rev===before&&value!==e.value)return;
   edits.set(e,{v:rev});
   if(value!==e.value){
    e.value=e.maxLength>0?value.slice(0,e.maxLength):value;

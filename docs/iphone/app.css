@@ -347,7 +347,7 @@ main.focused:not(.closeup) #stage{width:100%;max-width:none}
 .post{position:relative;width:fit-content;max-width:83%;margin-top:12px;-webkit-tap-highlight-color:transparent}
 .post.mine{margin-inline-start:auto}
 .post.mine+.mine,.post.received+.received{margin-top:5px}
-.bubble{font-size:16.6px;padding:10px 13px 7px;position:relative;letter-spacing:-.007em;line-height:1.44;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:21px 21px 6px 21px;background:linear-gradient(135deg,#ebf7ff2a,#cfdbff19);box-shadow:inset 0 0 0 1px #ecf5ff37,0 4px 10px #10112616;cursor:pointer;transition:filter .12s;min-width:78px}
+.bubble{font-size:var(--chat-size);padding:10px 13px 7px;position:relative;letter-spacing:var(--chat-tracking);line-height:1.44;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:21px 21px 6px 21px;background:linear-gradient(135deg,#ebf7ff2a,#cfdbff19);box-shadow:inset 0 0 0 1px #ecf5ff37,0 4px 10px #10112616;cursor:pointer;transition:filter .12s;min-width:78px}
 .bubble:hover{filter:brightness(1.08)}
 .post[data-jump] .bubble{outline:1.5px solid #bdfff6af;outline-offset:2px}
 .mine .bubble{border-radius:21px 21px 21px 6px;background:linear-gradient(120deg,#a9f4f1f2,#c7e7fff7 47%,#dbd4fffa);color:#121b37;box-shadow:inset 0 0 0 1px #ffffff8c,0 4px 10px #1011262a}
@@ -369,7 +369,7 @@ main.focused:not(.closeup) #stage{width:100%;max-width:none}
 :is(#sendForm,.chatBar),:is(#messageField,.chatField),#quoteBox,#emojis{display:flex;align-items:center;gap:7px}
 :is(#sendForm,.chatBar){align-items:flex-end}
 :is(#messageField,.chatField){flex:1;min-width:0;background:linear-gradient(115deg,#e5e8ff20,#d3e9ff13);border-radius:24px;min-height:46px;padding:3px 13px 3px 4px;box-shadow:inset 0 0 0 1px #f6faff26}
-:is(#draft,.chatDraft){resize:none;font-family:Heebo,sans-serif;line-height:23px;max-height:115px;min-height:23px;scrollbar-width:thin;scrollbar-color:#cfdefc99 transparent;white-space:pre-wrap}
+:is(#draft,.chatDraft){resize:none;line-height:23px;max-height:115px;min-height:23px;scrollbar-width:thin;scrollbar-color:#cfdefc99 transparent;white-space:pre-wrap}
 :is(#draft,.chatDraft):placeholder-shown{direction:inherit}
 #glass :is(#happy,.chatEmoji){width:36px;height:36px;color:#e9ecff}
 #glass :is(#photo,.chatFile){width:36px;height:46px}
@@ -4805,13 +4805,21 @@ audio.waMedia[hidden]{display:none!important}
 /* Noto Color Emoji has the same origin as Android's default emoji artwork.
    Keep the original Unicode message, selection offsets and accessibility tree. */
 
-#glass{--glyphs:GenieEmoji,'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif}
+:root{
+ --glyphs:GenieEmoji,'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif;
+ --chat-face:Roboto,"Noto Sans Hebrew",system-ui,var(--glyphs);
+ --chat-size:16.6px;--chat-tracking:-.007em
+}
 /* Prefer the installed Android text faces. Keep platform fallback for other
    scripts and the existing emoji chain for unsupported sequences. */
 #glass :is(.meta strong,.meta time,.summary small,#who strong,#who small,.caption,.gcText,.snippet,.stamp,#quoteBox span){
- font-family:Roboto,"Noto Sans Hebrew",system-ui,var(--glyphs)
+ font-family:var(--chat-face)
 }
-#glass :is(.waReactions,.face,#draft,#emojiSearch,.selReact button){
+#stage #glass :is(#draft,.chatDraft,.gaCaption,.selEdit,#waUpload textarea){
+ font-family:var(--chat-face);font-weight:400;letter-spacing:var(--chat-tracking);
+ font-size:max(var(--chat-size),var(--chat-input-min,0px))
+}
+#glass :is(.waReactions,.face,#emojiSearch,.selReact button){
  font-family:Heebo,var(--glyphs)
 }
 #emojis[hidden],#emojis [hidden]{display:none!important}
@@ -6144,6 +6152,7 @@ html:not([data-genie-install]) body main #stage{
 #stage #glass #picture img{max-height:calc(var(--usable) - 80px)}
 #stage #dockPage .waLog button[data-blocked]{opacity:.42;cursor:default}
 #stage #glass :is(input,textarea,[contenteditable="true"]){-webkit-user-select:text;user-select:text;touch-action:auto;font-size:16px}
+#stage #glass #genieDirect .gdCompose textarea{font-size:var(--chat-size)}
 #stage :is(#stripe,#voiceStrip){pointer-events:none}
 #stage[data-ime] :is(#voiceStrip,#stripe){transition:none!important}
 #stage #menu{top:calc(var(--content-top) + 52px);max-height:calc(100% - var(--content-top) - 66px);width:min(290px,90%)}
@@ -6445,6 +6454,9 @@ html:has(#genieDirect[open]){overflow:hidden}
 #genieDirect .gdStream>div:first-child{margin-top:auto}
 #genieDirect .gdMine{align-self:end;background:linear-gradient(115deg,#a7f0ed,#d5d2ff);border-end-end-radius:6px!important;color:#122041}
 #genieDirect .gdTheirs{align-self:start;background:#dbeaff18;border-end-start-radius:6px!important}
+#genieDirect .gdStream>div>span,#genieDirect .gdCompose textarea{
+ font-family:var(--chat-face,system-ui);font-size:var(--chat-size,16.6px);font-weight:400;letter-spacing:var(--chat-tracking,-.007em)
+}
 #genieDirect .gdStream>div>span{display:block;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 #genieDirect .gdStream small{margin-inline-start:auto;font-size:.76em;opacity:.78;direction:ltr;display:flex;align-items:center;gap:4px;line-height:1.4;white-space:nowrap}
 #genieDirect .gdStream small bdi{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
@@ -6632,6 +6644,7 @@ html:has(#genieDirect[open]){overflow:hidden}
    and the shorter visual viewport while the keyboard is in front. */
 @media (max-width:899px), (min-width:900px) and (max-height:499px) and (pointer:coarse){
  #stage #appDock button.webBell{display:none}
+ #stage #glass{--chat-input-min:calc(16px / var(--ratio))}
  #stage #glass :is(input,textarea,select,[contenteditable=true]){
   font-size:max(16px,calc(16px / var(--ratio)));
   scroll-margin-block:10px

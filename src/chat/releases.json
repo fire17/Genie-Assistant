@@ -1,5 +1,13 @@
 [
   {
+    "version": 236,
+    "title": {"he": "ממשיכים להקליד אחרי שליחה", "en": "Keep typing after Send"},
+    "changes": {
+      "he": ["אחרי שליחה אפשר להמשיך להקליד מיד. אישור מאוחר לא מזיז את הסמן בטיוטה הבאה.", "גופן ההקלדה תואם לגופן ההודעות בשיחות עם אנשים ועם סוכנים, בעברית ובאנגלית."],
+      "en": ["Start the next message immediately. A late delivery update keeps the cursor in place in your new draft.", "Typed text matches the messages in personal, group and agent chats in both Hebrew and English."]
+    }
+  },
+  {
     "version": 235,
     "title": {"he": "כותרת נקייה יותר", "en": "A simpler header"},
     "changes": {

@@ -224,8 +224,10 @@ async function exercise(browser,file,dir,chatTools){
   await wait('#providerSend:enabled');await layout('media');assert.deepEqual(await sends(),[]);
   assert.ok(await q('#providerSwitch').isDisabled());assert.ok(await q('#providerModel').isDisabled());
   await page.evaluate(()=>phoneMock.holdSend=true);
+  await q('#providerDraft').focus();
   await tap('#providerSend');
   await wait('#providerHistory .mine .waReceipt[data-status="1"]');
+  assert(await q('#providerDraft').evaluate(el=>document.activeElement===el),'keep the keyboard for captionless sends');
   assert.equal(await q('#providerHistory .mine .waPreview').count(),2);
   const pendingImage=await q('#providerHistory .mine .waPreview img').last().elementHandle();
   await page.evaluate(()=>phoneMock.finishSend());

@@ -1400,13 +1400,15 @@ draft.oninput=updateDraft;
 // Keep the editing session through the Send → microphone swap. Do this
 // during the press, never by stealing focus back after a network reply.
 function keepTypingOnSend(button,field){
- button.addEventListener('pointerdown',e=>{
-  if(e.isPrimary&&e.button===0&&field.value.trim()&&
+ function preserve(e){
+  if(e.isPrimary!==false&&e.button===0&&
     (document.activeElement===field||field.hasAttribute('data-platform-paint')))e.preventDefault()
- })
+ }
+ button.addEventListener('pointerdown',preserve);
+ button.addEventListener('mousedown',preserve)
 }
 keepTypingOnSend(by('send'),draft);
-draft.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!by('send').disabled)by('sendForm').requestSubmit()}};
+draft.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(!e.repeat&&!by('send').disabled)by('sendForm').requestSubmit()}};
 by('sendForm').onsubmit=e=>{
  e.preventDefault();const text=draft.value.trim();if(!active||draft.readOnly||(!text&&!previewURL))return;
  if(window.chatFeeds?.submit(active,text,replyTarget))return;

@@ -35,6 +35,13 @@ const html=require('../src/chat/build.cjs')();
   const finish=(i,id,error)=>p.evaluate(({i,id,error})=>sent[i].finish(error?{error}:{id,cached:true,at:Date.now()}),{i,id,error});
   const send=async text=>{await editor.fill(text);await tap('#send')};
   await open('River');
+  const face=el=>el.evaluate(e=>{
+   const c=getComputedStyle(e);
+   return [c.fontFamily,c.fontSize,c.fontWeight,c.letterSpacing]
+  });
+  const caption=p.locator('#history .post .caption').first();
+  await caption.waitFor();
+  assert.deepEqual(await face(editor),await face(caption),'Type with the same face, size and tracking as sent text');
   await send('Slow');await status('Slow',1);
   assert.equal(await editor.inputValue(),'');
   assert(await editor.evaluate(e=>e===document.activeElement));
@@ -43,8 +50,11 @@ const html=require('../src/chat/build.cjs')();
   const pendingSize=await size();
   assert(await original.evaluate(el=>el.inert&&!el.dataset.waId));
   await p.keyboard.insertText('Next');await tap('#send');await status('Next',1);
+  await p.keyboard.insertText('טיוטה 123');
+  await editor.evaluate(el=>el.setSelectionRange(1,4));
   await finish(1,'second');await status('Next',2);await status('Slow',1);
   await finish(0,'first');await status('Slow',2);
+  assert.deepEqual(await editor.evaluate(el=>[el.value,el===document.activeElement,el.selectionStart,el.selectionEnd]),['טיוטה 123',true,1,4]);
   assert.deepEqual(await size(),pendingSize);
   assert(await original.evaluate(el=>el.isConnected&&!el.inert&&el.dataset.waId==='first'));
   assert.deepEqual(await p.locator('#history .post.mine .caption').allTextContents(),['Slow','Next']);

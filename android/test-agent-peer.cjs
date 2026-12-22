@@ -176,8 +176,17 @@ async function run(browser,dir,recording=false){
  assert.equal(await q('.gcEdit textarea').inputValue(),'Local draft');
  assert.equal(await portrait('.gcWho'),claude);
  const sendText=async value=>{await q('.gcEdit textarea').fill(value);await tap('.gcEdit .gcSend')};
- // Hold the real outbox write while the user edits or reopens the same chat.
  const draft=q('.gcEdit textarea');
+ const face=el=>el.evaluate(e=>{
+  const c=getComputedStyle(e);
+  return [c.fontFamily,c.fontSize,c.fontWeight,c.letterSpacing]
+ });
+ assert.deepEqual(await face(draft),await face(q('.gcBubble .gcText').first()),'agent input matches message typography');
+ await draft.focus();
+ for(const keys of [{keyCode:229},{isComposing:true},{repeat:true}])
+  await draft.dispatchEvent('keydown',{key:'Enter',...keys});
+ assert.equal(await draft.inputValue(),'Local draft','IME confirmation and key repeats must not send a draft');
+ // Hold the real outbox write while the user edits or reopens the same chat.
  const holdReply=async()=>{
   await q('.gcReplyNote').evaluate(button=>button.click());
   await p.evaluate(()=>{
@@ -200,8 +209,9 @@ async function run(browser,dir,recording=false){
  assert.equal(await q('.gcMine').count(),0,'a rolled back message cannot stay in the timeline');
  assert(await q('.gcEdit .gcSend').isEnabled());
  await tap('.gcUnquote');
- await holdReply();await draft.fill('A new thought');await rejectWrite();
+ await holdReply();await draft.fill('A new thought');await draft.evaluate(el=>el.setSelectionRange(2,5));await rejectWrite();
  assert.equal(await draft.inputValue(),'A new thought');
+ assert.deepEqual(await draft.evaluate(el=>[document.activeElement===el,el.selectionStart,el.selectionEnd]),[true,2,5]);
  assert.equal(await q('.gcQuotedNote').count(),0,'do not attach an old quote to a new draft');
  await holdReply();await draft.fill('Edited');await draft.fill('');await rejectWrite();
  assert.equal(await draft.inputValue(),'','respect an explicit clear');
@@ -226,6 +236,8 @@ async function run(browser,dir,recording=false){
  await sendText('**Sample text**');
  const pendingText=await q('.gcMine').elementHandle();
  assert(await q('.gcEdit textarea').evaluate(el=>el===document.activeElement),'agent Send dropped keyboard focus');
+ assert(await draft.evaluate(el=>!el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',repeat:true,cancelable:true}))),
+  'holding Enter must not insert a blank line after sending');
  await confirm('text','stored',label('נשמר במחשב','Saved on computer'));
  assert.equal(await text('.gcMine .gcText strong'),'Sample text');
  assert(await pendingText.evaluate(e=>e.isConnected&&e.querySelector('.waReceipt').dataset.status==='2'));

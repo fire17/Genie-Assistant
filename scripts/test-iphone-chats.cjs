@@ -173,6 +173,11 @@ async function test(b){
  await p.locator('#stage:not([data-ime])').waitFor();
  await click('#send');
  await p.locator('#history :text("Offline note")').first().waitFor();
+ assert(await p.evaluate(()=>{
+  const field=document.getElementById('draft'),input=getComputedStyle(field),message=getComputedStyle(document.querySelector('#history .caption'));
+  return field===document.activeElement&&field.selectionStart===0&&field.selectionEnd===0&&
+   input.fontFamily===message.fontFamily&&input.letterSpacing===message.letterSpacing&&input.fontSize===message.fontSize
+ }),'Keep the editor active and match the message type after Send');
  await p.locator('#attach').setInputFiles(path.join(__dirname,'../docs/iphone/icon-180.png'));
  await click('#send');await p.fill('#draft','Unsent draft');await click('#leaveRoom');
  await p.locator('#chatRows :text("Unsent draft")').first().waitFor();

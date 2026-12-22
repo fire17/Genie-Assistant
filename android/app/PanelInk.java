@@ -48,6 +48,12 @@ final class PanelInk {
         }catch(Exception e){f=Typeface.create(Typeface.DEFAULT,weight,false);}
         faces.put(weight,f);return f;
     }
+    // The chat editor, its placeholder and message text share Android's
+    // sans-serif family and script fallbacks, including Hebrew and emoji.
+    Typeface textFace(JSONObject spec){
+        int weight=spec.optInt("weight",400);
+        return spec.optBoolean("composer")?Typeface.create(Typeface.DEFAULT,Math.max(100,Math.min(900,weight)),false):font(weight);
+    }
     private FontFamily family(String lang,int weight)throws IOException{
         Font font=new Font.Builder(assets,"fonts/"+lang+".ttf").setWeight(weight)
             .setFontVariationSettings("'wght' "+weight).build();
@@ -117,7 +123,7 @@ final class PanelInk {
             case "text":{
                 String value=o.getString("value");
                 float size=(float)o.getDouble("size"),spacing=(float)o.getDouble("spacing")/Math.max(1,size);
-                Typeface face=font(o.getInt("weight"));
+                Typeface face=textFace(o);
                 ink.setTypeface(face);ink.setTextSize(size);ink.setLetterSpacing(spacing);
                 boolean truncate=o.optBoolean("ellipsis");
                 String text=truncate?TextUtils.ellipsize(value,ink,r.width(),TextUtils.TruncateAt.END).toString():value;

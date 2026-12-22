@@ -473,8 +473,11 @@ final class NativePanels extends FrameLayout {
         if(!(editor instanceof PanelEdit))return false;
         Layer draft=active.get(((PanelEdit)editor).key);
         if(draft==null||draft.sendHit==null)return false;
-        return draft.sendHit.contains((down.getX()-draft.outer.getX())/scale,
-            (down.getY()-draft.outer.getY())/scale);
+        if(!draft.sendHit.contains((down.getX()-draft.outer.getX())/scale,
+            (down.getY()-draft.outer.getY())/scale))return false;
+        // A raw Send gesture can arrive in the same loop as the final IME edit.
+        ((PanelEdit)editor).flushComposer();
+        return true;
     }
     void abandon(){
         synchronized(lock){transaction++;queued=null;accepted.clear();}
@@ -711,7 +714,16 @@ final class NativePanels extends FrameLayout {
                     if(t.optBoolean("hold")&&(t.has("bubble")||"contacts".equals(spec.optString("kind"))))
                         b.setOnTouchListener(new HorizontalSwipe(id,content instanceof HistorySurface?
                             (HistorySurface)content:null,t.optInt("bubble")));
-                    b.setTag(id);b.setOnClickListener(v->event(id,"tap",0));
+                    boolean send="send".equals(spec.optString("kind"));
+                    b.setTag(id);b.setOnClickListener(v->{
+                        // Preserve the IME's last committed character even if the
+                        // coalesced edit callback is queued behind the click.
+                        if(send){
+                            View editor=NativePanels.this.findFocus();
+                            if(editor instanceof PanelEdit)((PanelEdit)editor).flushComposer();
+                        }
+                        event(id,"tap",0);
+                    });
                     // Let Android use the system long-press timeout, accessibility
                     // action and touch slop. ScrollView cancels the press on drag.
                     if(t.optBoolean("hold"))b.setOnLongClickListener(v->{

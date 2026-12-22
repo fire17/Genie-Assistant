@@ -450,13 +450,24 @@ try:
         tap_box(typing,'record')
         empty=settled(s,'draft',True,lambda v:v['record'][2]>0 and not v['panels'].get('send'))
         if not empty['typing'] or not empty['record'][2]:raise AssertionError('Send did not clear the draft with the keyboard open')
-        adb('input','text','y')
-        second=settled(s,'send',True)
-        report['typingAfterSend']=bool(second['typing'] and second['panels'].get('send') and
+        # A wrapped draft needs to shrink back to one line without losing
+        # the live input connection or leaving the next caret scrolled offscreen.
+        adb('input','text','y'*48)
+        second=settled(s,'send',True,lambda v:v['input'][3]>empty['input'][3])
+        if not second['panels'].get('send') or second['input'][3]<=empty['input'][3]:
+            raise AssertionError('Could not type a wrapped draft after Send')
+        tap_box(typing,'record')
+        reset=settled(s,'draft',True,lambda v:v['record'][2]>0 and not v['panels'].get('send'))
+        if not reset['typing'] or not reset['record'][2] or reset['input']!=empty['input']:
+            raise AssertionError('Wrapped draft did not return to the empty composer bounds')
+        adb('input','text','z')
+        third=settled(s,'send',True)
+        report['typingAfterSend']=bool(third['typing'] and third['panels'].get('send') and
             'mInputShown=true' in adb('dumpsys','input_method'))
         if not report['typingAfterSend']:raise AssertionError('Typing after Send required refocusing the editor')
         adb('input','keyevent','KEYCODE_DEL')
-        settled(s,'draft',True,lambda v:v['record'][2]>0)
+        cleared=settled(s,'draft',True,lambda v:v['record'][2]>0)
+        if not cleared['record'][2]:raise AssertionError('A previous draft resurfaced after Send')
         stage='chatKeyboard'
         if report['imeShown'] or typing['typing']:adb('input','keyevent','KEYCODE_BACK')
         time.sleep(.9)

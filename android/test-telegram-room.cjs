@@ -127,7 +127,9 @@ async function checkLogo(parent,size){
    const optimistic=posts.filter({has:p.locator('.caption',{hasText:/^hi$/})});
    await optimistic.locator('.waReceipt[data-status="1"]').waitFor();
    assert(await optimistic.evaluate(el=>{window.sentRow=el;return el.inert}));
-   await p.fill('#draft','next draft');
+   assert(await p.locator('#draft').evaluate(el=>el===document.activeElement&&el.selectionStart===0&&el.selectionEnd===0));
+   await p.keyboard.insertText('next draft');
+   await p.locator('#draft').evaluate(el=>el.setSelectionRange(2,5));
    // A thread update can arrive ahead of the send result.
    await p.evaluate(()=>{
     window.echo={id:'3',mine:true,text:'hi',at:Date.now(),replyTo:'2',receipt:{status:2}};
@@ -137,7 +139,7 @@ async function checkLogo(parent,size){
    await p.evaluate(()=>ack());
    await optimistic.locator('.waReceipt[data-status="2"]').waitFor();
    assert(await optimistic.evaluate(el=>el===sentRow&&!el.inert));
-   assert.equal(await p.inputValue('#draft'),'next draft');
+   assert.deepEqual(await p.locator('#draft').evaluate(el=>[el.value,el===document.activeElement,el.selectionStart,el.selectionEnd]),['next draft',true,2,5]);
    await p.fill('#draft','');
    await hold();await action('quick').tap();await p.locator('#pickBar .selReact button').first().tap();
    const [reaction]=await calls('react');

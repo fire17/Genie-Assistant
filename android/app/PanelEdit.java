@@ -18,7 +18,8 @@ final class PanelEdit extends EditText {
     private boolean applying=true;
     private final NativePanels owner;
     private int version;
-    private final boolean search;
+    private final boolean search,composer;
+    private int lineHeight;
     private float scale;
     private boolean uiRtl;
     private ContentObserver keyboardObserver;
@@ -30,7 +31,7 @@ final class PanelEdit extends EditText {
         setIncludeFontPadding(false);setSaveEnabled(false);
         setHint(o.optString("hint"));setContentDescription(o.optString("name"));
         boolean lines=o.optBoolean("lines");
-        search=o.optBoolean("search");
+        search=o.optBoolean("search");composer=o.optBoolean("composer");
         setSingleLine(!lines);
         setInputType(o.optBoolean("number")?InputType.TYPE_CLASS_NUMBER:InputType.TYPE_CLASS_TEXT|
             InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|(lines?InputType.TYPE_TEXT_FLAG_MULTI_LINE:0));
@@ -42,20 +43,19 @@ final class PanelEdit extends EditText {
         });
         int max=o.optInt("max",-1);
         if(max>0)setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});
-        setTypeface(owner.art.font(o.optInt("weight",400)));
+        setTypeface(owner.art.textFace(o));
         setTextSize(TypedValue.COMPLEX_UNIT_PX,(float)o.getDouble("size")*scale);
         setLetterSpacing((float)(o.optDouble("spacing",0)/o.getDouble("size")));
         updatePadding(o.getJSONArray("pad"));
         setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
         setTextAlignment(search?TEXT_ALIGNMENT_GRAVITY:TEXT_ALIGNMENT_TEXT_START);
-        if(search){
+        if(search||composer){
             uiRtl=o.optBoolean("uiRtl",o.optBoolean("rtl"));
-            setHorizontallyScrolling(false);
-            setMaxLines(1);
-            alignSearch();
+            if(search){setHorizontallyScrolling(false);setMaxLines(1);}
+            alignCaret();
         }
         setOnFocusChangeListener((v,focused)->{
-            if(search)watchKeyboard(focused);
+            if(search||composer)watchKeyboard(focused);
             if(!focused)owner.event(key,"blur",0);
         });
         applying=false;
@@ -80,14 +80,15 @@ final class PanelEdit extends EditText {
             return TextUtils.getLayoutDirectionFromLocale(locale)==LAYOUT_DIRECTION_RTL;
         }catch(SecurityException unavailable){return uiRtl;}
     }
-    private void alignSearch(){
+    private void alignCaret(){
         // Android lays out even a transparent hint. Pin the empty cursor
-        // independently of it, then let the query's first strong letter lead.
+        // independently of it, then let each paragraph's first strong letter lead.
+        if(composer)setTextAlignment(length()==0?TEXT_ALIGNMENT_GRAVITY:TEXT_ALIGNMENT_TEXT_START);
         if(length()==0){
             boolean rtl=keyboardRtl();
             setGravity(Gravity.CENTER_VERTICAL|(rtl?Gravity.RIGHT:Gravity.LEFT));
             setTextDirection(rtl?TEXT_DIRECTION_RTL:TEXT_DIRECTION_LTR);
-            if(getScrollX()!=0)scrollTo(0,0);
+            if(getScrollX()!=0||getScrollY()!=0)scrollTo(0,0);
         }else{
             setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
             setTextDirection(uiRtl?TEXT_DIRECTION_FIRST_STRONG_RTL:TEXT_DIRECTION_FIRST_STRONG_LTR);
@@ -101,17 +102,18 @@ final class PanelEdit extends EditText {
         if(!focused)return;
         keyboardObserver=new ContentObserver(getHandler()){
             @Override public void onChange(boolean self){
-                if(isFocused()&&length()==0)alignSearch();
+                if(isFocused()&&length()==0)alignCaret();
             }
         };
         try{
             for(String name:new String[]{Settings.Secure.DEFAULT_INPUT_METHOD,Settings.Secure.SELECTED_INPUT_METHOD_SUBTYPE})
                 getContext().getContentResolver().registerContentObserver(Settings.Secure.getUriFor(name),false,keyboardObserver);
         }catch(SecurityException unavailable){watchKeyboard(false);}
-        alignSearch();
+        alignCaret();
     }
     @Override protected void onDetachedFromWindow(){
-        if(search)watchKeyboard(false);
+        removeCallbacks(changed);
+        if(search||composer)watchKeyboard(false);
         super.onDetachedFromWindow();
     }
     private void hide(){getContext().getSystemService(InputMethodManager.class).hideSoftInputFromWindow(getWindowToken(),0);}
@@ -119,7 +121,11 @@ final class PanelEdit extends EditText {
         // Geometry belongs to the current window, even if newer text is
         // still travelling from this EditText to the shared renderer.
         float size=(float)o.getDouble("size")*ratio;
-        if(getTextSize()!=size)setTextSize(TypedValue.COMPLEX_UNIT_PX,size);
+        if(getTextSize()!=size){setTextSize(TypedValue.COMPLEX_UNIT_PX,size);lineHeight=0;}
+        if(composer){
+            int height=Math.round((float)o.optDouble("lineHeight",0)*ratio);
+            if(height>0&&lineHeight!=height){setLineHeight(height);lineHeight=height;}
+        }
         scale=ratio;
         updatePadding(o.getJSONArray("pad"));
         if(o.optInt("v")<version)return;
@@ -130,10 +136,10 @@ final class PanelEdit extends EditText {
         if(!TextUtils.equals(getHint(),o.optString("hint")))setHint(o.optString("hint"));
         boolean rtl=o.optBoolean("uiRtl",o.optBoolean("rtl"));
         setLayoutDirection(rtl?LAYOUT_DIRECTION_RTL:LAYOUT_DIRECTION_LTR);
-        if(search){
+        if(search||composer){
             if(uiRtl!=rtl){
                 uiRtl=rtl;
-                alignSearch();
+                alignCaret();
             }
         }else setTextDirection(rtl?TEXT_DIRECTION_FIRST_STRONG_RTL:TEXT_DIRECTION_FIRST_STRONG_LTR);
         applying=true;
@@ -143,11 +149,17 @@ final class PanelEdit extends EditText {
             // Clear a submitted draft in the existing editable. Replacing
             // the input buffer mid-composition can disconnect a live IME.
             if(text.isEmpty()&&isFocused()){
-                BaseInputConnection.removeComposingSpans(getText());
-                getText().clear();
-            }else setText(text);
-            setSelection(Math.min(length(),Math.max(0,o.optInt("start",length()))),
-                Math.min(length(),Math.max(0,o.optInt("end",length()))));
+                beginBatchEdit();
+                try{
+                    BaseInputConnection.removeComposingSpans(getText());
+                    getText().clear();
+                    setSelection(0);
+                }finally{endBatchEdit();}
+            }else{
+                setText(text);
+                setSelection(Math.min(length(),Math.max(0,o.optInt("start",length()))),
+                    Math.min(length(),Math.max(0,o.optInt("end",length()))));
+            }
         }
         if(o.optBoolean("focus")&&!isFocused())post(()->{if(isAttachedToWindow()&&requestFocus())
             getContext().getSystemService(InputMethodManager.class).showSoftInput(this,InputMethodManager.SHOW_IMPLICIT);});
@@ -155,15 +167,18 @@ final class PanelEdit extends EditText {
     }
     @Override protected void onTextChanged(CharSequence text,int start,int before,int after){
         super.onTextChanged(text,start,before,after);
-        if(search&&(length()==0||(length()==after&&before==0))){
-            setHorizontallyScrolling(length()>0);
-            alignSearch();
+        if((search||composer)&&(length()==0||(length()==after&&before==0))){
+            if(search)setHorizontallyScrolling(length()>0);
+            alignCaret();
         }
         if(owner!=null&&!applying){version++;removeCallbacks(changed);post(changed);}
     }
     @Override protected void onSelectionChanged(int start,int end){
         super.onSelectionChanged(start,end);
         if(owner!=null&&!applying&&isFocused()){removeCallbacks(changed);post(changed);}
+    }
+    void flushComposer(){
+        if(composer&&isAttachedToWindow()&&getHandler().hasCallbacks(changed))publish(false);
     }
     void publish(boolean commit){
         removeCallbacks(changed);
