@@ -1,5 +1,13 @@
 [
   {
+    "version": 255,
+    "title": {"he": "חיפוש ללא מסגרת", "en": "Borderless search"},
+    "changes": {
+      "he": ["הסרנו את קו המתאר משדה החיפוש במסך הראשי. בזמן ההקלדה הזכוכית המגדלת משנה צבע."],
+      "en": ["Inbox search now has no outline. The magnifying glass changes color when the field is active."]
+    }
+  },
+  {
     "version": 254,
     "title": {"he": "כניסה רגילה ל־Codex", "en": "Standard Codex sign-in"},
     "changes": {

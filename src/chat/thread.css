@@ -8,6 +8,10 @@
 #glass #inboxMore{width:34px}
 #inboxMore svg,#roomMore svg{transform:rotate(90deg)}
 #inbox .lookup{position:relative;margin:2px var(--inbox-edge) 5px;min-height:39px;border-radius:17px}
+/* Keep inbox search flush with Main, including during keyboard focus. */
+#inbox .sourceShelf .lookup{box-shadow:none}
+#inbox .sourceShelf .lookup:focus-within{background-color:#0b122d70}
+#inbox .sourceShelf .lookup:focus-within>[data-i=search]{color:var(--ice)}
 #inbox .lookup>[data-i]{pointer-events:none}
 #inbox #searchBox{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;text-align:start}
 #stage[dir=ltr] #searchBox{padding:0 13px 0 41px}

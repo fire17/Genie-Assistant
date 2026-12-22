@@ -287,7 +287,16 @@ async function checkPicker(page,native,dir,touch){
  assert.equal(await page.locator('#contacts').evaluate(el=>el.scrollTop),0);
  await list.tap();assert.equal(await page.locator('#chatRows .contact').count(),1);
  const inboxSearch=page.locator('#searchBox'),memberSearch=page.locator('.listBody input[type=search]');
+ const searchStyle=()=>inboxSearch.evaluate(input=>{
+  const field=input.closest('.lookup'),style=getComputedStyle(field);
+  return {edge:[style.boxShadow,style.borderWidth,style.outlineStyle],icon:getComputedStyle(field.querySelector('label')).color}
+ });
+ const idle=await searchStyle();
+ assert.deepEqual(idle.edge,['none','0px','none'],'No rim around inbox search');
  await inboxSearch.fill('Example 0');
+ const focused=await searchStyle();
+ assert.deepEqual(focused.edge,idle.edge);
+ assert.notEqual(focused.icon,idle.icon,'The search icon indicates keyboard focus');
  await page.waitForFunction(()=>window.waChat.query==='Example 0'&&waChat.rows.length===1);
  await list.tap();await memberSearch.fill('Example 1');
  const member=page.locator('.listMember[aria-pressed=true]');

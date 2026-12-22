@@ -2007,6 +2007,10 @@ main:not(.editing):has(#floatLayer[hidden]):has(#stage[data-open=false]) .alarmR
 #glass #inboxMore{width:34px}
 #inboxMore svg,#roomMore svg{transform:rotate(90deg)}
 #inbox .lookup{position:relative;margin:2px var(--inbox-edge) 5px;min-height:39px;border-radius:17px}
+/* Keep inbox search flush with Main, including during keyboard focus. */
+#inbox .sourceShelf .lookup{box-shadow:none}
+#inbox .sourceShelf .lookup:focus-within{background-color:#0b122d70}
+#inbox .sourceShelf .lookup:focus-within>[data-i=search]{color:var(--ice)}
 #inbox .lookup>[data-i]{pointer-events:none}
 #inbox #searchBox{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;text-align:start}
 #stage[dir=ltr] #searchBox{padding:0 13px 0 41px}
@@ -7397,9 +7401,9 @@ html:has(#genieDirect[open]){overflow:hidden}
 #stage.webWide #glass #inbox .sourceShelf{--inbox-edge:0px;display:flex;flex-direction:column;flex:none;background:var(--web-header);border-bottom:var(--web-rule);padding:0 12px 10px}
 #stage.webWide #glass #inbox .lookup{
  display:flex;align-items:center;margin:0;height:39px;border-radius:12px;
- background:#0e18299c;box-shadow:inset 0 0 0 1px #c1d4f612;padding-inline:12px 4px;gap:7px
+ background:#0e18299c;padding-inline:12px 4px;gap:7px
 }
-#stage.webWide #glass #inbox .lookup:focus-within{box-shadow:inset 0 0 0 1px #8ffeedb3}
+#stage.webWide #glass #inbox .lookup:focus-within{background-color:#0e1829e0}
 #stage.webWide[dir] #glass #inbox .lookup #searchBox{position:static;flex:1;width:0;min-width:0;padding:0;font-size:15px}
 #stage.webWide #glass #inbox .webFilterKey{height:32px;width:34px;flex:none;color:var(--quiet);border-radius:10px}
 #stage.webWide #glass .webFilterKey span{display:flex}
