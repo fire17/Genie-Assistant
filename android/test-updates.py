@@ -320,13 +320,19 @@ class Channel(unittest.TestCase):
         with patch.object(updates, 'MAX_HTML', len(html)-1), self.assertRaises(ValueError):
             check(bundle)
 
-    def test_checks_never_install(self):
+    def test_background_and_default_checks_never_install(self):
         source = (ROOT/'app/AppUpdates.java').read_text()
         discovery, tap = source.split('static void install(')
         installer = (ROOT/'app/UpdateInstaller.java').read_text()
         job = (ROOT/'app/UpdateJob.java').read_text()
         self.assertIn('getBoolean("automatic",true)', discovery)
         self.assertIn('generation++', discovery)
+        self.assertIn('if(origin==screen&&screen instanceof GenieChat)autoInstall', discovery)
+        self.assertIn('!enabled(chat)||!development(chat)||ready==null||held(chat,ready)', tap)
+        self.assertIn('chat.surface.idleInbox()&&quiet(chat)', discovery)
+        self.assertIn('!feed.direct&&UiUpdates.stage(', tap)
+        self.assertIn('if(pending!=null&&!pm.canRequestPackageInstalls())return Result.PERMISSION;', tap)
+        self.assertIn('if(automatic){permissionNeeded=feed.version;', tap)
         self.assertIn('UpdateFeed.latest(', discovery)
         for forbidden in ['prepare(', 'UiUpdates.stage(', '.download(', 'startActivity(',
                           'PackageInstaller', 'UpdateReturn.arm(', '.recreate()', 'AppUpdates.install(']:
@@ -342,7 +348,7 @@ class Channel(unittest.TestCase):
         source = (ROOT/'app/AppUpdates.java').read_text().split('static void install(')[1]
         for guard in ['if(chat.consumeSmsGesture())begin(chat,ready,revision)', '!enabled(chat)', '!request.matches(revision,',
                       '!chat.surface.releaseReady()', '!quiet(chat)', '!request.sameApk(feed)']:
-            self.assertLess(source.index(guard), source.index('prepare(app,feed,active)'))
+            self.assertLess(source.index(guard), source.index('prepare(app,feed,active,pending)'))
         self.assertLess(source.index('feed.verify(apk)'), source.index('validate(pm,apk,feed,current)'))
         self.assertLess(source.index('validate(pm,part,feed,current)'), source.index('part.renameTo(apk)'))
         finish = source.split('private static void finish(')[1]
@@ -394,7 +400,7 @@ class Channel(unittest.TestCase):
             self.assertNotIn(blocker, paths)
         # The same cancellation token follows both paths on any connected network.
         self.assertLess(app.index('network.getActiveNetwork()==null'), app.index('UpdateFeed.latest('))
-        self.assertLess(app.index('UiUpdates.stage(app,feed,current,active)'), app.index('feed.download(part,active)'))
+        self.assertLess(app.index('UiUpdates.stage(app,feed,current,active,pending)'), app.index('feed.download(part,active)'))
         settings = (ROOT/'app/home.js').read_text()
         self.assertIn('Wi-Fi and mobile data', settings)
         self.assertIn('גלישה סלולרית', settings)

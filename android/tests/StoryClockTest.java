@@ -11,6 +11,18 @@ public class StoryClockTest {
         check(StoryClock.pairedDefault(true,true,"on"));
         StoryClock c=new StoryClock();
         long t=1800000000000L;
+        byte[] voice={'G','V',1,2};
+        c.crash(voice,t);
+        check(c.rows.isEmpty());
+        c.active(true,t,0);
+        c.crash(null,t);
+        c.crash(new byte[]{'G','V',1,9},t);
+        c.crash(new byte[]{'G','V',1,2,3},t);
+        check(c.rows.size()==3 && c.rows.getLast().name.equals("crash"));
+        c.crash(voice,t);
+        check(c.rows.removeLast().name.equals("crash"));
+        check(c.rows.removeLast().name.equals("call_error"));
+        c.clear();
         c.resume(1,"welcome",t,0);
         c.action(1,"role_open",t);
         check(c.rows.isEmpty() && c.current.isEmpty());

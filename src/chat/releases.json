@@ -1,5 +1,13 @@
 [
   {
+    "version": 265,
+    "title": {"he": "ג׳רי בתיבת השיחות", "en": "Jerry in your inbox"},
+    "changes": {
+      "he": ["ג׳רי מופיע עכשיו בתיבה לכולם. תיקנו קריסה בעת הפעלת המיקרופון.", "במסך הגרסאות אפשר להפעיל עדכוני פיתוח אוטומטיים ולקבל עדכון שמיועד למכשיר הזה."],
+      "en": ["Jerry is now visible in the inbox by default. We fixed a crash when the microphone starts.", "Open Releases to enable automatic development updates or receive an update for this device."]
+    }
+  },
+  {
     "version": 264,
     "title": {"he": "שמע טבעי עם ג׳רי", "en": "Native audio for Jerry"},
     "changes": {

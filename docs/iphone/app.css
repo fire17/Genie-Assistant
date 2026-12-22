@@ -5977,6 +5977,73 @@ html[data-assistant] #stage.landscape #deviceUI:is([data-page=settings],[data-pa
  @keyframes releaseShine{from{transform:scale(.7) rotate(-18deg)}55%{transform:scale(1.13) rotate(8deg)}}
  @keyframes releaseProgress{from{transform:translateX(-75%)}to{transform:translateX(75%)}}
 }
+
+/* The full row is one switch. Keep the target comfortable even on a short screen. */
+#releaseSheet #releaseDevelopment{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 14px;align-items:center;
+ width:100%;height:auto;min-height:52px;margin:0 0 12px;padding:11px 14px;
+ text-align:start;border-radius:19px;background:#d0e3ff0c;box-shadow:inset 0 0 0 1px #d5eaff20
+}
+#releaseSheet #releaseDevelopment[aria-checked=true]{
+ background:linear-gradient(115deg,#64e7db18,#c4b1fa0d);box-shadow:inset 0 0 0 1px #93f9ea36
+}
+#releaseDevelopment strong{font:600 15px/1.35 Heebo,system-ui,sans-serif;color:#f2f8ff}
+#releaseDevelopment span{grid-column:1;color:#cbd8e8;font:400 13px/1.36 Heebo,system-ui,sans-serif;white-space:normal;text-wrap:pretty}
+#releaseDevelopment i{
+ grid-column:2;grid-row:1/3;display:block;width:41px;height:24px;padding:3px;border-radius:16px;
+ background:#9bb0cb4d;box-shadow:inset 0 0 0 1px #c3e3ff26
+}
+#releaseDevelopment i:before{
+ content:'';display:block;width:18px;height:18px;background:#e1ebf9;border-radius:50%;box-shadow:0 1px 4px #0c173954
+}
+#releaseDevelopment[aria-checked=true] i{background:var(--silica)}
+#releaseDevelopment[aria-checked=true] i:before{transform:translateX(17px);background:#14233d}
+#releaseDevelopment[aria-checked=true]:dir(rtl) i:before{transform:translateX(-17px)}
+#stage[data-ringing] #releaseBanner[data-development],body[data-web-modal] #releaseBanner[data-development]{display:none}
+#stage #releaseBanner[data-development]:disabled,#releaseSheet #releaseInstall[data-development]:disabled,
+#waGate #welcomeRelease:disabled{opacity:1;cursor:default}
+#glass #releaseBanner[data-phase=success]{
+ background:linear-gradient(115deg,#194747ef,#253a55ed);box-shadow:inset 0 0 0 1px #9cffd94d
+}
+#releaseBanner[data-phase=success] .releaseSpark{color:#a5ffdf}
+#releaseBanner[data-phase=success] bdi{margin-inline-start:auto;color:#c2f9ee}
+@media(max-width:740px){
+ #stage.landscape #glass #releaseBanner[data-development]:disabled strong{display:block;font-size:13px}
+ #stage.landscape #glass #releaseBanner[data-development]:disabled bdi{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ #releaseDevelopment i:before{transition:transform .16s ease-out,background-color .16s ease-out}
+ #releaseBanner[data-phase=success] .releaseSpark{animation:releaseShine .52s ease-out}
+}
+
+#releaseDirect{
+ margin:0 0 13px;padding:0 14px;border-radius:18px;color:#eff7ff;background:#d0e3ff0c;
+ box-shadow:inset 0 0 0 1px #d5eaff20;text-align:start
+}
+#releaseDirect summary{
+ display:flex;align-items:center;gap:9px;list-style:none;cursor:pointer;min-height:50px;padding:10px 0;
+ font:600 15px/1.35 Heebo,system-ui,sans-serif
+}
+#releaseDirect summary::-webkit-details-marker{display:none}
+#releaseDirect summary strong{flex:1;min-width:0;font-weight:600}
+#releaseDirect summary .releaseChevron{flex:none;width:17px;height:17px;opacity:.8}
+#releaseDirect summary:dir(rtl) .releaseChevron{transform:rotate(180deg)}
+#releaseDirect[open] summary .releaseChevron{transform:rotate(90deg)}
+#releaseDirect .releaseDirectState{font-size:13px;color:#cad9ee}
+#releaseDirect[data-enabled=true] .releaseDirectState,#releaseDirect .releaseDirectResult{color:#a7fff0}
+#releaseDirect p{margin:0;font:400 13px/1.45 Heebo,system-ui,sans-serif;color:#d4e1f3}
+#releaseDirect .releaseDirectActions{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0}
+#releaseDirect button{
+ flex:1 1 auto;min-height:44px;padding:8px 12px;border-radius:23px;background:#93f9ea17;
+ color:#a7fff0;font:600 14px/1.35 Heebo,system-ui,sans-serif
+}
+#releaseDirect button:active{background:#93f9ea2b}
+#releaseDirect #disableDirectUpdates{background:#ffd6e011;color:#ffd6e0}
+#releaseDirect button:disabled{opacity:.55}
+#releaseDirect .releaseDirectResult:not(:empty){padding-bottom:13px;scroll-margin-block-end:14px}
+@media(prefers-reduced-motion:no-preference){#releaseDirect .releaseChevron{transition:transform .16s ease-out}}
+#stage.landscape #releaseDirect .releaseDirectActions{padding:7px 0}
+#stage.landscape #releaseDirect .releaseDirectResult:not(:empty){padding-bottom:6px;scroll-margin-block-end:8px}
 /* Source navigation is independent of the scrolling filter row. */
 #glass #sourceSettings{width:39px}
 #sourceSettings span,#sourceGridKey span,#sourceGrid button>span:first-child{display:grid;place-items:center}

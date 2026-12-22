@@ -1,5 +1,5 @@
-// The host owns verification and installation. This view only requests the
-// revision shown on a control, synchronously with a person's tap.
+// Verification, automatic scheduling and installation belong to the host.
+// Manual controls request only the revision displayed on a trusted tap.
 window.genieReleases=(()=>{
  const l=inboxLabel,inbox=by('inbox');
  const banner=btn(null,'releaseAction',install);
@@ -7,48 +7,70 @@ window.genieReleases=(()=>{
  const top=node('div','releaseTop'),lookup=inbox.querySelector('.lookup');
  lookup.before(top);top.append(banner,lookup);
  let state=window.GenieHost?{}:{current:releaseNotes[0]?.version,preview:true};
- let read=0,waiting=false,welcomeOffer;
+ let read=0,waiting=false,welcomeOffer,success=0,expiry;
+ const canDevelop=()=>typeof window.GenieHost?.developmentUpdates==='function'&&
+  typeof window.GenieHost?.setDevelopmentUpdates==='function';
  const language=()=>stage.dir==='ltr'?'en':'he';
  const version=n=>'Genie '+n;
- const offered=()=>state.available>state.current&&['available','ready','error','installing'].includes(state.phase);
+ const offered=()=>state.available>state.current&&(['available','ready','error','installing'].includes(state.phase)||
+  state.development&&state.phase==='deferred');
  const pending=()=>state.whatsNew>0&&state.whatsNew===state.current&&read!==state.current;
 
+ const automatic=()=>state.development&&['available','deferred'].includes(state.phase);
+ const done=()=>success>0&&state.development&&success===state.current&&!offered();
+ function progress(){
+  if(done())return l('העדכון הושלם','Updated');
+  if(state.phase==='deferred')return l('כשג׳יני תתפנה','When Genie is idle');
+  if(automatic())return l('העדכון בהכנה…','Preparing…');
+  return l('העדכון בהתקנה…','Installing…')
+ }
  function install(e){
   const button=e.currentTarget;
   if(!e.isTrusted||!button.isConnected||button.disabled||button.closest('[inert],[hidden]')||
-     !offered()||Number(button.dataset.version)!==state.available)return;
+     !offered()||automatic()||state.phase==='installing'||button.dataset.phase!==state.phase||
+     Number(button.dataset.version)!==state.available)return;
   window.installGenieRelease(state.available)
  }
  function renderAction(button){
-  button.hidden=!offered();
+  const complete=done()&&button===banner;
+  button.hidden=!offered()&&!complete;
   if(button.hidden)return;
-  const {available,phase}=state;
-  const busy=phase==='installing',retry=phase==='error',resume=phase==='ready';
+  const phase=complete?'success':state.phase,number=complete?success:state.available;
+  const busy=phase==='installing'||automatic(),retry=phase==='error',resume=phase==='ready';
   const title=retry?l('העדכון לא הושלם','Update incomplete'):
-   busy?l('העדכון בהתקנה…','Installing…'):l('עדכון מוכן','Update ready');
+   busy||complete?progress():resume&&state.development?l('ממתין לאישור','Approval needed'):l('עדכון מוכן','Update ready');
   const action=retry?l('ניסיון חוזר','Retry'):resume?l('המשך','Continue'):l('התקנה','Install');
-  button.lang=language();button.dataset.version=available;button.dataset.phase=phase;
-  button.disabled=busy;button.setAttribute('aria-busy',String(busy));
-  button.setAttribute('aria-label',busy?title+' '+version(available):l('התקנת ג׳יני ','Install Genie ')+available);
-  const name=node('bdi','',version(available));name.dir='ltr';
-  button.replaceChildren(iconEl('agents','releaseSpark'),node('strong','',title),name);
-  if(!busy)button.append(node('span','releaseCTA',action))
+  button.lang=language();button.dataset.version=number;button.dataset.phase=phase;
+  button.toggleAttribute('data-development',!!state.development);
+  if(state.development)button.setAttribute('aria-live','polite');else button.removeAttribute('aria-live');
+  button.disabled=busy||complete;button.setAttribute('aria-busy',String(busy));
+  button.setAttribute('aria-label',button.disabled?title+' '+version(number):
+   state.development?title+' · '+version(number)+' · '+action:l('התקנת ג׳יני ','Install Genie ')+number);
+  const name=node('bdi','',version(number));name.dir='ltr';
+  button.replaceChildren(iconEl(complete?'local':'agents','releaseSpark'),node('strong','',title),name);
+  if(!button.disabled)button.append(node('span','releaseCTA',action))
  }
  // A phone can stay on the welcome screen without ever opening a linked
  // inbox. Offer the same release there without changing the onboarding flow.
  function showWelcomeOffer(){
   if(!welcomeOffer)return;
-  welcomeOffer.hidden=!offered();
+  welcomeOffer.hidden=!offered()&&!done();
   if(welcomeOffer.hidden)return;
   welcomeOffer.dir=stage.dir;
-  const number=node('bdi','',version(state.available));number.dir='ltr';
-  const label=state.phase==='installing'?l('בהתקנה…','Installing…'):l('עדכון מוכן','Update ready');
-  welcomeOffer.replaceChildren(iconEl('updates'),node('span','',label),number)
+  const number=node('bdi','',version(done()?success:state.available));number.dir='ltr';
+  welcomeOffer.disabled=done()||automatic()||state.development&&state.phase==='installing';
+  welcomeOffer.dataset.version=state.available;welcomeOffer.dataset.phase=state.phase;
+  const label=welcomeOffer.disabled?progress():
+   state.development&&state.phase==='ready'?l('המשך','Continue'):
+   state.development&&state.phase==='error'?l('ניסיון חוזר','Retry'):
+   state.phase==='installing'?l('בהתקנה…','Installing…'):l('עדכון מוכן','Update ready');
+  welcomeOffer.replaceChildren(iconEl(done()?'local':'updates'),node('span','',label),number)
  }
  function mountOffer(shell,route){
   if(!shell||welcomeOffer)return;
   welcomeOffer=btn('','',e=>{
    if(!e.isTrusted||!offered()||stage.dataset.waScreen!=='welcome')return;
+   if(state.development)return install(e);
    if(open(()=>{
     if(!welcomeOffer.hidden)welcomeOffer.focus({preventScroll:true});
     route()
@@ -85,6 +107,87 @@ window.genieReleases=(()=>{
   button.id='releaseCheckNow';
   control.append(status,button);return control
  }
+ function developmentControl(){
+  const button=btn('','',e=>{
+   if(!e.isTrusted||!button.isConnected||button.closest('[inert],[hidden]')||!canDevelop())return;
+   // Only the host can commit the preference. Its next publication is the acknowledgement.
+   window.GenieHost.setDevelopmentUpdates(!state.development)
+  });
+  button.id='releaseDevelopment';button.setAttribute('role','switch');
+  button.setAttribute('aria-labelledby','developmentLabel');
+  button.setAttribute('aria-describedby','developmentHint');
+  const name=node('strong','',l('עדכוני פיתוח','Development updates')),hint=node('span'),track=node('i');
+  name.id='developmentLabel';hint.id='developmentHint';track.setAttribute('aria-hidden','true');
+  button.append(name,hint,track);return button
+ }
+ function renderDevelopment(sheet){
+  const button=sheet.querySelector('#releaseDevelopment');
+  if(!button)return;
+  button.setAttribute('aria-checked',String(state.development));
+  const text=state.check==='disabled'?l('כדי להפעיל, יש לאפשר בדיקת עדכונים בהגדרות.','Turn on update checks in Settings to use this mode.'):
+   l('התקנה אוטומטית כשג׳יני פנויה. ייתכן שאנדרואיד תבקש אישור.','Install automatically when Genie is idle. Android may ask for approval.');
+  const hint=button.querySelector('#developmentHint');
+  if(hint.textContent!==text)hint.textContent=text
+ }
+ // The native host derives the code and writes it directly to the clipboard.
+ // The sheet receives only opt-in state and the outcome of a trusted action.
+ const canDirect=()=>['directUpdates','copyUpdateCode','disableDirectUpdates'].every(k=>typeof window.GenieHost?.[k]==='function');
+ let directPending=null,directTimer;
+ function directControl(){
+  const row=node('details'),summary=node('summary'),text=node('p'),actions=node('div','releaseDirectActions');
+  row.id='releaseDirect';row.open=!!by('releaseDirect')?.open;
+  const title=node('strong','',l('עדכונים למכשיר הזה','Updates for this phone'));
+  summary.append(title,node('span','releaseDirectState'),iconEl('next','releaseChevron'));
+  text.id='directUpdateInfo';
+  text.textContent=l('אפשר לשתף קוד באופן פרטי עם צוות ג׳יני כדי לקבל הצעות עדכון למכשיר הזה. קובצי ה־APK ציבוריים וחתומים על ידי ג׳יני. ביטול הקוד עוצר הצעות חדשות עבורו.',
+   'Share your code privately with the Genie team to receive offers for this phone. The APKs are public and signed by Genie. Revoking the code stops future offers for it.');
+  const copy=btn('','',e=>directAction(e,'copy')),revoke=btn('','',e=>directAction(e,'revoke'));
+  copy.id='copyUpdateCode';revoke.id='disableDirectUpdates';
+  copy.setAttribute('aria-describedby',text.id);revoke.setAttribute('aria-describedby',text.id);
+  revoke.textContent=l('ביטול קוד','Revoke code');
+  actions.append(copy,revoke);
+  const result=node('p','releaseDirectResult');result.setAttribute('role','status');
+  row.append(summary,text,actions,result);
+  return row
+ }
+ function renderDirect(sheet){
+  const row=sheet.querySelector('#releaseDirect');
+  if(!row||!canDirect())return;
+  const on=window.GenieHost.directUpdates()===true;
+  row.dataset.enabled=String(on);
+  row.querySelector('.releaseDirectState').textContent=on?l('פעיל','On'):l('כבוי','Off');
+  const copy=row.querySelector('#copyUpdateCode'),revoke=row.querySelector('#disableDirectUpdates');
+  copy.textContent=on?l('העתקת קוד','Copy code'):l('הפעלה והעתקת קוד','Enable and copy code');
+  copy.disabled=revoke.disabled=!!directPending;
+  revoke.hidden=!on
+ }
+ function directAction(e,action){
+  const button=e.currentTarget;
+  if(!e.isTrusted||directPending||button.disabled||!button.isConnected||button.closest('[inert],[hidden]')||
+    !button.closest('details[open]')||!canDirect())return;
+  const sheet=button.closest('#releaseSheet');
+  directPending={sheet,action};
+  sheet.querySelector('.releaseDirectResult').textContent='';
+  renderDirect(sheet);
+  directTimer=setTimeout(()=>window.genieDirectResult(false),10000);
+  try{
+   if(action==='copy')window.GenieHost.copyUpdateCode();
+   else window.GenieHost.disableDirectUpdates()
+  }catch{window.genieDirectResult(false)}
+ }
+ window.genieDirectResult=ok=>{
+  if(!directPending)return;
+  const {sheet,action}=directPending;
+  clearTimeout(directTimer);directPending=null;
+  const active=by('releaseSheet');
+  if(active)renderDirect(active);
+  if(active!==sheet)return;
+  const result=sheet.querySelector('.releaseDirectResult');
+  if(!result)return;
+  result.textContent=ok!==true?l('הפעולה נכשלה. נסו שוב.','Couldn’t complete this action. Try again.'):
+   action==='copy'?l('הקוד הועתק. שתפו אותו באופן פרטי בלבד.','Code copied. Share it privately.'):l('הקוד בוטל.','Code revoked.');
+  if(result.closest('details[open]'))result.scrollIntoView({block:'nearest'})
+ };
  function changes(note){
   const list=node('ul','releaseChanges');
   for(const text of note.changes[language()])list.append(node('li','',text));
@@ -128,9 +231,11 @@ window.genieReleases=(()=>{
   const older=releaseNotes.filter(note=>note.version<state.current);
   const parts=[];
   if(typeof window.GenieHost?.checkUpdates==='function')parts.push(checkControl());
+  if(canDevelop())parts.push(developmentControl());
+  if(canDirect())parts.push(directControl());
   parts.push(current(releaseNotes.find(note=>note.version===state.current)));
   if(older.length)parts.push(node('h3','releaseEarlier',l('גרסאות קודמות','Earlier versions')),history(older,expanded));
-  body.replaceChildren(...parts);renderCheck(sheet);body.scrollTop=y
+  body.replaceChildren(...parts);renderCheck(sheet);renderDevelopment(sheet);renderDirect(sheet);body.scrollTop=y
  }
  // Settings is also reachable before linking. The chat itself is inert
  // then, so cover the welcome screen without changing the pairing state.
@@ -157,7 +262,7 @@ window.genieReleases=(()=>{
   const welcome=stage.dataset.waScreen==='welcome';
   if(gateBack||!chatInfo.hidden||glass.inert&&!welcome||!state.current)return false;
   const sheet=node('div'),bar=node('div','infoBar'),body=node('div','infoBody scroll');
-  const fresh=pending();
+  const fresh=!state.development&&pending();
   sheet.id='releaseSheet';sheet.setAttribute('role','region');
   if(fresh)sheet.dataset.fresh='true';
   const exit=dockBtn(fresh?'x':'next','',back,'infoBack');exit.id='releaseBack';
@@ -178,7 +283,7 @@ window.genieReleases=(()=>{
   exit.focus({preventScroll:true});
   if(fresh){
    read=state.current;stopWaiting();
-   window.readGenieRelease(read)
+   markReleaseRead()
   }
   return true
  }
@@ -198,31 +303,52 @@ window.genieReleases=(()=>{
   search.removeEventListener('blur',showWhenReady);
   search.removeEventListener('input',showWhenReady)
  }
+ function clearSuccess(){
+  clearTimeout(expiry);success=0
+ }
+ function markReleaseRead(){window.readGenieRelease(read)}
+ function acknowledge(){
+  stopWaiting();clearSuccess();
+  read=state.current;
+  if(!offered()){
+   success=read;renderAction(banner);showWelcomeOffer();
+   expiry=setTimeout(()=>{clearSuccess();renderAction(banner);showWelcomeOffer()},4200)
+  }
+  markReleaseRead()
+ }
  function showWhenReady(){
   if(!pending())return stopWaiting();
-  if(!document.hidden&&stage.matches('.in-chat:not([data-wa-screen],[data-peer],[data-setup],[data-ime],[data-ringing])')&&
-     !glass.inert&&glass.dataset.page==='chat'&&!glass.dataset.picking&&!inbox.inert&&mode==='inbox'&&
-     !search.value&&document.activeElement!==search&&menu.hidden&&chatInfo.hidden&&
-     by('chatActions').hidden&&by('floatLayer').hidden&&by('gcLayer').hidden&&open())return;
+  const safe=!document.hidden&&!stage.matches('[data-peer],[data-setup],[data-ime],[data-dock-ime],[data-ringing]')&&
+   !document.body.hasAttribute('data-web-modal');
+  const home=safe&&stage.matches('.in-chat:not([data-wa-screen])')&&!glass.inert&&
+   glass.dataset.page==='chat'&&!glass.dataset.picking&&!inbox.inert&&mode==='inbox'&&
+   !search.value&&document.activeElement!==search&&menu.hidden&&chatInfo.hidden&&
+   by('chatActions').hidden&&by('floatLayer').hidden&&by('gcLayer').hidden;
+  if(state.development){
+   if(home||safe&&welcomeOffer&&!gateBack&&stage.dataset.waScreen==='welcome')return acknowledge()
+  }else if(home&&open())return;
   if(waiting)return;
   waiting=true;
-  for(const [el,keys] of [[stage,['class','data-wa-screen','data-peer','data-setup','data-ime','data-ringing']],
+  for(const [el,keys] of [[stage,['class','data-wa-screen','data-peer','data-setup','data-ime','data-dock-ime','data-ringing']],
+    [document.body,['data-web-modal']],[by('waGate'),['inert']],
     [glass,['inert','data-page','data-picking']],[inbox,['inert']],[by('exitChat')],[chatInfo],[menu],
     [by('chatActions')],[by('floatLayer')],[by('gcLayer')]])
-   watch.observe(el,{attributes:true,attributeFilter:keys||['hidden']});
+   if(el)watch.observe(el,{attributes:true,attributeFilter:keys||['hidden']});
   document.addEventListener('visibilitychange',showWhenReady);
   search.addEventListener('blur',showWhenReady);
   search.addEventListener('input',showWhenReady)
  }
  function update(next){
   const refresh=state.current!==next.current||state.installed!==next.installed;
-  const action=refresh||state.available!==next.available||state.phase!==next.phase;
-  state={...next};
+  const development=canDevelop()&&(next.development??window.GenieHost.developmentUpdates())===true;
+  const action=refresh||state.available!==next.available||state.phase!==next.phase||state.development!==development;
+  state={...next,development};
+  if(success&&(refresh||!development||offered()))clearSuccess();
   if(action){renderAction(banner);showWelcomeOffer()}
   const sheet=by('releaseSheet');
   if(sheet&&action)renderAction(by('releaseInstall'));
   if(sheet&&refresh)renderSheet(sheet);
-  else if(sheet)renderCheck(sheet);
+  else if(sheet){renderCheck(sheet);renderDevelopment(sheet);renderDirect(sheet)}
   showWhenReady()
  }
  new MutationObserver(()=>{

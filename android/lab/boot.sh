@@ -48,8 +48,8 @@ adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
 if [[ "${GENIE_AGENT_PROOF:-}" == 1 || "${GENIE_AGENT_PROOF:-}" == only ]]; then
   bash android/tests/phone-agent-lab/run.sh
+  bash android/tests/native-voice-lab/run.sh
   if [[ "$GENIE_AGENT_PROOF" == only ]]; then
-    bash android/tests/native-voice-lab/run.sh
     exit 0
   fi
 fi

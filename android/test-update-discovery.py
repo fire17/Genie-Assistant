@@ -31,6 +31,15 @@ public class Context {
     final PackageManager pm=new PackageManager();
     final SharedPreferences prefs=new SharedPreferences();
     public Context getApplicationContext(){return this;}
+    public static boolean marker;
+    public static int reads;
+    public Context getAssets(){return this;}
+    public java.io.InputStream open(String name)throws java.io.IOException{
+        assert name.equals("jerry-profile.txt");
+        reads++;
+        if(!marker)throw new java.io.FileNotFoundException();
+        return new java.io.ByteArrayInputStream(new byte[]{1});
+    }
     public PackageManager getPackageManager(){return pm;}
     public String getPackageName(){return "io.akeyo.genie.qa";}
     public <T>T getSystemService(Class<T> type){
@@ -43,11 +52,11 @@ public class PackageManager {
     public static final int GET_SIGNING_CERTIFICATES=1;
     public static class NameNotFoundException extends Exception {}
     public final PackageInfo installed=new PackageInfo();
-    public boolean approved;
+    public boolean approved,invalid;
     public boolean canRequestPackageInstalls(){return approved;}
     public PackageInfo getPackageInfo(String name,int flags)throws NameNotFoundException{return installed;}
     public PackageInfo getPackageArchiveInfo(String file,int flags){
-        PackageInfo info=new PackageInfo();info.version=102;return info;
+        PackageInfo info=new PackageInfo();info.version=invalid?103:102;return info;
     }
 }''',
     'android.content.pm.PackageInfo': '''
@@ -63,7 +72,8 @@ public class PackageInfo {
 public class Activity extends android.content.Context {
     public boolean isFinishing(){return false;}
     public boolean isDestroyed(){return false;}
-    public boolean hasWindowFocus(){return true;}
+    public boolean focus=true;
+    public boolean hasWindowFocus(){return focus;}
     public android.view.WindowInsets getWindow(){return new android.view.WindowInsets();}
 }''',
     'android.view.WindowInsets': '''
@@ -71,7 +81,8 @@ public class WindowInsets {
     public static class Type {public static int ime(){return 1;}}
     public WindowInsets getDecorView(){return this;}
     public WindowInsets getRootWindowInsets(){return this;}
-    public boolean isVisible(int type){return false;}
+    public static boolean keyboard;
+    public boolean isVisible(int type){return keyboard;}
     public int getSystemWindowInsetBottom(){return 0;}
     public int getStableInsetBottom(){return 0;}
 }''',
@@ -110,8 +121,14 @@ import java.util.concurrent.*;
 public class Handler {
     static final BlockingQueue<Runnable> tasks=new LinkedBlockingQueue<>();
     public Handler(Looper l){}
-    public void removeCallbacks(Runnable r){}
-    public void postDelayed(Runnable r,long ms){}
+    public static Runnable pending;
+    public static long after;
+    public void removeCallbacks(Runnable r){if(pending==r)pending=null;}
+    public void postDelayed(Runnable r,long ms){assert pending==null&&ms>0;pending=r;after=ms;}
+    public static void tick(){
+        assert pending!=null;
+        Runnable r=pending;pending=null;SystemClock.now+=after;r.run();
+    }
     public void post(Runnable r){tasks.add(r);}
     public static void complete()throws Exception{tasks.poll(5,TimeUnit.SECONDS).run();}
 }''',
@@ -127,8 +144,9 @@ import java.net.*;
 import java.nio.file.*;
 import javax.net.ssl.HttpsURLConnection;
 
+class DirectUpdates {static String key(Context c){return null;}}
 class Assistant {static boolean overlayActive(){return false;}}
-class GeniePhone {static boolean inCall(){return false;}}
+class GeniePhone {static boolean busy;static boolean inCall(){return busy;}}
 class ChatCallService extends GeniePhone {}
 class UpdateJob {static void schedule(Context c,boolean on){}}
 class UpdateReturn {
@@ -140,36 +158,44 @@ class UpdateProvider {
     static String uri(String name){return name;}
 }
 class UiUpdates {
-    static int attempts;
+    static int attempts,activations;
+    static boolean page;
+    static class Pending {
+        boolean activate(Context c,int v){activations++;return true;}
+        void close(){}
+    }
     static int version(Context c){return 0;}
     static int installed(Context c){return 100;}
-    static boolean stage(Context c,UpdateFeed f,long current,java.util.function.BooleanSupplier active){
-        attempts++;return false;
+    static boolean stage(Context c,UpdateFeed f,long current,java.util.function.BooleanSupplier active,Pending pending){
+        attempts++;return page;
     }
 }
 class GenieSurface {
-    String check;
+    String check,phase;
+    boolean idle=true,safe=true;
     int offer,page;
     static boolean synthetic(){return false;}
-    boolean updateSafe(){return true;}
+    boolean updateSafe(){return safe;}
+    boolean idleInbox(){return idle;}
     boolean releaseReady(){return true;}
     int currentPage(){return page;}
     void releaseState(int installed,int current,int available,String phase,int notes,String result){
-        offer=available;check=result;
+        offer=available;check=result;this.phase=phase;
     }
 }
 class GenieChat extends android.app.Activity {
     boolean tap;
-    int installs;
+    int installs,recreates;
     UpdateFeed permission;
     final GenieSurface surface=new GenieSurface();
     boolean consumeSmsGesture(){boolean value=tap;tap=false;return value;}
     void requestInstallAccess(UpdateFeed feed,Intent intent){permission=feed;}
     void startActivity(Intent intent){installs++;}
-    void recreate(){throw new AssertionError();}
+    void recreate(){recreates++;}
 }
 class Discovery {
-    static int version=101,checks;
+    static int version=101,checks,downloads;
+    static boolean advance,corrupt;
     static final GenieChat chat=new GenieChat();
     static final GenieSurface ui=chat.surface;
     static void manual(){chat.tap=true;AppUpdates.checkNow(chat);}
@@ -189,13 +215,126 @@ class Discovery {
                 return new ByteArrayInputStream(("qa1 "+version+apk+apk+"\\n").getBytes());
             }
             assert url.getPath().endsWith("/Genie-102-arm64.apk");
-            return new ByteArrayInputStream(new byte[]{1});
+            downloads++;
+            if(advance)version=103;
+            return new ByteArrayInputStream(new byte[]{(byte)(corrupt?2:1)});
         }
+    }
+    static void cycle()throws Exception{Handler.tick();Handler.complete();}
+    static void resume(){AppUpdates.pause(chat);AppUpdates.resume(chat);}
+    static void development(String phase)throws Exception{
+        version=102;
+        assert AppUpdates.enabled(chat);
+        if(phase.equals("manual")){
+            assert !AppUpdates.development(chat);
+            AppUpdates.resume(chat);cycle();
+            assert ui.offer==102&&ui.phase.equals("available")&&UiUpdates.attempts==0&&downloads==0;
+            AppUpdates.setDevelopment(chat,true);
+            assert AppUpdates.development(chat)&&Handler.after<1500;
+            AppUpdates.setEnabled(chat,false);
+            assert !AppUpdates.enabled(chat)&&AppUpdates.development(chat)&&Handler.pending==null;
+            resume();assert Handler.pending==null&&ui.offer==0;
+            AppUpdates.setEnabled(chat,true);
+            cycle();AppUpdates.setDevelopment(chat,false);Handler.complete();
+            assert !AppUpdates.development(chat)&&chat.installs==0&&chat.recreates==0;
+            return;
+        }
+        Context.marker=true;
+        assert AppUpdates.development(chat)&&AppUpdates.prefs(chat).getBoolean("development",false);
+        Context.marker=false;
+        assert AppUpdates.development(chat)&&Context.reads==1;
+        if(phase.equals("background")){
+            assert AppUpdates.background(chat,()->true,()->{});
+            Handler.complete();assert checks==1&&UiUpdates.attempts==0&&Handler.pending==null;
+            version=100;
+            AppUpdates.resume(chat);cycle();
+            assert ui.offer==0&&UiUpdates.attempts==0;
+            return;
+        }
+        AppUpdates.resume(chat);
+        assert Handler.after<1500;
+        if(phase.equals("optout")){
+            AppUpdates.setDevelopment(chat,false);
+            resume();cycle();
+            assert !AppUpdates.development(chat)&&ui.offer==102&&UiUpdates.attempts==0;
+            assert Context.reads==1;
+            return;
+        }
+        if(phase.equals("defer")){
+            ui.idle=false;cycle();
+            assert ui.phase.equals("deferred")&&UiUpdates.attempts==0;
+            ui.idle=true;ui.safe=false;Handler.tick();ui.safe=true;
+            android.view.WindowInsets.keyboard=true;Handler.tick();android.view.WindowInsets.keyboard=false;
+            GeniePhone.busy=true;Handler.tick();GeniePhone.busy=false;
+            chat.focus=false;Handler.tick();chat.focus=true;
+            assert checks==1&&UiUpdates.attempts==0;
+            UiUpdates.page=true;
+            cycle();Handler.complete();
+            assert checks==2&&chat.recreates==1&&chat.installs==0&&downloads==0&&UiUpdates.activations==1;
+            resume();cycle();
+            assert UiUpdates.attempts==1&&chat.recreates==1;
+            return;
+        }
+        if(phase.equals("ota-optout")){
+            UiUpdates.page=true;
+            cycle();
+            AppUpdates.setDevelopment(chat,false);
+            Handler.complete();
+            assert chat.recreates==0&&UiUpdates.activations==0;
+            return;
+        }
+        if(phase.equals("permission")){
+            cycle();Handler.complete();
+            assert ui.phase.equals("ready")&&chat.permission==null&&chat.installs==0&&downloads==0;
+            resume();cycle();
+            assert UiUpdates.attempts==1&&chat.permission==null;
+            chat.getPackageManager().approved=true;
+            resume();cycle();Handler.complete();
+            assert chat.installs==1&&chat.permission==null;
+            return;
+        }
+        chat.getPackageManager().approved=true;
+        advance=phase.equals("changed");
+        corrupt=phase.equals("digest");
+        chat.getPackageManager().invalid=phase.equals("version");
+        cycle();
+        if(phase.equals("master"))AppUpdates.setEnabled(chat,false);
+        if(phase.equals("channel"))AppUpdates.directChanged(chat);
+        if(phase.equals("pause"))AppUpdates.pause(chat);
+        if(phase.equals("late"))ui.idle=false;
+        Handler.complete();
+        assert chat.permission==null&&chat.recreates==0;
+        if(phase.equals("master")||phase.equals("channel")||phase.equals("pause")){
+            assert chat.installs==0;
+            return;
+        }
+        if(advance){
+            assert ui.offer==103&&chat.installs==0;
+            return;
+        }
+        if(corrupt||chat.getPackageManager().invalid){
+            assert ui.phase.equals("error")&&chat.installs==0;
+            resume();cycle();
+            assert chat.installs==0&&downloads==1&&UiUpdates.attempts==1;
+            return;
+        }
+        if(phase.equals("late")){
+            assert chat.installs==0;
+            ui.idle=true;
+            cycle();Handler.complete();
+        }
+        assert chat.installs==1&&downloads==1&&checks>=2;
+        // Returning from Android without replacing the package means cancel.
+        resume();cycle();resume();cycle();
+        assert chat.installs==1&&downloads==1;
+        install();Handler.complete();
+        assert chat.installs==2&&downloads==1;
     }
     static void run(String phase)throws Exception{
         URL.setURLStreamHandlerFactory(protocol->new URLStreamHandler(){
             protected URLConnection openConnection(URL u){return new Server(u);}
         });
+        if(phase.startsWith("dev-")){development(phase.substring(4));return;}
         SharedPreferences prefs=AppUpdates.prefs(chat);
         Path cache=Paths.get("cache");
         String key="releaseOffer";
@@ -262,10 +401,16 @@ def test_discovery(root):
     pin = feed.split('String SIGNER="')[1].split('"')[0]
     (root / 'UpdateFeed.java').write_text(feed.replace(pin, hashlib.sha256(bytes([1])).hexdigest()))
     (root / 'Discovery.java').write_text(LIFECYCLE)
-    subprocess.run(['javac', '-d', root, APP / 'AppUpdates.java', *root.glob('*.java')], check=True)
+    subprocess.run(['javac', '-d', root, APP / 'AppUpdates.java', APP / 'DevelopmentChannel.java', *root.glob('*.java')], check=True)
     for phase in ('discover', 'replacement', 'active', 'restart'):
         subprocess.run(['java', '-ea', '-cp', root, 'io.akeyo.genie.qa.Discovery', phase],
                        cwd=root, check=True, timeout=15)
+    for phase in ('manual', 'background', 'optout', 'defer', 'ota-optout', 'permission', 'changed', 'digest',
+                  'version', 'master', 'channel', 'pause', 'late', 'cancel'):
+        with tempfile.TemporaryDirectory(dir=root) as sandbox:
+            subprocess.run(['java', '-ea', '-cp', root, 'io.akeyo.genie.qa.Discovery', 'dev-' + phase],
+                           cwd=sandbox, check=True, timeout=15)
+    print('Development idle activation, OTA, APK, channel, opt-out, permission, cancel and failure passed')
     print('Background discovery, restart, revalidation, throttling, cancellation and permission return passed')
 
 

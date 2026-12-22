@@ -7,6 +7,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.function.BooleanSupplier;
 import javax.net.ssl.HttpsURLConnection;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 /** Public QA builds only. The feed supplies numbers and hashes, never URLs or actions. */
 final class UpdateFeed {
@@ -15,11 +17,19 @@ final class UpdateFeed {
     static final int MAX_BYTES=256*1024*1024;
     static final long TRANSFER_NANOS=180_000_000_000L;
     private static final String BASE="https://github.com/fire17/Genie-Assistant/releases/download/genie-qa/";
+    private static final String DIRECT="https://github.com/fire17/Genie-Assistant/releases/download/genie-direct/";
+    private static final int DIRECT_LIMIT=4608;
+    final boolean direct;
+    private final String offer;
+    private final long expires;
     final int version,bytes;
     final String sha,name;
     private final String manifest;
 
-    private UpdateFeed(int version,boolean arm64,int bytes,String sha,String manifest){
+    private UpdateFeed(int version,boolean arm64,int bytes,String sha,String manifest,String offer,long expires){
+        this.offer=offer;
+        this.expires=expires;
+        direct=!offer.isEmpty();
         this.version=version;
         this.bytes=bytes;
         this.sha=sha;
@@ -33,11 +43,13 @@ final class UpdateFeed {
         long code=Long.parseLong(fields[1]);
         int arm=Integer.parseInt(fields[2]),all=Integer.parseInt(fields[4]);
         if(code>Integer.MAX_VALUE||arm>MAX_BYTES||all>MAX_BYTES)throw new IOException();
-        return new UpdateFeed((int)code,arm64,arm64?arm:all,fields[arm64?3:5],data);
+        return new UpdateFeed((int)code,arm64,arm64?arm:all,fields[arm64?3:5],data,"",0);
     }
     // A display hint bound to this installation and ABI. On tap the live
     // manifest must still match this exact offer before any transfer.
     String snapshot(long base,long installedAt){
+        // Never persist recipient-specific metadata or resurrect an expired offer.
+        if(direct)return "";
         return base+" "+installedAt+" "+name+"\n"+manifest;
     }
     static UpdateFeed cached(String snapshot,long base,long installedAt,boolean arm64){
@@ -47,11 +59,12 @@ final class UpdateFeed {
             return feed.version>base&&snapshot.equals(feed.snapshot(base,installedAt))?feed:null;
         }catch(IOException invalid){return null;}
     }
+    private boolean valid(){return !direct||System.currentTimeMillis()/1000L<expires;}
     boolean newer(long installed,int staged){
-        return version>Math.max(installed,staged);
+        return valid()&&version>Math.max(installed,staged);
     }
     boolean sameApk(UpdateFeed other){
-        return other!=null&&name.equals(other.name)&&bytes==other.bytes&&sha.equals(other.sha);
+        return other!=null&&valid()&&offer.equals(other.offer)&&name.equals(other.name)&&bytes==other.bytes&&sha.equals(other.sha);
     }
     boolean matches(int requested,long installed,int page){
         return requested==version&&newer(installed,page);
@@ -63,7 +76,7 @@ final class UpdateFeed {
         return expected>0&&expected==installed&&interactive&&!locked&&fresh(at,now,manual);
     }
     boolean accepts(long installed,String packageName,long code,String signer){
-        return version>installed&&version==code&&PACKAGE.equals(packageName)&&SIGNER.equals(signer);
+        return valid()&&version>installed&&version==code&&PACKAGE.equals(packageName)&&SIGNER.equals(signer);
     }
     static MessageDigest digest(){
         try{return MessageDigest.getInstance("SHA-256");}
@@ -103,7 +116,10 @@ final class UpdateFeed {
     interface Reader<T,E extends Exception> { T read(InputStream stream)throws E; }
     // The request owns the stream even when a reader stops at a signed header.
     static <T,E extends Exception> T fetch(String file,int limit,BooleanSupplier active,Reader<T,E> reader)throws IOException,E{
-        URL url=new URL(BASE+file);
+        return fetchAt(BASE,file,limit,active,reader);
+    }
+    private static <T,E extends Exception> T fetchAt(String base,String file,int limit,BooleanSupplier active,Reader<T,E> reader)throws IOException,E{
+        URL url=new URL(base+file);
         for(int redirects=0;redirects<=3&&trusted(url);redirects++){
             if(!active.getAsBoolean())throw new InterruptedIOException();
             HttpsURLConnection connection=(HttpsURLConnection)url.openConnection();
@@ -132,8 +148,59 @@ final class UpdateFeed {
         fetch("update.txt",buffer,256,null,active);
         return parse(new String(buffer.toByteArray(),StandardCharsets.US_ASCII),arm64);
     }
+    // All opted-in installations request the same object. The recipient code
+    // stays local. Only matching an unexpired scope can select the separate tag.
+    static UpdateFeed direct(String data,boolean arm64,String code,long now)throws IOException{
+        if(data==null||data.length()>DIRECT_LIMIT||code==null||!code.matches("GDU1-[0-9a-f]{64}"))throw new IOException();
+        String[] lines=data.split("\n",-1);
+        if(lines.length<4||lines.length>67||!lines[lines.length-1].isEmpty()||
+                !lines[0].matches("gd1 [1-9][0-9]{9} [1-9][0-9]{9} [0-9a-f]{32}"))throw new IOException();
+        String[] header=lines[0].split(" ");
+        long issued=Long.parseLong(header[1]),expires=Long.parseLong(header[2]);
+        if(issued>now||expires<=now||expires-issued>86400)return null;
+        UpdateFeed apk=parse(lines[1]+"\n",arm64);
+        byte[] expected;
+        try{
+            Mac mac=Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(code.getBytes(StandardCharsets.US_ASCII),"HmacSHA256"));
+            String body=lines[0]+"\n"+apk.manifest;
+            expected=hex(mac.doFinal(body.getBytes(StandardCharsets.US_ASCII))).getBytes(StandardCharsets.US_ASCII);
+        }catch(java.security.GeneralSecurityException unavailable){throw new IOException();}
+        String matched=null;
+        for(int i=2;i<lines.length-1;i++){
+            if(!lines[i].matches("[0-9a-f]{64}"))throw new IOException();
+            if(MessageDigest.isEqual(expected,lines[i].getBytes(StandardCharsets.US_ASCII))){
+                if(matched!=null)throw new IOException();
+                matched=lines[i];
+            }
+        }
+        return matched==null?null:new UpdateFeed(apk.version,arm64,apk.bytes,apk.sha,apk.manifest,matched,expires);
+    }
+    static UpdateFeed latest(boolean arm64,BooleanSupplier active,String code)throws IOException{
+        if(code==null||!code.matches("GDU1-[0-9a-f]{64}"))return latest(arm64,active);
+        UpdateFeed regular=null;
+        try{regular=latest(arm64,active);}catch(IOException unavailable){/* Independent release. */}
+        if(!active.getAsBoolean())throw new InterruptedIOException();
+        try{
+            UpdateFeed selected=fetchAt(DIRECT,"offers.txt",DIRECT_LIMIT,active,in->{
+                ByteArrayOutputStream buffer=new ByteArrayOutputStream();
+                copy(in,buffer,DIRECT_LIMIT,null,active);
+                return direct(new String(buffer.toByteArray(),StandardCharsets.US_ASCII),arm64,code,System.currentTimeMillis()/1000L);
+            });
+            if(selected!=null&&(regular==null||selected.version>regular.version))return selected;
+        }catch(IOException unavailable){/* An optional channel cannot block a normal release. */}
+        if(!active.getAsBoolean())throw new InterruptedIOException();
+        if(regular==null)throw new IOException();
+        return regular;
+    }
     void download(File target,BooleanSupplier active)throws IOException{
-        try(OutputStream out=new FileOutputStream(target)){fetch(name,out,bytes,sha,active);}
+        if(!valid())throw new IOException();
+        try(OutputStream out=new FileOutputStream(target)){
+            fetchAt(direct?DIRECT:BASE,name,bytes,active,in->{
+                copy(in,out,bytes,sha,()->active.getAsBoolean()&&valid());
+                return null;
+            });
+        }
     }
     void verify(File target)throws IOException{
         try(InputStream in=new FileInputStream(target)){

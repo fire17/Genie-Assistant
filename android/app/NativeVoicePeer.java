@@ -124,7 +124,6 @@ final class NativeVoicePeer implements AutoCloseable {
                 public void onWebRtcAudioTrackError(String ignored){fault("sound");}
             }).createAudioDeviceModule();
         audio.setMicrophoneMute(true);
-        audio.setAudioRecordEnabled(false);
         audio.setSpeakerMute(hushed);
         factory=PeerConnectionFactory.builder().setAudioDeviceModule(audio).createPeerConnectionFactory();
         if(closed.get())return;
@@ -132,6 +131,9 @@ final class NativeVoicePeer implements AutoCloseable {
         config.sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN;
         pc=factory.createPeerConnection(config,observer);
         if(pc==null){fail("live-device");return;}
+        // Let WebRTC own AudioRecord for the lifetime of this peer. Switching
+        // the module to external samples while it prepares its recorder can
+        // abort the JNI worker on first capture. Gate the device with the PC.
         pc.setAudioRecording(false);
         pc.setAudioPlayout(true);
         channel=pc.createDataChannel("oai-events",new DataChannel.Init());
@@ -209,7 +211,6 @@ final class NativeVoicePeer implements AutoCloseable {
         boolean enable=connected&&answered&&!muted&&!closed.get();
         if(enable==capturing||mic==null)return;
         if(enable){
-            audio.setAudioRecordEnabled(true);
             pc.setAudioRecording(true);
             if(!mic.setEnabled(true)){fail("mic");return;}
             capturing=true;
@@ -221,7 +222,6 @@ final class NativeVoicePeer implements AutoCloseable {
         // Disable the device itself as well as transmission. Do not acquire
         // a separate JADM client reference via requestStartRecording().
         audio.setMicrophoneMute(true);
-        audio.setAudioRecordEnabled(false);
         mic.setEnabled(false);
         pc.setAudioRecording(false);
         capturing=false;
@@ -357,7 +357,6 @@ final class NativeVoicePeer implements AutoCloseable {
             if(iceDeadline!=null)iceDeadline.cancel(false);
             if(audio!=null){
                 release(()->audio.setMicrophoneMute(true));
-                release(()->audio.setAudioRecordEnabled(false));
                 release(()->audio.setSpeakerMute(true));
             }
             if(mic!=null)release(()->mic.setEnabled(false));

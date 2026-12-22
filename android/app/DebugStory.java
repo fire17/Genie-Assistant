@@ -25,6 +25,8 @@ final class DebugStory {
     private static SharedPreferences settings;
     private static String session="", policy="off";
     private static long build, installed;
+    private static ActivityManager activity;
+    private static int voiceStage;
     private static int chatHost, chatPage=-1;
     private static boolean qa, paused, upgraded, scheduled;
     private static long wall(){return System.currentTimeMillis();}
@@ -49,6 +51,7 @@ final class DebugStory {
             upgraded=previous!=build && installed>pkg.firstInstallTime;
             settings.edit().putString(POLICY,policy).putLong("lastBuild",build).apply();
             qa=true;
+            if(Build.VERSION.SDK_INT>=30)activity=app.getSystemService(ActivityManager.class);
             if(enabled()&&!paused){
                 restore();
                 begin();
@@ -59,14 +62,36 @@ final class DebugStory {
     private static void previousCrash(Application app){
         if(Build.VERSION.SDK_INT<30)return;
         try{
-            List<ApplicationExitInfo> exits=app.getSystemService(ActivityManager.class)
-                .getHistoricalProcessExitReasons(null,0,1);
-            if(exits.isEmpty())return;
-            ApplicationExitInfo exit=exits.get(0);
-            int why=exit.getReason();
-            if(exit.getTimestamp()>Math.max(settings.getLong("storySince",Long.MAX_VALUE),installed)
-                && (why==ApplicationExitInfo.REASON_CRASH || why==ApplicationExitInfo.REASON_CRASH_NATIVE
-                    || why==ApplicationExitInfo.REASON_ANR)) event("crash");
+            long after=Math.max(installed, Math.max(settings.getLong("storySince",Long.MAX_VALUE),
+                settings.getLong("reportedCrash",0)));
+            long at=wall();
+            // A provider child can exit between the foreground crash and restart.
+            List<ApplicationExitInfo> exits=activity.getHistoricalProcessExitReasons(null,0,8);
+            for(ApplicationExitInfo exit:exits){
+                if(!app.getPackageName().equals(exit.getProcessName()))continue;
+                long when=exit.getTimestamp();
+                if(when<=after||when>at||when<at-StoryClock.DAY)return;
+                int why=exit.getReason();
+                boolean fatal=why==ApplicationExitInfo.REASON_CRASH || why==ApplicationExitInfo.REASON_CRASH_NATIVE
+                    || why==ApplicationExitInfo.REASON_ANR || (why==ApplicationExitInfo.REASON_SIGNALED
+                    && (exit.getStatus()==6||exit.getStatus()==11));
+                if(!fatal)return;
+                clock.crash(exit.getProcessStateSummary(),at);
+                settings.edit().putLong("reportedCrash",when).apply();
+                saveSoon();
+                return;
+            }
+        }catch(RuntimeException ignored){}
+    }
+    // On a native abort no Java handler runs. Android retains just a versioned
+    // phase byte for the exit record, even when a pending timeline write is lost.
+    static synchronized void voice(int phase){
+        if(activity==null||Build.VERSION.SDK_INT<30)return;
+        if(!enabled()||paused||phase<1||phase>3)phase=0;
+        if(phase==voiceStage)return;
+        try{
+            activity.setProcessStateSummary(phase==0?null:new byte[]{'G','V',1,(byte)phase});
+            voiceStage=phase;
         }catch(RuntimeException ignored){}
     }
     private static void begin(){
@@ -86,6 +111,7 @@ final class DebugStory {
     }
     static synchronized void choose(boolean value){
         if(!qa)return;
+        voice(0);
         policy=value?"on":"off";
         clock.clear();
         session="";
@@ -94,6 +120,7 @@ final class DebugStory {
     }
     static synchronized void pause(boolean value){
         paused=value;
+        if(value)voice(0);
         if(!enabled())return;
         clock.active(!value,wall(),now());
         if(!value)settings.edit().putLong("storySince",wall()).apply();

@@ -113,12 +113,16 @@ async function check(browser,html,width,height,dir){
   await p.evaluate(([w,h,d])=>{document.getElementById('stage').dir=d;deviceInsets(w,h,24,16,0)},[width,height,dir]);
   const title=p.locator('#boxTitle');
   await title.waitFor();
-  if(!personal&&!process.env.GENIE_JERRY_PROFILE){
+  assert.equal(await q('Key').count(),1);
+  assert.equal(await p.evaluate(()=>localStorage.getItem('genie.jerry.visible.v1')),null);
+  if(!personal){
    await title.evaluate(el=>{for(let i=0;i<5;i++)el.click()});
-   assert.equal(await q('Key').count(),0);
    for(let i=0;i<4;i++)await title.tap();
-   assert.equal(await q('Key').count(),0);
+   assert.equal(await q('Key').count(),1);
    await title.tap();
+   assert.equal(await q('Key').count(),0);
+   assert.equal(await p.evaluate(()=>localStorage.getItem('genie.jerry.visible.v1')),'0');
+   for(let i=0;i<5;i++)await title.tap();
    assert.equal(await p.evaluate(()=>localStorage.getItem('genie.jerry.visible.v1')),'1');
   }
   await q('Key').waitFor();

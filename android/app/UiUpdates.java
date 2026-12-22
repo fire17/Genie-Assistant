@@ -56,9 +56,30 @@ final class UiUpdates {
         page(c).delete();
         prefs(c).edit().remove("version").remove("trial").putInt("failed",failed).apply();
     }
+    // Keep the previous healthy page active until the foreground controller
+    // confirms that the automatic transfer still has permission to activate.
+    static final class Pending implements AutoCloseable {
+        private File file;
+        private int base,version,body;
+        boolean activate(Context c,int requested){
+            synchronized(UiUpdates.class){
+                if(file==null)return version(c)==requested;
+                if(version!=requested||installed(c)!=base||!file.renameTo(page(c)))return false;
+                file=null;
+                trial=0;verified=version;offset=body;
+                prefs(c).edit().putInt("base",base).putInt("version",verified).remove("trial").apply();
+                return true;
+            }
+        }
+        @Override public void close(){if(file!=null){file.delete();file=null;}}
+    }
+
     // False means a signed native change or a known failed UI. Transport and
     // verification failures defer the check and never start the APK path.
     static boolean stage(Context c,UpdateFeed feed,long installed,BooleanSupplier active)throws IOException{
+        return stage(c,feed,installed,active,null);
+    }
+    static boolean stage(Context c,UpdateFeed feed,long installed,BooleanSupplier active,Pending pending)throws IOException{
         if(!active.getAsBoolean()||feed.version<=installed||prefs(c).getInt("failed",0)==feed.version)return false;
         File dir=c.getNoBackupFilesDir(),tmp=new File(dir,"chat.part");
         try{
@@ -70,6 +91,11 @@ final class UiUpdates {
             synchronized(UiUpdates.class){
                 if(!active.getAsBoolean()||!AppUpdates.enabled(c)||installed!=installed(c))return false;
                 if(version(c)>=feed.version)return true;
+                if(pending!=null){
+                    pending.base=(int)installed;pending.version=feed.version;
+                    pending.body=bundle.offset;pending.file=tmp;
+                    return true;
+                }
                 if(!tmp.renameTo(page(c)))throw new IOException();
                 trial=0;
                 verified=feed.version;
@@ -82,7 +108,7 @@ final class UiUpdates {
             }
         }catch(UiBundle.NativeChange changed){return false;}
         catch(Exception failed){throw new IOException("UI update deferred",failed);}
-        finally{tmp.delete();}
+        finally{if(pending==null||pending.file==null)tmp.delete();}
     }
 
     // Invoked on WebView's request thread. A single open descriptor survives an atomic replacement.

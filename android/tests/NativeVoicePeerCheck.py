@@ -101,6 +101,11 @@ final class PeerTest implements NativeVoicePeer.Sink {
 '''
 
 if __name__ == "__main__":
+    peer = (ROOT / "app/NativeVoicePeer.java").read_text()
+    assert "setAudioRecordEnabled(" not in peer, "never switch a live peer to external input"
+    assert peer.index("pc.setAudioRecording(false)") < peer.index("pc.addTransceiver(mic)")
+    assert peer.count("pc.setAudioRecording(true)") == 1
+    assert "connected&&answered&&!muted&&!closed.get()" in peer
     deps = runpy.run_path(str(ROOT / "test-friend-native.py"))
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)

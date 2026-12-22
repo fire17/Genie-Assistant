@@ -123,7 +123,17 @@ class Activation {
             catch(IOException expected){}
             assert stage(11);
             UiUpdates.Page first=UiUpdates.open(app);
-            assert stage(12);
+            try(UiUpdates.Pending discarded=new UiUpdates.Pending()){
+                assert UiUpdates.stage(app,new UpdateFeed(12),10,()->true,discarded);
+                expect(UiUpdates.open(app),11);
+            }
+            assert !Files.exists(Path.of("chat.part"));
+            expect(UiUpdates.open(app),11);
+            try(UiUpdates.Pending approved=new UiUpdates.Pending()){
+                assert UiUpdates.stage(app,new UpdateFeed(12),10,()->true,approved);
+                assert !approved.activate(app,13);
+                assert approved.activate(app,12);
+            }
             expect(first,11); // Existing stream survives the replacement.
             UiUpdates.finished(app,11,false);
             expect(UiUpdates.open(app),12);

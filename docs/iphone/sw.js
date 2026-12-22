@@ -1,8 +1,8 @@
 // Only versioned public files. Never cache chat requests, invitations or recordings.
 const shell={
   "index.html": "73ee2eb95c0b03296f345b661b87ba640f76691edc1d939e770e34a4bf8da224",
-  "app.html": "149d72892a9360127ff13c70eb89fe45983d197244b57a6a5be19dae03200458",
-  "app.css": "663658de1b12173839bb0d58fa19455dfdc55ad7c4c10c0c70009479f7823f0f",
+  "app.html": "665457354443bb91b225e23706c24e241b8c3b6b19900add6122d0b06702eb26",
+  "app.css": "9bc4d4673cc92d7cd04d6bf733a8cfbef5b0973aad3fc59ef955cd05d9d20a4d",
   "app.webmanifest": "e17aa4a4ea63d4d2fdc39fe8d1d824fdf59a393a435ca81434cc44079ba4cf2e",
   "icon-180.png": "f0e1943df7f368cd6b4fe8eec05fda03acd8e2dbe846f44833a5fce053f0a131",
   "icon-192.png": "e4255c7d4edeb2acdd2c6346a130d53a8104b1ca24a461881a71dc86575eed2f",
@@ -17,9 +17,9 @@ const shell={
   "wa/sqlite3.wasm": "179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5",
   "telegram.js": "130ac374fbcd596111dcedd29e68f104ee370779579d9a8d5f5c55ece21804f7"
 };
-const prefix='genie-iphone-',cacheName=prefix+'d0829ff93c0bd77f4302';
+const prefix='genie-iphone-',cacheName=prefix+'3b67b0dc10d0ab68ed63';
 const release=15;
-const page='65dbd55151131999282b';
+const page='94f3f57527bf424fe4cb';
 const here=path=>new URL(path,self.registration.scope).href;
 const allow=new Map([...Object.keys(shell),...Object.keys(optional)].map(path=>[here(path),path]));
 // Keep large public connectors in their own content-addressed caches. A

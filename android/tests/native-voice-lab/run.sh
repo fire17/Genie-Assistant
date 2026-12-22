@@ -38,10 +38,8 @@ printf '%s  %s\n' "$digest" "$aar" | sha256sum -c -
 so=libjingle_peerconnection_so.so
 unzip -p "$aar" classes.jar > "$tmp/webrtc.jar"
 unzip -p "$aar" "jni/x86_64/$so" > "$tmp/lib/x86_64/$so"
-# Run the candidate capture path with WebRTC as the sole recording owner.
-sed '/audio.setAudioRecordEnabled(/d' android/app/NativeVoicePeer.java > "$tmp/NativeVoicePeer.java"
 javac --release 8 -encoding UTF-8 -cp "$sdk:$tmp/webrtc.jar" -d "$tmp/classes" \
-    "$tmp/NativeVoicePeer.java" android/app/NativeVoiceSession.java "$lab/NativeVoiceSmoke.java"
+    android/app/NativeVoice{Peer,Session}.java "$lab/NativeVoiceSmoke.java"
 jar cf "$tmp/lab.jar" -C "$tmp/classes" .
 aapt2 link -I "$sdk" --manifest "$lab/AndroidManifest.xml" -o "$tmp/base.apk"
 d8 --lib "$sdk" --min-api 34 --output "$tmp" "$tmp/lab.jar" "$tmp/webrtc.jar"

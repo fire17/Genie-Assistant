@@ -67,6 +67,26 @@ function storyRoute(){
   else deviceStory('inbox','screen')
  }else if(!inChatTask)deviceStory(inAssistant?'assistant':'ready','screen')
 }
+// Keep the native idle check conservative even with a hardware keyboard.
+// Only changes of this boolean cross the bridge, never editor content.
+if(inChatTask&&typeof GenieHost.holdUpdates==='function'){
+ const inbox=by('inbox');
+ let held;
+ function guard(){
+  const focus=document.activeElement;
+  const next=stage.matches('[data-ime],[data-dock-ime],[data-setup],[data-peer],[data-wa-screen],[data-ringing]')||
+   document.body.hasAttribute('data-web-modal')||!!focus?.matches('input,textarea,select')||!!focus?.isContentEditable||
+   glass.inert||inbox.inert||!chatInfo.hidden||!menu.hidden||!by('chatActions').hidden||!by('gcLayer').hidden||!floatLayer.hidden;
+  if(next!==held){held=next;GenieHost.holdUpdates(next)}
+ }
+ const changes=new MutationObserver(guard);
+ for(const [el,attributeFilter] of [[stage,['data-ime','data-dock-ime','data-setup','data-peer','data-wa-screen','data-ringing']],
+   [document.body,['data-web-modal']],[glass,['inert']],[inbox,['inert']],[chatInfo],[menu],[by('chatActions')],[by('gcLayer')],[floatLayer]])
+  if(el)changes.observe(el,{attributes:true,attributeFilter:attributeFilter||['hidden']});
+ document.addEventListener('focusin',guard,true);
+ document.addEventListener('focusout',()=>queueMicrotask(guard),true);
+ guard()
+}
 if(GenieHost.story){
  const route=new MutationObserver(storyRoute);
  for(const [element,attributeFilter] of [[stage,['class','data-wa-screen','data-peer']],[deviceUI,['data-page']],
@@ -315,7 +335,10 @@ function renderUpdatePreference(){
  row.hidden=false;
  row.setAttribute('aria-checked',String(enabled));
  by('updateHeading').textContent=he?'בדיקה אוטומטית של עדכונים':'Check for updates automatically';
- by('updateDetail').textContent=enabled?(he?'ב־Wi-Fi ובגלישה סלולרית · התקנה בלחיצה':'Wi-Fi and mobile data · Tap to install'):(he?'כבוי':'Off');
+ const automatic=enabled&&GenieHost.developmentUpdates?.();
+ by('updateDetail').textContent=!enabled?(he?'כבוי':'Off'):automatic?
+  (he?'ב־Wi-Fi ובגלישה סלולרית · התקנה כשג׳יני פנויה':'Wi-Fi and mobile data · Install when idle'):
+  (he?'ב־Wi-Fi ובגלישה סלולרית · התקנה בלחיצה':'Wi-Fi and mobile data · Tap to install');
  row.onclick=e=>{if(e.isTrusted)GenieHost.setAutoUpdates(!enabled)};
  const history=by('releaseEntry');
  history.hidden=false;

@@ -562,7 +562,11 @@ final class PhoneProviders {
         public boolean allowed(){return valid()&&active()&&activity.hasWindowFocus()&&jerryHasMic();}
         public boolean quiet(){return "muted".equals(audio.status());}
         public void display(String type,String value){
-            if(valid()&&active())liveEvent(key,type,value);
+            if(valid()&&active()){
+                if("started".equals(type))DebugStory.voice(2);
+                else if("level".equals(type)&&!"0".equals(value))DebugStory.voice(3);
+                liveEvent(key,type,value);
+            }
         }
         public void fail(String reason){
             if(cat!=this)return;
@@ -623,7 +627,7 @@ final class PhoneProviders {
         // Let the next foreground gesture start immediately. A late worker
         // may release only its own turn, never a new call or a chat.
         if(running.remove(CODEX,c.turn))changed();
-        c.voice.close();c.audio.close();
+        c.voice.close();c.audio.close();DebugStory.voice(0);
         if(!c.offered)return;
         // Prefer the official stop RPC, then reap this session's own child if stalled.
         try{workers.execute(c.state::finish);}catch(RejectedExecutionException ignored){}
@@ -699,7 +703,7 @@ final class PhoneProviders {
                     if(fetching.contains(CODEX)||running.containsKey(CODEX)){c.end("busy");return;}
                     web.post(()->{
                         if(!c.allowed()){c.fail("blocked");return;}
-                        c.audio.connect();c.voice.start();
+                        DebugStory.voice(1);c.audio.connect();c.voice.start();
                     });
                 }catch(Exception e){c.end(safe(e));}
             }))c.end("busy");

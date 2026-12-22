@@ -94,6 +94,15 @@ final class StoryClock {
     void event(String name,long at) {
         if (tracking && EVENTS.contains(name)) add(at,"event",current.isEmpty()?"app_start":current,name,0);
     }
+    void crash(byte[] summary,long at) {
+        // Reuse only existing event names so older paired QA tools can report
+        // failures too. Never serialize the summary or any Android trace.
+        if(summary!=null && summary.length==4 && summary[0]=='G' && summary[1]=='V'
+                && summary[2]==1 && summary[3]>=1 && summary[3]<=3){
+            event("call_error",at);
+        }
+        event("crash",at);
+    }
     void action(int id,String name,long at) {
         if (id==front && visible.containsKey(id)) event(name,at);
     }

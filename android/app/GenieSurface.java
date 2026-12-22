@@ -139,11 +139,12 @@ final class GenieSurface extends ContextWrapper {
     private boolean loaded, foreground, requesting, destroyed;
     private final int storyHost=System.identityHashCode(this);
     private volatile String storyScreen;
+    private volatile boolean updatesHeld=true;
     private volatile int pageVersion;
     // The loaded page can differ from both the APK and a newer staged download.
     private int healthyPage=-1;
     boolean inSettings(){return foreground&&loaded&&"preferences".equals(storyScreen);}
-    boolean idleInbox(){return loaded&&!destroyed&&"inbox".equals(storyScreen)&&chooser==null&&!requesting&&
+    boolean idleInbox(){return loaded&&!destroyed&&!updatesHeld&&live==null&&"inbox".equals(storyScreen)&&chooser==null&&!requesting&&
         noteMic==null&&(providers==null||!providers.signingIn())&&(sms==null||!sms.pickingContact());}
     int currentPage(){return pageVersion;}
     boolean releaseReady(){
@@ -153,12 +154,13 @@ final class GenieSurface extends ContextWrapper {
         if(!releaseReady())return;
         web.evaluateJavascript("window.genieReleases?.update({installed:"+installed+",current:"+current+
             ",available:"+available+",phase:"+JSONObject.quote(phase)+",whatsNew:"+notes+
-            ",check:"+JSONObject.quote(check)+"})",null);
+            ",check:"+JSONObject.quote(check)+",development:"+AppUpdates.development(this)+"})",null);
     }
     boolean updateSafe(){
         // The browser covers the provider panel during sign-in. A staged page
         // must not destroy its pending connection or replace the return screen.
-        return foreground&&loaded&&(providers==null||!providers.signingIn())&&
+        return foreground&&loaded&&live==null&&chooser==null&&!requesting&&noteMic==null&&
+            (providers==null||!providers.signingIn())&&(sms==null||!sms.pickingContact())&&
             ("inbox".equals(storyScreen)||"settings".equals(storyScreen)||"preferences".equals(storyScreen));
     }
     private volatile long storyGesture;
@@ -784,6 +786,30 @@ final class GenieSurface extends ContextWrapper {
             });
         }
         @JavascriptInterface public boolean autoUpdates(){return AppUpdates.enabled(GenieSurface.this);}
+        // A renderer veto can only narrow the native foreground/idle checks.
+        @JavascriptInterface public void holdUpdates(boolean held){updatesHeld=held;}
+        @JavascriptInterface public boolean developmentUpdates(){return AppUpdates.development(GenieSurface.this);}
+        @JavascriptInterface public void setDevelopmentUpdates(boolean enabled){
+            runOnUiThread(()->{
+                if(!releaseReady())return;
+                GenieChat chat=(GenieChat)getBaseContext();
+                if(!chat.hasWindowFocus()||!chat.consumeSmsGesture())return;
+                AppUpdates.setDevelopment(chat,enabled);
+                web.evaluateJavascript("window.dispatchEvent(new Event('genieUpdatePreference'))",null);
+            });
+        }
+        @JavascriptInterface public boolean directUpdates(){return DirectUpdates.enabled(GenieSurface.this);}
+        @JavascriptInterface public void copyUpdateCode(){changeDirect(true);}
+        @JavascriptInterface public void disableDirectUpdates(){changeDirect(false);}
+        private void changeDirect(boolean copy){
+            runOnUiThread(()->{
+                if(!releaseReady())return;
+                GenieChat chat=(GenieChat)getBaseContext();
+                boolean ok=chat.hasWindowFocus()&&chat.consumeSmsGesture()&&
+                    (copy?DirectUpdates.copy(chat):DirectUpdates.disable(chat));
+                if(releaseReady())web.evaluateJavascript("window.genieDirectResult?.("+ok+")",null);
+            });
+        }
         @JavascriptInterface public int appRevision(){return UiUpdates.installed(GenieSurface.this);}
         @JavascriptInterface public int uiRevision(){return pageVersion;}
         @JavascriptInterface public void setAutoUpdates(boolean enabled){

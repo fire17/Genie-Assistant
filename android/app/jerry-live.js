@@ -23,7 +23,7 @@
   if(on)by('magicButton').after(button);else button.remove();
   try{localStorage.setItem(setting,on?'1':'0')}catch{}
  }
- if(saved==='1'||(saved==null&&(personal||assets.personal)))visible(true);
+ if(saved!=='0')by('magicButton').after(button);
  by('boxTitle').addEventListener('click',e=>{
   if(!e.isTrusted||screen||!by('exitChat').hidden)return;
   const now=performance.now();
