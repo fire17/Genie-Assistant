@@ -131,9 +131,15 @@ jobs:
           node android/test-panel-navigation.cjs
           node android/test-panel-holds.cjs
           node scripts/home-return.cjs
+          node android/test-room-filters.cjs
+          node android/test-inbox-reuse.cjs
+          node android/test-chat-performance.cjs
+          for direction in rtl ltr; do
+            node android/test-chat-soak.cjs --chrome --mixed-text --pages=14 --cycles=1 --idle-ms=0 --direction="$direction"
+          done
   agent-chats:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -155,8 +161,6 @@ jobs:
           node android/test-feeds.cjs
           node android/test-meta.cjs
           node android/test-unified.cjs
-          node android/test-room-filters.cjs
-          node android/test-inbox-reuse.cjs
           node android/test-gmail.cjs
           node android/test-telegram.cjs
           node android/test-telegram-media.cjs
@@ -168,10 +172,6 @@ jobs:
           node android/test-friends.cjs
           node android/test-avatar-restore.cjs
           node android/test-profile.cjs
-          node android/test-chat-performance.cjs
-          for direction in rtl ltr; do
-            node android/test-chat-soak.cjs --chrome --mixed-text --pages=14 --cycles=1 --idle-ms=0 --direction="$direction"
-          done
   linked-chat:
     runs-on: ubuntu-24.04
     # The full linked-chat suite can exceed six minutes before its last two
@@ -188,8 +188,6 @@ jobs:
           node android/test-selection.cjs
           node android/test-send-mentions.cjs
           node android/test-date-scroll.cjs
-          node android/test-linked-calls.cjs
-          node android/test-callrec.cjs
           node android/test-earlier.cjs
           node android/test-catch-up.cjs
           node android/test-latest.cjs
@@ -225,16 +223,18 @@ jobs:
           node android/test-groups.cjs
   chat-media:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Exercise media capture and playback with isolated fixtures
+      - name: Exercise calls, media capture and playback with isolated fixtures
         run: |
           npm install --prefix "$RUNNER_TEMP/viewport" --no-fund --no-audit --ignore-scripts playwright-core@1.58.2
           export NODE_PATH="$RUNNER_TEMP/viewport/node_modules"
           node android/test-inbox-archive.cjs
+          node android/test-linked-calls.cjs
+          node android/test-callrec.cjs
           node android/test-documents.cjs
           node android/test-sticker-maker.cjs
           node android/test-stickers.cjs
