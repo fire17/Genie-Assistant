@@ -38,8 +38,10 @@ printf '%s  %s\n' "$digest" "$aar" | sha256sum -c -
 so=libjingle_peerconnection_so.so
 unzip -p "$aar" classes.jar > "$tmp/webrtc.jar"
 unzip -p "$aar" "jni/x86_64/$so" > "$tmp/lib/x86_64/$so"
+# Run the candidate capture path with WebRTC as the sole recording owner.
+sed '/audio.setAudioRecordEnabled(/d' android/app/NativeVoicePeer.java > "$tmp/NativeVoicePeer.java"
 javac --release 8 -encoding UTF-8 -cp "$sdk:$tmp/webrtc.jar" -d "$tmp/classes" \
-    android/app/NativeVoice{Peer,Session}.java "$lab/NativeVoiceSmoke.java"
+    "$tmp/NativeVoicePeer.java" android/app/NativeVoiceSession.java "$lab/NativeVoiceSmoke.java"
 jar cf "$tmp/lab.jar" -C "$tmp/classes" .
 aapt2 link -I "$sdk" --manifest "$lab/AndroidManifest.xml" -o "$tmp/base.apk"
 d8 --lib "$sdk" --min-api 34 --output "$tmp" "$tmp/lab.jar" "$tmp/webrtc.jar"
@@ -58,6 +60,7 @@ timeout 90 adb -s "$serial" shell am instrument -w -r "$pkg/io.akeyo.genie.qa.Na
     | tr -d '\r' > "$tmp/result.txt" || true
 if ! grep -Fq 'native_voice_lab=passed' "$tmp/result.txt"; then
     # Only the synthetic emulator package. No device log is saved or uploaded.
+    device logcat -b main -d -v raw | grep -E '(org\.webrtc\.audio\.|[A-Za-z.]+(Exception|Error):|java.lang.AssertionError)' | grep -Eiv '(password|offer:|answer:|^a=|^v=|candidate:|auth:|token:)' | cut -c1-185 | tail -36 || true
     device logcat -b crash -d -v raw | grep -E '^([[:space:]]*(#|at (org.webrtc|io.akeyo.genie.qa)|Caused by:|[A-Za-z0-9.]+(Error|Exception)|signal |Abort message:|Fatal signal|FATAL EXCEPTION))' | grep -Eiv '(password|offer:|answer:|^a=|^v=|candidate:|auth:|token:)' | cut -c1-210 | head -62 || true
     device logcat -d -v raw | grep -E '(^# (Fatal error in|Check failed)|^GENIE_LAB_[a-z_]+$)' | tail -20 || true
     grep -E 'Process crashed|INSTRUMENTATION_CODE:' "$tmp/result.txt" | cut -c1-100 || true
