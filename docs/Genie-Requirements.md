@@ -1051,11 +1051,11 @@ Rank 1 · P0 · 1/23 done · 85% complete · 7/23 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 30/74 done · 87% complete · 42/73 good or verified
+Rank 4 · P0 · 30/74 done · 88% complete · 42/73 good or verified
 
 ### Independent build and delivery
 
-Rank 1 · P0 · 4/15 done · 87% complete · 6/15 good or verified
+Rank 1 · P0 · 4/15 done · 92% complete · 6/15 good or verified
 
 - [ ] **R122 · P1 · #11 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
@@ -1079,12 +1079,12 @@ Rank 1 · P0 · 4/15 done · 87% complete · 6/15 good or verified
   - Lab 50823753848 published release 223. Android’s public transport fetched and verified the signed UI, ARM64 and universal APKs without credentials. Unpaired cellular guests verified both update paths in runs 50826526465 and 50826801061. The owner command reports the actual channel version. Offline tests cover partial publication, retries, stale manifests and cleanup failures.
 - [ ] **R-DEV-UPDATES · P0 · #4 · 88% · Needs testing** — Keep tap-to-update and release notes for regular users. In development mode, automatically check, download and apply compatible updates when idle, show progress and confirm the active version. In development, promptly open Android review for verified APKs even when another app is foreground, where the OS permits. Preserve system approval, avoid repeated prompts after cancellation and resume development after replacement.
   - Native compilation and updater contract checks passed for regular and development modes, cancellation, APK review, background requests and OTA activation. Verify real Android review and return with an active developer share. Android may restrict opening over another app.
-- [ ] **R-DEV-ROUTING · P0 · #5 · 65% · Needs testing** — Automatically use only the selected physical Android phone for device testing during development. When development is explicitly off, allow an asynchronous server comparison. Changing modes must not require a developer command. Results are diagnostic and must never gate feature work or distribution. Keep signature and package integrity checks.
-  - Publication verifies the exact build manifest separately from device tests. The selected paired phone reports its mode with fresh consented status. Verify both transitions and post-install behavior on the real target. Missing or stale status must not dispatch remote tests.
-- [ ] **R-PARALLEL-DELIVERY · P0 · #6 · 35% · Needs testing** — Let agents develop and submit reviewed changes independently. Batch compatible updates in one release, regenerate shared artifacts, preserve each task and route actual conflicts back to their authors without blocking unrelated work.
-  - Independent worktrees and stable-ID requirements merging passed isolated checks. Verify concurrent publication, replay safety, automatic builds and conflict recovery.
+- [ ] **R-DEV-ROUTING · P0 · #5 · 84% · Needs testing** — Automatically use only the selected physical Android phone for device testing during development. When development is explicitly off, allow an asynchronous server comparison. Changing modes must not require a developer command. Results are diagnostic and must never gate feature work or distribution. Keep signature and package integrity checks.
+  - Build 270 reached the signed public feed with the device job skipped. Fresh paired status distinguishes development from a temporary share. Offline routing checks cover unknown state, separate dispatch and a return to development. Verify both transitions on the selected physical target.
+- [ ] **R-PARALLEL-DELIVERY · P0 · #6 · 82% · Needs testing** — Let agents develop and submit reviewed changes independently. Batch compatible updates in one release, regenerate shared artifacts, preserve each task and route actual conflicts back to their authors without blocking unrelated work.
+  - Independent worktrees and one durable local queue publish a combined commit. Local Git checks cover simultaneous submissions, unrelated work during conflicts, separate edits in one file, interrupted pushes, repeated submissions, stale branches and invalid inputs. Verify release numbering under competing Android dispatches and review cross-feature behavior on the selected phone.
 - [ ] **R-DIRECT-UPDATES · P0 · #7 · 82% · Needs testing** — Offer signed Android packages to one opted-in installation or a chosen group through Genie Updates without a companion or a linked computer. Support prompt native delivery on the regular and targeted channels without transferring an APK through the voice link. Distinguish an offered version from the installed binary and healthy UI.
-  - The ordinary channel published 267. A stale redirect was observed on retrieval. Direct and regular metadata now use the same short public time bucket, with verified package URLs kept unchanged. Discovery, audience and digest tests passed. The private recipient flow and wake hint need on-device confirmation.
+  - Signed package manifests bind both APKs and the UI to the exact commit, version, run and attempt for ordinary and targeted offers. Direct package mismatch and audience checks passed. Verify a targeted offer and automatic discovery on physical devices.
 - [ ] **R-RELEASE-CONTROL · P0 · #8 · 64% · Needs testing** — Allow authorized operators to freeze, cancel or stage a hidden update for a timed reveal, select stable progressive or A/B cohorts, and restore a working baseline on affected installations.
   - Signed release policy, staged visibility, freeze, withdrawal, stable rollout buckets and return to the bundled UI are integrated. Native recovery still requires a signed forward build. Check publication, adoption, offline recovery and resumed rollout on real devices.
 

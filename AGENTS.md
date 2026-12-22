@@ -17,3 +17,9 @@ Use GitHub Actions for Android builds and the silent signed QA channel for routi
 ## Delivery
 
 The owner wants completed Genie changes pushed after every task. Verify the public diff, rebuild all affected targets, commit the public-safe sources and generated views, push to origin/main and check the remote revision. Keep device configuration, private services, signing material, recordings and actual traces out of source control. The phone, standalone web app and macOS panel share the editor in `src/composer/engine`. Make writing behavior changes there and test the hosts together.
+
+## Parallel delivery
+
+Each independent agent starts a separate worktree with `python3 -B scripts/parallel.py start UNIQUE-SLUG`. Follow [the parallel release procedure](scripts/PARALLEL.md). Change source and tracker entries only in your assigned worktree. Submit your reviewed local commit with `python3 -B scripts/parallel.py submit --reviewed "$(git rev-parse HEAD)" --detach`. Supply `--he` and `--en` release notes for Android or shared UI changes. Leave version assignment and publication to the queue. Check the receipt with `status` while continuing independent work. Resolve only conflicts returned to your task. Never force push, publish private history or wait on another agent for routine integration.
+
+Verify device behavior on the selected physical phone in development mode. An explicit off signal may schedule an independent background comparison. Missing or stale status must never count as off. Device tests and diagnostic comparisons never gate publication. Keep package identity, signature, source and integrity checks in place.

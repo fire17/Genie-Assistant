@@ -11,7 +11,7 @@ The update pill at the top of the welcome screen also opens Releases. **Check no
 
 ### Maintaining the history
 
-Include reviewed, user-facing notes in `src/chat/releases.json` for each Android release before building the shared page. Use the Android build number, a brief title and concrete changes in both languages. Keep previous published versions in descending order. Remove skipped candidates. The notes ship inside the signed page, work offline and are displayed as plain text. The web demo labels its latest entry as a preview.
+For simultaneous changes use [the worktree queue](../scripts/PARALLEL.md) with bilingual notes. It composes one entry for the batch. For a standalone manual release include reviewed, user-facing notes in `src/chat/releases.json` for each Android release before building the shared page. Use the Android build number, a brief title and concrete changes in both languages. Keep previous published versions in descending order. Remove skipped candidates. The notes ship inside the signed page, work offline and are displayed as plain text. The web demo labels its latest entry as a preview.
 
 ## Publish once for all Android QA installs
 
@@ -34,7 +34,7 @@ To audit the current release independently, run `python3 -B android/check_channe
 
 ## Public QA channel
 
-Only standard owner pushes to main can advance the [QA prerelease](https://github.com/fire17/Genie-Assistant/releases/tag/genie-qa). The owner can still fetch the signed ARM64 artifact as soon as the build uploads it. Automatic distribution requires successful Android Checks for the exact revision and a matching build manifest. Direct device testing happens on the authorized physical phone after delivery. No automatic device boot or remote Android session is required. A manual build cannot promote to this channel.
+Only standard owner pushes to main can advance the [QA prerelease](https://github.com/fire17/Genie-Assistant/releases/tag/genie-qa). The owner can still fetch the signed ARM64 artifact as soon as the build uploads it. Automatic distribution requires successful Android Checks for the exact revision and a matching build manifest. Direct device testing happens on the authorized physical phone after delivery. Device testing is independent of publication. The development operator uses the selected physical phone when its development switch is on. A fresh off signal allows a background diagnostic run. Missing or expired observations defer that choice. A manual build cannot promote to this channel.
 
 The publisher fetches both APKs, the UI bundle and their manifest from the same owner build. It validates the commit, run, attempt, version, lengths and hashes. Both APKs are verified for signer, version, package, ABI and shared UI. The publisher verifies the packages, uploads them, checks GitHub digests, then publishes the one-line feed `qa1 VERSION ARM64_BYTES ARM64_SHA256 UNIVERSAL_BYTES UNIVERSAL_SHA256`. It retains the previous advertised release during rollout, even when an intermediate build was staged and skipped. Transient errors removing older files are retried only while the feed and file still match. Repeated failures leave older files in place for the next release and emit a warning.
 

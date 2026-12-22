@@ -3739,18 +3739,18 @@
             {
               "id": "R-DEV-ROUTING",
               "request": "Automatically use only the selected physical Android phone for device testing during development. When development is explicitly off, allow an asynchronous server comparison. Changing modes must not require a developer command. Results are diagnostic and must never gate feature work or distribution. Keep signature and package integrity checks.",
-              "progress": 65,
+              "progress": 84,
               "quality": "test",
               "priority": 0,
-              "note": "Publication verifies the exact build manifest separately from device tests. The selected paired phone reports its mode with fresh consented status. Verify both transitions and post-install behavior on the real target. Missing or stale status must not dispatch remote tests."
+              "note": "Build 270 reached the signed public feed with the device job skipped. Fresh paired status distinguishes development from a temporary share. Offline routing checks cover unknown state, separate dispatch and a return to development. Verify both transitions on the selected physical target."
             },
             {
               "id": "R-PARALLEL-DELIVERY",
               "request": "Let agents develop and submit reviewed changes independently. Batch compatible updates in one release, regenerate shared artifacts, preserve each task and route actual conflicts back to their authors without blocking unrelated work.",
-              "progress": 35,
+              "progress": 82,
               "quality": "test",
               "priority": 0,
-              "note": "Independent worktrees and stable-ID requirements merging passed isolated checks. Verify concurrent publication, replay safety, automatic builds and conflict recovery."
+              "note": "Independent worktrees and one durable local queue publish a combined commit. Local Git checks cover simultaneous submissions, unrelated work during conflicts, separate edits in one file, interrupted pushes, repeated submissions, stale branches and invalid inputs. Verify release numbering under competing Android dispatches and review cross-feature behavior on the selected phone."
             },
             {
               "id": "R-DIRECT-UPDATES",
@@ -3758,7 +3758,7 @@
               "progress": 82,
               "quality": "test",
               "priority": 0,
-              "note": "The ordinary channel published 267. A stale redirect was observed on retrieval. Direct and regular metadata now use the same short public time bucket, with verified package URLs kept unchanged. Discovery, audience and digest tests passed. The private recipient flow and wake hint need on-device confirmation."
+              "note": "Signed package manifests bind both APKs and the UI to the exact commit, version, run and attempt for ordinary and targeted offers. Direct package mismatch and audience checks passed. Verify a targeted offer and automatic discovery on physical devices."
             },
             {
               "id": "R-RELEASE-CONTROL",
