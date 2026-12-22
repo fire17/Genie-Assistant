@@ -13,6 +13,14 @@ The update pill at the top of the welcome screen also opens Releases. **Check no
 
 For simultaneous changes use [the worktree queue](../scripts/PARALLEL.md) with bilingual notes. It composes one entry for the batch. For a standalone manual release include reviewed, user-facing notes in `src/chat/releases.json` for each Android release before building the shared page. Use the Android build number, a brief title and concrete changes in both languages. Keep previous published versions in descending order. Remove skipped candidates. The notes ship inside the signed page, work offline and are displayed as plain text. The web demo labels its latest entry as a preview.
 
+### Release designations
+
+Each new Android batch from the queue has `"stage": "development"` in its release note. Existing notes without a designation stay unlabelled. The Releases screen shows the stage alongside the version, separately from installation status and the phone's Development updates switch. A signed build or a successful QA job alone never grants beta or stable status.
+
+Record a reviewed change for an existing Android build in `src/chat/release-designations.json`. Use the exact version as the key. For example, `{"123": {"stage": "experiment", "cohort": "B2"}}` labels only build 123. Allowed stages are `development`, `qa`, `beta-ready`, `stable` and `experiment`. Only experiments can carry an optional public group code, one uppercase letter followed by an optional number from 1 to 99. Never include a recipient or device identifier. Unmatched versions fail validation. Run `node --test scripts/test-release-history.cjs` before submission.
+
+The next signed page embeds this reviewed history. Labels do not change distribution or target devices. The web app uses its own release notes and version numbers.
+
 ## Publish once for all Android QA installs
 
 1. Prepare an Android change and release notes. Rebuild a shared interface change with `node src/chat/build.cjs`. The owner's reviewed push to `main` starts the standard [Android build](https://github.com/fire17/Genie-Assistant/actions/workflows/android-build.yml). GitHub Actions handles signing, checks and upload. The owner's computer can go offline after the push.

@@ -95,6 +95,16 @@ async function check(browser,html,width,height,dir){
   assert(await banner.isEnabled());
   await open();
   await fits(toggle);
+  const rtl=dir==='rtl',badge=sheet.locator('.releaseCurrent .releaseStage');
+  assert.equal(await badge.innerText(),rtl?'פיתוח':'Development');
+  assert.equal(await sheet.locator('.releaseCurrent .releaseStatus').innerText(),rtl?'מותקנת':'Installed');
+  await fits(sheet.locator('.releaseCurrent'));
+  for(const [version,en,he] of [[192,'QA','בדיקות'],[191,'Beta-ready','מוכנה לבטא'],[190,'Stable','יציבה'],[189,'Experiment · B2','ניסוי · B2']]){
+   const summary=sheet.locator('details[data-version="'+version+'"] summary');
+   assert.equal(await summary.locator('.releaseStage').innerText(),rtl?he:en);
+   await fits(summary)
+  }
+  assert.equal(await sheet.locator('details[data-version="188"] .releaseStage').count(),0);
   assert(await p.evaluate(()=>mocks.holds.at(-1)));
   const direct=sheet.locator('#releaseDirect'),copy=direct.locator('#copyUpdateCode'),revoke=direct.locator('#disableDirectUpdates');
   assert.equal(await direct.getAttribute('data-enabled'),'false');
@@ -121,6 +131,7 @@ async function check(browser,html,width,height,dir){
   await direct.locator('summary').tap();
   assert.equal(await toggle.getAttribute('role'),'switch');
   assert.match(await toggle.innerText(),/screen on|המסך נשאר דולק/);
+  assert.match(await toggle.innerText(),rtl?/חתומות.*לפני סיום הבדיקות/:/signed early builds before QA is complete/);
   assert.equal(await toggle.getAttribute('aria-checked'),'false');
   await toggle.evaluate(b=>b.click());
   assert.deepEqual(await p.evaluate(()=>mocks.changes),[]);
@@ -167,6 +178,7 @@ async function check(browser,html,width,height,dir){
   await p.evaluate(()=>publish('available',{current:194,available:195}));
   assert.equal(await banner.getAttribute('data-phase'),'available');
   await open();await toggle.tap();
+  assert.equal(await badge.count(),0,'Dev mode cannot designate an unlabelled release');
   assert.equal(await toggle.getAttribute('aria-checked'),'false');
   await back();
   assert(await banner.isEnabled());await banner.tap();
@@ -187,7 +199,10 @@ async function check(browser,html,width,height,dir){
  try{
   const file=path.join(dir,'android.html');
   execFileSync(process.execPath,['android/pack.cjs',file],{cwd:root});
-  const html=fs.readFileSync(file,'utf8');
+  const fixture=[{},{},{stage:'development'},{stage:'qa'},{stage:'beta-ready'},{stage:'stable'},
+   {stage:'experiment',cohort:'B2'},{}].map((tag,i)=>({version:195-i,...tag,
+    title:{he:'דוגמה',en:'Example'},changes:{he:['פרטים'],en:['Details']}}));
+  const html=fs.readFileSync(file,'utf8').replace(/^const releaseNotes=.*;$/m,'const releaseNotes='+JSON.stringify(fixture)+';');
   const channel=process.env.CHROMIUM_CHANNEL||(fs.existsSync(chromium.executablePath())?'chromium':'chrome');
   browser=await chromium.launch({channel});
   for(const size of [[320,700,'ltr'],[390,844,'rtl'],[520,300,'rtl'],[680,336,'ltr']])await check(browser,html,...size)

@@ -86,7 +86,7 @@ def release_notes(root, number, rows):
     history = json.loads(original)
     if number <= history[0]['version']:
         raise Retry('Waiting for the preceding Android build number')
-    note = dict(version=number, title={'en': 'What’s new in Genie', 'he': 'מה חדש בג׳יני'},
+    note = dict(version=number, stage='development', title={'en': 'What’s new in Genie', 'he': 'מה חדש בג׳יני'},
                 changes={lang: list(dict.fromkeys(r[lang] for r in rows if r[lang]))
                          for lang in ('he', 'en')})
     first = json.dumps(note, indent=2, ensure_ascii=False).replace('\n', '\n  ')

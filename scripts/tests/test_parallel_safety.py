@@ -50,6 +50,8 @@ class Safety(fixture.ParallelCliTests):
         release_notes(self.root, 17, rows)
         first, previous = json.loads(path.read_bytes())
         self.assertEqual(previous, old)
+        self.assertEqual(first["stage"], "development")
+        self.assertNotIn("cohort", first)
         self.assertEqual(first["changes"], dict(en=["A", "B"], he=["א", "ב"]))
 
     def test_private_text(self):

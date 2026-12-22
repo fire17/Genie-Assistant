@@ -1,17 +1,7 @@
 const fs=require('fs'),file=name=>fs.readFileSync(__dirname+'/'+(['writer.js','language.js','compose-trace.js'].includes(name)?'../composer/engine/':'')+name,'utf8');
 const b=name=>fs.readFileSync(__dirname+'/'+name).toString('base64');
 function bundledReleases(){
- const notes=JSON.parse(file('releases.json'));
- if(!Array.isArray(notes)||!notes.length)throw Error('Expected a release history');
- for(const [i,n] of notes.entries()){
-  if(!Number.isSafeInteger(n.version)||n.version<1||i&&notes[i-1].version<=n.version)
-   throw Error('Releases must have distinct descending build numbers');
-  for(const locale of ['he','en']){
-   const changes=n.changes?.[locale];
-   if(!Array.isArray(changes)||!changes.length||![n.title?.[locale],...changes].every(t=>typeof t==='string'&&t.trim()))
-    throw Error('Missing release notes for '+n.version+' in '+locale);
-  }
- }
+ const notes=require('./release-history.cjs')(JSON.parse(file('releases.json')),JSON.parse(file('release-designations.json')));
  return JSON.stringify(notes).replace(/</g,'\\u003c')
 }
 function build(localLinks='[]'){

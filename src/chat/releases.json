@@ -1,5 +1,21 @@
 [
   {
+    "version": 275,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "במסך הגרסאות אפשר לראות את שלב הפיתוח של כל גרסה שסומנה ולזהות עדכונים מוקדמים."
+      ],
+      "en": [
+        "Releases now shows development, QA, beta, stable and experiment labels for designated versions."
+      ]
+    }
+  },
+  {
     "version": 274,
     "title": {
       "en": "What’s new in Genie",

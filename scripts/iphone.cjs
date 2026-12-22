@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const src=name=>fs.readFileSync(path.join(__dirname,'../src/iphone',name),'utf8');
 const dir=path.join(__dirname,'../docs/iphone');
-const webNotes=JSON.parse(src('releases.json'));
+const webNotes=require('../src/chat/release-history.cjs')(JSON.parse(src('releases.json')));
 const put=(name,data)=>fs.writeFileSync(path.join(dir,name),data);
 const hash=data=>crypto.createHash('sha256').update(data).digest('hex');
 // Both the installation link and the address copied after launch share the

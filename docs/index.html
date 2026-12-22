@@ -14150,9 +14150,10 @@ window.genieReleases=(()=>{
   const button=sheet.querySelector('#releaseDevelopment');
   if(!button)return;
   button.setAttribute('aria-checked',String(state.development));
-  const text=l('המסך נשאר דולק כשג׳יני בחזית. ','Keeps the screen on while using Genie. ')+
+  const text=l('ג׳יני עשויה להתקין גרסאות פיתוח חתומות אוטומטית לפני סיום הבדיקות. המסך נשאר דולק כשג׳יני בחזית. ',
+   'May automatically install signed early builds before QA is complete. Keeps the screen on while using Genie. ')+
    (state.check==='disabled'?l('לעדכון אוטומטי יש להפעיל בדיקת עדכונים בהגדרות.','For automatic updates, enable checks in Settings.'):
-   l('העדכונים אוטומטיים. מתקין Android עשוי להיפתח גם מעל אפליקציות אחרות לאישור.','Updates automatically. The Android installer may open over other apps for approval.'));
+   l('מתקין Android עשוי להיפתח מעל אפליקציות אחרות לאישור.','Android may ask for approval over other apps.'));
   const hint=button.querySelector('#developmentHint');
   if(hint.textContent!==text)hint.textContent=text
  }
@@ -14220,12 +14221,25 @@ window.genieReleases=(()=>{
   for(const text of note.changes[language()])list.append(node('li','',text));
   return list
  }
+ // The signed release note describes this exact build. The phone's update
+ // preference and installation status are separate from release readiness.
+ const stages={development:['פיתוח','Development'],qa:['בדיקות','QA'],
+  'beta-ready':['מוכנה לבטא','Beta-ready'],stable:['יציבה','Stable'],experiment:['ניסוי','Experiment']};
+ function identity(name,note){
+  if(!note||!Object.hasOwn(stages,note.stage))return name;
+  const row=node('span','releaseIdentity'),badge=node('span','releaseStage',l(...stages[note.stage]));
+  badge.dataset.stage=note.stage;
+  if(note.stage==='experiment'&&note.cohort){
+   const tag=node('bdi','',note.cohort);tag.dir='ltr';badge.append(' · ',tag)
+  }
+  row.append(name,badge);return row
+ }
  function current(note){
   const hero=node('div','releaseHero'),top=node('div','releaseCurrent');
   const status=node('span','releaseStatus',state.preview?l('תצוגה מקדימה','Preview'):l('מותקנת','Installed'));
   if(!state.preview)status.prepend(iconEl('local'));
   const name=node('strong','',version(state.current));name.dir='ltr';
-  top.append(iconEl('agents','releaseSpark'),name,status);hero.append(top);
+  top.append(iconEl('agents','releaseSpark'),identity(name,note),status);hero.append(top);
   if(note)hero.append(node('h3','',note.title[language()]),changes(note));
   if(note?.previewSetting)window.genieWaPreview?.control(hero);if(state.current>state.installed){
    const builds=node('small','releaseBuilds'),numbers=node('bdi','','Android '+state.installed+' · UI '+state.current);
@@ -14238,7 +14252,7 @@ window.genieReleases=(()=>{
   for(const note of notes){
    const item=node('details'),summary=node('summary');
    const label=node('span','releaseLabel'),name=node('bdi','',version(note.version));name.dir='ltr';
-   label.append(name,node('span','',note.title[language()]));
+   label.append(identity(name,note),node('span','',note.title[language()]));
    summary.append(label,iconEl('next','releaseChevron'));
    item.dataset.version=note.version;item.open=expanded.has(String(note.version));
    item.append(summary,changes(note));group.append(item)
@@ -42634,7 +42648,7 @@ function telegramAlerts(client,account,valid){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='1ff8d3eac4afef1a7ccc',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='e279ac2555d5ae59b5e7',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

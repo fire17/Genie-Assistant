@@ -59,8 +59,17 @@
  background:radial-gradient(ellipse at 15% 0%,#77fff519,transparent 70%),linear-gradient(140deg,#eefcff14,#fafaff07),#1c284bc2;
  box-shadow:inset 0 0 0 1px #e9fcff2e,0 6px 18px #0a122022}
 .releaseHero:before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--silica)}
-.releaseCurrent{display:flex;align-items:center;gap:11px}
+.releaseCurrent{display:flex;align-items:center;flex-wrap:wrap;gap:8px 11px}
 .releaseCurrent strong{font-size:16px;font-weight:630;letter-spacing:-.02em}
+.releaseIdentity{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}
+.releaseCurrent .releaseIdentity{flex:1 1 min-content}
+.releaseIdentity>:first-child{white-space:nowrap}
+.releaseStage{border-radius:8px;padding:3px 8px;white-space:nowrap;font:600 12px/1.3 Heebo,system-ui,sans-serif;
+ color:#c1dfff;background:#86b9ff20}
+.releaseStage[data-stage=qa]{color:#ffe0ac;background:#ffb84822}
+.releaseStage[data-stage=beta-ready]{color:#e4d6ff;background:#c299ff22}
+.releaseStage[data-stage=stable]{color:#a6ffe5;background:#7dffce1c}
+.releaseStage[data-stage=experiment]{color:#ffd0e7;background:#ff90c621}
 .releaseCurrent .releaseSpark{width:36px;height:36px;border-radius:13px;
  color:#172342;background:var(--silica);box-shadow:inset 0 1px 2px #fff8,0 3px 18px #92f7f82b}
 .releaseStatus{display:flex;align-items:center;gap:4px;margin-inline-start:auto;background:#87ffdd14;
@@ -79,8 +88,8 @@
 .releaseHistory details+details{border-top:1px solid #e8f8ff16}
 .releaseHistory summary{display:flex;align-items:center;gap:10px;padding:13px 17px;list-style:none;cursor:pointer;touch-action:manipulation}
 .releaseHistory summary::-webkit-details-marker{display:none}
-.releaseLabel{display:grid;flex:1;gap:3px;font-size:16px;font-weight:535}
-.releaseLabel bdi{justify-self:start;color:#a1f9ec;font-size:13px;font-weight:600}
+.releaseLabel{display:grid;flex:1;min-width:0;gap:3px;font-size:16px;font-weight:535;overflow-wrap:anywhere}
+.releaseLabel>bdi,.releaseIdentity>bdi{justify-self:start;color:#a1f9ec;font-size:13px;font-weight:600}
 #stage #releaseSheet .releaseChevron svg.next{scale:none;width:18px;height:18px;rotate:90deg;color:#c6d3e8}
 #stage #releaseSheet details[open] .releaseChevron svg.next{rotate:-90deg}
 .releaseHistory details[open]{background:#e3f9ff09}
