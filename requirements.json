@@ -266,7 +266,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Android packaged-page tests cover mirrored default spacing, compact and expanded centering, touch, cancellation, persistence and landscape. Synthetic live changes moved only the selector and restored the original setting in RTL and LTR. Device verification of the new alignment is pending."
+              "note": "Android packaged-page tests cover mirrored default spacing, compact and expanded centering, touch, cancellation, persistence and landscape. Synthetic live changes moved only the selector and restored the original setting in RTL and LTR. Signed releases 243 and 244 passed Android checks and emulator promotion. Physical selector use remains unconfirmed."
             },
             {
               "id": "R316",
@@ -3651,10 +3651,10 @@
             {
               "id": "R308",
               "request": "Check for Android updates by default on mobile data and Wi-Fi every minute while active and periodically in the background. Offer the exact release in a small top banner and wait for a tap before transferring or installing.",
-              "progress": 98,
-              "quality": "verified",
+              "progress": 96,
+              "quality": "issue",
               "priority": 0,
-              "note": "Foreground and scheduled checks fetch only metadata. The welcome screen and Releases work before pairing. Check now respects opt-out. Tests cover persisted offers, offline restart, stale releases, cancellation and permission return. Lab 50826526465 verified APK 220 waited for a tap on cellular, checked 223 against the public digest and reached Android approval without installing. Verify approval and return on physical phones."
+              "note": "Foreground and scheduled checks fetch only metadata. The welcome screen and Releases work before pairing. Check now respects opt-out. Tests cover persisted offers, offline restart, stale releases, cancellation and permission return. Lab 50826526465 verified APK 220 waited for a tap on cellular, checked 223 against the public digest and reached Android approval without installing. Public package signatures verified for 243 and 244. During a rapid channel change anonymous checks briefly saw the previous feed. Recheck physical banner visibility and timing in focused idle, busy and search states. Verify approval and return on physical phones."
             },
             {
               "id": "R391",
@@ -4120,7 +4120,7 @@
               "progress": 79,
               "quality": "good",
               "priority": 1,
-              "note": "A shared editor catalog covers eight visual properties including Android selector placement. Synthetic tests cover consecutive frames on a visible inbox, restoration, stale edits, group opt-in, scoped delivery, expiry and revocation. Additional component coverage, cross-host targeting and a physical phone session are pending."
+              "note": "A shared editor catalog covers eight visual properties including Android selector placement. Synthetic tests cover consecutive frames on a visible inbox, restoration, stale edits, group opt-in, scoped delivery, expiry and revocation. The installed helper and the signed 244 UI acknowledged six successive position edits per language over an isolated transport, then closed the session. Additional component coverage, cross-host targeting and a physical phone session are pending."
             }
           ]
         }

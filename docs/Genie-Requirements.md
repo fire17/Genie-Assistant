@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-22 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 172/482 done · 90% complete · 265/477 good or verified
+**Current work** · 172/482 done · 90% complete · 264/477 good or verified
 
 **Future scope** · 18 requests
 
@@ -100,7 +100,7 @@ Rank 5 · P0 · 24/34 done · 97% complete · 30/34 good or verified
 - [x] **R321 · P1 · #8 · 100% · Verified** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
   - After an intermittent Back failure on the tall Android layout, revealing the Back button reproduced a 64 px shift on Android and 42 px on mobile web. The shared chat frame clips the extra canvas. The regression check compares the line center before and after the reveal, Back and every tab change. Lab 50575198282 measured 0.69 px movement from inbox to conversation on build 183.
 - [x] **R023 · P1 · #9 · 100% · Verified** — Keep People, Agents and Both beside the inbox menu, remember the choice and combine by latest activity. On Android default to compact icons with two icons for Both. Tap to expand and choose to collapse. Support swiping in either state, optional labels, fixed compact or open mode, and more room by the title with automatic, physical left, center or right alignment. Follow movement with the glass glimmer, leave no dark compact rim and animate only changing search words in Hebrew and English.
-  - Android packaged-page tests cover mirrored default spacing, compact and expanded centering, touch, cancellation, persistence and landscape. Synthetic live changes moved only the selector and restored the original setting in RTL and LTR. Device verification of the new alignment is pending.
+  - Android packaged-page tests cover mirrored default spacing, compact and expanded centering, touch, cancellation, persistence and landscape. Synthetic live changes moved only the selector and restored the original setting in RTL and LTR. Signed releases 243 and 244 passed Android checks and emulator promotion. Physical selector use remains unconfirmed.
 - [x] **R316 · P1 · #10 · 100% · Verified** — Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.
   - Touch and native-panel inbox checks in both directions cover title, back navigation, search, filters, archive, empty state and new chat. Root has no Back button.
 - [x] **R317 · P2 · #26 · 100% · Looks good** — Use the inbox chevron for Back in Wishes and Projects.
@@ -1039,15 +1039,15 @@ Rank 1 · P0 · 1/23 done · 85% complete · 7/23 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 30/62 done · 92% complete · 40/61 good or verified
+Rank 4 · P0 · 30/62 done · 92% complete · 39/61 good or verified
 
 ### Independent build and delivery
 
-Rank 2 · P0 · 4/10 done · 98% complete · 7/10 good or verified
+Rank 1 · P0 · 4/10 done · 98% complete · 6/10 good or verified
 
 - [ ] **R122 · P1 · #6 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
-- [ ] **R123 · P0 · #1 · 99% · Needs testing** — Run checks in parallel and use their findings to improve subsequent builds.
+- [ ] **R123 · P0 · #2 · 99% · Needs testing** — Run checks in parallel and use their findings to improve subsequent builds.
   - Automatic promotion now requires all six Android jobs for the exact push, rechecked by attempt before publishing. Thirty offline policy and publisher tests pass, including a retry during upload. The lab installs its helper before measuring onboarding. Confirm the new gate on a hosted release.
 - [ ] **R124 · P1 · #5 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
   - The two test devices last reported builds 184 and 156. Build 186 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately. Host 156 needs a one-time APK update. Host 184 supports a signed interface update. Its active UI version still needs confirmation.
@@ -1057,11 +1057,11 @@ Rank 2 · P0 · 4/10 done · 98% complete · 7/10 good or verified
   - The phone verified the 18,655,422-byte signed ARM64 APK. It is 72.3% smaller than build 36. The universal APK is 61,697,335 bytes. All 28 shared payload files matched by SHA-256, with only 12 libraries for other CPUs omitted.
 - [x] **R260 · P1 · #10 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
   - Temporary phone staging passed success, failure, signature rejection, concurrent transfer and explicit retention tests. Local generated APKs, obsolete fixtures and project-specific Go archives were cleared. Hosted artifacts remain available during their retention period.
-- [ ] **R308 · P0 · #3 · 98% · Verified** — Check for Android updates by default on mobile data and Wi-Fi every minute while active and periodically in the background. Offer the exact release in a small top banner and wait for a tap before transferring or installing.
-  - Foreground and scheduled checks fetch only metadata. The welcome screen and Releases work before pairing. Check now respects opt-out. Tests cover persisted offers, offline restart, stale releases, cancellation and permission return. Lab 50826526465 verified APK 220 waited for a tap on cellular, checked 223 against the public digest and reached Android approval without installing. Verify approval and return on physical phones.
+- [ ] **R308 · P0 · #1 · 96% · Needs a fix** — Check for Android updates by default on mobile data and Wi-Fi every minute while active and periodically in the background. Offer the exact release in a small top banner and wait for a tap before transferring or installing.
+  - Foreground and scheduled checks fetch only metadata. The welcome screen and Releases work before pairing. Check now respects opt-out. Tests cover persisted offers, offline restart, stale releases, cancellation and permission return. Lab 50826526465 verified APK 220 waited for a tap on cellular, checked 223 against the public digest and reached Android approval without installing. Public package signatures verified for 243 and 244. During a rapid channel change anonymous checks briefly saw the previous feed. Recheck physical banner visibility and timing in focused idle, busy and search states. Verify approval and return on physical phones.
 - [ ] **R391 · P1 · #7 · 99% · Verified** — Show a compact, cheerful update banner in the inbox, a browsable release history, and a one-time summary of changes after the new version becomes active. Align Search and the update banner to both edges of the Main source row.
   - The inbox banner and Search share the Main row inset. English and Hebrew Android fixtures verified both edges at widths of 320, 390 and 430, including install and retry states. Signed emulators covered Android activation. Chrome and WebKit covered a welcome screen update, stale downloads, two windows, offline restarts and one-time notes. Verify the first launch after updating physical devices.
-- [ ] **R309 · P0 · #2 · 97% · Needs testing** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
+- [ ] **R309 · P0 · #3 · 97% · Needs testing** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
   - Lab 50823753848 published the signed 1,017,848-byte UI for Android 223 and both APKs. Unpaired guests upgraded from 219 to UI 220 and from 222 to UI 223 over cellular. Offline tests cover signature, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. Verify interrupted updates on physical phones and distribution to native desktop clients.
 - [x] **R441 · P0 · #4 · 100% · Verified** — Publish signed OTA and full APK updates once for all Android QA clients. Allow discovery and download without an account, a Genie Link pairing or an online owner system.
   - Lab 50823753848 published release 223. Android’s public transport fetched and verified the signed UI, ARM64 and universal APKs without credentials. Unpaired cellular guests verified both update paths in runs 50826526465 and 50826801061. The owner command reports the actual channel version. Offline tests cover partial publication, retries, stale manifests and cleanup failures.
@@ -1092,7 +1092,7 @@ Rank 3 · P0 · 3/5 done · 95% complete · 3/5 good or verified
 
 ### Personal phone setup
 
-Rank 1 · P0 · 22/42 done · 91% complete · 26/41 good or verified
+Rank 2 · P0 · 22/42 done · 91% complete · 26/41 good or verified
 
 - [x] **R130 · P0 · #16 · 100% · Verified** — Keep the existing Chat welcome and WhatsApp onboarding first. Make assistant activation and pairing optional in Settings. Preserve Android Home.
   - Replaces the assistant-first welcome. Android 14 lab 50341109627 opened Continue with WhatsApp, reached assistant setup from the gear and selected the assistant while preserving the default Home app.
@@ -1188,7 +1188,7 @@ Rank 5 · P1 · 0/3 done · 75% complete · 3/3 good or verified
 - [ ] **V021 · P1 · #2 · 62% · Looks good** — Let each person request new features or change their own experience from inside Genie.
   - An opted-in foreground Codex chat can preview a constrained visual request. Typed properties cover colors, text, bubbles, spacing, backgrounds and the inbox preview. Other feature requests and code changes remain separate. Check a live paired phone after both ends update.
 - [ ] **R-UI-STREAM · P1 · #3 · 79% · Looks good** — Stream successive UI changes from a phone-started Realtime session to one client, selected clients or all eligible clients. Use a reusable mechanism for UI components, starting with moving the inbox selector while viewing the inbox. Preserve independent personal defaults after official updates.
-  - A shared editor catalog covers eight visual properties including Android selector placement. Synthetic tests cover consecutive frames on a visible inbox, restoration, stale edits, group opt-in, scoped delivery, expiry and revocation. Additional component coverage, cross-host targeting and a physical phone session are pending.
+  - A shared editor catalog covers eight visual properties including Android selector placement. Synthetic tests cover consecutive frames on a visible inbox, restoration, stale edits, group opt-in, scoped delivery, expiry and revocation. The installed helper and the signed 244 UI acknowledged six successive position edits per language over an isolated transport, then closed the session. Additional component coverage, cross-host targeting and a physical phone session are pending.
 
 ## Independent Genie and managed organizations
 
