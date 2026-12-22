@@ -53,8 +53,15 @@ d8 --lib "$sdk" --min-api 34 --output "$tmp" "$tmp/lab.jar" "$tmp/webrtc.jar"
 )
 device install -g "$tmp/lab.apk"
 installed=true
+device logcat -b crash -c
 timeout 90 adb -s "$serial" shell am instrument -w -r "$pkg/io.akeyo.genie.qa.NativeVoiceSmoke" \
-    | tr -d '\r' > "$tmp/result.txt"
+    | tr -d '\r' > "$tmp/result.txt" || true
+if ! grep -Fq 'native_voice_lab=passed' "$tmp/result.txt"; then
+    # Only the synthetic emulator package. No device log is saved or uploaded.
+    device logcat -b crash -d -v raw | grep -E '^([[:space:]]*(#|at (org.webrtc|io.akeyo.genie.qa)|Caused by:|[A-Za-z0-9.]+(Error|Exception)|signal |Abort message:|Fatal signal|FATAL EXCEPTION))' | grep -Eiv '(password|offer:|answer:|^a=|^v=|candidate:|auth:|token:)' | cut -c1-210 | head -62 || true
+    device logcat -d -v raw | grep -E '(^# (Fatal error in|Check failed)|^GENIE_LAB_[a-z_]+$)' | tail -20 || true
+    grep -E 'Process crashed|INSTRUMENTATION_CODE:' "$tmp/result.txt" | cut -c1-100 || true
+fi
 # Print only fixed test phase names. No SDP, WebRTC logs or recorded data.
 grep -E '^INSTRUMENTATION_RESULT: native_voice_lab=[a-z0-9_-]+$' "$tmp/result.txt" || exit 1
 grep -Fxq 'INSTRUMENTATION_RESULT: native_voice_lab=passed' "$tmp/result.txt"

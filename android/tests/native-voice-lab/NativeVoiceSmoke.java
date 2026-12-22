@@ -36,7 +36,7 @@ public final class NativeVoiceSmoke extends Instrumentation {
     private static void check(boolean ok){if(!ok)throw new AssertionError();}
     private interface Condition { boolean satisfied() throws Exception; }
     private void await(String label,Condition condition) throws Exception {
-        stage=label;
+        stage=label;android.util.Log.i("GenieLab","GENIE_LAB_"+label);
         long limit=SystemClock.elapsedRealtime()+10000;
         while(!condition.satisfied()){
             check(!failed&&SystemClock.elapsedRealtime()<limit);
