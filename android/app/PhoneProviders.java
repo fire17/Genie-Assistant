@@ -661,6 +661,7 @@ final class PhoneProviders {
         boolean allowed();
         void event(String type,String value);
         boolean emoji(String tool,String emoji);
+        boolean pairedReplies();
     }
     private final class DevCall extends CatCall {
         final DevListener listener;
@@ -681,7 +682,10 @@ final class PhoneProviders {
             });
         }
         @Override void open(String sdp)throws IOException {
-            adapter.live(owner,model,sdp,null,state,this::receive,this::emoji);
+            adapter.live(owner,model,sdp,null,state,this::receive,new PhoneCodexProtocol.DevEmoji(){
+                public boolean pairedReplies(){return listener.pairedReplies();}
+                public boolean show(String tool,String value)throws Exception{return DevCall.this.emoji(tool,value);}
+            });
         }
         // Only the stdio reader waits, with a deadline. A stale queued action
         // cannot cross a hangup, new call, account change or permission loss.
@@ -725,13 +729,14 @@ final class PhoneProviders {
             });
         }catch(RejectedExecutionException ignored){}
     }
-    void devLabAnswer(String key,String text){
+    void devLabAnswer(String key,String text){devResult(key,text,true);}
+    void devResult(String key,String text,boolean fromLab){
         CatCall c=cat;
         if(c==null||c.jerry()||!c.key.equals(key)||!c.allowed()||!c.voice.started())return;
         try{
             workers.execute(()->{
                 if(c.valid()&&running.get(CODEX)==c.turn&&c.owner.equals(codex.owner())&&c.valid())
-                    if(!c.state.labAnswer(text))c.receive("lab-speech","rejected");
+                    if(!c.state.speakResult(text,fromLab)&&fromLab)c.receive("lab-speech","rejected");
             });
         }catch(RejectedExecutionException ignored){}
     }

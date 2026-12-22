@@ -39,6 +39,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     }
     private final Runnable expiry=()->clearHandoff("expired");
     private long liveRequestAt=-1,replyUntil;
+    @Override public boolean pairedReplies(){return lab&&direct!=null;}
     boolean canReadout(){
         return listening&&!closed&&lab&&direct!=null&&!ending&&replyUntil>now()&&
             pendingId.isEmpty()&&proof.request().isEmpty()&&DeviceDev.talkEnabled(owner);
@@ -226,7 +227,9 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         }
         if("display_text".equals(tool)){
             if(value.isEmpty())return false;
-            toolPhase="text";send(owner,key,"local-text",value,0);return true;
+            toolPhase="text";send(owner,key,"local-text",value,0);
+            if(pairedReplies())provider.devResult(key,"The phone displayed the requested text.",false);
+            return true;
         }
         if("send_to_agent".equals(tool)){
             toolPhase="lab";
@@ -245,6 +248,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         if("live_emoji".equals(tool)){
             toolPhase="local";DeviceDev.reportLive(lease,"local","none");
             send(owner,key,"local-tool",symbol,speechStart>0?Math.max(0,at-speechStart):0);
+            if(pairedReplies())provider.devResult(key,"The phone displayed the requested local emoji "+symbol,false);
         }else if("lab_emoji".equals(tool)){
             String id=UUID.randomUUID().toString().replace("-","").substring(16);
             if(!proof.offer(id,symbol,at))return false;
@@ -304,9 +308,17 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
                 return result.put("error","stale");
             String text=DevBulletin.decode("bulletin."+op.substring(prefix.length()));
             if(text.isEmpty())return result.put("error","invalid");
+            long elapsed=Math.max(0,at-(deadline-45000));
             replyUntil=0;clearHandoff("returned");
             send(owner,key,"lab-answer",text,0);
-            labSpeech="requested";provider.devLabAnswer(key,text);
+            // A deliberate single-symbol answer to a matching task is a
+            // developer action. It must never satisfy a pending emoji tool.
+            String symbol=DevLiveProof.symbol(text);
+            labSpeech="requested";
+            if(!symbol.isEmpty()&&proof.request().isEmpty()){
+                send(owner,key,"lab-task-symbol",symbol,elapsed);
+                provider.devLabReceipt(key,hebrew);
+            }else provider.devLabAnswer(key,text);
             return result.put("ok",true);
         }
         if("lab.poll".equals(op)){

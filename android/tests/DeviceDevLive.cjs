@@ -148,6 +148,10 @@ async function check(browser,html,width,height,dir){
   await event('lab-reply','❤',80);await proof('Agent','verified');assert.equal(await icon('Agent'),'❤');
   await event('tool-status','ending');assert.equal(await el('ToolStatus').getAttribute('data-code'),'ending');
   assert.equal(await icon('Tool'),'❤️');assert.match(await el('Agent').innerText(),/80 ms/);
+  await event('handoff','pending');await event('lab-task-symbol','💛',40);assert.equal(await icon('Agent'),'❤');
+  await event('handoff','accepted');await event('handoff','returned');await event('lab-task-symbol','💛',45);
+  assert.equal(await icon('Agent'),'💛');assert.equal(await icon('Tool'),'❤️');
+  await event('lab-pending','🚀',0);await event('lab-task-symbol','💛',40);await proof('Agent','pending');
   const bar=p.locator('#deviceDevBar');
   assert(await p.evaluate(()=>genieDevBulletin('בדיקה • '+('A'.repeat(150)))));
   await fits(bulletin);await fits(bar);await fits(el('Tool'));await fits(el('Agent'));await el('Dock').tap();await fits(bar);await fits(bulletin);

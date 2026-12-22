@@ -3868,7 +3868,7 @@
               "progress": 95,
               "quality": "good",
               "priority": 0,
-              "note": "Both user and Live reply transcripts arrived separately on the paired developer connection. A returning bulletin was acknowledged. Compare against a real handoff on the same utterance."
+              "note": "Independent bilateral captions and genuine typed requests arrived on a development phone. After one busy preflight the relay removed a redundant read. Verify repeated timing and link recovery on device."
             },
             {
               "id": "R-DEV-LIVE-VIDEO",
@@ -3881,18 +3881,18 @@
             {
               "id": "R-DEV-LIVE-TOOL",
               "request": "Prove a live model can invoke a local emoji display tool during speech, separately from delegated actions. Support explicit display of text and ending the current Live session. Indicate real tool execution separately from model claims.",
-              "progress": 70,
+              "progress": 75,
               "quality": "test",
               "priority": 0,
-              "note": "Separate speech and tool instructions, typed action routing and the two distinct displays have synthetic checks. Verify both requested symbols, handoff, text and hang-up on a development phone."
+              "note": "Development uses an ephemeral isolated catalog of five direct functions. Only a confirmed isolated host may perform tool calls. Missing isolation, legacy voice, exact session, malformed tool and replay checks passed. Verify tools on a real account, independent of a returned Lab symbol."
             },
             {
               "id": "R-DEV-LIVE-LAB",
-              "request": "Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent. Show each regular Live delegation as a native event, distinguishing local acceptance, actual Lab receipt and reply.",
-              "progress": 80,
+              "request": "Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent. Show each regular Live delegation as a native event, distinguishing local acceptance, actual Lab receipt and reply. Keep Lab delivery independent of local tool errors. Show deliberate single-symbol replies to a typed task with distinct attribution.",
+              "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "Added the v3 handoff_request event alongside explicit typed tools. Only the bounded current request can pass during bilateral sharing. Session, duplicate, transcript isolation and reply checks passed offline. Verify the source, matching Lab receipt, returned content and actual readback together on the paired phone."
+              "note": "Multiple genuine Live requests reached the paired operator. Matching answers returned to the phone and were reflected in the voice transcript. Local executor errors had contradicted delivery. Paired reply routing and separate agent symbols passed synthetic checks. Verify spoken status and independent local and remote cards on the phone."
             },
             {
               "id": "R-DEV-LIVE-CONTEXT",
@@ -4006,6 +4006,14 @@
               "quality": "test",
               "priority": 0,
               "note": "Live now exposes bounded start, refusal, connection and response signals. Generalized event correlation and verified recovery remain open."
+            },
+            {
+              "id": "R-DEV-LIVE-CALLBACK",
+              "request": "Offer an incoming Lab voice invitation to the paired development phone. Warm non-recording resources in the background and open directly into development Live on answer. Keep decline, expiry and opt-out immediate and do not start capture before answer.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 1,
+              "note": "Planned after the interactive handoff and local action loop. Verify notification delivery, answer, decline, expiry, call conflicts and background restrictions on the phone."
             }
           ]
         },

@@ -351,6 +351,9 @@
    if(kind==='transcript'||kind==='transcript-done'||kind==='caption'||kind==='caption-done')
     return captionLine(s,s.caption,text);
    if(kind==='assistant-caption'||kind==='assistant-caption-done')return captionLine(s,s.reply,text);
+   if(kind==='lab-task-symbol'&&s.lab&&!s.pending&&s.handoff.dataset.step==='returned'&&validProof(text,ms)){
+    s.labProof.show('verified',text,t('תשובת סוכן','Agent reply'));return
+   }
    if(kind==='lab-pending'&&s.lab&&validProof(text,ms)){
     s.pending=text;s.labProof.show('pending','',t('ממתין לסוכן…','Awaiting agent…'))
    }else if(kind==='lab-timeout'&&s.pending){

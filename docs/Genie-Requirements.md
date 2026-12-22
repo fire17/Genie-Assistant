@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-23 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 173/530 done · 88% complete · 274/522 good or verified
+**Current work** · 173/531 done · 88% complete · 274/522 good or verified
 
 **Future scope** · 18 requests
 
@@ -1080,27 +1080,27 @@ Rank 1 · P0 · 1/23 done · 85% complete · 7/23 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 30/92 done · 84% complete · 45/89 good or verified
+Rank 4 · P0 · 30/93 done · 83% complete · 45/89 good or verified
 
 ### Independent build and delivery
 
-Rank 1 · P0 · 4/32 done · 79% complete · 9/30 good or verified
+Rank 1 · P0 · 4/33 done · 77% complete · 9/30 good or verified
 
-- [ ] **R122 · P1 · #26 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
+- [ ] **R122 · P1 · #27 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
 - [ ] **R123 · P0 · #2 · 99% · Needs testing** — Run checks in parallel and use their findings to improve subsequent builds.
   - Automatic promotion now requires all six Android jobs for the exact push, rechecked by attempt before publishing. Thirty offline policy and publisher tests pass, including a retry during upload. The lab installs its helper before measuring onboarding. Confirm the new gate on a hosted release.
 - [ ] **R124 · P1 · #21 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
   - The two test devices last reported builds 184 and 156. Build 186 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately. Host 156 needs a one-time APK update. Host 184 supports a signed interface update. Its active UI version still needs confirmation.
-- [x] **R297 · P1 · #28 · 100% · Verified** — Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.
+- [x] **R297 · P1 · #29 · 100% · Verified** — Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.
   - Build 186 from run 50581363848 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50581577517 verified the package and published a signed UI update. Check installation separately.
-- [x] **R189 · P1 · #29 · 100% · Verified** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
+- [x] **R189 · P1 · #30 · 100% · Verified** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
   - The phone verified the 18,655,422-byte signed ARM64 APK. It is 72.3% smaller than build 36. The universal APK is 61,697,335 bytes. All 28 shared payload files matched by SHA-256, with only 12 libraries for other CPUs omitted.
-- [x] **R260 · P1 · #30 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
+- [x] **R260 · P1 · #31 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
   - Temporary phone staging passed success, failure, signature rejection, concurrent transfer and explicit retention tests. Local generated APKs, obsolete fixtures and project-specific Go archives were cleared. Hosted artifacts remain available during their retention period.
 - [ ] **R308 · P0 · #1 · 96% · Needs a fix** — Check for Android updates by default on mobile data and Wi-Fi every minute while active and periodically in the background. Offer the exact release in a small top banner and wait for a tap before transferring or installing.
   - Foreground and scheduled checks fetch only metadata. The welcome screen and Releases work before pairing. Check now respects opt-out. Tests cover persisted offers, offline restart, stale releases, cancellation and permission return. Lab 50826526465 verified APK 220 waited for a tap on cellular, checked 223 against the public digest and reached Android approval without installing. Public package signatures verified for 243 and 244. During a rapid channel change anonymous checks briefly saw the previous feed. Recheck physical banner visibility and timing in focused idle, busy and search states. Verify approval and return on physical phones.
-- [ ] **R391 · P1 · #27 · 99% · Verified** — Show a compact, cheerful update banner in the inbox, a browsable release history, and a one-time summary of changes after the new version becomes active. Align Search and the update banner to both edges of the Main source row. Keep inbox Search borderless at rest and during input, with a visible focus indicator.
+- [ ] **R391 · P1 · #28 · 99% · Verified** — Show a compact, cheerful update banner in the inbox, a browsable release history, and a one-time summary of changes after the new version becomes active. Align Search and the update banner to both edges of the Main source row. Keep inbox Search borderless at rest and during input, with a visible focus indicator.
   - The inbox banner and Search share the Main row inset. Android fixtures check the borderless field and focus icon in both directions. English and Hebrew Android fixtures verified both edges at widths of 320, 390 and 430, including install and retry states. Signed emulators covered Android activation. Chrome and WebKit covered a welcome screen update, stale downloads, two windows, offline restarts and one-time notes. Verify the first launch after updating physical devices.
 - [ ] **R309 · P0 · #3 · 97% · Needs testing** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
   - Lab 50823753848 published the signed 1,017,848-byte UI for Android 223 and both APKs. Unpaired guests upgraded from 219 to UI 220 and from 222 to UI 223 over cellular. Offline tests cover signature, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. Verify interrupted updates on physical phones and distribution to native desktop clients.
@@ -1115,18 +1115,18 @@ Rank 1 · P0 · 4/32 done · 79% complete · 9/30 good or verified
 - [ ] **R-DEV-LIVE-CAPTIONS · P0 · #17 · 95% · Looks good** — Stream partial and final user dictation during development calls, preserving Hebrew and English and clearing it on exit. Show the assistant reply as it streams on a separate labeled line beside the latest user speech. Keep both visible between turns.
   - Both speakers were visible on a real phone with distinct lines. RTL, interruption cleanup and missing model metadata passed synthetic checks. Verify long-call continuity.
 - [ ] **R-DEV-DIRECT-CAPTIONS · P0 · #18 · 95% · Looks good** — Stream partial and final user speech directly to the paired developer during explicit development Live without requiring a model delegation. Separate previews and receipts from agent actions. Reply through phone banners and keep the original voice channel available. Forward Live replies to the developer in real time separately from user speech so screenshots are unnecessary.
-  - Both user and Live reply transcripts arrived separately on the paired developer connection. A returning bulletin was acknowledged. Compare against a real handoff on the same utterance.
+  - Independent bilateral captions and genuine typed requests arrived on a development phone. After one busy preflight the relay removed a redundant read. Verify repeated timing and link recovery on device.
 - [ ] **R-DEV-LIVE-VIDEO · P1 · #22 · 15% · Needs testing** — Offer explicit, revocable, app-only visual input to the live model during development. Never conflate paired viewing with model access.
   - A separate capability and consent boundary are present. The current Codex voice transport has no supported frame input. No frames are submitted to the model.
-- [ ] **R-DEV-LIVE-TOOL · P0 · #7 · 70% · Needs testing** — Prove a live model can invoke a local emoji display tool during speech, separately from delegated actions. Support explicit display of text and ending the current Live session. Indicate real tool execution separately from model claims.
-  - Separate speech and tool instructions, typed action routing and the two distinct displays have synthetic checks. Verify both requested symbols, handoff, text and hang-up on a development phone.
-- [ ] **R-DEV-LIVE-LAB · P0 · #8 · 80% · Needs testing** — Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent. Show each regular Live delegation as a native event, distinguishing local acceptance, actual Lab receipt and reply.
-  - Added the v3 handoff_request event alongside explicit typed tools. Only the bounded current request can pass during bilateral sharing. Session, duplicate, transcript isolation and reply checks passed offline. Verify the source, matching Lab receipt, returned content and actual readback together on the paired phone.
+- [ ] **R-DEV-LIVE-TOOL · P0 · #7 · 75% · Needs testing** — Prove a live model can invoke a local emoji display tool during speech, separately from delegated actions. Support explicit display of text and ending the current Live session. Indicate real tool execution separately from model claims.
+  - Development uses an ephemeral isolated catalog of five direct functions. Only a confirmed isolated host may perform tool calls. Missing isolation, legacy voice, exact session, malformed tool and replay checks passed. Verify tools on a real account, independent of a returned Lab symbol.
+- [ ] **R-DEV-LIVE-LAB · P0 · #8 · 90% · Needs testing** — Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent. Show each regular Live delegation as a native event, distinguishing local acceptance, actual Lab receipt and reply. Keep Lab delivery independent of local tool errors. Show deliberate single-symbol replies to a typed task with distinct attribution.
+  - Multiple genuine Live requests reached the paired operator. Matching answers returned to the phone and were reflected in the voice transcript. Local executor errors had contradicted delivery. Paired reply routing and separate agent symbols passed synthetic checks. Verify spoken status and independent local and remote cards on the phone.
 - [ ] **R-DEV-LIVE-CONTEXT · P1 · #23 · 65% · Needs testing** — Support scoped real-time delegation of relevant transcript excerpts and later optional audio with separate consent. Forward explicit delegated requests to the active developer and return a short spoken and written response.
   - A dedicated action carries up to 400 characters and a single reply up to 160 for 45 seconds. It does not read the ambient transcript. Live testing and optional audio remain open.
-- [ ] **R-DEV-LIVE-VISUAL · P2 · #31 · 0% · Unrated** — After owner acceptance of both proofs, support visual-only live changes without a remote development agent.
+- [ ] **R-DEV-LIVE-VISUAL · P2 · #32 · 0% · Unrated** — After owner acceptance of both proofs, support visual-only live changes without a remote development agent.
   - Deferred for owner acceptance. No editing authorization is implied by a tool test.
-- [ ] **R-DEV-LIVE-ROUTE · P2 · #32 · 0% · Unrated** — Classify visual requests separately from feature development, then optionally route development to the authorized on-device Codex harness.
+- [ ] **R-DEV-LIVE-ROUTE · P2 · #33 · 0% · Unrated** — Classify visual requests separately from feature development, then optionally route development to the authorized on-device Codex harness.
   - Deferred until visual editing is accepted. No implicit tool or workspace permission.
 - [ ] **R-DEV-TIMING · P0 · #9 · 80% · Needs testing** — Make agent development a real-time, continuously improving loop on the actual target. Measure every iteration and the full path to a working feature, visualize overlapping work and delays, and reduce avoidable human steering without sacrificing quality or consent.
   - The development timeline shows overlapping build, check and publication jobs, application signing and verification as distinct durations, and local measurements of phone actions. The first timing artifact had all 17 stages. Parallel compression reduced packaging in one measured comparison, while overall build duration stayed flat. Check equivalent end-to-end samples and retain the serial fallback. Verify an end-to-end early update and compare equivalent cohorts before claiming speedups. The new build prepares APK inputs alongside native clients and checks all client artifacts before signing. Hosted comparison pending.
@@ -1150,6 +1150,8 @@ Rank 1 · P0 · 4/32 done · 79% complete · 9/30 good or verified
   - Foreground player and paired relay are installed. Stop, mute, call protection, session expiry and replay passed offline. Direct Live readout requires a recent acknowledged user final and expires after one reply. Verify audio identity, playback, and quiet-Live recovery on the real device.
 - [ ] **R-DEV-FLAGS · P0 · #16 · 50% · Needs testing** — Detect errors, failed starts, repeated open and close cycles and interruptions across features. Filter by focus and suppress noise. Notify and address relevant failures immediately.
   - Live now exposes bounded start, refusal, connection and response signals. Generalized event correlation and verified recovery remain open.
+- [ ] **R-DEV-LIVE-CALLBACK · P1 · #26 · 0% · Unrated** — Offer an incoming Lab voice invitation to the paired development phone. Warm non-recording resources in the background and open directly into development Live on answer. Keep decline, expiry and opt-out immediate and do not start capture before answer.
+  - Planned after the interactive handoff and local action loop. Verify notification delivery, answer, decline, expiry, call conflicts and background restrictions on the phone.
 
 ### Android digital assistant
 

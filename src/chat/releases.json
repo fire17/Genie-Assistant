@@ -1,5 +1,21 @@
 [
   {
+    "version": 290,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "כלים ישירים ב־Live, תשובות מהמעבדה וחיווי נפרד לכל אחד."
+      ],
+      "en": [
+        "Separate Live actions from paired Lab replies and their delivery status."
+      ]
+    }
+  },
+  {
     "version": 289,
     "stage": "development",
     "title": {
