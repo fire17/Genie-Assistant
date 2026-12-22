@@ -2448,10 +2448,10 @@
             {
               "id": "R-JERRY-LIVE",
               "request": "Open Jerry from a cat button in the Android inbox header. Talk through the on-device Codex subscription with automatic model choice or a request for GPT-Live 1.1 or 1.2. Offer Jerry as a hidden option with the shortcut visible by default on personalized installations. Offer direct Codex sign-in from the cat with a clear connected state. Start the microphone only from an explicit call action. Use the same default browser sign-in as the unmodified Codex runtime. Make Auto, Live 1.1 and Live 1.2 use the stock on-device Codex voice transport. Distinguish model rejection from connection failures. Show the returned model when available and require a tap to retry with Auto. After setup, tapping the cat itself starts the voice call. Match the Mac call view with a large animated Jerry, five worlds, touch, voice-reactive movement, captions and direct controls. Keep audio off after backgrounding or setup until the next explicit action. Detect a silent incoming stream separately from muted device output, render a single audible voice from available Codex audio and let the user switch output during a call. Let a story change the background with a local opt-out. Every hangup, Android Back, external dismissal or remote disconnect must release the microphone and let the inbox cat start a fresh call. Keep the cat on the original Android touch surface even after native header controls settle. Show a reason if another call or a voice recording prevents opening. Recover incoming speech when the WebView audio graph stalls. Preserve the selected output, mute state and one active playback path. Preserve voice on consecutive calls. Recover once on a measured silent response within the same Codex session. Do not invent a new user message, access another conversation or replay after interruption. Open from the cat in media mode with ordinary microphone input. Offer call routing only by choice. Keep live voice native and reusable across surfaces, independent of the WebView. Use only the original voice, recover silence per turn, and sustain healthy foreground conversations without an app-imposed duration cap. Show Jerry by default on all Android installations, keeping an explicit choice to hide the button. Prevent microphone startup from crashing the app.",
-              "progress": 82,
+              "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "A physical ARM64 phone running 265 completed a voice turn with audible playback after the microphone crash fix. The on-device peer remains the only voice source. Verify sustained calls, redial, interruption and recovery on hardware with development sharing enabled and disabled."
+              "note": "The original voice and continued replies have been confirmed on a physical Android phone. No current audio blocker. Long-run measurements during interruptions, redial and recovery with sharing enabled and disabled are still open."
             },
             {
               "id": "R475",
@@ -3198,6 +3198,14 @@
               "note": "QA 216 includes shake reporting. Signed package tests verify opt-in, ink and review. Android 15 emulator verified cold launch restoration, rotation, playback, Incognito lockout and background stop. Verify shake sensitivity on physical hardware."
             },
             {
+              "id": "R-LAB-CONTEXT",
+              "request": "Include recent Genie screens, UI actions, app events, errors and monitoring signals from just before a shake in the Lab report. Let the user review and exclude this diagnostic context before sending. Respect private screens and opt-outs.",
+              "progress": 0,
+              "quality": "unrated",
+              "priority": 2,
+              "note": "Deferred until the device development loop is working reliably. Use a short, bounded local history and exclude message content, credentials and raw logs. Retain the existing recording and explicit Send step."
+            },
+            {
               "id": "R416",
               "request": "Show a dedicated Lab thread on Main with bug, change and idea reports saved immediately, queued offline and delivered to a chosen paired reviewer.",
               "progress": 93,
@@ -3723,18 +3731,18 @@
             {
               "id": "R-DEV-UPDATES",
               "request": "Keep tap-to-update and release notes for regular users. In development mode, automatically check, download and apply compatible updates when idle, show progress and confirm the active version. In development, promptly open Android review for verified APKs even when another app is foreground, where the OS permits. Preserve system approval, avoid repeated prompts after cancellation and resume development after replacement.",
-              "progress": 87,
+              "progress": 88,
               "quality": "test",
               "priority": 0,
-              "note": "The developer path now requests Android review outside the inbox. A short-lived notification is available if permitted. A successful exact install can return to a clean inbox. The older client held updates during sharing. Verify the new foreground and background paths, dismissal, unlock, fallback and return on a physical phone."
+              "note": "Native compilation and updater contract checks passed for regular and development modes, cancellation, APK review, background requests and OTA activation. Verify real Android review and return with an active developer share. Android may restrict opening over another app."
             },
             {
               "id": "R-DIRECT-UPDATES",
               "request": "Offer signed Android packages to one opted-in installation or a chosen group through Genie Updates without a companion or a linked computer. Support prompt native delivery on the regular and targeted channels without transferring an APK through the voice link. Distinguish an offered version from the installed binary and healthy UI.",
-              "progress": 81,
+              "progress": 82,
               "quality": "test",
               "priority": 0,
-              "note": "The ordinary signed channel published version 267. Fresh retrieval avoided an observed stale manifest. A fixed authenticated update hint now triggers normal discovery on opted-in developer devices. A recipient-specific offer still needs a physical device check. APK contents remain public."
+              "note": "The ordinary channel published 267. A stale redirect was observed on retrieval. Direct and regular metadata now use the same short public time bucket, with verified package URLs kept unchanged. Discovery, audience and digest tests passed. The private recipient flow and wake hint need on-device confirmation."
             },
             {
               "id": "R-RELEASE-CONTROL",

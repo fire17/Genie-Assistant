@@ -21,7 +21,11 @@ public final class DirectUpdateTest {
         public int getResponseCode(){return 200;}
         public long getContentLengthLong(){return -1;}
         public InputStream getInputStream()throws IOException{
-            check(url.getHost().equals("github.com")&&url.getQuery()==null&&url.getRef()==null);
+            check(url.getHost().equals("github.com")&&url.getRef()==null&&url.getUserInfo()==null);
+            if(url.getPath().endsWith(".txt")){
+                long bucket=System.currentTimeMillis()/10000L;
+                check(("t="+bucket).equals(url.getQuery())||("t="+(bucket-1)).equals(url.getQuery()));
+            }else check(url.getQuery()==null);
             String body;
             switch(url.getPath()){
                 case ROOT+"genie-qa/update.txt": publicReads++;body=regular;break;
