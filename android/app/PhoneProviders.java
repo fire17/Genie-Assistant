@@ -540,63 +540,70 @@ final class PhoneProviders {
         });
     }
     private void problem(String k,String reason){showWhenVisible(()->dialogs.problem(k,reason));}
-    // One foreground gesture grants one audio offer for a short window.
-    // The offer is acquired asynchronously by WebRTC. Never consume a chat's
-    // cancellation token, reuse a different account or wait on the UI thread.
+    // One trusted tap owns one native session. Only controls, captions and
+    // a coarse animation level cross the UI boundary, never SDP or audio.
     private volatile CatCall cat;
-    private final class CatCall {
+    private final class CatCall implements NativeVoiceSession.Host {
         final String key,model;
         final long epoch=pauseVersion;
         final Turn turn;
         final PhoneCodexProtocol.Live state=new PhoneCodexProtocol.Live();
         final PhoneCodex adapter=new PhoneCodex(activity);
-        final JerryAudioRoute audio=new JerryAudioRoute(activity);
-        final JerryPlayout output=new JerryPlayout();
-        volatile boolean answered;
-        final java.util.concurrent.atomic.AtomicInteger awaitingAudio=new java.util.concurrent.atomic.AtomicInteger();
-        final long deadline=android.os.SystemClock.elapsedRealtime()+30000;
+        final NativeVoiceSession voice;
+        final JerryAudioRoute audio;
         boolean offered;
         String owner;
-        CatCall(String key,String model){this.key=key;this.model=model;turn=new Turn("jerry",key);}
+        CatCall(String key,String model,boolean callMode){
+            this.key=key;this.model=model;turn=new Turn("jerry",key);
+            audio=new JerryAudioRoute(activity,callMode);
+            voice=new NativeVoiceSession(activity,callMode,model,this);
+        }
         boolean valid(){return cat==this&&!closed&&epoch==pauseVersion&&!state.stopped();}
-        void event(String type,String value){
-            if(!valid())return;
-            if("answer".equals(type)){
-                answered=true;
-                web.post(()->{if(valid()&&active())audio.connect();});
-            }
-            if("pcm".equals(type)){
-                // Bound outstanding frames even if WebView is temporarily blocked.
-                if(awaitingAudio.get()>=24)return;
-                awaitingAudio.incrementAndGet();
-                if(!web.post(()->{
+        public boolean allowed(){return valid()&&active()&&activity.hasWindowFocus()&&jerryHasMic();}
+        public boolean quiet(){return "muted".equals(audio.status());}
+        public void display(String type,String value){
+            if(valid()&&active())liveEvent(key,type,value);
+        }
+        public void fail(String reason){
+            if(cat!=this)return;
+            closeCat();
+            if(active())liveEvent(key,"end",reason);
+        }
+        public void interrupt(){state.interruptReplay();}
+        public boolean replay(){
+            if(!allowed())return false;
+            Object token=state.reserveReplay();
+            if(token==null)return false;
+            try{
+                workers.execute(()->{
                     try{
-                        if(valid()&&active())web.evaluateJavascript("window.genieJerryEvent?.("+
-                            JSONObject.quote(key)+",\"pcm\","+JSONObject.quote(value)+")",null);
-                    }finally{awaitingAudio.decrementAndGet();}
-                }))awaitingAudio.decrementAndGet();
-                return;
-            }
-            liveEvent(key,type,value);
+                        if(valid()&&running.get(CODEX)==turn&&owner.equals(codex.owner())&&valid()&&!state.replay(token))
+                            web.post(()->{if(valid())voice.replayRejected();});
+                    }finally{state.discardReplay(token);}
+                });
+                return true;
+            }catch(RejectedExecutionException busy){state.discardReplay(token);return false;}
         }
-        void end(String result){
-            web.post(()->{
-                if(cat!=this)return;
-                cat=null;output.close();audio.close();
-                if(active())liveEvent(key,"end",result);
-            });
+        public void offer(String sdp){
+            if(!allowed()||offered||!PhoneCodexProtocol.audioSdp(sdp)){fail("live-sdp");return;}
+            offered=true;
+            if(!enqueue(()->connect(sdp)))fail("busy");
         }
-        void offer(String sdp,String profile){
+        void end(String result){web.post(()->fail(result));}
+        void connect(String sdp){
             if(!valid())return;
             if(!owner.equals(codex.owner())){end("account");return;}
             if(fetching.contains(CODEX)||running.putIfAbsent(CODEX,turn)!=null){end("busy");return;}
-            // Hangup on the UI thread can race this queued offer.
             if(!valid()){running.remove(CODEX,turn);return;}
             try{
                 workers.execute(()->{
                     String result="";
                     try{
-                        if(valid())adapter.live(owner,model,sdp,packagedProfile(profile),state,this::event);
+                        if(valid())adapter.live(owner,model,sdp,packagedProfile(),state,(type,value)->{
+                            if(valid()&&!"pcm".equals(type))web.post(()->{
+                                if(valid()&&active())voice.fromProvider(type,value);
+                            });
+                        });
                     }catch(Exception e){result=safe(e);}
                     finally{
                         if(running.remove(CODEX,turn))changed();
@@ -616,7 +623,7 @@ final class PhoneProviders {
         // Let the next foreground gesture start immediately. A late worker
         // may release only its own turn, never a new call or a chat.
         if(running.remove(CODEX,c.turn))changed();
-        c.output.close();c.audio.close();
+        c.voice.close();c.audio.close();
         if(!c.offered)return;
         // Prefer the official stop RPC, then reap this session's own child if stalled.
         try{workers.execute(c.state::finish);}catch(RejectedExecutionException ignored){}
@@ -649,9 +656,9 @@ final class PhoneProviders {
         }catch(IOException absent){return false;}
     }
     // Only the APK may supply a private profile. The protocol verifies its digest.
-    private String packagedProfile(String fallback)throws IOException {
-        if(!jerryPersonalized())return fallback;
-        try(java.io.InputStream in=activity.getAssets().open("jerry-profile.txt")){
+    private String packagedProfile()throws IOException {
+        String profile=jerryPersonalized()?"jerry-profile.txt":"genie-cat.txt";
+        try(java.io.InputStream in=activity.getAssets().open(profile)){
             byte[] data=new byte[4096];
             int count=0,n;
             while(count<data.length&&(n=in.read(data,count,data.length-count))>0)count+=n;
@@ -662,16 +669,26 @@ final class PhoneProviders {
     @JavascriptInterface public boolean jerryHasMic(){
         return activity.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
-    @JavascriptInterface public void jerryStart(String key,String model){
+    @JavascriptInterface public void jerryRequestMic(){
+        long epoch=pauseVersion;
+        web.post(()->{
+            if(active()&&epoch==pauseVersion&&activity.hasWindowFocus()&&cat==null&&!jerryHasMic()&&gesture.getAsBoolean()){
+                try{activity.requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},2794);}
+                catch(RuntimeException ignored){}
+            }
+        });
+    }
+    @JavascriptInterface public void jerryStartMode(String key,String model,boolean callMode){
         if(key==null||!key.matches("[0-9a-f]{32}")||!PhoneCodexProtocol.liveModel(model))return;
         final long epoch=pauseVersion;
         web.post(()->{
             if(!active()||epoch!=pauseVersion||!activity.hasWindowFocus()||!gesture.getAsBoolean()){
                 liveEvent(key,"end","blocked");return;
             }
+            if(!jerryHasMic()){liveEvent(key,"end","mic");return;}
             if(cat!=null){liveEvent(key,"end","busy");return;}
-            CatCall c=cat=new CatCall(key,model);
-            web.postDelayed(()->{if(cat==c&&!c.offered)c.end("timeout");},30000);
+            CatCall c=cat=new CatCall(key,model,callMode);
+            web.postDelayed(()->{if(cat==c&&!c.voice.started())c.fail("timeout");},40000);
             if(!enqueue(()->{
                 try{
                     if(!c.valid())return;
@@ -679,64 +696,26 @@ final class PhoneProviders {
                     c.owner=codex.owner();
                     String phase=status(CODEX,c.owner);
                     if(!"ready".equals(phase)){c.end(phase);return;}
-                    if(fetching.contains(CODEX)){c.end("busy");return;}
-                    c.event("ready","");
+                    if(fetching.contains(CODEX)||running.containsKey(CODEX)){c.end("busy");return;}
+                    web.post(()->{
+                        if(!c.allowed()){c.fail("blocked");return;}
+                        c.audio.connect();c.voice.start();
+                    });
                 }catch(Exception e){c.end(safe(e));}
             }))c.end("busy");
         });
     }
-    @JavascriptInterface public void jerryOffer(String key,String sdp,String profile){
-        if(key==null||key.length()!=32||!PhoneCodexProtocol.audioSdp(sdp)||profile==null||profile.length()>2048)return;
+    @JavascriptInterface public void jerryMute(String key,boolean muted){
         web.post(()->{
             CatCall c=cat;
-            if(c==null||!c.key.equals(key)||!c.valid()||c.offered)return;
-            if(!active()||!activity.hasWindowFocus()||android.os.SystemClock.elapsedRealtime()>=c.deadline){
-                c.end("blocked");return;
-            }
-            c.offered=true;c.audio.connect();
-            if(!enqueue(()->c.offer(sdp,profile)))c.end("busy");
+            if(c!=null&&c.key.equals(key)&&c.valid()&&(muted||c.allowed()))c.voice.mute(muted);
         });
     }
-    // Only the accepted foreground call owns this bounded playback queue.
-    // Never add PCM to the transcript, storage or logs.
-    private CatCall soundOwner(String key){
-        CatCall c=cat;
-        return c!=null && c.answered && c.key.equals(key) && c.valid()?c:null;
-    }
-    // True reserves one attempt only. No web-supplied text, no automatic retry.
-    @JavascriptInterface public boolean jerryReplay(String key){
-        CatCall c=soundOwner(key);
-        if(c==null)return false;
-        Object token=c.state.reserveReplay();
-        if(token==null)return false;
-        if(web.post(()->{
-            if(c.valid()&&active()&&activity.hasWindowFocus()){
-                try{
-                    workers.execute(()->{
-                        try{
-                            if(c.owner.equals(codex.owner())&&running.get(CODEX)==c.turn&&c.valid())
-                                c.state.replay(token);
-                        }finally{c.state.discardReplay(token);}
-                    });
-                    return;
-                }catch(RejectedExecutionException ignored){}
-            }
-            c.state.discardReplay(token);
-        }))return true;
-        c.state.discardReplay(token);
-        return false;
-    }
-    @JavascriptInterface public boolean jerryPcm(String key,int rate,String samples){
-        CatCall c=soundOwner(key);
-        return c!=null && c.output.push(rate,samples);
-    }
-    @JavascriptInterface public void jerrySilence(String key){
-        CatCall c=soundOwner(key);
-        if(c!=null)c.output.stop();
-    }
-    @JavascriptInterface public String jerryOutputStatus(String key){
-        CatCall c=soundOwner(key);
-        return c==null?"":c.audio.status()+":"+c.output.status();
+    @JavascriptInterface public void jerryHush(String key,boolean muted){
+        web.post(()->{
+            CatCall c=cat;
+            if(c!=null&&c.key.equals(key)&&c.valid()&&(muted||c.allowed()))c.voice.hush(muted);
+        });
     }
     @JavascriptInterface public void jerryStop(String key){
         web.post(()->{if(cat!=null&&cat.key.equals(key))closeCat();});

@@ -565,16 +565,29 @@ final class PhoneCodexProtocol {
         private String reply;
         private boolean waitForUser;
         private long received;
+        private int pendingSpeech;
         private int speechId=Integer.MAX_VALUE-1; // Never collide with start or stop.
         void cancel(){
             stopped=true;
             synchronized(replies){ticket=null;reply=null;}
         }
+        void interruptReplay(){
+            // A newer complete reply may already have arrived on the reader
+            // thread. Only invalidate queued work, not an unreserved reply.
+            synchronized(replies){if(ticket!=null){ticket=null;reply=null;}pendingSpeech=0;}
+        }
+        private boolean rejected(JSONObject response){
+            synchronized(replies){
+                if(pendingSpeech==0||!Integer.valueOf(pendingSpeech).equals(response.opt("id")))return false;
+                pendingSpeech=0;
+                return response.has("error")||!response.has("result");
+            }
+        }
         private void transcript(boolean assistant,boolean done,String text){
             synchronized(replies){
                 ticket=null;reply=null;
                 if(stopped)return;
-                if(!assistant){if(!text.trim().isEmpty())waitForUser=false;return;}
+                if(!assistant){pendingSpeech=0;if(!text.trim().isEmpty())waitForUser=false;return;}
                 if(!done||waitForUser||text.length()>1600||text.trim().isEmpty()
                         ||!StandardCharsets.UTF_8.newEncoder().canEncode(text))return;
                 received=System.nanoTime();reply=text;
@@ -592,15 +605,16 @@ final class PhoneCodexProtocol {
             synchronized(replies){if(token==ticket){ticket=null;reply=null;}}
         }
         synchronized boolean replay(Object token){
-            String text;
+            String text;int id;
             synchronized(replies){
                 if(token==null||ticket!=token||stopped||server==null)return false;
                 ticket=null;text=reply;reply=null;
                 if(System.nanoTime()-received>15000000000L)return false;
+                pendingSpeech=id=speechId--;
             }
             try{
                 if(stopped)return false;
-                server.send(obj("id",speechId--,"method","thread/realtime/appendSpeech",
+                server.send(obj("id",id,"method","thread/realtime/appendSpeech",
                     "params",obj("threadId",thread,"text",text)));
                 return true;
             }catch(Exception ignored){return false;}
@@ -679,7 +693,7 @@ final class PhoneCodexProtocol {
         JSONObject params=obj("threadId",thread,"version","v3","outputModality","audio",
             "transport",obj("type","webrtc","sdp",offer),"prompt",persona,
             "initialItems",new JSONArray().put(obj("role","developer","text",persona)),
-            "includeStartupContext",false,"clientManagedHandoffs",true,"flushTranscriptTailOnSessionEnd",false);
+            "includeStartupContext",false,"clientManagedHandoffs",false,"flushTranscriptTailOnSessionEnd",false);
         // Match Codex v3's published 1.1 ID. Auto leaves the choice with Codex.
         if(!model.isEmpty())params.put("model","gpt-live-1.1".equals(model)?"gpt-live-1.1-codex":model);
         state.start(this,thread,obj("id",++seq,"method","thread/realtime/start","params",params));
@@ -689,6 +703,10 @@ final class PhoneCodexProtocol {
             while(true){
                 JSONObject frame=receive(false);
                 if(state.stopped())return;
+                if(!frame.has("method")&&state.rejected(frame)){
+                    sink.event("replayRejected","");
+                    continue;
+                }
                 if(!frame.has("method")&&Integer.valueOf(seq).equals(frame.opt("id"))){
                     if(frame.has("error"))throw new Blocked(liveFailure(frame.optJSONObject("error"),"live-start"));
                     require(frame.optJSONObject("result")!=null,"live-start");

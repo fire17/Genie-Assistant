@@ -1,5 +1,13 @@
 [
   {
+    "version": 264,
+    "title": {"he": "שמע טבעי עם ג׳רי", "en": "Native audio for Jerry"},
+    "changes": {
+      "he": ["לחיצה על החתול משתמשת במיקרופון הרגיל ובעוצמת המדיה. בתפריט Codex אפשר לבחור מצב שיחה לפעם הבאה.", "הסרנו את מגבלת 20 הדקות של ג׳יני. אם תשובה מגיעה בשקט, ג׳רי יכול לנסות להשמיע אותה פעם אחת בקול המקורי."],
+      "en": ["Tap the cat to use the regular microphone and media volume. Choose call mode in the Codex menu for your next conversation.", "We removed Genie’s 20-minute cutoff. If a reply is silent, Jerry can try speaking it once in the original voice."]
+    }
+  },
+  {
     "version": 263,
     "title": {"he": "מחזירים את הקול של ג׳רי", "en": "Recovering Jerry’s voice"},
     "changes": {

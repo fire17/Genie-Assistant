@@ -10,3 +10,4 @@ ac6a182785345380b5db5085dbeea3f5f0e925e2e100e54ab059b5787d4f6e40 tooling/kotlin-
 d0b3b08ecf8901c6610aa0e8efb29db3731bfbd96afd4f987cc817016b1e003e tooling/kotlin-script-runtime.jar org/jetbrains/kotlin/kotlin-script-runtime/2.3.10/kotlin-script-runtime-2.3.10.jar
 3277ac102ae17aad10a55abec75ff5696c8d109790396434b496e75087854203 tooling/kotlin-reflect.jar org/jetbrains/kotlin/kotlin-reflect/1.6.10/kotlin-reflect-1.6.10.jar
 3597117800e60923bcadd0187fa5dbcaa66f82900829d6925d1ea41dd7e27a30 tooling/kotlin-daemon-embeddable.jar org/jetbrains/kotlin/kotlin-daemon-embeddable/2.3.10/kotlin-daemon-embeddable-2.3.10.jar
+a7fce0bd117e52e7dcf5f89a8a706ff4b7c03fb54f496fb404a03f87b215e343 native/webrtc.aar io/github/webrtc-sdk/android/150.7871.10/android-150.7871.10.aar

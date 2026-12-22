@@ -235,8 +235,9 @@ public final class PhoneCodex {
     }
     private <T> T run(boolean probe,int timeoutSeconds,boolean live,Action<T> action) throws IOException {
         Operation op=current=new Operation();
-        Timer timer=new Timer("codex-timeout",true);
-        timer.schedule(new TimerTask() {
+        // Live calls have a separate connect deadline and an explicit foreground owner.
+        Timer timer=live?null:new Timer("codex-timeout",true);
+        if(timer!=null)timer.schedule(new TimerTask() {
             public void run() { op.expired=true; op.kill(); }
         },timeoutSeconds*1000L);
         File work=null;
@@ -279,7 +280,7 @@ public final class PhoneCodex {
         } catch (Exception error) {
             throw op.error(error);
         } finally {
-            timer.cancel();
+            if(timer!=null)timer.cancel();
             op.finish();
             current=null;
             op.dismiss();
@@ -336,7 +337,7 @@ public final class PhoneCodex {
         synchronized(SESSION){
             if(live.stopped())throw new IOException("cancelled");
             if(who.isEmpty()||!who.equals(owner()))throw new IOException("account");
-            run(false,1200,true,(op,cwd)->{
+            run(false,0,true,(op,cwd)->{
                 op.server.live(who,cwd,model,offer,profile,live,sink);
                 return null;
             });

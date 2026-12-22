@@ -1,9 +1,8 @@
-// WebRTC owns the two audio streams. Only a single offer, its answer and
-// captions cross the local bridge. Nothing is added to the message history.
+// Presentation only. Android owns both ends of the voice session.
 ;(()=>{
  /*jerry-stage*/
  const native=window.GenieProviders;
- if(!inChatTask||typeof native?.jerryStart!=='function')return;
+ if(!inChatTask||typeof native?.jerryStartMode!=='function')return;
  const onboarding=['jerrySetupStatus','jerryConnect','jerryCancelSetup'].every(k=>typeof native[k]==='function');
  const assets=/*local-cat*/{},t=(he,en)=>stage.dir==='rtl'?he:en;
  const cat='<svg aria-hidden="true" viewBox="0 0 64 64" fill="none">'+
@@ -82,7 +81,6 @@
  window.addEventListener('pagehide',close);
  window.addEventListener('genieRecordingInterrupted',interrupt);
  new MutationObserver(()=>{if(screen&&onCall())close()}).observe(stage,{attributes:true,attributeFilter:['data-call-strip','data-wa-screen']});
- const release=stream=>stream?.getTracks().forEach(track=>safely(()=>track.stop()));
  // Android owns installation, account approval and resumption. The page
  // receives only a phase and an optional download percentage.
  function setup(phase,percent=-1){
@@ -185,19 +183,10 @@
     else if(reason==='live-model')deviceStory('model');
     else if(reason==='offline'||reason==='live-link')deviceStory('connection');
     else if(reason==='signin'||reason==='account')deviceStory('auth')
-   }else if(s.silentFault&&!s.announcedFault&&!s.reportedVoice&&!s.hushed){
-    // A reply with no detected voice. Report at hangup only, so a late
-    // frame or working fallback can clear the condition.
-    deviceStory('call_error');deviceStory(s.silentFault)
    }
    deviceStory('call_end');
-   clearTimeout(s.timeout);clearTimeout(s.disconnect);clearTimeout(s.ice);s.resolveIce?.();
-   // Stop capture and signal the native owner before touching remote media.
-   safely(()=>release(s.mic));
+   clearTimeout(s.timeout);
    if(s.granted)safely(()=>native.jerryStop(s.key));
-   safely(()=>releaseOutput(s));
-   safely(()=>s.pc?.close());
-   safely(()=>s.context?.close().catch(()=>{}));
    safely(()=>screen?.renderer?.level(0));
   }
   if(!screen)return;
@@ -226,7 +215,6 @@
    'live-version':t('גרסת הקול אינה תואמת','Incompatible Codex voice version'),
    'live-sdp':t('חיבור השמע לא הושלם','Couldn’t negotiate audio'),
    'live-closed':t('השיחה נסגרה בזמן החיבור','Call closed while connecting'),
-   'live-browser':t('דרוש עדכון ל־Android WebView','Update Android WebView for voice'),
    'live-device':t('לא ניתן להפעיל שמע במכשיר','Couldn’t start device audio'),
    'live-event':t('שירות הקול החזיר שגיאה','Voice service returned an error'),
    offline:t('חיבור השמע נכשל','Voice connection failed'),
@@ -265,124 +253,11 @@
   try{const saved=localStorage.getItem(key);if(values.includes(saved))return saved}catch{}
   return values[0]
  }
+ const routeKey='genie.jerry.audio.v1';
  function soundState(s){
-  if(session!==s)return;
-  const x=screen,muted=!!s.hushed;
-  if(!s.needsPlayback)delete x.sound.dataset.help;
-  // Always silence the old sink before any other sink can be heard.
-  if(s.audio&&(muted||s.route!=='direct'))s.audio.muted=true;
-  if(s.gain)s.gain.gain.value=muted||s.route!=='graph'?0:1;
-  if(muted||s.route!=='phone'||s.pcmOrigin)stopDecoder(s);
-  else if(s.receivedTrack&&!s.decoder&&!s.decoderFailed)startDecoder(s);
-  if(s.feeding&&(muted||s.route!=='phone')){
-   s.feeding=false;native.jerrySilence(s.key)
-  }
-  if(s.audio&&!muted&&s.route==='direct')s.audio.muted=false;
-  x.sound.setAttribute('aria-pressed',String(muted));
-  x.sound.setAttribute('aria-label',muted?t('הפעל שמע','Turn sound on'):t('השתק שמע','Mute sound'));
-  x.output.disabled=!s.gain;
-  const name=s.route==='phone'?'Android':s.route==='graph'?'Web Audio':t('ישיר','Direct');
-  x.output.textContent=t('החלפת שמע · ','Switch audio · ')+name
- }
- function selectOutput(s,route){
-  if(session!==s||document.hidden)return;
-  if(s.pcmOrigin){
-   s.route=route==='phone'&&s.pump?'phone':'graph';
-   s.needsPlayback=false;soundState(s);s.context.resume().catch(()=>helpPlayback(s));return
-  }
-  if(!s.audio)return;
-  const audio=s.audio,id=s.attempt=(s.attempt||0)+1;
-  s.route=route;s.needsPlayback=false;s.manualAt=performance.now();
-  soundState(s);
-  if(s.started)screen.status.textContent=t('בשיחה','Live');
-  s.context?.resume().catch(()=>{});
-  audio.play().catch(()=>{
-   if(session!==s||s.audio!==audio||s.attempt!==id||s.hushed)return;
-   // A rejected unmuted play can still pull audio through a muted element.
-   if(route==='direct'&&s.gain)return selectOutput(s,'graph');
-   helpPlayback(s)
-  })
- }
- function nextOutput(s){
-  cancelRecovery(s);s.pickedOutput=true;
-  if(s.pcmOrigin)return selectOutput(s,s.route==='graph'?'phone':'graph');
-  selectOutput(s,s.route==='phone'?'direct':s.route==='direct'&&s.gain?'graph':s.pump?'phone':'direct')
- }
- // Pull decoded samples from the receiver itself when supported. On some
- // WebViews a suspended Web Audio graph can be flat despite incoming Opus.
- // Only one path may feed Android at a time. Never retain a frame on mute.
- function stopDecoder(s){
-  const reader=s.decoder;
-  s.decoder=null;s.decodedAt=0;s.decodedLevel=0;
-  if(reader)safely(()=>reader.cancel().catch(()=>{}))
- }
- function startDecoder(s){
-  if(typeof native.jerryPcm!=='function'||typeof MediaStreamTrackProcessor!=='function')return;
-  let reader;
-  try{
-   reader=new MediaStreamTrackProcessor({track:s.receivedTrack,maxBufferSize:3}).readable.getReader()
-  }catch{s.decoderFailed=true;return}
-  s.decoder=reader;s.decoderSince=s.decoderSignalAt=performance.now();s.graphSignal=0;
-  const samples=new Float32Array(2048),bytes=new Uint8Array(4096),view=new DataView(bytes.buffer);
-  const active=()=>s===session&&reader===s.decoder&&s.route==='phone'&&!s.pcmOrigin&&!s.hushed&&!document.hidden;
-  async function run(){
-   try{
-    while(active()){
-     const {value:frame,done}=await reader.read();
-     if(done)break;
-     try{
-      if(!active()||!s.started)continue;
-      const n=frame.numberOfFrames,rate=frame.sampleRate;
-      if(n<=0||n>samples.length||rate<8000||rate>96000)break;
-      frame.copyTo(samples,{planeIndex:0,format:'f32-planar'});
-      let sum=0;
-      for(let i=0;i<n;i++){
-       const v=samples[i];sum+=v*v;
-       view.setInt16(2*i,Math.max(-32768,Math.min(32767,Math.round(v*32768))),true)
-      }
-      s.feeding=true;
-      if(!native.jerryPcm(s.key,rate,btoa(String.fromCharCode(...bytes.subarray(0,2*n))))){
-       selectOutput(s,'direct');break
-      }
-      const rms=s.decodedLevel=Math.sqrt(sum/n);
-      s.decodedAt=performance.now();
-      if(rms>.006){s.heard=s.decoderSignalAt=s.decodedAt;markVoice(s,rms)}
-     }finally{frame.close()}
-    }
-   }catch{}finally{
-    if(s.decoder===reader){s.decoderFailed=true;stopDecoder(s)}
-    safely(()=>reader.releaseLock())
-   }
-  }
-  run()
- }
- // Only the received audio track is connected. This node never takes the
- // local microphone as input. Each output buffer is silent in the browser.
- function phoneSink(s,source){
-  if(typeof native.jerryPcm!=='function'||!s.context.createScriptProcessor)return;
-  const pump=s.context.createScriptProcessor(1024,1,1);
-  const bytes=new Uint8Array(pump.bufferSize*2),pcm=new DataView(bytes.buffer);
-  pump.onaudioprocess=e=>{
-   e.outputBuffer.getChannelData(0).fill(0);
-   if(session!==s||s.pump!==pump||!s.started||s.route!=='phone'||s.hushed||document.hidden)return;
-   const data=e.inputBuffer.getChannelData(0);
-   if(s.decoder){
-    // Fresh but silent decoder frames can starve a working Web Audio sink.
-    // Require real signal in consecutive graph buffers, never a quiet pause.
-    if(performance.now()-s.decoderSignalAt<160){s.graphSignal=0;return}
-    let sum=0;for(const v of data)sum+=v*v;
-    if(sum/data.length<=.006*.006){s.graphSignal=0;return}
-    if(++s.graphSignal<3)return;
-    s.decoderFailed=true;stopDecoder(s)
-   }
-   for(let i=0;i<data.length;i++)pcm.setInt16(i*2,Math.max(-32768,Math.min(32767,Math.round(data[i]*32768))),true);
-   s.feeding=true;
-   try{
-    if(native.jerryPcm(s.key,e.inputBuffer.sampleRate,btoa(String.fromCharCode(...bytes))))return
-   }catch{}
-   selectOutput(s,'direct')
-  };
-  source.connect(pump);pump.connect(s.context.destination);s.pump=pump
+  const muted=!!s.hushed;
+  screen.sound.setAttribute('aria-pressed',String(muted));
+  screen.sound.setAttribute('aria-label',muted?t('הפעל שמע','Turn sound on'):t('השתק שמע','Mute sound'))
  }
  function enter(e){
   if(!e?.isTrusted||!button.isConnected||document.hidden)return;
@@ -415,7 +290,7 @@
     '<button id="jerryWorld" aria-controls="jerryWorldMenu" aria-expanded="false">'+paw+t('העולם של ג׳רי','Jerry’s world')+caret+'</button>'+
     '<div id="jerryWorldMenu" hidden><div id="jerryWorlds">'+scenes.map(names=>'<button>'+t(...names)+'</button>').join('')+'</div>'+
     '<button type="button" id="jerryAutoWorld" role="switch">'+t('נוף לפי השיחה','Follow the story')+'</button></div>'+
-    '<aside id="jerryOptions" hidden><span>'+t('מודל לשיחה הבאה','Next call model')+'</span><div id="jerryChoices"></div><button type="button" id="jerryOutput"></button></aside></div>'+
+    '<aside id="jerryOptions" hidden><span>'+t('מודל לשיחה הבאה','Next call model')+'</span><div id="jerryChoices"></div><button type="button" id="jerryCallMode">'+t('מצב שיחה בפעם הבאה','Call mode next time')+'</button></aside></div>'+
    '<div id="jerryBody"><div id="jerryLine">'+wave+'<div id="jerryStatus" role="status"></div>'+wave+'</div>'+
    '<div id="jerryWords"><strong id="jerryWho"></strong><span id="jerryCaption" dir="auto"></span></div>'+
    '<progress hidden id="jerryProgress" max="100" aria-labelledby="jerryStatus"></progress>'+
@@ -425,7 +300,7 @@
    '<button hidden type="button" id="jerryCode">'+t('שימוש בקוד מכשיר','Use a device code')+'</button>'+
    '<p id="jerryInfo">'+t('שיחה קולית עם OpenAI דרך מינוי ChatGPT ב־Codex. ללא מצלמה או גישה לצ׳אטים.','Voice via Codex on your ChatGPT plan. No camera or chat access.')+'</p></div></section>';
   const x=screen={model:savedChoice(modelKey,models)};
-  for(const field of ['Status','Version','Picker','Caption','Who','Start','Mute','End','Setup','Cancel','Progress','Info','Code','Sound','Options','Output','Worlds','World','WorldMenu','AutoWorld','Model','Choices','Face'])x[field==='Model'?'modelButton':field.toLowerCase()]=by('jerry'+field);
+  for(const field of ['Status','Version','Picker','Caption','Who','Start','Mute','End','Setup','Cancel','Progress','Info','Code','Sound','Options','CallMode','Worlds','World','WorldMenu','AutoWorld','Model','Choices','Face'])x[field==='Model'?'modelButton':field.toLowerCase()]=by('jerry'+field);
   x.disclosure=x.info.textContent;
   const panel=(btn,el,open)=>{show(el,open);btn.setAttribute('aria-expanded',String(open))};
   const menus=()=>{panel(x.modelButton,x.options,false);panel(x.world,x.worldmenu,false)};
@@ -471,18 +346,18 @@
    }
   }
   pick(x.model);
-  x.output.onclick=e=>{
-   if(!e.isTrusted||!session||x.options.hidden||!session.gain)return;
-   menus();nextOutput(session)
+  const route=on=>x.callmode.setAttribute('aria-pressed',String(on));
+  route(savedChoice(routeKey,['media','call'])==='call');
+  x.callmode.onclick=e=>{
+   if(!e.isTrusted||!session||x.options.hidden)return;
+   const on=x.callmode.getAttribute('aria-pressed')!=='true';
+   route(on);
+   try{localStorage.setItem(routeKey,on?'call':'media')}catch{}
   };
   x.sound.onclick=e=>{
    const s=session;if(!s||!e.isTrusted)return;
-   if(s.needsPlayback)return nextOutput(s);
-   cancelRecovery(s);s.hushed=!s.hushed;s.energy=undefined;s.silentFault='';
-   s.muteRevision=(s.muteRevision||0)+1;
-   if(s.hushed)discardPcm(s);
-   if(!s.hushed&&s.audio?.paused)return selectOutput(s,s.route);
-   soundState(s)
+   s.hushed=!s.hushed;native.jerryHush(s.key,s.hushed);soundState(s);
+   if(s.hushed)power(0)
   };
   by('jerryClose').onclick=close;
   x.cancel.onclick=()=>{if(x.pending)close()};
@@ -503,10 +378,9 @@
   x.end.onclick=close;
   x.mute.onclick=e=>{
    if(!e.isTrusted||!session?.started||!x.mute.isConnected)return;
-   const track=session?.mic?.getAudioTracks()[0];if(!track)return;
-   track.enabled=!track.enabled;
-   x.mute.textContent=track.enabled?t('השתקה','Mute'):t('ביטול השתקה','Unmute');
-   x.mute.setAttribute('aria-pressed',String(!track.enabled))
+   session.muted=!session.muted;native.jerryMute(session.key,session.muted);
+   x.mute.textContent=session.muted?t('ביטול השתקה','Unmute'):t('השתקה','Mute');
+   x.mute.setAttribute('aria-pressed',String(session.muted))
   };
   finish();dialog.showModal();
   // Native controls sit above the WebView, including its top layer.
@@ -530,7 +404,6 @@
   if(session||!screen||screen.phase)return;
   screen.away=false;delete dialog.dataset.setup;
   if(call||voiceNote||onCall()||document.hidden)return finish('busy');
-  if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)return finish('live-browser');
   const x=screen,s=session={key:Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join(''),model:x.model};
   x.sound.disabled=false;x.modelButton.disabled=false;soundState(s);
   x.caption.textContent=t('עוד רגע…','Just a moment…');
@@ -538,353 +411,50 @@
   dialog.dataset.phase='waiting';x.status.textContent=t('מתחברים…','Connecting…');
   s.timeout=setTimeout(()=>{if(session===s)finish('timeout')},40000);
   if(!native.jerryHasMic()){
-   // A system permission prompt can pause the Activity. Never auto-start on return.
-   navigator.mediaDevices.getUserMedia({audio:true,video:false}).then(m=>{release(m);if(session===s)finish('allow')},
-    ()=>{if(session===s)finish('mic')});return
+   // A grant may pause the Activity. The next call still needs a fresh tap.
+   try{native.jerryRequestMic();finish('mic')}catch{finish('mic')}
+   return
   }
   try{
    if(typeof stopNotePlayback==='function')stopNotePlayback();
    window.peerBubble?.pause?.();
-   // The remote element can play even when Web Audio isn't available.
-   try{s.context=new AudioContext();s.context.resume().catch(()=>{})}catch{}
-   s.granted=true;native.jerryStart(s.key,s.model)
+   s.granted=true;
+   native.jerryStartMode(s.key,s.model,x.callmode.getAttribute('aria-pressed')==='true')
   }catch{finish('live-device')}
  }
- // The official realtime connection can also supply mono PCM frames.
- // Pick one source for the call. Give the negotiated stream first refusal
- // and never queue audio from both transports.
- function discardPcm(s){
-  clearTimeout(s.choosePcm);s.choosePcm=0;s.waiting=[];s.queued=0;s.until=0;
-  if(s.nodes)for(const n of s.nodes){n.onended=null;try{n.stop()}catch{}n.disconnect()}
-  s.nodes?.clear()
- }
- function enqueuePcm(s,encoded,origin){
-  if(!s.started||s.hushed||document.hidden||!s.context||typeof encoded!=='string'||
-    !encoded.length||encoded.length>64000||s.pcmOrigin&&origin!==s.pcmOrigin||
-    !s.pcmOrigin&&s.heard)return;
-  let raw;
-  try{raw=atob(encoded)}catch{return}
-  if(raw.length<2||raw.length>48000||raw.length%2)return;
-  if(!s.waiting)s.waiting=[];
-  if(s.waiting.length>=96||(s.queued||0)+raw.length>144000)return;
-  s.waiting.push({origin,raw});s.queued=(s.queued||0)+raw.length;
-  if(s.pcmOrigin)return playPcm(s);
-  if(!s.choosePcm)s.choosePcm=setTimeout(()=>playPcm(s),200)
- }
- function playPcm(s){
-  s.choosePcm=0;
-  if(s!==session||s.hushed||document.hidden||!s.pcmOrigin&&s.heard)return discardPcm(s);
-  const ctx=s.context;
-  for(const {origin,raw} of s.waiting){
-   if(s.pcmOrigin&&origin!==s.pcmOrigin)continue;
-   if(!s.pcmOrigin){
-    // An empty/silent extra track must not take over a healthy call.
-    if(!/[^\x00]/.test(raw))continue;
-    stopDecoder(s);s.pcmOrigin=origin;
-    if(s.audio)s.audio.muted=true;
-    if(s.source)s.source.disconnect();
-    if(!s.meter){
-     s.meter=ctx.createAnalyser();s.gain=ctx.createGain();
-     s.meter.connect(s.gain);s.gain.connect(ctx.destination);
-     try{phoneSink(s,s.meter)}catch{}
-     animateSpeech(s,null)
-    }
-    s.route=s.pump?'phone':'graph';s.nodes=new Set();
-    soundState(s);dialog.dataset.source='pcm';
-    ctx.resume().catch(()=>{if(session===s)helpPlayback(s)})
-   }
-   if(s.nodes.size>=128||s.until-ctx.currentTime>3)break;
-   const buf=ctx.createBuffer(1,raw.length/2,24000),out=buf.getChannelData(0);
-   for(let i=0;i<out.length;i++)out[i]=((raw.charCodeAt(i*2)|raw.charCodeAt(i*2+1)<<8)<<16>>16)/32768;
-   const n=ctx.createBufferSource();n.buffer=buf;n.connect(s.meter);
-   n.onended=()=>{n.disconnect();s.nodes.delete(n)};
-   s.nodes.add(n);
-   const at=Math.max(s.until||0,ctx.currentTime+.018);
-   n.start(at);s.until=at+buf.duration
-  }
-  s.waiting=[];s.queued=0
- }
- function releaseOutput(s){
-  stopDecoder(s);s.decoderFailed=false;discardPcm(s);delete dialog.dataset.source;
-  cancelRecovery(s);clearTimeout(s.watchSound);s.watchSound=0;clearTimeout(s.probe);s.probe=0;
-  s.energy=undefined;s.silentFault='';cancelAnimationFrame(s.raf);
-  s.heard=0;s.route='';s.needsPlayback=false;
-  if(s.pump){s.pump.onaudioprocess=null;safely(()=>s.pump.disconnect());s.pump=null}
-  if(s.feeding){s.feeding=false;safely(()=>native.jerrySilence(s.key))}
-  if(s.receivedTrack)s.receivedTrack.onunmute=null;
-  s.receivedTrack=null;
-  if(s.audio){
-   const audio=s.audio;s.audio=null;
-   safely(()=>{audio.muted=true;audio.pause()});
-   safely(()=>{audio.srcObject=null});audio.remove()
-  }
-  for(const node of [s.source,s.meter,s.gain])if(node)safely(()=>node.disconnect());
-  s.remote=null;s.source=s.meter=s.gain=null
- }
- function meter(s,stream,receiver){
-  releaseOutput(s);
-  s.remote=stream;
-  if(s.started)screen.status.textContent=t('בשיחה','Live');
-  const sound=s.audio=document.createElement('audio');
-  sound.hidden=true;sound.muted=true;sound.autoplay=true;sound.setAttribute('playsinline','');
-  dialog.append(sound);sound.srcObject=stream;
-  const context=s.context;
-  if(!context||context.state==='closed')return selectOutput(s,'direct');
-  const source=s.source=context.createMediaStreamSource(stream);
-  const meter=s.meter=context.createAnalyser(),gain=s.gain=context.createGain();
-  meter.fftSize=1024;soundState(s);
-  source.connect(meter);meter.connect(gain);gain.connect(context.destination);
-  try{phoneSink(s,meter)}catch{}
-  s.receivedTrack=stream.getAudioTracks()[0];
-  selectOutput(s,s.pump?'phone':'direct');
-  if(s.receivedTrack)s.receivedTrack.onunmute=()=>{
-   if(session===s&&s.audio===sound&&sound.paused)selectOutput(s,s.route)
-  };
-  animateSpeech(s,receiver);if(s.started)probeOutput(s)
- }
- function markVoice(s,level){
-  if(s!==session||!s.started||s.hushed||document.hidden||!(level>.006))return;
-  s.signalAt=performance.now();s.silentFault='';
-  if(!s.reportedVoice){
-   if(s.recovering||s.announcedFault)screen.status.textContent=t('בשיחה','Live');
-   cancelRecovery(s);s.reportedVoice=true;deviceStory('call_speak')
-  }
- }
- function animateSpeech(s,receiver){
-  const {meter,context,audio:sound}=s;
-  const data=new Uint8Array(meter.fftSize);
-  const line=by('jerryLine');
-  let last=0,previous=-1;
-  function frame(now){
-   if(s!==session||s.audio!==sound)return;
-   if(now-last>=32){
-    last=now;meter.getByteTimeDomainData(data);
-    let sum=0;for(const b of data)sum+=(b-128)*(b-128);
-    const rms=Math.sqrt(sum/data.length)/128;
-    if(rms>.006)s.heard=now;
-    // Avoid invalidating the full scene on every audio frame. Let the
-    // renderer ease back to idle once there is no more speech to animate.
-    let level=s.decodedAt&&now-s.decodedAt<160?Math.max(rms,s.decodedLevel):rms;
-    // Synchronization headers can advertise speech even if the
-    // decoder has stalled. Use these only to diagnose a broken route.
-    markVoice(s,level);
-    if(!level&&receiver?.getSynchronizationSources){
-     try{
-      const src=receiver.getSynchronizationSources()[0];
-      if(src&&now-src.timestamp<180&&src.audioLevel>.006)s.sourceAt=now
-     }catch{}
-    }
-    const power=Math.min(100,Math.round(level*600));
-    if(power!==previous)line.style.setProperty('--power',String(power/100));
-    if(power||previous>0)screen.renderer?.level(power/100,level===rms?data:null,context.sampleRate);
-    previous=power
-   }
-   s.raf=requestAnimationFrame(frame)
-  }
-  s.raf=requestAnimationFrame(frame)
- }
- function cancelRecovery(s){
-  clearTimeout(s.recoverTimer);s.recoverTimer=0;s.recovering=false;
-  s.generation=(s.generation||0)+1
- }
- function recoverSilence(s){
-  if(s.retried||s.reportedVoice||s.hushed||s.needsPlayback||s.pcmOrigin||s.speaking||
-    document.hidden||!s.started||typeof native.jerryReplay!=='function')return;
-  const generation=s.generation;
-  const current=()=>session===s&&!s.reportedVoice&&!s.hushed&&!s.needsPlayback&&
-    !document.hidden&&!s.speaking&&!s.pcmOrigin&&generation===s.generation;
-  // Wait for late RTP and the last transcript fragment. Never ask for
-  // playback based on text alone. No strings cross this bridge.
-  s.recoverTimer=setTimeout(async()=>{
-   if(!current())return;
-   const state=await checkSound(s,true);
-   if(!current()||!state?.silent||state.muted||s.retried)return;
-   s.retried=true;
-   // Only the on-device runtime can replay its own last complete reply.
-   // Never synthesize a new user turn, change voice or redial.
-   try{s.recovering=native.jerryReplay(s.key)===true}catch{}
-   if(!s.recovering)return;
-   screen.status.textContent=t('מנסה להשמיע שוב…','Retrying voice…');
-   probeOutput(s);
-   s.recoverTimer=setTimeout(async()=>{
-    if(!current())return;
-    const end=await checkSound(s,true);
-    if(!current()||!end||end.muted||!s.silentFault||s.announcedFault)return;
-    s.announcedFault=true;deviceStory('call_error');deviceStory(s.silentFault)
-   },4400)
-  },2150)
- }
- // Probe the receiver independently of rendering and transcripts. Only
- // remote audio, never the local microphone. Stop after startup or exit.
- function probeOutput(s){
-  clearTimeout(s.probe);
-  let left=8;
-  async function probe(){
-   s.probe=0;
-   if(session!==s||!s.started||s.hushed||document.hidden)return;
-   await checkSound(s,false);
-   if(session===s&&!s.hushed&&!s.pcmOrigin&&!document.hidden&&--left&&
-      (!s.reportedVoice||s.route==='phone'&&!s.heard))s.probe=setTimeout(probe,520)
-  }
-  s.probe=setTimeout(probe,420)
- }
- async function checkSound(s,afterReply=true){
-  if(s!==session||!s.started||!s.pc||s.hushed||document.hidden)return;
-  const sound=s.audio,attempt=s.attempt,revision=s.muteRevision;
-  let level=0,energy,packets=0,measured=false,samples=0,concealed=0,bytes=0;
-  try{
-   const stats=await s.pc.getStats();
-   for(const row of stats.values())if(row.type==='inbound-rtp'&&(row.kind==='audio'||row.mediaType==='audio')){
-    measured=true;packets+=row.packetsReceived||0;bytes+=row.bytesReceived||0;
-    samples+=row.totalSamplesReceived||0;concealed+=row.concealedSamples||0;
-    if(Number.isFinite(row.audioLevel))level=Math.max(level,row.audioLevel);
-    if(Number.isFinite(row.totalAudioEnergy))energy=(energy||0)+row.totalAudioEnergy
-   }
-  }catch{}
-  if(session!==s||sound!==s.audio||s.hushed||attempt!==s.attempt||revision!==s.muteRevision||document.hidden)return;
-  if(energy!==undefined){
-   if(s.energy!==undefined){
-    const delta=Math.sqrt(Math.max(0,energy-s.energy));
-    if(s.route==='direct'&&!s.audio?.paused)markVoice(s,delta);
-    level=Math.max(level,delta)
-   }
-   s.energy=energy
-  }
-  if(level>.006)s.sourceAt=performance.now();
-  let device='',player='';
-  try{[device,player]=(native.jerryOutputStatus?.(s.key)||'').split(':')}catch{}
-  const now=performance.now(),heard=now-s.heard<3900&&!!s.heard,signal=now-s.signalAt<3900;
-  const senderActive=now-s.sourceAt<2400;
-  const decoded=!!s.decodedAt&&now-s.decodedAt<160;
-  // When the native stream is starved, immediately let the browser play
-  // the original WebRTC track. Don't wait for captions or restart the mic.
-  // Wait through short gaps before the first frame. A stream of all
-  // zeroes must not hold the phone sink just because buffers are moving.
-  const stalled=!decoded&&(!s.decoder||now-s.decoderSince>1800);
-  if(s.route==='phone'&&!s.pickedOutput&&now-s.manualAt>340&&
-     (player==='failed'||!heard&&(signal||senderActive)&&stalled||stalled&&s.context?.state!=='running'||
-      afterReply&&(!heard||player==='ready'))){
-   selectOutput(s,s.pcmOrigin?'graph':'direct')
-  }
-  if(!afterReply)return;
-  const loss=samples>0&&concealed>.85*samples;
-  if(!s.reportedVoice&&!s.pcmOrigin&&device!=='muted'){
-   s.silentFault=!s.remote?'unavailable':!measured||senderActive?'configuration':!packets||loss?'connection':'service'
-  }
-  const x=screen;
-  if(s.needsPlayback)return;
-  if(device==='muted')x.status.textContent=t('הגבירו את עוצמת השיחה בטלפון','Turn up the call volume');
-  else if(!heard&&!signal)x.status.textContent=!packets?t('לא הגיע שמע מג׳רי','No incoming audio'):t('התקבל שקט מג׳רי','No voice signal');
-  else x.status.textContent=({
-   headset:t('שמע באוזניות','Headset audio'),earpiece:t('שמע באפרכסת','Earpiece audio'),
-   speaker:t('שמע ברמקול','Speaker audio')
-  })[device]||t('מתקבל שמע','Receiving audio');
-  // Opus packet sizes vary even for silence. Require a running receiver
-  // and measured quiet playback, never just missing or undecodable media.
-  const quiet=!senderActive&&Number.isFinite(energy)&&energy<.00001&&level<.001;
-  const active=decoded||!!(s.audio&&!s.audio.paused&&s.audio.currentTime>0);
-  return {silent:!!s.silentFault&&measured&&packets>0&&!loss&&bytes>0&&
-    (decoded||samples>0)&&quiet&&active,muted:device==='muted'}
- }
- function helpPlayback(s){
-  if(session!==s||s.hushed)return;
-  s.needsPlayback=true;
-  screen.status.textContent=t('לשמיעה, לחצו על הרמקול','Tap the speaker for sound');
-  screen.sound.setAttribute('aria-label',t('הפעל שמע','Enable audio'));
-  screen.sound.dataset.help='true'
- }
- async function negotiate(s){
-  const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,sampleRate:48000,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
-  if(session!==s){release(stream);return}
-  s.mic=stream;
-  const pc=s.pc=new RTCPeerConnection({iceServers:[]}),events=pc.createDataChannel('oai-events');
-  const track=stream.getAudioTracks()[0];
-  track.onended=()=>{if(session===s)finish('mic')};
-  // Negotiation may connect before the server confirms the session.
-  track.enabled=false;
-  const sender=pc.addTrack(track,stream);
-  // Prefer the same duplex Opus format as the desktop peer. Avoid
-  // negotiating redundant encoding as the primary audio payload.
-  const transceiver=pc.getTransceivers().find(t=>t.sender===sender);
-  if(transceiver?.setCodecPreferences)try{
-   const codecs=RTCRtpReceiver.getCapabilities('audio').codecs;
-   const opus=codecs.filter(c=>c.mimeType.toLowerCase()==='audio/opus'&&c.clockRate===48000);
-   if(opus.length)transceiver.setCodecPreferences([...opus,...codecs.filter(c=>/audio\/(PCMU|PCMA|G722)$/i.test(c.mimeType))])
-  }catch{}
-  pc.ontrack=e=>{
-   if(s!==session||s.pcmOrigin||e.track.kind!=='audio'||e.track===s.remote?.getAudioTracks()[0])return;
-   try{
-    const original=e.streams?.find(stream=>stream.getAudioTracks().length===1&&stream.getAudioTracks()[0]===e.track);
-    meter(s,original||new MediaStream([e.track]),e.receiver)
-   }catch{if(s.audio)selectOutput(s,'direct');else finish('sound')}
-  };
-  pc.onconnectionstatechange=()=>{
-   if(s!==session)return;
-   clearTimeout(s.disconnect);
-   if(['closed','failed'].includes(pc.connectionState))finish('offline');
-   else if(pc.connectionState==='disconnected')s.disconnect=setTimeout(()=>{if(session===s)finish('offline')},6000)
-  };
-  events.onclose=()=>{if(s===session)finish('ended')};
-  events.onmessage=e=>{
-   if(s!==session||typeof e.data!=='string'||e.data.length>65536)return;
-   let msg;try{msg=JSON.parse(e.data)}catch{return}
-   if(msg?.type==='output_audio.delta'||msg?.type==='response.output_audio.delta'||msg?.type==='response.audio.delta'){
-    return enqueuePcm(s,msg.audio||msg.delta,'channel')
-   }
-   if(msg?.type==='input_audio_buffer.speech_stopped')s.speaking=false;
-   if(msg?.type==='input_audio_buffer.speech_started'||msg?.type==='response.cancelled'){
-    if(msg.type==='input_audio_buffer.speech_started')s.speaking=true;
-    cancelRecovery(s);
-    discardPcm(s);if(s.pcmOrigin&&s.feeding)native.jerrySilence(s.key);return
-   }
-   if(msg?.type==='error'){
-    const code=msg.error?.code;
-    return finish(code==='rate_limit_exceeded'?'limit':
-     ['model_not_found','invalid_model','unsupported_model'].includes(code)?'live-model':'live-event')
-   }
-   if(msg?.type!=='session.started'&&msg?.type!=='session.updated')return;
-   const reported=msg.session?.model||msg.model;
-   const family=typeof reported==='string'&&/^(gpt-live-1\.[12])(?:-codex)?(?:-\d{4}-\d\d-\d\d)?$/.exec(reported);
-   if(s.model&&reported&&(!family||family[1]!==s.model))return finish('live-model');
-   if(family)s.confirmed=reported;
-   // A model update can refine the label. It must never grant or restore the mic.
-   if(s.started){if(s.confirmed)screen.version.textContent=s.confirmed;return}
-   if(msg.type!=='session.started')return;
-   if(document.hidden||onCall()||call||voiceNote)return finish('busy');
-   s.started=true;track.enabled=true;deviceStory('call_listen');probeOutput(s);clearTimeout(s.timeout);dialog.dataset.phase='active';
-   screen.status.textContent=s.needsPlayback?t('לשמיעה, לחצו על הרמקול','Tap the speaker for sound'):t('בשיחה','Live');
-   screen.caption.textContent=t('אני מקשיב','I’m listening');
-   screen.version.textContent=s.confirmed||(s.model?t('התבקש ','Requested ')+s.model:t('בחירה אוטומטית','Automatic model'));
-   screen.end.textContent=t('ניתוק','End call');screen.mute.textContent=t('השתקה','Mute');
-   screen.mute.setAttribute('aria-pressed','false');show(screen.mute,true)
-  };
-  await pc.setLocalDescription(await pc.createOffer());
-  if(s!==session)return;
-  if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{
-   s.resolveIce=resolve;s.ice=setTimeout(resolve,3500);
-   pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')resolve()}
-  });
-  clearTimeout(s.ice);
-  if(s===session)native.jerryOffer(s.key,pc.localDescription.sdp,assets.profile||'')
+ function power(percent){
+  const value=Math.min(100,Math.max(0,Number(percent)||0))/100;
+  by('jerryLine').style.setProperty('--power',String(value));
+  screen.renderer?.level(value)
  }
  window.genieJerryEvent=(key,kind,value)=>{
-  const s=session;
-  if(!s||s.key!==key)return;
+  const s=session,x=screen;
+  if(!s||s.key!==key||!x)return;
   if(kind==='end')return finish(value||'ended');
-  if(kind==='pcm')return enqueuePcm(s,value,'server');
-  if(kind==='ready'&&!s.ready){
-   s.ready=true;
-   negotiate(s).catch(e=>{if(session===s)finish(e.name==='NotAllowedError'||!s.mic?'mic':'offline')})
-  }else if(kind==='answer'&&s.pc&&!s.answered){
-   s.answered=true;s.pc.setRemoteDescription({type:'answer',sdp:value}).catch(()=>{if(session===s)finish('live-sdp')})
+  if(kind==='started'&&!s.started){
+   if(document.hidden||onCall()||call||voiceNote)return finish('busy');
+   s.started=true;clearTimeout(s.timeout);dialog.dataset.phase='active';deviceStory('call_listen');
+   x.caption.textContent=t('אני מקשיב','I’m listening');x.status.textContent=t('בשיחה','Live');
+   x.version.textContent=value||(s.model?t('התבקש ','Requested ')+s.model:t('בחירה אוטומטית','Automatic model'));
+   x.end.textContent=t('ניתוק','End call');x.mute.textContent=t('השתקה','Mute');
+   x.mute.setAttribute('aria-pressed','false');show(x.mute,true);return
+  }
+  if(!s.started)return;
+  if(kind==='level'&&!s.hushed){
+   if(+value>0&&!s.heard){s.heard=true;deviceStory('call_speak')}
+   power(value)
+  }else if(kind==='status'){
+   x.status.textContent=({
+    live:t('בשיחה','Live'),recovery:t('מנסה להשמיע שוב…','Retrying voice…'),
+    muted:t('הגבירו את עוצמת השמע','Turn up the volume'),
+    waiting:t('עדיין מחכים לתשובה','Still waiting for a reply'),
+    silent:t('לא התקבל קול מג׳רי','No voice signal'),
+    connection:t('מחדשים חיבור…','Reconnecting…')
+   })[value]||t('בשיחה','Live')
+  }else if(kind==='fault'&&['connection','configuration','unavailable','service','timeout','mic'].includes(value)){
+   deviceStory('call_error');deviceStory(value);s.heard=false
   }else if(/^(assistant|user)(Delta|Done)$/.test(kind)){
    const user=kind.startsWith('user'),done=kind.endsWith('Done');
-   if(!s.retried||user)cancelRecovery(s);
-   if(user&&done)s.speaking=false;
-   if(!user&&done&&value)recoverSilence(s);
-   if(!user&&value&&s.started&&!s.watchSound){
-    s.watchSound=setTimeout(()=>{s.watchSound=0;checkSound(s)},1800)
-   }
    if(!user&&done&&s.started)screen.follow(value);
    const text=((s.user===user&&!s.final&&!done?screen.caption.textContent:'')+value).slice(-320);
    screen.who.textContent=user?t('אני','You'):t('ג׳רי','Jerry');

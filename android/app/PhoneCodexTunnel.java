@@ -111,8 +111,12 @@ final class PhoneCodexTunnel implements Closeable {
             client.setSoTimeout(5000);
             String host=destination(client.getInputStream(),secret,live);
             origin.connect(new InetSocketAddress(host,443),15000);
-            origin.setSoTimeout(180000);
-            client.setSoTimeout(180000);
+            // The live control stream can be idle in either direction while
+            // media is active. Its owner closes every socket on stop or pause.
+            boolean control=live&&!"auth.openai.com".equals(host);
+            origin.setSoTimeout(control?0:180000);
+            client.setSoTimeout(control?0:180000);
+            if(control)origin.setKeepAlive(true);
             client.getOutputStream().write("HTTP/1.1 200 Connection Established\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
             pool.execute(()->pipe(client,origin));
             pipe(origin,client);

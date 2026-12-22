@@ -465,7 +465,7 @@ public final class PhoneCodexTest {
                 && start.getJSONObject("transport").getString("sdp").equals(sdp)
                 && start.getJSONObject("transport").getString("type").equals("webrtc")
                 && !start.getBoolean("includeStartupContext")&&!start.getBoolean("flushTranscriptTailOnSessionEnd")
-                && start.getBoolean("clientManagedHandoffs")&&start.getJSONArray("initialItems").length()==1
+                && !start.getBoolean("clientManagedHandoffs")&&start.getJSONArray("initialItems").length()==1
                 && start.getString("prompt").contains("ג׳רי")&&start.getString("prompt").equals(start.getJSONArray("initialItems").getJSONObject(0).getString("text")));
             check(w.sent("thread/start").getBoolean("ephemeral")&&w.sent("thread/realtime/stop").getString("threadId").equals(THREAD));
             check(!w.output.toString("UTF-8").contains("turn/start"));
@@ -486,14 +486,16 @@ public final class PhoneCodexTest {
             .packet(event("thread/realtime/transcript/delta",obj("threadId",THREAD,"role","user","delta","new")))
             .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","user","text","private")))
             .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text",exact)))
-            .packet(obj("id",Integer.MAX_VALUE-1,"result",obj()))
+            .packet(obj("id",Integer.MAX_VALUE-1,"error",obj("message","PRIVATE")))
             .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text","echo")))
             .packet(event("thread/realtime/transcript/delta",obj("threadId",THREAD,"role","user","delta","again")))
             .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text","late")))
             .packet(event("thread/realtime/closed",obj("threadId",THREAD)));
         Object[] ticket={null};
+        boolean[] rejectedSpeech={false};
         speech.server().live(owner(),CWD,"",sdp,"",live,(k,v)->{
-            if(v.equals("prior")||v.equals("late")){
+            if(k.equals("replayRejected")){check(v.isEmpty()&&!rejectedSpeech[0]);rejectedSpeech[0]=true;}
+            else if(v.equals("prior")||v.equals("late")){
                 ticket[0]=live.reserveReplay();
                 check(ticket[0]!=null&&live.reserveReplay()==null);
             }else if(v.equals(exact)){
@@ -505,7 +507,7 @@ public final class PhoneCodexTest {
                 if(k.equals("userDelta"))check(!live.replay(ticket[0]));
             }
         });
-        check(live.stopped()&&live.reserveReplay()==null&&!live.replay(ticket[0]));
+        check(rejectedSpeech[0]&&live.stopped()&&live.reserveReplay()==null&&!live.replay(ticket[0]));
         JSONObject repeated=speech.sent("thread/realtime/appendSpeech");
         check(repeated.length()==2&&THREAD.equals(repeated.getString("threadId"))&&exact.equals(repeated.getString("text")));
         check(speech.output.toString("UTF-8").split("thread/realtime/appendSpeech",-1).length==2);

@@ -1,6 +1,7 @@
 package io.akeyo.genie.qa;
 
 import android.content.Context;
+import android.media.AudioAttributes;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -9,17 +10,21 @@ import android.os.Handler;
 import android.os.Looper;
 
 /**
- * One foreground call owns only the route and mode it changed. Capture and
- * playback can start at different times, so verify Android’s choice after startup.
+ * Media is passive. Only an explicit call may select a communication device,
+ * and only while it owns the change from normal mode.
  */
 final class JerryAudioRoute extends AudioDeviceCallback implements AutoCloseable {
     private final AudioManager audio;
+    private final boolean callMode;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final Runnable verify=this::select;
     private boolean watching, selected, changedMode, scheduled, yielded;
     private volatile boolean closed;
 
-    JerryAudioRoute(Context context) {
+    JerryAudioRoute(Context context){this(context,false);}
+
+    JerryAudioRoute(Context context,boolean callMode) {
+        this.callMode=callMode;
         AudioManager manager=null;
         try {
             AudioManager candidate=context.getSystemService(AudioManager.class);
@@ -54,14 +59,30 @@ final class JerryAudioRoute extends AudioDeviceCallback implements AutoCloseable
                 audio.isBluetoothA2dpOn()||audio.isBluetoothScoOn());
     }
 
+    // Ask about actual media routing, never an unrelated call's earpiece.
+    private String mediaStatus(){
+        if(Build.VERSION.SDK_INT>=33){
+            AudioAttributes media=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+            for(AudioDeviceInfo d:audio.getAudioDevicesForAttributes(media)){
+                if(external(d))return "headset";
+                if(d.getType()==AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)return "speaker";
+                if(d.getType()==AudioDeviceInfo.TYPE_BUILTIN_EARPIECE)return "earpiece";
+            }
+            return "unknown";
+        }
+        return hasHeadset()?"headset":"unknown";
+    }
+
     // Coarse local indicator. Never expose device identities or alter volume.
     String status() {
         if(audio==null||closed)return "unknown";
         try {
             int mode=audio.getMode();
             if(mode!=AudioManager.MODE_NORMAL && mode!=AudioManager.MODE_IN_COMMUNICATION)return "unknown";
-            int stream=mode==AudioManager.MODE_IN_COMMUNICATION?AudioManager.STREAM_VOICE_CALL:AudioManager.STREAM_MUSIC;
+            int stream=callMode?AudioManager.STREAM_VOICE_CALL:AudioManager.STREAM_MUSIC;
             if(audio.isStreamMute(stream)||audio.getStreamVolume(stream)==0)return "muted";
+            if(!callMode)return mediaStatus();
             if(Build.VERSION.SDK_INT>=31){
                 AudioDeviceInfo current=audio.getCommunicationDevice();
                 if(current==null)return "unknown";
@@ -76,7 +97,7 @@ final class JerryAudioRoute extends AudioDeviceCallback implements AutoCloseable
     }
 
     void connect() {
-        if(audio==null||closed||yielded)return;
+        if(!callMode||audio==null||closed||yielded)return;
         select();
         if(!scheduled&&!closed&&!yielded){
             // A device may appear after mode selection or after WebRTC reconfigures the output.
@@ -87,10 +108,11 @@ final class JerryAudioRoute extends AudioDeviceCallback implements AutoCloseable
     }
 
     private void select(){
-        if(audio==null||closed||yielded)return;
+        if(!callMode||audio==null||closed||yielded)return;
         try {
             int mode=audio.getMode();
-            if(mode!=AudioManager.MODE_NORMAL && mode!=AudioManager.MODE_IN_COMMUNICATION){release();return;}
+            // Another app can start a call between construction and microphone consent.
+            if(mode!=(changedMode?AudioManager.MODE_IN_COMMUNICATION:AudioManager.MODE_NORMAL)){release();return;}
             if(hasHeadset()){release();return;}
             if(Build.VERSION.SDK_INT>=31){
                 AudioDeviceInfo current=audio.getCommunicationDevice();
@@ -124,7 +146,7 @@ final class JerryAudioRoute extends AudioDeviceCallback implements AutoCloseable
     }
 
     @Override public void onAudioDevicesAdded(AudioDeviceInfo[] devices) {
-        if(closed||yielded)return;
+        if(!callMode||closed||yielded)return;
         for(AudioDeviceInfo d:devices)if(external(d)){release();return;}
     }
 
@@ -135,10 +157,13 @@ final class JerryAudioRoute extends AudioDeviceCallback implements AutoCloseable
 
     // Yield permanently on accessory insertion. No delayed callback may grab it back.
     private void release(){
-        if(yielded)return;
+        if(!callMode||yielded)return;
         yielded=true;
         main.removeCallbacks(verify);
         if(watching)try{audio.unregisterAudioDeviceCallback(this);}catch(RuntimeException ignored){}
+        if(!changedMode)return;
+        try{if(audio.getMode()!=AudioManager.MODE_IN_COMMUNICATION)return;}
+        catch(RuntimeException unavailable){return;}
         if(selected)try {
             if(Build.VERSION.SDK_INT>=31){
                 AudioDeviceInfo now=audio.getCommunicationDevice();
@@ -146,7 +171,7 @@ final class JerryAudioRoute extends AudioDeviceCallback implements AutoCloseable
                         now.getType()==AudioDeviceInfo.TYPE_BUILTIN_EARPIECE)audio.clearCommunicationDevice();
             }else if(audio.isSpeakerphoneOn())audio.setSpeakerphoneOn(false);
         }catch(RuntimeException ignored){}
-        if(changedMode)try{
+        try{
             if(audio.getMode()==AudioManager.MODE_IN_COMMUNICATION)audio.setMode(AudioManager.MODE_NORMAL);
         }catch(RuntimeException ignored){}
     }

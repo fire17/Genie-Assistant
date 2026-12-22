@@ -5,7 +5,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 files = set()
 for name in (
-    'android/app', 'android/telegram', 'android/res', 'android/core',
+    'android/jerry/paper-cat.txt', 'android/app', 'android/telegram', 'android/res', 'android/core',
     'android/AndroidManifest.xml', 'android/PhotoAsset.java', 'android/SignUI.java',
     'android/build.sh', 'android/native.sh', 'android/native.lock', 'android/deps.sh',
     'android/whatsapp.sh', 'android/meta.sh', 'src/meta', 'android/core.sh', 'android/ui-host.py',

@@ -22,7 +22,7 @@ while read -r hash file path; do
  pids+=("$!")
 done < android/native.lock
 for pid in "${pids[@]}"; do wait "$pid"; done
-for name in iroh-android jna; do
+for name in iroh-android jna webrtc; do
  unzip -p "build/native/$name.aar" classes.jar >"build/native/$name.jar"
 done
 classes=$1

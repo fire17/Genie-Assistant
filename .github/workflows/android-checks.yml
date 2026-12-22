@@ -22,7 +22,7 @@ jobs:
           python3 -B android/test-codex-installer.py
           python3 -B android/tests/CodexSetupCheck.py
           python3 -B android/tests/JerryAudioRouteCheck.py
-          python3 -B android/tests/JerryPlayoutCheck.py
+          python3 -B android/tests/NativeVoiceCheck.py --ci
           python3 -B android/test-genie-dialogs.py
           bash -n android/core.sh
           node src/core/test.cjs
@@ -74,6 +74,7 @@ jobs:
           java -cp "$RUNNER_TEMP/echo" io.akeyo.genie.qa.TapSlotsTest
           bash android/deps.sh
           bash android/native.sh "$RUNNER_TEMP/checks"
+          python3 -B android/tests/NativeVoicePeerCheck.py --ci
       - name: Check echo and overlapping speech with the public demo voices
         run: |
           python3 -m pip install --quiet imageio-ffmpeg==0.6.0
@@ -189,7 +190,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Verify the packaged Jerry call flow and remote audio
+      - name: Verify the packaged Jerry controls and call lifecycle
         run: |
           npm install --prefix "$RUNNER_TEMP/viewport" --no-fund --no-audit --ignore-scripts playwright-core@1.58.2
           export NODE_PATH="$RUNNER_TEMP/viewport/node_modules"

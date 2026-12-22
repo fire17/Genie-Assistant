@@ -12,6 +12,8 @@ mkdir "$tmp/assets" "$tmp/classes"
 bash android/deps.sh
 bash android/telegram/build.sh "$tmp/assets/telegram.js"
 cp docs/device/irohman_web{.js,_bg.wasm} docs/device/LICENSE.txt "$tmp/assets/"
+cp android/app/WebRTC-LICENSE.txt "$tmp/assets/"
+cp android/jerry/paper-cat.txt "$tmp/assets/genie-cat.txt"
 cp src/meta/LICENSE "$tmp/assets/GenieMeta-AGPL.txt"
 cp src/meta/NOTICE "$tmp/assets/GenieMeta-NOTICE.txt"
 cp android/app/PhoneAgentCompute-LICENSE.txt "$tmp/assets/LuaJ-LICENSE.txt"
