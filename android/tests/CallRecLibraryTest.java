@@ -16,6 +16,12 @@ public final class CallRecLibraryTest {
         Path root=Files.createTempDirectory("private-library");
         try{
             CallRecLibrary lib=new CallRecLibrary(root.toFile());
+            Path dir=Files.createDirectory(root.resolve("callrec"));
+            Path copy=Files.write(dir.resolve("import-123.tmp"),new byte[16]);
+            Path edit=Files.write(dir.resolve("edit-106.tmp"),new byte[16]);
+            Path unrelated=Files.write(dir.resolve("import-music.tmp"),new byte[16]);
+            File active=File.createTempFile("import-",".tmp",lib.folder());
+            expect(!Files.exists(copy)&&!Files.exists(edit)&&Files.exists(unrelated));
             String id=UUID.randomUUID().toString();
             File wav=new File(lib.folder(),id+".wav");
             Files.move(file(lib).toPath(),wav.toPath());
@@ -28,6 +34,7 @@ public final class CallRecLibraryTest {
             e.edit("קול", "A private note <script>",true);lib.save(e);
             CallRecLibrary.Item imported=lib.install(file(lib),"Recording","audio/mp4",123456,2200,true);
             CallRecLibrary again=new CallRecLibrary(root.toFile());
+            expect(again.folder().equals(lib.folder())&&active.exists());
             expect(again.get(imported.id).silent&&again.get(imported.id).imported);
             expect(again.get(imported.id).extension().equals("m4a"));
             expect(again.search("PRIVATE",true,"newest").get(0).title.equals("קול"));

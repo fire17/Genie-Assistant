@@ -729,6 +729,8 @@ final class GenieSurface extends ContextWrapper {
     // Only the bundled Chat document has this interface, including during initial
     // script evaluation before onPageFinished. Never send a late reply to another URL.
     public final class ChatHost extends Host {
+        // Older APKs understand only the single-call option, even with a newer UI.
+        @JavascriptInterface public boolean callRecRepeatAvailable(){return recordings!=null;}
         @JavascriptInterface public void callRec(String json){
             if(recordings!=null&&json!=null&&json.length()<=12288)
                 runOnUiThread(()->recordings.request(json));

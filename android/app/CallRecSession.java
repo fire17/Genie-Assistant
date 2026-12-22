@@ -7,11 +7,14 @@ import java.util.UUID;
 
 /** One explicit request. No persistent arming state and no caller identifiers. */
 final class CallRecSession {
-    static final int RATE=16000, WAIT_MS=15*60_000, MAX_MS=120*60_000;
+    static final int RATE=16000, WAIT_MS=15*60_000, REPEAT_MS=8*60*60_000, MAX_MS=120*60_000;
     static final long MAX_BYTES=MAX_MS*(2L*RATE)/1000;
-    final String id=UUID.randomUUID().toString();
-    final boolean next;
+    // Stop is scoped to the explicit request, while each saved call has its own id.
+    final String ticket=UUID.randomUUID().toString();
+    volatile String id=ticket;
+    final boolean next,repeat;
     final long requested;
+    private boolean ended,cancelled;
     volatile String phase="starting", error="", source="";
     volatile long since, duration;
     volatile int level;
@@ -20,7 +23,22 @@ final class CallRecSession {
     volatile Mix mix;
 
     CallRecSession(boolean next,long now,long wall){
-        this.next=next;requested=now;since=wall;
+        this(next,false,now,wall);
+    }
+    CallRecSession(boolean next,boolean repeat,long now,long wall){
+        if(repeat&&!next)throw new IllegalArgumentException();
+        this.next=next;this.repeat=repeat;requested=now;since=wall;
+    }
+    long remaining(long now){return Math.max(0,requested+(repeat?REPEAT_MS:WAIT_MS)-now);}
+    boolean expired(long now){return next&&remaining(now)==0;}
+    synchronized boolean rearm(boolean saved,String result,long now,long wall){
+        // Only a clean hangup can continue. A Stop request can arrive while
+        // the writer is syncing the previous file, after the idle callback.
+        if(!repeat||!ended||cancelled||!phase.equals("stopping")||!error.isEmpty()||
+            !saved||!result.isEmpty()||expired(now))return false;
+        line=-1;ended=false;source="";duration=0;level=0;
+        since=wall;id=UUID.randomUUID().toString();phase="armed";
+        return true;
     }
     boolean busy(){
         String p=phase;
@@ -28,20 +46,27 @@ final class CallRecSession {
     }
     synchronized boolean arm(long now){
         if(!next||!phase.equals("starting"))return false;
-        if(now-requested>=WAIT_MS){stop("timeout");return false;}
+        if(expired(now)){stop("timeout");return false;}
         phase="armed";
         return true;
     }
     // Bind to the first off-hook SIM only. A different SIM's idle
     // callback must never terminate or re-arm this recording.
     synchronized boolean connected(int sim,long now){
-        if(sim<0||!phase.equals("armed"))return false;
-        if(now-requested>=WAIT_MS){stop("timeout");return false;}
+        if(sim<0)return false;
+        if(repeat&&line>=0&&sim!=line)stop("busy");
+        if(!phase.equals("armed"))return false;
+        if(expired(now)){stop("timeout");return false;}
         line=sim;phase="starting";
         return true;
     }
     synchronized void disconnected(int sim){
-        if(line>=0&&sim==line)stop("");
+        if(line>=0&&sim==line)hangup();
+    }
+    synchronized void hangup(){
+        if(!next||line<0){stop("");return;}
+        if(!phase.equals("recording"))return;
+        ended=true;phase="stopping";level=0;
     }
     synchronized boolean begin(long wall){
         if(!phase.equals("starting")||next&&line<0)return false;
@@ -53,7 +78,7 @@ final class CallRecSession {
         return m!=null&&m.call==call&&"recording".equals(phase);
     }
     synchronized void phoneAudioClaimed(){
-        if(mix==null&&(!next||line>=0))stop("busy");
+        if(mix==null&&(repeat||!next||line>=0))stop("busy");
     }
     void frame(Object call,byte[] up,int offset,byte[] down,boolean muted){
         Mix m=mix;
@@ -64,8 +89,8 @@ final class CallRecSession {
         if(m!=null&&m.call==call)stop("");
     }
     synchronized void stop(String reason){
-        if(!busy()||phase.equals("stopping"))return;
-        error=reason;phase="stopping";level=0;
+        if(!busy()||cancelled)return;
+        cancelled=true;error=reason;phase="stopping";level=0;
     }
     synchronized void finish(boolean saved,String reason){
         if(!busy())return;

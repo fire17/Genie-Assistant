@@ -37,9 +37,21 @@ final class CallRecLibrary {
         }
     }
     private final File root;
+    private static File prepared;
+    private static final Pattern STAGING=Pattern.compile("(?:import|edit)-[0-9]+\\.tmp");
+    // Both import paths and metadata edits run in the app process. Clean up
+    // interrupted copies once, before any worker creates its first temp file.
+    // A WAV in progress has its own recovery path and is never staging data.
+    private static synchronized void prepare(File dir){
+        if(dir.equals(prepared))return;
+        File[] copies=dir.listFiles((base,name)->STAGING.matcher(name).matches());
+        if(copies!=null)for(File copy:copies)if(regular(copy))copy.delete();
+        prepared=dir;
+    }
     CallRecLibrary(File home){root=new File(home,"callrec");}
     File folder() throws IOException {
         if(!root.isDirectory()&&!root.mkdirs()&&!root.isDirectory())throw new IOException("storage");
+        prepare(root);
         return root;
     }
     private File path(String id,String suffix) throws IOException {

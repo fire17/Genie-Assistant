@@ -30,9 +30,14 @@ public final class CallRecCapture extends Service {
     private CallRecSession request;
     private boolean writing,detached,phoneActive,audioCall;
 
-    static String start(Activity host,boolean nextCall){return launch(host,nextCall,null,"");}
+    private volatile TelephonyManager bound;
+
+    static String start(Activity host,boolean nextCall){return start(host,nextCall,false);}
+    static String start(Activity host,boolean nextCall,boolean repeat){
+        return repeat&&!nextCall?"invalid":launch(host,nextCall,repeat,null,"");
+    }
     static String startWhatsApp(Activity host,Object call,String title){
-        return call==null?"unavailable":launch(host,false,call,title);
+        return call==null?"unavailable":launch(host,false,false,call,title);
     }
     static boolean recording(Object call){
         CallRecSession s=current;
@@ -55,8 +60,9 @@ public final class CallRecCapture extends Service {
         JSONObject result=new JSONObject();
         CallRecSession s=current;
         try{
-            result.put("phase",s==null?"idle":s.phase);
+            result.put("phase",s==null?"idle":s.phase).put("repeat",s!=null&&s.repeat&&s.busy());
             if(s!=null){
+                if(s.repeat&&s.busy())result.put("until",deadline(s));
                 result.put("id",s.id).put("since",s.since).put("level",s.level)
                     .put("source",s.source).put("duration",s.duration).put("error",s.error);
             }
@@ -79,7 +85,7 @@ public final class CallRecCapture extends Service {
            Build.VERSION.SDK_INT>=33&&!granted(c,Manifest.permission.POST_NOTIFICATIONS))return "notifications";
         return "";
     }
-    private static synchronized String launch(Activity host,boolean next,Object call,String title){
+    private static synchronized String launch(Activity host,boolean next,boolean repeat,Object call,String title){
         if(current!=null&&current.busy())return "busy";
         if(host.isFinishing()||host.isDestroyed()||host.getSystemService(KeyguardManager.class).isDeviceLocked())return "unavailable";
         try{
@@ -93,10 +99,10 @@ public final class CallRecCapture extends Service {
                 if(phone==null||!phone.isVoiceCapable())return "phone";
                 if(phone.getCallState()!=TelephonyManager.CALL_STATE_IDLE)return "active";
             }
-            CallRecSession s=new CallRecSession(next,SystemClock.elapsedRealtime(),System.currentTimeMillis());
+            CallRecSession s=new CallRecSession(next,repeat,SystemClock.elapsedRealtime(),System.currentTimeMillis());
             if(call!=null){s.source="whatsapp";s.title=title.length()<=100?title.trim():"";s.mix=new CallRecSession.Mix(call);}
             current=s;
-            Intent intent=new Intent(host,CallRecCapture.class).setAction("start").setIdentifier(s.id);
+            Intent intent=new Intent(host,CallRecCapture.class).setAction("start").setIdentifier(s.ticket);
             if(host.startForegroundService(intent)==null)throw new IllegalStateException();
             return "";
         }catch(RuntimeException failure){
@@ -104,18 +110,28 @@ public final class CallRecCapture extends Service {
             return "unavailable";
         }
     }
+    private static long deadline(CallRecSession s){
+        return System.currentTimeMillis()+s.remaining(SystemClock.elapsedRealtime());
+    }
     private Notification notice(boolean waiting){
-        Intent cancel=new Intent(this,CallRecCapture.class).setAction("stop").setIdentifier(request.id);
+        Intent cancel=new Intent(this,CallRecCapture.class).setAction("stop").setIdentifier(request.ticket);
         PendingIntent stop=PendingIntent.getService(this,NOTICE,cancel,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_ONE_SHOT);
+        String text=waiting?label("One phone call within 15 minutes","שיחת טלפון אחת ב־15 הדקות הקרובות"):
+            label("Saving on this device","שמירה במכשיר הזה");
+        String action=waiting?label("Cancel","ביטול"):label("Stop","עצירה");
+        if(request.repeat){
+            String end=android.text.format.DateFormat.getTimeFormat(this).format(new Date(deadline(request)));
+            text=label("Cellular calls until ","שיחות סלולריות עד ")+end;
+            action=label("Stop all","עצירת הכול");
+        }
         Notification.Builder b=new Notification.Builder(this,CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now).setOngoing(true)
             .setOnlyAlertOnce(true).setLocalOnly(true).setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentTitle(waiting?label("Waiting for the next call","ממתין לשיחה הבאה"):label("Recording audio","מקליט שמע"))
-            .setContentText(waiting?label("One phone call within 15 minutes","שיחת טלפון אחת ב־15 הדקות הקרובות"):
-                label("Saving on this device","שמירה במכשיר הזה"))
+            .setContentText(text)
             .setDeleteIntent(stop)
             .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,
-                waiting?label("Cancel","ביטול"):label("Stop","עצירה"),stop).build());
+                action,stop).build());
         if(!waiting)b.setUsesChronometer(true).setWhen(System.currentTimeMillis());
         Intent open=getPackageManager().getLaunchIntentForPackage(getPackageName());
         if(open!=null)b.setContentIntent(PendingIntent.getActivity(this,NOTICE,open,PendingIntent.FLAG_IMMUTABLE));
@@ -126,10 +142,13 @@ public final class CallRecCapture extends Service {
         if(Build.VERSION.SDK_INT>=30)startForeground(NOTICE,notice(waiting),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
         else startForeground(NOTICE,notice(waiting));
     }
+    private void refresh(boolean waiting){
+        getSystemService(NotificationManager.class).notify(NOTICE,notice(waiting));
+    }
     @Override public IBinder onBind(Intent intent){return null;}
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         CallRecSession s=current;
-        if(intent==null||s==null||!s.busy()||!s.id.equals(intent.getIdentifier())){
+        if(intent==null||s==null||!s.busy()||!s.ticket.equals(intent.getIdentifier())){
             if(request==null)stopSelf(startId);
             return START_NOT_STICKY;
         }
@@ -170,8 +189,12 @@ public final class CallRecCapture extends Service {
                     try{
                         String denied=access(CallRecCapture.this,true);
                         if(!denied.isEmpty()){abort(denied);return;}
-                        if(tm.getCallState()!=TelephonyManager.CALL_STATE_OFFHOOK){abort("phone");return;}
-                        phoneActive=true;foreground(false);begin();
+                        if(!offHook(phone)||tm.getCallState()!=TelephonyManager.CALL_STATE_OFFHOOK){
+                            abort("phone");return;
+                        }
+                        bound=phone;
+                        request.title=label("Cellular call","שיחה סלולרית");
+                        phoneActive=true;refresh(false);begin();
                     }catch(RuntimeException unavailable){abort("phone");}
                 }
             };
@@ -180,14 +203,19 @@ public final class CallRecCapture extends Service {
         }
         return !listeners.isEmpty();
     }
+    private static boolean offHook(TelephonyManager line){
+        return line!=null&&(Build.VERSION.SDK_INT>=31?line.getCallStateForSubscription():line.getCallState())
+            ==TelephonyManager.CALL_STATE_OFFHOOK;
+    }
     private void checkCall(){
         if(request.mix!=null)return;
+        if(request.next&&!offHook(bound)){request.hangup();return;}
         if(granted(this,Manifest.permission.READ_PHONE_STATE)){
             TelephonyManager phone=getSystemService(TelephonyManager.class);
             if(phone!=null&&phone.isVoiceCapable()){
                 int state=phone.getCallState();
                 if(state==TelephonyManager.CALL_STATE_OFFHOOK)phoneActive=true;
-                if(phoneActive&&state==TelephonyManager.CALL_STATE_IDLE)request.stop("");
+                if(phoneActive&&state==TelephonyManager.CALL_STATE_IDLE)request.hangup();
             }
         }else if(phoneActive)request.stop("phone");
         int mode=getSystemService(AudioManager.class).getMode();
@@ -200,7 +228,7 @@ public final class CallRecCapture extends Service {
             try{
                 String denied=access(CallRecCapture.this,request.next);
                 if(!denied.isEmpty())request.stop(denied);
-                if(request.phase.equals("armed")&&SystemClock.elapsedRealtime()-request.requested>=CallRecSession.WAIT_MS)
+                if((request.repeat||request.phase.equals("armed"))&&request.expired(SystemClock.elapsedRealtime()))
                     request.stop("timeout");
                 if(request.phase.equals("recording"))checkCall();
             }catch(RuntimeException unavailable){request.stop("unavailable");}
@@ -227,6 +255,20 @@ public final class CallRecCapture extends Service {
     }
     private void finish(boolean saved,String reason){
         writing=false;
+        // Keep the same visible service and Stop ticket, never a scheduled
+        // restart. The previous writer has released its mic and closed its file.
+        if(!detached&&request.repeat&&saved&&reason.isEmpty()){
+            try{
+                String denied=access(this,true);
+                if(!denied.isEmpty())request.stop(denied);
+                else if(getSystemService(TelephonyManager.class).getCallState()!=TelephonyManager.CALL_STATE_IDLE)
+                    request.stop("busy");
+                else if(request.rearm(true,reason,SystemClock.elapsedRealtime(),System.currentTimeMillis())){
+                    bound=null;phoneActive=false;audioCall=false;
+                    refresh(true);return;
+                }
+            }catch(RuntimeException unavailable){request.stop("unavailable");}
+        }
         if(!detached){
             detach();stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
         }
@@ -254,6 +296,7 @@ public final class CallRecCapture extends Service {
         private int tried;
         boolean open(CallRecSession s){
             close();
+            if(s.next&&(!offHook(bound)||s.repeat&&s.expired(SystemClock.elapsedRealtime())))return false;
             int channel=AudioFormat.CHANNEL_IN_MONO,pcm=AudioFormat.ENCODING_PCM_16BIT;
             int rate=CallRecSession.RATE,min=AudioRecord.getMinBufferSize(rate,channel,pcm);
             if(min<=0)return false;
@@ -293,8 +336,11 @@ public final class CallRecCapture extends Service {
         long start=SystemClock.elapsedRealtime(),last=start,checkAt=start;
         while(s.phase.equals("recording")&&!wave.full()){
             long now=SystemClock.elapsedRealtime();
-            if(now-start>=CallRecSession.MAX_MS)break;
+            if(now-start>=CallRecSession.MAX_MS||s.repeat&&s.expired(now)){
+                s.stop("");break;
+            }
             if(now>=checkAt){
+                if(s.next&&!offHook(bound)){s.hangup();break;}
                 if(dir.getUsableSpace()<RESERVE)return "storage";
                 if(input!=null){
                     AudioRecordingConfiguration cfg=input.getActiveRecordingConfiguration();

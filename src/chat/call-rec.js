@@ -93,9 +93,9 @@ const callRec=(()=>{
   v.visibility=()=>{
    clearTimeout(v.timer);v.seq++;
    if(covered())v.audio?.pause();
-   else v.refresh()
+   else v.refresh(true)
   };
-  v.refresh=async()=>{
+  v.refresh=async(resumed=false)=>{
    clearTimeout(v.timer);
    if(covered())return;
    const seq=++v.seq,data=await ask('status');
@@ -111,12 +111,21 @@ const callRec=(()=>{
    const state=data.capture||{},phase=state.phase;
    v.paint?.(state);
    if(phase==='error'&&prev?.capture?.phase!==phase)v.report(state.error||'unavailable');
+   if(phase==='saved'&&state.error&&prev?.capture?.phase!==phase){
+    v.report(state.error);
+    v.error.prepend(l('נשמרה הקלטה חלקית. ','A partial recording was saved. '))
+   }
    if(v.audio){
     const busy=!idle(phase);
     if(busy&&!v.audio.paused)v.audio.pause();
     v.player.inert=busy;v.player.toggleAttribute('data-busy',busy)
    }
-   if(prev&&!idle(prev.capture?.phase)&&idle(phase))v.reload?.();
+   // A session may finish a call while the screen is off, returning to
+   // the same armed phase with a fresh ID before the next status read.
+   const prior=prev?.capture;
+   const nextFile=prior?.repeat&&state.repeat&&(
+    phase==='armed'&&prior.phase!=='armed'||prior.id&&state.id&&prior.id!==state.id);
+   if(resumed||nextFile||prior&&!idle(prior.phase)&&idle(phase))v.reload?.();
    if(!document.hidden&&!idle(phase)){
     v.timer=setTimeout(v.refresh,phase==='recording'?320:1200)
    }
@@ -152,12 +161,14 @@ const callRec=(()=>{
    if(nextCall||!explained){detail.askStart=nextCall?'next':'now';renderDock();return}
    start(b,false)
   }
-  function start(b,nextCall){
-   change(v,b,'start',{nextCall},()=>{
+  function start(b,nextCall,repeat=false){
+   const request={nextCall};
+   if(nextCall&&repeat)request.repeat=true;
+   change(v,b,'start',request,()=>{
     explained=true;
     if(library)detail.askStart='';
     v.prompt?.remove();
-    v.status={capture:{phase:'starting'}};v.paint(v.status.capture)
+    v.status={capture:{phase:'starting',repeat}};v.paint(v.status.capture)
    })
   }
   const record=action('crRecord',l('הקלטה','Record'),null,b=>begin(b,false));
@@ -168,7 +179,11 @@ const callRec=(()=>{
   v.paint=state=>{
    const {phase,since,duration,level}=state;
    const off=idle(phase),live=phase==='recording',armed=phase==='armed';
-   if(bar.dataset.phase!==phase)v.emptyState?.(phase);
+   const repeat=state.repeat===true&&!off;
+   if(bar.dataset.phase!==phase||bar.hasAttribute('data-repeat')!==repeat)v.emptyState?.(phase,repeat);
+   bar.toggleAttribute('data-repeat',repeat);
+   const end=repeat?l('סיום הסבב','End session'):l('עצירה','Stop');
+   if(stop.lastChild.textContent!==end)stop.lastChild.textContent=end;
    bar.dataset.phase=phase||'idle';bar.hidden=activeOnly&&off;
    stop.hidden=off;stop.disabled=phase==='stopping'||stop.hasAttribute('aria-busy');
    record.hidden=!off;arm.hidden=!off;
@@ -178,23 +193,45 @@ const callRec=(()=>{
     last.style.height=(3+Math.min(1,Math.sqrt(Math.max(0,Number(level)||0)/100))*25)+'px';
     time.textContent=clock((duration??Date.now()-since)/1000)
    }
-   const msg=armed?l('ממתינים לשיחה','Waiting for call'):live?l('מקליט','Recording'):
+   const msg=armed?(repeat?l('בהמתנה','Waiting'):l('ממתינים לשיחה','Waiting for call')):live?l('מקליט','Recording'):
     phase==='stopping'?l('עוצר…','Stopping…'):phase==='starting'?l('מתחיל…','Starting…'):library?l('מיקרופון','Microphone'):'CallRec';
    if(title.textContent!==msg)title.textContent=msg;
+   const session=state.until>0?l('סבב עד ','Until ')+displayTime(state.until):l('סבב של 8 שעות','8h session');
    sub.textContent=off?(library?l('שמירה במכשיר','On device'):l('הקלטות במכשיר','Device recordings')):
-    armed?l('שיחה סלולרית אחת','One cellular call'):state.source==='whatsapp'?'WhatsApp':l('דרך המיקרופון','Microphone');
-   if(!off&&v.prompt){detail.askStart='';bar.classList.remove('crAsking');v.prompt.remove()}
+    repeat?session:armed?l('שיחה סלולרית אחת','One cellular call'):state.source==='whatsapp'?'WhatsApp':l('דרך המיקרופון','Microphone');
+   if(!off&&v.prompt&&!v.prompt.querySelector('.crStart[aria-busy=true]')){detail.askStart='';bar.classList.remove('crAsking');v.prompt.remove()}
   };
   v.paint({});
   if(library&&!activeOnly&&detail.askStart){
    bar.classList.add('crAsking');
    const next=detail.askStart==='next';
    const panel=v.prompt=node('div','crPrompt'),buttons=node('div','crButtons');
-   panel.append(node('strong','',next?l('הקלטת השיחה הסלולרית הבאה','Record the next cellular call'):l('הקלטה מהמיקרופון','Record from microphone')));
-   if(next)panel.append(node('p','',l('ההמתנה תסתיים אחרי 15 דקות או עם תחילת השיחה הראשונה.','Waits up to 15 minutes for one cellular call.')));
-   panel.append(node('p','',l('יש לקבל הסכמה מכל המשתתפים. ייתכן ש־Android יחסום את השמע או שיישמע רק הצד שלך. ההקלטה נשמרת במכשיר.','Get everyone’s permission first. Android may block audio or record only your side. Audio stays on this device unless you share it.')));
-   buttons.append(action('crCancel',l('ביטול','Cancel'),null,back),
-    action('crStart',next?l('המתנה לשיחה','Wait for call'):l('התחלת הקלטה','Start recording'),null,b=>start(b,next)));
+   panel.append(node('strong','',next?l('הקלטת שיחות סלולריות','Record cellular calls'):l('הקלטה מהמיקרופון','Record from microphone')));
+   // Scope belongs only to this prompt. Back, cancellation or reopening
+   // always restores the single-call default.
+   let repeat=false;
+   const accept=action('crStart',next?l('המתנה לשיחה','Wait for call'):l('התחלת הקלטה','Start recording'),null,b=>start(b,next,repeat));
+   const oneCall=l('המתנה של עד 15 דקות לשיחה סלולרית אחת.','Waits up to 15 minutes for one cellular call.');
+   if(next&&typeof window.GenieHost?.callRecRepeatAvailable==='function'){
+    const modes=node('div','crModes'),summary=node('p','crScope');
+    modes.setAttribute('role','group');modes.setAttribute('aria-label',l('אילו שיחות להקליט','Calls to record'));
+    summary.setAttribute('aria-live','polite');
+    const single=action('crSingle',l('שיחה אחת','One call'),null,()=>pick(false));
+    const multi=action('crRepeat',l('למשך 8 שעות','8-hour session'),null,()=>pick(true));
+    function pick(value){
+     if(accept.disabled)return;
+     if(value)panel.dataset.repeat='true';else delete panel.dataset.repeat;
+     repeat=value;single.setAttribute('aria-pressed',!repeat);multi.setAttribute('aria-pressed',repeat);
+     accept.lastChild.textContent=repeat?l('הפעלת סבב הקלטות','Start session'):l('המתנה לשיחה','Wait for call');
+     summary.textContent=repeat?
+      l('ג׳יני תנסה להקליט כל שיחה סלולרית בנפרד. המיקרופון משתחרר בין שיחות. הסבב מסתיים בתום 8 שעות, אחרי שיחה של שעתיים או בהפעלה מחדש. אפשר לעצור מההתראה.',
+       'Genie will try to record each cellular call separately and release the mic between calls. Stop from the notification. The session ends after 8 hours, a 2-hour call or a restart.'):
+      oneCall
+    }
+    modes.append(single,multi);panel.append(modes,summary);pick(false)
+   }else if(next)panel.append(node('p','',oneCall));
+   panel.append(node('p','',l('יש לקבל הסכמה מכל המשתתפים לפני כל שיחה. ייתכן ש־Android יחסום את השמע או שיישמע רק הצד שלך. ההקלטה נשמרת במכשיר.','Get everyone’s permission before each call. Android may block audio or record only your side. Audio stays on this device unless you share it.')));
+   buttons.append(action('crCancel',l('ביטול','Cancel'),null,back),accept);
    panel.append(buttons);bar.append(panel)
   }
   return bar
@@ -291,12 +328,12 @@ const callRec=(()=>{
      if(!filtered){
       const heading=empty.querySelector('strong'),hint=empty.querySelector('p');
       const original=[heading.textContent,hint.textContent];
-      v.emptyState=phase=>{
+      v.emptyState=(phase,repeat)=>{
        const waiting=phase==='armed',active=!idle(phase);
        heading.textContent=active?(waiting?l('מוכנים לשיחה הבאה','Ready for the next call'):l('ההקלטה תופיע כאן','Your recording will appear here')):original[0];
-       hint.textContent=active?(waiting?l('ההמתנה תסתיים אחרי 15 דקות.','Waiting ends after 15 minutes.'):l('אפשר לעצור כאן או דרך ההתראה.','Stop here or from the notification.')):original[1]
+       hint.textContent=active&&repeat?l('אפשר לסיים את סבב ההקלטות כאן או דרך ההתראה.','End the session here or from the notification.'):active?(waiting?l('ההמתנה תסתיים אחרי 15 דקות.','Waiting ends after 15 minutes.'):l('אפשר לעצור כאן או דרך ההתראה.','Stop here or from the notification.')):original[1]
       };
-      v.emptyState(v.status?.capture?.phase)
+      v.emptyState(v.status?.capture?.phase,v.status?.capture?.repeat)
      }
      results.append(empty)
     }
@@ -340,7 +377,7 @@ const callRec=(()=>{
    }
    d.loaded=offset
   }
-  v.reload=()=>load();load()
+  v.reload=()=>{d.scroll=list.scrollTop;load()};load()
  }
  function source(item){
   if(item.source==='whatsapp')return 'WhatsApp';

@@ -110,6 +110,10 @@ final class CallRec {
     }
     private void begin(JSONObject q){
         boolean wa="waStart".equals(q.optString("op"));
+        if(q.has("repeat")&&(!(q.opt("repeat") instanceof Boolean)||
+           q.optBoolean("repeat")&&(wa||!Boolean.TRUE.equals(q.opt("nextCall"))))){
+            problem(q.optInt("request"),"invalid");return;
+        }
         WhatsApp.Sound sound=WhatsApp.Sound.recordable(q.optString("callId",""));
         if(wa&&sound==null){problem(q.optInt("request"),"unavailable");return;}
         if(!wa&&WhatsApp.Sound.talking()){problem(q.optInt("request"),"busy");return;}
@@ -132,14 +136,19 @@ final class CallRec {
     }
     private void start(JSONObject q,WhatsApp.Sound sound){
         int key=q.optInt("request");
+        boolean repeat=Boolean.TRUE.equals(q.opt("repeat"));
         String check=sound==null?"window.genieRecVisible?.()===true":"document.querySelector('.waCallScreen .waRec')!=null";
+        // Permission sheets can outlive the original prompt. The repeated mode
+        // must still be selected in the visible Calls screen at handoff.
+        if(repeat)check+="&&!!document.querySelector('.crPrompt[data-repeat=true]')?.getClientRects().length";
         long at=requestedAt;
         web.evaluateJavascript(check,ok->{
             if(!"true".equals(ok)||!active()||!host.hasWindowFocus()||SystemClock.elapsedRealtime()-at>60000||
                (sound==null?WhatsApp.Sound.talking():sound!=WhatsApp.Sound.recordable(q.optString("callId")))){
                 problem(key,"cancelled");return;
             }
-            String error=sound==null?CallRecCapture.start(host,q.optBoolean("nextCall")):CallRecCapture.startWhatsApp(host,sound,q.optString("title",""));
+            String error=sound==null?CallRecCapture.start(host,q.optBoolean("nextCall"),repeat):
+                CallRecCapture.startWhatsApp(host,sound,q.optString("title",""));
             if(!error.isEmpty()){problem(key,error);return;}
             if(sound!=null&&sound!=WhatsApp.Sound.recordable(q.optString("callId"))){
                 CallRecCapture.stopWhatsApp(sound);problem(key,"cancelled");return;

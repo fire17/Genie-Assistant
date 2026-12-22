@@ -33,6 +33,53 @@ public final class CallRecCaptureTest {
         s=new CallRecSession(false,42,555);
         s.phoneAudioClaimed();check(!s.begin(44));
     }
+    private static CallRecSession repeat(){
+        CallRecSession s=new CallRecSession(true,true,50,500);
+        check(s.arm(51)&&s.connected(1,52)&&s.begin(502));
+        return s;
+    }
+    private static void repeatedCalls(){
+        long end=50+8*60*60_000;
+        try{new CallRecSession(false,true,50,500);throw new AssertionError();}
+        catch(IllegalArgumentException expected){}
+        CallRecSession s=repeat();
+        String ticket=s.ticket,id=s.id;
+        check(s.repeat&&s.remaining(end-5)==5&&!s.expired(end-1)&&s.expired(end));
+        check(!s.rearm(true,"",55,505)); // no idle event
+        s.disconnected(2);check(s.phase.equals("recording"));
+        s.source="vr";s.duration=1034;s.level=46;
+        s.disconnected(1);
+        check(s.phase.equals("stopping")&&!s.connected(1,65));
+        check(s.rearm(true,"",100,550));
+        check(s.ticket.equals(ticket)&&!s.id.equals(id)&&s.phase.equals("armed")&&
+            s.duration==0&&s.level==0&&s.source.isEmpty()&&s.remaining(end-5)==5);
+        check(!s.rearm(true,"",105,555)&&!s.begin(556));
+        id=s.id;
+        check(s.connected(2,200)&&s.begin(650));
+        s.disconnected(1);check(s.phase.equals("recording"));
+        s.disconnected(2);
+        check(s.rearm(true,"",201,660)&&!s.id.equals(id));
+        check(!s.connected(3,end)&&s.error.equals("timeout"));
+        // The same stop ticket is valid while finalizing and between calls.
+        for(String reason:new String[]{"","permission","notifications","phone","busy"}){
+            s=repeat();s.disconnected(1);s.stop(reason);
+            check(!s.rearm(true,"",100,550)&&!s.connected(1,102));
+            s.finish(true,"");check(!s.busy()&&s.error.equals(reason));
+        }
+        s=repeat();s.hangup();check(s.rearm(true,"",200,650));s.stop("");
+        check(!s.connected(1,201)&&!s.arm(202));
+        s=repeat();s.hangup();check(!s.rearm(true,"",end,650));
+        s=repeat();s.hangup();check(!s.rearm(false,"",200,650));
+        s=repeat();s.hangup();check(!s.rearm(true,"unsupported",200,650));
+        s=repeat();check(!s.connected(2,200)&&s.phase.equals("stopping")&&s.error.equals("busy"));
+        s.disconnected(1);check(!s.rearm(true,"",201,650));
+        s=repeat();s.hangup();s.phoneAudioClaimed();check(!s.rearm(true,"",201,650));
+        s=new CallRecSession(true,true,50,500);
+        check(s.arm(51));s.phoneAudioClaimed();check(!s.connected(1,52));
+        s=new CallRecSession(true,50,500);
+        check(s.arm(51)&&s.connected(1,52)&&s.begin(502));s.hangup();
+        check(!s.rearm(true,"",200,650));
+    }
     static void callFrames(){
         Object call=new Object(),other=new Object();
         CallRecSession s=new CallRecSession(false,0,0);
@@ -94,7 +141,7 @@ public final class CallRecCaptureTest {
         }finally{Files.deleteIfExists(file.toPath());}
     }
     public static void main(String[] args)throws Exception{
-        transitions();callFrames();wave();
-        System.out.println("CallRec lifecycle, exact call, mute, PCM mix, silence and interrupted WAV recovery passed");
+        transitions();repeatedCalls();callFrames();wave();
+        System.out.println("CallRec lifecycle, repeated cellular calls, exact call, mute, PCM mix, silence and interrupted WAV recovery passed");
     }
 }

@@ -786,6 +786,18 @@ body main #stage.in-chat{overflow:clip}
 #dockPage .crDetail .crBar{margin-bottom:10px}
 #dockPage .crPlayer[data-busy] :is(.crRail,.crTransport){opacity:.42}
 .crSilent{display:block;margin-top:12px;font-size:14px;color:#ffcead}
+.crModes{display:grid;grid-template-columns:1fr 1.25fr;gap:4px;background:#0f153b40;padding:4px;border-radius:19px;margin:12px 0;box-shadow:inset 0 0 0 1px #eef8ff1c}
+#dockPage .crModes button{min-height:44px;border-radius:15px;font-size:14px;line-height:1.2;color:var(--quiet);font-weight:560;padding:4px}
+#dockPage .crModes [aria-pressed=true]{color:#212342;background:linear-gradient(124deg,#c5dcff,#d9c2ff);font-weight:650}
+#dockPage .crPrompt .crScope{color:#f8fbff}
+#dockPage .crBar[data-repeat] .crStop{padding-inline:10px}
+#dockPage .crBar[data-repeat] .crHeading small{color:#c5ffef}
+#dockPage .crBar[data-repeat] .crHeading{display:grid;gap:0}
+#dockPage .crBar[data-repeat] .crMain{gap:6px}
+@container recordings (max-width:330px){
+ #dockPage .crBar[data-repeat] .crMeter i:nth-child(-n+4){display:none}
+ #dockPage .crBar[data-repeat] .crStop:before{display:none}
+}
 #dockPage .logFilters{padding:3px 18px 12px}
 #glass #dockPage .logFilters button{min-width:0;padding-inline:6px;min-height:37px;font-variant-numeric:tabular-nums}
 #glass #dockPage .logFilters [aria-pressed=true]{background:linear-gradient(124deg,#c5dcff,#d9c2ff);color:#23243e}

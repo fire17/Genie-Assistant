@@ -14,16 +14,21 @@ function silence(seconds){
 }
 function fixture(){
  window.GenieHost={
-  openCalls(){window.wrongRoute=true},storyEnabled:()=>false,story(){},pinChat(){},chatTask:()=>true,leaveChatTask(){},overlay:()=>false,
+  callRecRepeatAvailable:()=>true,openCalls(){window.wrongRoute=true},storyEnabled:()=>false,story(){},pinChat(){},chatTask:()=>true,leaveChatTask(){},overlay:()=>false,
   selected:()=>false,paired:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,
   sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},send(){},listen(){},realtime(){}
  };
  window.statusAt=[];window.ops=[];window.phase='idle';window.rows=[];window.failures={};
  const now=Date.now(),day=86400000;
+ let repeat=false,serial=1;
  function add(n,title,note,at,duration,source){
   rows.push({id:'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),title,note,at,duration,
    source,bytes:duration*32000,silent:n===2,imported:source==='import',starred:false})
  }
+ window.callSaved=()=>{
+  add(++serial+10,'Cellular '+serial,'',Date.now()+serial,21,'mic');
+  phase='armed'
+ };
  window.GenieHost.callRec=raw=>{
   const {request,op,...args}=JSON.parse(raw);
   ops.push({op,...args});
@@ -31,16 +36,19 @@ function fixture(){
   let data={ok:true};
   if(failures[op]){data={error:failures[op]};delete failures[op]}
   else switch(op){
-   case 'status':statusAt.push(performance.now());data.capture={phase,duration:12100,level:57,source:'mic'};break;
+   case 'status':statusAt.push(performance.now());data.capture={phase,duration:12100,level:57,source:'mic',repeat,id:String(serial),until:repeat?now+8*3600000:0};break;
    case 'list':{
     const found=rows.filter(r=>(!args.starred||r.starred)&&(r.title+' '+r.note).includes(args.query));
     found.sort((a,b)=>args.sort==='duration'?b.duration-a.duration:args.sort==='oldest'?a.at-b.at:b.at-a.at);
     data.items=found.slice(args.offset,args.offset+2);data.total=found.length;break
    }
-   case 'start':phase=args.nextCall?'armed':'recording';break;
+   case 'start':
+    repeat=args.repeat===true;phase=args.nextCall?'armed':'recording';
+    if(repeat&&!document.querySelector('.crPrompt[data-repeat=true]'))window.wrongRoute=true;
+    break;
    case 'stop':
     if(phase==='recording')add(1,'Demo <b>one</b>','',now,12,'mic');
-    phase='idle';break;
+    repeat=false;phase='idle';break;
    case 'import':
     add(2,'ישן','בדיקה',now-day*12,3661,'import');
     add(3,'Clip','',now-day*2,3,'import');
@@ -106,7 +114,22 @@ async function test(browser,html,dir,width,height){
   await p.waitForFunction(n=>statusAt.length>n,beforeOverlay);
   assert.equal(await p.evaluate(()=>window.genieRecVisible()),true);
   assert.deepEqual(await events('start'),[]);
-  await tap('.crCancel');await tap('.crArm');await q('.crPrompt').waitFor();
+  await tap('.crCancel');
+  // A UI update on an older host must never offer an unsupported scope.
+  await p.evaluate(()=>delete GenieHost.callRecRepeatAvailable);
+  await tap('.crArm');await q('.crPrompt').waitFor();assert.equal(await q('.crRepeat').count(),0);
+  await tap('.crCancel');await p.evaluate(()=>GenieHost.callRecRepeatAvailable=()=>true);
+  await tap('.crArm');await q('.crPrompt').waitFor();
+  assert.equal(await q('.crSingle').getAttribute('aria-pressed'),'true');
+  await tap('.crRepeat');await q('.crPrompt[data-repeat=true]').waitFor();
+  assert.equal(await q('.crRepeat').getAttribute('aria-pressed'),'true');
+  assert.deepEqual(await events('start'),[]);
+  await layout();await shot('repeat');
+  await tap('.crCancel');await tap('.crArm');
+  assert.equal(await q('.crPrompt').getAttribute('data-repeat'),null);
+  assert.equal(await q('.crSingle').getAttribute('aria-pressed'),'true');
+  await tap('.crRepeat');await tap('.crSingle');
+  assert.equal(await q('.crPrompt').getAttribute('data-repeat'),null);
   await tap('.crStart');await q('.crBar[data-phase=armed]').waitFor();
   assert.deepEqual(await events('start'),[{op:'start',nextCall:true}]);
   await tap('.crStop');await q('.crBar[data-phase=idle]').waitFor();
@@ -148,6 +171,10 @@ async function test(browser,html,dir,width,height){
   assert.equal(await q('.crItem').count(),1);
   await tap('.crItem');await q('.crSilent').waitFor();await tap(back);
   assert.equal(await q('.crSearch').inputValue(),'בדיקה');
+  await p.evaluate(()=>{rows.find(r=>r.note==='בדיקה').title='Updated';document.dispatchEvent(new Event('visibilitychange'))});
+  await q('.crItem').filter({hasText:'Updated'}).waitFor();
+  assert.equal(await q('.crSearch').inputValue(),'בדיקה');
+  await p.evaluate(()=>{rows.find(r=>r.note==='בדיקה').title='ישן'});
   await q('.crSearch').fill('');await saved.waitFor();
   await q('.crSort').selectOption('oldest');await q('.crItem').filter({hasText:'ישן'}).waitFor();
   assert((await q('.crItem').first().innerText()).includes('ישן'));
@@ -186,8 +213,24 @@ async function test(browser,html,dir,width,height){
   assert.equal(await q('.crError').innerText(),'');
   await tap('.crFilter');await q('.crOlder').waitFor();
   assert.equal(await q('.crItem').count(),2);
+  // End one call and miss another entirely while still armed. Both
+  // completed recordings must appear without leaving the library.
+  await tap('.crArm');await tap('.crRepeat');await tap('.crStart');
+  await q('.crBar[data-repeat][data-phase=armed]').waitFor();
+  assert.deepEqual((await events('start')).at(-1),{op:'start',nextCall:true,repeat:true});
+  assert.equal(await q('.crStop').innerText(),dir==='rtl'?'סיום הסבב':'End session');
+  await layout();await shot('waiting');
+  await p.evaluate(()=>{phase='recording';document.dispatchEvent(new Event('visibilitychange'))});
+  await q('.crBar[data-repeat][data-phase=recording]').waitFor();
+  await layout();await shot('repeat-live');
+  await p.evaluate(()=>callSaved());await q('.crItem').filter({hasText:'Cellular 2'}).waitFor();
+  await p.evaluate(()=>callSaved());await q('.crItem').filter({hasText:'Cellular 3'}).waitFor();
+  await tap('.crStop');await q('.crBar[data-phase=idle]').waitFor();
+  assert.equal(await q('.crBar[data-repeat]').count(),0);
+  await tap('.crArm');assert.equal(await q('.crRepeat').getAttribute('aria-pressed'),'false');
+  await tap('.crCancel');
   const actions=await p.evaluate(()=>ops.filter(o=>!['status','list'].includes(o.op)).map(o=>o.op));
-  assert.deepEqual(actions,['start','stop','start','start','stop','import','import','edit','edit','play','play','share','delete']);
+  assert.deepEqual(actions,['start','stop','start','start','stop','import','import','edit','edit','play','play','share','delete','start','stop']);
   assert(!await p.evaluate(()=>window.wrongRoute));
   assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);
   console.log('CallRec',dir,width,'offline controls, consent, timer, library, audio, edit and delete passed')

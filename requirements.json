@@ -938,11 +938,11 @@
             },
             {
               "id": "R471",
-              "request": "Bring offline CallRec to Android Calls. Start or stop a local recording, arm a phone call, see signal and time, and keep a visible notification with Stop.",
-              "progress": 84,
+              "request": "Bring offline CallRec to Android Calls. Start or stop a local recording, arm one or more cellular calls, see signal and time, and keep a visible notification with Stop.",
+              "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "Synthetic tests cover one explicitly armed cellular call within 15 minutes, local microphone fallback, silence detection, stop, and interrupted WAV recovery. Verify audio on real devices and dual SIM. Android can withhold either side. Persistent automatic capture and external VoIP detection remain open."
+              "note": "Synthetic tests cover one call in 15 minutes or an opt-in eight-hour session, separate files, SIM changes, cancellation during save, silence and WAV recovery. The recorder releases the mic between calls and never arms on restart. Check real devices, both sides, dual SIM and background limits. Persistent recording, external VoIP detection and audio source comparison remain open."
             },
             {
               "id": "R472",
@@ -958,7 +958,7 @@
               "progress": 92,
               "quality": "good",
               "priority": 1,
-              "note": "Synthetic tests cover RTL and narrow screens, seek and speed, sorting, notes and legacy filenames. Verify the original Android share sheet, document picker and playback with the system decoder. The private library uses no backup or network sync."
+              "note": "Synthetic tests cover RTL and narrow screens, seek and speed, sorting, notes, legacy filenames, library refresh and interrupted import cleanup. Verify the original Android share sheet, document picker and playback with the system decoder. The private library uses no backup or network sync."
             },
             {
               "id": "R474",

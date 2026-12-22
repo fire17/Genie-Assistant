@@ -270,7 +270,7 @@ Rank 6 · P0 · 9/24 done · 93% complete · 10/24 good or verified
 
 ### Wishes and call history
 
-Rank 2 · P0 · 1/7 done · 73% complete · 3/7 good or verified
+Rank 2 · P0 · 1/7 done · 74% complete · 3/7 good or verified
 
 - [x] **R038 · P2 · #7 · 100% · Looks good** — Organize wishes by type and distinguish agent work from finished assets. Include images, video, generated apps and a library.
   - Wish views include types, tasks, apps and a media library with sample content.
@@ -278,12 +278,12 @@ Rank 2 · P0 · 1/7 done · 73% complete · 3/7 good or verified
   - Status and task UI exist. Real reservation execution and independent completion checks remain open.
 - [ ] **R040 · P2 · #5 · 65% · Needs testing** — List recent and older calls with a path back to chat. Later, optionally open a scrollable half-screen conversation during live transcription.
   - Recent and older calls have chat links. The optional half-screen transcript is deferred.
-- [ ] **R471 · P0 · #1 · 84% · Needs testing** — Bring offline CallRec to Android Calls. Start or stop a local recording, arm a phone call, see signal and time, and keep a visible notification with Stop.
-  - Synthetic tests cover one explicitly armed cellular call within 15 minutes, local microphone fallback, silence detection, stop, and interrupted WAV recovery. Verify audio on real devices and dual SIM. Android can withhold either side. Persistent automatic capture and external VoIP detection remain open.
+- [ ] **R471 · P0 · #1 · 90% · Needs testing** — Bring offline CallRec to Android Calls. Start or stop a local recording, arm one or more cellular calls, see signal and time, and keep a visible notification with Stop.
+  - Synthetic tests cover one call in 15 minutes or an opt-in eight-hour session, separate files, SIM changes, cancellation during save, silence and WAV recovery. The recorder releases the mic between calls and never arms on restart. Check real devices, both sides, dual SIM and background limits. Persistent recording, external VoIP detection and audio source comparison remain open.
 - [ ] **R472 · P0 · #2 · 93% · Looks good** — Record audio from both sides of an active WhatsApp call in Genie only on explicit request. Preserve mute and stop at hangup.
   - Go and Java tests verify exact call routing, notification mute, PCM mix and stale call rejection. Packaged UI tests exercise start, cancel, stop and rotation. Verify audio, interruptions and notification controls on hardware.
 - [ ] **R473 · P1 · #4 · 92% · Looks good** — Keep a compact, offline Calls library with playback, search, labels, notes, favorites, sharing, removal and import of earlier CallRec audio.
-  - Synthetic tests cover RTL and narrow screens, seek and speed, sorting, notes and legacy filenames. Verify the original Android share sheet, document picker and playback with the system decoder. The private library uses no backup or network sync.
+  - Synthetic tests cover RTL and narrow screens, seek and speed, sorting, notes, legacy filenames, library refresh and interrupted import cleanup. Verify the original Android share sheet, document picker and playback with the system decoder. The private library uses no backup or network sync.
 - [ ] **R474 · P2 · #6 · 30% · Needs testing** — Keep transcription manual and replaceable. Defer connecting a transcription provider until one is selected. Preserve the preference for the linked ChatGPT plan.
   - A disabled interface accepts only an explicit single-use request. Offline tests cover cancellation and refusing background requests. No transcription engine, account access or audio upload is enabled. Live transcripts, summaries and transcript navigation are deferred.
 

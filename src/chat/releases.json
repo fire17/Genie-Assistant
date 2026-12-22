@@ -1,5 +1,13 @@
 [
   {
+    "version": 244,
+    "title": {"he": "כמה שיחות, הקלטה נפרדת לכל שיחה", "en": "Save each cellular call separately"},
+    "changes": {
+      "he": ["בשיחות, פותחים את CallRec ובוחרים בשיחה הבאה. אפשר להמתין לשיחה אחת או להפעיל הקלטה לשיחות סלולריות למשך עד שמונה שעות.", "יש לקבל הסכמה לפני כל שיחה. המיקרופון משתחרר בין השיחות ואפשר לסיים מההתראה. זמינות השמע תלויה במכשיר."],
+      "en": ["In Calls, open CallRec and tap Next call. Wait for one call or start a session for up to eight hours.", "Get consent before each call. The recorder releases the mic between calls. Stop the session from the notification. Audio availability depends on the phone."]
+    }
+  },
+  {
     "version": 243,
     "title": {"he": "עריכה בזמן אמת ובורר השיחות", "en": "Realtime editing and chat selector"},
     "changes": {
