@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 import warnings
 
 import promotion_checks as checks
-from publish_updates import verify, verify_ui
+from publish_updates import verify, verify_ui, read_manifest, check_package
 from ship import gh
 
 REPO = checks.REPO
@@ -73,22 +73,14 @@ def run_info(run_id, workflow):
     return row['head_sha'], row['run_attempt'], row['run_number'], row['display_title']
 
 
-def provenance(build, lab):
-    identity = run_info(build, 'build'), run_info(lab, 'lab')
-    if identity[0][0] != identity[1][0] or identity[1][3] != f'Android QA · {build} · proof':
-        raise ValueError('Run the full manual device lab for this build at the same commit')
-    return identity
-
-
-def packages(root, build, lab, version):
+def packages(root, build, pin):
+    sha, attempt, version, _ = pin
     if not 0 < version <= 2147483647:
         raise ValueError('Invalid APK version')
     def download(run, artifact, folder):
         gh('run', 'download', run, '--name', artifact, '--dir', str(folder), '--repo', REPO)
-    download(lab, 'Genie-proof', root/'proof')
-    report = json.loads((root/'proof'/'checks.json').read_bytes())
-    if report['package'] != 'io.akeyo.genie.qa' or report['installed'] is not True:
-        raise ValueError('Expected a complete emulator proof')
+    download(build, 'Genie-packages', root/'manifest')
+    expected = read_manifest(root/'manifest'/'packages.json', sha, int(build), attempt, version)
     files = {}
     fields = ['qa1', str(version)]
     for suffix in ('-arm64', ''):
@@ -96,13 +88,14 @@ def packages(root, build, lab, version):
         download(build, 'Genie-APK'+suffix, folder)
         apk = folder/f'Genie{suffix}.apk'
         sha, cert = verify(apk, version, bool(suffix))
-        if not suffix and sha != report['apkSha256']:
-            raise ValueError('The device lab exercised a different APK')
+        check_package(expected, apk, sha)
         target = apk.rename(root/f'Genie-{version}{suffix}.apk')
         files[target] = 'sha256:'+sha
         fields.extend([str(target.stat().st_size), sha])
     download(build, 'Genie-UI', root/'ui')
-    verify_ui(root/'ui'/'Genie.ui', version, cert, files)
+    ui = root/'ui'/'Genie.ui'
+    verify_ui(ui, version, cert, files)
+    check_package(expected, ui, hashlib.sha256(ui.read_bytes()).hexdigest())
     return ' '.join(fields), files
 
 
@@ -171,23 +164,22 @@ def publish(root, version, line, files, codes, minutes, recheck):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', required=True, help='Manual Android build run ID')
-    parser.add_argument('--lab', required=True, help='Successful full manual proof run ID')
     parser.add_argument('--ttl-minutes', type=int, default=60)
     parser.add_argument('--publish', action='store_true', help='Replace the active direct offer for all recipients')
     args = parser.parse_args()
     if os.environ.get('CI') or not 1 <= args.ttl_minutes <= 1440:
         raise ValueError('Use a private operator terminal and a duration of 1–1440 minutes')
     codes = recipients()
-    pin = provenance(args.run, args.lab)
-    sha, _, version, _ = pin[0]
+    pin = run_info(args.run, 'build')
+    sha, _, version, _ = pin
     approval = checks.approval(sha)
     def recheck():
-        if provenance(args.run, args.lab) != pin:
-            raise ValueError('Build or proof changed')
+        if run_info(args.run, 'build') != pin:
+            raise ValueError('Build changed')
         checks.recheck(sha, approval)
     with tempfile.TemporaryDirectory(prefix='genie-direct-') as temporary:
         root = Path(temporary)
-        line, files = packages(root, args.run, args.lab, version)
+        line, files = packages(root, args.run, pin)
         if args.publish:
             publish(root, version, line, files, codes, args.ttl_minutes, recheck)
             print(f'Published public-safe APK {version} for {len(codes)} recipients for {args.ttl_minutes} minutes.')
@@ -200,4 +192,4 @@ if __name__ == '__main__':
     try:
         main()
     except (OSError, ValueError, KeyError, subprocess.SubprocessError, getpass.GetPassWarning, EOFError):
-        raise SystemExit('Direct offer could not be verified. Check the build, full lab, release assets and access.')
+        raise SystemExit('Direct offer could not be verified. Check the build, manifest, release assets and access.')

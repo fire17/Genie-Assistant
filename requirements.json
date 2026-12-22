@@ -3737,6 +3737,22 @@
               "note": "Native compilation and updater contract checks passed for regular and development modes, cancellation, APK review, background requests and OTA activation. Verify real Android review and return with an active developer share. Android may restrict opening over another app."
             },
             {
+              "id": "R-DEV-ROUTING",
+              "request": "Automatically use only the selected physical Android phone for device testing during development. When development is explicitly off, allow an asynchronous server comparison. Changing modes must not require a developer command. Results are diagnostic and must never gate feature work or distribution. Keep signature and package integrity checks.",
+              "progress": 65,
+              "quality": "test",
+              "priority": 0,
+              "note": "Publication verifies the exact build manifest separately from device tests. The selected paired phone reports its mode with fresh consented status. Verify both transitions and post-install behavior on the real target. Missing or stale status must not dispatch remote tests."
+            },
+            {
+              "id": "R-PARALLEL-DELIVERY",
+              "request": "Let agents develop and submit reviewed changes independently. Batch compatible updates in one release, regenerate shared artifacts, preserve each task and route actual conflicts back to their authors without blocking unrelated work.",
+              "progress": 35,
+              "quality": "test",
+              "priority": 0,
+              "note": "Independent worktrees and stable-ID requirements merging passed isolated checks. Verify concurrent publication, replay safety, automatic builds and conflict recovery."
+            },
+            {
               "id": "R-DIRECT-UPDATES",
               "request": "Offer signed Android packages to one opted-in installation or a chosen group through Genie Updates without a companion or a linked computer. Support prompt native delivery on the regular and targeted channels without transferring an APK through the voice link. Distinguish an offered version from the installed binary and healthy UI.",
               "progress": 82,

@@ -22,18 +22,17 @@ Use a private terminal with the repository owner's existing GitHub CLI access, P
 
    ~~~sh
    gh workflow run android-build.yml --ref main
-   gh workflow run android-lab.yml --ref main -f build=BUILD_RUN_ID
    ~~~
 
-   Wait for the build to finish before requesting the full lab. Use the numeric Actions run IDs. Both runs must be successful at the same commit. Leave ticket and agent-only inputs unset.
+   Use the successful build’s numeric run ID. Its package manifest must match the exact commit, attempt, version and signed files. Verify behavior on the intended phone.
 
 3. Validate without uploading by default.
 
    ~~~sh
-   python3 -B android/direct_updates.py --run BUILD_RUN_ID --lab LAB_RUN_ID
+   python3 -B android/direct_updates.py --run BUILD_RUN_ID
    ~~~
 
-4. With authorization to publish the public-safe APKs and replace the single active audience, run the same command with `--publish`. Use one operator at a time. Provide all 1–64 recipients together. The default lifetime is 60 minutes. Set `--ttl-minutes` to a value from 1 to 1440. The command verifies the APKs, UI and emulator proof, checks the anonymous package downloads and replaces only the direct offer after rechecking approval. It never advances the ordinary release. A failed feed replacement may leave no active offer. Check the direct prerelease before retrying. Remove `offers.txt` there to withdraw discovery early. CDN propagation and the next phone check can delay changes.
+4. With authorization to publish the public-safe APKs and replace the single active audience, run the same command with `--publish`. Use one operator at a time. Provide all 1–64 recipients together. The default lifetime is 60 minutes. Set `--ttl-minutes` to a value from 1 to 1440. The command verifies the APKs, UI and package manifest, checks the anonymous package downloads and replaces only the direct offer after rechecking approval. It never advances the ordinary release. A failed feed replacement may leave no active offer. Check the direct prerelease before retrying. Remove `offers.txt` there to withdraw discovery early. CDN propagation and the next phone check can delay changes.
 
 This path delivers the full APK only. Ordinary signed OTA updates still use their existing channel. A higher or equal normal build takes priority. Expiry and revocation prevent future acceptance in Genie after revalidation. They cannot retract downloads, undo an installation or recall a handed-off Android installer. Publication does not confirm installation.
 

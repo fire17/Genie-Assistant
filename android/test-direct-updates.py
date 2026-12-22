@@ -47,8 +47,33 @@ class Direct(unittest.TestCase):
                          dict(head_repository=dict(full_name='fork/test'))):
             with patch.object(direct, 'gh', return_value=direct.json.dumps({**row, **mutation})), self.assertRaises(ValueError):
                 direct.run_info('25', 'build')
-        with patch.object(direct, 'run_info', side_effect=[('a',1,101,'build'), ('b',1,1,'Android QA · 25 · proof')]), self.assertRaises(ValueError):
-            direct.provenance('25', '26')
+
+    def test_build_manifest(self):
+        payloads = {'Genie.apk': b'all', 'Genie-arm64.apk': b'arm', 'Genie.ui': b'ui'}
+        pin = ('a'*40, 1, 101, 'build')
+        report = dict(sha=pin[0], run=25, attempt=1, version=101, files={
+            name: dict(size=len(data), sha256=hashlib.sha256(data).hexdigest())
+            for name, data in payloads.items()})
+        def download(*args):
+            self.assertEqual(args[:3], ('run','download','25'))
+            target = Path(args[args.index('--dir')+1])
+            target.mkdir()
+            file = {'Genie-packages':'packages.json', 'Genie-APK':'Genie.apk',
+                    'Genie-APK-arm64':'Genie-arm64.apk', 'Genie-UI':'Genie.ui'}[args[4]]
+            (target/file).write_bytes(direct.json.dumps(report).encode() if file=='packages.json' else payloads[file])
+        def verify(apk, version, arm):
+            return hashlib.sha256(apk.read_bytes()).hexdigest(), 'cert'
+        def assemble():
+            with tempfile.TemporaryDirectory() as temp, patch.object(direct, 'gh', side_effect=download), \
+                    patch.object(direct, 'verify', side_effect=verify), patch.object(direct, 'verify_ui'):
+                return direct.packages(Path(temp), '25', pin)[0]
+        self.assertEqual(assemble(), LINE)
+        for key in payloads:
+            with patch.dict(payloads, {key:b'bad'}), self.assertRaises(ValueError):
+                assemble()
+        for field in ('attempt','sha','run','version'):
+            with patch.dict(report, {field:9}), self.assertRaises(ValueError):
+                assemble()
 
     def test_staged_only_then_advertise(self):
         for fault in ('', 'partial', 'mismatch', 'newer', 'gate', 'offline'):
