@@ -7572,6 +7572,7 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ['settings',inboxLabel('הגדרות ג׳יני','Settings'),inboxSettings],
  searchAppearanceItem(),
  ...(kindGlass?[['people',inboxLabel('בורר שיחות','Chat selector'),kindGlass.settings]]:[]),
+ ...(window.genieBeta?[['layer',inboxLabel('תוכנית בטא','Beta program'),()=>window.genieBeta.open()]]:[]),
  ...(window.genieLab?[['agents',inboxLabel('מעבדת ג׳יני','Genie Lab'),()=>window.genieLab.open()]]:[]),
  ['photo',mediaStorage.name(),mediaStorage.open],
  ...window.waChat.menuItems(),
@@ -11915,7 +11916,7 @@ const quickReactions=(()=>{
 })();
 
 
-// The four destinations share the phone's glass, voice strip and home gesture.
+// Dock destinations share the phone's glass, voice strip and home gesture.
 const dockKeys=[...by('appDock').querySelectorAll('[data-dock]')], page=by('dockPage');
 // A shorter visual viewport while editing a dock page is the mobile web
 // keyboard. Account for viewport panning, and ignore ordinary zoom/resize.
@@ -11938,7 +11939,7 @@ function syncDockKeyboard(){
 }
 glass.addEventListener('focusin',syncDockKeyboard);
 glass.addEventListener('focusout',syncDockKeyboard);
-const pageTitles={chat:'צ׳אט',wishes:'משאלות',projects:'פרויקטים',calls:'שיחות'};
+const pageTitles={chat:'צ׳אט',wishes:'משאלות',projects:'פרויקטים',calls:'שיחות',beta:'בטא'};
 function syncDockLabels(){
  const english=stage.dir==='ltr';
  by('appDock').setAttribute('aria-label',english?'Main navigation':'ניווט ראשי');
@@ -13853,6 +13854,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){interruptN
 
 function renderDock(){
  releaseCallAudio();page.replaceChildren();
+ if(tab==='beta')return window.genieBeta?.render();
  if(tab==='projects')renderProjects();
  if(tab==='wishes')renderWishes();
  if(tab==='calls')window.genieIphone?.calls()
@@ -13860,6 +13862,7 @@ function renderDock(){
 function dockBack(){
  if(tab==='calls'&&detail?.callRec)return callRec.back();
  if(tab==='chat')return false;
+ if(tab==='beta'&&window.genieBeta?.back())return true;
  if(tab==='wishes'&&detail!==null){backWish();return true}
  if(detail!==null){detail=null;renderDock()}
  else switchDock('chat');
@@ -13867,7 +13870,7 @@ function dockBack(){
 }
 function switchDock(next,home=false){
  window.chatSelection?.resetSwipe();
- if(!pageTitles[next])return;
+ if(!pageTitles[next]||(next==='beta'&&!window.genieBeta))return;
  if(next!=='chat')dismissChatExtras();
  if(!by('utilities').hidden&&by('floatPill').hidden)leaveWidgetInPlace();
  if(!by('dictationBar').hidden)endDictation();
@@ -13876,9 +13879,11 @@ function switchDock(next,home=false){
  if(was==='calls'&&(was!==next||detail!==null||home))releaseCallAudio();
  const list=page.querySelector('.pageList');
  if(list&&detail===null)scrollPlaces[tab]=list.scrollTop;
+ if(was==='beta')window.genieBeta?.reset();
  if(was==='wishes'){stopMedia();wishTrail=[]}
  if(home&&active)leaveRoom();
  if(was===next&&!home){
+  if(next==='beta'){renderDock();return}
   if(next==='chat'){if(active)leaveRoom();else if(mode!=='inbox')setMode('inbox');else box.scrollTop=0}
   else if(detail!==null){detail=null;renderDock()}
   else if(list)list.scrollTop=0;
@@ -13899,6 +13904,7 @@ function switchDock(next,home=false){
  }else if(active){restoreNote(active);requestAnimationFrame(()=>{if(active&&tab==='chat')updateDraft()})}
 }
 for(const button of dockKeys)button.onclick=()=>switchDock(button.dataset.dock);
+if(window.genieLab&&typeof createBetaHub==='function')window.genieBeta=createBetaHub();
 
 function goBack(){
  if(typeof closeConversationZoom==='function'&&closeConversationZoom())return;
@@ -32428,7 +32434,7 @@ window.genieFriends=(()=>{
   if(!valid()||!await start(s)||!valid())return {error:'cancelled'};
   const {id,after,report,blob,text,seconds}=options;
   if(!id)return native(s,'labReports',{peer,after,report});
-  if(!/^[a-f0-9]{32}$/.test(id)||!/^Genie Lab v1 (Bug|Change|Idea)\n/.test(text)||text.length>2400)return {error:'invalid'};
+  if(!/^[a-f0-9]{32}$/.test(id)||(!/^Genie Lab v1 (Bug|Change|Idea)\n/.test(text)&&!window.genieBeta?.validEnvelope(text))||text.length>2400)return {error:'invalid'};
   if(!blob)return native(s,'send',{peer,id,text});
   return transfer(s,peer,blob,{kind:'video',filename:'genie-lab.webm',seconds,text,mime:'video/webm'},
     {retrySource:blob},valid,id)
@@ -32481,7 +32487,7 @@ window.genieFriends=(()=>{
   else if(r.error!=='cancelled')notice(l('לא ניתן לשמור את הקובץ','Couldn’t save this file'))
  }
  window.friendChanged=()=>{
-  window.genieLab?.refresh();
+  window.genieLab?.refresh();window.genieBeta?.refresh();
   const s=session;
   if(!s||s.update)return;
   s.update=setTimeout(()=>{s.update=null;if(s===session)refresh()},60)
@@ -32644,14 +32650,18 @@ window.genieFriends=(()=>{
    const r=await native(s,'list');
    if(!Array.isArray(r.peers))return {error:r.error||'connection'};
    return {chats:r.peers.filter(p=>index.has(p.peer)&&s.records.get(index.get(p.peer))?.peer===p.peer)
-    .map(p=>({jid:index.get(p.peer),address:p.peer,canSend:true,at:p.at,text:p.text,mine:p.mine,lastInbound:p.lastInbound,unread:p.unread,
+    .map(p=>({jid:index.get(p.peer),address:p.peer,canSend:true,at:p.at,text:window.genieBeta?.preview(p.text)||p.text,mine:p.mine,lastInbound:p.lastInbound,unread:p.unread,
      kind:p.kind,seconds:p.seconds,fileAudio:p.fileAudio,once:p.once}))}
   }
   const {jid,address:peer}=data;
   if(!keyOK(peer)||s.records.get(jid)?.peer!==peer)return {error:'cancelled'};
   // The direct read operation only updates this device's inbox.
   if(op==='read'&&window.geniePrivacy?.incognito())return {error:'privacy'};
-  if(op==='thread'||op==='read')return native(s,op,{peer,before:data.before});
+  if(op==='thread'||op==='read'){
+   const r=await native(s,op,{peer,before:data.before});
+   if(op==='thread'&&window.genieBeta&&Array.isArray(r.messages))for(const m of r.messages)m.text=window.genieBeta.preview(m.text)||m.text;
+   return r
+  }
   if(op!=='send'||!data.confirmed||!data.text?.trim())return {error:'invalid'};
   // An ACK can be lost after durable receipt. Retry the identical draft with
   // the identical ID, never send it again on a different transport.
@@ -42655,7 +42665,7 @@ function telegramAlerts(client,account,valid){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='1c63c4ee5b483d896748',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='1c6eceec2f81135129c9',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

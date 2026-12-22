@@ -34,6 +34,7 @@ window.genieLab=(()=>{
   status.hidden=false;status.textContent=message
  }
  function changed(){
+  window.genieBeta?.account(queue.data.id);
   const next=enabled();
   if(next!==armed){host.labArm(next);armed=next}
   if(!active&&stage.classList.contains('in-chat')&&(!queue.data.loading||by('chatRows').querySelector('.labFace')))makeList();
@@ -200,6 +201,7 @@ window.genieLab=(()=>{
   const input=node('textarea');input.maxLength=2000;input.dir='auto';
   input.placeholder=l('מה קרה ומה היית רוצה לשנות?','What happened? What would you change?');
   input.setAttribute('aria-label',input.placeholder);
+  if(data.text)input.value=data.text.slice(0,input.maxLength);
   body.append(tabs,input,node('small','labHint',data.clip?
    l('בדקו שלא הוקלט מידע פרטי. הציורים אינם מסתירים פריימים קודמים.','Check for private details. Drawing over a frame won’t hide earlier frames.'):
    l('נא להשמיט סיסמאות ומידע פרטי.','Leave out passwords and private details.')));
@@ -270,7 +272,9 @@ window.genieLab=(()=>{
  }
  panel.oncancel=e=>{e.preventDefault();back()};
  host.labArm(false);account('');
- return {open,close,back,row,account,
+ return {open,close,back,row,account,settings,recording,
+  betaAccount:()=>queue.data.id,
+  reviewDraft:text=>compose({text}),
   isTester(account,peer){
    const s=queue.data;
    return !!peer&&!!account&&s?.id===account&&!s.loading&&Array.isArray(s.config.testers)&&s.config.testers.includes(peer)

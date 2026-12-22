@@ -1,4 +1,4 @@
-// The four destinations share the phone's glass, voice strip and home gesture.
+// Dock destinations share the phone's glass, voice strip and home gesture.
 const dockKeys=[...by('appDock').querySelectorAll('[data-dock]')], page=by('dockPage');
 // A shorter visual viewport while editing a dock page is the mobile web
 // keyboard. Account for viewport panning, and ignore ordinary zoom/resize.
@@ -21,7 +21,7 @@ function syncDockKeyboard(){
 }
 glass.addEventListener('focusin',syncDockKeyboard);
 glass.addEventListener('focusout',syncDockKeyboard);
-const pageTitles={chat:'צ׳אט',wishes:'משאלות',projects:'פרויקטים',calls:'שיחות'};
+const pageTitles={chat:'צ׳אט',wishes:'משאלות',projects:'פרויקטים',calls:'שיחות',beta:'בטא'};
 function syncDockLabels(){
  const english=stage.dir==='ltr';
  by('appDock').setAttribute('aria-label',english?'Main navigation':'ניווט ראשי');
@@ -129,6 +129,7 @@ WISH_UI
 CALL_UI
 function renderDock(){
  releaseCallAudio();page.replaceChildren();
+ if(tab==='beta')return window.genieBeta?.render();
  if(tab==='projects')renderProjects();
  if(tab==='wishes')renderWishes();
  if(tab==='calls')renderCalls()
@@ -136,6 +137,7 @@ function renderDock(){
 function dockBack(){
  if(tab==='calls'&&detail?.callRec)return callRec.back();
  if(tab==='chat')return false;
+ if(tab==='beta'&&window.genieBeta?.back())return true;
  if(tab==='wishes'&&detail!==null){backWish();return true}
  if(detail!==null){detail=null;renderDock()}
  else switchDock('chat');
@@ -143,7 +145,7 @@ function dockBack(){
 }
 function switchDock(next,home=false){
  window.chatSelection?.resetSwipe();
- if(!pageTitles[next])return;
+ if(!pageTitles[next]||(next==='beta'&&!window.genieBeta))return;
  if(next!=='chat')dismissChatExtras();
  if(!by('utilities').hidden&&by('floatPill').hidden)leaveWidgetInPlace();
  if(!by('dictationBar').hidden)endDictation();
@@ -152,9 +154,11 @@ function switchDock(next,home=false){
  if(was==='calls'&&(was!==next||detail!==null||home))releaseCallAudio();
  const list=page.querySelector('.pageList');
  if(list&&detail===null)scrollPlaces[tab]=list.scrollTop;
+ if(was==='beta')window.genieBeta?.reset();
  if(was==='wishes'){stopMedia();wishTrail=[]}
  if(home&&active)leaveRoom();
  if(was===next&&!home){
+  if(next==='beta'){renderDock();return}
   if(next==='chat'){if(active)leaveRoom();else if(mode!=='inbox')setMode('inbox');else box.scrollTop=0}
   else if(detail!==null){detail=null;renderDock()}
   else if(list)list.scrollTop=0;
@@ -175,3 +179,4 @@ function switchDock(next,home=false){
  }else if(active){restoreNote(active);requestAnimationFrame(()=>{if(active&&tab==='chat')updateDraft()})}
 }
 for(const button of dockKeys)button.onclick=()=>switchDock(button.dataset.dock);
+if(window.genieLab&&typeof createBetaHub==='function')window.genieBeta=createBetaHub();

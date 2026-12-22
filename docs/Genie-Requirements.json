@@ -3244,6 +3244,68 @@
               "note": "The public preview omits Android feedback capture and routing. Phone review uses already paired peers and a local inbox. Hosted intake remains deferred."
             }
           ]
+        },
+        {
+          "id": "G08-BETA",
+          "name": "Beta program on the phone",
+          "items": [
+            {
+              "id": "R-BETA-HUB",
+              "request": "Give enrolled Android participants a Beta tab immediately left of Calls with a personal home and a phone-based superadmin center. Restore the four original tabs after leaving.",
+              "progress": 70,
+              "quality": "test",
+              "priority": 1,
+              "note": "Android-only dock integration and explicit program creation inside the inbox menu. Check navigation, language changes, keyboard and layout on the owner device. Web enrollment is pending."
+            },
+            {
+              "id": "R-BETA-MEMBERS",
+              "request": "Enroll verified members with revocable invitations and retain correct account and installation provenance across devices and re-enrollment.",
+              "progress": 45,
+              "quality": "test",
+              "priority": 0,
+              "note": "Program, Direct grant and membership identifiers are scoped to one host and local account store. Node tests cover revoked and mismatched peers. Cross-installation account binding and hosted intake remain open."
+            },
+            {
+              "id": "R-BETA-TICKETS",
+              "request": "Give each participant a durable private ticket, personal replies, staff notes, progress, resolution and reopening, with independent delivery state.",
+              "progress": 65,
+              "quality": "test",
+              "priority": 1,
+              "note": "A transactional pilot outbox queues Direct messages with stable IDs. Tests cover offline retry, state transitions and local-only notes. Check two phones, media association, reminders and assignment."
+            },
+            {
+              "id": "R-BETA-REACH",
+              "request": "Use the phone to review feedback by person, topic, state and cohort. Reach a reviewed group in private threads with one current recipient per membership.",
+              "progress": 55,
+              "quality": "test",
+              "priority": 1,
+              "note": "Filters by ticket type, status and trial. Local membership and group deduplication checks pass. Add semantic links, saved segments, large audience workers and delivery reporting."
+            },
+            {
+              "id": "R-BETA-TRIAL",
+              "request": "Separate enrollment, experiment consent, stable treatment, actual exposure, completion, pause and rollback.",
+              "progress": 50,
+              "quality": "test",
+              "priority": 1,
+              "note": "One reversible seven-day trial compares ticket prompts with opt-in exposure and submission counters. Verify real devices and offline expiry. General assignment, statistical guardrails, A/A and cross-device aggregation remain open."
+            },
+            {
+              "id": "R-BETA-SUPPORT",
+              "request": "Allow non-developer support, researchers and temporary contributors distinct scoped access with revocable grants and safe agent briefs.",
+              "progress": 25,
+              "quality": "test",
+              "priority": 0,
+              "note": "The pilot has one program owner per host, private notes, manual Lab brief preparation and existing Lab review grants. Separate distributed support roles, approval logs, researcher limits and revocation still need service enforcement."
+            },
+            {
+              "id": "R-BETA-IMPACT",
+              "request": "Follow a wish from the affected UI moment to a proposed change, eligible rollout, actual retest, private impact history and regression alert.",
+              "progress": 10,
+              "quality": "test",
+              "priority": 2,
+              "note": "Personal tickets distinguish ready, resolved and reopened. Link release receipts, consented evidence, guided retest, impact and unresolved cohorts next."
+            }
+          ]
         }
       ]
     },

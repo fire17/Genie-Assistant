@@ -1,0 +1,63 @@
+#appDock .dockTabs.withBeta{grid-template-columns:repeat(5,minmax(0,1fr))}
+#appDock .withBeta button{min-width:0;font-size:13px}
+#appDock .withBeta .dockLens{width:min(62px,92%);left:50%;translate:-50%}
+#appDock [data-dock=beta][data-unread]::after{content:'';position:absolute;top:1px;inset-inline-end:19%;width:8px;height:8px;background:#b5ffec;border-radius:50%;box-shadow:0 0 0 2px #283051}
+#glass[data-page=beta]{--pane:#9ff7e0;--wash:#a1f8eb22}
+#glass[data-page=beta] #dockPage{--betaText:#f5f8ff;--betaDim:#bfcee6;--betaLine:#dde9ff24;color:var(--betaText)}
+#dockPage .pageList.betaPage{display:flex;flex-direction:column;gap:12px;overflow-x:hidden;padding:14px 16px 29px;overscroll-behavior:contain}
+#dockPage .betaPage>*{flex-shrink:0;min-width:0}
+#dockPage .betaPage :is(strong,b,h3){margin:0;font-weight:650;line-height:1.28}
+#dockPage .betaBtn,#dockPage .betaInput,#dockPage .betaSelect{box-sizing:border-box;font:500 15px/1.4 Heebo,Arial,sans-serif;color:var(--betaText);border-radius:16px;min-width:0;margin:0}
+#dockPage .betaBtn{display:flex;align-items:center;justify-content:center;gap:7px;padding:9px 12px;min-height:46px;background:#e1ecff13;border:0;font-weight:600;overflow-wrap:anywhere}
+#dockPage .betaBtn:disabled{opacity:.54}
+#dockPage .betaBtn:active:not(:disabled){filter:brightness(1.16);transform:scale(.982)}
+#dockPage .betaBtn.primary{color:#172943;background:linear-gradient(108deg,#89f5e6,#ace1ff 48%,#ebd3ff);box-shadow:inset 0 1px 1px #ffffff4d}
+#dockPage .betaBtn.plain{background:none;color:#a3f6e8;font-size:14px;padding-inline:5px}
+#dockPage .titlebar .betaBtn{margin-inline-start:auto;flex:none}
+#dockPage .betaIcon{display:grid;place-items:center;flex:none}
+#dockPage .betaIcon svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
+#dockPage .betaGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#dockPage :is(.betaCard,.betaStack,.betaHero,.betaBubble,.betaPrivate){display:flex;flex-direction:column;gap:10px;min-width:0;overflow-wrap:anywhere}
+#dockPage :is(.betaCard,.betaHero,.betaBubble,.betaPrivate){padding:16px;border-radius:21px;background:linear-gradient(135deg,#edf4ff12,#daedff08);box-shadow:inset 0 0 0 1px var(--betaLine)}
+#dockPage .betaGroup{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:7px;overflow-wrap:anywhere}
+#dockPage .betaHint{font:400 13px/1.48 Heebo,Arial,sans-serif;color:var(--betaDim);overflow-wrap:anywhere}
+#dockPage .betaTitle{font-size:17px}
+#dockPage .betaTag{align-self:flex-start;display:inline-flex;align-items:center;justify-content:center;min-height:25px;background:#6ee4d51d;color:#a5f5e7;border-radius:30px;font:600 12px/1.38 Heebo,Arial,sans-serif;padding:4px 10px}
+#dockPage .betaTag.warm{color:#ffdeb4;background:#f2a56422}
+#dockPage .betaHero{isolation:isolate;position:relative;align-items:start;border-radius:25px;padding:19px;overflow:hidden;background:radial-gradient(ellipse at 8% 97%,#3c5c90,transparent 52%),linear-gradient(125deg,#1e465d,#22314f 55%,#38305c);box-shadow:inset 0 0 0 1px #b4ebff35,0 10px 22px #0b132320}
+#dockPage .betaHero>svg{position:absolute;left:0;bottom:0;width:34%;height:100%;stroke:#88ebff;stroke-width:.73;opacity:.56;z-index:-1;fill:none;pointer-events:none}
+#dockPage .betaHero:dir(ltr)>svg{left:auto;right:0;transform:scaleX(-1)}
+#dockPage .betaHero h3{font-size:22px;max-width:87%;letter-spacing:-.02em}
+#dockPage .betaHero .betaHint{max-width:81%;color:#dce9ff;font-size:14px}
+#dockPage .betaHero .primary{background:#abf6e7;border-radius:25px;padding-inline:18px;min-height:44px}
+#dockPage .betaTabs{display:flex;align-items:stretch;gap:4px;padding:4px;background:#0c172c61;border-radius:19px}
+#dockPage .betaTabs button{flex:1;padding:7px 4px;background:transparent;color:var(--betaDim);border-radius:15px;min-height:44px}
+#dockPage .betaTabs button[aria-pressed=true],#dockPage .betaBtn.chosen{background:#a3fbe324;color:#a5f7eb;font-weight:700}
+#dockPage .betaBtn.row{display:flex;justify-content:flex-start;padding:8px 1px 15px;gap:10px;text-align:start;background:none;border-radius:0;border-bottom:1px solid var(--betaLine)}
+#dockPage .betaBtn.row .betaStack{gap:4px;flex:1}
+#dockPage .betaBtn.row strong{font-size:16px}
+#dockPage .betaBtn.row .betaIcon:first-child{width:40px;height:40px;background:#baacff24;color:#d8ccff;border-radius:14px}
+#dockPage .betaBtn.row .betaIcon:last-child{transform:rotate(180deg);color:var(--betaDim)}
+#dockPage .betaBtn.row:dir(ltr) .betaIcon:last-child{transform:none}
+#dockPage .betaBtn.row .betaTag{align-self:center}
+#dockPage .betaInput,#dockPage .betaSelect{width:100%;border:1px solid #c3e1ff2b;background:#10223b73;color-scheme:dark;padding:10px 12px;font-size:16px;min-height:45px}
+#dockPage .betaInput{height:auto;resize:vertical;min-height:94px;background:#101b317d;line-height:1.48;font-weight:400}
+#dockPage .betaInput::placeholder{color:#b5c2db}
+#dockPage .betaSelect option{background:#1a2640}
+#dockPage .betaSelect{font-size:14px}
+#dockPage .betaBubble{align-self:start;gap:5px;max-width:92%;border-end-start-radius:5px}
+#dockPage .betaBubble.team{align-self:end;background:#92f7dc1c;border-radius:21px;border-end-end-radius:5px}
+#dockPage .betaBubble b{color:var(--pane);font-size:13px}
+#dockPage .betaBody{white-space:pre-wrap;overflow-wrap:anywhere;font:400 16px/1.45 Heebo,Arial,sans-serif}
+#dockPage .betaPrivate{background:#ffc78c17;color:#ffe9be}
+#dockPage .betaBtn.toggle{justify-content:space-between;text-align:start;padding:12px}
+#dockPage .betaSwitch{flex:none;width:42px;height:25px;border-radius:19px;padding:3px;background:#ffffff30;display:flex}
+#dockPage .betaSwitch::before{content:'';width:19px;height:19px;border-radius:100%;background:#fff}
+#dockPage [aria-checked=true] .betaSwitch{background:#81ebda;justify-content:flex-end}
+#dockPage [aria-checked=true] .betaSwitch::before{background:#17354d}
+#dockPage .betaValue{font-size:25px;direction:ltr;align-self:flex-start}
+@media(prefers-reduced-motion:no-preference){
+ #dockPage .betaHero,#dockPage .betaBubble:last-child{animation:betaReveal .2s ease-out}
+ @keyframes betaReveal{from{opacity:.5;translate:0 4px}to{opacity:1;translate:0 0}}
+}
+#stage.landscape #dockPage .pageList.betaPage{padding-inline:max(18px,(100% - 690px)/2)}

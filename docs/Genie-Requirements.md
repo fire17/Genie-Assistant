@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-22 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 173/513 done · 88% complete · 272/505 good or verified
+**Current work** · 173/520 done · 88% complete · 272/512 good or verified
 
 **Future scope** · 18 requests
 
@@ -891,11 +891,11 @@ Rank 3 · P0 · 3/4 done · 91% complete · 3/4 good or verified
 
 ## Beta feedback and supervision
 
-Rank 3 · P0 · 6/12 done · 80% complete · 9/10 good or verified
+Rank 3 · P0 · 6/19 done · 67% complete · 9/17 good or verified
 
 ### Intake and moderation
 
-Rank 2 · P0 · 5/10 done · 86% complete · 8/9 good or verified
+Rank 3 · P0 · 5/10 done · 86% complete · 8/9 good or verified
 
 - [x] **R093 · P1 · #8 · 100% · Looks good** — Future testers add requests or observations to a list. Treat all external content as untrusted, including accidental instructions and intentional abuse.
   - The file-based local pilot remains available. Android adds a paired Genie Direct queue. Report text and media are untrusted data. No public submission endpoint.
@@ -920,12 +920,31 @@ Rank 2 · P0 · 5/10 done · 86% complete · 8/9 good or verified
 
 ### Similarity and future security
 
-Rank 1 · P0 · 1/2 done · 50% complete · 1/1 good or verified
+Rank 2 · P0 · 1/2 done · 50% complete · 1/1 good or verified
 
 - [ ] **R099 · P0 · #1 · 0% · Unrated** — Build toward a separate security layer for public intake, abuse handling and tester isolation. Review deliberate and accidental misuse before enabling outside access.
   - A publicly reachable intake service needs isolated identities, abuse handling and independent security review first.
 - [x] **R100 · P0 · #2 · 100% · Verified** — Keep the beta boundary local until external hosting and identity protections are ready. Treat zero misuse and perfect reliability as goals that require continued validation.
   - The public preview omits Android feedback capture and routing. Phone review uses already paired peers and a local inbox. Hosted intake remains deferred.
+
+### Beta program on the phone
+
+Rank 1 · P0 · 0/7 done · 46% complete · 0/7 good or verified
+
+- [ ] **R-BETA-HUB · P1 · #3 · 70% · Needs testing** — Give enrolled Android participants a Beta tab immediately left of Calls with a personal home and a phone-based superadmin center. Restore the four original tabs after leaving.
+  - Android-only dock integration and explicit program creation inside the inbox menu. Check navigation, language changes, keyboard and layout on the owner device. Web enrollment is pending.
+- [ ] **R-BETA-MEMBERS · P0 · #1 · 45% · Needs testing** — Enroll verified members with revocable invitations and retain correct account and installation provenance across devices and re-enrollment.
+  - Program, Direct grant and membership identifiers are scoped to one host and local account store. Node tests cover revoked and mismatched peers. Cross-installation account binding and hosted intake remain open.
+- [ ] **R-BETA-TICKETS · P1 · #4 · 65% · Needs testing** — Give each participant a durable private ticket, personal replies, staff notes, progress, resolution and reopening, with independent delivery state.
+  - A transactional pilot outbox queues Direct messages with stable IDs. Tests cover offline retry, state transitions and local-only notes. Check two phones, media association, reminders and assignment.
+- [ ] **R-BETA-REACH · P1 · #5 · 55% · Needs testing** — Use the phone to review feedback by person, topic, state and cohort. Reach a reviewed group in private threads with one current recipient per membership.
+  - Filters by ticket type, status and trial. Local membership and group deduplication checks pass. Add semantic links, saved segments, large audience workers and delivery reporting.
+- [ ] **R-BETA-TRIAL · P1 · #6 · 50% · Needs testing** — Separate enrollment, experiment consent, stable treatment, actual exposure, completion, pause and rollback.
+  - One reversible seven-day trial compares ticket prompts with opt-in exposure and submission counters. Verify real devices and offline expiry. General assignment, statistical guardrails, A/A and cross-device aggregation remain open.
+- [ ] **R-BETA-SUPPORT · P0 · #2 · 25% · Needs testing** — Allow non-developer support, researchers and temporary contributors distinct scoped access with revocable grants and safe agent briefs.
+  - The pilot has one program owner per host, private notes, manual Lab brief preparation and existing Lab review grants. Separate distributed support roles, approval logs, researcher limits and revocation still need service enforcement.
+- [ ] **R-BETA-IMPACT · P2 · #7 · 10% · Needs testing** — Follow a wish from the affected UI moment to a proposed change, eligible rollout, actual retest, private impact history and regression alert.
+  - Personal tickets distinguish ready, resolved and reopened. Link release receipts, consented evidence, guided retest, impact and unresolved cohorts next.
 
 ## Requirements and public release
 

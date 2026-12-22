@@ -1089,6 +1089,7 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ['settings',inboxLabel('הגדרות ג׳יני','Settings'),inboxSettings],
  searchAppearanceItem(),
  ...(kindGlass?[['people',inboxLabel('בורר שיחות','Chat selector'),kindGlass.settings]]:[]),
+ ...(window.genieBeta?[['layer',inboxLabel('תוכנית בטא','Beta program'),()=>window.genieBeta.open()]]:[]),
  ...(window.genieLab?[['agents',inboxLabel('מעבדת ג׳יני','Genie Lab'),()=>window.genieLab.open()]]:[]),
  ['photo',mediaStorage.name(),mediaStorage.open],
  ...window.waChat.menuItems(),

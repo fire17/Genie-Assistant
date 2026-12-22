@@ -1,5 +1,21 @@
 [
   {
+    "version": 278,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "פתחו תוכנית בטא מתפריט התיבה ונהלו הזמנות, פניות אישיות וניסוי מהטלפון"
+      ],
+      "en": [
+        "Open Beta program from the inbox menu to manage invites, private tickets and a trial on your phone"
+      ]
+    }
+  },
+  {
     "version": 277,
     "stage": "development",
     "title": {

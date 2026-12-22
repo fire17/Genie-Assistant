@@ -81,7 +81,7 @@ window.genieFriends=(()=>{
   if(!valid()||!await start(s)||!valid())return {error:'cancelled'};
   const {id,after,report,blob,text,seconds}=options;
   if(!id)return native(s,'labReports',{peer,after,report});
-  if(!/^[a-f0-9]{32}$/.test(id)||!/^Genie Lab v1 (Bug|Change|Idea)\n/.test(text)||text.length>2400)return {error:'invalid'};
+  if(!/^[a-f0-9]{32}$/.test(id)||(!/^Genie Lab v1 (Bug|Change|Idea)\n/.test(text)&&!window.genieBeta?.validEnvelope(text))||text.length>2400)return {error:'invalid'};
   if(!blob)return native(s,'send',{peer,id,text});
   return transfer(s,peer,blob,{kind:'video',filename:'genie-lab.webm',seconds,text,mime:'video/webm'},
     {retrySource:blob},valid,id)
@@ -134,7 +134,7 @@ window.genieFriends=(()=>{
   else if(r.error!=='cancelled')notice(l('לא ניתן לשמור את הקובץ','Couldn’t save this file'))
  }
  window.friendChanged=()=>{
-  window.genieLab?.refresh();
+  window.genieLab?.refresh();window.genieBeta?.refresh();
   const s=session;
   if(!s||s.update)return;
   s.update=setTimeout(()=>{s.update=null;if(s===session)refresh()},60)
@@ -297,14 +297,18 @@ window.genieFriends=(()=>{
    const r=await native(s,'list');
    if(!Array.isArray(r.peers))return {error:r.error||'connection'};
    return {chats:r.peers.filter(p=>index.has(p.peer)&&s.records.get(index.get(p.peer))?.peer===p.peer)
-    .map(p=>({jid:index.get(p.peer),address:p.peer,canSend:true,at:p.at,text:p.text,mine:p.mine,lastInbound:p.lastInbound,unread:p.unread,
+    .map(p=>({jid:index.get(p.peer),address:p.peer,canSend:true,at:p.at,text:window.genieBeta?.preview(p.text)||p.text,mine:p.mine,lastInbound:p.lastInbound,unread:p.unread,
      kind:p.kind,seconds:p.seconds,fileAudio:p.fileAudio,once:p.once}))}
   }
   const {jid,address:peer}=data;
   if(!keyOK(peer)||s.records.get(jid)?.peer!==peer)return {error:'cancelled'};
   // The direct read operation only updates this device's inbox.
   if(op==='read'&&window.geniePrivacy?.incognito())return {error:'privacy'};
-  if(op==='thread'||op==='read')return native(s,op,{peer,before:data.before});
+  if(op==='thread'||op==='read'){
+   const r=await native(s,op,{peer,before:data.before});
+   if(op==='thread'&&window.genieBeta&&Array.isArray(r.messages))for(const m of r.messages)m.text=window.genieBeta.preview(m.text)||m.text;
+   return r
+  }
   if(op!=='send'||!data.confirmed||!data.text?.trim())return {error:'invalid'};
   // An ACK can be lost after durable receipt. Retry the identical draft with
   // the identical ID, never send it again on a different transport.
