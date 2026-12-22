@@ -1,5 +1,13 @@
 [
   {
+    "version": 257,
+    "title": {"he": "שני עיצובים לחיפוש", "en": "Two search styles"},
+    "changes": {
+      "he": ["בתפריט שלוש הנקודות במסך הראשי בחרו ״עיצוב החיפוש״ כדי להשוות בין רך לעמוק. הבחירה נשמרת במכשיר. אוטומטי מחזיר את המעבר בזמן ההקלדה."],
+      "en": ["Open Search appearance in the inbox menu to compare Soft and Deep. Your choice stays on this device. Auto restores the change while typing."]
+    }
+  },
+  {
     "version": 256,
     "title": {"he": "חיבור קולי לג׳רי", "en": "Jerry voice connection"},
     "changes": {

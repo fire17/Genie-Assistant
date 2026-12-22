@@ -2009,8 +2009,58 @@ main:not(.editing):has(#floatLayer[hidden]):has(#stage[data-open=false]) .alarmR
 #inbox .lookup{position:relative;margin:2px var(--inbox-edge) 5px;min-height:39px;border-radius:17px}
 /* Keep inbox search flush with Main, including during keyboard focus. */
 #inbox .sourceShelf .lookup{box-shadow:none}
-#inbox .sourceShelf .lookup:focus-within{background-color:#0b122d70}
-#inbox .sourceShelf .lookup:focus-within>[data-i=search]{color:var(--ice)}
+#inbox .sourceShelf .lookup:not([data-search-look]):focus-within{background-color:#0b122d70}
+#inbox .sourceShelf .lookup:not([data-search-look]):focus-within>[data-i=search]{color:var(--ice)}
+/* Both samples and actual fields use the same local style tokens. */
+[data-search-look=soft]{--search-fill:#0b122d40;--search-ink:var(--quiet);--search-weight:400}
+[data-search-look=deep]{--search-fill:#0b122d70;--search-ink:var(--ice);--search-weight:500}
+#glass .lookup[data-search-look],#glass .searchLookSample{background-color:var(--search-fill)}
+#glass .lookup[data-search-look]>[data-i=search],#glass #menu .searchLookSample svg{color:var(--search-ink)}
+#glass .lookup[data-search-look] input,#glass #inbox .lookup[data-search-look] .kindHint,
+#glass .searchLookSample{font-weight:var(--search-weight)}
+#glass .lookup[data-search-look]:focus-within>[data-i=search]{transform:scale(1.1)}
+#glass #veil:has(+#menu .searchLookPicker){background:linear-gradient(transparent 35%,#050b2466)}
+#stage:not(.landscape,.webWide) #glass:has(#menu:not([hidden]) .searchLookPicker) #compose{visibility:hidden}
+#stage #glass #menu:has(.searchLookPicker){
+ top:auto;bottom:12px;inset-inline:12px;margin-inline:auto;width:min(354px,100% - 24px);
+ max-height:calc(100% - var(--content-top,44px) - 76px);padding:11px 14px 14px;
+ border-radius:24px;background:linear-gradient(130deg,#304d65,#343555 80%)
+}
+#glass #menu .searchLookHead{display:flex;align-items:center;justify-content:space-between;padding-inline-start:6px;font-size:18px}
+#glass #menu .searchLookHead button{width:auto;min-height:42px;padding:0 10px;color:var(--ice);font-weight:650}
+#glass #menu .searchLookChoice{
+ display:flex;align-items:center;gap:8px;min-height:54px;margin-top:4px;padding:6px 10px;
+ text-align:start;border-radius:17px
+}
+#glass #menu .searchLookChoice[aria-pressed=true]{background:#b9fffb12}
+#glass #menu .searchLookName{font-weight:600;min-width:3.3em}
+#glass #menu .searchLookSample{
+ flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:39px;
+ padding-inline:11px;border-radius:17px;color:var(--quiet);font-size:16px
+}
+.searchLookSample>span:first-child,.searchLookMark{display:grid;place-items:center}
+.searchLookSample>span:last-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#glass #menu .searchLookMark svg{color:var(--ice);stroke-width:2.6}
+.searchLookChoice[aria-pressed=false] .searchLookMark{visibility:hidden}
+.searchLookExplain{flex:1;font-size:13px;color:var(--quiet);line-height:1.3}
+@media(prefers-reduced-motion:no-preference){
+ #inbox .sourceShelf .lookup,#inbox .sourceShelf .lookup>[data-i=search]{transition:background-color .16s,transform .16s,border-radius .28s}
+}
+#stage.landscape #glass:not(.thread) #menu:has(.searchLookPicker){
+ top:auto;bottom:6px;max-height:calc(100% - var(--content-top,0px) - 62px);padding-block:4px
+}
+#stage.landscape #glass #menu .searchLookChoice{min-height:44px;margin-top:0;padding-block:2px}
+#stage.landscape #glass #menu .searchLookSample{min-height:34px}
+/* In short split windows the search field itself is the preview. */
+@media (max-height:350px),(max-width:650px){
+ #stage.landscape #glass #menu:has(.searchLookPicker){width:min(398px,100% - 20px);padding:5px 7px}
+ #stage.landscape .searchLookPicker,#stage.landscape .searchLookOptions{display:flex;align-items:center;gap:3px}
+ #stage.landscape .searchLookOptions{flex:1;min-width:0}
+ #stage.landscape #glass #menu .searchLookHead{order:1;padding:0;border-inline-start:1px solid #d6e5ff32}
+ #stage.landscape #glass #menu :is(.searchLookHead strong,.searchLookSample,.searchLookExplain,.searchLookChoice[aria-pressed=false] .searchLookMark){display:none}
+ #stage.landscape #glass #menu .searchLookChoice{width:auto;flex:1 0 auto;justify-content:center;gap:3px;padding:0 4px}
+ #stage.landscape #glass #menu .searchLookName{min-width:0}
+}
 #inbox .lookup>[data-i]{pointer-events:none}
 #inbox #searchBox{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;text-align:start}
 #stage[dir=ltr] #searchBox{padding:0 13px 0 41px}
@@ -7404,6 +7454,10 @@ html:has(#genieDirect[open]){overflow:hidden}
  background:#0e18299c;padding-inline:12px 4px;gap:7px
 }
 #stage.webWide #glass #inbox .lookup:focus-within{background-color:#0e1829e0}
+#stage.webWide #glass #inbox .lookup[data-search-look]{background-color:var(--search-fill)}
+#stage.webWide #glass:has(#inboxMore[aria-expanded=true]) #menu:has(.searchLookPicker){
+ top:auto;bottom:calc(var(--web-dock) + 12px);width:min(354px,var(--web-list) - 24px);margin-inline:0
+}
 #stage.webWide[dir] #glass #inbox .lookup #searchBox{position:static;flex:1;width:0;min-width:0;padding:0;font-size:15px}
 #stage.webWide #glass #inbox .webFilterKey{height:32px;width:34px;flex:none;color:var(--quiet);border-radius:10px}
 #stage.webWide #glass .webFilterKey span{display:flex}

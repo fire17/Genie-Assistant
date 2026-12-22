@@ -338,6 +338,40 @@ async function checkPicker(page,native,dir,touch){
  await page.locator('#exitChat').tap();
  assert.equal(await title.textContent(),label('ג׳יני','Genie'))
 }
+async function checkSearchAppearance(page,dir){
+ const search=page.locator('#searchBox'),picker=page.locator('.searchLookPicker');
+ const entry=page.locator('.searchLookEntry');
+ const active=()=>search.evaluate(el=>el.closest('.lookup').dataset.searchLook||'auto');
+ async function open(){
+  await page.locator('#inboxMore').tap();await entry.tap();await picker.waitFor();
+  const [field,panel]=await Promise.all([search.boundingBox(),picker.boundingBox()]);
+  assert(panel.y>=field.y+field.height,'Keep the actual search field visible');
+  assert.equal(await picker.locator('[aria-pressed=true]').getAttribute('data-look'),await active())
+ }
+ const select=look=>picker.locator('[data-look='+look+']').tap();
+ const style=()=>search.evaluate(el=>{
+  const field=el.closest('.lookup');
+  return [getComputedStyle(field).backgroundColor,getComputedStyle(field.querySelector('label')).color,getComputedStyle(el).fontWeight]
+ });
+ assert.equal(await active(),'auto');await open();
+ let previous;
+ for(const look of ['soft','deep']){
+  await select(look);assert.equal(await active(),look);
+  await page.waitForFunction(()=>!document.querySelector('#inbox .lookup').getAnimations().length);
+  const selected=await style();
+  if(previous)selected.forEach((v,i)=>assert.notEqual(v,previous[i]));
+  previous=selected;
+  await picker.locator('.searchLookHead button').tap();
+  await search.focus();assert.deepEqual(await style(),selected);
+  await search.blur();
+  await page.reload();await page.evaluate(dir=>{deviceInsets(390,900,32,24,0);document.querySelector('#stage').dir=dir},dir);
+  await page.locator('#chatRows .contact').first().waitFor();
+  assert.equal(await active(),look);await open()
+ }
+ await select('auto');assert.equal(await active(),'auto');
+ await page.evaluate(()=>deviceBack());await picker.waitFor({state:'hidden'});
+ assert.deepEqual(await page.evaluate(()=>changes),[])
+}
 async function checkInboxScroll(page,native){
  // Scroll through the former 50px collapse threshold and back. Neither
  // header should jump, resize or drift under the stationary search box.
@@ -489,6 +523,7 @@ async function check(browser,html,native,dir){
   await page.goto('https://appassets.androidplatform.net/index.html');
   await page.evaluate(dir=>{deviceInsets(390,900,32,24,0);document.querySelector('#stage').dir=dir},dir);
   await first.waitFor();await first.locator('.count').waitFor();
+  await checkSearchAppearance(page,dir);
   if(!native)await checkGlass(page,dir,touch);
   await checkPicker(page,native,dir,touch);
   await checkInboxScroll(page,native);

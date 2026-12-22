@@ -70,6 +70,10 @@
  background:#0e18299c;padding-inline:12px 4px;gap:7px
 }
 #stage.webWide #glass #inbox .lookup:focus-within{background-color:#0e1829e0}
+#stage.webWide #glass #inbox .lookup[data-search-look]{background-color:var(--search-fill)}
+#stage.webWide #glass:has(#inboxMore[aria-expanded=true]) #menu:has(.searchLookPicker){
+ top:auto;bottom:calc(var(--web-dock) + 12px);width:min(354px,var(--web-list) - 24px);margin-inline:0
+}
 #stage.webWide[dir] #glass #inbox .lookup #searchBox{position:static;flex:1;width:0;min-width:0;padding:0;font-size:15px}
 #stage.webWide #glass #inbox .webFilterKey{height:32px;width:34px;flex:none;color:var(--quiet);border-radius:10px}
 #stage.webWide #glass .webFilterKey span{display:flex}

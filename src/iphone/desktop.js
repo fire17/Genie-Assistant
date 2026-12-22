@@ -150,7 +150,7 @@ window.genieWide=(()=>{
   }
   list.addEventListener('click',navigate,true);dock.addEventListener('click',navigate,true);
   menu.addEventListener('click',e=>{
-   if(by('inboxMore').getAttribute('aria-expanded')!=='true')return;
+   if(by('inboxMore').getAttribute('aria-expanded')!=='true'||e.target.closest('.searchLookEntry,.searchLookPicker'))return;
    navigate(e);
    if(active&&e.target.closest('button'))leaveRoom()
   },true);

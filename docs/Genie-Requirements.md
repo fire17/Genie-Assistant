@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-22 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 172/492 done · 89% complete · 270/487 good or verified
+**Current work** · 173/493 done · 90% complete · 271/488 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 69/278 done · 91% complete · 138/276 good or verified
+Rank 10 · P0 · 70/279 done · 91% complete · 139/277 good or verified
 
 ### Navigation and lists
 
@@ -289,7 +289,7 @@ Rank 4 · P0 · 1/7 done · 74% complete · 4/7 good or verified
 
 ### Linked WhatsApp account
 
-Rank 1 · P0 · 19/158 done · 90% complete · 61/157 good or verified
+Rank 1 · P0 · 20/159 done · 90% complete · 62/158 good or verified
 
 - [ ] **V001 · P0 · #2 · 85% · Needs testing** — Add WhatsApp (WA) quick connect.
   - Build 33 reached the phone. Android 14 run 50172106099 exercised the first-run gate and entered the sample inbox. Synthetic number and code tests passed. A real linked account still needs owner approval.
@@ -327,7 +327,7 @@ Rank 1 · P0 · 19/158 done · 90% complete · 61/157 good or verified
   - Build 118 verified its own sensitive clip before handing off to WhatsApp on hardware. Tests also cover blocked copies and manual retry. On a slow return the copied label can outlast the temporary clip. Use Copy code again if needed.
 - [ ] **R193 · P1 · #57 · 92% · Needs testing** — Automatically hand off to WhatsApp. Allow explicit reopen and show success after approval.
   - The combined Android handoff verifies the code before launching the QR intent. The same session can be reopened. The check waits for approval.
-- [ ] **R194 · P3 · #158 · 0% · Unrated** — Explore opening the phone-code entry screen directly and prefilling the code while preserving explicit approval inside WhatsApp.
+- [ ] **R194 · P3 · #159 · 0% · Unrated** — Explore opening the phone-code entry screen directly and prefilling the code while preserving explicit approval inside WhatsApp.
   - The current handoff opens WhatsApp and prepares the clipboard. WhatsApp controls the choice of linking method, pasting and approval. No supported direct input handoff was found in the integration.
 - [x] **R195 · P1 · #145 · 100% · Verified** — Make Cancel return to an editable number by default on Android, with a persistent switch to the welcome screen.
   - Packaged tests exercised both choices on More and number entry. The default restores an editable number. Changing the preference keeps edits intact and persists across reload. Late SIM callbacks cannot overwrite edits. Desktop keeps welcome.
@@ -505,6 +505,8 @@ Rank 1 · P0 · 19/158 done · 90% complete · 61/157 good or verified
   - Dock stability confirmed on the phone. The compose icon and search hint retain their shared surface. Android paints the standard message field with the same explicitly aligned hint and SVG art as it moves. Test the input handoff on a physical device.
 - [ ] **R318 · P1 · #116 · 94% · Looks good** — Use Search in the LTR inbox and the Hebrew hint in RTL. Align the empty Android search caret to the keyboard language, then follow the query text.
   - An invisible Hebrew hint could position the caret on the wrong side. Android now uses the reported keyboard locale while focused and falls back to the interface direction. Check OEM keyboards that do not advertise language changes.
+- [x] **R477 · P2 · #157 · 100% · Verified** — Compare two reusable search styles in the live inbox and switch between them at any time, independently of language and focus. Keep the current default until a design is chosen.
+  - The inbox menu previews Soft and Deep on the same field. Auto restores the focus change. Android touch and native-panel fixtures verified focus, restart and selection in both directions. Browser checks covered desktop and short landscape previews. Other search surfaces retain their own styles.
 - [ ] **R271 · P1 · #102 · 88% · Needs testing** — Tap an inbox avatar or thread portrait to preview the photo without entering the chat or reading messages.
   - Verified loaded photos, initials, Back, no read on preview, draft preservation and profile actions. The shared view uses the authorized preview resolution. Check the physical native targets.
 - [ ] **R272 · P0 · #17 · 95% · Needs testing** — Open long chats instantly, load only needed local history, and reveal older messages seamlessly on upward scroll.
@@ -529,7 +531,7 @@ Rank 1 · P0 · 19/158 done · 90% complete · 61/157 good or verified
   - Isolated Instagram sign-in and inbox validation. Synthetic tests cover startup, paging, text sends, account boundaries, re-entry and disconnect. Android 200 built for four ABIs. Packaged sign-in choices reviewed in Hebrew in portrait and landscape. Android Checks 295 passed. Check live sign-in, incoming events and sending on a phone. Attachments currently use descriptions.
 - [ ] **R388 · P1 · #118 · 88% · Looks good** — Use the same chat surface and controls for Telegram as for WhatsApp in Genie. Show the conversation behind a live preview, including history, media, replies, reactions and current delivery state. Keep Telegram actions on the intended chat.
   - Shared chat, album, media and composer checks passed in Chromium. Fixtures covered groups, private chats, channels, voice recording and playback, images, files, captions, quotes, reactions, profile previews and read receipts. Search, earlier pages, hidden spoilers, gallery jumps and static sticker creation passed UI checks. Read acknowledgements use the latest visible incoming row. Older edits and deletions refresh history. At the bottom, live updates retain 80 rows plus requested depth. Android 189 passed all six check jobs and device lab. APK 188 activated UI 189 offline after separate Wi-Fi and cellular downloads. Live account verification remains open. Polls, channels and forums are read-only. TGS uses still previews. Topic handling, message management, sharing and provider-specific actions remain partial. Telegram list previews now retain voice duration and text styles without fetching media.
-- [x] **R392 · P2 · #157 · 100% · Verified** — Show the official Telegram logo consistently wherever Telegram is identified as a message source. Keep the WhatsApp mark and the Send control unchanged.
+- [x] **R392 · P2 · #158 · 100% · Verified** — Show the official Telegram logo consistently wherever Telegram is identified as a message source. Keep the WhatsApp mark and the Send control unchanged.
   - The bundled blue circle and white plane replace the generic send glyph. Offline tests check the exact SVG, accessible label and sizes in Hebrew and English. Reviewed the packaged source list, channel chooser, conversation header and timestamp. Shared route, media and sticker tests passed. A packaged inbox assertion verifies the same mark at 15 px in both directions.
 - [ ] **R278 · P1 · #105 · 94% · Needs testing** — Connect Gmail using Google sign-in on the phone, without computer setup for users. Show inbox conversations, contact links and replies.
   - Google registered the signed Android client in the dedicated test project. Gmail Inbox search and read-only access, optional replies with a visible destination and one Send action and named attachment labels are implemented. Verify sign-in and Google consent on the phone, including one account with a conflicting Console warning.

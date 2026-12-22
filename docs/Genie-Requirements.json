@@ -1832,6 +1832,14 @@
               "note": "An invisible Hebrew hint could position the caret on the wrong side. Android now uses the reported keyboard locale while focused and falls back to the interface direction. Check OEM keyboards that do not advertise language changes."
             },
             {
+              "id": "R477",
+              "request": "Compare two reusable search styles in the live inbox and switch between them at any time, independently of language and focus. Keep the current default until a design is chosen.",
+              "progress": 100,
+              "quality": "verified",
+              "priority": 2,
+              "note": "The inbox menu previews Soft and Deep on the same field. Auto restores the focus change. Android touch and native-panel fixtures verified focus, restart and selection in both directions. Browser checks covered desktop and short landscape previews. Other search surfaces retain their own styles."
+            },
+            {
               "id": "R271",
               "request": "Tap an inbox avatar or thread portrait to preview the photo without entering the chat or reading messages.",
               "progress": 88,

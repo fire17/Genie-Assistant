@@ -965,7 +965,55 @@ function editInboxList(trigger,id){
  name.focus({preventScroll:true})
 }
 renderInboxLists();
+// Scope the preference to inbox search. A preview changes the live field
+// without replacing its input, submitting a query or changing language.
+const searchLookKey='genie.search.inbox.look';
+const searchSurface=search.closest('.lookup');
+function applySearchLook(value){
+ if(value==='soft'||value==='deep')searchSurface.dataset.searchLook=value;
+ else delete searchSurface.dataset.searchLook
+}
+applySearchLook(localRead(searchLookKey,'auto'));
+function searchAppearanceItem(){
+ const l=inboxLabel,title=l('עיצוב החיפוש','Search appearance'),more=by('inboxMore');
+ const entry=btn(title,'searchLookEntry',()=>{
+  hideMenu();
+  const picker=node('div','searchLookPicker'),header=node('div','searchLookHead');
+  const done=btn(l('סיום','Done'),'',hideMenu);
+  header.append(node('strong','',title),done);picker.append(header);
+  const group=node('div','searchLookOptions');
+  group.setAttribute('role','group');group.setAttribute('aria-label',title);
+  function sync(){
+   for(const key of group.children)key.setAttribute('aria-pressed',String(key.dataset.look===(searchSurface.dataset.searchLook||'auto')))
+  }
+  for(const [look,name] of [['soft',l('רך','Soft')],['deep',l('עמוק','Deep')],['auto',l('אוטומטי','Auto')]]){
+   const choice=btn(null,'searchLookChoice',()=>{
+    applySearchLook(look);sync();
+    try{localStorage.setItem(searchLookKey,JSON.stringify(look))}
+    catch{notice(l('השינוי תקף עד לסגירה','Changed for this session only'))}
+   });
+   choice.dataset.look=look;
+   choice.append(node('span','searchLookName',name));
+   if(look==='auto'){
+    choice.append(node('span','searchLookExplain',l('משתנה בזמן הקלדה','Changes while typing')))
+   }else{
+    const sample=node('span','searchLookSample');
+    sample.setAttribute('aria-hidden','true');sample.dataset.searchLook=look;
+    sample.append(iconEl('search'),node('span','',l('חיפוש בשיחות','Search chats')));
+    choice.append(sample)
+   }
+   choice.append(iconEl('local','searchLookMark'));group.append(choice)
+  }
+  sync();picker.append(group);
+  popMenu(more,[picker]);
+  group.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+ });
+ entry.prepend(iconEl('search'));return entry
+}
 function hideMenu(){
+ if(menu.querySelector('.searchLookPicker')){
+  menu.replaceChildren();by('inboxMore').focus({preventScroll:true})
+ }
  stream.querySelector('.workBadge[aria-expanded]')?.removeAttribute('aria-expanded');
  if(menu.classList.contains('kindOptions')){
   menu.classList.remove('kindOptions');menu.removeAttribute('role');menu.removeAttribute('aria-label');menu.replaceChildren();
@@ -1039,6 +1087,7 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ...(superLists.canOpen()?[['layer','SuperLists',()=>superLists.open(by('inboxMore'))]]:[]),
  ...receiptPrivacy.controls(),
  ['settings',inboxLabel('הגדרות ג׳יני','Settings'),inboxSettings],
+ searchAppearanceItem(),
  ...(kindGlass?[['people',inboxLabel('בורר שיחות','Chat selector'),kindGlass.settings]]:[]),
  ...(window.genieLab?[['agents',inboxLabel('מעבדת ג׳יני','Genie Lab'),()=>window.genieLab.open()]]:[]),
  ['photo',mediaStorage.name(),mediaStorage.open],
