@@ -1,5 +1,21 @@
 [
   {
+    "version": 289,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "חיבור בקשות Live ישירות למעבדה ועדכון קולי נפרד אחרי תמלול."
+      ],
+      "en": [
+        "Forward Live handoffs to the paired Lab and distinguish direct spoken updates."
+      ]
+    }
+  },
+  {
     "version": 288,
     "stage": "development",
     "title": {

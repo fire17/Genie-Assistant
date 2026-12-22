@@ -168,8 +168,8 @@
    if(allowLab)info.append(t(' Codex מעביר בקשות שהועברו לטיפול (עד 400 תווים) ואימוג׳י מבוקש לסוכן ה־Lab המקושר שלך. ייתכן שהתשובות יוקראו.',
     ' Codex forwards delegated requests (up to 400 characters) and requested emoji to your paired Lab agent. Replies may be read aloud.'));
    if(allowCaptions)info.append(make('span','deviceDevLiveDisclosure',t(
-    'בזמן Live תמלול הדיבור שלך ושל Live נשלח ישירות למפתח דרך חיבור ה־Lab המקושר. התמלול החלקי הוא תצוגה מקדימה, ואחריו נשלח הנוסח הסופי.',
-    'While Live is active, both your speech and Live replies go directly to the developer as text over your paired Lab connection. Partial captions are previews, followed by the final transcript.')));
+    'בזמן Live תמלול שני הצדדים ובקשות שהועברו מ־Live נשלחים ישירות למפתח דרך חיבור ה־Lab המקושר. התמלול החלקי הוא תצוגה מקדימה, ואחריו נשלח הנוסח הסופי.',
+    'While Live is active, both sides and Live handoff requests go directly to the developer as text over your paired Lab connection. Partial captions are previews, followed by the final transcript.')));
    const begin=make('button','deviceDevLiveStart',t('התחלת Live','Start Live'));
    begin.setAttribute('aria-describedby',info.id);
    begin.onclick=e=>{
@@ -319,6 +319,9 @@
     s.relay.replaceChildren('Live → Lab · ',make('bdi',null,t('תמלולים שהתקבלו','Finals received')+' '+s.receipts));
     return
    }
+   if(kind==='local-handoff'&&text==='request'){
+    s.status.textContent=t('התקבלה משימה מ־Live','Live handoff received');return
+   }
    if(kind==='local-handoff'&&['start','steer'].includes(text)){
     s.turns=(s.turns||0)+1;
     s.status.textContent=(text==='start'?t('משימה ב־Codex','Codex task'):t('המשך ב־Codex','Codex follow-up'))+' · '+s.turns;
@@ -338,11 +341,11 @@
    if(kind==='tool-status'&&toolStates.has(text)){
     s.toolStatus.dataset.code=text;s.toolStatus.textContent=t(...toolStates.get(text));return
    }
-   if((kind==='local-text'||kind==='lab-answer'&&s.lab)&&typeof text==='string'&&text.length<=320&&Array.from(text).length<=160){
+   if((kind==='local-text'||(kind==='lab-answer'||kind==='direct-note')&&s.lab)&&typeof text==='string'&&text.length<=320&&Array.from(text).length<=160){
     const value=text.replace(/[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g,' ').trim();
     if(!value)return;
     if(kind==='local-text'){clearToolError(s);s.localText.textContent=value}
-    else s.answer.textContent=value;
+    else s.answer.textContent=kind==='direct-note'?t('עדכון ישיר · ','Direct update · ')+value:value;
     return
    }
    if(kind==='transcript'||kind==='transcript-done'||kind==='caption'||kind==='caption-done')
@@ -522,8 +525,8 @@
   }
   info.setAttribute('aria-live','polite');card.append(info);
   if(canTalk)card.append(make('small','deviceDevTalkNotice',t(
-   'בזמן שיתוף אפשר לקבל עדכוני קול קצרים מהמעבדה. אפשר לעצור כל עדכון ולכבות אותם בתפריט השמע.',
-   'During sharing, the paired Lab can play short voice updates. Stop a clip or turn them off in the audio menu.')));
+   'בזמן שיתוף אפשר לקבל עדכוני קול קצרים מהמעבדה, גם דרך Live. אפשר לעצור כל עדכון ולכבות אותם בתפריט השמע.',
+   'During sharing, the paired Lab can play short voice updates, including through Live. Stop a clip or turn them off in the audio menu.')));
   if(status()){
    const note=make('p','deviceDevStatus',status());note.setAttribute('role','status');card.append(note)
   }

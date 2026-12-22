@@ -3857,18 +3857,18 @@
             {
               "id": "R-DEV-LIVE-CAPTIONS",
               "request": "Stream partial and final user dictation during development calls, preserving Hebrew and English and clearing it on exit. Show the assistant reply as it streams on a separate labeled line beside the latest user speech. Keep both visible between turns.",
-              "progress": 85,
-              "quality": "test",
+              "progress": 95,
+              "quality": "good",
               "priority": 0,
-              "note": "Two lines, RTL, interruption cleanup and confirmed or absent model metadata passed synthetic checks. Verify real responses."
+              "note": "Both speakers were visible on a real phone with distinct lines. RTL, interruption cleanup and missing model metadata passed synthetic checks. Verify long-call continuity."
             },
             {
               "id": "R-DEV-DIRECT-CAPTIONS",
               "request": "Stream partial and final user speech directly to the paired developer during explicit development Live without requiring a model delegation. Separate previews and receipts from agent actions. Reply through phone banners and keep the original voice channel available. Forward Live replies to the developer in real time separately from user speech so screenshots are unnecessary.",
-              "progress": 85,
-              "quality": "test",
+              "progress": 95,
+              "quality": "good",
               "priority": 0,
-              "note": "User dictation and a returning bulletin were confirmed on the paired phone. Independent channels, strict role validation, separate acknowledgments and legacy isolation passed synthetic checks. Verify Live reply delivery and timings on device."
+              "note": "Both user and Live reply transcripts arrived separately on the paired developer connection. A returning bulletin was acknowledged. Compare against a real handoff on the same utterance."
             },
             {
               "id": "R-DEV-LIVE-VIDEO",
@@ -3889,10 +3889,10 @@
             {
               "id": "R-DEV-LIVE-LAB",
               "request": "Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent. Show each regular Live delegation as a native event, distinguishing local acceptance, actual Lab receipt and reply.",
-              "progress": 75,
+              "progress": 80,
               "quality": "test",
               "priority": 0,
-              "note": "The executor now receives tool instructions independently of the voice model. A matched Lab reply requests an attributed readout. Protocol checks cover service acceptance and duplicate receipts. Verify tool invocation, real Lab receipt, returned content and audible playback together."
+              "note": "Added the v3 handoff_request event alongside explicit typed tools. Only the bounded current request can pass during bilateral sharing. Session, duplicate, transcript isolation and reply checks passed offline. Verify the source, matching Lab receipt, returned content and actual readback together on the paired phone."
             },
             {
               "id": "R-DEV-LIVE-CONTEXT",
@@ -3993,11 +3993,11 @@
             },
             {
               "id": "R-DEV-LAB-TALK",
-              "request": "Let the paired developer send a short spoken update during authorized development sharing even if the voice session or its delegation fails. Label the source, allow stop and opt-out, preserve media volume and active calls.",
-              "progress": 80,
+              "request": "Let the paired developer send a short spoken update during authorized development sharing even if the voice session or its delegation fails. Label the source, allow stop and opt-out, preserve media volume and active calls. Allow a clearly labeled spoken update through Live after an acknowledged user caption even without delegation.",
+              "progress": 85,
               "quality": "test",
               "priority": 0,
-              "note": "The foreground player and paired relay accept one bounded, verified clip per request. Media mute, opt-out, calls, stop, link loss, expiry and replay checks passed with synthetic data. The packaged controls passed in both layout directions. Verify source audio, actual phone output and quiet-Live recovery on device."
+              "note": "Foreground player and paired relay are installed. Stop, mute, call protection, session expiry and replay passed offline. Direct Live readout requires a recent acknowledged user final and expires after one reply. Verify audio identity, playback, and quiet-Live recovery on the real device."
             },
             {
               "id": "R-DEV-FLAGS",

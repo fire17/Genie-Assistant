@@ -567,6 +567,8 @@ public final class PhoneCodexTest {
             "mode","start","input","בדיקת מעבדה"));
         JSONObject turn=obj("threadId",THREAD,"turn",obj("id","dev-turn"));
         String spoken=emoji("spoof",lab,"👀").toString();
+        JSONObject request=obj("threadId",THREAD,"item",obj("type","handoff_request","handoff_id","handoff-a",
+            "input_transcript","בדיקת קבלה","active_transcript","excluded details"));
         Wire w=new Wire().prepare().recheck(limits())
             .packet(emoji("early",lab,"🚀")).result(obj())
             .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
@@ -574,6 +576,9 @@ public final class PhoneCodexTest {
             .packet(event("thread/realtime/transcript/delta",obj("threadId",THREAD,"role","user","delta","תציג")))
             .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","user","text","תציג חתול")))
             .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text",spoken)))
+            .packet(event("thread/realtime/itemAdded",obj("threadId",THREAD,"realtimeSessionId","wrong","item",request.getJSONObject("item"))))
+            .packet(event("thread/realtime/itemAdded",request))
+            .packet(event("thread/realtime/itemAdded",request))
             .packet(event("thread/realtime/item/started",handoff))
             .packet(obj("id",Integer.MAX_VALUE-1,"result",obj()))
             .packet(obj("id",Integer.MAX_VALUE-1,"error",obj()))
@@ -621,22 +626,23 @@ public final class PhoneCodexTest {
         String announced=w.sent("thread/realtime/appendSpeech").getString("text");
         check(!session.labAnswer("late")&&announced.contains("המעבדה ענתה")&&announced.endsWith(JSONObject.quote("הגיע אליי")));
         check(events.equals(Arrays.asList("answer"+sdp,"userDeltaתציג","userDoneתציג חתול","assistantDone"+spoken,
-            "handoffstart","lab-speechaccepted","handoffsteer",live+"❤",lab+"❤","display_textשלום","send_to_agentבדיקת מעבדה",live+"🐱",lab+"🚀",lab+"🔒","hang_up")));
+            "live-requestבדיקת קבלה","handoffstart","lab-speechaccepted","handoffsteer",live+"❤",lab+"❤","display_textשלום","send_to_agentבדיקת מעבדה",live+"🐱",lab+"🚀",lab+"🔒","hang_up","turn-finished")));
         JSONObject start=w.sent("thread/start"),voice=w.sent("thread/realtime/start");
         check(start.getBoolean("ephemeral")&&start.getJSONArray("environments").length()==0);
         check("gpt-live-1.1-codex".equals(voice.getString("model"))&&!voice.getBoolean("includeStartupContext")
             &&!voice.getBoolean("flushTranscriptTailOnSessionEnd")&&!voice.has("tools"));
-        check(voice.getString("prompt").contains("Genie Live")&&voice.getString("prompt").contains("separate Codex development agent")
-            &&voice.getString("prompt").contains("Speak aloud")&&voice.getString("prompt").contains("המוח")
-            &&voice.getString("prompt").equals(voice.getJSONArray("initialItems").getJSONObject(0).getString("text")));
-        check(!voice.getString("prompt").contains("ג׳רי")&&w.sent("turn/start")==null&&w.sent("thread/resume")==null);
+        String context=voice.getJSONArray("initialItems").getJSONObject(0).getString("text");
+        check(!voice.has("prompt")&&context.contains("Genie Live")&&context.contains("separate Codex development agent")
+            &&context.contains("Speak aloud")&&context.contains("המוח"));
+        check(voice.getString("voiceSessionId").equals(voice.getString("realtimeSessionId")));
+        check(!context.contains("ג׳רי")&&w.sent("turn/start")==null&&w.sent("thread/resume")==null);
         JSONArray specs=start.getJSONArray("dynamicTools");
         check(failures.contains("unavailable")&&failures.contains("invalid"));
         check(!w.response("bad-end").getJSONObject("result").getBoolean("success"));
         for(String code:new String[]{"heart1","heart2","delegate","show","hangup"})
             check(w.response(code).getJSONObject("result").getBoolean("success"));
         check(start.getString("developerInstructions").equals(voice.getString("realtimeStartInstructions")));
-        check(!start.getString("developerInstructions").equals(voice.getString("prompt"))&&
+        check(!start.getString("developerInstructions").equals(context)&&
             start.getString("developerInstructions").contains("live_emoji")&&"commentary".equals(voice.getString("codexResponseHandoffMode")));
         check(specs.length()==5&&live.equals(specs.getJSONObject(0).getString("name"))&&lab.equals(specs.getJSONObject(1).getString("name")));
         for(int i=0;i<2;i++){

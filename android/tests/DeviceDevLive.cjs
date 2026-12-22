@@ -102,6 +102,10 @@ async function check(browser,html,width,height,dir){
   await event('listening');
   assert(await p.evaluate(()=>genieDeviceDevLiveCanFrame(fixture.starts.at(-1).id)));
   await event('transcript-done','הודעה');await event('assistant-caption','תשובה');
+  await event('local-handoff','request');await event('direct-note','בדיקה');
+  assert.match(await el('Answer').innerText(),/עדכון ישיר|Direct update/);
+  assert.notEqual(await el('Handoff').getAttribute('data-step'),'returned');
+  await proof('Agent','waiting');
   await event('local-handoff','start');await event('handoff','accepted');
   const before=await el('Status').innerText(),task=await el('Handoff').innerText();
   await event('caption-received','fake');assert.equal(await el('Relay').innerText(),'Live → Lab');

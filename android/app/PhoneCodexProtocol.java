@@ -751,7 +751,9 @@ final class PhoneCodexProtocol {
         // handoff, while the thread receiving that handoff owns the tools.
         String voicePrompt(){
             return "You are Genie Live, talking with the developer in Genie Chat on Android. Speak aloud briefly in the user's language, including Hebrew. "
-                +"Converse naturally. Immediately delegate every requested phone action to your backing Codex thread, including displaying any text or emoji, ending this session or contacting the Lab. "
+                +"Use the backend immediately for every action. Delegate requests to display text or emoji, end this session or contact the Lab. "
+                +"The paired developer can receive both sides as text during authorized sharing. That is separate from delegating an action. "
+                +"When asked if Lab got a delegation, delegate that question to the backend now. Never guess whether tools are disabled. "
                 +"Keep the requested destination and exact symbol in that handoff. For both displays ask for both actions in the same handoff. "
                 +"The Lab (המוח, המעבדה) is a separate Codex development agent on the paired computer. "
                 +"It helps shorten the path from idea to working app on this phone. Explain the difference when asked. "
@@ -826,14 +828,22 @@ final class PhoneCodexProtocol {
             "transport",obj("type","webrtc","sdp",offer),"prompt",persona,
             "initialItems",new JSONArray().put(obj("role","developer","text",persona)),
             "includeStartupContext",false,"clientManagedHandoffs",false,"flushTranscriptTailOnSessionEnd",false);
-        if(dev!=null)params.put("codexResponseHandoffMode","commentary").put("backendReasoningStatus",false)
-            .put("realtimeStartInstructions",tools.instructions());
+        String sessionId=null;
+        if(dev!=null){
+            // A custom prompt replaces Codex's built-in delegation instructions.
+            // Preserve those and supply Genie context only in initialItems.
+            params.remove("prompt");
+            sessionId=UUID.randomUUID().toString();
+            params.put("realtimeSessionId",sessionId).put("voiceSessionId",sessionId)
+                .put("codexResponseHandoffMode","commentary").put("backendReasoningStatus",false)
+                .put("realtimeStartInstructions",tools.instructions());
+        }
         // Match Codex v3's published 1.1 ID. Auto leaves the choice with Codex.
         if(!model.isEmpty())params.put("model","gpt-live-1.1".equals(model)?"gpt-live-1.1-codex":model);
         state.start(this,thread,obj("id",++seq,"method","thread/realtime/start","params",params));
         boolean accepted=false,answered=false;
         String pending=null,turn="";
-        Set<String> handed=new LinkedHashSet<>(),finishedTurns=new LinkedHashSet<>();
+        Set<String> handed=new LinkedHashSet<>(),requests=new LinkedHashSet<>(),finishedTurns=new LinkedHashSet<>();
         try{
             while(true){
                 JSONObject frame=receive(workspace!=null);
@@ -863,6 +873,8 @@ final class PhoneCodexProtocol {
                 JSONObject p=frame.optJSONObject("params");
                 if(!thread.equals(string(p,"threadId")))continue;
                 String method=string(frame,"method");
+                if(sessionId!=null&&method.startsWith("thread/realtime/")&&!p.isNull("realtimeSessionId")&&
+                        !sessionId.equals(p.opt("realtimeSessionId")))continue;
                 switch(method){
                     case "turn/started":
                         if(workspace!=null&&accepted&&answered){
@@ -875,6 +887,7 @@ final class PhoneCodexProtocol {
                             finishedTurns.add(turn);
                             if(finishedTurns.size()>64)finishedTurns.remove(finishedTurns.iterator().next());
                             turn="";
+                            sink.event("turn-finished","");
                         }
                         break;
                     case "thread/realtime/item/started":
@@ -883,6 +896,14 @@ final class PhoneCodexProtocol {
                         if(workspace!=null&&accepted&&answered){
                             JSONObject item=p.optJSONObject("item");
                             String kind=string(item,"type");
+                            // v3 emits a typed request before the execution turn. Never
+                            // forward active_transcript, item history or untyped captions.
+                            if("handoff_request".equals(kind)&&"thread/realtime/itemAdded".equals(method)){
+                                String ref=string(item,"handoff_id");
+                                if(ref.isEmpty()||ref.length()>128||requests.size()>=512||!requests.add(ref))break;
+                                sink.event("live-request",delegation(string(item,"input_transcript")));
+                                break;
+                            }
                             boolean legacyHandoff="codexHandoff".equals(kind);
                             if(!legacyHandoff&&!"turnInputAccepted".equals(kind))break;
                             String id=string(item,"handoffId"),legacy=string(item,"handoff_id"),mode=string(item,"mode");

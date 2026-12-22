@@ -172,6 +172,20 @@ class LocalChannel:
 
 
 class LocalScope(unittest.IsolatedAsyncioTestCase):
+    async def test_readout_needs_fresh_lease_and_own_advertisement(self):
+        active=dict(session=ID,readoutRelay=True)
+        offered=dict(readout=True)
+        for replies,ok in (([dict(session=ID)],False),([active,dict(bulletin=True)],False),
+                           ([active,offered,dict(error='busy')],False),
+                           ([active,offered,dict(ok=True),dict(session='a'*16)],False),
+                           ([active,offered,dict(ok=True),active],True)):
+            with patch.object(dev,'request',AsyncMock(side_effect=replies)) as call:
+                self.assertEqual(await dev.bulletin(Path('dir'),b'hi',readout=True),dict(ok=ok))
+                self.assertEqual(len(replies),call.await_count)
+                if len(replies)>2:
+                    self.assertEqual(call.await_args_list[2].args[1],'readout.6869')
+                    self.assertEqual(call.await_args_list[2].kwargs,dict(scope=ID))
+
     async def test_cli_bulletin_no_replay_or_echo(self):
         for answers,count in (([{}],1),([dict(session=ID),{}],2),
                               ([dict(session=ID),dict(bulletin=True),dict(error='busy')],3),

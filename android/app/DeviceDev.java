@@ -364,7 +364,7 @@ final class DeviceDev {
                             reply.complete(new View(new JSONObject().put("ok",ok),null));
                         }catch(Exception e){reply.complete(null);}
                     });
-                }else if("lab.poll".equals(op)||op.startsWith("emoji.")||"handoff.poll".equals(op)||op.startsWith("respond.")||"caption.poll".equals(op)||"caption.live".equals(op)||op.startsWith("caption.ack.")||op.startsWith("caption.live.ack.")){
+                }else if("lab.poll".equals(op)||op.startsWith("emoji.")||"handoff.poll".equals(op)||op.startsWith("respond.")||op.startsWith("readout.")||"caption.poll".equals(op)||"caption.live".equals(op)||op.startsWith("caption.ack.")||op.startsWith("caption.live.ack.")){
                     try{
                         DeviceDevLive call=d.owner.devLive;
                         JSONObject data=call!=null?call.command(id,op):(("lab.poll".equals(op)||"handoff.poll".equals(op)||"caption.poll".equals(op)||"caption.live".equals(op))?
@@ -475,7 +475,8 @@ final class DeviceDev {
         out.put("nodes",nodes).put("actions",actions).put("build",build).put("ui",Math.max(build,owner.currentPage()));
         DeviceDevLive voice=owner.devLive;
         out.put("labTalk",talkEnabled(owner)).put("devTalk",talkEnabled(owner)?talkState:"disabled");
-        out.put("captions",true).put("liveCaptions",true).put("handoff",true).put("devRoute",voice==null?"unknown":voice.route)
+        out.put("readout",voice!=null&&voice.canReadout()).put("captions",true).put("liveCaptions",true).put("handoff",true).put("devRoute",voice==null?"unknown":voice.route)
+            .put("devLabSource",voice==null?"none":voice.labSource)
             .put("devLabSpeech",voice==null?"idle":voice.labSpeech)
             .put("devTool",voice==null?"idle":voice.toolPhase)
             .put("devHandoff",voice==null?"idle":voice.handoffPhase);

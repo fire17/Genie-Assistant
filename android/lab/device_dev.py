@@ -29,6 +29,7 @@ CAPTION_ACK=re.compile(r'caption[.]ack[.]([0-9a-f]{16})')
 LAB_ID=re.compile('[0-9a-f]{16}')
 DEV_LABELS={
     'devTalk':frozenset('idle playing played stopped failed disabled'.split()),
+    'devLabSource':frozenset('none live tool'.split()),
     'devLabSpeech':frozenset('idle requested accepted rejected'.split()),
     'devTool':frozenset('idle delegated text local lab ending invalid unavailable'.split()),
     'devRoute':frozenset('muted headset speaker earpiece unknown focus-denied interrupted'.split()),
@@ -71,6 +72,10 @@ def handoff_reply(op):
     return len(fields)==3 and bool(LAB_ID.fullmatch(fields[1])) and is_bulletin('bulletin.'+fields[2])
 
 
+def is_readout(op):
+    return op.startswith('readout.') and is_bulletin('bulletin.'+op[8:])
+
+
 def talk_upload(op):
     fields=TALK_UPLOAD.fullmatch(op)
     if fields and 4800<=int(fields[2])<=TALK_LIMIT and int(fields[2])%2==0:return fields
@@ -78,7 +83,7 @@ def talk_upload(op):
 
 def scoped(op):
     return (op in (LAB_POLL,HANDOFF_POLL,CAPTION_POLL,LIVE_POLL) or bool(CAPTION_ACK.fullmatch(op) or LIVE_ACK.fullmatch(op))
-            or lab_reply(op) or handoff_reply(op) or is_bulletin(op)
+            or lab_reply(op) or handoff_reply(op) or is_bulletin(op) or is_readout(op)
             or op=='talk.stop' or bool(TALK_PLAY.fullmatch(op) or talk_upload(op)))
 
 
@@ -158,6 +163,7 @@ def project(op,value):
         if op=='inspect':
             if value.get('captions') is True:out['captions']=True
             if type(value.get('labTalk')) is bool:out['labTalk']=value['labTalk']
+            if value.get('readout') is True:out['readout']=True
             if value.get('liveCaptions') is True:out['liveCaptions']=True
             if value.get('handoff') is True:out['handoff']=True
             if value.get('lab') is True:out['lab']=True
@@ -278,6 +284,7 @@ class Session:
         self.seq=0
         self.pending=None
         self.open=True
+        self.readout_capable=False
         self.talk_capable=False
         self.talk_expected=None
         self.talk_until=0
@@ -309,7 +316,7 @@ class Session:
     async def rpc(self,op,reader,writer,owns):
         # Drop competing polls. Let an action or signed preview take a slot after
         # one viewer read, without replaying a request already sent to Android.
-        action=op in ACTIONS or lab_reply(op) or op.startswith(('bulletin.','respond.','caption.ack.','caption.live.ack.','talk.'))
+        action=op in ACTIONS or lab_reply(op) or op.startswith(('bulletin.','readout.','respond.','caption.ack.','caption.live.ack.','talk.'))
         if self.slot.locked() and not action and not op.startswith('page.'):return dict(error='busy')
         try:await asyncio.wait_for(self.slot.acquire(),.35 if action else 1.8)
         except TimeoutError:return dict(error='busy')
@@ -320,6 +327,9 @@ class Session:
         if not self.open or not owns():return dict(error='inactive')
         # Unknown operations close legacy streams. Only probe a phone which
         # explicitly advertised support on this lease. Consume before sending.
+        if op.startswith('readout.'):
+            if not self.readout_capable or not is_readout(op):return dict(error='unsupported')
+            self.readout_capable=False
         clip=talk_upload(op)
         if op.startswith('talk.'):
             if not self.talk_capable:return dict(error='unsupported')
@@ -384,6 +394,7 @@ class Session:
             data=project(op,json.loads(result))
             self.arrivals.observe(op,data)
             if op=='inspect':
+                self.readout_capable=data.get('readout') is True
                 self.talk_capable=data.get('labTalk') is True and data.get('devTalk')!='disabled'
                 if not self.talk_capable:self.talk_expected=None
                 self.caption_capable=data.get('captions') is True
@@ -444,7 +455,7 @@ async def watch_connection(conn,directory,owns,update=None):
             target=session
             require(owns())
             if op=='status':
-                result=dict(state='active',session=target.generation,talkRelay=True,labRelay=True,handoffRelay=True,captionRelay=True,liveCaptionRelay=True) if target and target.open else dict(state='waiting')
+                result=dict(state='active',session=target.generation,readoutRelay=True,talkRelay=True,labRelay=True,handoffRelay=True,captionRelay=True,liveCaptionRelay=True) if target and target.open else dict(state='waiting')
             elif op in UPDATES:
                 # Independent of the optional UI-sharing lease, no access to its stream.
                 require(scope is None and update)
@@ -518,6 +529,7 @@ async def request(root,op,body=None,*,scope=None):
                 require(re.fullmatch('[a-f0-9]{16}',reply['session']))
                 status=dict(state='active',session=reply['session'])
                 if reply.get('talkRelay') is True:status['talkRelay']=True
+                if reply.get('readoutRelay') is True:status['readoutRelay']=True
                 if reply.get('captionRelay') is True:status['captionRelay']=True
                 if reply.get('liveCaptionRelay') is True:status['liveCaptionRelay']=True
                 if reply.get('handoffRelay') is True:status['handoffRelay']=True
@@ -672,16 +684,20 @@ async def talk(root,pcm=None):
     return dict(ok=True,submitted=True) if pcm is not None else dict(ok=True)
 
 
-async def bulletin(root,data):
+async def bulletin(root,data,*,readout=False):
     """One fresh offer and one send on the same active lease. Never retry."""
     op=bulletin_op(data)
     if not op:return dict(ok=False)
-    scope=(await request(root,'status')).get('session')
+    status=await request(root,'status')
+    scope=status.get('session')
     if not scope:return dict(ok=False)
+    if readout:
+        if status.get('readoutRelay') is not True:return dict(ok=False)
+        op='readout.'+op[9:]
     # Contended reads may retry before the sole mutation on this lease.
     for _ in range(16):
         view=await request(root,'inspect',scope=scope)
-        if view.get('bulletin') is True:break
+        if view.get('readout' if readout else 'bulletin') is True:break
         if view.get('error')!='busy':return dict(ok=False)
         await asyncio.sleep(.05)
     else:return dict(ok=False)
@@ -698,9 +714,9 @@ async def main():
             result=await talk(Path(sys.argv[1]),pcm)
         print(json.dumps(result,separators=(',',':')))
         return int(not result['ok'])
-    if sys.argv[2:3]==['bulletin']:
+    if sys.argv[2:3] in (['bulletin'],['readout']):
         result=dict(ok=False)
-        if len(sys.argv)==3:result=await bulletin(Path(sys.argv[1]),sys.stdin.buffer.read(641))
+        if len(sys.argv)==3:result=await bulletin(Path(sys.argv[1]),sys.stdin.buffer.read(641),readout=sys.argv[2]=='readout')
         print(json.dumps(result,separators=(',',':')))
         return int(not result['ok'])
     parser=argparse.ArgumentParser(description=__doc__,epilog='DIR bulletin reads up to 160 printable UTF-8 characters from stdin without a newline. '
@@ -735,6 +751,7 @@ async def main():
     elif op in ACTIONS:result=await action(args.directory,op,verify=args.verify)
     else:result=await request(args.directory,op,body)
     result.pop('session',None)
+    result.pop('readoutRelay',None)
     result.pop('talkRelay',None)
     result.pop('captionRelay',None)
     result.pop('liveCaptionRelay',None)
