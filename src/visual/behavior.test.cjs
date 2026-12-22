@@ -16,7 +16,7 @@ async function exercise(browser,dir) {
     '<div id="chatRows"><button class="contact" data-markable><i class="face"></i><b class="about"></b></button></div>'+
     '</section><article><button>Play</button><div class="meter"></div></article></div>')
   await page.addScriptTag({content:['behavior','session','inbox'].map(src).join('\n')})
-  await page.evaluate(()=>{
+  await page.evaluate(async()=>{
     const check=(ok,msg)=>{if(!ok)throw Error(msg)}
     const root=document.querySelector('#inbox'),input=root.querySelector('input')
     const bar=input.parentElement,row=root.querySelector('.contact'),stage=root.parentElement
@@ -122,10 +122,70 @@ async function exercise(browser,dir) {
     }
     check(size===rowSize()&&document.activeElement===input,'geometry and focus')
     v.close();check(plot(other)==='none'&&styles()===start,'release drawing')
+    // A host may deliver any local event through a payload-free subscription.
+    // A second surface below uses a real DOM adapter. No account is involved.
+    const listeners=new Map()
+    const source=id=>({id,listen(_,notify,signal){
+      listeners.set(id,notify)
+      signal.addEventListener('abort',()=>listeners.delete(id),{once:true})
+      if(id==='broken')throw Error('adapter')
+    }})
+    const events={first:source('first'),second:source('second'),broken:source('broken')}
+    const regions={marker:{selector:'.lookup',decoration:6,events,states:{focus:':focus-within'}}}
+    v=openVisualSession({root,regions,authorized:()=>true,signal:controller.signal})
+    base=0
+    const mark=()=>getComputedStyle(bar,'::after').clipPath
+    const pulse=name=>['recent',name,1500]
+    const change=marker=>({changes:{marker}})
+    const candidate=call('prepare',change({during:['all','focus',pulse('first')],effect:pen}))
+    check(candidate.candidate&&!listeners.size,'no speculative subscription')
+    mutate('apply',{candidate:candidate.candidate})
+    const notify=listeners.get('first')
+    notify()
+    const path=mark()
+    check(path!=='none'&&listeners.size===1,'active pulse')
+    mutate('present',change({effect:{...pen,curve:['abs','x']}}))
+    check(mark()!==path&&mark()!=='none'&&listeners.get('first')===notify,'reuse subscription')
+    mutate('undo')
+    check(mark()===path,'undo while active')
+    for(const during of [['recent','constructor',120],['recent','first',10],
+       ['recent','first',5001],['recent','first',200.5],['recent','first',null],
+       ['recent','first',200,0],['recent','body',500],['any',pulse('second'),pulse('broken')]]){
+      const failed=call('present',change({during}))
+      check(failed.error&&base===failed.revision&&mark()===path&&listeners.size===1,'failure rollback')
+    }
+    mutate('present',change({during:pulse('second')}))
+    notify()
+    check(!listeners.has('first')&&mark()==='none','late event ignored')
+    listeners.get('second')()
+    check(mark()===path,'same expression on another stream')
+    mutate('undo')
+    check(mark()==='none'&&listeners.has('first'),'no stale replay')
+    listeners.get('first')()
+    check(mark()===path&&document.activeElement===input,'focus and projection preserved')
+    mutate('stock')
+    check(!listeners.size&&mark()==='none','idle')
+    v.close()
+    let access=true
+    const openGranted=()=>openVisualSession({root,regions,authorized:()=>access,signal:controller.signal})
+    v=openGranted();base=0
+    mutate('present',change({during:pulse('first'),effect:pen}))
+    access=false
+    listeners.get('first')()
+    check(mark()==='none'&&!listeners.size&&styles()===start,'expiry before next command')
+    access=true
+    v=openGranted();base=0
+    mutate('present',change({during:pulse('second'),effect:pen}))
+    const unmount=v.freeze()
+    access=false
+    listeners.get('second')()
+    check(mark()===path,'local save no longer belongs to the live session')
+    unmount()
+    check(mark()==='none'&&!listeners.size&&styles()===start,'saved view unmounted')
     // The runtime is independent of the inbox and knows no playback command.
     const player=stage.querySelector('article')
     const playerView=openVisualSession({root:player,authorized:()=>true,signal:controller.signal,
-      regions:{meter:{selector:'.meter',parameters:{gap:['padding-inline',0,16]},
+      regions:{meter:{selector:'.meter',decoration:6,events:{seek:scrollSource('seek','button')},parameters:{gap:['padding-inline',0,16]},
         states:{playing:'[data-playing]',keyboard:':focus-within'}}}})
     const reply=playerView.call(JSON.stringify({op:'present',base:0,changes:{
       meter:{when:[{if:['all','playing',['not','keyboard']],set:{gap:7}}]}}}))
@@ -134,7 +194,18 @@ async function exercise(browser,dir) {
     player.toggleAttribute('data-playing',true);check(pad()===7,'other host signal')
     player.firstChild.focus();check(pad()===0,'local change')
     player.firstChild.blur();check(pad()===7,'local resume')
+    const momentary=playerView.call(JSON.stringify({op:'present',base:1,changes:{
+      meter:{during:['recent','seek',100],effect:pen}}}))
+    const marker=()=>getComputedStyle(player.lastChild,'::after').clipPath
+    const seek=()=>player.firstChild.dispatchEvent(new Event('scroll'))
+    seek()
+    check(momentary.applied&&marker()===path,'second surface')
+    await new Promise(resolve=>setTimeout(resolve,160))
+    check(marker()==='none','expires without polling')
+    seek()
     controller.abort()
+    seek()
+    check(marker()==='none'&&!player.hasAttribute('data-vpulse-seek-100'),'no events after revoke')
     check(pad()===0&&styles()===start,'revocation cleans up')
   })
   assert.deepEqual(errors,[])

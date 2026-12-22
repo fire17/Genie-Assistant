@@ -173,12 +173,12 @@ function activate(d,byVoice,frames=[],origin=195,phraseFrames=0){
  if(byVoice)chime(s);
  link(s)
 }
-function start(kind,ctx,origin,shared=null){
+function start(kind,ctx,origin,shared=null,visualCall=null){
  // Wake and tap share this entry. Keep actual tasks (including drafts) in place.
  if(kind==='live'&&(visibleTool==='actions'||by('utilityHost').querySelector('[data-alarm-sample]')||stage.hasAttribute('data-sample')))hideUtilities();
  if(silent)preview(false);
  inputs=meters();touched=origin;opened=clock();elapsedMotion=0;
- const s=call={kind,ctx,shared,ai:monitor(ctx),user:shared?.user||monitor(ctx),until:0,ready:false,generating:false,sources:new Set(),queue:[]};
+ const s=call={kind,ctx,shared,visualCall,ai:monitor(ctx),user:shared?.user||monitor(ctx),until:0,ready:false,generating:false,sources:new Set(),queue:[]};
  s.speaker=ctx.createGain();s.speaker.gain.value=geniePrefs.volume()/100;
  s.ai.node.connect(s.speaker).connect(ctx.destination);
  ui();label('מתחילה…','#d0bafc');

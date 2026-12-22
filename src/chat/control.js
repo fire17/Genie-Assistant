@@ -76,7 +76,7 @@ function meterLevel(key,indicator,value){
  by(indicator).style.setProperty('--volume',value.toFixed(2))
 }
 function stripCovered(){
- return stage.hasAttribute('data-peer')||stage.hasAttribute('data-wa-screen')||
+ return (stage.hasAttribute('data-peer')&&!stage.hasAttribute('data-line-surface'))||stage.hasAttribute('data-wa-screen')||
   stage.hasAttribute('data-setup')||document.documentElement.hasAttribute('data-chat-cover')
 }
 function idleStripHidden(){
@@ -129,7 +129,7 @@ function draw(){
  if(!active&&!amount&&!burst&&idleStripHidden()){
   if(stripCovered()){
    parked=true;cancelAnimationFrame(next);
-   coverWatch.observe(stage,{attributeFilter:['data-peer','data-wa-screen','data-setup','data-gc','data-native-strip','data-open']});
+   coverWatch.observe(stage,{attributeFilter:['data-peer','data-line-surface','data-wa-screen','data-setup','data-gc','data-native-strip','data-open']});
    coverWatch.observe(document.documentElement,{attributeFilter:['data-chat-cover']})
   }
   return

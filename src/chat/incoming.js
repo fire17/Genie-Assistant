@@ -47,7 +47,7 @@ const callSurface=(()=>{
   const assistant=call?.kind==='live'?call:null;
   if(assistant!==genieSession){
    genie?.remove();genie=null;genieSession=assistant;
-   if(assistant){
+   if(assistant&&!assistant.visualCall){
     genie=button('',()=>{if(call===assistant)stop(null,true)},'genieCallStop');
     genie.append(iconEl('mic'),node('bdi','','Genie'),glyph('callEnd'));
     genie.setAttribute('aria-label',l('סיום השיחה עם ג׳יני','End Genie voice'));
@@ -62,7 +62,7 @@ const callSurface=(()=>{
    }
    set(other.lastChild,(cellular.ringing?l('שיחה נכנסת','Ringing'):l('טלפון','Phone'))+' · '+cellular.count);
   }else{other?.remove();other=null}
-  const count=Number(!!lastCall)+Number(!!assistant)+(cellular?.count||0);
+  const count=Number(!!lastCall)+Number(!!genie)+(cellular?.count||0);
   strip.dir=stage.dir;
   strip.hidden=!strip.childElementCount;
   strip.setAttribute('aria-label',count+' '+l('שיחות','calls'));

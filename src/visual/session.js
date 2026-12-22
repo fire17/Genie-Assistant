@@ -44,12 +44,12 @@ const openVisualSession = (() => {
     }
   }
 
-  function rules(scope, region, change, id, steps=48) {
+  function rules(scope, region, change, id, steps=48, plan) {
     if (region.states && Object.hasOwn(change,'when')) {
       const {when,...base} = change
-      const css = Object.keys(base).length ? rules(scope,region,base,id,steps) : ''
+      const css = Object.keys(base).length ? rules(scope,region,base,id,steps,plan) : ''
       const reactive = compileVisualBehavior({scope,states:region.states,rules:when,
-        render:(target,set,index)=>rules(target,region,set,id+'b'+index,steps)})
+        render:(target,set,index)=>rules(target,region,set,id+'b'+index,steps,plan)})
       return css+'\n'+reactive
     }
     const {selector, slots, axis, parameters, decoration} = region
@@ -64,7 +64,7 @@ const openVisualSession = (() => {
     const pieces = []
     const slotNames = Object.keys(slots || {})
     const keys = Object.keys(parameters || {})
-    object(change,[...keys,...(region.signals?['from']:[]),...(slots?['order']:[]),...(decoration?['effect']:[])])
+    object(change,[...keys,...(region.signals?['from']:[]),...(slots?['order']:[]),...(decoration?['effect']:[]),...(region.events?['during']:[])])
     if (!Object.keys(change).length) fail('empty-change')
     // A transparent wrapper cannot apply a gap by itself. When only a gap
     // is requested, materialize the host's original arrangement.
@@ -87,6 +87,7 @@ const openVisualSession = (() => {
       const n = number(change[key],lo,hi)
       pieces.push(target+'{'+prop+':'+n+'px}')
     }
+    if (Object.hasOwn(change,'during') && !change.effect) fail('missing-effect')
     if (Object.hasOwn(change,'effect')) {
       const effect = change.effect
       object(effect,['height','color','curve','period'])
@@ -100,7 +101,8 @@ const openVisualSession = (() => {
         return target+'::before{content:"";position:absolute;inset-block:17%;inset-inline-start:1px;width:'+
           height+'px;pointer-events:none;opacity:.85;background:'+color+';clip-path:'+plot(0,steps,true)+'}'
       }
-      const layer = target+'::after'
+      const condition = change.during == null ? '' : visualWindow(region,change.during,plan)
+      const layer = scope+condition+' '+selector+match+'::after'
       pieces.push(layer+'{content:"";position:absolute;inset: auto 12% 0;height:'+height+
         'px;pointer-events:none;opacity:.7;animation:none;background:'+color+';clip-path:'+plot(0,steps)+'}')
       if (effect.period !== undefined) {
@@ -128,9 +130,10 @@ const openVisualSession = (() => {
       if(frame!==undefined)cancelAnimationFrame(frame)
       frame=idle=undefined
     }
-    function render(id,spec,steps) {
+    let bindings
+    function render(id,spec,steps,plan=new Map()) {
       return Object.entries(spec).map(([name,edit],i)=>
-        rules('['+attr+'="'+id+'"]',regions[name],edit,id+'x'+i,steps)).join('\n')
+        rules('['+attr+'="'+id+'"]',regions[name],edit,id+'x'+i,steps,plan)).join('\n')
     }
     function refine(next) {
       if (!window.requestIdleCallback || !window.cancelIdleCallback || next.refined ||
@@ -160,6 +163,7 @@ const openVisualSession = (() => {
     function close() {
       if (closed) return
       closed = true
+      bindings?.close()
       stopRefining()
       clearTimeout(timer)
       signal.removeEventListener('abort',close)
@@ -206,26 +210,28 @@ const openVisualSession = (() => {
       const id = 'view'+(++serial)
       if (JSON.stringify(spec).length>8192) fail('budget')
       if (Object.values(spec).reduce((n,c)=>n+(Array.isArray(c.when)?c.when.length:0),0)>8) fail('behavior-budget')
-      const css = render(id,spec,48)
+      const plan = new Map()
+      const css = render(id,spec,48,plan)
       const sheet = root.ownerDocument.createElement('style')
       sheet.textContent = css
       root.ownerDocument.head.append(sheet)
       if (!sheet.sheet || (css && !sheet.sheet.cssRules.length)) {sheet.remove();fail('style-blocked')}
       sheets.set(id,sheet)
-      pending.set(id,{id,spec,last,offset:current.offset})
+      pending.set(id,{id,spec,plan,last,offset:current.offset})
       if (pending.size>3) pending.delete(pending.keys().next().value)
       prune()
       return id
     }
     function show(next) {
       if (next.id && !sheets.get(next.id)?.isConnected) fail('missing-style')
+      if (next.plan?.size && !bindings) bindings = visualSubscriptions(root,guard)
+      bindings?.swap(next.plan)
       stopRefining()
       if (next.id) root.setAttribute(attr,next.id)
       else root.removeAttribute(attr)
       if (shift && shift.read()!==next.offset) shift.write(next.offset)
       revision++
       pending.clear()
-      prune()
       refine(next)
     }
     function apply(id) {
@@ -234,10 +240,11 @@ const openVisualSession = (() => {
       commit(next)
     }
     function commit(next) {
+      show(next)
       history.splice(index+1,history.length,next)
       if (history.length>12) history.shift()
       index = history.length-1
-      show(next)
+      prune()
     }
     function call(input) {
       try {
@@ -257,7 +264,7 @@ const openVisualSession = (() => {
           const rect = node?.getBoundingClientRect()
           const bounds = rect ? [rect.x,rect.y,rect.width,rect.height].map(Math.round) : null
           const ranges = Object.fromEntries(Object.entries(region.parameters || {}).map(([k,v])=>[k,v.slice(1)]))
-          return {revision,...(region.signals?{signals:Object.keys(region.signals)}:{}),...(region.states?{states:Object.keys(region.states)}:{}),role:region.role,axis:region.axis,slots:Object.keys(region.slots||{}),
+          return {revision,...(region.events?{events:Object.keys(region.events)}:{}),...(region.signals?{signals:Object.keys(region.signals)}:{}),...(region.states?{states:Object.keys(region.states)}:{}),role:region.role,axis:region.axis,slots:Object.keys(region.slots||{}),
             bounds,ranges,direction:node && getComputedStyle(node).direction,
             decorationHeight:region.decoration,edit:structuredClone(history[index].spec[q.name] || {})}
         }
@@ -285,7 +292,7 @@ const openVisualSession = (() => {
           case 'undo': case 'redo': {
             const target = index+(q.op==='undo'?-1:1)
             if (!history[target]) fail('history-limit')
-            show(history[target]);index = target
+            show(history[target]);index = target;prune()
             break
           }
           case 'stock': {
@@ -308,9 +315,13 @@ const openVisualSession = (() => {
       if (!selected.id) {close();return ()=>{}}
       const sheet = sheets.get(selected.id)
       sheets.delete(selected.id)
+      const retained = bindings
+      retained?.freeze()
+      bindings = undefined
       close()
       root.setAttribute(attr,selected.id)
       return ()=>{
+        retained?.close()
         if(root.getAttribute(attr)===selected.id) root.removeAttribute(attr)
         sheet.remove()
       }

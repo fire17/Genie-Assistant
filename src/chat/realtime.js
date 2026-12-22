@@ -1,6 +1,6 @@
 // A visual layer over the currently installed UI. The signed page owns every
 // renderer and validation rule. New compositions never carry executable JS.
-function createRealtime(link,chatFor){
+function createRealtime(link,chatFor,refreshRoom){
  VISUAL_BINDINGS
  const l=inboxLabel,storage='genie.ui.library.v1',lifetime=20*60*1000;
  // One catalog drives the toolbar, validation, personal versions and previews.
@@ -239,6 +239,7 @@ function createRealtime(link,chatFor){
     // Only host-defined identifiers, enums and numbers. Never serialize DOM text.
     const regions=Object.fromEntries(Object.entries(inboxVisualRegions).map(([name,r])=>[name,{
      slots:Object.keys(r.slots||{}),
+     ...(r.events?{events:Object.keys(r.events)}:{}),
      ranges:Object.fromEntries(Object.entries(r.parameters||{}).map(([key,p])=>[key,p.slice(1)])),
      ...(r.signals?{signals:Object.keys(r.signals)}:{states:Object.keys(r.states||{})}),
      decorationHeight:r.decoration
@@ -338,6 +339,7 @@ function createRealtime(link,chatFor){
  function peek(show){
   if(!modal)return;
   modal.toggleAttribute('data-peek',show);
+  if(!show&&room)refreshRoom?.();
   const toggle=modal.querySelector('.rtPeek');
   toggle.setAttribute('aria-pressed',String(show));
   toggle.textContent=show?l('חזרה לעריכה','Back to editor'):l('תצוגת רשימת השיחות','Preview inbox');
@@ -350,10 +352,13 @@ function createRealtime(link,chatFor){
    focusTarget.focus({preventScroll:true})
   }
  }
+ let releaseSurface;
  function close(){
   if(!modal)return false;
   const voice=live?.voice;
+  releaseSurface?.();releaseSurface=null;
   modal.remove();modal=null;
+  if(room)refreshRoom?.();
   if(!live||voice)end();
   if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});
   previousFocus=null;return true
@@ -380,7 +385,7 @@ function createRealtime(link,chatFor){
   if(modal||!stage.classList.contains('in-chat')||glass.inert)return;
   previousFocus=document.activeElement;
   const shade=modal=node('div','rtShade'),sheet=node('section','rtSheet'),bar=node('div','rtBar');
-  sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');
+  sheet.setAttribute('role','region');
   const title=node('h2','',l('מצב זמן אמת','Realtime'));title.id='rtTitle';sheet.setAttribute('aria-labelledby',title.id);
   const closeButton=btn('×','rtClose',close);closeButton.setAttribute('aria-label',l('סגירה','Close'));
   const tag=node('span','rtStatus');tag.setAttribute('role','status');
@@ -417,12 +422,13 @@ function createRealtime(link,chatFor){
   const save=btn(l('שמירה כברירת מחדל','Set as default'),'rtSave',()=>setHome(layer));
   const stop=btn(l('סיום','Finish'),'rtEnd',end);
   const undo=btn(l('ביטול','Cancel'),'rtUndo',()=>{end();selectedView=undefined;restoreView();paint(library.home)});
-  const talkTab=btn(l('שיחה','Talk'),'rtTalk',()=>select(false,true));
+  const talkTab=btn(l('קול','Voice'),'rtTalk',()=>select(false,true));
   tabs.append(talkTab,edit,history);foot.append(undo,stop,stock,save);
   function select(browse,talk=false){
    const canTalk=!live&&voiceAvailable();
    talk=talk&&canTalk;
    shade.toggleAttribute('data-conversation',talk);
+   if(!talk&&room)refreshRoom?.();
    talkTab.hidden=!canTalk;
    talkTab.setAttribute('aria-pressed',String(talk));
    title.textContent=talk?l('מה לשנות בתיבה?','What would you change?'):l('מצב זמן אמת','Realtime');
@@ -475,14 +481,14 @@ function createRealtime(link,chatFor){
    sync()
   }
   sheet.append(bar,toolbar,fine,tabs,body,foot);shade.append(sheet);glass.append(shade);peek(false);
-  shade.onclick=e=>{if(e.target===shade)close()};
-  shade.onkeydown=e=>{
-   if(e.key!=='Tab')return;
-   const all=[...sheet.querySelectorAll('button:enabled,input,select,summary')].filter(el=>el.getClientRects().length);
-   if(e.shiftKey&&document.activeElement===all[0]){e.preventDefault();all.at(-1)?.focus()}
-   if(!e.shiftKey&&document.activeElement===all.at(-1)){e.preventDefault();all[0]?.focus()}
-  };
-  select(false,true);closeButton.focus({preventScroll:true})
+  select(false,true);
+  releaseSurface=mountLineSurface(stage,shade,close,e=>{
+   // Test focus rules and scroll the preview before saving. A navigation
+   // tap still closes the voice grant before the destination opens.
+   if(!live?.voice||room)return false;
+   return e.target===search||(e.type==='pointerdown'&&(box.contains(e.target)||e.target.closest?.('#sourceStrip .sourceRail')))
+  });
+  closeButton.focus({preventScroll:true})
  }
  function background(){
   if(!document.hidden&&stage.classList.contains('in-chat'))return;

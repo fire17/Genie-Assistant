@@ -47,6 +47,8 @@ TOOLS = {t["name"]:t for t in [
          "If inspect offers states, when:[{if:test,set:fields}] applies numeric fields or effects while a test holds. "
          "Test uses a listed state or nested [all,a,b], [any,a,b], [not,a]. Up to four rules per region, "
          "last matching field wins. A new list replaces that region's rules, [] clears them. "
+         "For listed events, set during:[recent,event,ms] beside an effect for 100 to 5000 ms. "
+         "Use listScroll for the inbox or sourceScroll for its channel rail. Change during alone to retarget. "
          "Where inspect offers signals, use from with the same test syntax over those signals, plus "
          "a static effect with height, color and curve. Change either separately to rebind or redraw. "
          "Prepare instead of present to stage alternatives, apply by candidate and base. "

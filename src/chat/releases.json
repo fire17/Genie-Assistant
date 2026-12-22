@@ -1,5 +1,13 @@
 [
   {
+    "version": 248,
+    "title": {"he": "זמן אמת מתחת לקו הקסם", "en": "Realtime under the Magic Line"},
+    "changes": {
+      "he": ["בתפריט הראשי בוחרים מצב זמן אמת ואז לדבר עם ג׳יני. הקו הצבעוני עולה והכותרת נשארת במקום.", "נסו לבקש סימון לשיחות עם טיוטה, להעביר אותו לשיחות שלא נקראו ואז לשנות רק את הצורה. אפשר לנסות גם אפקט בשדה החיפוש לפני השמירה."],
+      "en": ["Open Realtime and tap Talk to Genie. The Magic Line rises above the controls while the inbox header stays put.", "Try marking chats with drafts, move that mark to unread chats, then change only its shape. Try a search effect before saving it."]
+    }
+  },
+  {
     "version": 247,
     "title": {"he": "סימונים אישיים ברשימת השיחות", "en": "Custom marks in your inbox"},
     "changes": {

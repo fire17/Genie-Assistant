@@ -40,10 +40,23 @@ async function run(b,html,dir,width){
     control:packet=>visualWire.push(JSON.parse(packet)),
     realtime:enabled=>visualWire.push({mic:enabled})})
  })
+ const titleY=await page.locator('#chatKinds').evaluate(el=>el.getBoundingClientRect().top)
+ const checkLine=async()=>{
+  await page.waitForFunction(()=>{
+   const line=document.querySelector('#voiceStrip'),dock=document.querySelector('.rtShade')
+   return line&&dock&&Math.abs(parseFloat(getComputedStyle(line).top)-dock.offsetTop)<2
+  },null,{timeout:2200})
+  assert.equal(await page.locator('#chatKinds').evaluate(el=>el.getBoundingClientRect().top),titleY)
+  assert(!await page.locator('#stage[data-call-strip],.genieCallStop,.rtSheet[aria-modal]').count())
+  assert(await page.locator('#voiceStrip').isVisible())
+  assert(!await page.locator('#appDock').isVisible())
+  assert.equal(await page.locator('.rtSheet').getAttribute('role'),'region')
+ }
  await page.locator('#inboxMore').tap()
  await page.locator('#menu').getByText(/Realtime|מצב זמן אמת/).tap()
  assert.equal(await page.locator('.rtTalk').getAttribute('aria-pressed'),'true')
  assert(await page.locator('.rtStartVoice').isVisible())
+ await checkLine()
  assert(!await page.locator('.rtSample,.rtNudge:visible,.rtStock:visible').count())
  assert.equal(await page.evaluate(()=>visualWire.some(m=>m.mic)),false)
  await page.locator('.rtEdit').tap()
@@ -54,6 +67,7 @@ async function run(b,html,dir,width){
  await page.locator('.rtTalk').tap()
  await page.locator('.rtStartVoice').tap({timeout:3400})
  await page.waitForFunction(()=>visualWire.some(m=>m.mic),null,{timeout:2200})
+ await checkLine()
  await page.evaluate(()=>{
   const send=payload=>deviceEvent('realtime',JSON.stringify(payload))
   const check=(ok,label)=>{if(!ok)throw Error(label)}
@@ -74,6 +88,7 @@ async function run(b,html,dir,width){
   const contract=JSON.parse(latest().instructions.split('Current layout capabilities: ')[1])
   check(contract.direction===document.querySelector('#stage').dir && contract.revision===0 &&
     contract.regions.search.ranges.radius[1]===24 && !latest().instructions.includes('searchBox'),'fast contract')
+  check(contract.regions.search.events.includes('listScroll'),'event index')
   const before=command({op:'catalog'})
   check(before.regions.includes('search'),'find')
   const port=command({op:'inspect',name:'marks'})
@@ -117,10 +132,12 @@ async function run(b,html,dir,width){
  await page.locator('.rtEdit').tap()
  await page.locator('.rtStock').tap()
  await page.locator('.rtClose').tap()
+ assert(!await page.locator('#stage[data-line-surface]').count())
+ assert(await page.locator('#appDock').isVisible())
  await page.waitForFunction(()=>!document.querySelector('#inbox').hasAttribute('data-visual-preview'))
  await page.waitForTimeout(350)
  assert.deepEqual(failures,[])
- // A conditional design only becomes interactive after the preview closes.
+ // Test a conditional design before committing, and after closing.
  // Check the real, editable field and the restored signed defaults.
  await page.locator('#inboxMore').tap()
  await page.locator('#menu').getByText(/Realtime|מצב זמן אמת/).tap()
@@ -135,7 +152,7 @@ async function run(b,html,dir,width){
   const test=['all','searchFocus',['not','selectorOpen']]
   const effect={height:4,color:'#7c9aff',curve:['mul',['sin',['mul',11,'x']],['cos',['mul',18,'x']]]}
   const changes={marks:{from:['all','unread',['not','muted']],effect},
-    shelf:{spacing:9},search:{radius:8,when:[
+    shelf:{spacing:9},search:{radius:8,effect,during:['recent','listScroll',200],when:[
     {if:test,set:{radius:17,effect}},
     {if:['all',test,'landscape'],set:{effect:{...effect,height:2}}}
   ]}}
@@ -145,9 +162,33 @@ async function run(b,html,dir,width){
   return JSON.parse(visualWire.find(m=>m.item?.call_id==='focus-test').item.output)
  })
  assert(delivered.applied,JSON.stringify(delivered))
+ const previewInput=page.locator('#searchBox')
+ const sentBeforeFocus=await page.evaluate(()=>visualWire.length)
+ await page.locator('#sourceStrip .sourceRail').evaluate(rail=>{
+  rail.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch',pointerId:224}))
+  rail.dispatchEvent(new Event('scroll'))
+  rail.dispatchEvent(new PointerEvent('pointercancel',{bubbles:true,pointerType:'touch',pointerId:224}))
+ })
+ assert(await page.locator('.rtShade[data-voice]').isVisible())
+ assert.equal(await page.locator('#inbox .lookup').evaluate(el=>getComputedStyle(el,'::after').content),'none')
+ await previewInput.tap({timeout:2500})
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('#inbox .lookup'),'::after').height==='4px',null,{timeout:2200})
+ await page.evaluate(w=>deviceInsets(w,844,24,16,316),width)
+ await checkLine()
+ assert(await page.locator('.rtSave').evaluate(el=>el.getBoundingClientRect().bottom<=844-316+1))
+ assert(await previewInput.evaluate(el=>el===document.activeElement))
+ await page.evaluate(w=>deviceInsets(w,844,24,16,0),width)
+ await previewInput.blur()
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('#inbox .lookup'),'::after').content==='none',null,{timeout:2500})
+ assert.equal(await page.evaluate(()=>visualWire.length),sentBeforeFocus)
  await page.locator('.rtSave').tap()
  await page.locator('.rtClose').tap()
  const search=page.locator('#searchBox')
+ const readPulse=()=>page.evaluate(()=>getComputedStyle(document.querySelector('#inbox .lookup'),'::after').content!=='none')
+ await page.waitForFunction(()=>!document.querySelector('#inbox').hasAttribute('data-vpulse-list-200'))
+ await page.locator('#contacts').dispatchEvent('scroll')
+ assert(await readPulse(),'saved event without an open session')
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('#inbox .lookup'),'::after').content==='none',null,{timeout:1800})
  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#inbox .lookup')).borderRadius==='8px',null,{timeout:2600})
  assert.equal(await page.locator('.sourceShelf').evaluate(el=>getComputedStyle(el).display),'grid')
  assert.equal(await page.locator('.sourceShelf').evaluate(el=>getComputedStyle(el).rowGap),'9px')

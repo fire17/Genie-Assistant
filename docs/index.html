@@ -4284,12 +4284,12 @@ function activate(d,byVoice,frames=[],origin=195,phraseFrames=0){
  if(byVoice)chime(s);
  link(s)
 }
-function start(kind,ctx,origin,shared=null){
+function start(kind,ctx,origin,shared=null,visualCall=null){
  // Wake and tap share this entry. Keep actual tasks (including drafts) in place.
  if(kind==='live'&&(visibleTool==='actions'||by('utilityHost').querySelector('[data-alarm-sample]')||stage.hasAttribute('data-sample')))hideUtilities();
  if(silent)preview(false);
  inputs=meters();touched=origin;opened=clock();elapsedMotion=0;
- const s=call={kind,ctx,shared,ai:monitor(ctx),user:shared?.user||monitor(ctx),until:0,ready:false,generating:false,sources:new Set(),queue:[]};
+ const s=call={kind,ctx,shared,visualCall,ai:monitor(ctx),user:shared?.user||monitor(ctx),until:0,ready:false,generating:false,sources:new Set(),queue:[]};
  s.speaker=ctx.createGain();s.speaker.gain.value=geniePrefs.volume()/100;
  s.ai.node.connect(s.speaker).connect(ctx.destination);
  ui();label('מתחילה…','#d0bafc');
@@ -4383,7 +4383,7 @@ function meterLevel(key,indicator,value){
  by(indicator).style.setProperty('--volume',value.toFixed(2))
 }
 function stripCovered(){
- return stage.hasAttribute('data-peer')||stage.hasAttribute('data-wa-screen')||
+ return (stage.hasAttribute('data-peer')&&!stage.hasAttribute('data-line-surface'))||stage.hasAttribute('data-wa-screen')||
   stage.hasAttribute('data-setup')||document.documentElement.hasAttribute('data-chat-cover')
 }
 function idleStripHidden(){
@@ -4436,7 +4436,7 @@ function draw(){
  if(!active&&!amount&&!burst&&idleStripHidden()){
   if(stripCovered()){
    parked=true;cancelAnimationFrame(next);
-   coverWatch.observe(stage,{attributeFilter:['data-peer','data-wa-screen','data-setup','data-gc','data-native-strip','data-open']});
+   coverWatch.observe(stage,{attributeFilter:['data-peer','data-line-surface','data-wa-screen','data-setup','data-gc','data-native-strip','data-open']});
    coverWatch.observe(document.documentElement,{attributeFilter:['data-chat-cover']})
   }
   return
@@ -24699,12 +24699,12 @@ function latestButton(history,field,returnToTail){
 // Agent windows can discard old rows as replies arrive. Preserve the visible
 // message and its offset, rather than a scrollTop relative to the old window.
 // Only the room's bounded render window is referenced, never message contents.
-function latestTracker(history,field,seen,inspectVisible,pagesMode){
+function latestTracker(history,field,seen,inspectVisible,pagesMode,exposed){
  const {jump,update}=latestButton(history,field,pagesMode?.latest),pending=new Map();
  const gap=()=>history.scrollHeight-history.clientHeight-history.scrollTop;
  const key=row=>row?.dataset.id?(row.classList.contains('mine')?'m':'r')+row.dataset.id:'';
  let frame=0,closed=false,atEnd=true,lastTop=0,findAnchor=null;
- const visible=()=>!closed&&!findAnchor&&!document.hidden&&history.isConnected&&!history.inert&&history.clientHeight>0;
+ const visible=()=>!closed&&!findAnchor&&!document.hidden&&history.isConnected&&!history.inert&&(!exposed||exposed())&&history.clientHeight>0;
  function queueTail(until,limit=Infinity){
   const added=[];
   for(let el=history.lastElementChild;el&&key(el)!==until&&added.length<limit;el=el.previousElementSibling)
@@ -27601,11 +27601,11 @@ function createAgentTrees(t){
 
 // A visual layer over the currently installed UI. The signed page owns every
 // renderer and validation rule. New compositions never carry executable JS.
-function createRealtime(link,chatFor){
+function createRealtime(link,chatFor,refreshRoom){
  // A rule names host-owned UI states. It cannot query values, run handlers,
 // create selectors or subscribe to message data. The browser re-evaluates
 // selectors locally and removing the parent sheet removes every rule.
-function visualPredicate(states) {
+function visualPredicate(states, recent) {
   const invalid = reason => { throw new Error(reason) }
   let budget = 48
   function predicate(expr, depth = 0) {
@@ -27616,6 +27616,7 @@ function visualPredicate(states) {
     }
     if (!Array.isArray(expr)) invalid('behavior-test')
     const [op,...terms] = expr
+    if (op === 'recent' && recent && terms.length === 2) return recent(...terms)
     if (op === 'not' && terms.length === 1) return ':not('+predicate(terms[0],depth+1)+')'
     if ((op !== 'all' && op !== 'any') || terms.length < 2 || terms.length > 6)
       invalid('behavior-test')
@@ -27639,6 +27640,81 @@ function compileVisualBehavior({scope, states, rules, render}) {
     const condition = predicate(rule.if)
     return render(scope+':where('+condition+')',rule.set,index)
   }).join('\n')
+}
+
+// Temporal inputs can gate an existing drawing. They cannot resize a
+// scroller, feed their own source, switch controls or expose event data.
+function visualWindow({events,states},test,plan) {
+  function recent(key,ms) {
+    if (!events || typeof key !== 'string' || !Object.hasOwn(events,key) ||
+        !Number.isInteger(ms) || ms < 100 || ms > 5000) throw new Error('event')
+    const source = events[key]
+    const attr = 'data-vpulse-'+source.id+'-'+ms
+    if (!plan.has(attr) && plan.size >= 8) throw new Error('event-budget')
+    if (plan.has(attr) && plan.get(attr).source !== source) throw new Error('event-conflict')
+    plan.set(attr,{source,ms})
+    return '['+attr+']'
+  }
+  return ':where('+visualPredicate(states,recent)(test)+')'
+}
+
+// Only the signed host supplies event adapters. Adapters emit a pulse without
+// a payload. One source may drive several independently replaceable views.
+function visualSubscriptions(root, guard) {
+  let active = new Map()
+  function connect(attr,{source,ms}) {
+    const controller = new AbortController()
+    const {signal} = controller
+    let until = 0, timer
+    function release() {
+      controller.abort()
+      clearTimeout(timer)
+      root.removeAttribute(attr)
+    }
+    function expire() {
+      if (signal.aborted) return
+      const left = until - performance.now()
+      if (left > 0) { timer = setTimeout(expire,Math.ceil(left)); return }
+      timer = undefined
+      root.removeAttribute(attr)
+    }
+    function pulse() {
+      if (signal.aborted) return
+      // A delayed expiry timer must not extend a live editing grant.
+      try { guard?.() } catch { return }
+      if (!root.isConnected || root.ownerDocument.hidden) return
+      until = performance.now() + ms
+      if (timer !== undefined) return
+      root.setAttribute(attr,'')
+      timer = setTimeout(expire,ms)
+    }
+    try { source.listen(root,pulse,signal) }
+    catch { release(); throw new Error('event-unavailable') }
+    return {release,source}
+  }
+  return {
+    // The locally saved display keeps no reference to the voice grant.
+    freeze() { guard = null },
+    swap(plan) {
+      const next = new Map()
+      try {
+        for (const [attr,config] of plan || []) {
+          const current = active.get(attr)
+          if (current && current.source !== config.source) throw new Error('event-conflict')
+          next.set(attr,current || connect(attr,config))
+        }
+      } catch (err) {
+        for (const [attr,subscription] of next) if (!active.has(attr)) subscription.release()
+        throw err
+      }
+      for (const [attr,subscription] of active) if (!next.has(attr)) subscription.release()
+      active = next
+    },
+    close() {
+      for (const subscription of active.values()) subscription.release()
+      active.clear()
+    }
+  }
 }
 
 // Local preview engine. Only the trusted host owns nodes, selectors, data and actions.
@@ -27687,12 +27763,12 @@ const openVisualSession = (() => {
     }
   }
 
-  function rules(scope, region, change, id, steps=48) {
+  function rules(scope, region, change, id, steps=48, plan) {
     if (region.states && Object.hasOwn(change,'when')) {
       const {when,...base} = change
-      const css = Object.keys(base).length ? rules(scope,region,base,id,steps) : ''
+      const css = Object.keys(base).length ? rules(scope,region,base,id,steps,plan) : ''
       const reactive = compileVisualBehavior({scope,states:region.states,rules:when,
-        render:(target,set,index)=>rules(target,region,set,id+'b'+index,steps)})
+        render:(target,set,index)=>rules(target,region,set,id+'b'+index,steps,plan)})
       return css+'\n'+reactive
     }
     const {selector, slots, axis, parameters, decoration} = region
@@ -27707,7 +27783,7 @@ const openVisualSession = (() => {
     const pieces = []
     const slotNames = Object.keys(slots || {})
     const keys = Object.keys(parameters || {})
-    object(change,[...keys,...(region.signals?['from']:[]),...(slots?['order']:[]),...(decoration?['effect']:[])])
+    object(change,[...keys,...(region.signals?['from']:[]),...(slots?['order']:[]),...(decoration?['effect']:[]),...(region.events?['during']:[])])
     if (!Object.keys(change).length) fail('empty-change')
     // A transparent wrapper cannot apply a gap by itself. When only a gap
     // is requested, materialize the host's original arrangement.
@@ -27730,6 +27806,7 @@ const openVisualSession = (() => {
       const n = number(change[key],lo,hi)
       pieces.push(target+'{'+prop+':'+n+'px}')
     }
+    if (Object.hasOwn(change,'during') && !change.effect) fail('missing-effect')
     if (Object.hasOwn(change,'effect')) {
       const effect = change.effect
       object(effect,['height','color','curve','period'])
@@ -27743,7 +27820,8 @@ const openVisualSession = (() => {
         return target+'::before{content:"";position:absolute;inset-block:17%;inset-inline-start:1px;width:'+
           height+'px;pointer-events:none;opacity:.85;background:'+color+';clip-path:'+plot(0,steps,true)+'}'
       }
-      const layer = target+'::after'
+      const condition = change.during == null ? '' : visualWindow(region,change.during,plan)
+      const layer = scope+condition+' '+selector+match+'::after'
       pieces.push(layer+'{content:"";position:absolute;inset: auto 12% 0;height:'+height+
         'px;pointer-events:none;opacity:.7;animation:none;background:'+color+';clip-path:'+plot(0,steps)+'}')
       if (effect.period !== undefined) {
@@ -27771,9 +27849,10 @@ const openVisualSession = (() => {
       if(frame!==undefined)cancelAnimationFrame(frame)
       frame=idle=undefined
     }
-    function render(id,spec,steps) {
+    let bindings
+    function render(id,spec,steps,plan=new Map()) {
       return Object.entries(spec).map(([name,edit],i)=>
-        rules('['+attr+'="'+id+'"]',regions[name],edit,id+'x'+i,steps)).join('\n')
+        rules('['+attr+'="'+id+'"]',regions[name],edit,id+'x'+i,steps,plan)).join('\n')
     }
     function refine(next) {
       if (!window.requestIdleCallback || !window.cancelIdleCallback || next.refined ||
@@ -27803,6 +27882,7 @@ const openVisualSession = (() => {
     function close() {
       if (closed) return
       closed = true
+      bindings?.close()
       stopRefining()
       clearTimeout(timer)
       signal.removeEventListener('abort',close)
@@ -27849,26 +27929,28 @@ const openVisualSession = (() => {
       const id = 'view'+(++serial)
       if (JSON.stringify(spec).length>8192) fail('budget')
       if (Object.values(spec).reduce((n,c)=>n+(Array.isArray(c.when)?c.when.length:0),0)>8) fail('behavior-budget')
-      const css = render(id,spec,48)
+      const plan = new Map()
+      const css = render(id,spec,48,plan)
       const sheet = root.ownerDocument.createElement('style')
       sheet.textContent = css
       root.ownerDocument.head.append(sheet)
       if (!sheet.sheet || (css && !sheet.sheet.cssRules.length)) {sheet.remove();fail('style-blocked')}
       sheets.set(id,sheet)
-      pending.set(id,{id,spec,last,offset:current.offset})
+      pending.set(id,{id,spec,plan,last,offset:current.offset})
       if (pending.size>3) pending.delete(pending.keys().next().value)
       prune()
       return id
     }
     function show(next) {
       if (next.id && !sheets.get(next.id)?.isConnected) fail('missing-style')
+      if (next.plan?.size && !bindings) bindings = visualSubscriptions(root,guard)
+      bindings?.swap(next.plan)
       stopRefining()
       if (next.id) root.setAttribute(attr,next.id)
       else root.removeAttribute(attr)
       if (shift && shift.read()!==next.offset) shift.write(next.offset)
       revision++
       pending.clear()
-      prune()
       refine(next)
     }
     function apply(id) {
@@ -27877,10 +27959,11 @@ const openVisualSession = (() => {
       commit(next)
     }
     function commit(next) {
+      show(next)
       history.splice(index+1,history.length,next)
       if (history.length>12) history.shift()
       index = history.length-1
-      show(next)
+      prune()
     }
     function call(input) {
       try {
@@ -27900,7 +27983,7 @@ const openVisualSession = (() => {
           const rect = node?.getBoundingClientRect()
           const bounds = rect ? [rect.x,rect.y,rect.width,rect.height].map(Math.round) : null
           const ranges = Object.fromEntries(Object.entries(region.parameters || {}).map(([k,v])=>[k,v.slice(1)]))
-          return {revision,...(region.signals?{signals:Object.keys(region.signals)}:{}),...(region.states?{states:Object.keys(region.states)}:{}),role:region.role,axis:region.axis,slots:Object.keys(region.slots||{}),
+          return {revision,...(region.events?{events:Object.keys(region.events)}:{}),...(region.signals?{signals:Object.keys(region.signals)}:{}),...(region.states?{states:Object.keys(region.states)}:{}),role:region.role,axis:region.axis,slots:Object.keys(region.slots||{}),
             bounds,ranges,direction:node && getComputedStyle(node).direction,
             decorationHeight:region.decoration,edit:structuredClone(history[index].spec[q.name] || {})}
         }
@@ -27928,7 +28011,7 @@ const openVisualSession = (() => {
           case 'undo': case 'redo': {
             const target = index+(q.op==='undo'?-1:1)
             if (!history[target]) fail('history-limit')
-            show(history[target]);index = target
+            show(history[target]);index = target;prune()
             break
           }
           case 'stock': {
@@ -27951,9 +28034,13 @@ const openVisualSession = (() => {
       if (!selected.id) {close();return ()=>{}}
       const sheet = sheets.get(selected.id)
       sheets.delete(selected.id)
+      const retained = bindings
+      retained?.freeze()
+      bindings = undefined
       close()
       root.setAttribute(attr,selected.id)
       return ()=>{
+        retained?.close()
         if(root.getAttribute(attr)===selected.id) root.removeAttribute(attr)
         sheet.remove()
       }
@@ -27967,6 +28054,15 @@ const openVisualSession = (() => {
 
 // Host-owned surface bindings. Unknown surfaces stay on their signed renderer.
 // Match only ordinary inbox entries. Keep the release banner outside custom ordering.
+// Delegate at the stable host boundary so replacing a list never leaves a
+// listener on the old node. No text, scroll position or raw event escapes.
+function scrollSource(id,selector) {
+  return {id,listen(root,pulse,signal) {
+    root.addEventListener('scroll',event=>{
+      if (event.target.matches?.(selector)) pulse()
+    },{capture:true,passive:true,signal})
+  }}
+}
 const inboxVisualRegions = {
   shelf: {
     role:'inbox navigation', needsGrid:true, selector:'.sourceShelf:has(> #sourceStrip:not([hidden])):not(:has(#releaseBanner:not([hidden])))',
@@ -27981,6 +28077,7 @@ const inboxVisualRegions = {
   },
   search: {
     role:'search input container', selector:'.lookup:has(> #searchBox)',
+    events:{listScroll:scrollSource('list','#contacts'),sourceScroll:scrollSource('sources','.sourceRail')},
     parameters:{radius:['border-radius',0,24]}, decoration:6
   },
   rows: {
@@ -28022,6 +28119,9 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
       '[add,a,b], [sub,a,b], [mul,a,b]. Output range -1..1. Example ["sin",["mul",14,"x"]]. '+
       'For behavior that responds locally to state, a region can include when:[{if:test,set:fields}]. '+
       'Use searchFocus, selectorOpen, landscape, rtl or nested ["all",a,b], ["any",a,b], ["not",a]. '+
+      'On regions with events use during:["recent",event,milliseconds] alongside effect to show it briefly. '+
+      'Combine with state tests using all/any/not. Retarget by changing only during, null to clear it. '+
+      'Use 100..5000 ms after the latest event. listScroll is the inbox, sourceScroll the channel rail. '+
       'Use numeric fields or effect in set. At most four rules per region. Last matching field wins. '+
       'For row marks use marks:{from:test,effect:{height:1..6,color:"#RRGGBB",curve:expression}}. '+
       'Test only the displayed row flags, not provider-wide settings. Use the same logic. No period or when. '+
@@ -28159,6 +28259,38 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
     }
   }
   return {event,reply(){},adopt(){},audible:()=>alive()&&!speaking&&!active?.discard,close}
+}
+
+// The host owns one canvas. The content below it owns its own geometry.
+// Keep measurement independent of the list that consumes the available space.
+function mountLineSurface(stage,content,onLeave,keepOpen=()=>false){
+ const lifetime=new AbortController(),{signal}=lifetime;
+ let height=-1;
+ function sync(){
+  if(signal.aborted||!content.isConnected)return;
+  const next=content.offsetHeight;
+  if(next===height)return;
+  height=next;
+  stage.style.setProperty('--line-height-px',height+'px')
+ }
+ const resize=new ResizeObserver(sync);
+ stage.setAttribute('data-line-surface','');
+ sync();
+ resize.observe(content,{box:'border-box'});
+ // The surface can permit interaction with a displayed host control.
+ // Only the host chooses the exceptions. The model cannot expand them.
+ function outside(e){
+  if(!content.contains(e.target)&&!keepOpen(e))onLeave()
+ }
+ stage.addEventListener('pointerdown',outside,{capture:true,signal});
+ stage.addEventListener('click',outside,{capture:true,signal});
+ return ()=>{
+  if(signal.aborted)return;
+  lifetime.abort();
+  resize.disconnect();
+  stage.removeAttribute('data-line-surface');
+  stage.style.removeProperty('--line-height-px')
+ }
 }
 
  const l=inboxLabel,storage='genie.ui.library.v1',lifetime=20*60*1000;
@@ -28407,6 +28539,7 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
     // Only host-defined identifiers, enums and numbers. Never serialize DOM text.
     const regions=Object.fromEntries(Object.entries(inboxVisualRegions).map(([name,r])=>[name,{
      slots:Object.keys(r.slots||{}),
+     ...(r.events?{events:Object.keys(r.events)}:{}),
      ranges:Object.fromEntries(Object.entries(r.parameters||{}).map(([key,p])=>[key,p.slice(1)])),
      ...(r.signals?{signals:Object.keys(r.signals)}:{states:Object.keys(r.states||{})}),
      decorationHeight:r.decoration
@@ -28506,6 +28639,7 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
  function peek(show){
   if(!modal)return;
   modal.toggleAttribute('data-peek',show);
+  if(!show&&room)refreshRoom?.();
   const toggle=modal.querySelector('.rtPeek');
   toggle.setAttribute('aria-pressed',String(show));
   toggle.textContent=show?l('חזרה לעריכה','Back to editor'):l('תצוגת רשימת השיחות','Preview inbox');
@@ -28518,10 +28652,13 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
    focusTarget.focus({preventScroll:true})
   }
  }
+ let releaseSurface;
  function close(){
   if(!modal)return false;
   const voice=live?.voice;
+  releaseSurface?.();releaseSurface=null;
   modal.remove();modal=null;
+  if(room)refreshRoom?.();
   if(!live||voice)end();
   if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});
   previousFocus=null;return true
@@ -28548,7 +28685,7 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
   if(modal||!stage.classList.contains('in-chat')||glass.inert)return;
   previousFocus=document.activeElement;
   const shade=modal=node('div','rtShade'),sheet=node('section','rtSheet'),bar=node('div','rtBar');
-  sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');
+  sheet.setAttribute('role','region');
   const title=node('h2','',l('מצב זמן אמת','Realtime'));title.id='rtTitle';sheet.setAttribute('aria-labelledby',title.id);
   const closeButton=btn('×','rtClose',close);closeButton.setAttribute('aria-label',l('סגירה','Close'));
   const tag=node('span','rtStatus');tag.setAttribute('role','status');
@@ -28585,12 +28722,13 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
   const save=btn(l('שמירה כברירת מחדל','Set as default'),'rtSave',()=>setHome(layer));
   const stop=btn(l('סיום','Finish'),'rtEnd',end);
   const undo=btn(l('ביטול','Cancel'),'rtUndo',()=>{end();selectedView=undefined;restoreView();paint(library.home)});
-  const talkTab=btn(l('שיחה','Talk'),'rtTalk',()=>select(false,true));
+  const talkTab=btn(l('קול','Voice'),'rtTalk',()=>select(false,true));
   tabs.append(talkTab,edit,history);foot.append(undo,stop,stock,save);
   function select(browse,talk=false){
    const canTalk=!live&&voiceAvailable();
    talk=talk&&canTalk;
    shade.toggleAttribute('data-conversation',talk);
+   if(!talk&&room)refreshRoom?.();
    talkTab.hidden=!canTalk;
    talkTab.setAttribute('aria-pressed',String(talk));
    title.textContent=talk?l('מה לשנות בתיבה?','What would you change?'):l('מצב זמן אמת','Realtime');
@@ -28643,14 +28781,14 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
    sync()
   }
   sheet.append(bar,toolbar,fine,tabs,body,foot);shade.append(sheet);glass.append(shade);peek(false);
-  shade.onclick=e=>{if(e.target===shade)close()};
-  shade.onkeydown=e=>{
-   if(e.key!=='Tab')return;
-   const all=[...sheet.querySelectorAll('button:enabled,input,select,summary')].filter(el=>el.getClientRects().length);
-   if(e.shiftKey&&document.activeElement===all[0]){e.preventDefault();all.at(-1)?.focus()}
-   if(!e.shiftKey&&document.activeElement===all.at(-1)){e.preventDefault();all[0]?.focus()}
-  };
-  select(false,true);closeButton.focus({preventScroll:true})
+  select(false,true);
+  releaseSurface=mountLineSurface(stage,shade,close,e=>{
+   // Test focus rules and scroll the preview before saving. A navigation
+   // tap still closes the voice grant before the destination opens.
+   if(!live?.voice||room)return false;
+   return e.target===search||(e.type==='pointerdown'&&(box.contains(e.target)||e.target.closest?.('#sourceStrip .sourceRail')))
+  });
+  closeButton.focus({preventScroll:true})
  }
  function background(){
   if(!document.hidden&&stage.classList.contains('in-chat'))return;
@@ -28679,8 +28817,11 @@ window.agentPeer=(()=>{
  const source=s=>({telegram:'Telegram',gmail:'Gmail',assistants:t('ספקי AI','AI providers')}[s]);
  const glyph=agentImage('#355fa8','#85ffed','#e6bbff','<path d="M30 9Q31 31 53 32Q31 33 30 55Q29 33 7 32Q29 31 30 9Z" stroke="#fff"/><path d="M47 9v12m-6-6h12" stroke="#fff" stroke-width="2"/>');
  const trees=createAgentTrees(t);
- const link=createChatLink({changed,design:(p,m)=>realtime.receive(p,m),reading:p=>!glass.querySelector('.rtShade[data-peek]')&&!window.geniePrivacy?.incognito()&&view==='chat'&&person===p&&pane.querySelector('.gcStream')?.latest?.following(),expired:()=>fail(true),failed:()=>fail(false)});
- const realtime=createRealtime(link,p=>open(row(p)));
+ // The room remains mounted while the live inbox covers it. Layout height
+ // alone cannot establish that incoming messages were actually displayed.
+ const exposed=()=>!glass.querySelector('.rtShade:is([data-peek],[data-conversation])');
+ const link=createChatLink({changed,design:(p,m)=>realtime.receive(p,m),reading:p=>!window.geniePrivacy?.incognito()&&view==='chat'&&person===p&&pane.querySelector('.gcStream')?.latest?.following(),expired:()=>fail(true),failed:()=>fail(false)});
+ const realtime=createRealtime(link,p=>open(row(p)),()=>pane.querySelector('.gcStream')?.latest?.refresh());
  window.genieRealtime={open:realtime.open,back:realtime.back};
  let person=null,view='',scope,epoch=0,line='',recording,track,url;
  const draftTimes=new WeakMap(),drafts=new Map(),pendingRefresh=new Map(),voiceDrafts=new WeakMap();
@@ -29509,7 +29650,7 @@ window.agentPeer=(()=>{
   };
   const rule=node('div','gcRule'),latest=latestTracker(stream,field,remaining=>{
    if(!window.geniePrivacy?.incognito()&&view==='chat'&&person===p&&p.unread>remaining){link.seen(p,remaining);window.genieWide?.refresh()}
-  });
+  },null,null,exposed);
   stream.latest=latest;
   rule.append(latest.jump);pane.append(stream,rule,edit);showReply(p);
   const saved=voiceDrafts.get(p);
@@ -31072,7 +31213,7 @@ const callSurface=(()=>{
   const assistant=call?.kind==='live'?call:null;
   if(assistant!==genieSession){
    genie?.remove();genie=null;genieSession=assistant;
-   if(assistant){
+   if(assistant&&!assistant.visualCall){
     genie=button('',()=>{if(call===assistant)stop(null,true)},'genieCallStop');
     genie.append(iconEl('mic'),node('bdi','','Genie'),glyph('callEnd'));
     genie.setAttribute('aria-label',l('סיום השיחה עם ג׳יני','End Genie voice'));
@@ -31087,7 +31228,7 @@ const callSurface=(()=>{
    }
    set(other.lastChild,(cellular.ringing?l('שיחה נכנסת','Ringing'):l('טלפון','Phone'))+' · '+cellular.count);
   }else{other?.remove();other=null}
-  const count=Number(!!lastCall)+Number(!!assistant)+(cellular?.count||0);
+  const count=Number(!!lastCall)+Number(!!genie)+(cellular?.count||0);
   strip.dir=stage.dir;
   strip.hidden=!strip.childElementCount;
   strip.setAttribute('aria-label',count+' '+l('שיחות','calls'));
@@ -41043,7 +41184,7 @@ function telegramAlerts(client,account,valid){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='0713129025f8bfe583a1',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='d6c1d0c74043c1d0d6d6',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

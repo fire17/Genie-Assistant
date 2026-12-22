@@ -20,9 +20,9 @@
 #glass[data-rt-wallpaper=plum]{--rtBg:radial-gradient(ellipse at top left,#56385d,transparent 72%),linear-gradient(160deg,#241e41,#141633)}
 #glass[data-rt-wallpaper=ocean]{--rtBg:radial-gradient(ellipse at top right,#1b6068,transparent 76%),linear-gradient(160deg,#123651,#121a35)}
 #glass[data-rt-wallpaper]>.refracted{background:var(--rtBg)}
-#stage:has(.rtShade) :is(#stripe,#voiceStrip,#gesture){visibility:hidden!important;pointer-events:none!important}
-#glass .rtShade{position:absolute;inset:0;z-index:28;display:flex;align-items:flex-end;justify-content:center;padding:clamp(6px,2%,18px);padding-bottom:max(8px,env(safe-area-inset-bottom),var(--safe-end,0px));background:#04081873;color:#fafaff;line-height:1.38}
-.rtSheet{min-height:0;max-height:93%;display:flex;flex-direction:column;overflow:hidden;isolation:isolate;width:min(100%,460px);border:1px solid #bce8ff35;border-radius:29px;background:radial-gradient(ellipse at 0 0,#2d5268,transparent 48%),linear-gradient(150deg,#1a2943,#1a1f38 76%,#2d274c);box-shadow:0 14px 48px #03061370;text-align:start;font-size:15px}
+#stage[data-line-surface] :is(#stripe,#appDock,#gesture){visibility:hidden!important;pointer-events:none!important}
+#glass .rtShade{position:absolute;inset:auto 0 0;z-index:28;display:flex;align-items:flex-end;justify-content:center;padding:16px 0 max(6px,env(safe-area-inset-bottom),calc(var(--safe-end,0px)*var(--ratio,1)));background:linear-gradient(transparent,#111c35c2 26px,#141e36ed);color:#fafaff;line-height:1.38}
+.rtSheet{min-height:0;display:flex;flex-direction:column;overflow:hidden;isolation:isolate;width:min(100%,660px);text-align:start;font-size:15px}
 .rtBar,.rtMeta,.rtTabs,.rtFoot,.rtStart,:is(.rtConsent,.rtViewConsent),.rtStep{display:flex;align-items:center;gap:8px}
 .rtBar{padding:15px 17px 11px;justify-content:space-between}
 .rtHeading{min-width:0}
@@ -93,7 +93,6 @@
 .rtToolbar{display:flex;align-items:center;gap:8px;margin:0 14px 8px}
 #glass .rtToolbar .rtPeek,.rtTarget{flex:1;background:#83edff10;color:var(--ice);border:1px solid #acf6ff30;border-radius:20px;min-width:0;min-height:37px;text-align:center;font:inherit;font-size:14px}
 .rtTarget{color-scheme:dark;padding:0 9px;background-color:#1c3044;display:none}
-#glass .rtShade[data-peek]{background:linear-gradient(transparent 47%,#050d2375)}
 .rtShade[data-peek] .rtSheet{max-height:60%}
 .rtShade[data-peek] .rtTarget{display:block}
 .rtFine{display:none}
@@ -136,7 +135,6 @@
 .rtShade[data-voice] .rtStatus{color:var(--ice)}
 #glass .rtShade[data-conversation] :is(.rtToolbar,.rtFoot),
 #glass .rtShade[data-voice] :is(.rtUndo,.rtStock){display:none}
-#glass .rtShade[data-conversation]{background:linear-gradient(transparent 28%,#0712259c)}
 #glass .rtShade[data-conversation] .rtStartVoice{min-height:50px;font-size:16px;font-weight:650;color:#13243e;border:0;background:linear-gradient(120deg,#91fff0,#c2ddff 53%,#efd4ff);margin:3px 0}
 #glass .rtShade[data-conversation] .rtStartVoice+p{text-align:center;text-wrap:balance}
 #glass .rtShade[data-conversation] .rtTabs button{min-width:0;padding-inline:5px}
@@ -146,3 +144,14 @@
  .rtShade[data-conversation] .rtBody{padding-block:0 5px}
 }
 .rtShade[data-voice] .rtStatus::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-inline-end:6px}
+
+/* One line separates the live inbox from its controls, also in peer preview. */
+#stage.in-chat[data-line-surface] #glass{--inbox-height:max(0px,calc(var(--view-height,844px) - var(--line-height-px)/var(--ratio,1) - 12px))}
+#stage.in-chat[data-line-surface]:not([data-setup],[data-native-strip],[data-wa-screen]) #voiceStrip{
+ top:calc(100% - var(--line-height-px));opacity:1!important;visibility:visible!important;pointer-events:none
+}
+#stage[data-line-surface] #glass .rtSheet{max-height:min(65vh,calc(100dvh - 108px));overflow:auto;overscroll-behavior:contain}
+#stage[data-line-surface] #glass .rtShade[data-voice] .rtSheet{display:flex}
+@media(prefers-reduced-motion:no-preference){
+ #stage.in-chat[data-line-surface] #voiceStrip{transition:top .2s cubic-bezier(.22,.72,.32,1)}
+}

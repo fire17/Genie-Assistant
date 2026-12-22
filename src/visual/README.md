@@ -13,7 +13,7 @@ The first implementation lets a user ask for a layout or a mathematical effect t
 
 Open Realtime from the inbox, or **Edit in real time** in a connected Codex conversation. Choose **Talk to Genie** to use the direct voice service. The phone starts a separate voice session without forwarding the open conversation or its draft. A spoken interruption cancels the prior response. A new request supersedes earlier edits, including delayed replies to paired messages. An unresponsive voice session closes without replaying speech.
 
-Ask for a line under search while it has focus and a thinner line in landscape. Save the preview locally, close the sheet, then focus and blur search to try the rule. The host supplies state names. Conditions are evaluated on the device and do not stream the input, state transitions or conversation text. Stock Genie restores the standard layout. See [the vision](VISION.md) for the wider scope.
+Ask for a line under search while it has focus and a thinner line in landscape. From the inbox, focus and blur search to try the rule before saving. The existing Magic Line rises above a docked control area. The regular call strip stays reserved for ordinary calls. The host measures the controls on resize and releases the observer on close. Leaving the inbox ends the voice preview. From a connected conversation, the underlying inbox remains read-only until you return to it. The host supplies state names. Conditions are evaluated on the device and do not stream the input, state transitions or conversation text. Stock Genie restores the standard layout. See [the vision](VISION.md) for the wider scope.
 
 ## Example
 
@@ -54,6 +54,25 @@ For example, pass these changes in successive requests using the latest revision
 
 The same drawing now follows unread rows without a mute indicator. These signals reflect the displayed conversation row, including any unified summary. They do not establish the mute setting on every linked account. Contact picker results have no bindings. Change just the effect to redraw it. The row marker stays inside the gutter, including in RTL. It is static, has no hit target and creates no JavaScript listener for each record. The first port covers existing inbox flags. New data types, provider subscriptions and active operations each require an explicit host contract.
 
+## Local event bindings
+
+A host can provide a named source with a stable ID and a synchronous `listen(root, pulse, signal)` method. It emits a pulse with no payload and releases on abort. The host owns the node mapping. A model sees only the available names. The source, the time window and the paint function are replaceable independently. For example, show a line while scrolling and for half a second afterwards when the selector is closed.
+
+```json
+{"op":"present","base":0,"changes":{"search":{
+  "effect":{"height":3,"color":"#8beaff","curve":["sin",["mul",12,"x"]]},
+  "during":["all",["not","selectorOpen"],["recent","listScroll",500]]
+}}}
+```
+
+Switch the event while preserving the drawing. Use the current base revision from the host.
+
+```json
+{"op":"present","base":1,"changes":{"search":{"during":["recent","sourceScroll",500]}}}
+```
+
+Preparing alternatives installs no listeners. Activation retains matching subscriptions and rolls back newly connected ones on setup failure. Only the active view owns listeners. A local save can retain them until the saved style is removed. Each of at most eight active windows has at most one timer. A new pulse extends its deadline without a render loop. The window lasts 100 to 5000 milliseconds. Setting `during` to null removes the condition. No event payload, activity count or hook is returned to the model. The signed inbox exposes list and source scrolling for a search decoration. Other surfaces need their own approved bindings.
+
 ## Progressive quality
 
 Prepare a complete usable view off the activation path. Switch a single scoped attribute without replacing the live inputs or calculating layout inside the swap. The host can resample a visible curve at higher resolution with spare time. A new revision cancels the old refinement. Reduced motion suppresses animation. Avoid switching the entire display when only one element changes.
@@ -76,4 +95,4 @@ python3 -B -m unittest android.lab.test_chat_connector android.lab.test_realtime
 
 The browser tests inject synthetic voice events and an in-memory peer. They exercise both reading directions, stale answers, turn interruption, permissions, ordinary inputs and scroll, preview history and recovery. Report activation time, layout, paint and the end-to-end speech path separately. A sub-millisecond activation target does not describe inference or display latency.
 
-Further work includes a real phone and speech test, a capability index spanning more screens, provider-independent data bindings, richer isolated drawing programs and device budgets, explicit optional image context, selectable local and remote models, automatic model effort selection, accessible focus order across rearrangements and personal version migration. A future promotion flow needs separate authorization for an exact reviewed version, a consenting audience, compatibility checks, signed release, staged rollout and rollback. The visual tool has no publishing authority.
+Synthetic speech checks with a live service applied three successive requests in English and Hebrew. They marked drafts, moved the same drawing to unread rows, then changed only the shape. Each turn checked the rendered rows, audio and a matching phrase in the reply. Further work includes physical microphone testing, a capability index spanning more screens, provider-independent data bindings, richer isolated drawing programs and device budgets, explicit optional image context, selectable local and remote models, automatic model effort selection, accessible focus order across rearrangements and personal version migration. A future promotion flow needs separate authorization for an exact reviewed version, a consenting audience, compatibility checks, signed release, staged rollout and rollback. The visual tool has no publishing authority.

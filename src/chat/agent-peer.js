@@ -5,8 +5,11 @@ window.agentPeer=(()=>{
  const source=s=>({telegram:'Telegram',gmail:'Gmail',assistants:t('ספקי AI','AI providers')}[s]);
  const glyph=agentImage('#355fa8','#85ffed','#e6bbff','<path d="M30 9Q31 31 53 32Q31 33 30 55Q29 33 7 32Q29 31 30 9Z" stroke="#fff"/><path d="M47 9v12m-6-6h12" stroke="#fff" stroke-width="2"/>');
  const trees=createAgentTrees(t);
- const link=createChatLink({changed,design:(p,m)=>realtime.receive(p,m),reading:p=>!glass.querySelector('.rtShade[data-peek]')&&!window.geniePrivacy?.incognito()&&view==='chat'&&person===p&&pane.querySelector('.gcStream')?.latest?.following(),expired:()=>fail(true),failed:()=>fail(false)});
- const realtime=createRealtime(link,p=>open(row(p)));
+ // The room remains mounted while the live inbox covers it. Layout height
+ // alone cannot establish that incoming messages were actually displayed.
+ const exposed=()=>!glass.querySelector('.rtShade:is([data-peek],[data-conversation])');
+ const link=createChatLink({changed,design:(p,m)=>realtime.receive(p,m),reading:p=>!window.geniePrivacy?.incognito()&&view==='chat'&&person===p&&pane.querySelector('.gcStream')?.latest?.following(),expired:()=>fail(true),failed:()=>fail(false)});
+ const realtime=createRealtime(link,p=>open(row(p)),()=>pane.querySelector('.gcStream')?.latest?.refresh());
  window.genieRealtime={open:realtime.open,back:realtime.back};
  let person=null,view='',scope,epoch=0,line='',recording,track,url;
  const draftTimes=new WeakMap(),drafts=new Map(),pendingRefresh=new Map(),voiceDrafts=new WeakMap();
@@ -835,7 +838,7 @@ window.agentPeer=(()=>{
   };
   const rule=node('div','gcRule'),latest=latestTracker(stream,field,remaining=>{
    if(!window.geniePrivacy?.incognito()&&view==='chat'&&person===p&&p.unread>remaining)link.seen(p,remaining)
-  });
+  },null,null,exposed);
   stream.latest=latest;
   rule.append(latest.jump);pane.append(stream,rule,edit);showReply(p);
   const saved=voiceDrafts.get(p);

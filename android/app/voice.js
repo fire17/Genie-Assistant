@@ -12,12 +12,11 @@ async function toggle(kind,origin=195,design=null){
  if(design&&(call||voiceNote||!inChatTask||!GenieHost.paired()))return false;
  if(call)return stop();
  if(voiceNote)return;
- const ctx=context(),s=start('live',ctx,origin);
+ const ctx=context(),s=start('live',ctx,origin,null,design);
  s.direct=(!!design||!deviceLinked)&&GenieHost.paired();
  s.linked=deviceLinked||s.direct;
  deviceFault='';
  if(design){
-  s.visualCall=design;
   s.turns=design.visualCall(msg=>GenieHost.control(JSON.stringify(msg)),
    msg=>s.ws?.onmessage?.({data:JSON.stringify(msg)}))
  }else if(s.direct)s.turns=deviceTurns(msg=>GenieHost.control(JSON.stringify(msg)),msg=>s.ws?.onmessage?.({data:JSON.stringify(msg)}),()=>{

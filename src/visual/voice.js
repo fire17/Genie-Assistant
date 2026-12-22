@@ -11,6 +11,9 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
       '[add,a,b], [sub,a,b], [mul,a,b]. Output range -1..1. Example ["sin",["mul",14,"x"]]. '+
       'For behavior that responds locally to state, a region can include when:[{if:test,set:fields}]. '+
       'Use searchFocus, selectorOpen, landscape, rtl or nested ["all",a,b], ["any",a,b], ["not",a]. '+
+      'On regions with events use during:["recent",event,milliseconds] alongside effect to show it briefly. '+
+      'Combine with state tests using all/any/not. Retarget by changing only during, null to clear it. '+
+      'Use 100..5000 ms after the latest event. listScroll is the inbox, sourceScroll the channel rail. '+
       'Use numeric fields or effect in set. At most four rules per region. Last matching field wins. '+
       'For row marks use marks:{from:test,effect:{height:1..6,color:"#RRGGBB",curve:expression}}. '+
       'Test only the displayed row flags, not provider-wide settings. Use the same logic. No period or when. '+

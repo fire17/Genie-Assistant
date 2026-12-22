@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-22 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 173/489 done · 89% complete · 271/484 good or verified
+**Current work** · 173/490 done · 89% complete · 272/485 good or verified
 
 **Future scope** · 18 requests
 
@@ -1043,7 +1043,7 @@ Rank 1 · P0 · 1/23 done · 85% complete · 7/23 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 30/67 done · 88% complete · 43/66 good or verified
+Rank 4 · P0 · 30/68 done · 88% complete · 44/67 good or verified
 
 ### Independent build and delivery
 
@@ -1185,21 +1185,23 @@ Rank 2 · P0 · 22/42 done · 91% complete · 26/41 good or verified
 
 ### Realtime editing and personal versions
 
-Rank 4 · P0 · 0/8 done · 53% complete · 7/8 good or verified
+Rank 4 · P0 · 0/9 done · 59% complete · 8/9 good or verified
 
 - [ ] **V020 · P1 · #2 · 84% · Looks good** — Manage personal versions of Genie alongside the official release in the app.
   - Device-local visual presets layer over the signed interface. The editor can preview a session revision, set a default, or switch to stock while retaining a favorite. Offline browser checks cover reload, rollback and RTL. Verify upgrades and storage limits on devices.
 - [ ] **V021 · P1 · #3 · 62% · Looks good** — Let each person request new features or change their own experience from inside Genie.
   - An opted-in foreground Codex chat can preview a constrained visual request. Typed properties cover colors, text, bubbles, spacing, backgrounds and the inbox preview. Other feature requests and code changes remain separate. Check a live paired phone after both ends update.
-- [ ] **R-UI-EMERGENCE · P1 · #4 · 45% · Looks good** — Let Genie compose a new behavior during a conversation from authorized events, data and actions, preview it live, refine it by interruption and let the owner keep or undo it across surfaces.
-  - The first binding selects local inbox flags independently from the drawing. Packaged and synthetic tests cover reusing a mark on a new source, changing only its shape, fresh records on undo, contact picker exclusion, a second host and revocation. Hebrew and English fixtures combine search focus, a closed selector and orientation with a generated curve, then test focus after saving and restore stock. Other surfaces, action workflows, on-device inference and shared promotion remain open.
+- [ ] **R-UI-EMERGENCE · P1 · #4 · 50% · Looks good** — Let Genie compose a new behavior during a conversation from authorized events, data and actions, preview it live, refine it by interruption and let the owner keep or undo it across surfaces.
+  - Packaged inbox tests cover host-projected row flags, conditional curves, focus and a saved local scroll effect. Synthetic voice turns move the same drawing between the list and channel rail without transmitting scroll events. Isolated tests cover independent redraws, a second host, failed subscriptions, stale events, expiry, undo and revocation. Real phone use, broader surfaces, authorized actions, local inference and promotion remain open.
 - [ ] **R-UI-STREAM · P1 · #5 · 85% · Looks good** — Stream successive UI changes from a phone-started Realtime session to one client, selected clients or all eligible clients. Use a reusable mechanism for UI components, starting with moving the inbox selector while viewing the inbox. Preserve independent personal defaults after official updates.
   - A shared editor catalog covers eight visual properties including Android selector placement. Synthetic tests cover consecutive frames on a visible inbox, restoration, stale edits, group opt-in, scoped delivery, expiry and revocation. The installed helper and the signed 244 UI acknowledged six successive position edits per language over an isolated transport, then closed the session. The signed 245 ARM64 page passed Hebrew and English tests for local two-pixel nudges, bounds, undo via saved revisions and no extra network message. Relative peer commands require an updated helper. Additional component coverage, cross-host targeting and a physical phone session are pending.
 - [ ] **R-UI-SWAP · P1 · #6 · 44% · Looks good** — Let a model compose original layouts, visual functions and effects at runtime. Keep presentation independent of data bindings, events and actions. Preserve focus, scroll and active work while replacing views throughout Genie.
   - The signed 246 Android page passed isolated RTL and LTR inbox layout tests retaining the caret, draft, scroll and action targets. The next version adds independent static edge marks for the displayed unread, muted, pinned and draft flags. These are row indicators, not per-account provider facts. Full component coverage, general rendering and physical-device timing remain open.
-- [ ] **R-UI-VOICE · P1 · #7 · 54% · Looks good** — Edit while speaking to the same live model. Inspect only the relevant component, author, observe and refine across turns, with or without a screenshot. Offer the same capabilities to an explicitly authorized connected agent and future local models.
-  - With connected voice support, Android opens Talk to Genie above the inbox. The microphone requires a tap. A compact index describes allowed regions and the last numeric edit. Inspection expands one branch without reading messages. Synthetic speech in Hebrew and English changed and confirmed the measured radius. One earlier Hebrew run missed by one pixel. After tightening the instruction a two-step Hebrew trial applied 8 then 12 and spoke the final value. Offline checks cover follow-ups, interruption, access withdrawal and denial of unrelated actions. Verify repeatability on real devices and the active paired runtime. Optional image context and further model adapters remain open.
-- [ ] **R-UI-PROGRESS · P1 · #8 · 39% · Looks good** — Show a polished first result immediately, then use extra computation only where it improves the live result. Preserve user choices and target sub-millisecond activation of prepared views.
+- [ ] **R-UI-LINE · P1 · #7 · 95% · Looks good** — Place Realtime controls below the existing active Magic Line. Raise the line without a modal window or an extra call strip pushing down the inbox. Preserve ordinary calls.
+  - A resize observer fits the original voice canvas to the control area. Synthetic packed Android checks verify painted pixels, steady header, search and list positions, return on exit, preview focus with the keyboard and no duplicate call strip. Incoming call controls still pass. Verify real microphone activity, rotation, keyboards and interruptions on a handset.
+- [ ] **R-UI-VOICE · P1 · #8 · 58% · Looks good** — Edit while speaking to the same live model. Inspect only the relevant component, author, observe and refine across turns, with or without a screenshot. Offer the same capabilities to an explicitly authorized connected agent and future local models.
+  - With connected voice support, Android opens Talk to Genie above the inbox. The microphone requires a tap. A compact index describes allowed regions and the last numeric edit. Inspection expands one branch without reading messages. Synthetic speech in Hebrew and English changed and confirmed the measured radius. One earlier Hebrew run missed by one pixel. After tightening the instruction a two-step Hebrew trial applied 8 then 12 and spoke the final value. Live synthetic three-turn Hebrew and English trials moved a drawing from drafts to unread rows and changed only the shape. Each turn checked the screen and spoken acknowledgement. Offline checks cover follow-ups, interruption, access withdrawal and denial of unrelated actions. Verify repeatability on real devices and the active paired runtime. Optional image context and further model adapters remain open.
+- [ ] **R-UI-PROGRESS · P1 · #9 · 39% · Looks good** — Show a polished first result immediately, then use extra computation only where it improves the live result. Preserve user choices and target sub-millisecond activation of prepared views.
   - A preloaded contract saves a discovery call. The renderer refines curves during idle time. The signed 246 page measured about 0.1 ms p95 for prepared activation in two 40-swap synthetic browser runs. Live speech timing varied from under a second to several seconds for multiple steps. Browser activation excludes screen paint. Measure real devices and connect live quality evaluation. Bounded extra effort and downgrade checks still use a synthetic evaluator.
 - [ ] **R-UI-PROMOTE · P0 · #1 · 12% · Needs testing** — Keep private versions and let an authorized superadmin promote a selected design to consenting test groups or the official app with review and rollback.
   - Preview revisions and defaults can be kept locally. Program edits carry no publishing rights. Selection of an exact revision, independent approval, cross-device compatibility, staged rollout and release rollback need an integrated workflow.

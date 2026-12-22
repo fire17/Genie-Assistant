@@ -1,5 +1,14 @@
 // Host-owned surface bindings. Unknown surfaces stay on their signed renderer.
 // Match only ordinary inbox entries. Keep the release banner outside custom ordering.
+// Delegate at the stable host boundary so replacing a list never leaves a
+// listener on the old node. No text, scroll position or raw event escapes.
+function scrollSource(id,selector) {
+  return {id,listen(root,pulse,signal) {
+    root.addEventListener('scroll',event=>{
+      if (event.target.matches?.(selector)) pulse()
+    },{capture:true,passive:true,signal})
+  }}
+}
 const inboxVisualRegions = {
   shelf: {
     role:'inbox navigation', needsGrid:true, selector:'.sourceShelf:has(> #sourceStrip:not([hidden])):not(:has(#releaseBanner:not([hidden])))',
@@ -14,6 +23,7 @@ const inboxVisualRegions = {
   },
   search: {
     role:'search input container', selector:'.lookup:has(> #searchBox)',
+    events:{listScroll:scrollSource('list','#contacts'),sourceScroll:scrollSource('sources','.sourceRail')},
     parameters:{radius:['border-radius',0,24]}, decoration:6
   },
   rows: {

@@ -58,12 +58,12 @@ function latestButton(history,field,returnToTail){
 // Agent windows can discard old rows as replies arrive. Preserve the visible
 // message and its offset, rather than a scrollTop relative to the old window.
 // Only the room's bounded render window is referenced, never message contents.
-function latestTracker(history,field,seen,inspectVisible,pagesMode){
+function latestTracker(history,field,seen,inspectVisible,pagesMode,exposed){
  const {jump,update}=latestButton(history,field,pagesMode?.latest),pending=new Map();
  const gap=()=>history.scrollHeight-history.clientHeight-history.scrollTop;
  const key=row=>row?.dataset.id?(row.classList.contains('mine')?'m':'r')+row.dataset.id:'';
  let frame=0,closed=false,atEnd=true,lastTop=0,findAnchor=null;
- const visible=()=>!closed&&!findAnchor&&!document.hidden&&history.isConnected&&!history.inert&&history.clientHeight>0;
+ const visible=()=>!closed&&!findAnchor&&!document.hidden&&history.isConnected&&!history.inert&&(!exposed||exposed())&&history.clientHeight>0;
  function queueTail(until,limit=Infinity){
   const added=[];
   for(let el=history.lastElementChild;el&&key(el)!==until&&added.length<limit;el=el.previousElementSibling)

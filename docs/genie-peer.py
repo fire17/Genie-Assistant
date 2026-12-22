@@ -720,7 +720,7 @@ def view_receipt(result):
     # Never reflect an arbitrary phone string, text input, debug or HTML to the model.
     if type(result) is not dict or type(result.get("revision")) is not int:return None
     data={k:v for k,v in result.items() if k in ("revision","last","regions","customized","operations","commands",
-        "bounds","direction","ranges","axis","slots","states","signals","decorationHeight","edit","error","candidate","applied")}
+        "bounds","direction","ranges","axis","slots","states","signals","events","decorationHeight","edit","error","candidate","applied")}
     if view_data(data) and len(encode(data))<=12288:return data
     return None
 

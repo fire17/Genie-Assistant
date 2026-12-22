@@ -4133,10 +4133,10 @@
             {
               "id": "R-UI-EMERGENCE",
               "request": "Let Genie compose a new behavior during a conversation from authorized events, data and actions, preview it live, refine it by interruption and let the owner keep or undo it across surfaces.",
-              "progress": 45,
+              "progress": 50,
               "quality": "good",
               "priority": 1,
-              "note": "The first binding selects local inbox flags independently from the drawing. Packaged and synthetic tests cover reusing a mark on a new source, changing only its shape, fresh records on undo, contact picker exclusion, a second host and revocation. Hebrew and English fixtures combine search focus, a closed selector and orientation with a generated curve, then test focus after saving and restore stock. Other surfaces, action workflows, on-device inference and shared promotion remain open.",
+              "note": "Packaged inbox tests cover host-projected row flags, conditional curves, focus and a saved local scroll effect. Synthetic voice turns move the same drawing between the list and channel rail without transmitting scroll events. Isolated tests cover independent redraws, a second host, failed subscriptions, stale events, expiry, undo and revocation. Real phone use, broader surfaces, authorized actions, local inference and promotion remain open.",
               "vision": 23
             },
             {
@@ -4156,12 +4156,20 @@
               "note": "The signed 246 Android page passed isolated RTL and LTR inbox layout tests retaining the caret, draft, scroll and action targets. The next version adds independent static edge marks for the displayed unread, muted, pinned and draft flags. These are row indicators, not per-account provider facts. Full component coverage, general rendering and physical-device timing remain open."
             },
             {
-              "id": "R-UI-VOICE",
-              "request": "Edit while speaking to the same live model. Inspect only the relevant component, author, observe and refine across turns, with or without a screenshot. Offer the same capabilities to an explicitly authorized connected agent and future local models.",
-              "progress": 54,
+              "id": "R-UI-LINE",
+              "request": "Place Realtime controls below the existing active Magic Line. Raise the line without a modal window or an extra call strip pushing down the inbox. Preserve ordinary calls.",
+              "progress": 95,
               "quality": "good",
               "priority": 1,
-              "note": "With connected voice support, Android opens Talk to Genie above the inbox. The microphone requires a tap. A compact index describes allowed regions and the last numeric edit. Inspection expands one branch without reading messages. Synthetic speech in Hebrew and English changed and confirmed the measured radius. One earlier Hebrew run missed by one pixel. After tightening the instruction a two-step Hebrew trial applied 8 then 12 and spoke the final value. Offline checks cover follow-ups, interruption, access withdrawal and denial of unrelated actions. Verify repeatability on real devices and the active paired runtime. Optional image context and further model adapters remain open."
+              "note": "A resize observer fits the original voice canvas to the control area. Synthetic packed Android checks verify painted pixels, steady header, search and list positions, return on exit, preview focus with the keyboard and no duplicate call strip. Incoming call controls still pass. Verify real microphone activity, rotation, keyboards and interruptions on a handset."
+            },
+            {
+              "id": "R-UI-VOICE",
+              "request": "Edit while speaking to the same live model. Inspect only the relevant component, author, observe and refine across turns, with or without a screenshot. Offer the same capabilities to an explicitly authorized connected agent and future local models.",
+              "progress": 58,
+              "quality": "good",
+              "priority": 1,
+              "note": "With connected voice support, Android opens Talk to Genie above the inbox. The microphone requires a tap. A compact index describes allowed regions and the last numeric edit. Inspection expands one branch without reading messages. Synthetic speech in Hebrew and English changed and confirmed the measured radius. One earlier Hebrew run missed by one pixel. After tightening the instruction a two-step Hebrew trial applied 8 then 12 and spoke the final value. Live synthetic three-turn Hebrew and English trials moved a drawing from drafts to unread rows and changed only the shape. Each turn checked the screen and spoken acknowledgement. Offline checks cover follow-ups, interruption, access withdrawal and denial of unrelated actions. Verify repeatability on real devices and the active paired runtime. Optional image context and further model adapters remain open."
             },
             {
               "id": "R-UI-PROGRESS",

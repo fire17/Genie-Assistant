@@ -94,7 +94,11 @@ async function run(browser,dir,width,height,android){
     Object.assign(GenieHost,{paired:()=>true,control:packet=>previewWire.push(JSON.parse(packet)),
      realtime:enabled=>previewWire.push({mic:enabled})})
    });
-   await tap('.rtStrip');await tap('.rtStartVoice');
+   const following=()=>q('.gcStream').evaluate(el=>el.latest.following());
+   await tap('.rtStrip');
+   assert.equal(await following(),false,'a covered room cannot acknowledge a new reply');
+   await tap('.rtStartVoice');
+   assert.equal(await following(),false,'voice preview stays private');
    await p.waitForFunction(()=>previewWire.some(m=>m.mic));
    await p.evaluate(()=>{
     deviceEvent('J',JSON.stringify({type:'ready'}));
@@ -111,6 +115,7 @@ async function run(browser,dir,width,height,android){
    await p.waitForFunction(()=>previewWire.at(-1)?.mic===false);
    assert.equal(await get('shift'),null);
    await tap('.rtClose');
+   assert.equal(await following(),true,'returning to the visible end resumes read tracking');
    assert.equal(await q('.chatDraft').last().inputValue(),'Synthetic private draft');
    assert.equal(await p.evaluate(()=>writes.some(m=>m.kind==='text'||m.kind==='designSession')),false);
    await p.evaluate(()=>GenieHost.paired=()=>false)
