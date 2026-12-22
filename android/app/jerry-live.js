@@ -13,7 +13,21 @@
   '<path fill="#b15442" d="M28 40q4-2 8 0l-4 4Z"/></svg>';
  const button=document.createElement('button');
  button.type='button';button.id='jerryKey';button.innerHTML=cat;button.setAttribute('aria-haspopup','dialog');
- by('magicButton').after(button);
+ // Keep the original inbox geometry until the cat is revealed.
+ const personal=!!native.jerryPersonalized?.(),setting='genie.jerry.visible.v1';
+ let taps=0,lastTap=0,saved;
+ try{saved=localStorage.getItem(setting)}catch{}
+ function visible(on){
+  if(on)by('magicButton').after(button);else button.remove();
+  try{localStorage.setItem(setting,on?'1':'0')}catch{}
+ }
+ if(saved==='1'||(saved==null&&(personal||assets.personal)))visible(true);
+ by('boxTitle').addEventListener('click',e=>{
+  if(!e.isTrusted||screen||!by('exitChat').hidden)return;
+  const now=performance.now();
+  taps=now-lastTap<750?taps+1:1;lastTap=now;
+  if(taps===5){taps=0;visible(!button.isConnected)}
+ });
  const label=()=>button.setAttribute('aria-label',t('שיחה חיה עם ג׳רי','Talk to Jerry'));
  label();new MutationObserver(label).observe(stage,{attributes:true,attributeFilter:['dir']});
  const dialog=document.createElement('dialog');
@@ -72,7 +86,7 @@
  function enter(){
   if(screen)return;
   dialog.dir=stage.dir;
-  const portrait=assets.image||(native.jerryPersonalized?.()?'https://appassets.androidplatform.net/art/jerry.png':'');
+  const portrait=personal?'https://appassets.androidplatform.net/art/jerry.png':assets.image;
   dialog.innerHTML='<section><button type="button" id="jerryClose" aria-label="'+t('סגירה','Close')+'">×</button>'+
    '<div id="jerryFace">'+(portrait?'<img alt="" src="'+portrait+'">':cat)+'</div>'+
    '<div id="jerryBody"><h2 id="jerryName">'+t('ג׳רי','Jerry')+'</h2>'+

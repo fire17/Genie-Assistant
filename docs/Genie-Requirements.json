@@ -2439,11 +2439,11 @@
             },
             {
               "id": "R-JERRY-LIVE",
-              "request": "Open Jerry from a cat button in the Android inbox header. Talk through the on-device Codex subscription with automatic model choice or a request for GPT-Live 1.1 or 1.2.",
-              "progress": 75,
+              "request": "Open Jerry from a cat button in the Android inbox header. Talk through the on-device Codex subscription with automatic model choice or a request for GPT-Live 1.1 or 1.2. Offer Jerry as a hidden option with the shortcut visible by default on personalized installations.",
+              "progress": 86,
               "quality": "test",
               "priority": 1,
-              "note": "The Android call uses a dedicated ephemeral voice thread. Microphone audio stays muted through WebRTC negotiation until session start. Synthetic protocol tests cover allowed models, rejection, isolation and stop. A two-peer browser test checks bidirectional audio, captions, mute, interruption and cleanup. The optional private portrait and character profile stay in the APK across signed page updates. Verify account availability, actual model selection, device audio and lifecycle in a signed phone build before release."
+              "note": "The signed 251 ARM64 package was verified with both local assets. The subsequent page carries a compact portrait and the same reviewed character. Five taps on the inbox title toggle the shortcut and preserve that choice locally. Personalized builds start with the cat visible. Opening does not capture audio. Protocol checks and a two-peer loop cover gesture gating, muted negotiation, model mismatch, captions, interruption and cleanup in both languages. Confirm availability and audio on a physical phone with the connected account."
             },
             {
               "id": "R475",
@@ -4141,10 +4141,10 @@
             {
               "id": "R-UI-EMERGENCE",
               "request": "Let Genie compose a new behavior during a conversation from authorized events, data and actions, preview it live, refine it by interruption and let the owner keep or undo it across surfaces.",
-              "progress": 52,
+              "progress": 59,
               "quality": "good",
               "priority": 1,
-              "note": "A shared per-session capability tree serves the voice model and targeted inspection. Tests cover a second host, no layout reads for discovery, rejected cycles and revoked access, touch scrolling and rebinding a drawing without sending events, fresh data on undo and keeping draft focus. Production bindings remain inbox-only. Real phone conversation, more surfaces, authorized workflows, local inference and shared promotion remain open.",
+              "note": "The same scoped index, live voice loop and reversible projection now serve the inbox and message fields across people, agent and provider chats. Packaged UI tests cover local event rebinding, corrupt defaults, private drafts, focus, cancellation and late calls. Live service tests with synthetic Hebrew and English speech verified three changes on one connection per language, including the trigger, drawing and spoken confirmation. Real owner phone conversation, wider surface coverage, authorized workflows, local inference and shared promotion remain open. An isolated check verifies that switching rooms resets transient effects and that partial edits cannot change unrelated fields.",
               "vision": 23
             },
             {
@@ -4158,10 +4158,10 @@
             {
               "id": "R-UI-SWAP",
               "request": "Let a model compose original layouts, visual functions and effects at runtime. Keep presentation independent of data bindings, events and actions. Preserve focus, scroll and active work while replacing views throughout Genie.",
-              "progress": 44,
+              "progress": 51,
               "quality": "good",
               "priority": 1,
-              "note": "The signed 246 Android page passed isolated RTL and LTR inbox layout tests retaining the caret, draft, scroll and action targets. The signed 248 page also supports independent static edge marks for the displayed unread, muted, pinned and draft flags. These are row indicators, not per-account provider facts. Full component coverage, general rendering and physical-device timing remain open."
+              "note": "The signed 246 Android page passed isolated RTL and LTR inbox layout tests retaining the caret, draft, scroll and action targets. The signed 248 page also supports independent static edge marks for the displayed unread, muted, pinned and draft flags. These are row indicators, not per-account provider facts. Full component coverage, general rendering and physical-device timing remain open. The shared message field can now change its event source without redrawing, then change shape without replacing its event or paint. Tests exercise focus and history scrolling on a private synthetic draft."
             },
             {
               "id": "R-UI-LINE",
@@ -4174,10 +4174,10 @@
             {
               "id": "R-UI-VOICE",
               "request": "Edit while speaking to the same live model. Inspect only the relevant component, author, observe and refine across turns, with or without a screenshot. Offer the same capabilities to an explicitly authorized connected agent and future local models.",
-              "progress": 61,
+              "progress": 68,
               "quality": "good",
               "priority": 1,
-              "note": "With connected voice support, Android offers Talk to Genie under the Magic Line. The microphone requires a tap. A compact index describes allowed regions and the last numeric edit. Inspection expands one branch without reading messages. Synthetic speech in Hebrew and English changed and confirmed the measured radius. One earlier Hebrew run missed by one pixel. After tightening the instruction a two-step Hebrew trial applied 8 then 12 and spoke the final value. Live synthetic three-turn Hebrew and English trials moved a drawing from drafts to unread rows and changed only the shape. One later synthetic trial produced a spoken confirmation without redrawing the mark. Follow-up edits now accept a curve alone and retain the validated stroke. Each utterance begins with a silent decision until an edit applies or the request ends without a change. After the correction, both three-turn language trials passed screen and response checks, as did the two-step measurement. Offline checks cover follow-ups, interruption, access withdrawal and denial of unrelated actions. Verify repeatability on real devices and the active paired runtime. Optional image context and further model adapters remain open."
+              "note": "With connected voice support, Android offers Talk to Genie under the Magic Line. The microphone requires a tap. A compact index describes allowed regions and the last numeric edit. Inspection expands one branch without reading messages. Synthetic speech in Hebrew and English changed and confirmed the measured radius. One earlier Hebrew run missed by one pixel. After tightening the instruction a two-step Hebrew trial applied 8 then 12 and spoke the final value. Live synthetic three-turn Hebrew and English trials moved a drawing from drafts to unread rows and changed only the shape. One later synthetic trial produced a spoken confirmation without redrawing the mark. Follow-up edits now accept a curve alone and retain the validated stroke. Each utterance begins with a silent decision until an edit applies or the request ends without a change. After the correction, both three-turn language trials passed screen and response checks, as did the two-step measurement. Offline checks cover follow-ups, interruption, access withdrawal and denial of unrelated actions. Verify repeatability on real devices and the active paired runtime. Optional image context and further model adapters remain open. A separate six-turn synthetic live trial in Hebrew and English verified the rendered line, one-second event timing, unchanged paint, and spoken responses for scroll, focus and waveform requests."
             },
             {
               "id": "R-UI-PROGRESS",

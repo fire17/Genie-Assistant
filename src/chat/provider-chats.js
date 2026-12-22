@@ -1288,6 +1288,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   }
   r.quote=node('div','prReply');r.quote.id='providerReply';r.quote.setAttribute('role','status');
   pane.append(r.tools.prepare,r.tools.tray,node('div','gcRule'),r.quote,bar);
+  window.genieRealtime?.attachField(bar);
   restore(r);controls(r);history(r);loadRoom(r)
  }
  function changed(event){

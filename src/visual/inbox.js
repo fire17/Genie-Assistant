@@ -2,9 +2,10 @@
 // Match only ordinary inbox entries. Keep the release banner outside custom ordering.
 // Delegate at the stable host boundary so replacing a list never leaves a
 // listener on the old node. No text, scroll position or raw event escapes.
-function scrollSource(id,selector) {
+function scrollSource(id,selector) {return visualEventSource(id,'scroll',selector)}
+function visualEventSource(id,type,selector) {
   return {id,listen(root,pulse,signal) {
-    root.addEventListener('scroll',event=>{
+    root.addEventListener(type,event=>{
       if (event.target.matches?.(selector)) pulse()
     },{capture:true,passive:true,signal})
   }}

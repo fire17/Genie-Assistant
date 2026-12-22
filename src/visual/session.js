@@ -259,12 +259,15 @@ const openVisualSession = (() => {
             !Object.keys(change).length) fail('empty-change')
         const before = spec[name]
         spec[name] = {...before,...change}
-        // Redrawing an existing mark may change just the curve. Revalidate the
+        // Row marks and opted-in fields may change just the curve. Revalidate the
         // complete merged effect below, without modifying the undo snapshot.
-        if (regions[name].signals && before?.effect && change.effect) {
-          object(change.effect,['height','color','curve'])
+        const region = regions[name]
+        if ((region.signals || region.partialEffect) && before?.effect && change.effect) {
+          object(change.effect,region.signals ? ['height','color','curve'] : ['height','color','curve','period'])
           if (!Object.keys(change.effect).length) fail('empty-change')
-          spec[name].effect = {...before.effect,...change.effect}
+          if (!['height','color','curve'].every(key=>Object.hasOwn(change.effect,key))) {
+            spec[name].effect = {...before.effect,...change.effect}
+          }
         }
         for (const key of Object.keys(change)) {
           if (Object.hasOwn(regions[name].parameters || {},key)) last = {name,key,value:change[key]}
@@ -323,7 +326,7 @@ const openVisualSession = (() => {
           if (typeof q.name !== 'string' || !names.includes(q.name)) fail('unknown-region')
           const region = regions[q.name]
           // The contract describes ports, never whether or how many rows match.
-          const node = region.signals ? null : root.querySelector(region.selector)
+          const node = region.signals || region.privateGeometry ? null : root.querySelector(region.selector)
           const rect = node?.getBoundingClientRect()
           const bounds = rect ? [rect.x,rect.y,rect.width,rect.height].map(Math.round) : null
           return {revision,...directory.describe(q.name),role:region.role,axis:region.axis,
@@ -388,11 +391,13 @@ const openVisualSession = (() => {
       bindings = undefined
       close()
       root.setAttribute(attr,selected.id)
-      return ()=>{
+      const unmount=()=>{
         retained?.close()
         if(root.getAttribute(attr)===selected.id) root.removeAttribute(attr)
         sheet.remove()
       }
+      unmount.resetEvents=()=>retained?.reset()
+      return unmount
     }
     return {call,close,freeze,brief(){guard();return directory.brief()},snapshot(){
       guard()

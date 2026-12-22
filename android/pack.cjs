@@ -105,27 +105,32 @@ patch("function enableDictation(){phoneToast('הכתבה חיה זמינה בג�
   phoneToast('לכתיבה חכמה יש לחבר את הטלפון דרך Genie Link בהגדרות. הטיוטה נשמרה.');return
  }
  if(testing||voiceNote)`));
-// Optional private proof, pinned to the reviewed portrait and live paper profile.
-// Default builds contain only Genie's own drawing and voice direction.
+// A compact portrait and reviewed character travel with the signed UI.
+// A personalized APK can also supply the full-size portrait locally.
 function jerryAssets(){
  const {GENIE_JERRY_PORTRAIT:image,GENIE_JERRY_PROFILE:profile}=process.env;
- if(!image&&!profile)return {};
+ const approved='30ee8df40fca609d493704bc683081c5538324a3dc556a69fd2e724d5c42ed97';
+ const shared={
+  image:'data:image/webp;base64,'+exact('android/jerry/cat.webp','47dab0a0f0fbbe1a53cff051bfe0647146d1bf5bee2d80d5465a806d0bd149d0').toString('base64'),
+  profile:exact('android/jerry/paper-cat.txt',approved).toString('utf8')
+ };
+ if(!image&&!profile)return shared;
  function exact(file,hash){
   const bytes=fs.readFileSync(file);
   if(require('node:crypto').createHash('sha256').update(bytes).digest('hex')!==hash)throw Error('Unreviewed Jerry asset');
   return bytes
  }
  const png=exact(image,'af0c4c77dfdf5aadc1754da84da5c8a82380129c3e74dd13892ae65b6dd73a29');
- const text=exact(profile,'30ee8df40fca609d493704bc683081c5538324a3dc556a69fd2e724d5c42ed97');
+ const text=exact(profile,approved);
  // A private APK can receive the same signed UI updates as a public APK.
  // Keep the original assets outside the replaceable page.
  if(process.argv.includes('--apk-art')){
   const path=require('node:path'),dir=path.dirname(process.argv[2]);
   fs.writeFileSync(path.join(dir,'art/jerry.png'),png,{flag:'wx',mode:0o600});
   fs.writeFileSync(path.join(dir,'jerry-profile.txt'),text,{flag:'wx',mode:0o600});
-  return {}
+  return shared
  }
- return {image:'data:image/png;base64,'+png.toString('base64'),profile:text.toString('utf8')}
+ return {personal:true,image:'data:image/png;base64,'+png.toString('base64'),profile:text.toString('utf8')}
 }
 patch('</style>',read('android/app/jerry-live.css')+'\n</style>');
 const cat=read('android/app/jerry-live.js').replace('/*local-cat*/{}',()=>JSON.stringify(jerryAssets()));

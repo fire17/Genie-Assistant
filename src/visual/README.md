@@ -79,6 +79,24 @@ Switch the event while preserving the drawing. Use the current base revision fro
 
 Preparing alternatives installs no listeners. Activation retains matching subscriptions and rolls back newly connected ones on setup failure. Only the active view owns listeners. A local save can retain them until the saved style is removed. Each of at most eight active windows has at most one timer. A new pulse extends its deadline without a render loop. The window lasts 100 to 5000 milliseconds. Setting `during` to null removes the condition. No event payload, activity count or hook is returned to the model. The signed inbox exposes list and source scrolling for a search decoration. Other surfaces need their own approved bindings.
 
+## A second live surface
+
+On a paired Android phone with voice access, open a person's conversation and choose **Message bar style** in the conversation menu. On an agent or provider chat, tap the sparkle on the Magic Line. Only **Speak** starts a voice session. Say “Make the field a little squarer and draw a small gold ripple along its bottom while I scroll.” Follow with “Keep that ripple but show it briefly when I focus the text field instead.” The design is local to this device. Save applies it across shared chat fields. Cancel discards the current trial. Reset removes the saved style.
+
+The host supplies placement, identity, permission, storage and the available regions. The same view session, command validation, capability index and voice turns serve the inbox and the message field. The field grant advertises only `surface_view`. It has no message command, navigation, clipboard, screen access or access to draft values, field dimensions or recipients. Spoken audio and limited visual instructions go to the voice service. Scroll and focus stay local. Pausing, closing or changing rooms releases the active grant. A saved drawing retains only the local subscriptions it needs.
+
+For example, this device-only preview reuses the same drawing after changing its input.
+
+```json
+{"op":"present","base":0,"changes":{"field":{"radius":9,"effect":{"height":3,"color":"#FFD490","curve":["sin",["mul",14,"x"]]},"during":["recent","historyScroll",900]}}}
+```
+
+```json
+{"op":"present","base":1,"changes":{"field":{"during":["recent","fieldFocus",900]}}}
+```
+
+Use the revision returned by the current session. An existing saved design may start above zero. Loading a saved design validates it again. Unsupported or corrupt data leaves the stock field available. A field has a local default and session undo/redo. The inbox library is separate. Other views and workflow actions require their own signed contracts.
+
 ## Progressive quality
 
 Prepare a complete usable view off the activation path. Switch a single scoped attribute without replacing the live inputs or calculating layout inside the swap. The host can resample a visible curve at higher resolution with spare time. A new revision cancels the old refinement. Reduced motion suppresses animation. Avoid switching the entire display when only one element changes.

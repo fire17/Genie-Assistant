@@ -34,7 +34,7 @@ const transport=String.raw`
   return {nodeId:()=>'e'.repeat(64),accept:()=>new Promise(resolve=>accept=resolve),close(){}}
  }};
 `;
-async function run(browser,dir,width,height,android){
+async function run(browser,dir,width,height,android,fieldTest=false){
  const p=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true});
  const errors=[],requests=[];p.on('pageerror',e=>errors.push(e.stack));p.setDefaultTimeout(5000);
  await p.route('**/*',r=>{
@@ -62,10 +62,179 @@ async function run(browser,dir,width,height,android){
   if(process.env.GENIE_PREVIEW_TEST_DIR)await p.screenshot({animations:'disabled',path:process.env.GENIE_PREVIEW_TEST_DIR+'/'+dir+'-'+what+'.png'})
  }
  try{
+  if(fieldTest&&dir==='rtl')await p.addInitScript(()=>localStorage.setItem('genie.ui.message-bar.v1','{'))
   await p.goto('https://example.invalid/?phone&messages');
   if(android)await p.evaluate(([w,h])=>deviceInsets(w,h,24,16,0),[width,height]);
   await q('#stage.in-chat').waitFor();
   await q('#stage').evaluate((e,d)=>e.dir=d,dir);
+  if(fieldTest){
+   await q('#chatRows .contact:visible').first().tap()
+   await q('#draft').waitFor()
+   await p.waitForTimeout(350)
+   const sample=dir==='rtl'?'ניפגש מחר?':'See you tomorrow?'
+   await q('#draft').fill(sample)
+   await q('#draft').evaluate(el=>{el.setSelectionRange(2,5);el.blur()})
+   const openBar=async()=>{
+    await tap('#roomMore')
+    const option=q('#menu').getByText(/Message bar|שורת ההודעה/)
+    await option.tap()
+    await q('.rtInline').waitFor()
+    await p.waitForTimeout(340)
+   }
+   await p.evaluate(()=>{
+    window.wire=[]
+    Object.assign(window.GenieHost,{paired:()=>true,control:m=>wire.push(JSON.parse(m)),realtime:mic=>wire.push({mic})})
+   })
+   const top=await q('#roomMore').boundingBox()
+   const radius=()=>q('#messageField').evaluate(el=>getComputedStyle(el).borderTopLeftRadius)
+   const draft=()=>q('#draft').evaluate(el=>[el.value,el.selectionStart,el.selectionEnd])
+   const baseline=await draft()
+   const stock=await radius()
+   await openBar()
+   await screenshot('field')
+   assert.equal(await p.evaluate(()=>wire.length),0)
+   await q('.rtBegin').evaluate(b=>b.click())
+   assert.equal(await p.evaluate(()=>wire.length),0)
+   await tap('.rtBegin')
+   await p.waitForFunction(()=>wire.some(x=>x.mic))
+   await p.waitForTimeout(360)
+   const outcome=await p.evaluate(()=>{
+    deviceEvent('J',JSON.stringify({type:'ready'}))
+    const emit=payload=>deviceEvent('realtime',JSON.stringify(payload))
+    const last=()=>wire.findLast(m=>m.type==='response.create')?.response
+    emit({type:'input_audio_buffer.committed',item_id:'synthetic'})
+    const first=last()
+    let n=0
+    function command(args,name='surface_view'){
+     const call_id='c'+(++n)
+     emit({type:'response.done',response:{status:'completed',metadata:last().metadata,output:[
+      {type:'function_call',status:'completed',call_id,name,arguments:JSON.stringify(args)}
+     ]}})
+     return JSON.parse(wire.find(m=>m.item?.call_id===call_id).item.output)
+    }
+    const inspect=command({op:'inspect',name:'field'})
+    const forbidden=command({op:'inspect',name:'rows'})
+    const present=field=>command({op:'present',changes:{field}})
+    const edit=present({radius:9,during:['recent','historyScroll',600],effect:{height:3,color:'#ffd490',curve:['sin',['mul',14,'x']]}})
+    const follow=last()
+    const switchEvent=present({during:['recent','fieldFocus',600]})
+    const switched=command({op:'inspect',name:'field'}).edit
+    document.querySelector('#draft').dispatchEvent(new FocusEvent('focusin',{bubbles:true}))
+    const drawing=()=>getComputedStyle(document.querySelector('#messageField'),'::after').clipPath
+    const wave=drawing()
+    const straight=present({effect:{curve:0}})
+    const line=drawing()
+    const invalid=present({effect:{color:'red'}})
+    const denied=command({kind:'send'},'phone_action')
+    return {inspect,forbidden,edit,switchEvent,switched,wave,straight,line,invalid,denied,tool:first.tools.map(t=>t.name),follow:follow.instructions,
+     leak:JSON.stringify(wire).includes(document.querySelector('#draft').value)}
+   })
+   assert.deepEqual(outcome.tool,['surface_view'])
+   assert.equal(outcome.inspect.bounds,null)
+   assert.equal(outcome.forbidden.error,'unknown-region')
+   assert.equal(outcome.edit.applied,true)
+   assert.equal(outcome.switchEvent.applied,true)
+   const during=['recent','fieldFocus',600]
+   const effect={height:3,color:'#ffd490',curve:['sin',['mul',14,'x']]}
+   assert.deepEqual(outcome.switched,{radius:9,during,effect})
+   assert.equal(outcome.straight.applied,true)
+   assert(outcome.wave.startsWith('polygon(')&&outcome.line.startsWith('polygon('))
+   assert.notEqual(outcome.wave,outcome.line)
+   assert.equal(outcome.invalid.error,'color')
+   assert.equal(outcome.denied.error,'not-executed')
+   assert(!outcome.leak&&outcome.follow.includes('revision is 1'))
+   assert.equal(await radius(),'9px')
+   assert.deepEqual(await draft(),baseline)
+   assert.deepEqual(await q('#roomMore').boundingBox(),top)
+   assert.equal(await q('.genieCallStop').count(),0)
+   assert.equal(await q('.rtKeep').innerText(),dir==='rtl'?'שמירה לשיחות':'Save for chats')
+   await screenshot('field-active')
+   await tap('.rtKeep')
+   assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('genie.ui.message-bar.v1')).field),
+    {radius:9,during,effect:{...effect,curve:0}})
+   assert.equal(await radius(),'9px')
+   assert.equal(await p.evaluate(()=>wire.at(-1)?.mic),false)
+   // A scroll can drive the preview. Keyboard activation of a history
+   // control must close voice before the action handler runs.
+   await openBar()
+   await tap('.rtBegin')
+   await p.waitForFunction(()=>wire.at(-1)?.mic)
+   await p.evaluate(()=>{
+    const button=document.createElement('button')
+    button.id='fieldPlaybackProbe'
+    button.onclick=()=>{window.micAtClick=wire.at(-1)?.mic}
+    document.querySelector('#history').append(button)
+    button.focus()
+   })
+   await p.keyboard.press('Enter')
+   assert.equal(await p.evaluate(()=>window.micAtClick),false)
+   assert.equal(await q('.rtInline').count(),0)
+   assert.equal((await draft())[0],sample)
+   await q('#draft').fill('')
+   await q('#leaveRoom').tap()
+   await p.waitForTimeout(360)
+   await tap('#compose');await tap('#chatRows .feedConnect');await tap('.gcPrimary:enabled')
+   await p.evaluate(()=>window.connectAgent())
+   await q('#stage[data-peer=chat]').waitFor()
+   await p.waitForTimeout(360)
+   await screenshot('agent-rest')
+   assert.equal(await q('.chatField').last().evaluate(el=>getComputedStyle(el).borderTopLeftRadius),'9px')
+   const appearance=()=>q('.chatField').last().evaluate(el=>getComputedStyle(el).borderTopLeftRadius)
+   const beginPeer=async()=>{
+    await p.evaluate(()=>wire.length=0)
+    await tap('.rtAccess')
+    await tap('.rtBegin')
+    await p.waitForFunction(()=>wire.some(x=>x.mic))
+    await p.waitForTimeout(360)
+   }
+   const input=q('.chatDraft').last()
+   await input.fill('Local test')
+   await input.evaluate(el=>{el.focus();el.setSelectionRange(1,4)})
+   await beginPeer()
+   assert.deepEqual(await input.evaluate(el=>[el===document.activeElement,el.selectionStart,el.selectionEnd]),[true,1,4])
+   await screenshot('agent-active')
+   assert.equal(await q('.rtStrip:visible').count(),0)
+   const diff=await p.evaluate(()=>{
+    const stage=document.querySelector('#stage'),rule=document.querySelector('.gcRule').getBoundingClientRect()
+    const line=getComputedStyle(document.querySelector('#voiceStrip'))
+    if(line.visibility!=='visible'||+line.opacity===0)return Infinity
+    return Math.abs(stage.getBoundingClientRect().top+parseFloat(line.top)-rule.y-rule.height/2)
+   })
+   assert(diff<=2,'Magic Line position drift '+diff)
+   const response=await p.evaluate(()=>{
+    deviceEvent('J',JSON.stringify({type:'ready'}))
+    const emit=payload=>deviceEvent('realtime',JSON.stringify(payload))
+    const last=()=>wire.findLast(m=>m.type==='response.create')?.response
+    emit({type:'input_audio_buffer.committed',item_id:'agent-session'})
+    const tryEdit=call_id=>emit({type:'response.done',response:{status:'completed',metadata:last().metadata,output:[
+     {type:'function_call',status:'completed',call_id,name:'surface_view',arguments:JSON.stringify({op:'present',changes:{field:{radius:18}}})}
+    ]}})
+    tryEdit('edit')
+    window.late=()=>tryEdit('late')
+    return JSON.parse(wire.find(m=>m.item?.call_id==='edit').item.output)
+   })
+   assert(response.applied,JSON.stringify(response))
+   assert.equal(await appearance(),'18px')
+   await p.evaluate(()=>{deviceEvent('pause','');window.late()})
+   assert.equal(await p.evaluate(()=>wire.at(-1)?.mic),false)
+   assert.equal(await q('.rtInline,#stage[data-line-surface]').count(),0)
+   assert.equal(await appearance(),'9px')
+   await tap('.rtAccess')
+   await tap('.rtReset')
+   assert.equal(await input.inputValue(),'Local test')
+   assert.equal(await appearance(),stock)
+   assert.equal(await p.evaluate(()=>localStorage.getItem('genie.ui.message-bar.v1')),null)
+   await beginPeer()
+   await tap('.gcBack')
+   await q('#stage[data-peer]').waitFor({state:'detached'})
+   assert.equal(await p.evaluate(()=>wire.at(-1)?.mic),false)
+   assert.equal(await q('.rtInline,#stage[data-line-surface]').count(),0)
+
+   assert.equal(await p.evaluate(()=>writes.some(m=>m.kind==='text'||m.kind==='designSession')),false)
+   assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
+   console.log(dir,width,'shared field',stock,'->9px',baseline.slice(1))
+   return
+  }
   await menu();
   await tap('[data-option=orchid]');await tap('[data-option=large]');
   assert.equal(await get('palette'),'orchid');assert.equal(await get('text'),'large');
@@ -223,6 +392,7 @@ async function run(browser,dir,width,height,android){
    assert.equal((await sendView(12,{op:'adjust',base:1,delta:2})).revision,2);
    assert.equal((await sendView(13,{op:'stock',base:1})).error,'stale');
    assert.equal(await sendView(14,{op:'stock',base:2},{audience:'group'}),undefined);
+   assert.equal((await sendView(15,{op:'present',base:2,changes:{search:{effect:{curve:0}}}})).error,'range');
    await p.waitForFunction(()=>getComputedStyle(document.querySelector('#inbox .lookup')).borderRadius==='10px');
    assert.equal(await q('.chatDraft').last().inputValue(),'Keep my draft')
   }else assert.equal(await sendView(8,{op:'catalog'}),undefined);
@@ -263,6 +433,8 @@ async function run(browser,dir,width,height,android){
  const browser=await chromium.launch({channel:'chrome'});
  try{
   const android=androidUI();
+  await run(browser,'ltr',390,850,android,true)
+  await run(browser,'rtl',320,695,android,true)
   for(const page of [android,null]){
    await run(browser,'ltr',390,850,page);await run(browser,'rtl',320,695,page)
   }

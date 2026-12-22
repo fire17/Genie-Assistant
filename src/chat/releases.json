@@ -1,5 +1,13 @@
 [
   {
+    "version": 252,
+    "title": {"he": "עיצוב שורת ההודעה בקול", "en": "Style the message bar by voice"},
+    "changes": {
+      "he": ["באנדרואיד עם שירות קול מחובר, בחרו עיצוב שורת ההודעה בתפריט השיחה או לחצו על הנצנוץ בקו בשיחת סוכן או ספק.", "נסו לבקש גל קטן כשגוללים בהיסטוריה. שמירה לשיחות מחילה את העיצוב במכשיר הזה. אפשר לבטל או לאפס, והטיוטה נשארת פרטית."],
+      "en": ["On Android with a connected voice service, open Message bar style from the chat menu or tap the sparkle on the line in agent and provider chats.", "Try asking for a small wave when you scroll through messages. Save for chats applies it on this device. Cancel or reset anytime. Drafts stay private."]
+    }
+  },
+  {
     "version": 251,
     "title": {"he": "שיחה חיה עם ג׳רי", "en": "Talk to Jerry"},
     "changes": {

@@ -1057,7 +1057,7 @@ function feedOptions(){
    ['photo',l('מדיה וקבצים','Media and files'),()=>window.waChat.findLibrary(active,'media',false,null,true)]
   ]:[]),
   ['bubble',l('בחירת ערוץ','Choose platform'),()=>window.chatFeeds.choose()],
-  ...mediaStorage.roomOptions(),favoriteOption(),...inboxArchive.roomOptions(active)
+  ...mediaStorage.roomOptions(),favoriteOption(),...window.genieRealtime.fieldOptions(),...inboxArchive.roomOptions(active)
  ])
 }
 by('roomMore').onclick=()=>active?.feed||window.chatFeeds?.telegramLibrary(active)?feedOptions():popMenu(by('roomMore'),[
@@ -1068,7 +1068,7 @@ by('roomMore').onclick=()=>active?.feed||window.chatFeeds?.telegramLibrary(activ
   ['findDate',inboxLabel('מעבר לתאריך','Jump to date'),()=>window.waChat.dates.open()],
   ['photo',inboxLabel('מדיה וקבצים','Media and files'),()=>window.waChat.findLibrary(active,'media')]
  ]:[]),
- ...mediaStorage.roomOptions(),favoriteOption(),
+ ...mediaStorage.roomOptions(),favoriteOption(),...window.genieRealtime.fieldOptions(),
  ...(window.chatFeeds?.external()?[]:[['agents',inboxLabel('כתיבה קולית חכמה','Smart dictation'),()=>startDictation(active,'',true)]]),
  ...(receiptPrivacy.protectedMode()?[]:[['bubble',inboxLabel('סימון כלא נקרא','Mark as unread'),()=>{active.unread=1;window.waChat.change(active,'seen',true);leaveRoom()}]]),
  ...inboxArchive.roomOptions(active)
@@ -1346,6 +1346,7 @@ function openRoom(t,match=null,loaded=false){
  by('leaveRoom').focus({preventScroll:true});if(!t.wa)saveChat()
 }
 function leaveRoom(){
+ window.genieRealtime?.leaveField();
  inboxFindReturn=null;
  window.chatSelection?.close();dismissChatExtras();
  if(!by("dictationBar").hidden)endDictation();

@@ -193,7 +193,24 @@ async function exercise(browser,file,dir,chatTools){
  await wait('#stage.in-chat');await q('#stage').evaluate((e,d)=>e.dir=d,dir);
  await tap('#compose');await wait(gpt+':enabled');
  if(chatTools){
+  // The same local voice surface belongs to the signed host, not the provider.
+  await page.evaluate(()=>{
+   window.styleWire=[]
+   Object.assign(GenieHost,{paired:()=>true,control:p=>styleWire.push(JSON.parse(p)),realtime:on=>styleWire.push({on})})
+  })
   await tap(gpt);await wait('#providerModel:enabled');
+  await q('#providerDraft').fill('Local fixture')
+  await tap('.rtAccess')
+  await wait('.rtInline')
+  await tap('.rtBegin')
+  await page.waitForFunction(()=>styleWire.some(m=>m.on))
+  await page.evaluate(()=>deviceEvent('pause',''))
+  await q('.rtInline').waitFor({state:'detached'})
+  assert.equal(await page.evaluate(()=>styleWire.at(-1)?.on),false)
+  assert.equal(await q('#providerDraft').inputValue(),'Local fixture')
+  assert.equal(await page.evaluate(()=>phoneMock.writes.some(m=>m.op==='send')),false)
+  await q('#providerDraft').fill('')
+  await page.evaluate(()=>GenieHost.paired=()=>false)
   const bar='#agentPanel .gcEdit ',emoji=bar+'.chatEmoji',input=q(bar+'input[type=file][multiple]');
   for(const selector of ['.chatCamera','.chatFile','.chatMic'])await wait(bar+selector+':enabled');
   const mic=q(bar+'.chatMic');

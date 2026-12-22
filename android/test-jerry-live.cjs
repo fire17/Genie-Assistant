@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright-core')
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cat-rtc-'));
-function host(){
+function host(personal){
  Object.assign(window,{offers:0,starts:0,stops:0,tracks:[],answers:0,plays:0,setup:0,requested:'',receiveAudio:false});
  window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,
   overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){}};
@@ -25,6 +25,7 @@ function host(){
    if(JSON.parse(msg).op==='manage')setup++;
    else queueMicrotask(()=>window.genieProviderReply?.(id,'{"error":"offline"}'))
   },
+  jerryPersonalized(){return personal},
   jerryHasMic(){return !window.needMic},
   jerryStart(id,model){
    window.key=id;starts++;requested=model;
@@ -58,15 +59,27 @@ async function check(browser,html,width,height,dir){
  const errors=[],urls=[];
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message.slice(0,160))});
  await p.route('**/*',r=>{
+  if(r.request().url()==='https://appassets.androidplatform.net/art/jerry.png')return r.fulfill({path:path.resolve('android/jerry/cat.webp'),contentType:'image/webp'});
   if(r.request().resourceType()==='document')return r.fulfill({contentType:'text/html',body:html});
   urls.push(r.request().url());return r.abort()
  });
  const q=name=>p.locator('#jerry'+name),tap=name=>q(name).tap();
  const snap=async name=>{if(process.env.CAT_SHOTS)await p.screenshot({path:path.join(process.env.CAT_SHOTS,dir+width+name+'.png')})};
  try{
-  await p.addInitScript(host);
-  await p.goto('https://example.invalid/?phone&messages');
+  const personal=width===390;
+  await p.addInitScript(host,personal);
+  await p.goto('https://appassets.androidplatform.net/index.html?phone&messages');
   await p.evaluate(([w,h,d])=>{document.getElementById('stage').dir=d;deviceInsets(w,h,24,16,0)},[width,height,dir]);
+  const title=p.locator('#boxTitle');
+  await title.waitFor();
+  if(!personal&&!process.env.GENIE_JERRY_PROFILE){
+   await title.evaluate(el=>{for(let i=0;i<5;i++)el.click()});
+   assert.equal(await q('Key').count(),0);
+   for(let i=0;i<4;i++)await title.tap();
+   assert.equal(await q('Key').count(),0);
+   await title.tap();
+   assert.equal(await p.evaluate(()=>localStorage.getItem('genie.jerry.visible.v1')),'1');
+  }
   await q('Key').waitFor();
   await p.waitForTimeout(220);
   await snap('bar');
@@ -80,6 +93,8 @@ async function check(browser,html,width,height,dir){
   if(process.env.CAT_SHOTS)console.log(width,dir,JSON.stringify(clips).slice(0,320));
   await tap('Key');
   await q('Live').waitFor();
+  await q('Face img').evaluate(el=>el.decode());
+  assert.equal(await q('Face img').evaluate(el=>el.src.endsWith('/art/jerry.png')),personal);
   await snap('open');
   await q('Start').evaluate(e=>e.click());
   assert.deepEqual(await p.evaluate(()=>[starts,tracks.length,offers]),[0,0,0]);
@@ -94,7 +109,7 @@ async function check(browser,html,width,height,dir){
   await p.evaluate(()=>{window.needMic=false;window.reported='gpt-live-1.2'});
   await p.getByRole('button',{name:'Live 1.2',exact:true}).tap();
   await tap('Start');await q('Mute').waitFor();
-  assert.deepEqual(await p.evaluate(()=>[requested,channel,receiveAudio,plays,answers,paper]),['gpt-live-1.2','oai-events',true,1,1,!!process.env.GENIE_JERRY_PROFILE]);
+  assert.deepEqual(await p.evaluate(()=>[requested,channel,receiveAudio,plays,answers,paper]),['gpt-live-1.2','oai-events',true,1,1,true]);
   assert.equal(await q('Version').textContent(),'gpt-live-1.2');
   assert(await p.evaluate(()=>mutedDuringSetup&&tracks.at(-1).enabled));
   await p.waitForFunction(async()=>{
@@ -136,6 +151,10 @@ async function check(browser,html,width,height,dir){
   assert(await p.evaluate(()=>tracks.every(t=>t.readyState==='ended')&&peer.connectionState==='closed'&&offers===4&&mutedDuringSetup&&!tracks.at(-1).enabled));
   await p.evaluate(()=>document.querySelector('#stage').setAttribute('data-wa-screen','calling'));
   await q('Live').waitFor({state:'hidden'});
+  await p.evaluate(()=>document.querySelector('#stage').removeAttribute('data-wa-screen'));
+  for(let i=0;i<5;i++)await title.tap();
+  assert.equal(await q('Key').count(),0);
+  assert.equal(await p.evaluate(()=>localStorage.getItem('genie.jerry.visible.v1')),'0');
   assert.deepEqual(errors,[]);assert.deepEqual(urls,[]);
   console.log('Jerry voice passed',dir,width,height)
  }finally{await p.close()}

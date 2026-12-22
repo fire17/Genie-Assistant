@@ -1,3 +1,4 @@
+#stage #glass #inbox #boxTitle{touch-action:manipulation}
 #stage #glass #inbox .titlebar:has(#jerryKey):has(#exitChat[hidden]):has(#chatKinds:not([hidden])):has(#inboxMore:not([hidden])){gap:3px;padding-inline:9px 6px}
 #stage #glass #inbox .titlebar:has(#jerryKey):has(#exitChat[hidden]):has(#chatKinds:not([hidden])):has(#inboxMore:not([hidden])) #boxTitle{margin-inline-end:0}
 #stage #glass #inbox #jerryKey{flex:none;width:39px;height:42px;display:grid;place-items:center;background:none;border:0;padding:0;margin-inline-end:auto;touch-action:manipulation}

@@ -6513,6 +6513,35 @@ html[data-assistant] #stage.landscape #deviceUI:is([data-page=settings],[data-pa
  #stage.in-chat[data-line-surface] #voiceStrip{transition:top .2s cubic-bezier(.22,.72,.32,1)}
 }
 
+/* Part of the existing composer. Its own measurement moves the Magic Line. */
+#glass .rtInline{display:flex;gap:6px;align-items:center;min-width:0;padding:0 8px 8px;line-height:1.25}
+#glass .rtInline span{flex:1;font-size:13px;color:#e6ecff;text-align:start;text-wrap:balance}
+#glass .rtInline button{min-width:42px;min-height:42px;border-radius:23px;background:#d0e2ff1c;padding:6px 12px;font-size:14px}
+#glass .rtInline button:disabled{opacity:.5}
+#glass .rtInline .rtPrimary{background:linear-gradient(110deg,#91fff0,#cedcff 65%,#e8d8ff);color:#13243e;font-weight:650}
+#glass .rtInline .rtClose{font-size:22px;padding-inline:8px}
+#glass .rtInline[data-listening] span{color:var(--ice)}
+#stage:has(.rtInline) #stripe{pointer-events:none}
+#agentPanel .rtInline{flex:none;padding-top:4px}
+#agentPanel .gcRule:has(+.rtInline){box-shadow:none;background:none}
+#glass #agentPanel .gcRule:has(+.rtInline) :is(.rtAccess,.rtStrip):not([hidden]){display:none}
+#glass #agentPanel .gcRule .rtStrip:not([hidden]){
+ position:absolute;inset-inline-start:3px;top:50%;transform:translateY(-50%);min-height:30px;max-width:47%;
+ padding:3px 10px;margin:0;justify-content:center;font-size:12px;background:#1a2740;text-overflow:ellipsis;display:block
+}
+#glass #agentPanel .gcRule:has(.rtStrip:not([hidden])) .rtAccess{inset-inline-start:51%}
+#glass #agentPanel .gcRule .rtAccess::after{
+ content:'✧';display:inline-grid;place-items:center;border:1px solid #bde5ff44;border-radius:50%;width:24px;
+ height:24px;background:#1a2740;color:var(--ice);font-size:18px;line-height:1
+}
+#stage.landscape #glass #agentPanel .gcRule .rtStrip:not([hidden]){min-height:18px;font-size:11px;padding-block:1px}
+#stage.landscape #glass #agentPanel .gcRule .rtAccess::after{width:16px;height:16px;font-size:14px}
+#glass #agentPanel .gcRule .rtAccess{position:absolute;inset-inline:17%;inset-block:-14px;display:grid;place-items:center;background:transparent;border:0;padding:0;min-height:0}
+#stage.landscape #glass #agentPanel .gcRule .rtAccess{inset-block:-8px}
+#stage[data-line-surface][data-peer] #voiceStrip{transform:none}
+#glass .rtInline .rtPrimary:disabled{opacity:.55}
+#glass[data-visual-preview] :is(#sendForm>#messageField,.chatBar>.chatField){position:relative}
+
 #wake,#reportBar,#reportPanel,#live{display:none!important}
  #demo{background:linear-gradient(115deg,#92f4ef,#cacdfd 55%,#ffdfce);color:#161935;flex:1.35}
  #demo[aria-pressed=true]{background:#ffd4d8;color:#5b1f31}

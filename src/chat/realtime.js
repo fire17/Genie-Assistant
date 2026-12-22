@@ -223,9 +223,17 @@ function createRealtime(link,chatFor,refreshRoom){
   return true
  }
  function voiceAvailable(){
-  return canCompose&&(!room||link.designReady(room))&&typeof inChatTask!=='undefined'&&inChatTask&&
-   typeof window.GenieHost?.realtime==='function'&&typeof window.GenieHost?.control==='function'&&
-   window.GenieHost.paired()&&!call&&!voiceNote
+  return (!room||link.designReady(room))&&localVoiceAvailable()
+ }
+ function localVoiceAvailable(){
+  return voiceGranted()&&!call&&!voiceNote
+ }
+ function voiceCapable(){
+  return canCompose&&typeof inChatTask!=='undefined'&&inChatTask&&
+   typeof window.GenieHost?.realtime==='function'&&typeof window.GenieHost?.control==='function'
+ }
+ function voiceGranted(){
+  return voiceCapable()&&window.GenieHost.paired()
  }
  async function speak(e){
   if(!e.isTrusted||!e.currentTarget.isConnected||!voiceAvailable()||live||document.hidden)return;
@@ -261,11 +269,15 @@ function createRealtime(link,chatFor,refreshRoom){
   sync()
  }
  function bind(p,head){
+  field.leave();
   if(live&&p!==live.peer)end();
   room=p;strip=null;
   if(!p)return;
   strip=btn('','rtStrip',e=>{if(e.isTrusted)open()});
-  head.after(strip);sync()
+  const line=head.parentElement.querySelector('.gcRule')
+  if(line)line.append(strip)
+  else head.after(strip)
+  sync()
  }
  function viewTitle(set,view){
   const names=Object.keys(view||{});
@@ -347,6 +359,7 @@ function createRealtime(link,chatFor,refreshRoom){
  }
  let releaseSurface;
  function close(){
+  if(field.close())return true;
   if(!modal)return false;
   const voice=live?.voice;
   releaseSurface?.();releaseSurface=null;
@@ -375,7 +388,7 @@ function createRealtime(link,chatFor,refreshRoom){
   paint(set)
  }
  function open(){
-  if(modal||!stage.classList.contains('in-chat')||glass.inert)return;
+  if(field.showing()||modal||!stage.classList.contains('in-chat')||glass.inert)return;
   previousFocus=document.activeElement;
   const shade=modal=node('div','rtShade'),sheet=node('section','rtSheet'),bar=node('div','rtBar');
   sheet.setAttribute('role','region');
@@ -491,13 +504,25 @@ function createRealtime(link,chatFor,refreshRoom){
  document.addEventListener('visibilitychange',background);
  new MutationObserver(background).observe(stage,{attributes:true,attributeFilter:['class']});
  window.addEventListener('keydown',e=>{
-  if(modal&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
+  if((modal||field.showing())&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
  },true);
  window.addEventListener('storage',e=>{
   if((!e.key||e.key===storage)&&signature!==e.newValue){conflict=true;end()}
  });
+ const field=localSurface({
+  root:glass,regions:messageBarRegions,storage:'genie.ui.message-bar.v1',
+  placement:messageBarPlacement,saveTitle:()=>l('שמירה לשיחות','Save for chats'),
+  title:()=>l('עיצוב שורת ההודעה','Message bar style'),l,
+  surface:messageBarVoice,capable:voiceCapable,granted:voiceGranted,
+  available:()=>!modal&&!live&&!glass.querySelector('.gcRecording')&&localVoiceAvailable(),
+  current:target=>{
+   if(!stage.classList.contains('in-chat')||glass.inert||modal||live)return null
+   if(target)return target.isConnected&&!target.closest('[hidden],[inert]')&&stage.hasAttribute('data-peer')?target:null
+   return glass.classList.contains('thread')&&!room&&!stage.hasAttribute('data-peer')?active:null
+  }
+ });
  restoreView();paint(library.home);
- return {open,back:close,receive,bind,quick,status(p,event){
+ return {open,back:close,receive,bind,quick,fieldOptions:field.options,leaveField:field.leave,attachField:field.attach,status(p,event){
   if(live?.peer===p&&['offline','removed'].includes(event))end();
   if(room===p)sync()
  }}

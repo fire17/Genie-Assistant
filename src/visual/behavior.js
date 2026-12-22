@@ -62,10 +62,15 @@ function visualSubscriptions(root, guard) {
     const controller = new AbortController()
     const {signal} = controller
     let until = 0, timer
+    function reset() {
+      clearTimeout(timer)
+      timer=undefined
+      until=0
+      root.removeAttribute(attr)
+    }
     function release() {
       controller.abort()
-      clearTimeout(timer)
-      root.removeAttribute(attr)
+      reset()
     }
     function expire() {
       if (signal.aborted) return
@@ -86,11 +91,12 @@ function visualSubscriptions(root, guard) {
     }
     try { source.listen(root,pulse,signal) }
     catch { release(); throw new Error('event-unavailable') }
-    return {release,source}
+    return {release,source,reset}
   }
   return {
     // The locally saved display keeps no reference to the voice grant.
     freeze() { guard = null },
+    reset() { for (const subscription of active.values()) subscription.reset() },
     swap(plan) {
       const next = new Map()
       try {

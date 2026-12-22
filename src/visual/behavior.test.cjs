@@ -212,6 +212,10 @@ async function exercise(browser,dir) {
     access=false
     listeners.get('second')()
     check(mark()===path,'saved drawing retains full detail outside the live session')
+    unmount.resetEvents()
+    check(mark()==='none'&&listeners.size===1,'a new room clears only transient events')
+    listeners.get('second')()
+    check(mark()===path,'saved rule can fire in the new room')
     unmount()
     check(mark()==='none'&&!listeners.size&&styles()===start,'saved view unmounted')
     // The runtime is independent of the inbox and knows no playback command.
