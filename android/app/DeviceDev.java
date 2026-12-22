@@ -252,6 +252,13 @@ final class DeviceDev {
         }
         d.fault=(DeviceDevPage.loading(s)?"reload-":"page-")+label;
     }
+    private String devLive="idle",devFault="none";
+    static void reportLive(long lease,String phase,String fault){
+        DeviceDev d=live(lease);
+        if(d==null)return;
+        d.devLive=phase;
+        d.devFault=fault;
+    }
     static void signal(String type,String value){
         DeviceDev d=current;if(d==null||!d.linked)return;
         if("assistantDone".equals(type))d.replies++;
@@ -396,7 +403,7 @@ final class DeviceDev {
         list=raw.getJSONArray("actions");
         for(int i=0;i<list.length()&&i<ACTIONS.length;i++)if(index(ACTIONS,list.getString(i))>=0)actions.put(list.getString(i));
         out.put("nodes",nodes).put("actions",actions).put("build",build).put("ui",Math.max(build,owner.currentPage()));
-        out.put("lab",true);
+        out.put("lab",true).put("devLive",devLive).put("devFault",devFault);
         out.put("playback",playback).put("rx",replies).put("level",level).put("seconds",(now()-start)/1000)
             .put("age",lastSound==0?-1:now()-lastSound);
         out.put("errors",errors).put("errorLine",errorLine).put("fault",fault);

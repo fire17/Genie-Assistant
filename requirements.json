@@ -3808,11 +3808,11 @@
             },
             {
               "id": "R-DEV-LIVE-SESSION",
-              "request": "Start a separate on-phone Live 1.2 voice session by explicit choice during developer sharing. Validate the model, keep normal Jerry sessions independent, end voice on interruption and consider optional use without computer sharing.",
+              "request": "Start a separate on-phone Live 1.2 voice session by explicit choice during developer sharing. Validate the model, keep normal Jerry sessions independent, end voice on interruption and consider optional use without computer sharing. Explain the phone and development agent roles in spoken replies. After voice acceptance, combine development start and stop while protecting microphone consent.",
               "progress": 65,
               "quality": "test",
               "priority": 0,
-              "note": "A native session requests Live 1.2 through the connected subscription. Android compilation and protocol tests passed. Confirm a real model receipt and sustained spoken response. Independent use outside sharing remains open."
+              "note": "A separate native Live 1.2 request, scoped development context, quick access and specific connection errors are implemented. Confirm real model, captions and sustained speech. Unified controls and standalone operation remain open."
             },
             {
               "id": "R-DEV-LIVE-CAPTIONS",
@@ -3840,11 +3840,11 @@
             },
             {
               "id": "R-DEV-LIVE-LAB",
-              "request": "Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths.",
-              "progress": 65,
+              "request": "Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox.",
+              "progress": 70,
               "quality": "test",
               "priority": 0,
-              "note": "The paired operator accepts a single short-lived request. Only a matching returned tool action can complete it. Offline transport, scope, expiry and replacement checks passed. Verify actual delivery to an active agent, latency and displayed result."
+              "note": "The authorized paired phone advertised Lab capability and a listener connected. Separate return, expiration and replay checks passed. The end-to-end spoken request and displayed result remain unverified."
             },
             {
               "id": "R-DEV-LIVE-CONTEXT",
@@ -3893,7 +3893,7 @@
               "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "Build 276 and its interface were confirmed twice on an eligible phone after early publication while regular checks were still running. Sharing resumed. Verify deliberate opt-out and comparison across upgrades. No early OTA or activation outside automatic development mode."
+              "note": "Builds 276 and 277 and their interfaces were confirmed twice on an eligible phone before regular checks finished. Sharing resumed. Verify opt-out. Early promotion is confined to signed development APKs."
             },
             {
               "id": "R-DEV-AWAKE",

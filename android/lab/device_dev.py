@@ -19,6 +19,10 @@ ROLES=set('button header list input bubble media panel row status'.split())
 ERRORS=set('inactive unavailable denied blocked busy stale oversize timeout failed unsupported invalid interrupted unsafe closed expired cancelled'.split())
 LAB_POLL='lab.poll'
 LAB_ID=re.compile('[0-9a-f]{16}')
+DEV_LABELS={
+    'devLive':frozenset('idle connecting listening speaking local pending returned failed ended'.split()),
+    'devFault':frozenset('live-model mic busy account live-start live-sdp live-event limit blocked unknown none'.split()),
+}
 LAB_SYMBOLS=re.compile(
     r'[\u2600-\u2604\u260e\u2611\u2614-\u2615\u2618\u261d\u2620\u2622-\u2623\u2626\u262a\u262e-\u262f'
     r'\u2638-\u263a\u2640\u2642\u2648-\u2653\u265f-\u2660\u2663\u2665-\u2666\u2668\u267b\u267e-\u267f'
@@ -79,7 +83,11 @@ def project(op,value):
         screen,phase=value['screen'],value['phase']
         require(screen in ('inbox','menu','jerry','releases','other') and phase in ('idle','preview','setup','waiting','active'))
         out=dict(screen=screen,phase=phase)
-        if op=='inspect' and value.get('lab') is True:out['lab']=True
+        if op=='inspect':
+            if value.get('lab') is True:out['lab']=True
+            for field,allowed in DEV_LABELS.items():
+                label=value.get(field)
+                if type(label) is str and label in allowed:out[field]=label
         for key in ('width','height','build','ui','playback','rx','level','age','seconds','errors','errorLine'):
             if key in value:out[key]=integer(value[key],-1 if key=='age' else 0)
         fault=value.get('fault','none')

@@ -23,6 +23,23 @@ class LabProjection(unittest.TestCase):
         for op in (OP+'.','emoji.01.2764',OP.upper(),OP+' inspect','lab.poll','jerry.open'):
             self.assertFalse(dev.lab_reply(op))
 
+    def test_inspect_only_fixed_live_and_fault_labels(self):
+        raw=dict(screen='inbox',phase='idle',devText='untrusted')
+        baseline=dev.project('inspect',raw)
+        self.assertFalse(set(baseline)&{'devLive','devFault','devText'})
+        for field,labels in [('devLive','idle connecting listening speaking local pending returned failed ended'),
+                             ('devFault','live-model mic busy account live-start live-sdp live-event limit blocked unknown none')]:
+            for label in labels.split():
+                data=dict(raw,**{field:label})
+                self.assertEqual(dev.project('inspect',data),dict(baseline,**{field:label}))
+                self.assertNotIn(field,dev.project('frame',data))
+            for invalid in (None,False,{},[],3,'','speaking ','LIVE','untrusted','x'*5000):
+                self.assertEqual(dev.project('inspect',dict(raw,**{field:invalid})),baseline)
+        self.assertEqual(dev.project('inspect',dict(raw,devLive='failed',devFault='mic')),
+                         dict(baseline,devLive='failed',devFault='mic'))
+        self.assertEqual(dev.project('inspect',dict(raw,devLive='failed',devFault='untrusted')),
+                         dict(baseline,devLive='failed'))
+
     def test_no_message_in_diagnostics(self):
         raw=dict(ok=True,screen='inbox',phase='idle',lab=True,id=ID,emoji='1f680',text='untrusted',actions=[OP])
         for op in ('inspect','frame'):

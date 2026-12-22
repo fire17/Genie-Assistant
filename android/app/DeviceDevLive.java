@@ -43,18 +43,23 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         }
         DeviceDevLive call=new DeviceDevLive(s,provider,key,id,lab);
         s.devLive=call;
+        DeviceDev.reportLive(id,"connecting","none");
         try{provider.devStart(key,call);}catch(RuntimeException e){call.stop("failed");}
     }
     static void end(GenieSurface s,String key){
         DeviceDevLive current=s.devLive;
         if(current!=null&&(key==null||current.key.equals(key)))current.stop("stopped");
     }
-    private void stop(String reason){
+    private void stop(String reason){stop(reason,"unknown");}
+    private void stop(String reason,String code){
         if(closed)return;
         closed=true;listening=false;proof.close();caption="";speechStart=0;
         main.removeCallbacksAndMessages(null);
         if(owner.devLive==this)owner.devLive=null;
-        try{provider.devStop(key);}finally{send(owner,key,reason,"",0);}
+        boolean failed="failed".equals(reason);
+        String safe=code!=null&&code.matches("live-model|mic|busy|account|live-start|live-sdp|live-event|limit|blocked")?code:"unknown";
+        DeviceDev.reportLive(lease,failed?"failed":"ended",failed?safe:"none");
+        try{provider.devStop(key);}finally{send(owner,key,reason,failed?safe:"",0);}
     }
     private static void send(GenieSurface s,String key,String kind,String value,long elapsed){
         if(!s.releaseReady())return;
@@ -73,7 +78,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     private final Runnable expire=this::expireRequest;
     private void expireRequest(){
         if(allowed()&&!proof.request().isEmpty()){
-            proof.clear();send(owner,key,"lab-timeout","",0);
+            proof.clear();DeviceDev.reportLive(lease,"listening","none");send(owner,key,"lab-timeout","",0);
         }
     }
     private static String tail(String data){
@@ -86,12 +91,13 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         if(closed)return;
         if(!allowed()){stop("stopped");return;}
         if("end".equals(type)||"fault".equals(type)){
-            stop("end".equals(type)&&("".equals(data)||"stopped".equals(data))?"stopped":"failed");return;
+            stop("end".equals(type)&&("".equals(data)||"stopped".equals(data))?"stopped":"failed",data);return;
         }
         if("started".equals(type)){
             if(data==null||!data.matches("gpt-live-1[.]2(-codex)?(-[0-9]{4}-[0-9]{2}-[0-9]{2})?")){
-                stop("failed");return;
+                stop("failed","live-model");return;
             }
+            DeviceDev.reportLive(lease,"listening","none");
             listening=true;send(owner,key,"listening","",0);return;
         }
         if(!listening||data==null)return;
@@ -111,11 +117,13 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         String symbol=DevLiveProof.symbol(value);
         if(symbol.isEmpty())return false;
         if("live_emoji".equals(tool)){
+            DeviceDev.reportLive(lease,"local","none");
             send(owner,key,"local-tool",symbol,speechStart>0?Math.max(0,at-speechStart):0);
         }else if("lab_emoji".equals(tool)){
             String id=UUID.randomUUID().toString().replace("-","").substring(16);
             if(!proof.offer(id,symbol,at))return false;
             main.removeCallbacks(expire);main.postDelayed(expire,DevLiveProof.TTL);
+            DeviceDev.reportLive(lease,"pending","none");
             send(owner,key,"lab-pending",symbol,0);
         }else return false;
         speechStart=0;
@@ -132,6 +140,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         String value=proof.consume(id,op,at);
         if(value.isEmpty())return result.put("error","stale");
         main.removeCallbacks(expire);
+        DeviceDev.reportLive(lease,"returned","none");
         send(owner,key,"lab-reply",value,proof.elapsed(at));
         return result.put("ok",true);
     }

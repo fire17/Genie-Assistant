@@ -125,3 +125,14 @@
  #deviceDevLiveProofs[data-phase=connecting] #deviceDevLiveCaption:before{animation:devLiveWait 1s ease-in-out infinite alternate}
  @keyframes devLiveWait{from{opacity:.36}to{opacity:1}}
 }
+
+#deviceDevBar #deviceDevLiveOpen{
+ color:#0b2133;background:linear-gradient(115deg,#9df5e9,#ddd0ff);font-weight:700;padding-inline:10px
+}
+#deviceDevBar:not([data-state=active]) #deviceDevLiveOpen,#deviceDevBar[data-live-dock] #deviceDevLiveOpen,
+dialog #deviceDevBar #deviceDevLiveOpen,#jerryLive #deviceDevBar #deviceDevLiveOpen{display:none}
+#deviceDevLiveCard #deviceDevLiveError{color:#ffd1af;font-weight:600}
+@media(max-width:340px),(max-height:380px){
+ #deviceDevLiveCard{padding:8px 9px;gap:2px}
+ #deviceDevBar #deviceDevLiveOpen{padding-inline:7px;font-size:11px}
+}

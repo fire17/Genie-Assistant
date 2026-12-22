@@ -47,7 +47,8 @@ async function check(browser,html,width,height,dir){
    genieReleases.update({current:192,installed:192,available:0,phase:'idle',whatsNew:0,development:true});
    genieDeviceDevState('active')
   });
-  await open(1);
+  await el('Open').tap();await el('Card').waitFor();
+  assert.equal(await p.evaluate(()=>fixture.starts.length),0);
   assert.equal(await el('Video').count(),0);assert.equal(await el('Lab').count(),0);
   await el('Start').evaluate(b=>b.click());
   assert.equal(await p.evaluate(()=>fixture.starts.length),0);
@@ -63,9 +64,8 @@ async function check(browser,html,width,height,dir){
   assert.equal(await p.evaluate(()=>genieDeviceDevLiveCanFrame(fixture.starts[0].id)),false);
   await el('Stop').tap();assert.deepEqual(await p.evaluate(()=>fixture.stops),[first.id]);
   await open(7);
-  for(const id of ['Lab','Video']){
-   assert.equal(await el(id).getAttribute('aria-checked'),'false');await el(id).tap()
-  }
+  assert.equal(await el('Lab').count(),0);assert.match(await el('Info').innerText(),/Lab/);
+  assert.equal(await el('Video').getAttribute('aria-checked'),'false');await el('Video').tap();
   await el('Start').tap();
   const second=await p.evaluate(()=>fixture.starts.at(-1));
   assert.notEqual(first.id,second.id);assert(second.video&&second.lab);
@@ -85,7 +85,7 @@ async function check(browser,html,width,height,dir){
   await p.evaluate(()=>genieDeviceDevState('waiting'));
   assert.equal(await el('Proofs').count(),0);assert.deepEqual(await p.evaluate(()=>fixture.stops),[first.id,second.id]);
   await p.evaluate(()=>{fixture.settings=0;genieDeviceDevState('active')});
-  await open(7);assert.equal(await el('Video').count(),0);assert.equal(await el('Lab').getAttribute('aria-checked'),'false');
+  await open(7);assert.equal(await el('Video').count(),0);assert.equal(await el('Lab').count(),0);
   await el('Start').tap();await event('listening');
   await p.evaluate(()=>dispatchEvent(new Event('pagehide')));await event('local-tool','🐈',10);
   assert.equal(await el('Proofs').count(),0);assert.equal(await p.evaluate(()=>fixture.stops.length),3);
@@ -94,7 +94,7 @@ async function check(browser,html,width,height,dir){
   assert.equal(await p.evaluate(()=>fixture.stops.length),4);
   await p.evaluate(()=>genieDeviceDevState('active'));
   await open(0);assert.equal(await el('Start').count(),0);await p.evaluate(()=>genieReleases.back());
-  await open(5);await el('Lab').tap();await p.evaluate(()=>fixture.caps=1);await el('Start').tap();
+  await open(5);await p.evaluate(()=>fixture.caps=1);await el('Start').tap();
   assert.equal(await p.evaluate(()=>fixture.starts.length),4);
   await el('Start').tap();await event('listening');await event('transcript','Private fixture');
   await p.evaluate(()=>{document.querySelector('#stage').setAttribute('data-setup','')});
@@ -112,6 +112,12 @@ async function check(browser,html,width,height,dir){
   await open(1);await el('Start').tap();await event('failed','private error');await event('listening');
   assert.equal(await el('Proofs').count(),0);assert.equal(await p.evaluate(()=>fixture.stops.length),7);
   assert(!(await p.locator('body').innerText()).includes('private error'));
+  const messages=new Set();
+  for(const code of ['live-model','mic','busy','account','live-start','live-sdp','live-event','limit','blocked']){
+   await el('Start').tap();await event('failed',code);
+   messages.add(await el('Error').innerText())
+  }
+  assert.equal(messages.size,9);
   assert.deepEqual(errors,[]);console.log('Dev Live controls passed',width,height,dir)
  }finally{if(errors.length)console.error(errors);await p.close()}
 }

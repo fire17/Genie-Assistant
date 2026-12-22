@@ -597,6 +597,9 @@ public final class PhoneCodexTest {
         check(start.getBoolean("ephemeral")&&start.getJSONArray("environments").length()==0);
         check(model.equals(voice.getString("model"))&&!voice.getBoolean("includeStartupContext")
             &&!voice.getBoolean("flushTranscriptTailOnSessionEnd")&&!voice.has("tools"));
+        check(voice.getString("prompt").contains("Genie Live")&&voice.getString("prompt").contains("separate Codex development agent")
+            &&voice.getString("prompt").contains("Speak aloud")&&voice.getString("prompt").contains("המוח")
+            &&voice.getString("prompt").equals(voice.getJSONArray("initialItems").getJSONObject(0).getString("text")));
         check(!voice.getString("prompt").contains("ג׳רי")&&w.sent("turn/start")==null&&w.sent("thread/resume")==null);
         JSONArray specs=start.getJSONArray("dynamicTools");
         check(specs.length()==2&&live.equals(specs.getJSONObject(0).getString("name"))&&lab.equals(specs.getJSONObject(1).getString("name")));

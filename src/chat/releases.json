@@ -1,5 +1,21 @@
 [
   {
+    "version": 279,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "גישה מהירה ל־Live משיתוף הפיתוח. הפעלה אחת עם הסבר קולי על תפקידי הטלפון והסוכן, חיווי נפרד לתוצאה שחזרה מהמעבדה ופירוט תקלות חיבור."
+      ],
+      "en": [
+        "Quick access to Live during sharing. Start once with role context, separate Lab results and clearer connection errors."
+      ]
+    }
+  },
+  {
     "version": 278,
     "stage": "development",
     "title": {
