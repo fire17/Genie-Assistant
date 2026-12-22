@@ -42,10 +42,16 @@ else
   bash android/meta.sh "$tmp/jni"
 fi
 # Compress the bytecode and all native modules once. Both packages use
-# identical assets, version, signing identity and ARM64 payloads.
+# identical assets and ARM64 payloads by default.
 (cd "$tmp" && mv jni lib && zip -q -9 -r base.apk classes*.dex lib)
 cp "$tmp/base.apk" "$tmp/arm64.apk"
 zip -qd "$tmp/arm64.apk" 'lib/armeabi-v7a/*' 'lib/x86/*' 'lib/x86_64/*'
+# Only explicitly requested ARM64 distributions preload a signed runtime.
+if [[ -n "${GENIE_PRELOAD_CODEX_APK:-}" ]]; then
+  python3 android/provider/stage.py "$GENIE_PRELOAD_CODEX_APK" --out "$tmp/preload"
+  (cd "$tmp/preload" && zip -q -9 -r "$tmp/arm64.apk" lib assets)
+  unzip -p "$tmp/arm64.apk" lib/arm64-v8a/libcodex_app_server.so | cmp - "$tmp/preload/lib/arm64-v8a/libcodex_app_server.so"
+fi
 if [[ -n "${GENIE_QA_KEY:-}" ]]; then
   printf '%s' "$GENIE_QA_KEY" | base64 -d > "$tmp/qa.jks"
 else

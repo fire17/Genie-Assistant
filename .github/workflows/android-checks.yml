@@ -18,6 +18,9 @@ jobs:
         run: |
           python3 android/test-ship.py
           python3 android/test-panel-handoff.py
+          python3 -B android/provider/test-stage.py
+          python3 -B android/test-codex-installer.py
+          python3 -B android/tests/CodexSetupCheck.py
           python3 -B android/test-genie-dialogs.py
           bash -n android/core.sh
           node src/core/test.cjs

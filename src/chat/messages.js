@@ -1460,6 +1460,7 @@ EMOJI_PICKER
 SELECTION_ACTIONS
 DOCK_LOGIC
 function goBack(){
+ if(typeof closeConversationZoom==='function'&&closeConversationZoom())return;
  if(window.genieRealtime?.back())return;
  if(window.sourceStrip?.back())return;
  if(window.genieConsent.back()||window.genieLab?.back())return;

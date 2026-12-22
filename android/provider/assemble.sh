@@ -47,7 +47,7 @@ cat > "$work/AndroidManifest.xml" <<MANIFEST
 </manifest>
 MANIFEST
 aapt2 link -I "$ANDROID_HOME/platforms/android-35/android.jar" --manifest "$work/AndroidManifest.xml" -A "$work/assets" -o "$work/raw.apk"
-(cd "$work" && zip -q -6 raw.apk "lib/$abi/libcodex_app_server.so")
+(cd "$work" && zip -q -9 raw.apk "lib/$abi/libcodex_app_server.so")
 zipalign -f 4 "$work/raw.apk" runtime.apk
 unzip -p runtime.apk "lib/$abi/libcodex_app_server.so" | cmp - "$bin"
 echo "$version" > runtime-version.txt

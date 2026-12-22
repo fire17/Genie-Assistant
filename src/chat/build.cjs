@@ -35,6 +35,7 @@ let html=template.replace('DRAW_JS',()=>require('../core/embed.cjs')+file('draw.
 for(const locale of ['hebrew','latin'])html=html.replace('HEEBO_'+locale,b('../heebo/files/heebo-'+locale+'-wght-normal.woff2'));
 for(const name of ['question','answer','backchannel'])html=html.replace(name.toUpperCase()+'_AUDIO',b('../duplex/'+name+'.mp3'));
 html=html.replaceAll('נימה','ג׳יני').replace('LIBRARY_DATA',()=>file('library.json'));
+html=require('./zoom/embed.cjs')(html);
 new Function(html.split('<script>')[1].split('</script>')[0]);
 return html;
 }

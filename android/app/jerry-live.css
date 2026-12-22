@@ -28,6 +28,16 @@
 #jerryLive p{font-size:12px;line-height:1.45;color:#c7d2e4;margin:14px auto 0;max-width:32ch}
 #jerryStatus{font-size:15px;margin:4px 0;color:#affae9}
 #jerryVersion{font-size:12px;opacity:.84}
+#jerryLive[data-setup=ready] #jerryStatus{display:inline-flex;align-items:center;gap:7px}
+#jerryLive[data-setup=ready] #jerryStatus::before{content:"";width:7px;height:7px;border-radius:50%;background:#8bffdf;box-shadow:0 0 9px #67eec898}
+#jerryLive[data-setup=downloading] #jerryVersion{font-variant-numeric:tabular-nums;direction:ltr}
+#jerryProgress{display:block;appearance:none;overflow:hidden;margin:17px auto 0;width:90%;height:5px;border:0;border-radius:99px;background:#09132769;accent-color:#84ffe4}
+#jerryProgress::-webkit-progress-bar{background:transparent}
+#jerryProgress::-webkit-progress-value{border-radius:99px;background:linear-gradient(100deg,#81f7ec,#c6dbff 75%,#f9d7ec)}
+#jerryProgress:indeterminate{background:linear-gradient(100deg,#09132769 30%,#81f7ec 50%,#09132769 70%) 0 0/240% 100%;animation:jerryLoading 1.6s ease-in-out infinite alternate}
+@keyframes jerryLoading{to{background-position:100% 0}}
+#jerryLive[data-setup=checking] #jerryActions:has(#jerryCancel[hidden]){display:none}
+#jerryLive:is([data-setup=blocked],[data-setup=failed],[data-setup=offline],[data-setup=storage],[data-setup=unavailable],[data-setup=credits],[data-setup=limit],[data-setup=subscription]) #jerryStatus{color:#ffd49e}
 #jerryPicker:not([hidden]),#jerryActions{display:flex;align-items:center;gap:5px;margin:19px auto 0}
 #jerryPicker{border-radius:28px;background:#09132769;padding:4px}
 #jerryLive #jerryPicker button{flex:1;min-width:0;font-size:13px;background:none;color:#e0e4f5}
@@ -46,8 +56,10 @@
  #jerryLive h2{font-size:23px}
  #jerryLive p{font-size:11px;margin-top:7px;max-width:42ch}
  #jerryPicker:not([hidden]),#jerryActions{margin-top:9px}
+ #jerryProgress{margin-top:9px}
  #jerryLive[data-phase=active] #jerryWords{margin-top:5px;max-height:3em}
 }
 @media(prefers-reduced-motion:reduce){
  #jerryLive[data-phase=active] #jerryFace::before{transform:none;transition:none}
+ #jerryProgress:indeterminate{animation:none;background-position:50% 0}
 }

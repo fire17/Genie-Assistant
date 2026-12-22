@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright-core')
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cat-rtc-'));
-function host(personal){
+function host({personal,onboarding}){
  Object.assign(window,{offers:0,starts:0,stops:0,tracks:[],answers:0,plays:0,setup:0,requested:'',receiveAudio:false});
  window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,
   overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){}};
@@ -52,6 +52,14 @@ function host(personal){
   },
   jerryStop(){stops++;window.peer?.close();window.sample?.getTracks().forEach(t=>t.stop())}
  };
+ if(onboarding){
+  Object.assign(window,{phase:'missing',checks:0,cancellations:0,connects:0});
+  Object.assign(window.GenieProviders,{
+   jerrySetupStatus(){checks++;queueMicrotask(()=>genieJerrySetup(phase,-1))},
+   jerryConnect(){connects++;genieJerrySetup('checking',-1)},
+   jerryCancelSetup(){cancellations++}
+  })
+ }
 }
 async function check(browser,html,width,height,dir){
  const p=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true});
@@ -66,8 +74,8 @@ async function check(browser,html,width,height,dir){
  const q=name=>p.locator('#jerry'+name),tap=name=>q(name).tap();
  const snap=async name=>{if(process.env.CAT_SHOTS)await p.screenshot({path:path.join(process.env.CAT_SHOTS,dir+width+name+'.png')})};
  try{
-  const personal=width===390;
-  await p.addInitScript(host,personal);
+  const personal=width===390,onboarding=width!==840;
+  await p.addInitScript(host,{personal,onboarding});
   await p.goto('https://appassets.androidplatform.net/index.html?phone&messages');
   await p.evaluate(([w,h,d])=>{document.getElementById('stage').dir=d;deviceInsets(w,h,24,16,0)},[width,height,dir]);
   const title=p.locator('#boxTitle');
@@ -95,6 +103,65 @@ async function check(browser,html,width,height,dir){
   await q('Live').waitFor();
   await q('Face img').evaluate(el=>el.decode());
   assert.equal(await q('Face img').evaluate(el=>el.src.endsWith('/art/jerry.png')),personal);
+  if(onboarding){
+   const phase=state=>p.evaluate(s=>genieJerrySetup(s,-1),state);
+   const fits=()=>q('Live').evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1);
+   const quiet=async()=>assert.deepEqual(await p.evaluate(()=>[starts,tracks.length,offers,setup]),[0,0,0,0]);
+   await q('Setup').waitFor();
+   assert.match(await q('Setup').textContent(),/Sign in to Codex|כניסה ל־Codex/);
+   assert.match(await q('Info').textContent(),/96/);
+   assert(await q('Start').isHidden()&&await q('Picker').isHidden()&&await fits());
+   await snap('setup');
+   await q('Setup').evaluate(e=>e.click());
+   assert.deepEqual(await p.evaluate(()=>[checks,connects]),[1,0]);
+   await tap('Setup');
+   await phase('downloading');
+   assert(await q('Progress').evaluate(e=>e.matches(':indeterminate')));
+   await p.evaluate(()=>genieJerrySetup('downloading',42));
+   assert.equal(await q('Progress').evaluate(e=>e.value),42);
+   assert.equal(await q('Version').textContent(),'42%');
+   assert(await fits());
+   await snap('download');
+   await tap('Cancel');
+   await phase('ready');
+   assert(await q('Live').isHidden());
+   assert.deepEqual(await p.evaluate(()=>[connects,cancellations]),[1,1]);
+   await p.evaluate(()=>window.phase='update');
+   await tap('Key');await q('Setup').waitFor();
+   assert.match(await q('Info').textContent(),/96/);
+   await tap('Setup');await phase('permission');
+   await p.evaluate(()=>deviceEvent('pause',''));
+   assert(await q('Live').isVisible());
+   await phase('installing');assert(await fits());
+   await phase('cancelled');
+   for(const error of ['cancelled','busy','blocked','offline','failed','credits','subscription','limit','storage','unavailable']){
+    await phase(error);
+    assert.equal(await q('Live').getAttribute('data-setup'),error);
+    assert(await q('Setup').isVisible()&&await q('Start').isHidden()&&await q('Progress').isHidden()&&await fits(),error)
+   }
+   await tap('Setup');await phase('authorizing');
+   await p.evaluate(()=>document.querySelector('#stage').setAttribute('data-wa-screen','calling'));
+   await q('Live').waitFor({state:'hidden'});
+   await phase('ready');
+   assert.equal(await p.evaluate(()=>cancellations),2);
+   await p.evaluate(()=>{document.querySelector('#stage').removeAttribute('data-wa-screen');window.phase='signin'});
+   await tap('Key');await q('Setup').waitFor();
+   assert(!/96/.test(await q('Info').textContent()));
+   await tap('Setup');await phase('authorizing');await snap('authorize');
+   await p.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    deviceEvent('pause','');
+    genieJerrySetup('ready',-1);
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.phase='ready'
+   });
+   assert(await q('Start').isVisible()&&await q('Setup').isHidden()&&await q('Picker').isVisible());
+   assert.match(await q('Status').textContent(),/Connected to Codex|מחובר ל־Codex/);
+   assert.deepEqual(await p.evaluate(()=>[checks,connects,cancellations]),[3,4,2]);
+   await quiet()
+  }
   await snap('open');
   await q('Start').evaluate(e=>e.click());
   assert.deepEqual(await p.evaluate(()=>[starts,tracks.length,offers]),[0,0,0]);
@@ -102,8 +169,18 @@ async function check(browser,html,width,height,dir){
   await p.evaluate(()=>window.failure='signin');await tap('Start');await q('Setup').waitFor();
   assert.equal(await p.evaluate(()=>tracks.length),0);
   await q('Setup').evaluate(e=>e.click());assert.equal(await p.evaluate(()=>setup),0);
-  await tap('Setup');assert.equal(await p.evaluate(()=>setup),1);
-  await p.evaluate(()=>{window.failure='';window.needMic=true});await tap('Key');await tap('Start');
+  await tap('Setup');
+  await p.evaluate(()=>{window.failure='';window.needMic=true});
+  if(onboarding){
+   assert.deepEqual(await p.evaluate(()=>[connects,setup]),[5,0]);
+   await p.evaluate(()=>{genieJerrySetup('authorizing',-1);deviceEvent('pause','');genieJerrySetup('ready',-1)});
+   assert.match(await q('Start').textContent(),/Allow microphone|לאפשר מיקרופון/);
+   assert.equal(await p.evaluate(()=>tracks.length),0)
+  }else{
+   assert.equal(await p.evaluate(()=>setup),1);
+   await tap('Key')
+  }
+  await tap('Start');
   await p.waitForFunction(()=>tracks.length===1&&tracks[0].readyState==='ended');
   assert.equal(await p.evaluate(()=>offers),0);
   await p.evaluate(()=>{window.needMic=false;window.reported='gpt-live-1.2'});

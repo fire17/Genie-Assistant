@@ -23,6 +23,7 @@ final class PhoneProviders {
     private final PhoneChatGPT gpt;
     private final PhoneGoogle google=new PhoneGoogle();
     private final PhoneCodex codex;
+    private final CodexSetup setup;
     private final PhoneMedia media;
     private final PhoneAgentExport exports;
     private final PhoneAgentReturn drafts=new PhoneAgentReturn();
@@ -62,22 +63,45 @@ final class PhoneProviders {
         exports=new PhoneAgentExport(activity,this::active,this::reply);
         dictation=new PhoneDictation(activity,this::active,this::reply);
         dialogs=new PhoneProviderDialogs(activity,this);
+        setup=new CodexSetup(activity,workers,new CodexSetup.Host(){
+            public boolean visible(){return active();}
+            public void inspect(java.util.function.Consumer<String> callback){
+                if(!enqueue(()->{
+                    try{
+                        if(store==null)store=new PhoneConversations(activity.getNoBackupFilesDir());
+                        callback.accept(cat!=null||fetching.contains(CODEX)?"busy":providerPhase(CODEX,codex.owner()));
+                    }catch(Exception e){callback.accept("failed");}
+                }))callback.accept("busy");
+            }
+            public void progress(boolean jerry,String phase,int percent){
+                if(!active())return;
+                String fn=jerry?"genieJerrySetup":"genieCodexSetup";
+                web.evaluateJavascript("window."+fn+"?.("+JSONObject.quote(phase)+","+percent+")",null);
+            }
+            public void changed(){PhoneProviders.this.changed();}
+            public void signIn()throws IOException{
+                codex.signIn();
+                if(!codex.connected())throw new IOException("signin");
+            }
+            public void stopLogin(){codex.cancel();}
+            public String error(Exception e){return safe(e);}
+        });
         web.addJavascriptInterface(this,"GenieProviders");
     }
     private boolean active(){return !closed&&visible.getAsBoolean()&&!activity.isFinishing()&&!activity.isDestroyed();}
     private void emit(String js){web.post(()->{if(active())web.evaluateJavascript(js,null);});}
     void browserClosed(int request){gpt.browserClosed(request);}
-    boolean signingIn(){return awaitingPlan||gpt.signingIn();}
+    boolean signingIn(){return awaitingPlan||gpt.signingIn()||cat!=null||setup.holdsPage();}
     void resume(){
         changed();
         if(!active())return;
-        dictation.resume();exports.resume();
+        dictation.resume();exports.resume();setup.resume();
         Runnable next=deferred;deferred=null;
         if(next!=null)next.run();
     }
     void chosen(int result,android.content.Intent data){exports.chosen(result,data);}
     void pause(){
-        pauseVersion++;closeCat();dictation.pause();
+        pauseVersion++;setup.pause();closeCat();dictation.pause();
         enqueue(()->{drafts.clear();if(store!=null)store.suspendWindow();});
     }
     boolean permission(int code){return dictation.permission(code);}
@@ -164,7 +188,7 @@ final class PhoneProviders {
                     return;
                 }
                 if("dismissSetup".equals(op)){
-                    dismissPlan();reply(id,"{\"ok\":true}");return;
+                    if(CODEX.equals(params.optString("provider")))setup.cancel(false);else dismissPlan();reply(id,"{\"ok\":true}");return;
                 }
                 acknowledge="visibleReplies".equals(op)||"markRepliesRead".equals(op);
                 if(acknowledge&&(!activity.hasWindowFocus()||requested!=pauseVersion)){
@@ -173,6 +197,12 @@ final class PhoneProviders {
                 read="state".equals(op)||"thread".equals(op)||"visibleReplies".equals(op);
             }catch(Exception e){reply(id,"{\"error\":\"invalid\"}");return;}
             if(!read&&!gesture.getAsBoolean()){reply(id,"{\"error\":\"blocked\"}");return;}
+            if(CODEX.equals(params.optString("provider"))&&"connect".equals(params.optString("op"))){
+                if(requested!=pauseVersion||!activity.hasWindowFocus()||cat!=null||setup.busy()){
+                    reply(id,"{\"error\":\"busy\"}");return;
+                }
+                setup.start(false);reply(id,"{\"ok\":true}");return;
+            }
             if(serial.getQueue().size()>=24||!enqueue(()->{
                 try{
                     if(acknowledge&&requested!=pauseVersion)throw new IOException("offline");
@@ -198,6 +228,10 @@ final class PhoneProviders {
         return result;
     }
     private String status(String k,String who){
+        if(CODEX.equals(k)&&setup.busy())return "busy";
+        return providerPhase(k,who);
+    }
+    private String providerPhase(String k,String who){
         if(running.containsKey(k))return "busy";
         if(CODEX.equals(k)){
             if(!codex.installed())return CodexPackage.supported()?"missing":"blocked";
@@ -223,8 +257,13 @@ final class PhoneProviders {
             }catch(Exception ignored){}finally{enqueue(()->looking=false);}
         });
     }
+    private long prunedRuntime;
     private boolean update(){
-        long code=CodexPackage.installed(activity);
+        long code=codex.runtimeVersion();
+        if(code>0&&prunedRuntime!=code){
+            CodexInstaller.pruneInstalled(activity,code);
+            prunedRuntime=code;
+        }
         try{return code>0&&Long.parseLong(store.setting("latest"))>code;}
         catch(NumberFormatException ignored){return false;}
     }
@@ -258,7 +297,7 @@ final class PhoneProviders {
                     .put("update",CODEX.equals(type)&&update()));
             }
             return out.put("superGenie",true).put("superGenieEpoch",coordinatorEpoch.current(accounts.getOrDefault(GPT,"")))
-                .put("directLogin",true).put("chatTools",true).put("agentTools",true).put("providers",options).put("rooms",store.rooms(accounts))
+                .put("codexLogin",true).put("directLogin",true).put("chatTools",true).put("agentTools",true).put("providers",options).put("rooms",store.rooms(accounts))
                 .put("badges",store.badges(accounts))
                 .put("workLinks",store.workLinks(accounts.getOrDefault(GPT,""),accounts.getOrDefault(CODEX,""),p.optJSONArray("workKnown")));
         }
@@ -431,6 +470,11 @@ final class PhoneProviders {
     }
     private void manage(String k){
         String who=owner(k),phase=status(k,who);
+        if(CODEX.equals(k)&&(phase.equals("signin")||phase.equals("missing")||phase.equals("update"))){
+            web.post(()->{if(active()&&cat==null)setup.start(false);});
+            return;
+        }
+        if(CODEX.equals(k)&&setup.busy())return;
         boolean upgrade=CODEX.equals(k)&&update();
         Turn turn=running.get(k);
         boolean unreadable=GPT.equals(k)&&"signin".equals(phase)&&gpt.unreadable();
@@ -450,6 +494,7 @@ final class PhoneProviders {
         enqueue(()->{
             try{
                 if(!who.equals(owner(k)))throw new IOException("account");
+                if(CODEX.equals(k)&&setup.busy())throw new IOException("busy");
                 if("stop".equals(op)){
                     Turn t=running.get(k);if(t!=null&&t.room.isEmpty())stop(k,t);
                     return;
@@ -552,6 +597,24 @@ final class PhoneProviders {
         if(closed)c.adapter.cancel();
         else web.postDelayed(c.adapter::cancel,1200);
     }
+    // The preflight only reports a coarse local state. A fresh foreground tap
+    // is mandatory for the installation or account authorization path.
+    @JavascriptInterface public void jerrySetupStatus(){
+        web.post(()->{if(active())setup.status();});
+    }
+    @JavascriptInterface public void jerryConnect(){
+        long epoch=pauseVersion;
+        web.post(()->{
+            if(!active())return;
+            if(epoch!=pauseVersion||!activity.hasWindowFocus()||cat!=null||!gesture.getAsBoolean()){
+                emit("window.genieJerrySetup?.('blocked',-1)");return;
+            }
+            setup.start(true);
+        });
+    }
+    @JavascriptInterface public void jerryCancelSetup(){
+        web.post(()->setup.cancel(true));
+    }
     @JavascriptInterface public boolean jerryPersonalized(){
         try(java.io.InputStream in=activity.getAssets().open("jerry-profile.txt")){
             return in.available()>0;
@@ -611,7 +674,7 @@ final class PhoneProviders {
     }
     void destroy(){
         closed=true;deferred=null;web.removeJavascriptInterface("GenieProviders");
-        closeCat();exports.destroy();dictation.cancel();dialogs.close();gpt.cancel();google.disconnect();codex.cancel();media.close();
+        setup.destroy();closeCat();exports.destroy();dictation.cancel();dialogs.close();gpt.cancel();google.disconnect();codex.cancel();media.close();
         workers.shutdownNow();
         serial.getQueue().clear();
         serial.execute(()->{if(store!=null)store.close();});

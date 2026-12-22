@@ -80,7 +80,7 @@ function phoneFixture(chatTools){
   if(op==='send'&&phone.lost){phone.lost=false;return reply({error:'unknown'})}
   if(phone.agentTools&&op==='agentSave')return reply({ok:true});
   if(phone.agentTools&&op==='agentClear'){phone.cleared=true;return reply({ok:true})}
-  if(op==='state')return reply({chatTools,agentTools:phone.agentTools,directLogin:phone.directLogin,providers:Object.entries(phases).map(([id,status])=>({id,status,reason:status})),
+  if(op==='state')return reply({codexLogin:true,chatTools,agentTools:phone.agentTools,directLogin:phone.directLogin,providers:Object.entries(phases).map(([id,status])=>({id,status,reason:status})),
    workLinks:[...rooms.values()].filter(r=>r.work&&!phone.hideLinks).map(({id:room,work,messages})=>{
     const latest=messages.findLast(x=>x.mine&&x.provider===work.provider);
     return {room,provider:work.provider,at:latest.at,status:latest.status,sources:m.workKnown?.includes(room)?undefined:work.sources}
@@ -95,7 +95,7 @@ function phoneFixture(chatTools){
   if(dictation&&(op==='dictateFinish'||op==='dictateCancel')){
    dictation(op==='dictateFinish'?{text:'Dictated text'}:{error:'cancelled'});dictation=null;return reply({})
   }
-  if(op==='manage'||op==='dismissSetup'||op==='connect'&&phone.directLogin&&provider==='chatgpt')return reply({ok:true});
+  if(op==='manage'||op==='dismissSetup'||op==='connect'&&(provider==='codex'||phone.directLogin&&provider==='chatgpt'))return reply({ok:true});
   if(op==='thread')return reply(r?{messages:r.messages,pending:r.pending}:{error:'unknown-room'});
   if(op==='send'&&phases[provider]==='ready'&&!r?.pending){
    const extras={model:m.model,effort:m.effort};
@@ -619,7 +619,10 @@ async function exercise(browser,file,dir,chatTools){
  await answer(first.room,'What season are you considering?');
  await tap('#providerSwitch');await wait('#providerPicker');
  assert.equal(await q('#providerContext').isChecked(),false);
- await tap(card('codex'));await page.waitForFunction(()=>phoneMock.writes.some(m=>m.op==='manage'&&m.provider==='codex'));
+ await tap(card('codex'));await page.waitForFunction(()=>phoneMock.writes.some(m=>m.op==='connect'&&m.provider==='codex'));
+ await page.evaluate(()=>genieCodexSetup('downloading',42));
+ assert.match(await q(card('codex')).innerText(),/42%/);
+ await page.evaluate(()=>genieCodexSetup('ready',-1));
  assert.equal(await q('#providerSwitch').getAttribute('data-choice'),'chatgpt');
  await phase('codex','ready');await verb('codex',rtl?'בחירה':'Choose');await layout('switch');
  await tap(card('codex'));await wait('#providerSwitch[data-choice=codex]');

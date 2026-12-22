@@ -13,10 +13,12 @@ public final class UpdateProvider extends ContentProvider {
     static final String AUTH=UpdateFeed.PACKAGE+".update";
     static Uri uri(String name){return Uri.parse("content://"+AUTH+"/"+name);}
     static File directory(Context c){return new File(c.getCacheDir(),"qa-updates");}
+    static File runtimeDirectory(Context c){return new File(c.getNoBackupFilesDir(),"codex-install");}
     private File file(Uri request){
         String name=request.getLastPathSegment();
-        if(name==null||!name.matches("Genie-[1-9][0-9]{0,9}(-arm64)?[.]apk")||!request.equals(uri(name)))
-            throw new IllegalArgumentException();
+        if(name==null||!request.equals(uri(name)))throw new IllegalArgumentException();
+        if(name.matches("Codex-[0-9a-f]{32}[.]apk"))return new File(runtimeDirectory(getContext()),name);
+        if(!name.matches("Genie-[1-9][0-9]{0,9}(-arm64)?[.]apk"))throw new IllegalArgumentException();
         return new File(directory(getContext()),name);
     }
     @Override public boolean onCreate(){return true;}

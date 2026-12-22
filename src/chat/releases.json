@@ -1,5 +1,13 @@
 [
   {
+    "version": 253,
+    "title": {"he": "מתחברים ל־Codex מתוך ג׳רי", "en": "Sign in to Codex from Jerry"},
+    "changes": {
+      "he": ["לחצו על כניסה ל־Codex מתוך ג׳רי או משיחה חדשה. אם חסר רכיב, ג׳יני מורידה ובודקת אותו וממשיכה אחרי אישור ההתקנה והכניסה לחשבון.", "צבטו בתוך שיחה כדי לראות רגעים ונושאים. לחיצה מחזירה להודעה המקורית. התצוגה נוצרת במכשיר מהודעות שכבר נטענו."],
+      "en": ["Sign in to Codex from Jerry or New chat. Genie downloads and checks any missing runtime, then continues after you approve installation and sign in.", "Pinch in a conversation to explore moments and topics. Tap to return to a message. The overview uses loaded messages on your device."]
+    }
+  },
+  {
     "version": 252,
     "title": {"he": "עיצוב שורת ההודעה בקול", "en": "Style the message bar by voice"},
     "changes": {

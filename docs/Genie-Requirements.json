@@ -2303,11 +2303,11 @@
             },
             {
               "id": "R370",
-              "request": "Offer the unmodified official Codex runtime on Android, tracking the latest stable release independently of the core APK.",
-              "progress": 92,
+              "request": "Offer the unmodified official Codex runtime on Android, tracking the latest stable release independently of the core APK. Start setup from one Sign in to Codex action, handle downloads automatically and show progress and connection status. Default to a light host with reusable runtime downloads across app upgrades and an optional bundled build.",
+              "progress": 94,
               "quality": "test",
               "priority": 0,
-              "note": "OpenAI 0.179.0 is packaged separately and the production signing identities match. ARM64 Android 14 reached the device authorization prompt under a temporary signer. Intel exited before initialization. Six-hour release checks. Account completion and replies remain unverified."
+              "note": "Lightweight Android builds fetch the signed companion once. A private verified download survives cancellation, restart and Genie updates. Fresh grants expire and installation releases the cached file. A build flag optionally preloads the server. Tests cover signature, package and storage checks, corrupt cache, restart, consent and browser return. Verify login on a real phone. Intel remains unavailable."
             },
             {
               "id": "R371",
@@ -2328,10 +2328,10 @@
             {
               "id": "R373",
               "request": "Show ChatGPT, Codex and Antigravity directly in New chat. Open the selected chat when setup succeeds while that screen is active.",
-              "progress": 100,
-              "quality": "verified",
+              "progress": 97,
+              "quality": "test",
               "priority": 1,
-              "note": "Packaged tests at 320 and 390 px cover Hebrew and English, older Android bridges, cancellation, late authorization and separate management. Connecting never sends a message."
+              "note": "Packaged tests cover English and Hebrew, older bridges, setup progress, cancellation and provider choice. Starting setup never sends a message. Check real device return from Android and browser approvals before closing."
             },
             {
               "id": "R374",
@@ -2439,11 +2439,11 @@
             },
             {
               "id": "R-JERRY-LIVE",
-              "request": "Open Jerry from a cat button in the Android inbox header. Talk through the on-device Codex subscription with automatic model choice or a request for GPT-Live 1.1 or 1.2. Offer Jerry as a hidden option with the shortcut visible by default on personalized installations.",
-              "progress": 86,
+              "request": "Open Jerry from a cat button in the Android inbox header. Talk through the on-device Codex subscription with automatic model choice or a request for GPT-Live 1.1 or 1.2. Offer Jerry as a hidden option with the shortcut visible by default on personalized installations. Offer direct Codex sign-in from the cat with a clear connected state. Start the microphone only from an explicit call action.",
+              "progress": 90,
               "quality": "test",
-              "priority": 1,
-              "note": "The signed 251 ARM64 package was verified with both local assets. The subsequent page carries a compact portrait and the same reviewed character. Five taps on the inbox title toggle the shortcut and preserve that choice locally. Personalized builds start with the cat visible. Opening does not capture audio. Protocol checks and a two-peer loop cover gesture gating, muted negotiation, model mismatch, captions, interruption and cleanup in both languages. Confirm availability and audio on a physical phone with the connected account."
+              "priority": 0,
+              "note": "Signed build 251 reached a phone. Jerry now offers setup in place, holds the UI through browser return and shows account status. Synthetic setup, mute, cancellation, model selection, interruption and peer audio tests run in Hebrew and English. Confirm actual account authorization and two-way audio on a phone."
             },
             {
               "id": "R475",
@@ -2470,11 +2470,19 @@
             {
               "id": "V004",
               "request": "Ladder of abstraction and a Peter-Pen timeline for chats, both WhatsApp and agent conversations. A one-time permission pill for a wider search or a search within a chat.",
-              "progress": 50,
-              "quality": "verified",
+              "progress": 76,
+              "quality": "good",
               "priority": 2,
-              "note": "Main now zooms out to manual and automatic SuperLists and back down to a subset or chat. Packed English and Hebrew navigation checks passed. The calendar and local date or search jumps remain available for loaded chat history. The broader timeline, wider search permission control and summaries remain deferred.",
+              "note": "Main zooms to SuperLists. Inside a loaded chat, continuous zoom now connects messages, moments, chapters and topic excerpts. Local date and search jumps remain. See R-CHAT-ZOOM. Wider search permission and analysis beyond the loaded window remain deferred.",
               "vision": 4
+            },
+            {
+              "id": "R-CHAT-ZOOM",
+              "request": "Pinch continuously within an ongoing conversation. Default to merging bubbles, retain the fan alternative and show interwoven topic paths across moments with selectable stops. Provide a reusable, scoped agent tool that updates as messages change.",
+              "progress": 81,
+              "quality": "good",
+              "priority": 1,
+              "note": "Synthetic tests cover pinch, topic selection, hidden content, mixed messages, agent and provider rooms, new entries, rotation and return to source. Up to 180 mounted entries are processed locally. No model receives messages. Real device gestures, older pages and richer classification remain to be validated."
             },
             {
               "id": "R420",

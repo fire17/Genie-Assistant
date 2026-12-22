@@ -222,7 +222,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  const usingPlan=()=>t('שימוש במינוי ChatGPT','Using ChatGPT plan');
  const actionLabel=k=>k==='chatgpt'?t('ניהול השימוש','Manage usage'):t('ניהול','Manage');
  const disclosure=()=>t('למינוי אישי Plus או Pro · ההודעות נשלחות ל־OpenAI','Personal Plus or Pro · Messages go to OpenAI');
- let directLogin=false,chatTools=false,agentTools=false,starting=null;
+ let codexLogin=false,codexProgress="",directLogin=false,chatTools=false,agentTools=false,starting=null;
  // SuperGenie is a fixed conversation role on the phone, never a provider
  // to switch into or a source for the selected-message worker.
  let coordinatorAvailable=false,coordinatorEpoch,hub=null;
@@ -268,7 +268,33 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   steps.set(key,{turn,tool});
   if(room?.id===key&&!deferred())controls(room)
  };
+ if(phone)window.genieCodexSetup=(phase,percent)=>{
+  const steps={
+   checking:t('בודקים חיבור…','Checking connection…'),
+   downloading:t('מורידים את Codex','Downloading Codex')+(percent>=0?' '+percent+'%':'…'),
+   permission:t('אשרו התקנה ב־Android','Allow installation in Android'),
+   installing:t('מתקינים את Codex…','Installing Codex…'),
+   authorizing:t('השלימו את הכניסה בדפדפן','Finish signing in in your browser')
+  };
+  codexProgress=steps[phase]||'';
+  if(!codexProgress){
+   if(phase!=='ready'&&starting?.k==='codex')starting=null;
+   if(phase!=='ready'&&phase!=='cancelled')codexProgress=explain(phase);
+   sync()
+  }
+  for(const info of document.querySelectorAll('[data-codex-progress]')){
+   info.textContent=codexProgress||providerState('codex')
+  }
+ };
+ function codexInfo(k,s){
+  if(!phone||k!=='codex'||!codexLogin)return '';
+  return codexProgress||(s?.status==='missing'?t('הורדה אוטומטית · כ־96 מ״ב','Automatic download · about 96 MB'):
+   s?.status==='signin'?t('כניסה עם חשבון ChatGPT','Sign in with ChatGPT'):'')
+ }
  function dismissSetup(){
+  if(codexLogin&&starting?.k==='codex'&&!ready('codex')){
+   codexProgress='';link.providers('dismissSetup',{provider:'codex'})
+  }
   if(directLogin&&starting?.k==='chatgpt'&&!ready('chatgpt'))link.providers('dismissSetup',{});
   starting=null
  }
@@ -285,6 +311,10 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  }
  function start(k,inline=false){
   if(ready(k))return openRoom(id(),k,inline);
+  if(k==='codex'&&codexLogin&&['missing','update','signin'].includes(state(k)?.status)){
+   codexProgress='';
+   return manage(k,'connect',{k,inline,open:!room})
+  }
   const setup=['signin','consent'].includes(state(k)?.status);
   const op=setup&&k==='chatgpt'&&directLogin?'connect':'manage';
   // A provider switch inside a chat still needs a separate, explicit choice.
@@ -319,7 +349,13 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
    }else{
     const verb=ready(k)?t('שיחה','Chat'):phase==='signin'?t('כניסה','Sign in'):
      phase==='missing'?t('התקנה','Set up'):phase==='busy'?t('ניהול','Manage'):providerState(k);
-    b.append(mark(k),detail(label(k),verb));group.append(b)
+    const info=detail(label(k),codexInfo(k,s)||verb);
+    if(codexLogin&&k==='codex'){
+     const line=info.querySelector('small');if(line)line.dataset.codexProgress='';
+     if(!ready(k)&&phase!=='busy')info.querySelector('strong').textContent=t('כניסה ל־Codex','Sign in to Codex');
+     b.disabled=!s||phase==='busy';
+    }
+    b.append(mark(k),info);group.append(b)
    }
   }
   group.append(coordinatorEntry(true));
@@ -411,7 +447,9 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
   const verb=ok?(current?t('נוכחי','Current'):room?t('בחירה','Choose'):t('שיחה','Chat')):
    ({signin:t('כניסה','Sign in'),missing:t('התקנה','Set up'),consent:t('אישור','Review'),busy:t('בהמתנה','Wait')})[s?.status]||t('בדיקה','Check');
   const sub=k==='chatgpt'&&s?.status==='signin'?disclosure():providerState(k);
-  b.append(mark(k),detail(label(k),sub),node('span','prChoice',verb));
+  const info=detail(label(k),codexInfo(k,s)||sub);
+  if(codexLogin&&k==='codex'&&info.querySelector('small'))info.querySelector('small').dataset.codexProgress='';
+  b.append(mark(k),info,node('span','prChoice',codexLogin&&k==='codex'&&!ok&&s?.status!=='busy'?t('כניסה','Sign in'):verb));
   const tools=node('div','prTools'),settings=btn(actionLabel(k),'prLink',()=>manage(k));
   settings.dataset.manage=k;
   settings.setAttribute('aria-label',actionLabel(k)+' · '+label(k));
@@ -1309,7 +1347,7 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  // Compare only the fields rendered by the quick chooser and inbox. The
  // active transcript must still reconcile same-ID edits and delivery changes.
  function optionsKey(){
-  return JSON.stringify([notice,directLogin,chatTools,agentTools,coordinatorAvailable,...keys.map(k=>{
+  return JSON.stringify([notice,directLogin,codexLogin,chatTools,agentTools,coordinatorAvailable,...keys.map(k=>{
    const s=state(k);return s&&[s.status,s.reason,s.update]
   })])
  }
@@ -1341,6 +1379,8 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
     states=data.providers.filter(s=>s&&known(s.id));notice='';
     changedBadges=applyBadges(data.badges||{},request);
     coordinatorAvailable=phone&&data.superGenie===true;
+    codexLogin=phone&&data.codexLogin===true;
+    if(ready('codex'))codexProgress='';
     directLogin=phone&&data.directLogin===true;chatTools=phone&&data.chatTools===true;agentTools=chatTools&&data.agentTools===true;
     rooms=data.rooms.filter(r=>r&&known(r.provider)&&/^[0-9a-f]{32}$/.test(r.id)&&typeof r.title==='string').slice(0,256);
     if(phone){

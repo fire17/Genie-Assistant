@@ -3,8 +3,19 @@ package io.akeyo.genie.qa;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
 import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -30,9 +41,34 @@ public final class PhoneCodex {
         home=new File(root,"home");
         marker=new File(root,"binding");
     }
+    // A preloaded distribution can put the unchanged, verified ARM64 server
+    // in the signed host's own library directory. Never launch a downloaded
+    // cache file. Prefer the separately signed package as it gets updated.
+    private File embeddedBinary(){
+        if(!CodexPackage.supported())return null;
+        String lib=activity.getApplicationInfo().nativeLibraryDir;
+        if(lib==null)return null;
+        File path=new File(lib,"libcodex_app_server.so");
+        try{return path.isFile()&&path.canExecute()&&path.equals(path.getCanonicalFile())?path:null;}
+        catch(IOException e){return null;}
+    }
+    private long embeddedVersion(){
+        if(embeddedBinary()==null)return 0;
+        try(InputStream in=activity.getAssets().open("codex/version.txt")){
+            byte[] bytes=new byte[16];int n=in.read(bytes);
+            if(n<=0||n==bytes.length||in.read()!=-1)return 0;
+            String value=new String(bytes,0,n,StandardCharsets.US_ASCII).trim();
+            return value.matches("[1-9][0-9]{0,9}")?Integer.parseInt(value):0;
+        }catch(IOException|NumberFormatException e){return 0;}
+    }
+    long runtimeVersion(){return Math.max(embeddedVersion(),CodexPackage.installed(activity));}
+    private File runtimeBinary(){
+        long bundled=embeddedVersion();
+        if(bundled>0&&bundled>CodexPackage.installed(activity))return embeddedBinary();
+        return CodexPackage.executable(activity);
+    }
     public boolean installed() {
-        try { return CodexPackage.executable(activity)!=null; }
-        catch (Exception ignored) { return false; }
+        try{return runtimeBinary()!=null;}catch(Exception ignored){return false;}
     }
     private String binding() {
         try {
@@ -65,9 +101,28 @@ public final class PhoneCodex {
             }
         });
     }
-    private static String label(String english, String hebrew) {
-        String language=Locale.getDefault().getLanguage();
-        return "he".equals(language) || "iw".equals(language) ? hebrew : english;
+    private String label(String english, String hebrew) {
+        return activity.getResources().getConfiguration().getLayoutDirection()==View.LAYOUT_DIRECTION_RTL ? hebrew : english;
+    }
+    private int dp(int n) { return Math.round(n*activity.getResources().getDisplayMetrics().density); }
+    private TextView line(String text,int size,int color) {
+        TextView v=new TextView(activity);
+        v.setText(text);v.setTextSize(size);v.setTextColor(color);
+        v.setTextDirection(View.TEXT_DIRECTION_LOCALE);v.setGravity(Gravity.CENTER);
+        return v;
+    }
+    private Button action(String title,boolean primary) {
+        Button b=new Button(activity);
+        b.setText(title);b.setTextSize(16);b.setAllCaps(false);b.setSingleLine(false);
+        b.setGravity(Gravity.CENTER);b.setFilterTouchesWhenObscured(true);
+        b.setMinHeight(dp(50));b.setPadding(dp(12),dp(10),dp(12),dp(10));
+        b.setTextColor(primary?0xff11223b:0xffccdeef);
+        GradientDrawable fill=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            primary?new int[]{0xff9ef5ee,0xffd4d4ff}:new int[]{0,0});
+        fill.setCornerRadius(dp(25));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(primary?0x33132645:0x33adf9ff),fill,null));
+        b.setStateListAnimator(null);
+        return b;
     }
     private final class Operation {
         volatile boolean cancelled, expired;
@@ -94,23 +149,55 @@ public final class PhoneCodex {
                 if (current!=this || cancelled || expired) return;
                 try {
                     if (activity.isFinishing() || activity.isDestroyed() || !activity.hasWindowFocus()) { stop(); return; }
-                    dialog=GenieDialogs.builder(activity)
-                        .setTitle(label("Sign in to Codex","כניסה ל־Codex"))
-                        .setMessage(label("Enter this code at auth.openai.com. Keep it private.",
-                            "יש להזין את הקוד באתר auth.openai.com בלבד. אין לשתף אותו.")+"\n\n\u2066"+code+"\u2069")
-                        .setNegativeButton(android.R.string.cancel,(d,w)->stop())
-                        .setOnCancelListener(d->stop())
-                        .setPositiveButton(label("Open browser","פתיחה בדפדפן"),null).create();
-                    dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-                    dialog.show();
-                    // Leave the code visible on return, never put it on the clipboard or in a URL.
-                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-                        if (current!=this || cancelled || expired) return;
+                    ScrollView sheet=new ScrollView(activity);
+                    LinearLayout body=new LinearLayout(activity);
+                    body.setOrientation(LinearLayout.VERTICAL);
+                    body.setPadding(dp(22),dp(24),dp(22),dp(10));sheet.addView(body);
+                    TextView title=line(label("Sign in to Codex","כניסה ל־Codex"),22,0xffffffff);
+                    title.setAccessibilityHeading(true);title.setTypeface(Typeface.DEFAULT_BOLD);
+                    body.addView(title);
+                    TextView hint=line(label("Enter this code only at auth.openai.com, then return to Genie.",
+                        "יש להזין את הקוד רק באתר \u2066auth.openai.com\u2069 ולחזור לג׳יני."),15,0xffd9e6f5);
+                    hint.setPadding(0,dp(8),0,dp(18));hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+                    body.addView(hint);
+                    TextView token=line(code,26,0xffacfff0);
+                    token.setTextDirection(View.TEXT_DIRECTION_LTR);token.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);
+                    token.setLetterSpacing(0.06f);token.setPadding(dp(8),dp(14),dp(8),dp(14));
+                    token.setSaveEnabled(false);token.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+                    token.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO);
+                    token.setTextClassifier(android.view.textclassifier.TextClassifier.NO_OP);
+                    token.setTextIsSelectable(true);
+                    GradientDrawable inset=new GradientDrawable();
+                    inset.setColor(0x66101b31);inset.setCornerRadius(dp(16));inset.setStroke(dp(1),0x448ef8e6);
+                    token.setBackground(inset);body.addView(token);
+                    TextView status=line(label("Keep this code private.","אין לשתף את הקוד."),14,0xffbfd3e8);
+                    status.setPadding(0,dp(10),0,dp(18));body.addView(status);
+                    Button next=action(label("Continue with Codex","המשך עם Codex"),true);
+                    Button cancel=action(activity.getString(android.R.string.cancel),false);
+                    body.addView(next);body.addView(cancel);
+                    dialog=GenieDialogs.builder(activity).setView(sheet).setOnCancelListener(d->stop()).create();
+                    dialog.setOnDismissListener(d->{if(current==this)stop();});
+                    Window window=dialog.getWindow();
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                    window.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+                    cancel.setOnClickListener(v->{if(dialog!=null)dialog.cancel();});
+                    // Only a tap opens the fixed verification page. Never pass the code in
+                    // an intent or copy it automatically. The runtime completes sign-in.
+                    next.setOnClickListener(v->{
+                        if(current!=this||cancelled||expired||!v.isAttachedToWindow()||!v.hasWindowFocus())return;
                         try {
                             activity.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(PhoneCodexProtocol.DEVICE_PAGE))
                                 .addCategory(Intent.CATEGORY_BROWSABLE));
-                        } catch (RuntimeException noBrowser) { stop(); }
+                            hint.setText(label("Waiting for approval at auth.openai.com…","ממתינים לאישור באתר \u2066auth.openai.com\u2069…"));
+                            next.setText(label("Reopen sign-in","פתיחה חוזרת של מסך הכניסה"));
+                        } catch(RuntimeException noBrowser) {
+                            hint.setText(label("Couldn’t open a browser. Check your browser and try again.",
+                                "לא הצלחנו לפתוח דפדפן. כדאי לבדוק את הגדרות הדפדפן ולנסות שוב."));
+                        }
                     });
+                    dialog.show();
+                    window.setLayout(Math.min(dp(460),activity.getResources().getDisplayMetrics().widthPixels),
+                        WindowManager.LayoutParams.WRAP_CONTENT);
                 } catch (RuntimeException gone) { stop(); }
             });
         }
@@ -144,7 +231,7 @@ public final class PhoneCodex {
         File work=null;
         PhoneCodexTunnel tunnel=null;
         try {
-            File binary=CodexPackage.executable(activity);
+            File binary=runtimeBinary();
             if (binary==null) throw new Blocked("unavailable");
             work=Files.createTempDirectory(activity.getCacheDir().toPath(),"cx-").toFile();
             File directory=new File(work,"empty"), provider=probe ? new File(work,"home") : home;
