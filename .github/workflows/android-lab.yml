@@ -13,7 +13,7 @@ on:
         type: string
         required: true
       agent_only:
-        description: Test only the isolated agent and codecs using a disposable instrumentation APK
+        description: Test the isolated agent, codecs and native voice using disposable emulator packages
         type: boolean
         default: false
       ticket:

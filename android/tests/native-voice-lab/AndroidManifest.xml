@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.akeyo.genie.voicelab">
+    <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="35"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <application android:allowBackup="false" android:extractNativeLibs="true">
+        <activity android:name="io.akeyo.genie.qa.NativeVoiceSmoke$Foreground" android:exported="false"/>
+    </application>
+    <instrumentation android:name="io.akeyo.genie.qa.NativeVoiceSmoke"
+                     android:targetPackage="io.akeyo.genie.voicelab"/>
+</manifest>
