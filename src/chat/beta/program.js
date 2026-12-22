@@ -68,8 +68,10 @@ function betaProgram(random,now=Date.now){
   s.tickets.unshift(t);
   return t
  }
+ const canSubmit=(s,type)=>enrolled(s)&&types.includes(type)&&(type!=='idea'||s.permissions?.ideas!==false);
+ const canResolve=s=>enrolled(s)&&s.permissions?.resolve!==false;
  function submit(s,type,text){
-  must(enrolled(s));
+  must(canSubmit(s,type));
   const p=own(s)?null:s.members[0],ref=random();
   const t=newTicket(s,ref,p?.token||'',type,text);
   if(p)t.posts[0].delivery=queue(s,p,'ticket',{r:ref,type,text});
@@ -90,7 +92,7 @@ function betaProgram(random,now=Date.now){
   t.posts.push(m);t.at=m.at;t.state=own(s)?'waiting':'working'
  }
  function status(s,t,value){
-  must(states.includes(value)&&(own(s)||['closed','working'].includes(value)));
+  must(states.includes(value)&&(own(s)||canResolve(s)&&['closed','working'].includes(value)));
   const p=target(s,t);
   if(p)queue(s,p,'state',{r:t.ref,value});
   t.at=now();t.state=value
@@ -118,7 +120,7 @@ function betaProgram(random,now=Date.now){
   const e=s.experiment;
   if(!p.opt||!active(s,p)||!e||e.state==='ended')return;
   if(p.run!==e.run){
-   p.run=e.run;p.arm=parseInt(random()[0],16)<8?'A':'B';p.seen=false;p.done=false
+   p.run=e.run;p.arm=p.previewArm||(parseInt(random()[0],16)<8?'A':'B');p.seen=false;p.done=false
   }
   queue(s,p,'trial',{run:e.run,arm:p.arm,state:e.state,until:e.until})
  }
@@ -219,5 +221,5 @@ function betaProgram(random,now=Date.now){
   return active(s,p)&&(!['trial','seen','done'].includes(o.k)||p.opt)
  }
  return {fresh,parse,own,enrolled,active,user,host,scan,invite,join,leave,submit,reply,status,ingest,
-  types,states,allowed,find,audience,dispatch,experiment,consent,trial,measure}
+  types,states,canSubmit,canResolve,allowed,find,audience,dispatch,experiment,consent,trial,measure}
 }

@@ -61,3 +61,20 @@
  @keyframes betaReveal{from{opacity:.5;translate:0 4px}to{opacity:1;translate:0 0}}
 }
 #stage.landscape #dockPage .pageList.betaPage{padding-inline:max(18px,(100% - 690px)/2)}
+#dockPage .betaSwitchbar,#dockPage .betaNameRow,#dockPage .betaPerson{display:flex;align-items:center;gap:8px;min-width:0}
+#dockPage .betaPerson .row,#dockPage .betaNameRow input{flex:1;min-width:0}
+#dockPage .betaNameRow button,#dockPage .betaPerson button.plain{flex:none}
+#dockPage .betaInput.betaName{min-height:46px;height:46px;line-height:24px}
+#dockPage .betaHint[hidden]{display:none}
+#dockPage .betaSwitchbar{position:sticky;top:0;z-index:3;background:linear-gradient(108deg,#233756,#332e53);border:1px solid #d8c5ff47;border-radius:19px;padding:3px 9px 3px 5px;box-shadow:0 5px 18px #0b132333}
+#dockPage .betaSwitchbar .identity{justify-content:start;text-align:start;background:none;padding:4px;flex:1;min-width:0}
+#dockPage .betaSwitchbar .betaStack{gap:0;min-width:0}
+#dockPage .betaSwitchbar .identity b,#dockPage .betaSwitchbar small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#dockPage .betaSwitchbar small{color:#d9cdff;font-weight:500;font-size:12px}
+#dockPage .betaSwitchbar .betaIcon{border-radius:50%;width:32px;height:32px;background:#bfb3ff24;color:#ded8ff}
+#dockPage .betaSwitchbar .switchRole{flex:none;min-height:42px;font-size:14px;border-radius:22px;background:#a5f7eb;color:#172943}
+#dockPage .betaSwitchbar .plain{flex:none;padding-inline:5px;color:#e6edff}
+#dockPage .betaSwitchbar:dir(rtl){padding-inline:5px 9px}
+@media(max-height:400px){
+ #dockPage .betaSwitchbar{position:relative}
+}

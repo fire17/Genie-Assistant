@@ -7572,7 +7572,7 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ['settings',inboxLabel('הגדרות ג׳יני','Settings'),inboxSettings],
  searchAppearanceItem(),
  ...(kindGlass?[['people',inboxLabel('בורר שיחות','Chat selector'),kindGlass.settings]]:[]),
- ...(window.genieBeta?[['layer',inboxLabel('תוכנית בטא','Beta program'),()=>window.genieBeta.open()]]:[]),
+ ...(window.genieBeta?[['people',inboxLabel('הפרופיל שלי','My profile'),()=>window.genieBeta.profiles()],['layer',inboxLabel('תוכנית בטא','Beta program'),()=>window.genieBeta.open()]]:[]),
  ...(window.genieLab?[['agents',inboxLabel('מעבדת ג׳יני','Genie Lab'),()=>window.genieLab.open()]]:[]),
  ['photo',mediaStorage.name(),mediaStorage.open],
  ...window.waChat.menuItems(),
@@ -13879,7 +13879,7 @@ function switchDock(next,home=false){
  if(was==='calls'&&(was!==next||detail!==null||home))releaseCallAudio();
  const list=page.querySelector('.pageList');
  if(list&&detail===null)scrollPlaces[tab]=list.scrollTop;
- if(was==='beta')window.genieBeta?.reset();
+ if(was==='beta'){if(next==='beta'&&!home)window.genieBeta?.reset();else window.genieBeta?.leave()}
  if(was==='wishes'){stopMedia();wishTrail=[]}
  if(home&&active)leaveRoom();
  if(was===next&&!home){
@@ -42665,7 +42665,7 @@ function telegramAlerts(client,account,valid){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='1c6eceec2f81135129c9',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='30d7b3ecaf2e67f7c6a5',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

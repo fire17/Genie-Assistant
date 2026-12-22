@@ -3251,11 +3251,35 @@
           "items": [
             {
               "id": "R-BETA-HUB",
-              "request": "Give enrolled Android participants a Beta tab immediately left of Calls with a personal home and a phone-based superadmin center. Restore the four original tabs after leaving.",
-              "progress": 70,
+              "request": "Keep Calls at the outside edge in either direction, with Beta immediately inside it for enrolled Android participants. Restore the four original tabs after leaving. Include a personal home and a phone-based superadmin center.",
+              "progress": 78,
               "quality": "test",
               "priority": 1,
-              "note": "Android-only dock integration and explicit program creation inside the inbox menu. Check navigation, language changes, keyboard and layout on the owner device. Web enrollment is pending."
+              "note": "The earlier request placed Beta on the left of Calls. Calls now stays at the edge in both directions. Android packaging checks the insertion order. Verify both directions, keyboard and navigation on the target. Web membership is pending."
+            },
+            {
+              "id": "R-BETA-PRACTICE",
+              "request": "Rehearse the ticket lifecycle on a single phone by switching between simulated management and named testers on the same ticket. Keep synthetic delivery, invitations, drafts, notes and trial counts separate from real participants.",
+              "progress": 83,
+              "quality": "test",
+              "priority": 1,
+              "note": "Uses a separate account and program scoped store, local envelope delivery and the shared ticket UI. Tests cover two testers, manager replies, private notes, revocation, restart and failed writes. Verify actual navigation and persistence on the owner phone."
+            },
+            {
+              "id": "R-BETA-PROFILES",
+              "request": "Open My profile from the inbox, view the current identity and connections, and create or edit fictional Beta profiles with scoped permissions and chosen A/B cohorts. Preserve development controls.",
+              "progress": 65,
+              "quality": "test",
+              "priority": 1,
+              "note": "Local name and existing account connections, simulated participant capabilities and aggregate-only observer. Tests cover denied edits, account isolation and A/B exposure. Real multi-account sign-in and permissions across all app features remain open."
+            },
+            {
+              "id": "R-BETA-POLICY",
+              "request": "Apply authenticated profile permissions and experiment variants consistently across application features, operations and visuals. Changing a simulated role must never elevate real access.",
+              "progress": 20,
+              "quality": "test",
+              "priority": 0,
+              "note": "The Beta pilot enforces tester and observer behavior locally. Broad application policy, identity federation, managed grants and general feature experiments require separate implementation."
             },
             {
               "id": "R-BETA-MEMBERS",

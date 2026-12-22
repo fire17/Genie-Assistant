@@ -154,7 +154,7 @@ function switchDock(next,home=false){
  if(was==='calls'&&(was!==next||detail!==null||home))releaseCallAudio();
  const list=page.querySelector('.pageList');
  if(list&&detail===null)scrollPlaces[tab]=list.scrollTop;
- if(was==='beta')window.genieBeta?.reset();
+ if(was==='beta'){if(next==='beta'&&!home)window.genieBeta?.reset();else window.genieBeta?.leave()}
  if(was==='wishes'){stopMedia();wishTrail=[]}
  if(home&&active)leaveRoom();
  if(was===next&&!home){

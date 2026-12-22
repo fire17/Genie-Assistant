@@ -1,5 +1,21 @@
 [
   {
+    "version": 281,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "שיחות נשארות בקצה. מנהלי בטא יכולים לעבור בין פרופילים מדומים, לענות לאותה פנייה ולבדוק הרשאות וקבוצות A/B בטלפון אחד."
+      ],
+      "en": [
+        "Calls stays at the edge. Beta owners can switch practice profiles, answer the same ticket and test permissions and A/B groups on one phone."
+      ]
+    }
+  },
+  {
     "version": 280,
     "stage": "development",
     "title": {

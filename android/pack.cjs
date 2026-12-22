@@ -82,7 +82,7 @@ patch("connect-src https://api.open-meteo.com", "connect-src 'self' wss: https: 
 patch("const readWorkMedia=null;",
  "const readWorkMedia=(token,signal)=>fetch('/genie-audio/'+token,{signal,mode:'same-origin',cache:'no-store',credentials:'omit',redirect:'error'});");
 patch('</style>',read('src/chat/beta/hub.css')+'\n</style>');
-patch('// Android feedback slot',['lab-outbox','lab-capture','lab-chat','beta/program','beta/transport','beta/hub'].map(name=>read('src/chat/'+name+'.js')).join('\n'));
+patch('// Android feedback slot',['lab-outbox','lab-capture','lab-chat','beta/program','beta/transport','beta/profiles','beta/hub'].map(name=>read('src/chat/'+name+'.js')).join('\n'));
 // Use the phone's own settings and pairing route in the expanded settings widget.
 patch("function home(message=''){\n   clear();",`function home(message=''){
    clear();
