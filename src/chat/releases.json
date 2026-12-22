@@ -1,5 +1,13 @@
 [
   {
+    "version": 239,
+    "title": {"he": "בחירת מספר ברורה יותר", "en": "A clearer number picker"},
+    "changes": {
+      "he": ["המספרים מסודרים באותו סדר ב־WhatsApp וב־SMS, עם המספר הראשי ראשון. קידומת המדינה נשארת משמאל גם בטקסט עברי.", "פתיחת שיחה בזמן טעינת התיבה משלימה את החיפוש אחר הודעות SMS ישנות של אותו איש קשר."],
+      "en": ["WhatsApp and SMS destinations use the same order, primary number first. International prefixes stay on the left in Hebrew.", "Chats opened while the inbox is loading also check for older SMS threads on the contact’s other numbers."]
+    }
+  },
+  {
     "version": 238,
     "title": {"he": "איש קשר אחד, כמה מספרים", "en": "One contact, multiple numbers"},
     "changes": {

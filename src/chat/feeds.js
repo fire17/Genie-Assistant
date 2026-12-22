@@ -1242,7 +1242,7 @@ window.chatFeeds=(()=>{
   if(outbox.size)merge();
   // The newest inbox page can omit years-old lines for this contact.
   // Resolve just this open contact without walking every older SMS page.
-  if(unified&&!rebind&&canDeviceCard(t)&&providers.get('sms').before)refreshSms();
+  if(unified&&canDeviceCard(t)&&providers.get('sms').before)refreshSms();
   else loadCompact(room)
  }
  async function loadCompact(owner){
@@ -1405,7 +1405,15 @@ window.chatFeeds=(()=>{
   }),label=node('span');
   key.disabled=!fn;
   if(id){key.dataset.provider=id;key.append(icon(id))}
-  label.append(node('bdi','',title),node('bdi','',detail));key.append(label);body.append(key);return key
+  const copy=node('bdi','',detail);
+  const n=typeof detail==='string'&&detail.match(/^\+[1-9]\d{6,14}(?=$|\s)/)?.[0];
+  if(n){
+   // The line can contain an RTL price notice after a LTR number.
+   // Isolate just the number, including its leading plus sign.
+   const digits=node('bdi','deviceDigits',n);digits.dir='ltr';
+   copy.replaceChildren(digits,detail.slice(n.length))
+  }
+  label.append(node('bdi','',title),copy);key.append(label);body.append(key);return key
  }
  CHANNEL_CENTER
  function sources(focus){
@@ -1597,7 +1605,7 @@ window.chatFeeds=(()=>{
     else choices.set(room.key,{id:t.id,at:Math.max(Date.now(),...room.members.map(inbound)),feed:id});
     apply()
    }));
-   key.dataset.route=id;key.destination=t.id
+   key.dataset.route=id;key.destination=t.id;key.contactNumber=number(t)
   }
   const n=number(room.t);
   if(n&&providers.get('sms')?.compose&&!replyTarget){
@@ -1607,9 +1615,10 @@ window.chatFeeds=(()=>{
     const key=option(body,'sms','SMS'+(subtitle?' · '+subtitle:''),
      address+l(' · ייתכן חיוב על SMS',' · SMS rates may apply'),
      button=>selectSms(owner,address,button,apply));
-    key.dataset.route='sms';key.destination=''
+    key.dataset.route='sms';key.destination='';key.contactNumber=address
    }
   }
+  if(roomCard()?.phones.length>1)body.classList.add('numberRoutes');
   if(canDeviceCard(room.t)){
    const details=option(body,null,l('פרטי איש הקשר','Contact details'),
     l('מספרים ופרטים מהמכשיר','Numbers and details on this device'),()=>deviceCard(owner.t,choose));
@@ -1631,8 +1640,19 @@ window.chatFeeds=(()=>{
       draft.value=initialDraft(next);updateDraft()
      }
     });
-    key.dataset.route='whatsapp';key.destination=''
+    key.dataset.route='whatsapp';key.destination='';key.contactNumber=address
    }
+  }
+  if(body.classList.contains('numberRoutes')){
+   // Group buttons without changing the exact destination bound to each.
+   const order=new Map(roomCard().phones.map(({number},i)=>[number,i]));
+   for(const service of ['whatsapp','sms']){
+    const routes=[...body.querySelectorAll('[data-route='+service+']')];
+    routes.sort((a,b)=>order.get(a.contactNumber)-order.get(b.contactNumber));
+    for(const button of routes)body.append(button)
+   }
+   const details=body.querySelector('[data-device-card]');
+   if(details)body.append(details)
   }
   if(peer&&!room.review){
    const auto=option(body,null,l('אוטומטי','Automatic'),

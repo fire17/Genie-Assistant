@@ -100,6 +100,8 @@ async function checkMultiNumber(browser){
   await tap('.feedRoute');
   for(const n of [a,b,c])assert.equal(await address(n).count(),1,'One SMS route per number');
   assert.equal(await q('#chatInfo [data-route=sms][aria-pressed=true]').count(),1);
+  assert.deepEqual(await q('#chatInfo [data-route=sms] .deviceDigits').evaluateAll(all=>all.map(e=>[e.textContent,getComputedStyle(e).direction])),
+   [[a,'ltr'],[b,'ltr'],[c,'ltr']],'Keep the + prefix attached even before a Hebrew SMS rate notice');
   assert.equal(await address(c).getAttribute('aria-pressed'),'true');
   await address(b).tap();await draft.fill('Explicit home');await tap('#send');
   assert.deepEqual((await sent())[1],{op:'send',jid:'11@sms',phone:b,text:'Explicit home'});

@@ -4283,7 +4283,10 @@ audio.waMedia[hidden]{display:none!important}
 #history .contactLine bdi:last-child{color:#e5edff;font-variant-numeric:tabular-nums}
 #history .contactLine+.bubble{width:fit-content;max-width:100%}
 #history .mine .contactLine+.bubble{margin-inline-start:auto}
-#glass .feedSendHint .sendLine{display:inline-block;max-width:34%;margin-inline-end:6px;vertical-align:bottom;color:#9df7e6}
+#glass .feedSendHint .sendLine{display:inline-block;max-width:34%;margin-inline:6px;vertical-align:bottom;color:#9df7e6}
+#glass .numberRoutes .feedItem{padding:10px 14px}
+#glass .numberRoutes .feedItem .deviceDigits{font-size:14px;color:inherit;font-weight:450;white-space:nowrap;font-variant-numeric:tabular-nums}
+#glass .numberRoutes .feedItem[data-route=whatsapp]+[data-route=whatsapp],#glass .numberRoutes .feedItem[data-route=sms]+[data-route=sms]{margin-top:4px}
 .feedMark[data-source=github]{color:#e4dcff}
 .mine .feedMark[data-source=github]{color:#403660}
 #glass [data-github-pm] .ghIntro{display:flex;align-items:center;gap:12px;margin:6px;font-size:18px;overflow-wrap:anywhere}

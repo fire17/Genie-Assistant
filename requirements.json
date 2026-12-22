@@ -1837,7 +1837,7 @@
               "progress": 94,
               "quality": "good",
               "priority": 0,
-              "note": "Synthetic Android contact and browser tests cover multiple SMS threads, primary flags, number normalization, ambiguous and overlapping records, first-message routing, destination changes while typing, and permission loss. Extended details such as email, company, postal address and events are fetched only on an explicit card open. Test a real address book and carrier callbacks on a dual-SIM device."
+              "note": "Android and browser fixtures cover several SMS threads beyond the first inbox page, primary-first ordering, RTL country prefixes, number normalization, ambiguous records, first-message routing, draft safety and permission loss. Extended details such as email, company, postal address and events are fetched only on an explicit card open. Test a real address book and carrier callbacks on a dual-SIM device."
             },
             {
               "id": "R469",
