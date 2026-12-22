@@ -124,8 +124,9 @@ window.genieReleases=(()=>{
   const button=sheet.querySelector('#releaseDevelopment');
   if(!button)return;
   button.setAttribute('aria-checked',String(state.development));
-  const text=state.check==='disabled'?l('כדי להפעיל, יש לאפשר בדיקת עדכונים בהגדרות.','Turn on update checks in Settings to use this mode.'):
-   l('עדכון אוטומטי. כשנדרש אישור, ג׳יני תנסה לפתוח את מתקין Android גם מעל אפליקציות אחרות.','Update automatically. When approval is needed, Genie tries to open the Android installer even over other apps.');
+  const text=l('המסך נשאר דולק כשג׳יני בחזית. ','Keeps the screen on while using Genie. ')+
+   (state.check==='disabled'?l('לעדכון אוטומטי יש להפעיל בדיקת עדכונים בהגדרות.','For automatic updates, enable checks in Settings.'):
+   l('העדכונים אוטומטיים. מתקין Android עשוי להיפתח גם מעל אפליקציות אחרות לאישור.','Updates automatically. The Android installer may open over other apps for approval.'));
   const hint=button.querySelector('#developmentHint');
   if(hint.textContent!==text)hint.textContent=text
  }

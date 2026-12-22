@@ -120,6 +120,7 @@ async function check(browser,html,width,height,dir){
   assert.deepEqual(await p.evaluate(()=>mocks.installed),[]);
   await direct.locator('summary').tap();
   assert.equal(await toggle.getAttribute('role'),'switch');
+  assert.match(await toggle.innerText(),/screen on|המסך נשאר דולק/);
   assert.equal(await toggle.getAttribute('aria-checked'),'false');
   await toggle.evaluate(b=>b.click());
   assert.deepEqual(await p.evaluate(()=>mocks.changes),[]);

@@ -46,9 +46,18 @@ final class AppUpdates {
         state.edit().putBoolean(DEVELOPMENT,true).apply();
         return true;
     }
+    // Keep only the focused Genie content awake. Child views and call or video
+    // windows retain their own independent requests when development ends.
+    private static void developmentScreen(Activity activity,boolean focused){
+        if(activity instanceof GenieChat){
+            GenieSurface owner=((GenieChat)activity).surface;
+            if(owner!=null)owner.panels.setKeepScreenOn(focused&&screen==activity&&development(activity));
+        }
+    }
     static void setDevelopment(GenieChat chat,boolean on){
         if(screen!=chat||!chat.surface.releaseReady())return;
         synchronized(AppUpdates.class){prefs(chat).edit().putBoolean(DEVELOPMENT,on).apply();}
+        developmentScreen(chat,chat.hasWindowFocus());
         if(automaticTransfer)generation++;
         if(!on){DevelopmentReview.cancel(chat);DeviceDevReturn.cancel(chat);}
         deferred=false;
@@ -105,12 +114,15 @@ final class AppUpdates {
     static void resume(Activity activity){
         UpdateReturn.resumed(activity);
         schedule(activity);
+        if(screen!=activity)developmentScreen(screen,false);
         screen=activity;
+        developmentScreen(activity,activity.hasWindowFocus());
         publish();
         if(development(activity)&&enabled(activity))checkSoon();
         else wake(1500);
     }
     static void pause(Activity activity){
+        developmentScreen(activity,false);
         if(screen!=activity)return;
         pausedEditing=!((GenieChat)activity).surface.updateSafe()||!keyboardClosed(activity);
         UpdateReturn.focus(activity,false);
@@ -118,8 +130,8 @@ final class AppUpdates {
         main.removeCallbacks(tick);
     }
     static void focus(Activity activity,boolean focused){
+        developmentScreen(activity,focused);
         if(screen==activity)UpdateReturn.focus(activity,focused);
-
     }
     static void stopped(Activity activity){
         if(screen==null)UpdateReturn.stopped(activity);

@@ -1,5 +1,20 @@
 [
   {
+    "version": 271,
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "במצב פיתוח המסך נשאר דולק כשג׳יני בחזית. מעבר לאפליקציה אחרת או כיבוי מצב הפיתוח מחזירים את זמן הכיבוי הרגיל."
+      ],
+      "en": [
+        "Development mode keeps the screen on while you use Genie. Switching apps or turning off development restores the usual timeout."
+      ]
+    }
+  },
+  {
     "version": 270,
     "title": {"he": "ממשיכים לפתח אחרי עדכון", "en": "Keep working across updates"},
     "changes": {

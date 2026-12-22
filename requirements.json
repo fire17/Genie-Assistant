@@ -3745,6 +3745,14 @@
               "note": "Build 270 reached the signed feed with the hosted device job skipped. The local observer selected a physical phone with active development sharing. Eleven routing tests cover fallback selection, timeout, reconnect and cancellation. Check a full mode change with an updated phone and companion."
             },
             {
+              "id": "R-DEV-AWAKE",
+              "request": "Keep the display awake while Genie is in focus in development mode. Restore normal timeout behavior when focus is lost, Genie is paused or development ends. Preserve manual screen lock and independent media controls.",
+              "progress": 90,
+              "quality": "test",
+              "priority": 1,
+              "note": "The app view owns the request independently of system settings and other windows. Controller checks cover opt-in, pause, delayed focus, resume, replacement and opt-out. The release switch explains the behavior in English and Hebrew. Verify idle timeout and manual lock on a physical phone."
+            },
+            {
               "id": "R-PARALLEL-DELIVERY",
               "request": "Let agents develop and submit reviewed changes independently. Batch compatible updates in one release, regenerate shared artifacts, preserve each task and route actual conflicts back to their authors without blocking unrelated work.",
               "progress": 92,

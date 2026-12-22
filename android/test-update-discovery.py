@@ -196,6 +196,11 @@ class DeviceDev {
 }
 class DeviceDevReturn {static void cancel(Context c){}}
 class GenieSurface {
+    static class Panels {
+        boolean awake;
+        void setKeepScreenOn(boolean on){awake=on;}
+    }
+    final Panels panels=new Panels();
     String check,phase;
     boolean idle=true,safe=true;
     int offer,page;
@@ -284,6 +289,25 @@ class Discovery {
     static void development(String phase)throws Exception{
         version=102;
         assert AppUpdates.enabled(chat);
+        if(phase.equals("screen")){
+            AppUpdates.resume(chat);assert !ui.panels.awake;
+            AppUpdates.setDevelopment(chat,true);assert ui.panels.awake;
+            chat.focus=false;AppUpdates.focus(chat,false);assert !ui.panels.awake;
+            AppUpdates.pause(chat);AppUpdates.resume(chat);assert !ui.panels.awake;
+            chat.focus=true;AppUpdates.focus(chat,true);assert ui.panels.awake;
+            AppUpdates.pause(chat);assert !ui.panels.awake;
+            AppUpdates.focus(chat,true);assert !ui.panels.awake;
+            AppUpdates.resume(chat);assert ui.panels.awake;
+            AppUpdates.setDevelopment(chat,false);assert !ui.panels.awake;
+            resume();assert !ui.panels.awake;
+            AppUpdates.setDevelopment(chat,true);
+            GenieChat replacement=new GenieChat();
+            AppUpdates.resume(replacement);assert !ui.panels.awake;
+            AppUpdates.setDevelopment(replacement,true);
+            AppUpdates.focus(chat,true);AppUpdates.pause(chat);
+            assert !ui.panels.awake&&replacement.surface.panels.awake;
+            return;
+        }
         if(phase.equals("manual")){
             assert !AppUpdates.development(chat);
             assert AppUpdates.wakeFromLink(chat).equals("disabled");
@@ -573,7 +597,7 @@ def test_discovery(root):
     for phase in ('discover', 'replacement', 'active', 'restart'):
         subprocess.run(['java', '-ea', '-cp', root, 'io.akeyo.genie.qa.Discovery', phase],
                        cwd=root, check=True, timeout=15)
-    for phase in ('manual', 'background', 'wake', 'cancel-job', 'wake-ota', 'other-screen', 'optout', 'defer', 'ota-optout', 'permission', 'changed', 'digest',
+    for phase in ('screen', 'manual', 'background', 'wake', 'cancel-job', 'wake-ota', 'other-screen', 'optout', 'defer', 'ota-optout', 'permission', 'changed', 'digest',
                   'version', 'master', 'channel', 'pause', 'late', 'cancel'):
         with tempfile.TemporaryDirectory(dir=root) as sandbox:
             subprocess.run(['java', '-ea', '-cp', root, 'io.akeyo.genie.qa.Discovery', 'dev-' + phase],
