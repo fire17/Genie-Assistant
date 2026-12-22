@@ -1,5 +1,21 @@
 [
   {
+    "version": 291,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "תיקון לפתיחת Live והפרדה בין תשובת המעבדה לתוצאות הכלים."
+      ],
+      "en": [
+        "Restore development Live startup and keep paired replies distinct from tool results."
+      ]
+    }
+  },
+  {
     "version": 290,
     "stage": "development",
     "title": {

@@ -35,7 +35,7 @@ DEV_LABELS={
     'devRoute':frozenset('muted headset speaker earpiece unknown focus-denied interrupted'.split()),
     'devHandoff':frozenset('idle pending accepted returned expired failed'.split()),
     'devLive':frozenset('idle attempt requested connecting listening speaking local pending returned failed blocked ended'.split()),
-    'devFault':frozenset('live-model mic busy account live-start live-sdp live-event limit blocked timeout unknown none'.split()),
+    'devFault':frozenset('live-model mic busy account live-start live-sdp live-event limit blocked timeout cancelled unsafe unavailable offline live-session live-link live-version live-closed subscription credits rejected unknown none'.split()),
 }
 BULLETIN_HIDDEN=re.compile(r'[\u034f\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]')
 LAB_SYMBOLS=re.compile(

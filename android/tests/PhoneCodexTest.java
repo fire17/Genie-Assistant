@@ -569,10 +569,7 @@ public final class PhoneCodexTest {
         String spoken=emoji("spoof",lab,"👀").toString();
         JSONObject request=obj("threadId",THREAD,"item",obj("type","handoff_request","handoff_id","handoff-a",
             "input_transcript","בדיקת קבלה","active_transcript","excluded details"));
-        Wire w=new Wire().prepare()
-            .result(obj("thread",obj("id",THREAD),"approvalPolicy","never","modelProvider","openai",
-                "isolatedDynamicTools",true,"sandbox",obj("type","readOnly","networkAccess",false)))
-            .result(obj("data",new JSONArray())).result(obj("account",account())).result(rates(limits()))
+        Wire w=new Wire().prepare().recheck(limits())
             .packet(emoji("early",lab,"🚀")).result(obj())
             .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
             .packet(event("thread/realtime/started",obj("threadId",THREAD,"version","v3")))
@@ -643,7 +640,7 @@ public final class PhoneCodexTest {
         check(voice.getString("voiceSessionId").equals(voice.getString("realtimeSessionId")));
         check(!context.contains("ג׳רי")&&w.sent("turn/start")==null&&w.sent("thread/resume")==null);
         check(voice.getBoolean("clientManagedHandoffs"));
-        check(start.getBoolean("isolatedDynamicTools")&&!start.getString("baseInstructions").isEmpty());
+        check(!start.has("isolatedDynamicTools")&&!start.has("baseInstructions"));
         JSONArray specs=start.getJSONArray("dynamicTools");
         check(failures.contains("unavailable")&&failures.contains("invalid"));
         check(!w.response("bad-end").getJSONObject("result").getBoolean("success"));
@@ -668,13 +665,6 @@ public final class PhoneCodexTest {
         for(String invalid:new String[]{"gpt-live-1.2",""})
             blocked("invalid",()->new Wire().init().server().live(owner(),CWD,invalid,sdp,null,new PhoneCodexProtocol.Live(),sink,host));
         blocked("invalid",()->new Wire().init().server().live(owner(),CWD,model,sdp,"",new PhoneCodexProtocol.Live(),sink,host));
-        Wire legacy=new Wire().prepare().recheck(limits()).result(obj())
-            .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
-            .packet(event("turn/started",turn)).packet(emoji("no-ack",live,"💛"))
-            .packet(event("thread/realtime/closed",obj("threadId",THREAD)));
-        legacy.server().live(owner(),CWD,model,sdp,null,new PhoneCodexProtocol.Live(),(k,v)->{},(tool,value)->{throw new AssertionError();});
-        check(legacy.response("no-ack").has("error"));
-        check(!legacy.sent("thread/realtime/start").getBoolean("clientManagedHandoffs"));
         Wire failed=new Wire().prepare().recheck(limits());
         failed.packet(obj("id",failed.seq+1,"error",obj("code","model_not_found")));
         blocked("live-model",()->failed.server().live(owner(),CWD,model,sdp,null,new PhoneCodexProtocol.Live(),sink,host));

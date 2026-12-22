@@ -829,14 +829,11 @@ final class PhoneCodexProtocol {
             "modelProvider","openai","approvalPolicy","never","sandbox","read-only","config",overrides,
             "developerInstructions",persona);
         Workspace workspace=tools==null?null:new Workspace(tools,false);
-        if(workspace!=null)options.put("dynamicTools",workspace.specs)
-            .put("isolatedDynamicTools",true)
-            .put("baseInstructions","Act only on explicit user requests with the provided Genie Live functions. No other tools, files, or environment access.")
-            .put("developerInstructions",tools.instructions());
+        // Explicitly isolated threads cannot open Realtime in 0.179.
+        // Keep this voice thread ephemeral, read-only and environment-free.
+        if(workspace!=null)options.put("dynamicTools",workspace.specs).put("developerInstructions",tools.instructions());
         JSONObject info=call("thread/start",options);
         String thread=checkedThread(info,owner,false,"","");
-        // Only the dedicated ephemeral executor can invoke these functions.
-        boolean isolated=dev!=null&&Boolean.TRUE.equals(info.opt("isolatedDynamicTools"));
         JSONObject params=obj("threadId",thread,"version","v3","outputModality","audio",
             "transport",obj("type","webrtc","sdp",offer),"prompt",persona,
             "initialItems",new JSONArray().put(obj("role","developer","text",persona)),
@@ -865,8 +862,8 @@ final class PhoneCodexProtocol {
                 JSONObject frame=receive(workspace!=null);
                 if(state.stopped())return;
                 if(workspace!=null&&frame.has("id")&&TOOL_CALL.equals(frame.opt("method"))){
-                    if(!isolated||turn.isEmpty()){
-                        send(obj("id",frame.get("id"),"error",obj("code",-32602,"message","No active isolated tool turn")));
+                    if(turn.isEmpty()){
+                        send(obj("id",frame.get("id"),"error",obj("code",-32602,"message","No active turn")));
                         if(accepted&&answered)sink.event("tool-status","unavailable");
                     }else if(!workspace.dispatch(frame,thread,turn))sink.event("tool-status","invalid");
                     continue;
@@ -884,7 +881,6 @@ final class PhoneCodexProtocol {
                     require(frame.optJSONObject("result")!=null,"live-start");
                     accepted=true;
                     if(pending!=null){sink.event("answer",pending);pending=null;}
-                    if(dev!=null&&!isolated)sink.event("tool-status","unavailable");
                     continue;
                 }
                 JSONObject p=frame.optJSONObject("params");

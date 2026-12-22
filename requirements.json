@@ -3849,10 +3849,10 @@
             {
               "id": "R-DEV-LIVE-SESSION",
               "request": "Start a separate on-phone Live 1.2 voice session by explicit choice during developer sharing. Validate the model, keep normal Jerry sessions independent, end voice on interruption and consider optional use without computer sharing. Explain the phone and development agent roles in spoken replies. After voice acceptance, combine development start and stop while protecting microphone consent. Use the same automatic model selection and native media playback as Jerry for the first combined trial. Show an actual model only when reported. For the development tools trial, request Live 1.1 explicitly using the proven bridge configuration.",
-              "progress": 70,
+              "progress": 85,
               "quality": "test",
               "priority": 0,
-              "note": "The initial automatic model trial produced audible playback. A focused protocol check now verifies the Live 1.1 request and separate instructions for the speaker and tool executor. Verify the reported model and actions on the updated phone."
+              "note": "A real paired phone confirmed the original Live audio and bilateral captions. Removed the incompatible explicit tool isolation after a startup regression. Recheck on the installed recovery release."
             },
             {
               "id": "R-DEV-LIVE-CAPTIONS",
@@ -3881,18 +3881,18 @@
             {
               "id": "R-DEV-LIVE-TOOL",
               "request": "Prove a live model can invoke a local emoji display tool during speech, separately from delegated actions. Support explicit display of text and ending the current Live session. Indicate real tool execution separately from model claims.",
-              "progress": 75,
-              "quality": "test",
+              "progress": 65,
+              "quality": "issue",
               "priority": 0,
-              "note": "Development uses an ephemeral isolated catalog of five direct functions. Only a confirmed isolated host may perform tool calls. Missing isolation, legacy voice, exact session, malformed tool and replay checks passed. Verify tools on a real account, independent of a returned Lab symbol."
+              "note": "Live startup failed on device with explicit dynamic-tool isolation. Codex disallows that option on Realtime. Restored the ephemeral read-only voice thread with scoped calls. Verify local display, remote symbol and call end separately."
             },
             {
               "id": "R-DEV-LIVE-LAB",
               "request": "Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent. Show each regular Live delegation as a native event, distinguishing local acceptance, actual Lab receipt and reply. Keep Lab delivery independent of local tool errors. Show deliberate single-symbol replies to a typed task with distinct attribution.",
-              "progress": 90,
+              "progress": 85,
               "quality": "test",
               "priority": 0,
-              "note": "Multiple genuine Live requests reached the paired operator. Matching answers returned to the phone and were reflected in the voice transcript. Local executor errors had contradicted delivery. Paired reply routing and separate agent symbols passed synthetic checks. Verify spoken status and independent local and remote cards on the phone."
+              "note": "Operator received multiple on-device handoffs and replied through the voice session. Retain explicit paired replies independently from local completion. Recheck this behavior and the two displays after restoring the compatible voice thread."
             },
             {
               "id": "R-DEV-LIVE-CONTEXT",

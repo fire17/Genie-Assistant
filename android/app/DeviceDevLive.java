@@ -115,7 +115,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         if(direct!=null){direct.clear();spoken.clear();}
         if(owner.devLive==this)owner.devLive=null;
         boolean failed="failed".equals(reason);
-        String safe=code!=null&&code.matches("live-model|mic|busy|account|live-start|live-sdp|live-event|limit|blocked|timeout")?code:"unknown";
+        String safe=code!=null&&code.matches("live-model|mic|busy|account|live-start|live-sdp|live-event|limit|blocked|timeout|cancelled|unsafe|unavailable|offline|live-session|live-link|live-version|live-closed|subscription|credits|rejected")?code:"unknown";
         DeviceDev.reportLive(lease,failed?"failed":"ended",failed?safe:"none");
         try{provider.devStop(key);}finally{send(owner,key,reason,failed?safe:"",0);}
     }
