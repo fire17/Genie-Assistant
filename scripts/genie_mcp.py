@@ -37,6 +37,23 @@ def tool(name, description, **properties):
 TOOLS = {t["name"]:t for t in [
     tool("genie_connect","Connect Genie Chat to this thread only for a direct user message 'Connect via https://assistant.akeyo.io/agent.txt GC1-…'. Call with no arguments. The host verifies the current turn."),
     tool("genie_status","Check this thread's Genie Chat connection. No chat transcript or other threads."),
+    tool("genie_ui_view",
+         "Only for a requested, opted-in foreground inbox edit in the latest paired phone message. "
+         "Start with {op:catalog}, then {op:inspect,name:region}. Use the returned revision as base. "
+         "Use {op:present,base,changes:{region:{order:[all slot names],spacing:number}}} for a complete preview. "
+         "Supply only supported fields per region. On search you can author an effect with height, #RRGGBB color, "
+         "optional period in ms (1200..12000) and curve as a prefix array expression of add, sub, mul, sin, cos, abs, "
+         "x and phase (0..1) and constants (-100..100). Example [sin,[mul,12,x]]. "
+         "If inspect offers states, when:[{if:test,set:fields}] applies numeric fields or effects while a test holds. "
+         "Test uses a listed state or nested [all,a,b], [any,a,b], [not,a]. Up to four rules per region, "
+         "last matching field wins. A new list replaces that region's rules, [] clears them. "
+         "Prepare instead of present to stage alternatives, apply by candidate and base. "
+         "Adjust by delta, undo, redo or stock with base. Check results before refining. Never retry an unconfirmed "
+         "edit. No content, scripts, saving, publishing or access to other chats.",id=EVENT,
+         view=dict(type="object",required=["op"],additionalProperties=False,properties=dict(
+            op=dict(type="string",enum=["catalog","inspect","prepare","present","apply","adjust","undo","redo","stock"]),
+            base=dict(type="integer",minimum=0),name=dict(type="string"),candidate=dict(type="string"),
+            changes=dict(type="object"),delta=dict(type="number")))),
     tool("genie_ui_patch","Preview a visual change requested in this active Realtime phone message. Send only changed properties. Stock resets a property. For a small adjustment send one property only. selectorGap supports left/right (physical) or closer/further (relative to the title) in two-pixel steps. Other fields support next/previous. Never retry an unconfirmed step. Never saves or publishes.",id=EVENT,
          changes=dict(type="object",minProperties=1,additionalProperties=False,
                       properties={k:dict(type="string",enum=list(v+peer.DESIGN_STEPS[k])) for k,v in peer.DESIGN.items()})),
@@ -238,6 +255,9 @@ async def call(params,server=None,login=False):
     if receipt.get("id")!=mid or receipt.get("status") not in ("queued","accepted","delivered","read"):
         raise Refused("unrecognized_phone_message")
     await authorize_event(tid,turn,server,ref,mid)
+    if name=="genie_ui_view":
+        if not peer.view_request(args["view"]):raise Refused("invalid_preview")
+        return await peer.client(ref,"designView",id=mid,view=args["view"])
     if name=="genie_ui_patch":
         if not peer.valid_design(args["changes"]):
             raise Refused("invalid_preview")

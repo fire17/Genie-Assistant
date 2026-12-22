@@ -7,14 +7,20 @@ function deviceSocket(s){
  };
  return ws
 }
-async function toggle(kind,origin=195){
+async function toggle(kind,origin=195,design=null){
+ if(!design?.visualCall)design=null;
+ if(design&&(call||voiceNote||!inChatTask||!GenieHost.paired()))return false;
  if(call)return stop();
  if(voiceNote)return;
  const ctx=context(),s=start('live',ctx,origin);
- s.direct=!deviceLinked&&GenieHost.paired();
+ s.direct=(!!design||!deviceLinked)&&GenieHost.paired();
  s.linked=deviceLinked||s.direct;
  deviceFault='';
- if(s.direct)s.turns=deviceTurns(msg=>GenieHost.control(JSON.stringify(msg)),msg=>s.ws?.onmessage?.({data:JSON.stringify(msg)}),()=>{
+ if(design){
+  s.visualCall=design;
+  s.turns=design.visualCall(msg=>GenieHost.control(JSON.stringify(msg)),
+   msg=>s.ws?.onmessage?.({data:JSON.stringify(msg)}))
+ }else if(s.direct)s.turns=deviceTurns(msg=>GenieHost.control(JSON.stringify(msg)),msg=>s.ws?.onmessage?.({data:JSON.stringify(msg)}),()=>{
     deviceOutput=0;
     for(const source of s.sources){try{source.stop()}catch{}}
     s.until=0
@@ -32,6 +38,7 @@ async function toggle(kind,origin=195){
   if(s.linked){link(s);if(s.direct)GenieHost.realtime(true,geniePrefs.volume()/100);else GenieHost.send('B','')}
   else {s.ws=deviceSocket(s);s.ready=true;deviceStatus();GenieHost.listen(true)}
  }catch{stop('audio')}
+ if(design)return s===call;
 }
 window.deviceEvent=(type,data)=>{
  const s=call;

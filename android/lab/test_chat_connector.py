@@ -159,6 +159,18 @@ class Connector(unittest.IsolatedAsyncioTestCase):
         await self.tool("genie_ui_patch",id=self.mid,changes={"palette":"orchid"})
         self.client.assert_awaited_with(self.ref,"design",id=self.mid,changes={"palette":"orchid"})
 
+    async def test_visual_tool_requires_event_and_valid_request(self):
+        self.bind()
+        self.client.return_value=dict(id=self.mid,status="read")
+        for request in [{"op":"publish"},{"op":"present","base":1,"changes":{"html":"<div>"}},
+                        {"op":"undo","base":True},{"op":"inspect","name":"body","extra":1}]:
+            response=await self.tool("genie_ui_view",id=self.mid,view=request)
+            self.assertEqual(response["error"],"invalid_preview")
+        self.assertTrue(all(call.args[1]=="status" for call in self.client.await_args_list))
+        query={"op":"inspect","name":"search"}
+        await self.tool("genie_ui_view",id=self.mid,view=query)
+        self.client.assert_awaited_with(self.ref,"designView",id=self.mid,view=query)
+
     async def test_writes_require_this_turn_and_the_bound_phone_event(self):
         self.bind()
         self.client.return_value = dict(id=self.mid,status="read")
@@ -171,7 +183,7 @@ class Connector(unittest.IsolatedAsyncioTestCase):
                      [self.row(event["item"]["content"][0]["text"])], [self.phone_event(uuid.uuid4().hex)]):
             self.current.return_value = (rows,"active")
             for tool,kwargs in (("genie_ack",{}),("genie_react",dict(emoji="👍")),("genie_reply",dict(text="hello")),
-                                ("genie_ui_patch",dict(changes={"text":"large"}))):
+                                ("genie_ui_view",dict(view={"op":"catalog"})),("genie_ui_patch",dict(changes={"text":"large"}))):
                 with self.subTest(tool=tool):
                     result = await self.tool(tool,id=self.mid,**kwargs)
                     self.assertEqual(result["error"],"current_phone_event_required")

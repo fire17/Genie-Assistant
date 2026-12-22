@@ -695,6 +695,35 @@ def valid_design(changes):
                 (v in DESIGN[k] or len(changes)==1 and v in DESIGN_STEPS[k])
                 for k,v in changes.items()))
 
+# The phone validates geometry, expression budgets and every slot before
+# activation. Restrict transport to small structured data in both directions.
+def view_data(x,depth=0):
+    if depth>16:return False
+    if x is None or type(x) is bool:return True
+    if type(x) in (int,float):return -1000000<x<1000000
+    if type(x) is str:return bool(re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{0,48}|#[a-fA-F0-9]{6}",x))
+    if type(x) is list:return len(x)<=32 and all(view_data(v,depth+1) for v in x)
+    if type(x) is dict:return len(x)<=32 and all(view_data(k,depth+1) and view_data(v,depth+1) for k,v in x.items())
+    return False
+
+def view_request(q):
+    if type(q) is not dict or not view_data(q) or len(encode(q))>8192:return False
+    op=q.get("op")
+    if type(op) is not str:return False
+    fields={"catalog":set(),"inspect":{"name"},"prepare":{"base","changes"},"present":{"base","changes"},
+            "apply":{"base","candidate"},"adjust":{"base","delta"},"undo":{"base"},"redo":{"base"},"stock":{"base"}}
+    if op not in fields or set(q)!={"op"}|fields[op]:return False
+    if "base" in q and (type(q["base"]) is not int or q["base"]<0):return False
+    return "changes" not in q or (type(q["changes"]) is dict and bool(q["changes"]))
+
+def view_receipt(result):
+    # Never reflect an arbitrary phone string, text input, debug or HTML to the model.
+    if type(result) is not dict or type(result.get("revision")) is not int:return None
+    data={k:v for k,v in result.items() if k in ("revision","last","regions","operations","commands",
+        "bounds","direction","ranges","axis","slots","states","decorationHeight","edit","error","candidate","applied")}
+    if view_data(data) and len(encode(data))<=12288:return data
+    return None
+
 class DesignWindow:
     def __init__(self):
         self.sid=None
@@ -721,12 +750,13 @@ class DesignWindow:
                 self.close()
                 self.sid=sid
                 self.group=m["group"]
+                self.views=type(m.get("views")) is int and m["views"]==1
                 self.seq=0
                 self.until=time.monotonic()+1200
         elif self.active() and sid==self.sid and self.waiting:
             uid,future=self.waiting
             if uid==m.get("id") and not future.done():
-                future.set_result(m.get("applied") is True)
+                future.set_result(view_receipt(m["view"]) if "view" in m else m.get("applied") is True)
 
     def mark(self,m):
         if self.active() and self.sid==m.get("design") and m["kind"] in ("file","text"):
@@ -736,11 +766,15 @@ class DesignWindow:
 
     async def preview(self,m,write):
         group=m["op"]=="designGroup"
-        if not self.active() or not valid_design(m.get("changes")):
-            return {"error":"preview_unavailable"}
+        view=m["op"]=="designView"
+        if not self.active():return {"error":"preview_unavailable"}
+        if view:
+            if not self.views or not view_request(m.get("view")):return {"error":"view_unavailable"}
+            if not self.events or self.events[-1]!=m.get("id"):return {"error":"current_preview_event_required"}
+        elif not valid_design(m.get("changes")):return {"error":"preview_unavailable"}
         if group:
             if not self.group or self.sid!=m.get("sid"):return {"error":"group_not_enabled"}
-        elif m.get("id") not in self.events:
+        elif not self.events or self.events[-1]!=m.get("id"):
             return {"error":"current_preview_event_required"}
         # One outstanding frame. A timeout is ambiguous, never retry it.
         if self.waiting:return {"error":"preview_busy"}
@@ -750,12 +784,15 @@ class DesignWindow:
         self.seq+=1
         try:
             packet=dict(kind="designPatch",sid=self.sid,seq=self.seq,id=uid,
-                        audience="group" if group else "single",changes=m["changes"])
+                        audience="group" if group else "single")
+            if view:packet["view"]=m["view"]
+            else:packet["changes"]=m["changes"]
             if not group:packet["event"]=m["id"]
             async with asyncio.timeout(3.5):
                 await write(packet)
                 ok=await result
-            return {"previewed":ok}
+            if view:return ok if type(ok) is dict else {"error":"view_unavailable"}
+            return {"previewed":ok is True}
         except (TimeoutError,OSError):
             return {"error":"preview_unconfirmed"}
         finally:self.waiting=None
@@ -1084,7 +1121,7 @@ class Peer:
             offers_tree=c["scope"]=="agent" and c["via"]=="codex"
             import importlib.util
             can_push=c["scope"]=="agent" and importlib.util.find_spec("pywebpush") is not None
-            await self.write(dict(kind="hello",v=1,design=1 if offers_tree else 0,webPush=can_push,subagents=offers_tree,voice=c["scope"]=="agent",inbox=c["scope"]=="agent",receipts=c["scope"]=="agent",watch=c["scope"]!="agent",presence=c["via"]=="monitor",listening=self.monitor,claim=c.get("claim",""),profile=profile(c),greeting=c["greeting"],id=c["helloId"]))
+            await self.write(dict(kind="hello",v=1,design=1 if offers_tree else 0,views=1 if offers_tree else 0,webPush=can_push,subagents=offers_tree,voice=c["scope"]=="agent",inbox=c["scope"]=="agent",receipts=c["scope"]=="agent",watch=c["scope"]!="agent",presence=c["via"]=="monitor",listening=self.monitor,claim=c.get("claim",""),profile=profile(c),greeting=c["greeting"],id=c["helloId"]))
             reply=await asyncio.wait_for(receive(self.reader.read_exact),20)
             if reply.get("kind")!="welcome":raise ValueError("Not paired")
             if c.pop("claim",None):
@@ -1203,7 +1240,7 @@ class Peer:
             elif op=="designTarget":
                 active=self.online and self.design.active() and self.design.group
                 await respond({"sid":self.design.sid} if active else {"error":"group_not_enabled"})
-            elif op in ("design","designGroup"):
+            elif op in ("design","designGroup","designView"):
                 if not self.online or not self.design_enabled:
                     await respond({"error":"preview_unavailable"})
                 else:await respond(await self.design.preview(m,self.write))

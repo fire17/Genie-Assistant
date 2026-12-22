@@ -1,5 +1,13 @@
 [
   {
+    "version": 246,
+    "title": {"he": "רשימת שיחות שמגיבה אליכם", "en": "A live conversation about your inbox"},
+    "changes": {
+      "he": ["באנדרואיד עם שירות קול מחובר, פתחו מצב זמן אמת בתפריט הראשי או עריכה בזמן אמת בשיחת Codex ובחרו עריכת הרשימה בקול.", "נסו לבקש גל מתחת לחיפוש רק כשהשדה פעיל. אפשר לתקן תוך כדי דיבור, לשמור ולנסות את ההתנהגות ברשימה, או לחזור למראה המקורי. תוכן השיחות נשאר פרטי."],
+      "en": ["On Android with connected voice service, open Realtime in the inbox or Edit in real time in a Codex chat, then choose Edit inbox by voice.", "Try asking for a wave only while search has focus. Interrupt to refine, save to try it in the inbox, or return to the original appearance. Conversation contents stay private."]
+    }
+  },
+  {
     "version": 245,
     "title": {"he": "SuperGenie וכיוון עדין של הבורר", "en": "SuperGenie and fine selector controls"},
     "changes": {

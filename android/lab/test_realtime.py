@@ -93,6 +93,32 @@ class Realtime(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(client.db.execute("SELECT 1 FROM outgoing").fetchall())
         self.assertFalse(client.db.execute("SELECT 1 FROM messages").fetchall())
 
+    async def test_visual_program_requires_latest_event_and_own_grant(self):
+        design=peer.DesignWindow()
+        start=dict(kind="designSession",sid="a"*32,group=True)
+        msg=dict(kind="text",id="b"*32,design=start["sid"])
+        query=dict(op="designView",id=msg["id"],view={"op":"catalog"})
+        sent=[]
+        async def write(m):
+            sent.append(m)
+            design.receive(dict(kind="designAck",sid=m["sid"],id=m["id"],view=dict(
+                revision=3,regions=["search"],text="synthetic")))
+        design.receive(start)
+        design.mark(msg)
+        self.assertIn("error",await design.preview(query,write))
+        design.close()
+        design.receive(dict(start,views=1))
+        design.mark(msg)
+        self.assertEqual(await design.preview(query,write),dict(revision=3,regions=["search"]))
+        self.assertEqual(sent[0]["audience"],"single")
+        design.mark(dict(msg,id="c"*32))
+        late = dict(op="design",id=msg["id"],changes={"text":"large"})
+        self.assertEqual(await design.preview(late,write), {"error":"current_preview_event_required"})
+        self.assertIn("error",await design.preview(query,write))
+        design.close()
+        self.assertIn("error",await design.preview(query,write))
+        self.assertEqual(len(sent),1)
+
     async def test_revocation_while_waiting(self):
         a=next(iter(self.peers))
         client=self.peers[a]

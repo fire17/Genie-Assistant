@@ -391,7 +391,7 @@ function createChatLink(events){
   const address=inbox&&inboxes.get(peer).address;
   const tree=peer.scope==='agent'&&greeting.subagents===true;
   const design=peer.scope==='agent'&&peer.via==='codex'&&greeting.design===1;
-  const conn={io,inbox,address,tree,design,listening:presence?greeting.listening===true:null,watch:tree||peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
+  const conn={io,inbox,address,tree,design,views:design&&greeting.views===1,listening:presence?greeting.listening===true:null,watch:tree||peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
    return this.tail=this.tail.then(()=>{
     if(sessions.get(key)!==this&&m.kind!=='unlink')throw Error('offline');
     // A prior write may have stalled. Never send a late provider action
@@ -425,10 +425,14 @@ function createChatLink(events){
     // This ephemeral lane is never delivered via notifications or chat history.
     if(m.kind==='designPatch'){
      if(design&&valid(m.sid)&&valid(m.id)){
-      const applied=foreground()&&conn.live?.sid===m.sid&&
-       (conn.live.group&&m.audience==='group'||m.audience==='single'&&conn.live.events.has(m.event))&&
-       events.design?.(peer,m)===true;
-      await conn.write({kind:'designAck',sid:m.sid,id:m.id,applied:!!applied})
+      const single=m.audience==='single'&&conn.live?.latest===m.event&&conn.live?.events.has(m.event);
+      const allowed=foreground()&&conn.live?.sid===m.sid&&
+       (Object.hasOwn(m,'view')?single&&conn.live.views:
+        single||conn.live.group&&m.audience==='group');
+      const result=allowed&&events.design?.(peer,m);
+      const view=allowed&&Object.hasOwn(m,'view')&&result&&typeof result==='object'?result:null;
+      await conn.write({kind:'designAck',sid:m.sid,id:m.id,applied:result===true||!!view?.applied,
+       ...(view?{view}:{})})
      }
      continue
     }
@@ -641,7 +645,7 @@ function createChatLink(events){
   const live=sessions.get(peer.key)?.live;
   if((file||kind==='text')&&live&&foreground()){
    if(live.events.size>=32)live.events.delete(live.events.values().next().value);
-   live.events.add(mid)
+   live.events.add(mid);live.latest=mid
   }
   let row;
   if(file||kind==='text'){
@@ -822,16 +826,23 @@ function createChatLink(events){
   const c=sessions.get(peer.key);
   return ownsChat&&peers.get(peer.key)===peer&&c?.ready&&c.design&&foreground()
  }
- function designStart(peer,group,failed){
+ function viewReady(peer){
+  return designReady(peer)&&sessions.get(peer.key)?.views===true
+ }
+ function designStart(peer,group,failed,views=false){
   if(!designReady(peer))return;
   const c=sessions.get(peer.key),sid=id();
-  c.live={sid,group,events:new Set()};
-  c.write({kind:'designSession',sid,group}).catch(()=>{if(c.live?.sid===sid)failed()});
-  return {sid,stop(){
+  views=views&&viewReady(peer);
+  c.live={sid,group,views,events:new Set()};
+  c.write({kind:'designSession',sid,group,...(views?{views:1}:{})}).catch(()=>{if(c.live?.sid===sid)failed()});
+  return {sid,supersede(){
+   // A local correction is an intent boundary even when no message is sent.
+   if(c.live?.sid===sid)c.live.latest=null
+  },stop(){
    if(c.live?.sid!==sid)return;
    c.live=null;
    c.write({kind:'designSession',sid,stop:true}).catch(()=>{})
   }}
  }
- return {designReady,designStart,create,cancel,canQueueVoice,retryVoice,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,supportsTree:p=>!!sessions.get(p.key)?.tree,seen}
+ return {viewReady,designReady,designStart,create,cancel,canQueueVoice,retryVoice,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,supportsTree:p=>!!sessions.get(p.key)?.tree,seen}
 }

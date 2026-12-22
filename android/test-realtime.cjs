@@ -24,7 +24,7 @@ const transport=String.raw`
     new DataView(size.buffer).setUint32(0,body.length);frames.push(size,body);
     resume?.();resume=null
    }
-   inject({kind:'hello',v:1,id:'1'.repeat(32),claim,greeting:'Ready',design:1,
+   inject({kind:'hello',v:1,id:'1'.repeat(32),claim,greeting:'Ready',design:1,views:window.GenieHost?1:0,
     profile:{name:'Studio',scope:'agent',harness:'Codex',via:'codex'}});
    accept({remoteId:()=>'a'.repeat(64),async readExact(){
     if(!frames.length)await new Promise(resolve=>resume=resolve);
@@ -85,13 +85,43 @@ async function run(browser,dir,width,height,android){
   await tap('#compose');await tap('#chatRows .feedConnect');await tap('.gcPrimary:enabled');
   await p.evaluate(()=>window.connectAgent());
   await q('#stage[data-peer=chat]').waitFor();
-  await tap('.rtStrip');await screenshot('agent');await tap('.rtStart');
+  if(android){
+   // A private voice preview can start from an existing conversation even
+   // when the computer does not offer layout tools. It needs no text event.
+   await q('.chatDraft').last().fill('Synthetic private draft');
+   await p.evaluate(()=>{
+    window.previewWire=[];
+    Object.assign(GenieHost,{paired:()=>true,control:packet=>previewWire.push(JSON.parse(packet)),
+     realtime:enabled=>previewWire.push({mic:enabled})})
+   });
+   await tap('.rtStrip');await tap('.rtStartVoice');
+   await p.waitForFunction(()=>previewWire.some(m=>m.mic));
+   await p.evaluate(()=>{
+    deviceEvent('J',JSON.stringify({type:'ready'}));
+    const send=m=>deviceEvent('realtime',JSON.stringify(m));
+    send({type:'input_audio_buffer.committed',item_id:'synthetic-first'});
+    const metadata=previewWire.findLast(m=>m.type==='response.create').response.metadata;
+    send({type:'response.done',response:{metadata,status:'completed',output:[{
+     type:'function_call',status:'completed',call_id:'synthetic-move',name:'inbox_view',
+     arguments:JSON.stringify({op:'move',base:0,delta:2})}]}});
+   });
+   assert.equal(await get('shift'),'2');
+   assert(!await p.evaluate(()=>JSON.stringify(previewWire).includes('Synthetic private draft')));
+   await tap('.rtEnd');
+   await p.waitForFunction(()=>previewWire.at(-1)?.mic===false);
+   assert.equal(await get('shift'),null);
+   await tap('.rtClose');
+   assert.equal(await q('.chatDraft').last().inputValue(),'Synthetic private draft');
+   assert.equal(await p.evaluate(()=>writes.some(m=>m.kind==='text'||m.kind==='designSession')),false);
+   await p.evaluate(()=>GenieHost.paired=()=>false)
+  }
+  await tap('.rtStrip');await screenshot('agent');if(android)await q('.rtViewConsent input').check();else assert(!await q('.rtViewConsent').count());await tap('.rtStart');
   const session=()=>p.evaluate(()=>writes.findLast(m=>m.kind==='designSession'&&!m.stop));
   const first=await session();assert.equal(first.group,false);
   await q('.chatDraft').last().fill('Try a warmer palette');
   await tap('#agentPanel .chatSend');
   await p.waitForFunction(()=>writes.some(m=>m.kind==='text'));
-  const mid=await p.evaluate(()=>writes.find(m=>m.kind==='text').id);
+  let mid=await p.evaluate(()=>writes.find(m=>m.kind==='text').id);
   assert.equal(await p.evaluate(()=>writes.find(m=>m.kind==='text').design),first.sid);
   await q('.chatDraft').last().fill('Keep my draft');
   await p.evaluate(()=>inject({kind:'text',text:'{"palette":"ice"}',id:'9'.repeat(32)}));
@@ -147,13 +177,50 @@ async function run(browser,dir,width,height,android){
     assert.equal(await get('shift'),shift)
    }
    assert.equal(await count(),before);
+   assert(!await patch(6,{palette:'ice'}),'a local edit supersedes a pending agent result');
    await q('.chatDraft').last().fill('Keep my draft');
   }else assert(!await patch(1,{selectorGap:'center'}));
+  const older=mid;
+  await q('.chatDraft').last().fill('Actually, use apricot now');
+  await tap('#agentPanel .chatSend');
+  // Receipt for the first send can arrive after the correction. A late
+  // visual result must be blocked as soon as the new request was composed.
+  assert(!await patch(6,{palette:'ice'},{event:older}));
+  await p.evaluate(id=>inject({kind:'receipt',id,status:'delivered'}),older);
+  await p.waitForFunction(id=>writes.some(m=>m.kind==='text'&&m.id!==id),older);
+  mid=await p.evaluate(()=>writes.findLast(m=>m.kind==='text').id);
+  await q('.chatDraft').last().fill('Keep my draft');
+  assert(!await patch(6,{palette:'ice'},{event:older}),'ignore delayed first request');
   assert(await patch(6,{palette:'apricot',shape:'soft'}));
   assert(await patch(7,{text:'larger',wallpaper:'ocean'}));
   assert(!await patch(1,{palette:'lagoon'}));
   assert.equal(await get('palette'),'apricot');
   assert.equal(await q('.chatDraft').last().inputValue(),'Keep my draft');
+  const sendView=async(seq,view,extra={})=>{
+   const id=(++index).toString(16).padStart(32,'0');
+   await p.evaluate(m=>inject(m),{kind:'designPatch',seq,view,id,sid:first.sid,audience:'single',event:mid,...extra});
+   await p.waitForFunction(id=>writes.some(m=>m.kind==='designAck'&&m.id===id),id);
+   return p.evaluate(id=>writes.find(m=>m.kind==='designAck'&&m.id===id).view,id)
+  };
+  if(android){
+   assert.equal(first.views,1);
+   assert.equal(await sendView(8,{op:'catalog'},{event:'0'.repeat(32)}),undefined);
+   assert.equal(await sendView(8,{op:'catalog'},{event:older}),undefined);
+   const all=await sendView(8,{op:'catalog'});
+   assert(all.regions.includes('search'));
+   const info=await sendView(9,{op:'inspect',name:'search'});
+   assert(!JSON.stringify(info).includes('Keep my draft'));
+   assert.equal((await sendView(10,{op:'present',base:0,changes:{search:{css:'display:none'}}})).error,'invalid-field');
+   const composed=await sendView(11,{op:'present',base:0,changes:{
+    sources:{order:['grid','main','rail'],spacing:4},search:{radius:8,effect:{height:4,color:'#55eedd',curve:['sin',['mul','x',18]]}}
+   }});
+   assert.equal(composed.revision,1);
+   assert.equal((await sendView(12,{op:'adjust',base:1,delta:2})).revision,2);
+   assert.equal((await sendView(13,{op:'stock',base:1})).error,'stale');
+   assert.equal(await sendView(14,{op:'stock',base:2},{audience:'group'}),undefined);
+   await p.waitForFunction(()=>getComputedStyle(document.querySelector('#inbox .lookup')).borderRadius==='10px');
+   assert.equal(await q('.chatDraft').last().inputValue(),'Keep my draft')
+  }else assert.equal(await sendView(8,{op:'catalog'}),undefined);
   await screenshot('chat');
   await tap('.rtStrip');await tap('.rtSave');
   assert(!await patch(8,{palette:'ice'}));
@@ -170,7 +237,9 @@ async function run(browser,dir,width,height,android){
   assert(!await patch(5,{palette:'lagoon'},{sid:third.sid,event:mid}));
   assert(await p.evaluate(id=>writes.some(m=>m.kind==='designSession'&&m.stop&&m.sid===id),third.sid));
   await p.reload();await q('#stage.in-chat').waitFor();assert.equal(await get('palette'),'apricot');
+  if(android)await p.waitForFunction(()=>getComputedStyle(document.querySelector('#inbox .lookup')).borderRadius==='10px');
   await menu();await tap('.rtStock');await tap('.rtClose');
+  assert.equal(await q('#inbox').getAttribute('data-visual-preview'),null);
   if(android){
    await menu();await tap('.rtPeek');await tap('[data-option=far]');
    assert.equal(await get('selectorGap'),'far');

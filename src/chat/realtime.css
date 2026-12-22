@@ -23,7 +23,7 @@
 #stage:has(.rtShade) :is(#stripe,#voiceStrip,#gesture){visibility:hidden!important;pointer-events:none!important}
 #glass .rtShade{position:absolute;inset:0;z-index:28;display:flex;align-items:flex-end;justify-content:center;padding:clamp(6px,2%,18px);padding-bottom:max(8px,env(safe-area-inset-bottom),var(--safe-end,0px));background:#04081873;color:#fafaff;line-height:1.38}
 .rtSheet{min-height:0;max-height:93%;display:flex;flex-direction:column;overflow:hidden;isolation:isolate;width:min(100%,460px);border:1px solid #bce8ff35;border-radius:29px;background:radial-gradient(ellipse at 0 0,#2d5268,transparent 48%),linear-gradient(150deg,#1a2943,#1a1f38 76%,#2d274c);box-shadow:0 14px 48px #03061370;text-align:start;font-size:15px}
-.rtBar,.rtMeta,.rtTabs,.rtFoot,.rtStart,.rtConsent,.rtStep{display:flex;align-items:center;gap:8px}
+.rtBar,.rtMeta,.rtTabs,.rtFoot,.rtStart,:is(.rtConsent,.rtViewConsent),.rtStep{display:flex;align-items:center;gap:8px}
 .rtBar{padding:15px 17px 11px;justify-content:space-between}
 .rtHeading{min-width:0}
 .rtBar h2{font-size:22px;line-height:1.22;font-weight:660;margin:0}
@@ -35,7 +35,7 @@
 #glass .rtTabs button{flex:1;min-height:37px}
 #glass .rtTabs button[aria-pressed=true]{background:#d6faff22;box-shadow:inset 0 0 0 1px #c5effb25;color:var(--ice)}
 .rtBody{flex:1 1 auto;overflow-anchor:none;padding:8px 15px 17px;overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
-.rtBody p,.rtConsent{font-size:13px;color:#d5dfee;margin:8px 0;line-height:1.5}
+.rtBody p,:is(.rtConsent,.rtViewConsent){font-size:13px;color:#d5dfee;margin:8px 0;line-height:1.5}
 .rtBody h3{margin:14px 0 6px;font-size:14px;font-weight:620}
 .rtSample{display:flex;flex-direction:column;gap:var(--rtGap,6px);background:var(--rtBg,linear-gradient(130deg,#375168,#363454));padding:12px;border-radius:19px;font-family:var(--chat-face);font-size:var(--chat-size)}
 .rtSample span{padding:6px 13px;border-radius:var(--rtRadius,19px);align-self:flex-start;background:#ffffff1c;border:1px solid #fff2}
@@ -44,8 +44,8 @@
 .rtStart :is(svg,span){width:21px;color:var(--ice)}
 .rtStart bdi{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:start}
 .rtStart span:last-child{width:auto}
-.rtConsent{cursor:pointer;min-height:38px}
-.rtConsent input{width:19px;height:19px;accent-color:var(--ice);flex:none}
+:is(.rtConsent,.rtViewConsent){cursor:pointer;min-height:38px}
+:is(.rtConsent,.rtViewConsent) input{width:19px;height:19px;accent-color:var(--ice);flex:none}
 .rtChoices{display:flex;gap:5px;flex-wrap:wrap}
 #glass .rtChoices button{background:#c4d9ff0c;border:1px solid #b5cbff30;gap:4px;font-size:13px;flex:1 0 auto;padding:6px 9px}
 #glass .rtChoices [aria-pressed=true]{color:var(--ice);background:#baffef12;border-color:var(--ice)}
@@ -85,9 +85,9 @@
    editor and the originating conversation stays mounted throughout. */
 #stage[data-peer=chat]:has(.rtShade[data-peek]) #glass .glass-content{opacity:1!important;visibility:visible!important;pointer-events:none!important}
 #stage #glass:has(.rtShade[data-peek]) #agentPanel{visibility:hidden!important;pointer-events:none!important;opacity:0!important}
-#glass[data-rt-searchshape=square] #inbox .lookup{border-radius:6px}
-#glass[data-rt-searchshape=soft] #inbox .lookup{border-radius:12px}
-#glass[data-rt-searchshape=round] #inbox .lookup{border-radius:30px}
+:where(#glass[data-rt-searchshape=square] #inbox) .lookup:has(> #searchBox){border-radius:6px}
+:where(#glass[data-rt-searchshape=soft] #inbox) .lookup:has(> #searchBox){border-radius:12px}
+:where(#glass[data-rt-searchshape=round] #inbox) .lookup:has(> #searchBox){border-radius:30px}
 #glass[data-rt-rowspacing=compact] #chatRows .contact{min-height:68px}
 #glass[data-rt-rowspacing=relaxed] #chatRows .contact{min-height:89px}
 .rtToolbar{display:flex;align-items:center;gap:8px;margin:0 14px 8px}
@@ -130,3 +130,8 @@
  .rtShade[data-peek] .rtFine{margin-inline-start:0}
  [dir=rtl] .rtShade[data-peek] .rtFine{margin-inline:15px 0}
 }
+#glass .rtStartVoice{width:100%;min-height:46px;gap:8px;background:#9afae31a;border:1px solid #99fae653;color:var(--ice);margin-top:12px}
+#glass .rtStartVoice svg{width:21px;height:21px}
+#glass .rtShade[data-voice] :is(.rtBody,.rtTabs,.rtToolbar,.rtFine){display:none}
+.rtShade[data-voice] .rtStatus{color:var(--ice)}
+.rtShade[data-voice] .rtStatus::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-inline-end:6px}

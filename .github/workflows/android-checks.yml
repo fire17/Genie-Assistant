@@ -158,6 +158,9 @@ jobs:
           node android/test-supergenie.cjs
           node android/test-chat-link.cjs
           node android/test-realtime.cjs
+          node src/visual/test.cjs
+          node src/visual/behavior.test.cjs
+          node src/visual/voice.test.cjs
           node android/test-feeds.cjs
           node android/test-meta.cjs
           node android/test-unified.cjs
