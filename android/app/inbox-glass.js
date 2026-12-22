@@ -4,12 +4,30 @@ function makeInboxGlass(){
  const bar=chatKinds,slot=bar.parentElement,lens=node('i','kindLens'),key='genie.inbox.selector';
  const prefs=localRead(key,null),l=inboxLabel,rtl=()=>stage.dir==='rtl';
  let layout=['open','compact'].includes(prefs?.layout)?prefs.layout:'auto';
- let edge=['left','right'].includes(prefs?.edge)?prefs.edge:'auto';
+ let edge=['left','center','right'].includes(prefs?.edge)?prefs.edge:'auto';
  let labels=prefs?.labels===true,expanded=layout==='open',selected=kindKeys.indexOf(chatKind);
- const anchor=()=>edge==='auto'?Number(rtl()):Number(edge==='right');
+ // Use the physical titlebar centre when it fits, then clamp to the
+ // space between the other controls (notably in landscape).
+ let midpoint=96;
+ // Only the signed renderer translates the named preview values to coordinates.
+ // No remote frame writes the permanent alignment preference.
+ const gaps=new Map([['near',0],['small',8],['wide',30],['far',44]]);
+ const preview=()=>glass.getAttribute('data-rt-selectorgap');
+ let gap=preview();
+ const placement=()=>gap==='center'?'center':gaps.has(gap)?'auto':edge;
+ function offset(width){
+  const free=Math.max(0,available-width);
+  const align=placement();
+  if(align==='center')return Math.min(free,Math.max(0,midpoint-width/2));
+  if(align==='auto'){
+   const inset=Math.min(gaps.get(gap)??18,free/2);
+   return rtl()?free-inset:inset
+  }
+  return align==='right'?free:0
+ }
  const clamp=x=>Math.min(1,Math.max(0,x)),ease=t=>t*t*(3-2*t);
  const px=x=>x+'px',index=()=>kindKeys.indexOf(chatKind);
- let frame=0,drag=null,ignoreClick=false,lastLocale,position=anchor();
+ let frame=0,drag=null,ignoreClick=false,lastLocale;
  lens.setAttribute('aria-hidden','true');bar.append(lens,...kindButtons);
  const hintBox=node('span','kindHint'),base=node('span'),withWord=node('span'),tail=node('span');
  const words=[node('span'),node('span')];
@@ -35,6 +53,8 @@ function makeInboxGlass(){
  }
  let available=192,widths,left,total;
  function measure(){
+  const rect=slot.getBoundingClientRect(),header=slot.parentElement.getBoundingClientRect();
+  if(rect.width)midpoint=(header.left+header.width/2-rect.left)*available/rect.width;
   const room=Math.min(available,labels?222:168);
   const first=labels?Math.max(40,(room-6)*.23):Math.min(68,room-90);
   const rest=(room-6-first)/2;
@@ -49,18 +69,22 @@ function makeInboxGlass(){
  }
  // openness runs from 0 to 1. The rail gleam follows the moving edge,
  // and the lens gleam follows physical travel even across the wrap point.
- function paint(a,b,t,openness,swipe=0,shift=0){
+ function paint(a,b,t,openness,swipe=0,shift=0,x=null){
   const wave=Math.sin(t*Math.PI),delta=left[b]-left[a],wrap=swipe&&Math.sign(delta)!==swipe;
   const w=widths[a]+(widths[b]-widths[a])*t;
   const width=w+6+(total-w-6)*openness;
   const bend=openness*wave*wave*(swipe?4:Math.abs(delta)*.14);
-  bar.style.width=px(width);bar.style.left=px(position*(available-width));
+  bar.style.width=px(width);bar.style.left=px(x??offset(width));
   bar.style.setProperty('--track',ease(openness));
   lens.style.left=px(3+(left[a]+delta*t-3)*openness-bend/2);
   lens.style.width=px(w+bend);
   lens.style.transform='scaleY('+(1+(reduced.matches?0:.065*wave+.04*Math.sin(Math.PI*openness)))+')';
   const sweep=wrap&&openness===1;
-  gleam(bar,sweep?swipe:1-position*2,sweep?t:openness);
+  // Centred glass opens in both directions. A drag always follows
+  // the finger, including a swipe across the last/first boundary.
+  bar.toggleAttribute('data-split',!sweep&&placement()==='center'&&openness>0&&openness<1);
+  const towardLeft=placement()==='right'||placement()==='auto'&&rtl();
+  gleam(bar,sweep?swipe:towardLeft?-1:1,sweep?t:openness);
   gleam(lens,sweep?0:shift||swipe||Math.sign(delta),t);
   kindButtons.forEach((button,k)=>{
    const origin=(width-widths[k])/2;
@@ -75,7 +99,7 @@ function makeInboxGlass(){
  }
  function rest(){
   cancelAnimationFrame(frame);frame=0;
-  position=anchor();paint(selected,selected,1,Number(expanded))
+  paint(selected,selected,1,Number(expanded))
  }
  function animate(duration,fn){
   cancelAnimationFrame(frame);
@@ -205,10 +229,21 @@ function makeInboxGlass(){
  bar.onpointercancel=bar.onlostpointercapture=e=>{if(e.type==='pointercancel'||e.target===bar)finish(e,true)};
  document.addEventListener('pointerdown',e=>{if(expanded&&!bar.contains(e.target))back()},true);
  bar.addEventListener('focusout',e=>{if(e.relatedTarget&&!bar.contains(e.relatedTarget))back()});
- new ResizeObserver(([entry])=>{
-  const w=entry.contentRect.width;
-  if(w>=132&&Math.abs(available-w)>.1){available=w;measure();rest()}
- }).observe(slot);
+ const resize=new ResizeObserver(()=>{
+  if(slot.offsetWidth<132)return;
+  available=slot.offsetWidth;measure();rest()
+ });
+ resize.observe(slot);resize.observe(slot.parentElement);
+ function realign(){
+  if(drag)return;
+  const from=parseFloat(bar.style.left),to=offset(parseFloat(bar.style.width));
+  if(!Number.isFinite(from+to)||Math.abs(to-from)<.1)return;
+  animate(290,t=>paint(selected,selected,t,Number(expanded),0,Math.sign(to-from),from+(to-from)*ease(t)))
+ }
+ new MutationObserver(()=>{
+  const next=preview();
+  if(next!==gap){gap=next;realign()}
+ }).observe(glass,{attributes:true,attributeFilter:['data-rt-selectorgap']});
  function settings(){
   const trigger=by('inboxMore');
   function group(title,choices,value,change){
@@ -230,9 +265,8 @@ function makeInboxGlass(){
    group(l('מצב הבורר','Selector mode'),[['auto',l('משתנה','Auto')],['compact',l('מכווץ','Compact')],['open',l('פתוח','Open')]],layout,v=>{
     layout=v;open(v==='open');sync()
    }),
-   group(l('עיגון','Alignment'),[['left',l('שמאל','Left')],['auto',l('לפי שפה','Auto')],['right',l('ימין','Right')]],edge,v=>{
-    const from=position;edge=v;const to=anchor();
-    animate(340,t=>{position=from+(to-from)*ease(t);paint(selected,selected,t,Number(expanded),0,Math.sign(to-from))})
+   group(l('עיגון','Alignment'),[['left',l('שמאל','Left')],['center',l('מרכז','Center')],['right',l('ימין','Right')],['auto',l('לפי שפה','Auto')]],edge,v=>{
+    edge=v;realign()
    })
   ])
  }

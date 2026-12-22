@@ -1,0 +1,10 @@
+{
+  "palette": ["צבע", "Color", {"stock": ["מקורי", "Stock"], "lagoon": ["לגונה", "Lagoon"], "orchid": ["סחלב", "Orchid"], "apricot": ["משמש", "Apricot"], "ice": ["קרח", "Ice"]}],
+  "text": ["גודל כתב", "Text size", {"stock": ["רגיל", "Normal"], "small": ["קטן", "Small"], "large": ["גדול", "Large"], "larger": ["גדול מאוד", "Larger"]}],
+  "shape": ["בועות", "Bubbles", {"stock": ["מקורי", "Stock"], "square": ["ישר", "Square"], "soft": ["עדין", "Soft"], "round": ["עגול", "Round"]}],
+  "spacing": ["ריווח", "Spacing", {"stock": ["רגיל", "Normal"], "compact": ["צפוף", "Compact"], "relaxed": ["מרווח", "Relaxed"]}],
+  "wallpaper": ["רקע", "Background", {"stock": ["מקורי", "Stock"], "night": ["לילה", "Night"], "plum": ["שזיף", "Plum"], "ocean": ["ים", "Ocean"]}],
+  "selectorGap": ["מיקום הבורר", "Selector position", {"stock": ["רגיל", "Normal"], "near": ["צמוד", "Near"], "small": ["קרוב", "Close"], "wide": ["מרווח", "Wide"], "far": ["רחוק", "Far"], "center": ["מרכז", "Center"]}],
+  "searchShape": ["שורת החיפוש", "Search bar", {"stock": ["מקורי", "Stock"], "square": ["ישר", "Square"], "soft": ["עדין", "Soft"], "round": ["עגול", "Round"]}],
+  "rowSpacing": ["ריווח השיחות", "Inbox spacing", {"stock": ["רגיל", "Normal"], "compact": ["צפוף", "Compact"], "relaxed": ["מרווח", "Relaxed"]}]
+}

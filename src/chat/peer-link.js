@@ -390,7 +390,8 @@ function createChatLink(events){
   const inbox=greeting.inbox===true&&inboxes.has(peer);
   const address=inbox&&inboxes.get(peer).address;
   const tree=peer.scope==='agent'&&greeting.subagents===true;
-  const conn={io,inbox,address,tree,listening:presence?greeting.listening===true:null,watch:tree||peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
+  const design=peer.scope==='agent'&&peer.via==='codex'&&greeting.design===1;
+  const conn={io,inbox,address,tree,design,listening:presence?greeting.listening===true:null,watch:tree||peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
    return this.tail=this.tail.then(()=>{
     if(sessions.get(key)!==this&&m.kind!=='unlink')throw Error('offline');
     // A prior write may have stalled. Never send a late provider action
@@ -407,7 +408,7 @@ function createChatLink(events){
   cancelDial(peer);
   sessions.set(key,conn);
   try{
-   await conn.write({kind:'welcome',v:1,...(tree?{subagents:true}:{}),...(voice?{voice:true}:{}),...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{}),...(address?{inbox:address}:{})});
+   await conn.write({kind:'welcome',v:1,...(design?{design:1}:{}),...(tree?{subagents:true}:{}),...(voice?{voice:true}:{}),...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{}),...(address?{inbox:address}:{})});
    if(sessions.get(key)!==conn)return;
    conn.last=Date.now();conn.ready=true;
    if(inbox&&inboxes.get(peer)?.address!==address)allow(peer);
@@ -421,6 +422,16 @@ function createChatLink(events){
     conn.last=Date.now();clearTimeout(conn.probe);conn.probe=null;
     if(m.kind==='pong')continue;
     if(m.kind==='ping'){await conn.write({kind:'pong'});continue}
+    // This ephemeral lane is never delivered via notifications or chat history.
+    if(m.kind==='designPatch'){
+     if(design&&valid(m.sid)&&valid(m.id)){
+      const applied=foreground()&&conn.live?.sid===m.sid&&
+       (conn.live.group&&m.audience==='group'||m.audience==='single'&&conn.live.events.has(m.event))&&
+       events.design?.(peer,m)===true;
+      await conn.write({kind:'designAck',sid:m.sid,id:m.id,applied:!!applied})
+     }
+     continue
+    }
     if(m.kind==='subagents'){
      if(tree&&foreground())events.changed(peer,'subagents',m);
      continue
@@ -553,6 +564,7 @@ function createChatLink(events){
   const message=m.kind==='reaction'?m:{...m,text:row.text};
   // Older peers resolve voice IDs but do not retain an index of sent text.
   if(m.kind==='text'&&row.replyTitle&&row.replyVoice===false)message.text='↪ '+row.replyTitle+'\n'+row.text;
+  if(m.kind==='text'&&c.live?.events.has(m.id)&&foreground())message.design=c.live.sid;
   const sending=m.kind==='voice'?upload(c,()=>streamFile(c,row,row.audio,true)):c.write(message);
   sending.then(()=>{
    if(sessions.get(p.key)!==c||c.inflight!==m.id)return;
@@ -625,6 +637,12 @@ function createChatLink(events){
   // Pick a single event ID before waiting behind storage or another file.
   // The view may project this row, but only publish() writes it to history.
   const mid=id(),{kind,text,target,emoji}=data;
+  // Associate only new gestures made in this session, never a replayed outbox item.
+  const live=sessions.get(peer.key)?.live;
+  if((file||kind==='text')&&live&&foreground()){
+   if(live.events.size>=32)live.events.delete(live.events.values().next().value);
+   live.events.add(mid)
+  }
   let row;
   if(file||kind==='text'){
    const quote=messageReply(peer,data);
@@ -699,6 +717,7 @@ function createChatLink(events){
   if(queued&&conn.inflight!==id)return;
   const msg={kind:'begin',id,name:row.text,size:file.size,voice:!!row.voice};
   if(row.replyTo)msg.replyTo=row.replyTo;
+  if(conn.live?.events.has(id)&&foreground())msg.design=conn.live.sid;
   if((await ask(conn,msg,'ready',20000)).kind==='receipt')return;
   for(let n=0;n<file.size;n+=49152){
    let bytes;
@@ -799,5 +818,20 @@ function createChatLink(events){
  new MutationObserver(visibility).observe(stage,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',visibility);
  resume();
- return {create,cancel,canQueueVoice,retryVoice,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,supportsTree:p=>!!sessions.get(p.key)?.tree,seen}
+ function designReady(peer){
+  const c=sessions.get(peer.key);
+  return ownsChat&&peers.get(peer.key)===peer&&c?.ready&&c.design&&foreground()
+ }
+ function designStart(peer,group,failed){
+  if(!designReady(peer))return;
+  const c=sessions.get(peer.key),sid=id();
+  c.live={sid,group,events:new Set()};
+  c.write({kind:'designSession',sid,group}).catch(()=>{if(c.live?.sid===sid)failed()});
+  return {sid,stop(){
+   if(c.live?.sid!==sid)return;
+   c.live=null;
+   c.write({kind:'designSession',sid,stop:true}).catch(()=>{})
+  }}
+ }
+ return {designReady,designStart,create,cancel,canQueueVoice,retryVoice,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,supportsTree:p=>!!sessions.get(p.key)?.tree,seen}
 }

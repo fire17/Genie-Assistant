@@ -230,5 +230,5 @@ window.genieReleases=(()=>{
   const sheet=by('releaseSheet');
   if(sheet){renderSheet(sheet);renderAction(by('releaseInstall'))}
  }).observe(stage,{attributes:true,attributeFilter:['dir']});
- return {update,open,back,mountOffer}
+ return {update,open,back,mountOffer,get current(){return state.current}}
 })();

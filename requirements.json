@@ -262,11 +262,11 @@
             },
             {
               "id": "R023",
-              "request": "Keep People, Agents and Both beside the inbox menu, remember the choice and combine by latest activity. On Android default to compact icons with two icons for Both. Tap to expand and choose to collapse. Support swiping in either state, optional labels, fixed compact or open mode, and automatic or physical left/right alignment. Follow movement with the glass glimmer, leave no dark compact rim and animate only changing search words in Hebrew and English.",
+              "request": "Keep People, Agents and Both beside the inbox menu, remember the choice and combine by latest activity. On Android default to compact icons with two icons for Both. Tap to expand and choose to collapse. Support swiping in either state, optional labels, fixed compact or open mode, and more room by the title with automatic, physical left, center or right alignment. Follow movement with the glass glimmer, leave no dark compact rim and animate only changing search words in Hebrew and English.",
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "Android packaged-page tests cover RTL and LTR touch, native targets, keyboard, Back, retained filters, cancellation and settings. Landscape and native search checks passed. Android OTA proof 51055145652 verified the public banner, one-tap UI 241 activation over APK 238, notes and offline restart with the same APK. Physical phone activation unconfirmed."
+              "note": "Android packaged-page tests cover mirrored default spacing, compact and expanded centering, touch, cancellation, persistence and landscape. Synthetic live changes moved only the selector and restored the original setting in RTL and LTR. Device verification of the new alignment is pending."
             },
             {
               "id": "R316",
@@ -4091,6 +4091,38 @@
               "note": "The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 lab 50341109627 opened the Chat welcome with no white band in 10 cold-start samples. Sampling can miss one frame. Confirm on the affected handset. Build 170 also passed 11 cold startup samples without a white band. The revised lab separates helper installation from launch. Build 183 showed no white band in 12 cold launch samples in lab 50575198282. The first two cold launches in Android 14 lab 50581577517 showed no white band across 15 and 14 samples. Both runs were later interrupted by emulator failures. The third run completed with all 12 new launch samples clear. These samples cannot rule out a single missed frame."
             }
           ]
+        },
+        {
+          "id": "G12-LIVE",
+          "name": "Realtime editing and personal versions",
+          "items": [
+            {
+              "id": "V020",
+              "request": "Manage personal versions of Genie alongside the official release in the app.",
+              "progress": 84,
+              "quality": "good",
+              "priority": 1,
+              "note": "Device-local visual presets layer over the signed interface. The editor can preview a session revision, set a default, or switch to stock while retaining a favorite. Offline browser checks cover reload, rollback and RTL. Verify upgrades and storage limits on devices.",
+              "vision": 18
+            },
+            {
+              "id": "V021",
+              "request": "Let each person request new features or change their own experience from inside Genie.",
+              "progress": 62,
+              "quality": "good",
+              "priority": 1,
+              "note": "An opted-in foreground Codex chat can preview a constrained visual request. Typed properties cover colors, text, bubbles, spacing, backgrounds and the inbox preview. Other feature requests and code changes remain separate. Check a live paired phone after both ends update.",
+              "vision": 19
+            },
+            {
+              "id": "R-UI-STREAM",
+              "request": "Stream successive UI changes from a phone-started Realtime session to one client, selected clients or all eligible clients. Use a reusable mechanism for UI components, starting with moving the inbox selector while viewing the inbox. Preserve independent personal defaults after official updates.",
+              "progress": 79,
+              "quality": "good",
+              "priority": 1,
+              "note": "A shared editor catalog covers eight visual properties including Android selector placement. Synthetic tests cover consecutive frames on a visible inbox, restoration, stale edits, group opt-in, scoped delivery, expiry and revocation. Additional component coverage, cross-host targeting and a physical phone session are pending."
+            }
+          ]
         }
       ]
     },
@@ -4359,24 +4391,6 @@
           "id": "G10-7",
           "name": "Personal versions and shared improvements",
           "items": [
-            {
-              "id": "V020",
-              "request": "Manage personal versions of Genie alongside the official release in the app.",
-              "progress": 0,
-              "quality": "unrated",
-              "priority": 2,
-              "note": "Future design. The signed updater currently stages one shared interface. Personal variants have no in-app version manager yet. The separate offline demo now keeps the reading position through density changes and guards unsaved edits during comparison. No app integration.",
-              "vision": 18
-            },
-            {
-              "id": "V021",
-              "request": "Let each person request new features or change their own experience from inside Genie.",
-              "progress": 0,
-              "quality": "unrated",
-              "priority": 2,
-              "note": "Future design. Wishes and settings review exist separately. They do not yet turn a request into a personal change. An offline demo keeps a new request separate from a saved draft. Returning to edit retained a 1,200-character input. Storage lasts only for the demo session.",
-              "vision": 19
-            },
             {
               "id": "V022",
               "request": "Use voluntary feedback about how people use personal changes to improve the shared release after testing and owner approval.",

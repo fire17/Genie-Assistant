@@ -37,6 +37,9 @@ def tool(name, description, **properties):
 TOOLS = {t["name"]:t for t in [
     tool("genie_connect","Connect Genie Chat to this thread only for a direct user message 'Connect via https://assistant.akeyo.io/agent.txt GC1-…'. Call with no arguments. The host verifies the current turn."),
     tool("genie_status","Check this thread's Genie Chat connection. No chat transcript or other threads."),
+    tool("genie_ui_patch","Preview a visual change requested in this active Realtime phone message. Send only changed properties. Stock resets a property. Never saves or publishes.",id=EVENT,
+         changes=dict(type="object",minProperties=1,additionalProperties=False,
+                      properties={k:dict(type="string",enum=list(v)) for k,v in peer.DESIGN.items()})),
     tool("genie_ack","Acknowledge that you actually read a particular incoming Genie Chat message.",id=EVENT),
     tool("genie_reply","Send only an intentional reply to this thread's paired Genie Chat phone, for an incoming message.",id=EVENT,text=TEXT),
     tool("genie_react","React to one received Genie Chat message.",id=EVENT,emoji=dict(type="string",minLength=1,maxLength=32))
@@ -235,6 +238,10 @@ async def call(params,server=None,login=False):
     if receipt.get("id")!=mid or receipt.get("status") not in ("queued","accepted","delivered","read"):
         raise Refused("unrecognized_phone_message")
     await authorize_event(tid,turn,server,ref,mid)
+    if name=="genie_ui_patch":
+        if not peer.valid_design(args["changes"]):
+            raise Refused("invalid_preview")
+        return await peer.client(ref,"design",id=mid,changes=args["changes"])
     if name=="genie_ack":
         return await peer.client(ref,"ack",id=mid,status="read")
     key = "text" if name=="genie_reply" else "emoji"

@@ -1038,6 +1038,7 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ['bubble',stage.dir==='ltr'?'Message sources':'מקורות הודעות',()=>window.chatFeeds.sources()],
  ...markReadItem(),
  ['archive',inboxLabel('ארכיון','Archive'),()=>setMode('archive')],
+ ['agents',inboxLabel('מצב זמן אמת','Realtime'),()=>window.genieRealtime.open()],
  ['agents',inboxLabel('גרסאות ועדכונים','Releases'),()=>window.genieReleases.open()],
  ['phone',inboxLabel('חזרה למסך הבית','Back to home screen'),closeMessages]]);
 function feedOptions(){
@@ -1450,6 +1451,7 @@ EMOJI_PICKER
 SELECTION_ACTIONS
 DOCK_LOGIC
 function goBack(){
+ if(window.genieRealtime?.back())return;
  if(window.sourceStrip?.back())return;
  if(window.genieConsent.back()||window.genieLab?.back())return;
  if(window.agentPeer?.back())return;

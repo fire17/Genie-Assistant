@@ -150,6 +150,7 @@ jobs:
           node android/test-provider-unread.cjs
           node android/test-phone-providers.cjs
           node android/test-chat-link.cjs
+          node android/test-realtime.cjs
           node android/test-feeds.cjs
           node android/test-meta.cjs
           node android/test-unified.cjs

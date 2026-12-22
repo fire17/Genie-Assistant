@@ -380,7 +380,7 @@ function geniePanels(host){
    if(moving)setTimeout(schedule,48)
   }
   const statusVisible=!hidden('phoneToast')||!hidden('notice');
-  const gated=document.body.hasAttribute('data-lab')||glass.hasAttribute('data-reordering')||stage.hasAttribute('data-wa-screen')||moving||floatLayer.hasAttribute('data-arriving')||floatLayer.hasAttribute('data-motion')||floatLayer.hasAttribute('data-leaving')||document.hidden||stage.hasAttribute('data-setup')||!hidden('clockAlert')||
+  const gated=!!glass.querySelector('.rtShade')||document.body.hasAttribute('data-lab')||glass.hasAttribute('data-reordering')||stage.hasAttribute('data-wa-screen')||moving||floatLayer.hasAttribute('data-arriving')||floatLayer.hasAttribute('data-motion')||floatLayer.hasAttribute('data-leaving')||document.hidden||stage.hasAttribute('data-setup')||!hidden('clockAlert')||
    !hidden('menu')||!hidden('picture')||!hidden('pickBar')||!hidden('localHideUndo')||!hidden('waUpload')||!hidden('chatActions')||!hidden('emojis')||!hidden('chatInfo')||!hidden('agentPanel')||!hidden('gcLayer');
   if(!gated&&performance.now()>=settling){
    if(statusVisible){

@@ -1,0 +1,290 @@
+// A visual layer over the currently installed UI. The signed page owns every
+// rule. Stored snapshots and incoming frames can only select known variants.
+function createRealtime(link,chatFor){
+ const l=inboxLabel,storage='genie.ui.library.v1',lifetime=20*60*1000;
+ // One catalog drives the toolbar, validation, personal versions and previews.
+ const catalog=REALTIME_OPTIONS,keys=Object.keys(catalog);
+ const enabled=k=>k!=='selectorGap'||!!kindGlass;
+ const valid=c=>c&&typeof c==='object'&&!Array.isArray(c)&&Object.keys(c).every(k=>
+  keys.includes(k)&&typeof c[k]==='string'&&Object.hasOwn(catalog[k][2],c[k]));
+ const titleOf=k=>l(catalog[k][0],catalog[k][1]);
+ const value=(k,v)=>l(...catalog[k][2][v]);
+ const desc=c=>keys.filter(k=>c[k]).map(k=>titleOf(k)+' · '+value(k,c[k])).join('  /  ')||'Stock Genie';
+ const clean=c=>Object.fromEntries(keys.filter(k=>c[k]&&c[k]!=='stock').map(k=>[k,c[k]]));
+ const stamp=at=>new Date(at).toLocaleString(stage.dir==='ltr'?'en-GB':'he-IL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+ const goodTime=t=>Number.isSafeInteger(t)&&t>0&&t<8640000000000000;
+ let library={sessions:[],home:{}},offline=false,conflict=false;
+ let current=null,layer={},live=null,modal=null,previousFocus,room=null,strip=null,saveTimer;
+ let signature=null,lastTarget=null;
+ try{
+  signature=localStorage.getItem(storage);
+  if(signature){
+   const saved=JSON.parse(signature);
+   if(!valid(saved.home)||(saved.favorite&&!valid(saved.favorite))||!Array.isArray(saved.sessions)||saved.sessions.length>20||
+    !saved.sessions.every(s=>Number.isSafeInteger(s.base)&&Array.isArray(s.steps)&&s.steps.length&&s.steps.length<=50&&
+     s.steps.every(step=>goodTime(step.at)&&valid(step.set))))throw Error();
+   library=saved
+  }
+ }catch{offline=true}
+ function persist(){
+  clearTimeout(saveTimer);
+  if(offline||conflict)return false;
+  try{
+   if(localStorage.getItem(storage)!==signature){conflict=true;return false}
+   const next=JSON.stringify(library);
+   localStorage.setItem(storage,next);signature=next;return true
+  }catch{offline=true;return false}
+ }
+ function paint(patch){
+  const metrics=['shape','text','spacing','rowSpacing'].some(k=>patch[k]!==layer[k]);
+  const panels=metrics?[stream,by('chatRows'),...glass.querySelectorAll('.gcStream,.prStream')].filter(e=>e&&e.clientHeight):[];
+  const anchors=panels.map(el=>{
+   const bottom=el!==by('chatRows')&&el.scrollHeight-el.scrollTop-el.clientHeight<24;
+   const top=el.getBoundingClientRect().top;
+   const rect=el.getBoundingClientRect();
+   const hit=bottom?null:document.elementFromPoint(rect.left+rect.width/2,top+rect.height*.35);
+   let row=hit&&el.contains(hit)?hit:null;
+   while(row&&row!==el&&row.parentElement!==el)row=row.parentElement;
+   if(row===el)row=null;
+   if(!row&&!bottom)row=Array.prototype.find.call(el.children,x=>x.getBoundingClientRect().bottom>top);
+   return {el,bottom,row,y:row?.offsetTop}
+  });
+  layer=clean(patch);
+  for(const k of keys){
+   const key='data-rt-'+k;
+   if(layer[k]){if(glass.getAttribute(key)!==layer[k])glass.setAttribute(key,layer[k])}else glass.removeAttribute(key)
+  }
+  for(const {el,row,y,bottom} of anchors){
+   if(bottom)el.scrollTop=el.scrollHeight;
+   else if(row)el.scrollTop+=row.offsetTop-y
+  }
+  sync()
+ }
+ function change(diff){
+  if(!valid(diff)||!Object.keys(diff).length)return false;
+  const set=clean({...layer,...diff});
+  if(JSON.stringify(set)===JSON.stringify(layer))return true;
+  if(!current){
+   current={base:window.genieReleases?.current||releaseNotes[0]?.version||0,steps:[]};
+   library.sessions.unshift(current);
+   library.sessions.length=Math.min(20,library.sessions.length)
+  }
+  current.steps.push({at:Date.now(),set});
+  if(current.steps.length>50)current.steps.shift();
+  clearTimeout(saveTimer);saveTimer=setTimeout(()=>{persist();sync()},180);
+  paint(set);
+  return true
+ }
+ function end(){
+  peek(false);
+  const wasLive=!!live;
+  if(live){clearTimeout(live.timer);live.grant.stop();live=null}
+  if(current)persist();
+  current=null;
+  if(wasLive&&modal?.querySelector('.rtSample'))modal.querySelector('.rtEdit').click();
+  else sync()
+ }
+ function receive(p,m){
+  if(!live||p!==room||live.peer!==p||live.grant.sid!==m.sid||!link.designReady(p)||
+     !Number.isSafeInteger(m.seq)||m.seq<=live.seq||m.seq>10000||!valid(m.changes)||!Object.keys(m.changes).every(enabled))return false;
+  if(Date.now()>=live.until){end();return false}
+  if(m.audience==='group'&&!live.group)return false;
+  lastTarget=Object.hasOwn(m.changes,'selectorGap')?'selectorGap':Object.keys(m.changes).at(-1);
+  try{if(!change(m.changes))return false}finally{lastTarget=null}
+  live.seq=m.seq;
+  return true
+ }
+ function start(p,group){
+  if(!link.designReady(p))return;
+  end();
+  const grant=link.designStart(p,group,end);
+  if(!grant)return;
+  close();
+  if(p!==room)chatFor(p);
+  if(room!==p){grant.stop();return}
+  live={peer:p,grant,seq:0,group,until:Date.now()+lifetime,timer:setTimeout(end,lifetime)};
+  sync()
+ }
+ function bind(p,head){
+  if(live&&p!==live.peer)end();
+  room=p;strip=null;
+  if(!p)return;
+  strip=btn('','rtStrip',e=>{if(e.isTrusted)open()});
+  head.after(strip);sync()
+ }
+ function sync(){
+  if(strip){
+   strip.hidden=!link.designReady(room);
+   strip.toggleAttribute('data-live',!!live);
+   strip.textContent=live?(live.group?l('שידור קבוצתי פעיל','Group preview live'):l('עריכה חיה','Live editing'))+
+    '  ·  '+l('תצוגה ושמירה','Preview & save'):l('עריכה בזמן אמת','Edit in real time')
+  }
+  if(!modal)return;
+  for(const el of modal.querySelectorAll('[data-setting]')){
+   el.setAttribute('aria-pressed',String(el.dataset.option===(layer[el.dataset.setting]||'stock')))
+  }
+  const info=modal.querySelector('.rtStatus');
+  if(modal.hasAttribute('data-peek')&&live&&current){
+   const active=modal.querySelector('.rtTarget');
+   if(lastTarget&&active.value!==lastTarget){active.value=lastTarget;active.onchange()}
+  }
+  const altered=JSON.stringify(layer)!==JSON.stringify(clean(library.home));
+  info.textContent=offline?l('אין גישה לאחסון. השינויים זמניים.','Storage unavailable. Changes are temporary.'):
+   conflict?l('הספרייה השתנתה בחלון אחר. פתחו מחדש כדי לשמור.','Library changed in another window. Reopen to save.'):
+   live?l('עריכה חיה עם ','Live with ')+live.peer.name:
+   altered?l('תצוגה מקדימה במכשיר הזה','Preview on this device'):
+   Object.keys(layer).length?l('העיצוב שלי','My default'):'Stock Genie';
+  modal.querySelector('.rtSave').disabled=offline||conflict||(!altered&&!live);
+  modal.querySelector('.rtEnd').hidden=!live;
+  modal.querySelector('.rtUndo').disabled=!altered&&!live;
+  modal.querySelector('.rtStock').disabled=!Object.keys(layer).length&&!Object.keys(library.home).length&&!live;
+  const log=modal.querySelector('.rtLibrary');
+  if(log){
+   const favorite=modal.querySelector('.rtPersonal');
+   favorite.hidden=!library.favorite;
+   if(library.favorite)favorite.textContent=l('העיצוב השמור שלי','My saved design')+' · '+desc(library.favorite);
+   const opened=new Set([...log.querySelectorAll('details[open]')].map(d=>d.session));
+   const cards=library.sessions.map(s=>{
+    const row=node('details'),last=s.steps.at(-1),heading=node('summary'),meta=node('span','rtMeta');
+    meta.append(node('bdi','',stamp(last.at)),node('bdi','','Genie '+s.base+'  ·  '+s.steps.length));
+    heading.append(meta,node('strong','',desc(last.set)));
+    row.append(heading);row.session=s;row.open=opened.has(s);
+    function steps(){
+     if(!row.open||row.childElementCount>1)return;
+     [...s.steps].reverse().forEach((step,i)=>{
+      const use=btn('','rtStep',()=>{end();paint(step.set);modal.querySelector('.rtEdit').click()});
+      use.append(node('bdi','',i?'#'+(s.steps.length-i):l('אחרון','Latest')),node('span','',desc(step.set)));
+      row.append(use)
+     })
+    }
+    row.ontoggle=steps;steps();
+    return row
+   });
+   log.replaceChildren(...cards);
+   if(!cards.length)log.append(node('p','',l('כאן יישמרו השינויים הראשונים שלך.','Your first changes will appear here.')))
+  }
+ }
+ function peek(show){
+  if(!modal)return;
+  modal.toggleAttribute('data-peek',show);
+  const toggle=modal.querySelector('.rtPeek');
+  toggle.setAttribute('aria-pressed',String(show));
+  toggle.textContent=show?l('חזרה לעריכה','Back to editor'):l('תצוגת רשימת השיחות','Preview inbox');
+  if(show){
+   modal.querySelector('.rtEdit').click();
+   const picker=modal.querySelector('.rtTarget');
+   picker.value=enabled('selectorGap')?'selectorGap':'searchShape';
+   picker.onchange();
+   toggle.focus({preventScroll:true})
+  }
+ }
+ function close(){
+  if(!modal)return false;
+  modal.remove();modal=null;
+  if(!live)end();
+  if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});
+  previousFocus=null;return true
+ }
+ function setHome(set){
+  end();
+  const previous=library;
+  library={...library,home:clean(set)};
+  // Stock is a switch, even if the original session later ages out.
+  if(Object.keys(library.home).length)library.favorite=library.home;
+  if(!persist())library=previous;
+  paint(set)
+ }
+ function open(){
+  if(modal||!stage.classList.contains('in-chat')||glass.inert)return;
+  previousFocus=document.activeElement;
+  const shade=modal=node('div','rtShade'),sheet=node('section','rtSheet'),bar=node('div','rtBar');
+  sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');
+  const title=node('h2','',l('מצב זמן אמת','Realtime'));title.id='rtTitle';sheet.setAttribute('aria-labelledby',title.id);
+  const closeButton=btn('×','rtClose',close);closeButton.setAttribute('aria-label',l('סגירה','Close'));
+  const tag=node('span','rtStatus');tag.setAttribute('role','status');
+  const heading=node('div','rtHeading');heading.append(title,tag);bar.append(heading,closeButton);
+  const toggle=btn('','rtPeek',()=>peek(!shade.hasAttribute('data-peek')));
+  const picker=node('select','rtTarget');
+  picker.setAttribute('aria-label',l('רכיב לעריכה','Edit component'));
+  for(const k of keys.filter(enabled)){
+   const item=node('option','',titleOf(k));item.value=k;picker.append(item)
+  }
+  picker.onchange=()=>{
+   for(const row of body.querySelectorAll('.rtChoices'))row.toggleAttribute('data-current',row.dataset.key===picker.value);
+   body.scrollTop=0
+  };
+  const toolbar=node('div','rtToolbar');toolbar.append(toggle,picker);
+  const tabs=node('div','rtTabs'),body=node('div','rtBody scroll'),foot=node('div','rtFoot');
+  const edit=btn(l('עריכה','Edit'),'rtEdit',()=>select(false)),history=btn(l('הספרייה שלי','My library'),'rtHistory',()=>select(true));
+  const stock=btn('Stock Genie','rtStock',()=>setHome({}));
+  const save=btn(l('שמירה כברירת מחדל','Set as default'),'rtSave',()=>setHome(layer));
+  const stop=btn(l('סיום','Finish'),'rtEnd',end);
+  const undo=btn(l('ביטול','Cancel'),'rtUndo',()=>{end();paint(library.home)});
+  tabs.append(edit,history);foot.append(undo,stop,stock,save);
+  function select(browse){
+   edit.setAttribute('aria-pressed',String(!browse));history.setAttribute('aria-pressed',String(browse));
+   body.replaceChildren();body.scrollTop=0;
+   if(browse){
+    const favorite=btn('','rtPersonal',()=>{end();paint(library.favorite);select(false)});
+    body.append(favorite,node('p','',l('20 המפגשים האחרונים, עד 50 שינויים בכל מפגש. בחירה פותחת תצוגה מקדימה.','Last 20 sessions, up to 50 changes each. Choose a version to preview.')),node('div','rtLibrary'))
+   }else{
+    const demo=node('div','rtSample');
+    demo.append(node('span','',l('ככה זה ייראה','Here’s the preview')),node('span','',l('מתאים לי ✨','Looks good ✨')));
+    body.append(demo);
+    const agents=room?[room]:[...link.peers.values()].filter(p=>p.scope==='agent'&&p.via==='codex');
+    const ready=agents.filter(p=>link.designReady(p));
+    if(!live){
+     const label=node('label','rtConsent'),check=node('input');check.type='checkbox';
+     label.append(check,node('span','',l('קבלת שינויים גם בשידור קבוצתי במפגש הזה','Also accept group previews this session')));
+     if(ready.length){
+      body.append(node('p','',l('בחרו סוכן ובקשו ממנו שינוי בשיחה. רק אתם יכולים לשמור אותו כברירת מחדל. המפגש יסתיים ביציאה מהשיחה או אחרי 20 דקות.','Choose an agent and request a change in chat. Only you can set it as your default. Streaming stops after 20 minutes or when you leave the chat.')));
+      for(const peer of ready){
+       const go=btn('','rtStart',e=>{if(e.isTrusted&&e.currentTarget.isConnected)start(peer,check.checked)});
+       go.append(iconEl('agents'),node('bdi','',peer.name),node('span','',l('התחלה','Start')));body.append(go)
+      }
+      body.append(label)
+     }else body.append(node('p','',l('אפשר לערוך כאן גם בלי חיבור. לעריכה בשיחה צריך לחבר סוכן Codex שתומך במצב זמן אמת.','Chat editing needs a connected Codex agent with Realtime support. You can edit here offline.')))
+    }
+    for(const k of keys.filter(enabled)){
+     const row=node('div','rtChoices');row.dataset.key=k;
+     row.setAttribute('role','group');row.setAttribute('aria-label',titleOf(k));
+     Object.keys(catalog[k][2]).forEach(v=>{
+      const button=btn(value(k,v),'rtChoice',()=>change({[k]:v}));
+      button.dataset.setting=k;button.dataset.option=v;
+      if(k==='palette')button.prepend(node('i','rtSwatch'));
+      row.append(button)
+     });
+     body.append(node('h3','',titleOf(k)),row)
+    }
+   }
+   sync()
+  }
+  sheet.append(bar,toolbar,tabs,body,foot);shade.append(sheet);glass.append(shade);peek(false);
+  shade.onclick=e=>{if(e.target===shade)close()};
+  shade.onkeydown=e=>{
+   if(e.key!=='Tab')return;
+   const all=[...sheet.querySelectorAll('button:enabled,input,select,summary')].filter(el=>el.getClientRects().length);
+   if(e.shiftKey&&document.activeElement===all[0]){e.preventDefault();all.at(-1)?.focus()}
+   if(!e.shiftKey&&document.activeElement===all.at(-1)){e.preventDefault();all[0]?.focus()}
+  };
+  select(false);closeButton.focus({preventScroll:true})
+ }
+ function background(){
+  if(!document.hidden&&stage.classList.contains('in-chat'))return;
+  end();close()
+ }
+ window.addEventListener('pagehide',()=>{end();close()});
+ document.addEventListener('visibilitychange',background);
+ new MutationObserver(background).observe(stage,{attributes:true,attributeFilter:['class']});
+ window.addEventListener('keydown',e=>{
+  if(modal&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
+ },true);
+ window.addEventListener('storage',e=>{
+  if((!e.key||e.key===storage)&&signature!==e.newValue){conflict=true;end()}
+ });
+ paint(library.home);
+ return {open,back:close,receive,bind,status(p,event){
+  if(live?.peer===p&&['offline','removed'].includes(event))end();
+  if(room===p)sync()
+ }}
+}

@@ -2,9 +2,9 @@
 
 Reviewed 2026-12-22 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 172/479 done · 90% complete · 262/474 good or verified
+**Current work** · 172/482 done · 90% complete · 265/477 good or verified
 
-**Future scope** · 20 requests
+**Future scope** · 18 requests
 
 Checks reflect implementation in the prototype. Progress and priority are estimates. The percentage averages individual requests equally. Quality counts verified and reviewed items among those started. A verified check applies only to the scope in its note. Rank is relative to siblings. P0 is critical, P1 core, P2 usability and P3 exploratory.
 
@@ -99,8 +99,8 @@ Rank 5 · P0 · 24/34 done · 97% complete · 30/34 good or verified
   - Four dedicated icon pairs, 14-unit labels and a 64 × 28 pill. Reduced motion skips both animations. Check the feel against the Android reference on a physical phone. Landscape places the label alongside the highlighted icon to preserve list height.
 - [x] **R321 · P1 · #8 · 100% · Verified** — Shorten the dock so the Magic Line stays level between the inbox, tabs and an empty chat. Keep the keyboard and floating assistant positions independent.
   - After an intermittent Back failure on the tall Android layout, revealing the Back button reproduced a 64 px shift on Android and 42 px on mobile web. The shared chat frame clips the extra canvas. The regression check compares the line center before and after the reveal, Back and every tab change. Lab 50575198282 measured 0.69 px movement from inbox to conversation on build 183.
-- [x] **R023 · P1 · #9 · 100% · Verified** — Keep People, Agents and Both beside the inbox menu, remember the choice and combine by latest activity. On Android default to compact icons with two icons for Both. Tap to expand and choose to collapse. Support swiping in either state, optional labels, fixed compact or open mode, and automatic or physical left/right alignment. Follow movement with the glass glimmer, leave no dark compact rim and animate only changing search words in Hebrew and English.
-  - Android packaged-page tests cover RTL and LTR touch, native targets, keyboard, Back, retained filters, cancellation and settings. Landscape and native search checks passed. Android OTA proof 51055145652 verified the public banner, one-tap UI 241 activation over APK 238, notes and offline restart with the same APK. Physical phone activation unconfirmed.
+- [x] **R023 · P1 · #9 · 100% · Verified** — Keep People, Agents and Both beside the inbox menu, remember the choice and combine by latest activity. On Android default to compact icons with two icons for Both. Tap to expand and choose to collapse. Support swiping in either state, optional labels, fixed compact or open mode, and more room by the title with automatic, physical left, center or right alignment. Follow movement with the glass glimmer, leave no dark compact rim and animate only changing search words in Hebrew and English.
+  - Android packaged-page tests cover mirrored default spacing, compact and expanded centering, touch, cancellation, persistence and landscape. Synthetic live changes moved only the selector and restored the original setting in RTL and LTR. Device verification of the new alignment is pending.
 - [x] **R316 · P1 · #10 · 100% · Verified** — Use Genie in the LTR inbox header and ג׳יני in RTL. Remove Back on this main page and keep it available in subpages.
   - Touch and native-panel inbox checks in both directions cover title, back navigation, search, filters, archive, empty state and new chat. Root has no Back button.
 - [x] **R317 · P2 · #26 · 100% · Looks good** — Use the inbox chevron for Back in Wishes and Projects.
@@ -1039,7 +1039,7 @@ Rank 1 · P0 · 1/23 done · 85% complete · 7/23 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 30/59 done · 93% complete · 37/58 good or verified
+Rank 4 · P0 · 30/62 done · 92% complete · 40/61 good or verified
 
 ### Independent build and delivery
 
@@ -1179,6 +1179,17 @@ Rank 1 · P0 · 22/42 done · 91% complete · 26/41 good or verified
 - [ ] **R300 · P0 · #14 · 98% · Looks good** — Prevent a white band or the wrong page appearing during the first frames of Chat startup.
   - The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 lab 50341109627 opened the Chat welcome with no white band in 10 cold-start samples. Sampling can miss one frame. Confirm on the affected handset. Build 170 also passed 11 cold startup samples without a white band. The revised lab separates helper installation from launch. Build 183 showed no white band in 12 cold launch samples in lab 50575198282. The first two cold launches in Android 14 lab 50581577517 showed no white band across 15 and 14 samples. Both runs were later interrupted by emulator failures. The third run completed with all 12 new launch samples clear. These samples cannot rule out a single missed frame.
 
+### Realtime editing and personal versions
+
+Rank 5 · P1 · 0/3 done · 75% complete · 3/3 good or verified
+
+- [ ] **V020 · P1 · #1 · 84% · Looks good** — Manage personal versions of Genie alongside the official release in the app.
+  - Device-local visual presets layer over the signed interface. The editor can preview a session revision, set a default, or switch to stock while retaining a favorite. Offline browser checks cover reload, rollback and RTL. Verify upgrades and storage limits on devices.
+- [ ] **V021 · P1 · #2 · 62% · Looks good** — Let each person request new features or change their own experience from inside Genie.
+  - An opted-in foreground Codex chat can preview a constrained visual request. Typed properties cover colors, text, bubbles, spacing, backgrounds and the inbox preview. Other feature requests and code changes remain separate. Check a live paired phone after both ends update.
+- [ ] **R-UI-STREAM · P1 · #3 · 79% · Looks good** — Stream successive UI changes from a phone-started Realtime session to one client, selected clients or all eligible clients. Use a reusable mechanism for UI components, starting with moving the inbox selector while viewing the inbox. Preserve independent personal defaults after official updates.
+  - A shared editor catalog covers eight visual properties including Android selector placement. Synthetic tests cover consecutive frames on a visible inbox, restoration, stale edits, group opt-in, scoped delivery, expiry and revocation. Additional component coverage, cross-host targeting and a physical phone session are pending.
+
 ## Independent Genie and managed organizations
 
 Rank 12 · P0 · 0/8 done · 38% complete · 4/8 good or verified
@@ -1216,7 +1227,7 @@ Rank 3 · P0 · 0/3 done · 35% complete · 2/3 good or verified
 
 ## Future ideas and connections
 
-Rank 13 · P1 · 0/20 done · 4% complete · 1/3 good or verified
+Rank 13 · P1 · 0/18 done · 4% complete · 1/3 good or verified
 
 ### Wishes and apps
 
@@ -1275,13 +1286,9 @@ Rank 4 · P2 · 0/1 done · 0% complete · Unrated
 
 ### Personal versions and shared improvements
 
-Rank 5 · P2 · 0/3 done · 0% complete · Unrated
+Rank 5 · P2 · 0/1 done · 0% complete · Unrated
 
-- [ ] **V020 · P2 · #1 · 0% · Unrated** — Manage personal versions of Genie alongside the official release in the app.
-  - Future design. The signed updater currently stages one shared interface. Personal variants have no in-app version manager yet. The separate offline demo now keeps the reading position through density changes and guards unsaved edits during comparison. No app integration.
-- [ ] **V021 · P2 · #2 · 0% · Unrated** — Let each person request new features or change their own experience from inside Genie.
-  - Future design. Wishes and settings review exist separately. They do not yet turn a request into a personal change. An offline demo keeps a new request separate from a saved draft. Returning to edit retained a 1,200-character input. Storage lasts only for the demo session.
-- [ ] **V022 · P2 · #3 · 0% · Unrated** — Use voluntary feedback about how people use personal changes to improve the shared release after testing and owner approval.
+- [ ] **V022 · P2 · #1 · 0% · Unrated** — Use voluntary feedback about how people use personal changes to improve the shared release after testing and owner approval.
   - Future design. The existing local feedback pilot separates review from release. No new usage collection, public submission or automatic publishing is enabled.
 
 ### School and medical editions

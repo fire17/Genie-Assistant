@@ -175,6 +175,22 @@ async function checkGlass(page,dir,touch){
   await touch(cancel?'touchCancel':'touchEnd');
   await page.waitForTimeout(290)
  }
+ const autoGap=()=>picker.evaluate(b=>{
+  const left=parseFloat(b.style.left);
+  return document.getElementById('stage').dir==='rtl'?b.parentElement.offsetWidth-b.offsetWidth-left:left
+ });
+ const centred=()=>picker.evaluate(b=>{
+  const r=b.getBoundingClientRect(),h=b.closest('.titlebar').getBoundingClientRect();
+  return Math.abs(r.left+r.width/2-h.left-h.width/2)<1
+ });
+ assert(Math.abs(await autoGap()-18)<1);
+ await options();await setting(2,1).tap();await page.evaluate(()=>deviceBack());await page.waitForTimeout(360);
+ assert(await centred(),'aligned to centre of header');
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('genie.inbox.selector')).edge),'center');
+ await picker.tap();await page.waitForTimeout(380);
+ assert(await centred(),'expanded glass centred');
+ await page.evaluate(()=>deviceBack());await page.waitForTimeout(380);
+ await options();await setting(2,3).tap();await page.evaluate(()=>deviceBack());await page.waitForTimeout(360);
  assert.equal(await view(),'people');
  await swipe(forward,true);assert.equal(await view(),'people');
  await swipe(forward);assert.equal(await view(),'agents');
@@ -197,7 +213,7 @@ async function checkGlass(page,dir,touch){
  await options();await setting(1,2).tap();await page.evaluate(()=>deviceBack());await page.waitForTimeout(380);
  await picker.locator('[data-kind=people]').tap();await page.waitForTimeout(380);
  assert.equal(await view(),'people');assert.equal(await picker.getAttribute('aria-expanded'),'true');
- await options();await setting(0,0).tap();await setting(1,0).tap();await setting(2,1).tap();
+ await options();await setting(0,0).tap();await setting(1,0).tap();await setting(2,3).tap();
  await page.evaluate(()=>deviceBack());await page.waitForTimeout(400);
  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('genie.inbox.selector'))),{layout:'auto',labels:false,edge:'auto'});
  assert.equal(await picker.getAttribute('aria-expanded'),'false')

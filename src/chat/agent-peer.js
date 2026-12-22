@@ -5,7 +5,9 @@ window.agentPeer=(()=>{
  const source=s=>({telegram:'Telegram',gmail:'Gmail',assistants:t('ספקי AI','AI providers')}[s]);
  const glyph=agentImage('#355fa8','#85ffed','#e6bbff','<path d="M30 9Q31 31 53 32Q31 33 30 55Q29 33 7 32Q29 31 30 9Z" stroke="#fff"/><path d="M47 9v12m-6-6h12" stroke="#fff" stroke-width="2"/>');
  const trees=createAgentTrees(t);
- const link=createChatLink({changed,reading:p=>!window.geniePrivacy?.incognito()&&view==='chat'&&person===p&&pane.querySelector('.gcStream')?.latest?.following(),expired:()=>fail(true),failed:()=>fail(false)});
+ const link=createChatLink({changed,design:(p,m)=>realtime.receive(p,m),reading:p=>!glass.querySelector('.rtShade[data-peek]')&&!window.geniePrivacy?.incognito()&&view==='chat'&&person===p&&pane.querySelector('.gcStream')?.latest?.following(),expired:()=>fail(true),failed:()=>fail(false)});
+ const realtime=createRealtime(link,p=>open(row(p)));
+ window.genieRealtime={open:realtime.open,back:realtime.back};
  let person=null,view='',scope,epoch=0,line='',recording,track,url;
  const draftTimes=new WeakMap(),drafts=new Map(),pendingRefresh=new Map(),voiceDrafts=new WeakMap();
  function forgetVoice(p){
@@ -66,6 +68,7 @@ window.agentPeer=(()=>{
   warn(toast,t('ההודעה הגיעה לאורך המרבי','Your message is full'))
  }
  function show(v,p=null){
+  realtime.bind(null);
   find?.leave(false);
   clearToast();
   clearPlayers();hideEmojis();
@@ -80,6 +83,7 @@ window.agentPeer=(()=>{
   pane.replaceChildren(head,toast);return head
  }
  function close(){
+  realtime.bind(null);
   find?.leave(false);
   clearToast();toast=null;
   hideEmojis();clearPlayers();providers.leave();
@@ -134,6 +138,7 @@ window.agentPeer=(()=>{
   pendingTimeline=pendingIdentity=false
  });
  function changed(p,event,target){
+  if(p&&['online','removed','offline'].includes(event))realtime.status(p,event);
   if(event==='subagents'){
    trees.update(p,target);
    if(view==='profile'&&person===p&&!document.hidden){
@@ -835,7 +840,8 @@ window.agentPeer=(()=>{
   const saved=voiceDrafts.get(p);
   if(saved){clearTimeout(saved.timer);preview(saved.file,true,saved.seconds)}
   detachJump=latest.dispose;
-  header();update();timeline(true,hit)
+  header();update();timeline(true,hit);
+  if(p.via==='codex')realtime.bind(p,head)
  }
  new MutationObserver(()=>{if(view&&!stage.classList.contains('in-chat'))close()}).observe(stage,{attributes:true,attributeFilter:['class']});
  window.genieProviders??={};

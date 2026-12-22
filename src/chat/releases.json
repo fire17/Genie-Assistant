@@ -1,5 +1,13 @@
 [
   {
+    "version": 243,
+    "title": {"he": "עריכה בזמן אמת ובורר השיחות", "en": "Realtime editing and chat selector"},
+    "changes": {
+      "he": ["בתפריט הראשי בחרו מצב זמן אמת ואז תצוגת רשימת השיחות. אפשר לנסות מראה חדש ולשמור אותו במכשיר. לעריכה חיה עם סוכן נדרש חיבור קודקס תואם.", "הבורר התרחק מעט מהכותרת ג׳יני. כדי למרכז אותו בחרו בתפריט שלוש הנקודות › בורר שיחות › מרכז."],
+      "en": ["Choose Realtime and Preview inbox from the main menu to try and save a personal layout. Live edits with an agent require a compatible Codex connection.", "The selector has more room beside Genie. To centre it, choose More options › Chat selector › Center."]
+    }
+  },
+  {
     "version": 242,
     "title": {"he": "הקלטות שיחה במכשיר", "en": "CallRec in Calls"},
     "changes": {
