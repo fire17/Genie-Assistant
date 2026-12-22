@@ -39,6 +39,8 @@ final class NativeVoicePeer implements AutoCloseable {
         void offer(String sdp);
         void event(String type,String value);
         void level(int percent);
+        default boolean monitorMic(){return false;}
+        default void samples(boolean mic,byte[] pcm,int rate,int channels){}
     }
     private static boolean initialized;
     private static synchronized void initialize(Context context){
@@ -112,6 +114,10 @@ final class NativeVoicePeer implements AutoCloseable {
             .setAudioSource(callMode?MediaRecorder.AudioSource.VOICE_COMMUNICATION:MediaRecorder.AudioSource.MIC)
             .setSampleRate(48000).setAudioFormat(AudioFormat.ENCODING_PCM_16BIT)
             .setUseStereoInput(false).setUseStereoOutput(false).setAudioAttributes(attrs)
+            .setSamplesReadyCallback(sink.monitorMic()?s->{
+                if(!closed.get()&&!muted&&s.getAudioFormat()==AudioFormat.ENCODING_PCM_16BIT)
+                    sink.samples(true,s.getData(),s.getSampleRate(),s.getChannelCount());
+            }:null)
             .setPlaybackSamplesReadyCallback(this::playback)
             .setAudioRecordErrorCallback(new JavaAudioDeviceModule.AudioRecordErrorCallback(){
                 public void onWebRtcAudioRecordInitError(String ignored){fault("mic");}
@@ -295,11 +301,12 @@ final class NativeVoicePeer implements AutoCloseable {
         return depth==0&&!quoted;
     }
 
-    // Called from the playout thread. Retain only a scalar peak RMS per interval.
+    // Keep the RMS meter independent of optional, short-lived developer listening.
     private void playback(JavaAudioDeviceModule.AudioSamples samples){
         if(closed.get()||samples.getAudioFormat()!=AudioFormat.ENCODING_PCM_16BIT)return;
         byte[] data=samples.getData();
         if(data.length<2)return;
+        if(!hushed)sink.samples(false,data,samples.getSampleRate(),samples.getChannelCount());
         double sum=0;
         if(!hushed)for(int i=1;i<data.length;i+=2){
             int v=(data[i]<<8)|(data[i-1]&255);

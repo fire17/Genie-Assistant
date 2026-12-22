@@ -11,6 +11,7 @@
  <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
  <uses-permission android:name="android.permission.CAMERA"/>
  <uses-feature android:name="android.hardware.camera" android:required="false"/>
@@ -119,6 +120,7 @@
    <intent-filter><action android:name="android.telecom.InCallService"/></intent-filter>
   </service>
   <receiver android:name=".GeniePhone$Control" android:exported="false"/>
+  <service android:name=".DeviceDevCaptureService" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="microphone|mediaProjection"/>
   <service android:name=".CallRecCapture" android:exported="false" android:foregroundServiceType="microphone"/>
   <service android:name=".ChatCallService" android:exported="false" android:foregroundServiceType="microphone"/>
   <service android:name=".ChatNotificationService" android:exported="false" android:foregroundServiceType="remoteMessaging"/>

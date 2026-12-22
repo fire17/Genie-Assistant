@@ -1,5 +1,13 @@
 [
   {
+    "version": 266,
+    "title": {"he": "פיתוח ישירות על הטלפון", "en": "Develop on your phone"},
+    "changes": {
+      "he": ["במסך הגרסאות אפשר להתחיל שיתוף זמני עם המחשב המקושר ולכבות כל מקור שמע בנפרד.", "אפשר לאשר תצוגה זמנית של ממשק חתום. בסיום השיתוף חוזרים לממשק הקבוע."],
+      "en": ["Start temporary developer sharing with your paired computer from Releases. Turn off each audio source separately.", "Opt in to a signed UI preview. Ending sharing returns you to the regular interface."]
+    }
+  },
+  {
     "version": 265,
     "title": {"he": "ג׳רי בתיבת השיחות", "en": "Jerry in your inbox"},
     "changes": {

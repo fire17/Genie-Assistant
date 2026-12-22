@@ -551,6 +551,11 @@ final class PhoneProviders {
         final PhoneCodex adapter=new PhoneCodex(activity);
         final NativeVoiceSession voice;
         final JerryAudioRoute audio;
+        final long monitor=DeviceDev.lease();
+        public boolean monitorMic(){return DeviceDev.allow(monitor,"mic");}
+        public void samples(boolean mic,byte[] pcm,int rate,int channels){
+            if(monitor!=0&&cat==this)DeviceDev.samples(monitor,mic?"mic":"voice",pcm,pcm.length,rate,channels);
+        }
         boolean offered;
         String owner;
         CatCall(String key,String model,boolean callMode){
@@ -563,6 +568,7 @@ final class PhoneProviders {
         public boolean quiet(){return "muted".equals(audio.status());}
         public void display(String type,String value){
             if(valid()&&active()){
+                DeviceDev.signal(type,value);
                 if("started".equals(type))DebugStory.voice(2);
                 else if("level".equals(type)&&!"0".equals(value))DebugStory.voice(3);
                 liveEvent(key,type,value);
@@ -627,7 +633,7 @@ final class PhoneProviders {
         // Let the next foreground gesture start immediately. A late worker
         // may release only its own turn, never a new call or a chat.
         if(running.remove(CODEX,c.turn))changed();
-        c.voice.close();c.audio.close();DebugStory.voice(0);
+        c.voice.close();c.audio.close();DeviceDevCapture.jerry(false);DebugStory.voice(0);
         if(!c.offered)return;
         // Prefer the official stop RPC, then reap this session's own child if stalled.
         try{workers.execute(c.state::finish);}catch(RejectedExecutionException ignored){}
@@ -703,7 +709,7 @@ final class PhoneProviders {
                     if(fetching.contains(CODEX)||running.containsKey(CODEX)){c.end("busy");return;}
                     web.post(()->{
                         if(!c.allowed()){c.fail("blocked");return;}
-                        DebugStory.voice(1);c.audio.connect();c.voice.start();
+                        DeviceDevCapture.jerry(true);DebugStory.voice(1);c.audio.connect();c.voice.start();
                     });
                 }catch(Exception e){c.end(safe(e));}
             }))c.end("busy");

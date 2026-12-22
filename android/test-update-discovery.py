@@ -23,6 +23,7 @@ public class SharedPreferences {
     public SharedPreferences putString(String k,String v){data.put(k,v);return this;}
     public SharedPreferences remove(String k){data.remove(k);return this;}
     public void apply(){writes++;}
+    public boolean commit(){writes++;return true;}
 }''',
     'android.content.Context': '''
 import android.content.pm.*;
@@ -96,7 +97,8 @@ public class Intent {
     'android.net.Uri': 'public class Uri {public static String parse(String v){return v;}}',
     'android.net.ConnectivityManager': '''
 public class ConnectivityManager {
-    public static boolean online=true;
+    public static boolean online=true,metered;
+    public boolean isActiveNetworkMetered(){return metered;}
     public Object getActiveNetwork(){return online?this:null;}
 }''',
     'android.media.AudioManager': '''
@@ -119,7 +121,7 @@ public class Looper {
     'android.os.Handler': '''
 import java.util.concurrent.*;
 public class Handler {
-    static final BlockingQueue<Runnable> tasks=new LinkedBlockingQueue<>();
+    public static final BlockingQueue<Runnable> tasks=new LinkedBlockingQueue<>();
     public Handler(Looper l){}
     public static Runnable pending;
     public static long after;
@@ -129,7 +131,7 @@ public class Handler {
         assert pending!=null;
         Runnable r=pending;pending=null;SystemClock.now+=after;r.run();
     }
-    public void post(Runnable r){tasks.add(r);}
+    public boolean post(Runnable r){return tasks.add(r);}
     public static void complete()throws Exception{tasks.poll(5,TimeUnit.SECONDS).run();}
 }''',
 }
@@ -144,7 +146,7 @@ import java.net.*;
 import java.nio.file.*;
 import javax.net.ssl.HttpsURLConnection;
 
-class DirectUpdates {static String key(Context c){return null;}}
+class DirectUpdates {static String key(Context c){return Discovery.directCode;}}
 class Assistant {static boolean overlayActive(){return false;}}
 class GeniePhone {static boolean busy;static boolean inCall(){return busy;}}
 class ChatCallService extends GeniePhone {}
@@ -160,16 +162,26 @@ class UpdateProvider {
 class UiUpdates {
     static int attempts,activations;
     static boolean page;
-    static class Pending {
-        boolean activate(Context c,int v){activations++;return true;}
-        void close(){}
+    static int livePage;
+    static java.security.PublicKey key(Context app){return Discovery.keys.getPublic();}
+    static boolean restoreBundled(Context app,int flagged){
+        if(flagged==0||flagged!=livePage)return false;
+        livePage=0;
+        return true;
     }
-    static int version(Context c){return 0;}
+    static class Pending implements AutoCloseable {
+        void cache(File f){}
+        boolean park(){throw new AssertionError();}
+        boolean activate(Context c,int v){activations++;return true;}
+        public void close(){}
+    }
+    static int version(Context c){return livePage;}
     static int installed(Context c){return 100;}
     static boolean stage(Context c,UpdateFeed f,long current,java.util.function.BooleanSupplier active,Pending pending){
         attempts++;return page;
     }
 }
+class DeviceDev { static boolean active(GenieSurface surface){return false;} }
 class GenieSurface {
     String check,phase;
     boolean idle=true,safe=true;
@@ -195,6 +207,24 @@ class GenieChat extends android.app.Activity {
 }
 class Discovery {
     static int version=101,checks,downloads;
+    static java.security.KeyPair keys;
+    static byte[] control,interrupt,reserve,direct;
+    static int reserveReads,directReads;
+    static String directCode;
+    static void target(int release)throws Exception{
+        directCode="GDU1-"+UpdateFeed.hex(UpdateFeed.digest().digest(new byte[]{0,1,2}));
+        String apk=" 1 "+UpdateFeed.SIGNER;
+        String prefix="gd1 "+(now-60)+" "+(now+1800)+" "+"a".repeat(32)+"\\nqa1 "+release+apk+apk+"\\n";
+        javax.crypto.Mac hmac=javax.crypto.Mac.getInstance("HmacSHA256");
+        hmac.init(new javax.crypto.spec.SecretKeySpec(directCode.getBytes("US-ASCII"),"HmacSHA256"));
+        direct=(prefix+UpdateFeed.hex(hmac.doFinal(prefix.getBytes("US-ASCII")))+"\\n").getBytes("US-ASCII");
+    }
+    static ReleaseControl policy;
+    static long now=System.currentTimeMillis()/1000L;
+    static byte[] change(String command)throws Exception{
+        policy=ReleaseControlTool.edit(policy,command,policy==null?now-100:policy.issued+1);
+        return ReleaseControlTool.sign(policy,keys.getPrivate());
+    }
     static boolean advance,corrupt;
     static final GenieChat chat=new GenieChat();
     static final GenieSurface ui=chat.surface;
@@ -202,13 +232,26 @@ class Discovery {
     static void install(){chat.tap=true;AppUpdates.install(chat,ui.offer);}
     static class Server extends HttpsURLConnection {
         Server(URL u){super(u);}
-        public int getResponseCode(){return 200;}
+        public int getResponseCode(){
+            if(url.getPath().endsWith("/control-v1-reserve.bin")){
+                reserveReads++;
+                return reserve==null?404:200;
+            }
+            return url.getPath().endsWith("/control-v1.bin")&&control==null?404:200;
+        }
         public long getContentLengthLong(){return -1;}
         public String getCipherSuite(){return "";}
         public java.security.cert.Certificate[] getLocalCertificates(){return null;}
         public java.security.cert.Certificate[] getServerCertificates(){return null;}
         public void connect(){} public void disconnect(){} public boolean usingProxy(){return false;}
         public InputStream getInputStream(){
+            if(url.getPath().endsWith("/control-v1.bin"))return new ByteArrayInputStream(control);
+            if(url.getPath().endsWith("/control-v1-reserve.bin"))return new ByteArrayInputStream(reserve);
+            if(url.getPath().endsWith("/genie-direct/offers.txt")){
+                assert directCode!=null&&url.getQuery()==null;
+                directReads++;
+                return new ByteArrayInputStream(direct);
+            }
             if(url.getPath().endsWith("/update.txt")){
                 checks++;
                 String apk=" 1 "+UpdateFeed.SIGNER;
@@ -216,6 +259,7 @@ class Discovery {
             }
             assert url.getPath().endsWith("/Genie-102-arm64.apk");
             downloads++;
+            if(interrupt!=null)control=interrupt;
             if(advance)version=103;
             return new ByteArrayInputStream(new byte[]{(byte)(corrupt?2:1)});
         }
@@ -330,10 +374,89 @@ class Discovery {
         install();Handler.complete();
         assert chat.installs==2&&downloads==1;
     }
+    static void controls(String phase)throws Exception{
+        keys=java.security.KeyPairGenerator.getInstance("RSA").generateKeyPair();
+        Context.marker=true;
+        version=102;
+        chat.getPackageManager().approved=true;
+        byte[] initial=change("init");
+        control=initial;
+        if(phase.equals("reserve")){
+            control=null;
+            reserve=new byte[]{0,1,2};
+            AppUpdates.resume(chat);cycle();
+            assert ui.check.equals("offline")&&checks==0&&!ReleaseControlClient.enrolled(chat);
+            reserve=change("freeze 102");
+            resume();cycle();
+            assert reserveReads==2&&ReleaseControlClient.enrolled(chat)&&ui.offer==0&&downloads==0;
+            reserve=initial;resume();cycle();
+            assert ui.check.equals("offline")&&checks==1&&downloads==0;
+            reserve=null;resume();cycle();
+            assert ui.check.equals("offline")&&checks==1&&downloads==0;
+            control=change("open 102");resume();cycle();Handler.complete();
+            assert reserveReads==4&&downloads==1&&chat.installs==1;
+            return;
+        }
+        if(phase.equals("audience")){
+            target(102);
+            version=103;
+            ui.idle=false;
+            control=change("freeze 103");
+            AppUpdates.resume(chat);cycle();
+            assert ui.offer==102&&downloads==0&&!AppUpdates.prefs(chat).contains("releaseOffer");
+            control=change("open 103");resume();cycle();
+            assert ui.offer==103;
+            version=101;
+            control=change("freeze 102");resume();cycle();
+            assert ui.offer==101;
+            control=change("roll 102 1 0 10000 "+(now+3600)+" 1");resume();cycle();
+            assert ui.offer==101&&downloads==0;
+            // An already installed public release must not mask a targeted preload.
+            version=100;
+            ui.idle=true;
+            resume();cycle();Handler.complete();
+            assert ui.offer==0&&downloads==1&&chat.installs==0&&UiUpdates.attempts==0;
+            control=change("open 102");resume();cycle();Handler.complete();
+            assert downloads==1&&chat.installs==1&&directReads>=7;
+            return;
+        }
+        if(phase.equals("recover")){
+            ui.idle=false;
+            ui.page=UiUpdates.livePage=version;
+            control=change("recover 102 100");
+            AppUpdates.resume(chat);cycle();
+            assert chat.recreates==0&&UiUpdates.livePage==0&&ui.offer==0;
+            ui.idle=true;cycle();
+            assert chat.recreates==1&&chat.installs==0;
+            return;
+        }
+        if(phase.equals("freeze")){
+            interrupt=change("freeze 102");
+            AppUpdates.resume(chat);cycle();Handler.complete();
+            assert chat.installs==0&&ui.offer==0&&downloads==1;
+            control=initial;resume();cycle();
+            assert chat.installs==0&&ui.offer==0&&ui.check.equals("offline");
+            control=null;resume();cycle();
+            assert chat.installs==0&&ui.offer==0&&ui.check.equals("offline");
+            control=change("cancel 102");resume();cycle();
+            assert ui.offer==0&&!Files.exists(Path.of("apk/Genie-102-arm64.apk"));
+            return;
+        }
+        control=change("roll 102 1 0 10000 "+(now+3600)+" 1");
+        ConnectivityManager.metered=true;
+        AppUpdates.resume(chat);cycle();
+        assert ui.offer==0&&downloads==0&&Handler.tasks.isEmpty();
+        ConnectivityManager.metered=false;resume();cycle();Handler.complete();
+        assert downloads==1&&ui.offer==0&&chat.installs==0&&chat.recreates==0&&chat.permission==null;
+        resume();cycle();assert downloads==1&&ui.offer==0&&Handler.tasks.isEmpty();
+        control=change("open 102");resume();cycle();Handler.complete();
+        assert downloads==1&&chat.installs==1;
+    }
     static void run(String phase)throws Exception{
         URL.setURLStreamHandlerFactory(protocol->new URLStreamHandler(){
             protected URLConnection openConnection(URL u){return new Server(u);}
         });
+        if(phase.startsWith("control-")){controls(phase.substring(8));return;}
         if(phase.startsWith("dev-")){development(phase.substring(4));return;}
         SharedPreferences prefs=AppUpdates.prefs(chat);
         Path cache=Paths.get("cache");
@@ -401,7 +524,13 @@ def test_discovery(root):
     pin = feed.split('String SIGNER="')[1].split('"')[0]
     (root / 'UpdateFeed.java').write_text(feed.replace(pin, hashlib.sha256(bytes([1])).hexdigest()))
     (root / 'Discovery.java').write_text(LIFECYCLE)
-    subprocess.run(['javac', '-d', root, APP / 'AppUpdates.java', APP / 'DevelopmentChannel.java', *root.glob('*.java')], check=True)
+    subprocess.run(['javac', '-d', root, APP / 'AppUpdates.java', APP / 'DevelopmentChannel.java',
+                    APP / 'ReleaseControl.java', APP / 'ReleaseControlClient.java', APP.parent / 'ReleaseControlTool.java',
+                    *root.glob('*.java')], check=True)
+    for phase in ('control-freeze', 'control-preload', 'control-recover', 'control-reserve', 'control-audience'):
+        with tempfile.TemporaryDirectory(dir=root) as sandbox:
+            subprocess.run(['java', '-ea', '-cp', root, 'io.akeyo.genie.qa.Discovery', phase],
+                           cwd=sandbox, check=True, timeout=15)
     for phase in ('discover', 'replacement', 'active', 'restart'):
         subprocess.run(['java', '-ea', '-cp', root, 'io.akeyo.genie.qa.Discovery', phase],
                        cwd=root, check=True, timeout=15)

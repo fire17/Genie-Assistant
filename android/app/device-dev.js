@@ -1,0 +1,269 @@
+// The paired native host owns identity, duration and capture permissions.
+// Nothing here is a generic click, script, logging or DOM inspection API.
+;const deviceDevSurface=(()=>{
+ const host=window.GenieHost;
+ if(!inChatTask||!['deviceDevReady','deviceDevStart','deviceDevStop','deviceDevDisable'].every(k=>typeof host?.[k]==='function'))return null;
+ const t=(he,en)=>stage.dir==='rtl'?he:en;
+ const make=(tag,id,text)=>{
+  const el=document.createElement(tag);
+  if(id)el.id=id;
+  if(tag==='button'){el.type='button';el.setAttribute('data-web-gesture','')}
+  if(text)el.textContent=text;
+  return el
+ };
+ const sources=['voice','mic','media'];
+ const label=id=>({
+  voice:t('הקול של ג׳רי','Jerry’s voice'),
+  mic:t('מיקרופון','Microphone'),
+  media:t('שמע המכשיר','Device audio'),
+  previews:t('לאפשר תצוגות ממשק חתומות מג׳יני','Allow signed Genie UI previews')
+ })[id];
+ let state='off',audio={},jerry=null,owner=null,returnFrom=null,sheetWatch,sessionWatch,timer;
+ let expanded=false,quietUntil=0;
+ const held=new Set();
+ const running=()=>['authorizing','waiting','active'].includes(state);
+ const ready=()=>{try{return host.deviceDevReady()===true}catch{return false}};
+ const local=e=>e.isTrusted&&!document.hidden&&e.currentTarget.isConnected&&!e.currentTarget.closest('[inert],[hidden]');
+ const status=()=>({
+  authorizing:t('ממתינים לאישור של Android…','Waiting for Android permission…'),
+  waiting:t('ממתינים למחשב המקושר…','Waiting for the paired computer…'),
+  active:t('שיתוף בפיתוח פעיל','Developer sharing is active'),
+  blocked:t('יש לבדוק את הקישור למחשב, עדכוני הפיתוח והרשאת התזמון.','Check Genie Link, development updates and timing permission.')
+ })[state]||'';
+ const bar=make('div','deviceDevBar'),stop=make('button','deviceDevStop'),toggle=make('button','deviceDevAudio'),
+       tray=make('div','deviceDevTray');
+ bar.setAttribute('role','group');bar.setAttribute('data-web-gesture','');
+ tray.setAttribute('aria-live','polite');toggle.setAttribute('aria-controls',tray.id);
+ bar.append(stop,toggle,tray);
+ function place(){
+  if(!running()){bar.remove();return}
+  // Dialogs in the top layer make the rest of the document inert.
+  const dialogs=document.querySelectorAll('dialog[open]');
+  const top=dialogs[dialogs.length-1],header=top?.id==='jerryLive'&&top.querySelector('header');
+  const parent=header||top||document.body;
+  if(bar.parentNode!==parent)parent.prepend(bar)
+ }
+ function renderBar(){
+  if(!running())return place();
+  const selected=sources.filter(k=>audio[k]);
+  bar.dir=stage.dir;bar.dataset.state=state;bar.setAttribute('aria-label',status());
+  stop.textContent=t('עצירה','Stop');
+  stop.setAttribute('aria-label',t('עצירת השיתוף לפיתוח','Stop developer sharing'));
+  toggle.setAttribute('aria-expanded',String(expanded));
+  toggle.setAttribute('aria-label',t('שמע משותף','Shared audio')+' · '+(selected.map(label).join(', ')||t('כבוי','Off')));
+  toggle.textContent=state==='active'?(selected.length?t('שמע ','Audio ')+selected.length:t('שקט','Off')):'…';
+  tray.hidden=!expanded;
+  if(expanded){
+   tray.replaceChildren(make('strong',null,status()));
+   for(const key of selected){
+    const disable=make('button',null,label(key));
+    disable.append(make('span',null,t('כיבוי','Turn off')));
+    disable.onclick=e=>{if(local(e)&&audio[key])try{host.deviceDevDisable(key)}catch{stopSharing()}};
+    tray.append(disable)
+   }
+   tray.append(make('small',null,selected.length?t('אפשר להפעיל מחדש רק בשיתוף חדש.','Start a new session to turn audio back on.'):t('אין שיתוף שמע','No audio shared')))
+  }
+  place()
+ }
+ function stopSharing(){
+  if(!running())return;
+  // Keep the visible stop control until the host confirms that the lease
+  // has actually ended, including when the Android bridge is unavailable.
+  try{host.deviceDevStop()}catch{
+   stop.textContent=t('נסו שוב','Retry');
+   stop.setAttribute('aria-label',t('נסו לעצור שוב או צאו מג׳יני','Retry stop or leave Genie'))
+  }
+ }
+ stop.onclick=e=>{if(local(e))stopSharing()};
+ toggle.onclick=e=>{if(local(e)){expanded=!expanded;renderBar()}};
+ function setState(next){
+  if(!['authorizing','waiting','active','off','blocked'].includes(next))next='blocked';
+  // A signed, approved UI refresh reattaches to the still-active native lease.
+  if((next==='active'||next==='waiting'||next==='authorizing')&&!sessionWatch)observeSession();
+  state=next;
+  if(!running()){
+   clearTimeout(timer);sessionWatch?.disconnect();sessionWatch=null;
+   if(owner===by('jerryLive')&&owner?.open)jerry?.dismiss();
+   else if(owner===by('releaseSheet')&&owner&&!chatInfo.hidden)window.genieReleases?.back();
+   held.clear();audio={};expanded=false;owner=returnFrom=null
+  }else if(state==='active'){
+   if(returnFrom?.isConnected&&returnFrom===by('releaseSheet')&&!document.hidden&&!chatInfo.hidden)
+    closeChatInfo();
+   returnFrom=null
+  }
+  renderBar();renderCard()
+ }
+ window.genieDeviceDevState=setState;
+ window.genieDeviceDevAudio=(voice,mic,media)=>{
+  if(!running())return;
+  audio={voice:voice===true,mic:mic===true,media:media===true};
+  renderBar()
+ };
+ function observeSession(){
+  sessionWatch=new MutationObserver(place);
+  sessionWatch.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+  timer=setTimeout(stopSharing,15*60000)
+ }
+ function startSharing(e,choices){
+  if(!local(e)||running()||!document.hasFocus())return;
+  const sheet=e.currentTarget.closest('#releaseSheet');
+  if(!sheet||sheet!==by('releaseSheet')||!sheet.contains(by('releaseDevelopment'))||!ready())return setState('blocked');
+  state='authorizing';returnFrom=sheet;
+  setState('authorizing');
+  try{host.deviceDevStart(choices.previews,choices.voice,choices.mic,choices.media)}
+  catch{try{host.deviceDevStop()}finally{setState('blocked')}}
+ }
+ function renderCard(){
+  const dev=chatInfo.querySelector('#releaseDevelopment');
+  if(!dev)return;
+  const old=by('deviceDevCard');
+  if(dev.getAttribute('aria-checked')!=='true'){
+   old?.remove();
+   if(running())stopSharing();
+   return
+  }
+  if(old?.dataset.state===state&&old.dir===stage.dir)return;
+  const card=make('section','deviceDevCard'),title=make('strong',null,t('שיתוף לפיתוח','Developer sharing'));
+  card.dir=stage.dir;card.dataset.state=state;
+  title.append(make('small',null,t('עד 15 דקות','Up to 15 min')));
+  const info=make('p','deviceDevInfo',t(
+   'המחשב המקושר יראה את מבנה המסך בג׳יני ללא טקסט, את התמונה של ג׳רי ויקבל את השמע שסימנת. הוא יוכל לפתוח גרסאות ותצוגה שקטה של ג׳רי. Android עשוי לבקש אישור. השיתוף נעצר ביציאה מג׳יני.',
+   'Your paired computer can see Genie’s layout without text and Jerry’s scene, hear selected audio, and open Releases or a silent Jerry preview. Android may ask for permission. Sharing stops when you leave Genie.'));
+  card.append(title,info);
+  if(status()){
+   const note=make('p','deviceDevStatus',status());note.setAttribute('role','status');card.append(note)
+  }
+  if(!running()){
+   const choices={previews:false,voice:true,mic:true,media:true};
+   for(const id of [...sources,'previews']){
+    const option=make('button',null,label(id));
+    option.setAttribute('role','checkbox');option.setAttribute('aria-checked',String(choices[id]));
+    option.onclick=e=>{
+     if(!local(e)||running())return;
+     choices[id]=!choices[id];option.setAttribute('aria-checked',String(choices[id]))
+    };
+    card.append(option);
+    if(id==='media')card.append(make('small',null,t('כולל שמע מאפליקציות ש־Android מאפשרת לשתף, ללא שיחות טלפון או תוכן מוגן.','Includes permitted app playback. Phone calls and protected audio are excluded.')))
+   }
+   const start=make('button','deviceDevStart',t('התחלת שיתוף','Start sharing'));
+   start.setAttribute('aria-describedby',info.id);start.onclick=e=>startSharing(e,choices);card.append(start)
+  }else{
+   const end=make('button','deviceDevEnd',t('עצירת השיתוף','Stop sharing'));
+   end.onclick=e=>{if(local(e))stopSharing()};card.append(end)
+  }
+  if(old)old.replaceWith(card);else dev.after(card)
+ }
+ // Only the Releases panel is observed. Never traverse conversation mutations.
+ new MutationObserver(()=>{
+  sheetWatch?.disconnect();
+  const sheet=chatInfo.querySelector('#releaseSheet');
+  if(!sheet)return;
+  sheetWatch=new MutationObserver(renderCard);
+  sheetWatch.observe(sheet,{subtree:true,attributes:true,attributeFilter:['aria-checked']});
+  renderCard()
+ }).observe(chatInfo,{childList:true});
+ // Native ends the lease on activity pause or destruction. A page swap
+ // within the same activity does not imply that the owner left Genie.
+ // A real interaction always takes ownership of a remote preview. The
+ // peer cannot dismiss it after the user has touched or started anything.
+ const input=e=>{
+  if(!running()||!e.isTrusted)return;
+  if(e.type==='pointerdown')held.add(e.pointerId);
+  if(e.type==='pointerup'||e.type==='pointercancel')held.delete(e.pointerId);
+  if(bar.contains(e.target))return;
+  owner=returnFrom=null;quietUntil=performance.now()+400;
+  if(expanded){expanded=false;renderBar()}
+ };
+ for(const name of ['pointerdown','pointerup','pointercancel','keydown','wheel'])
+  document.addEventListener(name,input,{capture:true,passive:true});
+ function exposed(el){
+  if(!el||el.closest('[hidden],[inert]'))return false;
+  const b=el.getBoundingClientRect();
+  return b.width>0&&b.height>0&&el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
+ }
+ function measure(){
+  const width=innerWidth,height=innerHeight;
+  const out={screen:'other',phase:'idle',rect:null,width,height,actions:[],nodes:[]};
+  if(state!=='active'||document.hidden||!document.hasFocus()||devicePage!=='ready'||!stage.matches('.in-chat')||
+    stage.matches('[data-setup],[data-peer],[data-ringing],[data-call-strip],[data-wa-screen]')||
+    glass.inert||call||voiceNote||!floatLayer.hidden||!by('gcLayer').hidden)return out;
+  const focus=document.activeElement;
+  const quiet=!held.size&&!expanded&&performance.now()>=quietUntil&&!stage.matches('[data-ime],[data-dock-ime]')&&
+    !focus?.matches('input,textarea,select')&&!focus?.isContentEditable;
+  const modal=document.querySelector('dialog[open]'),sheet=by('releaseSheet');
+  const seen=new Set();
+  function add(role,el){
+   if(!el||out.nodes.length>=40||seen.has(el)||el.closest('[hidden],[inert]'))return;
+   const r=el.getBoundingClientRect(),x=Math.max(0,Math.ceil(r.left)),y=Math.max(0,Math.ceil(r.top));
+   const w=Math.min(width,Math.floor(r.right))-x,h=Math.min(height,Math.floor(r.bottom))-y;
+   if(w<2||h<2)return;
+   seen.add(el);out.nodes.push([role,x,y,w,h]);return [x,y,w,h]
+  }
+  // Hit-test a bounded number of viewport positions. Never enumerate off-
+  // screen history, read names, text, custom IDs, labels or form values.
+  function rows(role,selector){
+   const step=Math.max(36,height/24);
+   for(let y=step/2;y<height&&out.nodes.length<40;y+=step)
+    for(const x of role==='row'?[.5]:[.24,.76])
+     add(role,document.elementFromPoint(x*width,y)?.closest(selector))
+  }
+  if(modal){
+   if(modal!==by('jerryLive')||document.querySelector('dialog[open]:not(#jerryLive)'))return out;
+   out.screen='jerry';
+   const phase=modal.dataset.phase;
+   out.phase=modal.hasAttribute('data-setup')?'setup':['waiting','active','preview'].includes(phase)?phase:'idle';
+   add('header',modal.querySelector('header'));
+   const scene=by('jerryScene'),rect=add('media',scene);
+   add('status',by('jerryLine'));add('panel',by('jerryBody'));
+   for(const id of ['jerryClose','jerryMute','jerryEnd','jerryStart'])add('button',by(id));
+   if(owner===modal&&quiet&&out.phase==='preview')out.actions.push('jerry.close');
+   // Jerry's art is the only eligible pixel region. Captions, account
+   // controls, sharing toolbar and status live in separate grid tracks.
+   if(rect&&['preview','active','waiting'].includes(out.phase)&&!expanded&&exposed(scene)&&
+      modal.contains(scene)&&modal.contains(bar)&&!scene.contains(bar)&&
+      (!window.visualViewport||visualViewport.scale===1)&&
+      getComputedStyle(scene).backgroundColor==='rgb(5, 9, 16)'&&getComputedStyle(modal).opacity==='1'){
+    const [x,y,w,h]=rect;
+    // Inset past the rounded corners. Any overlapping surface vetoes pixels.
+    if(w>48&&h>48&&[x+12,x+w/2,x+w-12].every(a=>[y+12,y+h/2,y+h-12].every(b=>
+       scene.contains(document.elementFromPoint(a,b)))))out.rect=[x+12,y+12,w-24,h-24]
+   }
+   return out
+  }
+  if(document.body.hasAttribute('data-web-modal')||!menu.hidden||!by('chatActions').hidden||mailPickers)return out;
+  if(sheet&&!chatInfo.hidden&&chatInfo.contains(sheet)){
+   out.screen='releases';add('header',sheet.querySelector('.infoBar'));add('list',sheet.querySelector('.infoBody'));
+   for(const id of ['releaseBack','releaseDevelopment','releaseCheckNow','releaseInstall'])add('button',by(id));
+   add('panel',by('deviceDevCard'));add('panel',sheet.querySelector('.releaseHero'));
+   if(owner===sheet&&quiet&&exposed(by('releaseBack')))out.actions.push('releases.close');
+   return out
+  }
+  if(!chatInfo.hidden||glass.dataset.page!=='chat'||glass.dataset.picking)return out;
+  if(glass.classList.contains('thread')){
+   add('header',glass.querySelector('.roomHead'));add('list',by('history'));add('input',by('composeArea'));
+   rows('bubble','#history .bubble');return out
+  }
+  if(active||by('inbox').inert||mode!=='inbox'||search.value||document.activeElement===search)return out;
+  out.screen='inbox';
+  add('header',glass.querySelector('#inbox .titlebar'));add('input',search);add('list',by('contacts'));
+  for(const id of ['jerryKey','inboxMore','compose','chatKinds'])add('button',by(id));
+  rows('row','#chatRows > *');
+  if(quiet){
+   if(jerry&&exposed(by('jerryKey')))out.actions.push('jerry.open');
+   if(window.genieReleases?.current&&exposed(by('inboxMore')))out.actions.push('releases.open')
+  }
+  return out
+ }
+ window.genieDeviceDevInspect=()=>JSON.stringify(measure());
+ window.genieDeviceDevAct=action=>{
+  if(!measure().actions.includes(action))return false;
+  if(action==='jerry.open'&&jerry.open()){owner=by('jerryLive');return true}
+  if(action==='releases.open'&&window.genieReleases.open()){owner=by('releaseSheet');return true}
+  if(action==='jerry.close'||action==='releases.close'){
+   owner=null;
+   return action==='jerry.close'?jerry.dismiss():window.genieReleases.back()
+  }
+  return false
+ };
+ return {bindJerry(api){jerry=api}}
+})();

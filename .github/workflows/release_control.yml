@@ -1,0 +1,42 @@
+name: Android · Release control
+on:
+  # Renew the existing signed state only. A schedule cannot enroll clients,
+  # unfreeze a release or change a cohort.
+  schedule:
+    - cron: '17 5 1 * *'
+  workflow_dispatch:
+    inputs:
+      action:
+        type: string
+        required: true
+        description: "init | refresh | freeze N | open N | cancel N | recover OTA BASE | roll N GROUP LOW HIGH UTC PRELOAD"
+permissions:
+  contents: write
+concurrency:
+  group: genie-release-control
+  cancel-in-progress: false
+jobs:
+  policy:
+    if: github.repository == 'fire17/Genie-Assistant' && github.actor == github.repository_owner && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exercise synthetic policy controls
+        run: python3 -B android/release_control_test.py
+      - name: Sign and replace only the QA release policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GENIE_QA_KEY: ${{ secrets.GENIE_QA_KEY }}
+          GENIE_QA_PASS: ${{ secrets.GENIE_QA_PASS }}
+          CONTROL_ACTION: ${{ github.event_name == 'schedule' && 'refresh' || inputs.action }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export GENIE_SIGNER="$(mktemp)"
+          trap 'rm "$GENIE_SIGNER"' EXIT
+          printf '%s' "${GENIE_QA_KEY:?}" | base64 -d > "$GENIE_SIGNER"
+          unset GENIE_QA_KEY
+          python3 -B android/release_control.py

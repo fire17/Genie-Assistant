@@ -1,8 +1,9 @@
-"""Owner companion. One phone per private directory, no API key, no command channel."""
+"""Owner companion. One phone per private directory, optional leased development stream."""
 import argparse, asyncio, fcntl, json, os, random, secrets, time
 from pathlib import Path
 import iroh
 from wire import Channel, bind, public
+from device_dev import watch_connection
 from story import History, arm_debug, observation, save
 
 ALPN=b'genie/presence/1'
@@ -67,7 +68,16 @@ async def follow(record,history,publish):
             while True:
                 try:
                     conn,ch=await connect(ep,record['phone'])
-                    await monitor(ch,history,observed)
+                    directory=history.path.parent
+                    def owns():
+                        try:return json.loads((directory/'owner.json').read_text())==record
+                        except Exception:return False
+                    dev=asyncio.create_task(watch_connection(conn,directory,owns))
+                    try:
+                        await monitor(ch,history,observed)
+                    finally:
+                        dev.cancel()
+                        await asyncio.gather(dev,return_exceptions=True)
                     return
                 except Exception:
                     failures+=1

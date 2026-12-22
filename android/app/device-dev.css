@@ -1,0 +1,55 @@
+#releaseSheet #deviceDevCard{
+ display:flex;flex-direction:column;gap:4px;padding:13px 14px;margin:0 0 12px;border-radius:19px;
+ background:linear-gradient(130deg,#70e5df14,#a7a4ff0d);box-shadow:inset 0 0 0 1px #adfbeb36;
+ text-align:start;color:#f2f8ff;font:500 14px/1.36 Heebo,system-ui,sans-serif
+}
+#deviceDevCard strong{display:flex;align-items:center;gap:6px;justify-content:space-between;font-weight:650;font-size:15px}
+#deviceDevCard p,#deviceDevCard small{margin:0;color:#cbd8e8;font:400 13px/1.38 Heebo,system-ui,sans-serif;white-space:normal;text-wrap:pretty}
+#deviceDevCard strong small,#deviceDevCard #deviceDevStatus{color:#a7fff0}
+#deviceDevCard[data-state=blocked] #deviceDevStatus{color:#ffcba4}
+#releaseSheet #deviceDevCard button{
+ color:inherit;font:inherit;display:flex;align-items:center;gap:10px;white-space:normal;
+ width:100%;min-height:44px;height:auto;border:0;border-radius:14px;padding:6px 2px;text-align:start;background:transparent
+}
+#deviceDevCard button[role=checkbox]:before{
+ content:"";display:grid;place-items:center;flex:none;width:20px;height:20px;
+ border-radius:7px;box-shadow:inset 0 0 0 1.4px #ccf6ff80
+}
+#deviceDevCard button[aria-checked=true]:before{content:"✓";background:#a7fff0;color:#10223b;font-weight:800}
+#releaseSheet #deviceDevCard #deviceDevStart,#releaseSheet #deviceDevCard #deviceDevEnd{
+ margin-top:6px;background:linear-gradient(110deg,#92f7eb,#d8cfff);color:#0b2133;justify-content:center;font-weight:680;border-radius:30px
+}
+#releaseSheet #deviceDevCard #deviceDevEnd{background:#ffd2d8}
+#deviceDevBar{
+ box-sizing:border-box;position:fixed;z-index:2147483647;display:flex;align-items:center;
+ top:calc(max(4px,var(--lab-top,env(safe-area-inset-top))) + 50px);
+ right:max(8px,var(--lab-right,env(safe-area-inset-right)));
+ color:#f8fcff;background:#182639;border-radius:26px;box-shadow:inset 0 0 0 1px #ffc7d07a,0 3px 10px #0004;
+ font:650 12px/1.2 system-ui,sans-serif;pointer-events:auto;touch-action:manipulation
+}
+#deviceDevBar button,#jerryLive #deviceDevBar button{
+ display:flex;align-items:center;justify-content:center;gap:4px;font:inherit;min-height:42px;height:auto;
+ min-width:42px;width:auto;border:0;padding:0 6px;background:transparent;color:inherit;border-radius:22px
+}
+#deviceDevBar button:focus-visible{outline:2px solid #a7fff0}
+#deviceDevBar #deviceDevStop:before{content:"";width:9px;height:9px;background:#ff91a5;border-radius:2.5px}
+#deviceDevBar #deviceDevAudio,#jerryLive #deviceDevBar #deviceDevAudio{font-size:11px;color:#a7fff0}
+#deviceDevTray{
+ position:absolute;display:grid;gap:5px;right:0;top:calc(100% + 6px);z-index:1;box-sizing:border-box;
+ width:min(255px,80vw);max-height:60dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+ border-radius:17px;padding:12px;background:#172837;box-shadow:inset 0 0 0 1px #d6f5ff42,0 8px 26px #0008;
+ text-align:start;line-height:1.4
+}
+#deviceDevTray[hidden]{display:none}
+#deviceDevBar #deviceDevTray button,#jerryLive #deviceDevBar #deviceDevTray button{justify-content:space-between;border-radius:12px;background:#e9f8ff0e;padding:0 9px}
+#deviceDevTray span{color:#ffbdc8}
+#deviceDevTray small{font-size:12px;font-weight:400;color:#cbd8e8}
+#jerryLive header:has(#deviceDevBar){grid-template-columns:auto 1fr auto}
+#jerryLive header:has(#deviceDevBar) #jerryName{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#jerryLive #deviceDevBar{position:relative;top:auto;right:auto}
+#jerryLive #deviceDevTray{left:0;right:auto}
+#jerryLive header:has(#deviceDevBar) #jerryModel{justify-self:center;min-width:0;padding-inline:4px}
+@media(max-width:340px),(orientation:landscape) and (max-height:540px){
+ #jerryLive #deviceDevBar button{padding-inline:4px;font-size:11px}
+ #jerryLive header:has(#deviceDevBar) #jerryModel{font-size:12px;gap:1px}
+}

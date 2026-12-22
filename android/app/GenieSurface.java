@@ -142,7 +142,15 @@ final class GenieSurface extends ContextWrapper {
     private volatile boolean updatesHeld=true;
     private volatile int pageVersion;
     // The loaded page can differ from both the APK and a newer staged download.
-    private int healthyPage=-1;
+    private int healthyPage=-1,loadEpoch;
+    final DeviceDevPage devPage=new DeviceDevPage(this);
+    void reloadDevPage(){
+        if(destroyed)return;
+        web.stopLoading();
+        loadEpoch++;loaded=false;healthyPage=-1;updatesHeld=true;storyGesture=0;
+        ((GenieChat)getBaseContext()).consumeSmsGesture();
+        web.reload();
+    }
     boolean inSettings(){return foreground&&loaded&&"preferences".equals(storyScreen);}
     boolean idleInbox(){return loaded&&!destroyed&&!updatesHeld&&live==null&&"inbox".equals(storyScreen)&&chooser==null&&!requesting&&
         noteMic==null&&(providers==null||!providers.signingIn())&&(sms==null||!sms.pickingContact());}
@@ -217,6 +225,7 @@ final class GenieSurface extends ContextWrapper {
         return picks.isEmpty()?null:picks.toArray(new Uri[0]);
     }
     void chosen(int code,int result,Intent data){
+        if(getBaseContext() instanceof GenieChat&&DeviceDevCapture.chosen((GenieChat)getBaseContext(),code,result,data))return;
         if(PhoneOpenAILoopback.browserRequest(code)){
             if(providers!=null)providers.browserClosed(code);
             return;
@@ -334,7 +343,7 @@ final class GenieSurface extends ContextWrapper {
                     return ChatPlayback.open(whatsapp,req);
                 if (url.equals(asset) && req.isForMainFrame()) {
                     try{
-                        UiUpdates.Page page=UiUpdates.open(GenieSurface.this);
+                        UiUpdates.Page page=devPage.open();
                         pageVersion=page.version;
                         return new WebResourceResponse("text/html","utf-8",page.body);
                     }
@@ -367,17 +376,20 @@ final class GenieSurface extends ContextWrapper {
                 return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
             }
             @Override public void onPageFinished(WebView view,String url) {
-                if (destroyed || !asset.equals(url) || loaded) return;
+                if (destroyed || !asset.equals(url) || loaded || devPage.pending()) return;
                 android.util.Log.i("Genie","Loaded, hardware="+Build.HARDWARE);
-                int revision=pageVersion;
+                int revision=pageVersion,epoch=loadEpoch;
                 view.evaluateJavascript("window.genieReady===true && typeof window.deviceEvent==='function'", r -> {
-                    if(destroyed||revision!=pageVersion)return;
+                    if(destroyed||epoch!=loadEpoch||revision!=pageVersion)return;
                     boolean healthy="true".equals(r);
+                    boolean preview=devPage.finished(healthy);
+                    if(epoch!=loadEpoch)return;
                     healthyPage=healthy?revision:-1;
+                    if(healthy)DeviceDev.refresh(GenieSurface.this);
                     if(healthy&&chatVisible==GenieSurface.this)phoneChanged();
                     if(foreground&&chatVisible==GenieSurface.this)DebugStory.chatPage(storyHost,healthyPage);
                     if(healthy&&getBaseContext() instanceof GenieChat)AppUpdates.publish();
-                    if(revision==0)return;
+                    if(preview||revision==0)return;
                     UiUpdates.finished(GenieSurface.this,revision,healthy);
                     if(!healthy){
                         loaded=false;
@@ -462,7 +474,9 @@ final class GenieSurface extends ContextWrapper {
                 java.util.ArrayList<String> missing=new java.util.ArrayList<>();
                 for(String resource:resources){
                     String permission;
-                    if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource))permission=android.Manifest.permission.RECORD_AUDIO;
+                    if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)){
+                        DeviceDevCapture.relinquish();permission=android.Manifest.permission.RECORD_AUDIO;
+                    }
                     else if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)&&"thread".equals(storyScreen))permission=android.Manifest.permission.CAMERA;
                     else{request.deny();return;}
                     if(checkSelfPermission(permission)!=PackageManager.PERMISSION_GRANTED)missing.add(permission);
@@ -583,6 +597,7 @@ final class GenieSurface extends ContextWrapper {
         if(loaded)ready();
     }
     void pause(){
+        if(DeviceDev.active(this))DeviceDev.stop(this);
         if(!foreground)return;
         if(providers!=null)providers.pause();
         if(launchCover!=null)web.removeCallbacks(revealChat);
@@ -610,6 +625,7 @@ final class GenieSurface extends ContextWrapper {
         web.evaluateJavascript("window.waChat?.trimImages?.();window.panelClient?.trimImages?.()",null);
     }
     void destroy(){
+        DeviceDev.stop(this);
         pause();destroyed=true;loaded=false;
         if(feedback!=null)feedback.destroy();
         if(providers!=null)providers.destroy();
@@ -627,7 +643,7 @@ final class GenieSurface extends ContextWrapper {
         if(gmail!=null)gmail.destroy();
         if(meta!=null)meta.destroy();
         if(whatsapp!=null)whatsapp.destroy();
-        panels.destroy();web.destroy();
+        devPage.destroy();panels.destroy();web.destroy();
     }
     private boolean canListen(){
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)return true;
@@ -667,6 +683,7 @@ final class GenieSurface extends ContextWrapper {
         GenieLinkService.choose(this,enable);
     }
     void permission(int code,int[] grants){
+        if(getBaseContext() instanceof GenieChat&&DeviceDevCapture.permission((GenieChat)getBaseContext(),code,grants))return;
         if(providers!=null&&providers.permission(code))return;
         if(code==ChatGallery.PERMISSION&&gallery!=null){
             if(chatOrigin()){gallery.permissionChanged();screenshots.permissionChanged();screenshots.update();}
@@ -788,12 +805,23 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public boolean autoUpdates(){return AppUpdates.enabled(GenieSurface.this);}
         // A renderer veto can only narrow the native foreground/idle checks.
         @JavascriptInterface public void holdUpdates(boolean held){updatesHeld=held;}
+        @JavascriptInterface public boolean deviceDevReady(){return DeviceDev.ready(GenieSurface.this);}
+        @JavascriptInterface public void deviceDevStart(boolean previews,boolean voice,boolean mic,boolean media){
+            runOnUiThread(()->DeviceDev.start(GenieSurface.this,previews,voice,mic,media));
+        }
+        @JavascriptInterface public void deviceDevStop(){
+            runOnUiThread(()->DeviceDev.stop(GenieSurface.this));
+        }
+        @JavascriptInterface public void deviceDevDisable(String source){
+            runOnUiThread(()->DeviceDev.disable(GenieSurface.this,source));
+        }
         @JavascriptInterface public boolean developmentUpdates(){return AppUpdates.development(GenieSurface.this);}
         @JavascriptInterface public void setDevelopmentUpdates(boolean enabled){
             runOnUiThread(()->{
                 if(!releaseReady())return;
                 GenieChat chat=(GenieChat)getBaseContext();
                 if(!chat.hasWindowFocus()||!chat.consumeSmsGesture())return;
+                if(!enabled)DeviceDev.stop(GenieSurface.this);
                 AppUpdates.setDevelopment(chat,enabled);
                 web.evaluateJavascript("window.dispatchEvent(new Event('genieUpdatePreference'))",null);
             });
@@ -1071,6 +1099,7 @@ final class GenieSurface extends ContextWrapper {
             storyGesture=0;
             if(!value || (gesture>0 && SystemClock.uptimeMillis()-gesture<1300)){
                 DebugStory.choose(value);
+                if(!value)runOnUiThread(()->DeviceDev.stop(GenieSurface.this));
             }else runOnUiThread(()->{
                 // Accessibility actions can activate a switch without a touch event.
                 if(!foreground||destroyed||DebugStory.enabled())return;
@@ -1087,13 +1116,14 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public String backgroundLinkState(){return GenieLinkService.state(GenieSurface.this);}
         @JavascriptInterface public void setBackgroundLink(boolean on){runOnUiThread(()->backgroundMode(on));}
         @JavascriptInterface public void pauseLink(boolean pause){
+            if(pause)runOnUiThread(()->DeviceDev.stop(GenieSurface.this));
             CompanionLink.pause(pause);
             runOnUiThread(()->{if(pause||foreground)GenieLinkService.sync(GenieSurface.this);});
         }
         @JavascriptInterface public void shareHealth(boolean share){CompanionLink.share(share);}
         @JavascriptInterface public boolean sharingHealth(){return CompanionLink.sharing();}
         @JavascriptInterface public void linkHealth(String state,String fault){CompanionLink.update(state,fault);}
-        @JavascriptInterface public void forget(){runOnUiThread(GenieSurface.this::endLive);DebugStory.choose(false);phone.forget();GenieLinkService.sync(GenieSurface.this);CompanionLink.reconnect();}
+        @JavascriptInterface public void forget(){runOnUiThread(()->DeviceDev.stop(GenieSurface.this));runOnUiThread(GenieSurface.this::endLive);DebugStory.choose(false);phone.forget();GenieLinkService.sync(GenieSurface.this);CompanionLink.reconnect();}
         @JavascriptInterface public void realtime(boolean start,float gain){
             runOnUiThread(()->{if(start)beginLive(gain);else endLive();});
         }

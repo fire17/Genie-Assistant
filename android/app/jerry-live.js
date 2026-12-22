@@ -277,7 +277,7 @@
    notice(t('לא הצלחנו לפתוח את ג׳רי. נסו שוב','Couldn’t open Jerry. Try again.'))
   }
  }
- function openJerry(){
+ function openJerry(preview=false){
   dialog.dir=stage.dir;
   const portrait=personal?'https://appassets.androidplatform.net/art/jerry.png':assets.image;
   const models=['','gpt-live-1.1','gpt-live-1.2'];
@@ -299,7 +299,7 @@
    '<div id="jerryActions"><button id="jerrySetup" aria-describedby="jerryInfo"></button><button id="jerryCancel">'+t('ביטול','Cancel')+'</button><button id="jerryStart"></button><button id="jerryEnd"></button><div id="jerryVersion" dir="auto"></div><button id="jerryMute"></button></div>'+
    '<button hidden type="button" id="jerryCode">'+t('שימוש בקוד מכשיר','Use a device code')+'</button>'+
    '<p id="jerryInfo">'+t('שיחה קולית עם OpenAI דרך מינוי ChatGPT ב־Codex. ללא מצלמה או גישה לצ׳אטים.','Voice via Codex on your ChatGPT plan. No camera or chat access.')+'</p></div></section>';
-  const x=screen={model:savedChoice(modelKey,models)};
+  const x=screen={preview,model:savedChoice(modelKey,models)};
   for(const field of ['Status','Version','Picker','Caption','Who','Start','Mute','End','Setup','Cancel','Progress','Info','Code','Sound','Options','CallMode','Worlds','World','WorldMenu','AutoWorld','Model','Choices','Face'])x[field==='Model'?'modelButton':field.toLowerCase()]=by('jerry'+field);
   x.disclosure=x.info.textContent;
   const panel=(btn,el,open)=>{show(el,open);btn.setAttribute('aria-expanded',String(open))};
@@ -327,10 +327,10 @@
   for(const [i,b] of [...x.worlds.children].entries())b.onclick=()=>{
    world(i);try{localStorage.setItem(worldKey,String(i))}catch{}
   };
-  const pick=model=>{
+  const pick=(model,persist=true)=>{
    x.model=model;
    for(const b of [...x.picker.children,...x.choices.children])b.setAttribute('aria-pressed',String(b.dataset.model===model));
-   try{localStorage.setItem(modelKey,model)}catch{}
+   if(persist)try{localStorage.setItem(modelKey,model)}catch{}
   };
   for(const b of x.picker.children){
    const choice=b.cloneNode(true);x.choices.append(choice);
@@ -345,7 +345,7 @@
     x.status.textContent=x.model?t('בכפוף לזמינות בחשבון','Subject to account availability'):t('בחירת המודל של Codex','Codex chooses the model')
    }
   }
-  pick(x.model);
+  pick(x.model,!preview);
   const route=on=>x.callmode.setAttribute('aria-pressed',String(on));
   route(savedChoice(routeKey,['media','call'])==='call');
   x.callmode.onclick=e=>{
@@ -372,6 +372,7 @@
   };
   x.start.onclick=e=>{
    if(!e.isTrusted||!x.start.isConnected||x.start.hidden)return;
+   x.preview=false;
    if(x.tryAuto)x.picker.firstElementChild.click();
    deviceStory('call_connect');start()
   };
@@ -387,7 +388,10 @@
   document.body.setAttribute('data-web-modal','');
   // The trusted tap on the home cat is the call gesture. Native still
   // checks account, foreground, billing, current calls and mic permission.
-  if(native.jerryHasMic())start();
+  if(preview){
+   dialog.dataset.phase='preview';
+   x.status.textContent=t('תצוגה שקטה · המיקרופון כבוי','Silent preview · Mic off')
+  }else if(native.jerryHasMic())start();
   else{
    // A setup screen is not an active call. Permission and retry need a new tap.
    deviceStory('call_end');
@@ -400,6 +404,19 @@
   })
  }
  button.onclick=enter;
+ // Developer navigation renders the same stage without starting setup,
+ // asking for permissions, or simulating a tap on the real call button.
+ if(typeof deviceDevSurface!=='undefined')deviceDevSurface?.bindJerry({
+  open(){
+   if(screen||session||dialog.open||!button.isConnected||document.hidden||onCall()||call||voiceNote)return false;
+   try{openJerry(true);return !!(screen?.preview&&dialog.open&&!session)}
+   catch{close();return false}
+  },
+  dismiss(){
+   if(!screen?.preview||session||!dialog.open)return false;
+   close();return true
+  }
+ });
  function start(){
   if(session||!screen||screen.phase)return;
   screen.away=false;delete dialog.dataset.setup;

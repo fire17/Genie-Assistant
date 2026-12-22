@@ -113,6 +113,8 @@ final class UpdateFeed {
     static void fetch(String file,OutputStream out,int limit,String expected,BooleanSupplier active)throws IOException{
         fetch(file,limit,active,stream->{copy(stream,out,limit,expected,active);return null;});
     }
+    // Distinguish an explicit missing policy from a transport or stream failure.
+    static final class PolicyMissing extends IOException {}
     interface Reader<T,E extends Exception> { T read(InputStream stream)throws E; }
     // The request owns the stream even when a reader stops at a signed header.
     static <T,E extends Exception> T fetch(String file,int limit,BooleanSupplier active,Reader<T,E> reader)throws IOException,E{
@@ -137,6 +139,8 @@ final class UpdateFeed {
                     url=new URL(url,location);
                     continue;
                 }
+                if(status==404&&("control-v1.bin".equals(file)||"control-v1-reserve.bin".equals(file)))
+                    throw new PolicyMissing();
                 if(status!=200||connection.getContentLengthLong()>limit)throw new IOException();
                 try(InputStream stream=connection.getInputStream()){return reader.read(stream);}
             }finally{connection.disconnect();}
@@ -177,6 +181,9 @@ final class UpdateFeed {
         return matched==null?null:new UpdateFeed(apk.version,arm64,apk.bytes,apk.sha,apk.manifest,matched,expires);
     }
     static UpdateFeed latest(boolean arm64,BooleanSupplier active,String code)throws IOException{
+        return latest(arm64,active,code,v->1);
+    }
+    static UpdateFeed latest(boolean arm64,BooleanSupplier active,String code,java.util.function.IntUnaryOperator priority)throws IOException{
         if(code==null||!code.matches("GDU1-[0-9a-f]{64}"))return latest(arm64,active);
         UpdateFeed regular=null;
         try{regular=latest(arm64,active);}catch(IOException unavailable){/* Independent release. */}
@@ -187,7 +194,13 @@ final class UpdateFeed {
                 copy(in,buffer,DIRECT_LIMIT,null,active);
                 return direct(new String(buffer.toByteArray(),StandardCharsets.US_ASCII),arm64,code,System.currentTimeMillis()/1000L);
             });
-            if(selected!=null&&(regular==null||selected.version>regular.version))return selected;
+            if(selected!=null&&active.getAsBoolean()){
+                if(regular==null)return selected;
+                // An actionable offer beats a hidden preload. Compare versions
+                // only within one priority, preferring the normal feed on ties.
+                int directRank=priority.applyAsInt(selected.version),regularRank=priority.applyAsInt(regular.version);
+                if(directRank>regularRank||directRank==regularRank&&selected.version>regular.version)return selected;
+            }
         }catch(IOException unavailable){/* An optional channel cannot block a normal release. */}
         if(!active.getAsBoolean())throw new InterruptedIOException();
         if(regular==null)throw new IOException();

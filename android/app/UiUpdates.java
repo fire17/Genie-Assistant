@@ -14,7 +14,7 @@ final class UiUpdates {
     private static int verified,offset,trial;
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("qa-ui",Context.MODE_PRIVATE);}
     private static File page(Context c){return new File(c.getNoBackupFilesDir(),"chat.ui");}
-    private static String host(Context c)throws IOException{
+    static String host(Context c)throws IOException{
         byte[] bytes=new byte[64];
         try(DataInputStream in=new DataInputStream(c.getAssets().open("ui-host.txt"))){
             in.readFully(bytes);
@@ -22,7 +22,7 @@ final class UiUpdates {
         }
         return new String(bytes,StandardCharsets.US_ASCII);
     }
-    private static PublicKey key(Context c)throws Exception{
+    static PublicKey key(Context c)throws Exception{
         if(!UpdateFeed.PACKAGE.equals(c.getPackageName()))throw new IOException();
         PackageInfo pkg=c.getPackageManager().getPackageInfo(c.getPackageName(),PackageManager.GET_SIGNING_CERTIFICATES);
         Signature[] keys=pkg.signingInfo.getApkContentsSigners();
@@ -51,6 +51,11 @@ final class UiUpdates {
         }
         return v;
     }
+    static synchronized boolean restoreBundled(Context c,int flagged){
+        if(flagged<=0||version(c)!=flagged)return false;
+        discard(c,flagged);
+        return true;
+    }
     private static void discard(Context c,int failed){
         verified=trial=offset=0;
         page(c).delete();
@@ -60,6 +65,13 @@ final class UiUpdates {
     // confirms that the automatic transfer still has permission to activate.
     static final class Pending implements AutoCloseable {
         private File file;
+        private File cache;
+        void cache(File target){cache=target;}
+        boolean park(){
+            if(cache==null||file==null||!file.renameTo(cache))return false;
+            file=null;
+            return true;
+        }
         private int base,version,body;
         boolean activate(Context c,int requested){
             synchronized(UiUpdates.class){
@@ -86,6 +98,15 @@ final class UiUpdates {
             new File(dir,"ui.gz.part").delete(); // Left by an interrupted older updater.
             PublicKey key=key(c);
             String host=host(c);
+            if(pending!=null&&pending.cache!=null&&pending.cache.isFile()){
+                // A hidden file is inert. Recheck its signature, host, version and entire body before use.
+                try(FileInputStream in=new FileInputStream(pending.cache)){
+                    UiBundle held=UiBundle.verifyStored(in,key,host,feed.version);
+                    pending.base=(int)installed;pending.version=feed.version;
+                    pending.body=held.offset;pending.file=pending.cache;
+                    return true;
+                }catch(Exception invalid){pending.cache.delete();}
+            }
             UiBundle bundle=UpdateFeed.fetch("Genie-"+feed.version+".ui",UiBundle.MAX_WIRE,active,
                 wire->UiBundle.unpack(wire,tmp,key,host,feed.version,active));
             synchronized(UiUpdates.class){

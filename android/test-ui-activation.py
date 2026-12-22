@@ -129,8 +129,19 @@ class Activation {
             }
             assert !Files.exists(Path.of("chat.part"));
             expect(UiUpdates.open(app),11);
+            File hidden=new File("hidden.ui");
+            try(UiUpdates.Pending delayed=new UiUpdates.Pending()){
+                delayed.cache(hidden);
+                assert UiUpdates.stage(app,new UpdateFeed(12),10,()->true,delayed);
+                assert delayed.park();
+            }
+            assert hidden.isFile();
+            int before=UpdateFeed.requests;
+            expect(UiUpdates.open(app),11);
             try(UiUpdates.Pending approved=new UiUpdates.Pending()){
+                approved.cache(hidden);
                 assert UiUpdates.stage(app,new UpdateFeed(12),10,()->true,approved);
+                assert UpdateFeed.requests==before;
                 assert !approved.activate(app,13);
                 assert approved.activate(app,12);
             }

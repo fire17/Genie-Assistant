@@ -46,6 +46,7 @@ jobs:
           python3 -B android/test-updates.py
           python3 -B android/test-direct-updates.py
           python3 -B android/test-release-channel.py
+          python3 -B android/release_control_test.py
           python3 -B android/test-update-discovery.py
           python3 -B android/test-promotion-checks.py
           python3 -B android/test-gallery.py

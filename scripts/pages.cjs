@@ -1,7 +1,7 @@
 // The hosted build shares the phone UI and audio samples with the local app.
 // Disable local dispatch before any permission prompt or network attempt.
 const fs=require('node:fs'),path=require('node:path');
-module.exports=function pages(html) {
+module.exports=function pages(html,{demoOnly=false}={}) {
  function patch(from,to){
    if(typeof from==='string' ? !html.includes(from) : !from.test(html))throw Error('Missing Pages hook '+from);
    html=html.replace(from,()=>to)
@@ -55,6 +55,7 @@ module.exports=function pages(html) {
  patch("platform?'./irohman_web.js':'./device/irohman_web.js'",
   "platform?'./irohman_web.js':location.pathname.startsWith('/demo/')?'../device/irohman_web.js':'./device/irohman_web.js'");
  html=html.replace(/^[ \t]+$/gm,'');
+ if(demoOnly)return html;
  fs.mkdirSync(path.join(__dirname,'../docs/demo'),{recursive:true});
  fs.writeFileSync(path.join(__dirname,'../docs/demo/index.html'),html);
  require('./iphone.cjs')(html);

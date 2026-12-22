@@ -97,7 +97,7 @@ final class AppUpdates {
     }
     static boolean canRefresh(GenieChat chat){
         int staged=chat.getSharedPreferences("qa-ui",Context.MODE_PRIVATE).getInt("version",0);
-        return staged>chat.surface.currentPage()&&enabled(chat)&&!pausedEditing&&audioIdle(chat)&&!GenieSurface.synthetic();
+        return !DeviceDev.active(chat.surface)&&staged>chat.surface.currentPage()&&enabled(chat)&&!pausedEditing&&audioIdle(chat)&&!GenieSurface.synthetic();
     }
     static void resume(Activity activity){
         UpdateReturn.resumed(activity);
@@ -134,7 +134,7 @@ final class AppUpdates {
         return development(app)?DEVELOPMENT_INTERVAL:MINUTE;
     }
     private static boolean idle(GenieChat chat){
-        return chat.surface.releaseReady()&&chat.surface.idleInbox()&&quiet(chat);
+        return !DeviceDev.active(chat.surface)&&chat.surface.releaseReady()&&chat.surface.idleInbox()&&quiet(chat);
     }
     private static void check(){
         if(!(screen instanceof GenieChat)||!enabled(screen))return;
@@ -171,7 +171,7 @@ final class AppUpdates {
     }
     private static void clear(File dir,String keep){
         File[] files=dir.listFiles();
-        if(files!=null)for(File file:files)if(!file.getName().equals(keep))file.delete();
+        if(files!=null)for(File file:files)if(!file.getName().equals(keep)&&(keep==null||!file.getName().equals(keep+".ui")))file.delete();
     }
     private static void validate(PackageManager pm,File file,UpdateFeed feed,long current)throws IOException{
         PackageInfo info=pm.getPackageArchiveInfo(file.getPath(),PackageManager.GET_SIGNING_CERTIFICATES);
@@ -184,13 +184,27 @@ final class AppUpdates {
         if(!UpdateFeed.SIGNER.equals(signer(installed)))throw new IOException();
         ConnectivityManager network=app.getSystemService(ConnectivityManager.class);
         if(network==null||network.getActiveNetwork()==null)throw new IOException();
-        UpdateFeed feed=UpdateFeed.latest(ARM64,active,DirectUpdates.key(app));
+        ReleaseControlClient.refresh(app,active);
+        int page=UiUpdates.version(app);
+        if(active.getAsBoolean()&&ReleaseControlClient.recover(app,page))UiUpdates.restoreBundled(app,page);
+        long applied=Math.max(installed.getLongVersionCode(),UiUpdates.version(app));
+        UpdateFeed feed=UpdateFeed.latest(ARM64,active,DirectUpdates.key(app),version->{
+            if(version<=applied)return 0;
+            ReleaseControl.Decision action=ReleaseControlClient.decision(app,version,true);
+            return action==ReleaseControl.Decision.OFFER?2:action==ReleaseControl.Decision.STAGE?1:0;
+        });
         if(!active.getAsBoolean())throw new InterruptedIOException();
         if(feed.version<=installed.getLongVersionCode()){
             clear(UpdateProvider.directory(app),null);
             return null;
         }
-        return feed;
+        ReleaseControl.Decision action=ReleaseControlClient.decision(app,feed.version,true);
+        if(action==ReleaseControl.Decision.CANCELLED){
+            File dir=UpdateProvider.directory(app);
+            new File(dir,feed.name).delete();
+            new File(dir,feed.name+".ui").delete();
+        }
+        return action==ReleaseControl.Decision.OFFER||action==ReleaseControl.Decision.STAGE?feed:null;
     }
     static boolean background(Context app,BooleanSupplier running,Runnable done){
         if(!enabled(app)||checking||installing||screen!=null||!audioIdle(app)||GenieSurface.synthetic())return false;
@@ -202,6 +216,7 @@ final class AppUpdates {
     private static void remember(Context app,UpdateFeed feed){
         // An active OTA can be newer than the installed APK. Skip the write
         // entirely rather than persisting and clearing it on every poll.
+        if(feed!=null&&!ReleaseControlClient.offered(app,feed.version))feed=null;
         if(feed!=null&&screen instanceof GenieChat){
             GenieSurface surface=((GenieChat)screen).surface;
             if(surface.releaseReady()&&feed.version<=surface.currentPage())feed=null;
@@ -242,9 +257,10 @@ final class AppUpdates {
                 try{
                     if(active.getAsBoolean()&&!installing){
                         checkResult=reached?"current":"offline";
+                        if(origin==screen&&screen instanceof GenieChat&&restoreIfIdle((GenieChat)screen))return;
                         if(reached){
                             remember(app,feed);
-                            if(origin==screen&&screen instanceof GenieChat)autoInstall((GenieChat)screen);
+                            if(origin==screen&&screen instanceof GenieChat)autoInstall((GenieChat)screen,feed);
                             else if(screen!=null&&enabled(app)&&development(app))checkSoon();
                         }
                     }
@@ -255,10 +271,10 @@ final class AppUpdates {
         });
     }
     private static boolean quiet(Activity a){
-        if(a!=screen||!available()||!((GenieChat)a).surface.updateSafe())return false;
+        if(a!=screen||!available()||DeviceDev.active(((GenieChat)a).surface)||!((GenieChat)a).surface.updateSafe())return false;
         return keyboardClosed(a);
     }
-    private static boolean keyboardClosed(Activity a){
+    static boolean keyboardClosed(Activity a){
         WindowInsets i=a.getWindow().getDecorView().getRootWindowInsets();
         if(i==null)return false;
         return Build.VERSION.SDK_INT>=30?!i.isVisible(WindowInsets.Type.ime()):
@@ -284,7 +300,7 @@ final class AppUpdates {
                 ready=on?UpdateFeed.cached(state.getString(OFFER,null),base,pkg.lastUpdateTime,ARM64):null;
                 if(ready==null&&state.contains(OFFER))state.edit().remove(OFFER).apply();
             }
-            if(ready!=null&&!ready.newer(base,current))remember(chat,null);
+            if(ready!=null&&(!ready.newer(base,current)||!ReleaseControlClient.offered(chat,ready.version)))remember(chat,null);
             if(!state.contains(SEEN)){
                 // Existing installations upgrading to the first release with notes.
                 int previous=pkg.lastUpdateTime>pkg.firstInstallTime?0:base;
@@ -320,8 +336,19 @@ final class AppUpdates {
     private static void hold(Context app,UpdateFeed feed){
         prefs(app).edit().putString(HOLD,feed.name+":"+feed.sha).apply();
     }
-    private static void autoInstall(GenieChat chat){
+    private static boolean restoreIfIdle(GenieChat chat){
+        if(!ReleaseControlClient.recover(chat,chat.surface.currentPage())||!idle(chat)||UiUpdates.version(chat)!=0)return false;
+        remember(chat,null);
+        chat.recreate();
+        return true;
+    }
+    private static void autoInstall(GenieChat chat,UpdateFeed feed){
         deferred=false;
+        if(feed!=null&&ready==null&&feed.version>chat.surface.currentPage()&&
+                ReleaseControlClient.mayStage(chat,feed.version)&&idle(chat)){
+            preload(chat.getApplicationContext(),feed);
+            return;
+        }
         if(!enabled(chat)||!development(chat)||ready==null||held(chat,ready))return;
         if(permissionNeeded==ready.version&&!chat.getPackageManager().canRequestPackageInstalls())return;
         if(!idle(chat)){
@@ -335,7 +362,7 @@ final class AppUpdates {
         begin(chat,request,revision,false);
     }
     private static void begin(GenieChat chat,UpdateFeed request,int revision,boolean automatic){
-        if(installing||request==null||!enabled(chat)||
+        if(installing||request==null||!enabled(chat)||!ReleaseControlClient.offered(chat,revision)||
                 !request.matches(revision,UiUpdates.installed(chat),chat.surface.currentPage())||
                 !chat.surface.releaseReady())return;
         if(automatic&&(!development(chat)||!idle(chat)))return;
@@ -350,15 +377,16 @@ final class AppUpdates {
         failed=0;
         publish();
         worker.execute(()->{
+            UiUpdates.Pending pending=new UiUpdates.Pending();
+            boolean handed=false;
             try{
                 // Automatic requests arrive directly from a fresh foreground
                 // check. A manual tap might refer to a cached or superseded offer.
                 UpdateFeed feed=automatic?request:discover(app,active);
-                if(!request.sameApk(feed)){
+                if(!request.sameApk(feed)||!ReleaseControlClient.offered(app,revision)){
                     main.post(()->finish(app,token,feed,Result.CHANGED,null));
                     return;
                 }
-                UiUpdates.Pending pending=automatic?new UiUpdates.Pending():null;
                 Result result=prepare(app,feed,active,pending);
                 if(result==Result.APK&&(automatic||feed.direct)){
                     UpdateFeed latest=discover(app,active);
@@ -366,13 +394,48 @@ final class AppUpdates {
                         main.post(()->finish(app,token,latest,Result.CHANGED,null));
                         return;
                     }
-                }
-                main.post(()->{
+                }else if(result==Result.APK||result==Result.PAGE)ReleaseControlClient.refresh(app,active);
+                handed=main.post(()->{
                     try{finish(app,token,feed,result,pending);}
-                    finally{if(pending!=null)pending.close();}
+                    finally{pending.close();}
                 });
             }catch(Exception unavailable){
                 main.post(()->finish(app,token,request,Result.ERROR,null));
+            }finally{if(!handed)pending.close();}
+        });
+    }
+
+    // A staged release never reaches the visible offer or the activation path.
+    // Reuse only on a later foreground, authorized install after a fresh policy check.
+    private static void preload(Context app,UpdateFeed feed){
+        File dir=UpdateProvider.directory(app);
+        if(new File(dir,feed.name).isFile()||new File(dir,feed.name+".ui").isFile())return;
+        int token=generation;
+        automaticTransfer=installing=true;
+        wake(IDLE_RETRY);
+        worker.execute(()->{
+            BooleanSupplier active=new BooleanSupplier(){
+                private long next;
+                private boolean allowed;
+                public boolean getAsBoolean(){
+                    if(generation!=token)return false;
+                    // Avoid a system service round trip on every 32 KiB read.
+                    long now=SystemClock.elapsedRealtime();
+                    if(now>=next){
+                        allowed=ReleaseControlClient.mayStage(app,feed.version);
+                        next=now+1000;
+                    }
+                    return allowed;
+                }
+            };
+            try(UiUpdates.Pending pending=new UiUpdates.Pending()){
+                if(prepare(app,feed,active,pending)==Result.PAGE&&active.getAsBoolean())pending.park();
+            }catch(Exception unavailable){/* No visible offer or installer for a staged release. */}
+            finally{
+                main.post(()->{
+                    automaticTransfer=installing=false;
+                    if(token!=generation&&enabled(app))checkSoon();
+                });
             }
         });
     }
@@ -396,8 +459,9 @@ final class AppUpdates {
                 return Result.APK;
             }catch(IOException invalid){if(!apk.delete())throw invalid;}
         }
+        pending.cache(new File(dir,feed.name+".ui"));
         if(!feed.direct&&UiUpdates.stage(app,feed,current,active,pending))return Result.PAGE;
-        if(pending!=null&&!pm.canRequestPackageInstalls())return Result.PERMISSION;
+        if(automaticTransfer&&!pm.canRequestPackageInstalls()&&!ReleaseControlClient.mayStage(app,feed.version))return Result.PERMISSION;
         if(!active.getAsBoolean()||dir.getUsableSpace()<2L*feed.bytes)throw new IOException();
         File part=new File(dir,"download.apk");
         try{
@@ -415,6 +479,9 @@ final class AppUpdates {
         if(token!=generation||!enabled(app)||automatic&&!development(app)){
             if(automatic&&screen!=null&&enabled(app)&&development(app))checkSoon();
             publish();return;
+        }
+        if(feed!=null&&!ReleaseControlClient.offered(app,feed.version)){
+            remember(app,null);publish();return;
         }
         if(result!=Result.ERROR)checkResult="current";
         remember(app,feed);

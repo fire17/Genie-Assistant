@@ -9,7 +9,7 @@ import kotlinx.coroutines.sync.Semaphore
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicLong
 
-/** An authenticated presence channel. Only fixed status and one-time QA timing requests are valid. */
+/** The owner-authenticated presence stream accepts only fixed status and QA timing requests. */
 internal class Presence(
     private val secret: ByteArray,
     private val owner: String,
@@ -59,17 +59,27 @@ internal class Presence(
                 val ping = byteArrayOf(0,0,0,4,112,105,110,103)
                 val timing = byteArrayOf(0,0,0,4,116,105,109,101)
                 var greeted = false
-                while (currentCoroutineContext().isActive) {
-                    val request = withTimeout(55000) { recv.readExact(8u) }
-                    val requested = greeted && request.contentEquals(timing)
-                    require(requested || request.contentEquals(ping))
-                    val data = reply(requested)
-                    greeted = true
-                    require(data.size in 1..16384)
-                    withTimeout(7000) {
-                        send.writeAll(ByteBuffer.allocate(data.size+4).putInt(data.size).put(data).array())
-                    }
-                    lastPing.set(System.nanoTime())
+                coroutineScope {
+                    var development: Job?=null
+                    try {
+                        while (currentCoroutineContext().isActive) {
+                            val request = withTimeout(55000) { recv.readExact(8u) }
+                            val requested = greeted && request.contentEquals(timing)
+                            require(requested || request.contentEquals(ping))
+                            val data = reply(requested)
+                            if(!greeted)development=launch(Dispatchers.IO) {
+                                // A development fault never closes the original status channel.
+                                try { DeviceDevStream.listen(conn) }
+                                catch(_:Exception){ currentCoroutineContext().ensureActive() }
+                            }
+                            greeted = true
+                            require(data.size in 1..16384)
+                            withTimeout(7000) {
+                                send.writeAll(ByteBuffer.allocate(data.size+4).putInt(data.size).put(data).array())
+                            }
+                            lastPing.set(System.nanoTime())
+                        }
+                    } finally { development?.cancelAndJoin() }
                 }
             }
         }

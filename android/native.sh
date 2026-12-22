@@ -30,5 +30,5 @@ platform="$ANDROID_HOME/platforms/android-35/android.jar"
 classpath=$(printf '%s:' build/native/*.jar)
 java -cp 'build/tooling/*:build/native/*' org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
  -no-reflect -no-stdlib -jvm-target 1.8 -classpath "$classpath$platform" \
- -d "$classes" android/app/*.kt android/app/PhoneLink.java android/app/DebugStory.java android/app/StoryClock.java
+ -d "$classes" android/app/*.kt android/app/PhoneLink.java android/app/DebugStory.java android/app/StoryClock.java android/app/DeviceDev.java android/app/DeviceDevPage.java
 javac --release 8 -encoding UTF-8 -cp "$platform:build/lib/*:build/native/*:$classes" -d "$classes" android/app/*.java

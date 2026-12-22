@@ -331,7 +331,10 @@ class Channel(unittest.TestCase):
         self.assertIn('!enabled(chat)||!development(chat)||ready==null||held(chat,ready)', tap)
         self.assertIn('chat.surface.idleInbox()&&quiet(chat)', discovery)
         self.assertIn('!feed.direct&&UiUpdates.stage(', tap)
-        self.assertIn('if(pending!=null&&!pm.canRequestPackageInstalls())return Result.PERMISSION;', tap)
+        self.assertIn('if(automaticTransfer&&!pm.canRequestPackageInstalls()&&!ReleaseControlClient.mayStage(app,feed.version))return Result.PERMISSION;', tap)
+        self.assertIn('ReleaseControlClient.mayStage(chat,feed.version)&&idle(chat)', tap)
+        self.assertIn('if(!ReleaseControlClient.recover(chat,chat.surface.currentPage())||!idle(chat)', tap)
+        self.assertIn('if(feed!=null&&!ReleaseControlClient.offered(app,feed.version))', tap)
         self.assertIn('if(automatic){permissionNeeded=feed.version;', tap)
         self.assertIn('UpdateFeed.latest(', discovery)
         for forbidden in ['prepare(', 'UiUpdates.stage(', '.download(', 'startActivity(',

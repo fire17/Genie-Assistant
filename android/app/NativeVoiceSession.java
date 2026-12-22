@@ -18,6 +18,8 @@ final class NativeVoiceSession implements NativeVoicePeer.Sink, AutoCloseable {
         void offer(String sdp);
         void display(String type,String value);
         void fail(String reason);
+        default boolean monitorMic(){return false;}
+        default void samples(boolean mic,byte[] pcm,int rate,int channels){}
     }
 
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -55,6 +57,8 @@ final class NativeVoiceSession implements NativeVoicePeer.Sink, AutoCloseable {
             }
         });
     }
+    public boolean monitorMic(){return host.monitorMic();}
+    public void samples(boolean mic,byte[] pcm,int rate,int channels){host.samples(mic,pcm,rate,channels);}
     public void level(int percent){
         main.post(()->{
             if(!started()||hushed)return;
