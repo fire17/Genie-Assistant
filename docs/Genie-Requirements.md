@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-22 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 173/484 done · 90% complete · 266/479 good or verified
+**Current work** · 173/484 done · 90% complete · 267/479 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 70/276 done · 91% complete · 137/274 good or verified
+Rank 10 · P0 · 70/276 done · 91% complete · 138/274 good or verified
 
 ### Navigation and lists
 
@@ -162,7 +162,7 @@ Rank 5 · P0 · 24/34 done · 97% complete · 30/34 good or verified
 
 ### Inside a conversation
 
-Rank 4 · P0 · 10/25 done · 89% complete · 13/25 good or verified
+Rank 3 · P0 · 10/25 done · 89% complete · 13/25 good or verified
 
 - [ ] **R028 · P0 · #1 · 95% · Looks good** — Hide the dock in an open chat. Keep the Magic Line directly above the message field with no intervening channel selector, including during keyboard and route changes.
   - The send route no longer occupies space between the line and the input. Checked the shared Hebrew and English thread layouts and the packaged narrow keyboard layout. Earlier inset tests covered 12 width and navigation combinations. Recheck live transitions on phones. The Magic Line hit target and visual layer now follow Android window bounds immediately. Rotation and split-screen behavior still need a physical phone check.
@@ -270,7 +270,7 @@ Rank 6 · P0 · 9/24 done · 93% complete · 10/24 good or verified
 
 ### Wishes and call history
 
-Rank 2 · P0 · 1/7 done · 74% complete · 3/7 good or verified
+Rank 4 · P0 · 1/7 done · 74% complete · 4/7 good or verified
 
 - [x] **R038 · P2 · #7 · 100% · Looks good** — Organize wishes by type and distinguish agent work from finished assets. Include images, video, generated apps and a library.
   - Wish views include types, tasks, apps and a media library with sample content.
@@ -278,12 +278,12 @@ Rank 2 · P0 · 1/7 done · 74% complete · 3/7 good or verified
   - Status and task UI exist. Real reservation execution and independent completion checks remain open.
 - [ ] **R040 · P2 · #5 · 65% · Needs testing** — List recent and older calls with a path back to chat. Later, optionally open a scrollable half-screen conversation during live transcription.
   - Recent and older calls have chat links. The optional half-screen transcript is deferred.
-- [ ] **R471 · P0 · #1 · 90% · Needs testing** — Bring offline CallRec to Android Calls. Start or stop a local recording, arm one or more cellular calls, see signal and time, and keep a visible notification with Stop.
-  - The signed QA channel published builds 242 and 244. Synthetic tests cover one call in 15 minutes or an opt-in eight-hour session, separate files, SIM changes, cancellation during save, silence and WAV recovery. The recorder releases the mic between calls and never arms on restart. Check real devices, both sides, dual SIM and background limits. Persistent recording, external VoIP detection and audio source comparison remain open.
+- [ ] **R471 · P0 · #1 · 90% · Looks good** — Bring offline CallRec to Android Calls. Start or stop a local recording, arm one or more cellular calls, see signal and time, and keep a visible notification with Stop.
+  - The signed QA channel published builds 242, 244 and 245. Both APK signatures and the paired UI match for 245. Synthetic tests cover one call in 15 minutes or an opt-in eight-hour session, separate files, SIM changes, cancellation during save, silence and WAV recovery. The recorder releases the mic between calls and never arms on restart. Check real devices, both sides, dual SIM and background limits. Persistent recording, external VoIP detection and audio source comparison remain open.
 - [ ] **R472 · P0 · #2 · 93% · Looks good** — Record audio from both sides of an active WhatsApp call in Genie only on explicit request. Preserve mute and stop at hangup.
   - Go and Java tests verify exact call routing, notification mute, PCM mix and stale call rejection. Packaged UI tests exercise start, cancel, stop and rotation. Verify audio, interruptions and notification controls on hardware.
 - [ ] **R473 · P1 · #4 · 92% · Looks good** — Keep a compact, offline Calls library with playback, search, labels, notes, favorites, sharing, removal and import of earlier CallRec audio.
-  - Synthetic tests cover RTL and narrow screens, seek and speed, sorting, notes, legacy filenames, library refresh and interrupted import cleanup. Verify the original Android share sheet, document picker and playback with the system decoder. The private library uses no backup or network sync.
+  - The signed 245 ARM64 page passed isolated Hebrew and English tests at 390 and 320 pixels for playback, consent, editing and deletion. Library fixtures cover legacy names and interrupted imports. Verify the original Android share sheet, document picker and playback with the system decoder. The private library uses no backup or network sync.
 - [ ] **R474 · P2 · #6 · 30% · Needs testing** — Keep transcription manual and replaceable. Defer connecting a transcription provider until one is selected. Preserve the preference for the linked ChatGPT plan.
   - A disabled interface accepts only an explicit single-use request. Offline tests cover cancellation and refusing background requests. No transcription engine, account access or audio upload is enabled. Live transcripts, summaries and transcript navigation are deferred.
 
@@ -610,7 +610,7 @@ Rank 1 · P0 · 19/158 done · 90% complete · 61/157 good or verified
 
 ### AI provider chats
 
-Rank 3 · P0 · 6/26 done · 91% complete · 18/25 good or verified
+Rank 2 · P0 · 6/26 done · 91% complete · 18/25 good or verified
 
 - [x] **R363 · P1 · #23 · 100% · Verified** — Open a new agent conversation from Genie using a paired, owner-operated subscription host and a separate sign-in for each supported provider.
   - Packaged phone flows exercised in both directions through real Python routing and a simulated transport. Real private loopback pairing and a live Codex turn passed separately. Physical phone pairing remains a user step.
@@ -661,7 +661,7 @@ Rank 3 · P0 · 6/26 done · 91% complete · 18/25 good or verified
 - [ ] **R421 · P1 · #13 · 95% · Needs testing** — Show a live nested list of subagents beneath each agent. Keep archived children in an expandable row at the top of each nonempty archive, with current state and parent relationships intact.
   - The updated Codex connector streams scoped status and archive changes and reconciles every six seconds in the foreground. A synthetic WebSocket server verified the event path. English and Hebrew tests on the published Android 216 UI verified nested archives, touch targets, filters, folding, disconnection and empty lists. Check live pairing on a physical phone. Older connectors need an update. Providers without a hierarchy feed remain unsupported.
 - [ ] **R475 · P1 · #14 · 94% · Looks good** — Open SuperGenie from New chat and AI providers on Android. Use the phone's ChatGPT subscription, shared composer and separate resumable coordination rooms. Keep execution, grants and other conversations outside this mode. Leave the Magic button unchanged.
-  - Hebrew and English fixtures cover setup, no send on open, explicit media, drafts, interruption, safe retry and room isolation. SQLite and subscription tests cover ownership, migration, long histories and the separate outbound instruction. No automatic worker access. Verify on a physical phone with a live subscription.
+  - The signed 245 ARM64 page passed Hebrew and English fixtures for setup, no send on open, explicit media, drafts, interruption, safe retry and room isolation. An account change invalidates drafts and retries, including unsent rooms. SQLite and subscription tests cover ownership, migration, long histories and the separate outbound instruction. No automatic worker access. Verify on a physical phone with a live subscription.
 - [x] **R476 · P2 · #26 · 100% · Verified** — Offer a clearly fictional SuperGenie practice exercise with independent goals, corrections, revocation and device handoff, without signing in or sending data.
   - Packaged Hebrew and English tests exercise the local picnic and project update, a third goal, changing a decision without restoring a grant, a simulated transfer and reopening with a fresh state. No live accounts, tools or network requests.
 
@@ -1192,7 +1192,7 @@ Rank 5 · P1 · 0/3 done · 77% complete · 3/3 good or verified
 - [ ] **V021 · P1 · #2 · 62% · Looks good** — Let each person request new features or change their own experience from inside Genie.
   - An opted-in foreground Codex chat can preview a constrained visual request. Typed properties cover colors, text, bubbles, spacing, backgrounds and the inbox preview. Other feature requests and code changes remain separate. Check a live paired phone after both ends update.
 - [ ] **R-UI-STREAM · P1 · #3 · 85% · Looks good** — Stream successive UI changes from a phone-started Realtime session to one client, selected clients or all eligible clients. Use a reusable mechanism for UI components, starting with moving the inbox selector while viewing the inbox. Preserve independent personal defaults after official updates.
-  - A shared editor catalog covers eight visual properties including Android selector placement. Synthetic tests cover consecutive frames on a visible inbox, restoration, stale edits, group opt-in, scoped delivery, expiry and revocation. The installed helper and the signed 244 UI acknowledged six successive position edits per language over an isolated transport, then closed the session. Packaged Hebrew and English tests verify local two-pixel nudges, bounds, undo via saved revisions and no extra network message. Relative peer commands require an updated helper. Additional component coverage, cross-host targeting and a physical phone session are pending.
+  - A shared editor catalog covers eight visual properties including Android selector placement. Synthetic tests cover consecutive frames on a visible inbox, restoration, stale edits, group opt-in, scoped delivery, expiry and revocation. The installed helper and the signed 244 UI acknowledged six successive position edits per language over an isolated transport, then closed the session. The signed 245 ARM64 page passed Hebrew and English tests for local two-pixel nudges, bounds, undo via saved revisions and no extra network message. Relative peer commands require an updated helper. Additional component coverage, cross-host targeting and a physical phone session are pending.
 
 ## Independent Genie and managed organizations
 

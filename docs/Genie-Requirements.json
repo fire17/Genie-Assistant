@@ -940,9 +940,9 @@
               "id": "R471",
               "request": "Bring offline CallRec to Android Calls. Start or stop a local recording, arm one or more cellular calls, see signal and time, and keep a visible notification with Stop.",
               "progress": 90,
-              "quality": "test",
+              "quality": "good",
               "priority": 0,
-              "note": "The signed QA channel published builds 242 and 244. Synthetic tests cover one call in 15 minutes or an opt-in eight-hour session, separate files, SIM changes, cancellation during save, silence and WAV recovery. The recorder releases the mic between calls and never arms on restart. Check real devices, both sides, dual SIM and background limits. Persistent recording, external VoIP detection and audio source comparison remain open."
+              "note": "The signed QA channel published builds 242, 244 and 245. Both APK signatures and the paired UI match for 245. Synthetic tests cover one call in 15 minutes or an opt-in eight-hour session, separate files, SIM changes, cancellation during save, silence and WAV recovery. The recorder releases the mic between calls and never arms on restart. Check real devices, both sides, dual SIM and background limits. Persistent recording, external VoIP detection and audio source comparison remain open."
             },
             {
               "id": "R472",
@@ -958,7 +958,7 @@
               "progress": 92,
               "quality": "good",
               "priority": 1,
-              "note": "Synthetic tests cover RTL and narrow screens, seek and speed, sorting, notes, legacy filenames, library refresh and interrupted import cleanup. Verify the original Android share sheet, document picker and playback with the system decoder. The private library uses no backup or network sync."
+              "note": "The signed 245 ARM64 page passed isolated Hebrew and English tests at 390 and 320 pixels for playback, consent, editing and deletion. Library fixtures cover legacy names and interrupted imports. Verify the original Android share sheet, document picker and playback with the system decoder. The private library uses no backup or network sync."
             },
             {
               "id": "R474",
@@ -2443,7 +2443,7 @@
               "progress": 94,
               "quality": "good",
               "priority": 1,
-              "note": "Hebrew and English fixtures cover setup, no send on open, explicit media, drafts, interruption, safe retry and room isolation. SQLite and subscription tests cover ownership, migration, long histories and the separate outbound instruction. No automatic worker access. Verify on a physical phone with a live subscription."
+              "note": "The signed 245 ARM64 page passed Hebrew and English fixtures for setup, no send on open, explicit media, drafts, interruption, safe retry and room isolation. An account change invalidates drafts and retries, including unsent rooms. SQLite and subscription tests cover ownership, migration, long histories and the separate outbound instruction. No automatic worker access. Verify on a physical phone with a live subscription."
             },
             {
               "id": "R476",
@@ -4136,7 +4136,7 @@
               "progress": 85,
               "quality": "good",
               "priority": 1,
-              "note": "A shared editor catalog covers eight visual properties including Android selector placement. Synthetic tests cover consecutive frames on a visible inbox, restoration, stale edits, group opt-in, scoped delivery, expiry and revocation. The installed helper and the signed 244 UI acknowledged six successive position edits per language over an isolated transport, then closed the session. Packaged Hebrew and English tests verify local two-pixel nudges, bounds, undo via saved revisions and no extra network message. Relative peer commands require an updated helper. Additional component coverage, cross-host targeting and a physical phone session are pending."
+              "note": "A shared editor catalog covers eight visual properties including Android selector placement. Synthetic tests cover consecutive frames on a visible inbox, restoration, stale edits, group opt-in, scoped delivery, expiry and revocation. The installed helper and the signed 244 UI acknowledged six successive position edits per language over an isolated transport, then closed the session. The signed 245 ARM64 page passed Hebrew and English tests for local two-pixel nudges, bounds, undo via saved revisions and no extra network message. Relative peer commands require an updated helper. Additional component coverage, cross-host targeting and a physical phone session are pending."
             }
           ]
         }
