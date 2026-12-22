@@ -1,0 +1,152 @@
+// Loop back two real WebRTC peers using Chromium's synthetic microphone.
+// No accounts, calls to a provider, persisted transcripts or real recording.
+const assert=require('node:assert/strict'),{chromium}=require('playwright-core');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {execFileSync}=require('node:child_process');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cat-rtc-'));
+function host(){
+ Object.assign(window,{offers:0,starts:0,stops:0,tracks:[],answers:0,plays:0,setup:0,requested:'',receiveAudio:false});
+ window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,
+  overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){}};
+ const capture=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+ navigator.mediaDevices.getUserMedia=async options=>{
+  if(options.video||!options.audio)throw Error('Not audio only');
+  const stream=await capture(options);tracks.push(...stream.getTracks());
+  if(window.delayMic)await new Promise(r=>window.releaseMic=r);
+  return stream
+ };
+ const play=HTMLMediaElement.prototype.play;
+ HTMLMediaElement.prototype.play=function(){
+  if(this.srcObject?.getAudioTracks().length)plays++;
+  return play.call(this)
+ };
+ window.GenieProviders={
+  request(id,msg){
+   if(JSON.parse(msg).op==='manage')setup++;
+   else queueMicrotask(()=>window.genieProviderReply?.(id,'{"error":"offline"}'))
+  },
+  jerryHasMic(){return !window.needMic},
+  jerryStart(id,model){
+   window.key=id;starts++;requested=model;
+   queueMicrotask(()=>genieJerryEvent(id,window.failure?'end':'ready',window.failure||''))
+  },
+  async jerryOffer(id,sdp,profile){
+   offers++;window.paper=profile.includes('ג׳רי')&&profile.includes('הנייר');
+   const p=window.peer=new RTCPeerConnection({iceServers:[]});
+   p.ondatachannel=e=>{
+    const dc=e.channel;window.channel=dc.label;
+    dc.onopen=()=>{
+     document.getElementById('jerryMute').click();
+     window.mutedDuringSetup=tracks.at(-1).enabled===false;
+     dc.send(JSON.stringify({type:'session.started',session:{model:window.reported}}))
+    }
+   };
+   p.ontrack=e=>{window.receiveAudio=e.track.kind==='audio'};
+   await p.setRemoteDescription({type:'offer',sdp});
+   const sample=await capture({audio:true});window.sample=sample;
+   p.addTrack(sample.getAudioTracks()[0],sample);
+   await p.setLocalDescription(await p.createAnswer());
+   if(p.iceGatheringState!=='complete')await new Promise(resolve=>{p.onicegatheringstatechange=()=>{if(p.iceGatheringState==='complete')resolve()}});
+   answers++;genieJerryEvent(id,'answer',p.localDescription.sdp)
+  },
+  jerryStop(){stops++;window.peer?.close();window.sample?.getTracks().forEach(t=>t.stop())}
+ };
+}
+async function check(browser,html,width,height,dir){
+ const p=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true});
+ p.setDefaultTimeout(6500);
+ const errors=[],urls=[];
+ p.on('pageerror',e=>{errors.push(e.message);console.error(e.message.slice(0,160))});
+ await p.route('**/*',r=>{
+  if(r.request().resourceType()==='document')return r.fulfill({contentType:'text/html',body:html});
+  urls.push(r.request().url());return r.abort()
+ });
+ const q=name=>p.locator('#jerry'+name),tap=name=>q(name).tap();
+ const snap=async name=>{if(process.env.CAT_SHOTS)await p.screenshot({path:path.join(process.env.CAT_SHOTS,dir+width+name+'.png')})};
+ try{
+  await p.addInitScript(host);
+  await p.goto('https://example.invalid/?phone&messages');
+  await p.evaluate(([w,h,d])=>{document.getElementById('stage').dir=d;deviceInsets(w,h,24,16,0)},[width,height,dir]);
+  await q('Key').waitFor();
+  await p.waitForTimeout(220);
+  await snap('bar');
+  assert(await q('Key').evaluate(el=>{
+   const r=el.getBoundingClientRect();
+   return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+  }));
+  const clips=await p.evaluate(()=>Array.from(document.querySelectorAll('#inbox .titlebar button, #boxTitle, #inbox .lookup')).filter(e=>!e.hidden&&e.offsetWidth).map(e=>{
+   const r=e.getBoundingClientRect();return [e.id||e.className,Math.round(r.x),Math.round(r.right),Math.round(r.y)]
+  }));
+  if(process.env.CAT_SHOTS)console.log(width,dir,JSON.stringify(clips).slice(0,320));
+  await tap('Key');
+  await q('Live').waitFor();
+  await snap('open');
+  await q('Start').evaluate(e=>e.click());
+  assert.deepEqual(await p.evaluate(()=>[starts,tracks.length,offers]),[0,0,0]);
+  assert(await q('Live').evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1),'Dialog overflow');
+  await p.evaluate(()=>window.failure='signin');await tap('Start');await q('Setup').waitFor();
+  assert.equal(await p.evaluate(()=>tracks.length),0);
+  await q('Setup').evaluate(e=>e.click());assert.equal(await p.evaluate(()=>setup),0);
+  await tap('Setup');assert.equal(await p.evaluate(()=>setup),1);
+  await p.evaluate(()=>{window.failure='';window.needMic=true});await tap('Key');await tap('Start');
+  await p.waitForFunction(()=>tracks.length===1&&tracks[0].readyState==='ended');
+  assert.equal(await p.evaluate(()=>offers),0);
+  await p.evaluate(()=>{window.needMic=false;window.reported='gpt-live-1.2'});
+  await p.getByRole('button',{name:'Live 1.2',exact:true}).tap();
+  await tap('Start');await q('Mute').waitFor();
+  assert.deepEqual(await p.evaluate(()=>[requested,channel,receiveAudio,plays,answers,paper]),['gpt-live-1.2','oai-events',true,1,1,!!process.env.GENIE_JERRY_PROFILE]);
+  assert.equal(await q('Version').textContent(),'gpt-live-1.2');
+  assert(await p.evaluate(()=>mutedDuringSetup&&tracks.at(-1).enabled));
+  await p.waitForFunction(async()=>{
+   const stats=Array.from((await peer.getStats()).values());
+   return stats.some(i=>i.type==='inbound-rtp'&&i.bytesReceived>0)&&stats.some(i=>i.type==='outbound-rtp'&&i.bytesSent>0)
+  });
+  await p.evaluate(()=>{
+   genieJerryEvent(key,'userDelta','שלום');genieJerryEvent(key,'assistantDone','Meow <b>היי</b>');
+   genieJerryEvent('wrong','end','ended')
+  });
+  assert.equal(await q('Caption').textContent(),'Meow <b>היי</b>');
+  await p.evaluate(d=>genieJerryEvent(key,'assistantDone',d==='rtl'?'מיאו! שומעים אותי?':'Meow! Can you hear me?'),dir);
+  await snap('live');await tap('Mute');assert.equal(await p.evaluate(()=>tracks.at(-1).enabled),false);
+  await tap('Mute');assert.equal(await p.evaluate(()=>tracks.at(-1).enabled),true);
+  await tap('End');assert(await p.evaluate(()=>tracks.every(t=>t.readyState==='ended')&&peer.connectionState==='closed'));
+  assert.equal(await q('Caption').textContent(),'');
+  await p.evaluate(()=>{window.delayMic=true;window.old=key});
+  await tap('Start');await p.waitForFunction(()=>window.releaseMic!==undefined);
+  await p.evaluate(()=>{window.deviceBack();releaseMic();genieJerryEvent(old,'assistantDone','wrong')});
+  await p.waitForFunction(()=>tracks.every(t=>t.readyState==='ended'));
+  assert.equal(await p.evaluate(()=>offers),1);
+  await p.evaluate(()=>{window.delayMic=false;window.reported=undefined});
+  await tap('Key');await tap('Start');await q('Mute').waitFor();
+  assert.equal(await p.evaluate(()=>requested),'');
+  assert(!/1[.]2/.test(await q('Version').textContent()));
+  await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+  assert(await p.evaluate(()=>tracks.every(t=>t.readyState==='ended')&&peer.connectionState==='closed'));
+  await tap('Key');await p.getByRole('button',{name:'Live 1.1',exact:true}).tap();await tap('Start');
+  await q('Mute').waitFor();
+  assert.equal(await p.evaluate(()=>requested),'gpt-live-1.1');
+  assert.match(await q('Version').textContent(),/Requested|התבקש/);
+  await p.evaluate(()=>deviceEvent('pause',''));
+  await q('Live').waitFor({state:'hidden'});
+  assert(await p.evaluate(()=>tracks.every(t=>t.readyState==='ended')&&peer.connectionState==='closed'));
+  await p.evaluate(()=>window.reported='gpt-live-1.1');
+  await tap('Key');await p.getByRole('button',{name:'Live 1.2',exact:true}).tap();await tap('Start');
+  await q('Start').waitFor();
+  assert.match(await q('Status').textContent(),/unavailable|אינם זמינים/);
+  assert(await p.evaluate(()=>tracks.every(t=>t.readyState==='ended')&&peer.connectionState==='closed'&&offers===4&&mutedDuringSetup&&!tracks.at(-1).enabled));
+  await p.evaluate(()=>document.querySelector('#stage').setAttribute('data-wa-screen','calling'));
+  await q('Live').waitFor({state:'hidden'});
+  assert.deepEqual(errors,[]);assert.deepEqual(urls,[]);
+  console.log('Jerry voice passed',dir,width,height)
+ }finally{await p.close()}
+}
+(async()=>{
+ let browser;
+ try{
+  const out=path.join(dir,'test.html');
+  execFileSync(process.execPath,['android/pack.cjs',out]);
+  const html=fs.readFileSync(out,'utf8');
+  browser=await chromium.launch({channel:'chrome',args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--mute-audio']});
+  for(const test of [[390,844,'rtl'],[320,650,'ltr'],[650,320,'rtl'],[840,390,'ltr']])await check(browser,html,...test)
+ }finally{await browser?.close();fs.rmSync(dir,{recursive:true,force:true})}
+})().catch(e=>{console.error(e);process.exitCode=1});

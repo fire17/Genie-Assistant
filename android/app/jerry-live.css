@@ -1,0 +1,52 @@
+#stage #glass #inbox .titlebar:has(#jerryKey):has(#exitChat[hidden]):has(#chatKinds:not([hidden])):has(#inboxMore:not([hidden])){gap:3px;padding-inline:9px 6px}
+#stage #glass #inbox .titlebar:has(#jerryKey):has(#exitChat[hidden]):has(#chatKinds:not([hidden])):has(#inboxMore:not([hidden])) #boxTitle{margin-inline-end:0}
+#stage #glass #inbox #jerryKey{flex:none;width:39px;height:42px;display:grid;place-items:center;background:none;border:0;padding:0;margin-inline-end:auto;touch-action:manipulation}
+#stage #glass #inbox #jerryKey svg{width:31px;height:31px;stroke:none;filter:drop-shadow(0 2px 3px #0b172866);transition:scale .18s}
+#jerryKey:active svg{scale:.88}
+#stage #glass #inbox:has(#inboxMore[hidden],#exitChat:not([hidden]),#chatKinds[hidden]) #jerryKey{display:none}
+#stage.landscape #glass #inbox:has(#jerryKey):has(#exitChat[hidden]):has(#chatKinds:not([hidden])) .lookup{inset-inline-start:134px}
+#stage.landscape #glass #inbox:has(#jerryKey):has(#exitChat[hidden]):has(#magicButton:not([hidden])) .lookup{inset-inline-start:184px}
+#jerryLive{position:fixed;box-sizing:border-box;inset:0;width:min(90vw,380px);height:fit-content;max-width:none;max-height:calc(100dvh - 56px);overflow:auto;
+ margin:auto;padding:0;border-radius:34px;background:radial-gradient(ellipse at 20% -5%,#244f60,transparent 59%),linear-gradient(145deg,#1a273c,#211f3c);
+ color:#f9fcff;border:1px solid #cef8ff3b;box-shadow:0 24px 68px #07132696;text-align:center;font-family:system-ui,sans-serif;color-scheme:dark}
+#jerryLive::backdrop{background:#070f21a8;backdrop-filter:blur(12px)}
+#jerryLive [hidden],#jerryLive :is(#jerryVersion,#jerryWho):empty{display:none}
+#jerryLive section{display:flex;align-items:center;flex-direction:column;gap:19px;padding:32px 21px 22px}
+#jerryLive button{display:grid;place-items:center;min-height:42px;color:inherit;line-height:1.2;font:600 15px system-ui,sans-serif;border:0;background:#f5faff14;border-radius:99px;padding:0;touch-action:manipulation}
+#jerryLive button:focus-visible{outline:2px solid #a1fff3;outline-offset:3px}
+#jerryLive button:active{filter:brightness(.84)}
+#jerryLive #jerryClose{position:absolute;inset-block-start:12px;inset-inline-end:12px;width:42px;font:300 26px system-ui,sans-serif;z-index:1}
+#jerryFace{position:relative;isolation:isolate;display:grid;place-items:center;flex:none;width:clamp(105px,min(44vw,25dvh),178px);aspect-ratio:1;border-radius:50%;
+ background:radial-gradient(circle at 48% 32%,#fff3d4,#ffd4a2 77%);box-shadow:0 0 0 1px #fff6,0 6px 36px #0b102a45}
+#jerryFace::before{position:absolute;content:"";inset:-6px;border:1px solid #fff9db63;border-radius:50%;z-index:-1}
+#jerryLive[data-phase=active] #jerryFace::before{border:2px solid #84ffe4;box-shadow:0 0 19px #98ffe66e;transform:scale(calc(1 + var(--power,0)*.09));transition:transform 90ms}
+#jerryFace img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+#jerryFace svg{width:85%;height:85%}
+#jerryBody{width:100%;min-width:0}
+#jerryLive h2{margin:0;font:700 29px/1.25 system-ui,sans-serif}
+#jerryLive p{font-size:12px;line-height:1.45;color:#c7d2e4;margin:14px auto 0;max-width:32ch}
+#jerryStatus{font-size:15px;margin:4px 0;color:#affae9}
+#jerryVersion{font-size:12px;opacity:.84}
+#jerryPicker:not([hidden]),#jerryActions{display:flex;align-items:center;gap:5px;margin:19px auto 0}
+#jerryPicker{border-radius:28px;background:#09132769;padding:4px}
+#jerryLive #jerryPicker button{flex:1;min-width:0;font-size:13px;background:none;color:#e0e4f5}
+#jerryLive #jerryPicker [aria-pressed=true]{color:white;background:#40536e;box-shadow:0 1px 4px #0c12274a,inset 0 0 0 1px #ffe3b448}
+#jerryLive #jerryActions button{min-height:49px;flex:1;font-size:16px}
+#jerryLive :is(#jerryStart,#jerrySetup){color:#12253e;background:linear-gradient(115deg,#81f7ec,#c6dbff 56%,#f9d7ec)}
+#jerryLive #jerryEnd{background:#c03452}
+#jerryLive #jerryMute[aria-pressed=true]{background:#f3f5ff;color:#15233d}
+#jerryWords{display:none}
+#jerryLive[data-phase=active] #jerryWords{display:block;min-height:3em;max-height:4.5em;overflow:auto;overflow-wrap:anywhere;line-height:1.45;margin-top:12px;user-select:text}
+#jerryWho{color:#ffcd91;margin-inline-end:.4em}
+@media(orientation:landscape) and (max-height:520px){
+ #jerryLive{width:min(92vw,660px);border-radius:26px}
+ #jerryLive section{flex-direction:row;gap:5vw;padding:14px 5vw}
+ #jerryFace{width:min(25vw,48dvh)}
+ #jerryLive h2{font-size:23px}
+ #jerryLive p{font-size:11px;margin-top:7px;max-width:42ch}
+ #jerryPicker:not([hidden]),#jerryActions{margin-top:9px}
+ #jerryLive[data-phase=active] #jerryWords{margin-top:5px;max-height:3em}
+}
+@media(prefers-reduced-motion:reduce){
+ #jerryLive[data-phase=active] #jerryFace::before{transform:none;transition:none}
+}

@@ -36,7 +36,7 @@ final class ChatArtwork extends InputStream {
             String url = request.getUrl().toString(), mime;
             switch (url) {
                 case PREFIX+"home.webp": case PREFIX+"backdrop.webp": mime = "image/webp"; break;
-                case PREFIX+"sun.png": mime = "image/png"; break;
+                case PREFIX+"sun.png": case PREFIX+"jerry.png": mime = "image/png"; break;
                 case PREFIX+"opal1.jpg": case PREFIX+"opal2.jpg": case PREFIX+"opal3.jpg":
                 case PREFIX+"poster.jpg": mime = "image/jpeg"; break;
                 case PREFIX+"opal.mp4": mime = "video/mp4"; break;

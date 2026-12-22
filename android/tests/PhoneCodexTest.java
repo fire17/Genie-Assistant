@@ -409,8 +409,49 @@ public final class PhoneCodexTest {
         blocked("unsafe",()->PhoneCodexTunnel.destination(bytes("CONNECT chatgpt.com:443 HTTP/1.1"+end),"mismatch"));
         blocked("unsafe",()->PhoneCodexTunnel.destination(bytes("CONNECT chatgpt.com:443 HTTP/1.1\r\n\r\n"),secret));
     }
+    private static void jerry()throws Exception {
+        String sdp="v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n";
+        for(String model:new String[]{"","gpt-live-1.1","gpt-live-1.2"}){
+            Wire w=new Wire().prepare().recheck(limits())
+                .packet(event("thread/realtime/sdp",obj("threadId","other","sdp","WRONG")))
+                .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+                .result(obj()).packet(event("thread/realtime/started",obj("threadId",THREAD,"version","v3")))
+                .packet(obj("id","forbidden","method","item/tool/call","params",obj()))
+                .packet(event("thread/realtime/transcript/delta",obj("threadId",THREAD,"role","user","delta","היי")))
+                .packet(event("thread/realtime/transcript/done",obj("threadId","other","role","assistant","text","no")))
+                .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text","Meow")))
+                .packet(event("thread/realtime/closed",obj("threadId",THREAD)));
+            List<String> events=new ArrayList<>();
+            w.server().live(owner(),CWD,model,sdp,"",new PhoneCodexProtocol.Live(),(k,v)->events.add(k+v));
+            check(events.equals(Arrays.asList("answer"+sdp,"userDeltaהיי","assistantDoneMeow")));
+            check(w.response("forbidden").has("error"));
+            JSONObject start=w.sent("thread/realtime/start");
+            check(start.optString("version").equals("v3")&&start.getString("outputModality").equals("audio")
+                && start.optString("model").equals(model)&&model.isEmpty()!=start.has("model")
+                && start.getJSONObject("transport").getString("sdp").equals(sdp)
+                && start.getJSONObject("transport").getString("type").equals("webrtc")
+                && !start.getBoolean("includeStartupContext")&&!start.getBoolean("flushTranscriptTailOnSessionEnd")
+                && start.getBoolean("clientManagedHandoffs")&&start.getJSONArray("initialItems").length()==1
+                && start.getString("prompt").contains("ג׳רי")&&start.getString("prompt").equals(start.getJSONArray("initialItems").getJSONObject(0).getString("text")));
+            check(w.sent("thread/start").getBoolean("ephemeral")&&w.sent("thread/realtime/stop").getString("threadId").equals(THREAD));
+            check(!w.output.toString("UTF-8").contains("turn/start"));
+        }
+        PhoneCodexProtocol.LiveSink none=(k,v)->{throw new AssertionError();};
+        PhoneCodexProtocol.Live st=new PhoneCodexProtocol.Live();
+        blocked("invalid",()->new Wire().init().server().live(owner(),CWD,"other",sdp,"",st,none));
+        blocked("invalid",()->new Wire().init().server().live(owner(),CWD,"",sdp+"m=video 9\r\n","",st,none));
+        blocked("invalid",()->new Wire().init().server().live(owner(),CWD,"",sdp,"inject",st,none));
+        blocked("account",()->new Wire().prepare().server().live("other",CWD,"",sdp,"",st,none));
+        Wire rejected=new Wire().prepare().recheck(limits());
+        rejected.packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+            .packet(obj("id",++rejected.seq,"error",obj("code",-1)));
+        blocked("unsupported",()->rejected.server().live(owner(),CWD,"gpt-live-1.2",sdp,"",st,none));
+        check(rejected.output.toString("UTF-8").split("thread/realtime/start",-1).length==2);
+        st.cancel();
+        blocked("cancelled",()->new Wire().init().server().live(owner(),CWD,"",sdp,"",st,none));
+    }
     public static void main(String[] args) throws Exception {
-        billing(); login(); conversations(); models(); workspace(); media(); largeEcho(); transport();
-        System.out.println("Phone Codex checks passed for account, billing, login, session, workspace RPC, models, effort, images, audio, final message and transport");
+        billing(); jerry(); login(); conversations(); models(); workspace(); media(); largeEcho(); transport();
+        System.out.println("Phone Codex checks passed for live cat voice, account, billing, login, session, workspace RPC, models, effort, images, audio, final message and transport");
     }
 }

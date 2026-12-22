@@ -1,5 +1,13 @@
 [
   {
+    "version": 251,
+    "title": {"he": "שיחה חיה עם ג׳רי", "en": "Talk to Jerry"},
+    "changes": {
+      "he": ["באנדרואיד, לחצו על החתול בראש רשימת השיחות כדי לפתוח את ג׳רי. המיקרופון מופעל רק בלחיצה נוספת.", "השיחה משתמשת בחשבון Codex שבטלפון. אפשר להשאיר את הבחירה אוטומטית או לבקש Live 1.1 או 1.2 לפי זמינות בחשבון."],
+      "en": ["Tap the cat at the top of the Android inbox to open Jerry. The microphone waits for a separate tap.", "Use the Codex account on your phone. Leave model selection on Auto or request Live 1.1 or 1.2, subject to account availability."]
+    }
+  },
+  {
     "version": 250,
     "title": {"he": "עריכה קולית ממוקדת", "en": "Focused voice editing"},
     "changes": {

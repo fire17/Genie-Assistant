@@ -2438,6 +2438,14 @@
               "note": "The updated Codex connector streams scoped status and archive changes and reconciles every six seconds in the foreground. A synthetic WebSocket server verified the event path. English and Hebrew tests on the published Android 216 UI verified nested archives, touch targets, filters, folding, disconnection and empty lists. Check live pairing on a physical phone. Older connectors need an update. Providers without a hierarchy feed remain unsupported."
             },
             {
+              "id": "R-JERRY-LIVE",
+              "request": "Open Jerry from a cat button in the Android inbox header. Talk through the on-device Codex subscription with automatic model choice or a request for GPT-Live 1.1 or 1.2.",
+              "progress": 75,
+              "quality": "test",
+              "priority": 1,
+              "note": "The Android call uses a dedicated ephemeral voice thread. Microphone audio stays muted through WebRTC negotiation until session start. Synthetic protocol tests cover allowed models, rejection, isolation and stop. A two-peer browser test checks bidirectional audio, captions, mute, interruption and cleanup. The optional private portrait and character profile stay in the APK across signed page updates. Verify account availability, actual model selection, device audio and lifecycle in a signed phone build before release."
+            },
+            {
               "id": "R475",
               "request": "Open SuperGenie from New chat and AI providers on Android. Use the phone's ChatGPT subscription, shared composer and separate resumable coordination rooms. Keep execution, grants and other conversations outside this mode. Leave the Magic button unchanged.",
               "progress": 94,

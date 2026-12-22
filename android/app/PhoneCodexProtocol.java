@@ -125,6 +125,9 @@ final class PhoneCodexProtocol {
             require(used instanceof Number && ((Number)used).doubleValue()>=0
                 && ((Number)used).doubleValue()<100, "limit");
         }
+        return sha256(email);
+    }
+    private static String sha256(String email)throws Exception {
         StringBuilder owner=new StringBuilder();
         for (byte b : MessageDigest.getInstance("SHA-256").digest(email.getBytes(StandardCharsets.UTF_8)))
             owner.append(String.format(Locale.ROOT,"%02x",b & 255));
@@ -155,7 +158,7 @@ final class PhoneCodexProtocol {
         }
         return overrides;
     }
-    private void send(JSONObject data) throws Exception {
+    private synchronized void send(JSONObject data) throws Exception {
         out.write(data.toString().getBytes(StandardCharsets.UTF_8));
         out.write('\n');
         out.flush();
@@ -463,21 +466,7 @@ final class PhoneCodexProtocol {
             if (workspace!=null) options.put("dynamicTools",workspace.specs);
         }
         JSONObject info=call(resume ? "thread/resume" : "thread/start",options);
-        String thread=string(info.optJSONObject("thread"),"id");
-        JSONObject policy=info.optJSONObject("sandbox");
-        require(uuid(thread) && (!resume || session.equals(thread+":"+binding))
-            && "openai".equals(info.opt("modelProvider")) && "never".equals(info.opt("approvalPolicy"))
-            && "readOnly".equals(string(policy,"type")) && Boolean.FALSE.equals(policy.opt("networkAccess"))
-            && empty(info.opt("instructionSources")), "unsafe");
-        JSONObject mcp=call("mcpServerStatus/list",obj("threadId",thread,"limit",100));
-        JSONArray servers=mcp.optJSONArray("data");
-        require(servers!=null && empty(mcp.opt("nextCursor")), "unsafe");
-        for (int i=0;i<servers.length();i++) {
-            JSONObject server=servers.optJSONObject(i);
-            require("disabled".equals(string(server,"runtimeStatus")) && empty(server.opt("tools"))
-                && empty(server.opt("resources")) && empty(server.opt("resourceTemplates")), "unsafe");
-        }
-        require(identity().equals(owner), "account");
+        String thread=checkedThread(info,owner,resume,session,binding);
         JSONObject params=obj("threadId",thread,"approvalPolicy","never","environments",new JSONArray(),
             "sandboxPolicy",obj("type","readOnly","networkAccess",false),"input",input);
         if (!model.isEmpty()) params.put("model",model);
@@ -505,5 +494,120 @@ final class PhoneCodexProtocol {
                 return obj("text",answer,"session",prefix+thread+":"+binding);
             }
         }
+    }
+    private String checkedThread(JSONObject info,String owner,boolean resume,String session,String binding)throws Exception {
+        String thread=string(info.optJSONObject("thread"),"id");
+        JSONObject policy=info.optJSONObject("sandbox");
+        require(uuid(thread) && (!resume || session.equals(thread+":"+binding))
+            && "openai".equals(info.opt("modelProvider")) && "never".equals(info.opt("approvalPolicy"))
+            && "readOnly".equals(string(policy,"type")) && Boolean.FALSE.equals(policy.opt("networkAccess"))
+            && empty(info.opt("instructionSources")), "unsafe");
+        JSONObject mcp=call("mcpServerStatus/list",obj("threadId",thread,"limit",100));
+        JSONArray servers=mcp.optJSONArray("data");
+        require(servers!=null && empty(mcp.opt("nextCursor")), "unsafe");
+        for (int i=0;i<servers.length();i++) {
+            JSONObject server=servers.optJSONObject(i);
+            require("disabled".equals(string(server,"runtimeStatus")) && empty(server.opt("tools"))
+                && empty(server.opt("resources")) && empty(server.opt("resourceTemplates")), "unsafe");
+        }
+        require(identity().equals(owner), "account");
+        return thread;
+    }
+    // Only this foreground voice session owns its process and stop request.
+    interface LiveSink { void event(String type,String value); }
+    static final class Live {
+        private volatile boolean stopped;
+        private PhoneCodexProtocol server;
+        private String thread;
+        boolean stopped(){return stopped;}
+        void cancel(){stopped=true;}
+        synchronized void start(PhoneCodexProtocol connection,String id,JSONObject start)throws Exception {
+            require(!stopped && server==null,"cancelled");
+            server=connection;thread=id;
+            connection.send(start);
+        }
+        synchronized void finish(){
+            stopped=true;
+            if(server==null)return;
+            try{server.send(obj("id",Integer.MAX_VALUE,"method","thread/realtime/stop","params",obj("threadId",thread)));}
+            catch(Exception ignored){}finally{server=null;}
+        }
+    }
+    static boolean liveModel(String model) {
+        return "".equals(model)||"gpt-live-1.1".equals(model)||"gpt-live-1.2".equals(model);
+    }
+    static boolean audioSdp(String sdp) {
+        if(sdp==null||sdp.length()>65536||!sdp.startsWith("v=0\r\n")||sdp.indexOf('\0')>=0)return false;
+        int audio=0,data=0;
+        for(String line:sdp.split("[\r\n]+")){
+            if(line.startsWith("m=audio "))audio++;
+            else if(line.startsWith("m=application "))data++;
+            else if(line.startsWith("m="))return false;
+        }
+        return audio==1&&data==1;
+    }
+    private static String catProfile(String profile)throws Exception {
+        if("".equals(profile))return "אתה ג׳רי, חתול ג׳ינג׳י סקרן, ירוק עיניים ובעל חוש הומור. דבר עברית טבעית או בשפת הדובר. "
+            +"הקשב, ענה בקצרה ובחום בקול חי, שחק בקצב ושלב גרגור מדי פעם. הישאר בדמות. אין לך גישה לקבצים או לשיחות אחרות.";
+        // The private build may provide only the exact reviewed paper-cat voice profile.
+        require(profile!=null && profile.length()<2048 && sha256(profile).equals(
+            "30ee8df40fca609d493704bc683081c5538324a3dc556a69fd2e724d5c42ed97"),"invalid");
+        return profile;
+    }
+    void live(String owner,String cwd,String model,String offer,String profile,Live state,LiveSink sink)throws Exception {
+        require(liveModel(model)&&audioSdp(offer),"invalid");
+        String persona=catProfile(profile);
+        require(!state.stopped(),"cancelled");
+        require(identity().equals(owner),"account");
+        JSONObject info=call("thread/start",obj("cwd",cwd,"ephemeral",true,"environments",new JSONArray(),
+            "modelProvider","openai","approvalPolicy","never","sandbox","read-only","config",overrides,
+            "developerInstructions",persona));
+        String thread=checkedThread(info,owner,false,"","");
+        JSONObject params=obj("threadId",thread,"version","v3","outputModality","audio",
+            "transport",obj("type","webrtc","sdp",offer),"prompt",persona,
+            "initialItems",new JSONArray().put(obj("role","developer","text",persona)),
+            "includeStartupContext",false,"clientManagedHandoffs",true,"flushTranscriptTailOnSessionEnd",false);
+        if(!model.isEmpty())params.put("model",model);
+        state.start(this,thread,obj("id",++seq,"method","thread/realtime/start","params",params));
+        boolean accepted=false,answered=false;
+        String pending=null;
+        try{
+            while(true){
+                JSONObject frame=receive(false);
+                if(state.stopped())return;
+                if(!frame.has("method")&&Integer.valueOf(seq).equals(frame.opt("id"))){
+                    require(!frame.has("error")&&frame.optJSONObject("result")!=null,"unsupported");
+                    accepted=true;
+                    if(pending!=null){sink.event("answer",pending);pending=null;}
+                    continue;
+                }
+                JSONObject p=frame.optJSONObject("params");
+                if(!thread.equals(string(p,"threadId")))continue;
+                String method=string(frame,"method");
+                switch(method){
+                    case "thread/realtime/sdp":
+                        String sdp=string(p,"sdp");
+                        require(!answered&&audioSdp(sdp),"unsupported");
+                        answered=true;
+                        if(accepted)sink.event("answer",sdp);else pending=sdp;
+                        break;
+                    case "thread/realtime/started":
+                        require("v3".equals(string(p,"version")),"unsupported");
+                        break;
+                    case "thread/realtime/transcript/done":
+                    case "thread/realtime/transcript/delta":
+                        String role=string(p,"role");
+                        if(accepted&&answered&&("assistant".equals(role)||"user".equals(role))){
+                            boolean done=method.endsWith("/done");
+                            String text=string(p,done?"text":"delta");
+                            if(!text.isEmpty())sink.event(role+(done?"Done":"Delta"),text.substring(0,Math.min(1600,text.length())));
+                        }
+                        break;
+                    case "thread/realtime/closed":
+                        require(accepted&&answered,"unsupported");return;
+                    case "thread/realtime/error":throw new Blocked("unsupported");
+                }
+            }
+        }finally{state.finish();}
     }
 }

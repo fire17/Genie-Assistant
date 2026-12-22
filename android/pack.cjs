@@ -105,6 +105,30 @@ patch("function enableDictation(){phoneToast('הכתבה חיה זמינה בג�
   phoneToast('לכתיבה חכמה יש לחבר את הטלפון דרך Genie Link בהגדרות. הטיוטה נשמרה.');return
  }
  if(testing||voiceNote)`));
-patch('})();\n</script>','\n'+read('android/app/pair.js')+'\n'+read('android/app/overlay.js')+'\n'+read('android/app/viewport.js')+'\n'+read('android/app/telegram.js')+'\n'+read('android/app/home.js')+'\n'+read('src/panels/scene.js')+'\nif(GenieHost.panels)window.panelClient=geniePanels({rawInbox:!!GenieHost.rawInboxGestures,bounds:!!GenieHost.panelBounds,tray:!!GenieHost.panelTray,show:json=>GenieHost.panels(json),glyphs:GenieHost.panelGlyphs?items=>GenieHost.panelGlyphs(JSON.stringify(items)):null,clear:()=>GenieHost.clearPanels(),asset:(key,data)=>GenieHost.panelArt(key,data)});'+'\nwindow.genieReady=true;\n})();\n</script>');
+// Optional private proof, pinned to the reviewed portrait and live paper profile.
+// Default builds contain only Genie's own drawing and voice direction.
+function jerryAssets(){
+ const {GENIE_JERRY_PORTRAIT:image,GENIE_JERRY_PROFILE:profile}=process.env;
+ if(!image&&!profile)return {};
+ function exact(file,hash){
+  const bytes=fs.readFileSync(file);
+  if(require('node:crypto').createHash('sha256').update(bytes).digest('hex')!==hash)throw Error('Unreviewed Jerry asset');
+  return bytes
+ }
+ const png=exact(image,'af0c4c77dfdf5aadc1754da84da5c8a82380129c3e74dd13892ae65b6dd73a29');
+ const text=exact(profile,'30ee8df40fca609d493704bc683081c5538324a3dc556a69fd2e724d5c42ed97');
+ // A private APK can receive the same signed UI updates as a public APK.
+ // Keep the original assets outside the replaceable page.
+ if(process.argv.includes('--apk-art')){
+  const path=require('node:path'),dir=path.dirname(process.argv[2]);
+  fs.writeFileSync(path.join(dir,'art/jerry.png'),png,{flag:'wx',mode:0o600});
+  fs.writeFileSync(path.join(dir,'jerry-profile.txt'),text,{flag:'wx',mode:0o600});
+  return {}
+ }
+ return {image:'data:image/png;base64,'+png.toString('base64'),profile:text.toString('utf8')}
+}
+patch('</style>',read('android/app/jerry-live.css')+'\n</style>');
+const cat=read('android/app/jerry-live.js').replace('/*local-cat*/{}',()=>JSON.stringify(jerryAssets()));
+patch('})();\n</script>','\n'+read('android/app/pair.js')+'\n'+read('android/app/overlay.js')+'\n'+read('android/app/viewport.js')+'\n'+read('android/app/telegram.js')+'\n'+read('android/app/home.js')+'\n'+read('src/panels/scene.js')+'\nif(GenieHost.panels)window.panelClient=geniePanels({rawInbox:!!GenieHost.rawInboxGestures,bounds:!!GenieHost.panelBounds,tray:!!GenieHost.panelTray,show:json=>GenieHost.panels(json),glyphs:GenieHost.panelGlyphs?items=>GenieHost.panelGlyphs(JSON.stringify(items)):null,clear:()=>GenieHost.clearPanels(),asset:(key,data)=>GenieHost.panelArt(key,data)});'+'\n'+cat+'\nwindow.genieReady=true;\n})();\n</script>');
 new Function(html.split('<script>')[1].split('</script>')[0]);
 fs.writeFileSync(process.argv[2],html);

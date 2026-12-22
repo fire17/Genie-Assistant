@@ -77,7 +77,7 @@ final class PhoneProviders {
     }
     void chosen(int result,android.content.Intent data){exports.chosen(result,data);}
     void pause(){
-        pauseVersion++;dictation.pause();
+        pauseVersion++;closeCat();dictation.pause();
         enqueue(()->{drafts.clear();if(store!=null)store.suspendWindow();});
     }
     boolean permission(int code){return dictation.permission(code);}
@@ -495,9 +495,123 @@ final class PhoneProviders {
         });
     }
     private void problem(String k,String reason){showWhenVisible(()->dialogs.problem(k,reason));}
+    // One foreground gesture grants one audio offer for a short window.
+    // The offer is acquired asynchronously by WebRTC. Never consume a chat's
+    // cancellation token, reuse a different account or wait on the UI thread.
+    private volatile CatCall cat;
+    private final class CatCall {
+        final String key,model;
+        final long epoch=pauseVersion;
+        final Turn turn;
+        final PhoneCodexProtocol.Live state=new PhoneCodexProtocol.Live();
+        final PhoneCodex adapter=new PhoneCodex(activity);
+        final long deadline=android.os.SystemClock.elapsedRealtime()+30000;
+        boolean offered;
+        String owner;
+        CatCall(String key,String model){this.key=key;this.model=model;turn=new Turn("jerry",key);}
+        boolean valid(){return cat==this&&!closed&&epoch==pauseVersion&&!state.stopped();}
+        void event(String type,String value){
+            if(valid())liveEvent(key,type,value);
+        }
+        void end(String result){
+            web.post(()->{
+                if(cat!=this)return;
+                cat=null;
+                if(active())liveEvent(key,"end",result);
+            });
+        }
+        void offer(String sdp,String profile){
+            if(!valid())return;
+            if(!owner.equals(codex.owner())){end("account");return;}
+            if(running.containsKey(CODEX)||fetching.contains(CODEX)){end("busy");return;}
+            running.put(CODEX,turn);
+            try{
+                workers.execute(()->{
+                    String result="";
+                    try{
+                        if(valid())adapter.live(owner,model,sdp,packagedProfile(profile),state,this::event);
+                    }catch(Exception e){result=safe(e);}
+                    finally{
+                        enqueue(()->{running.remove(CODEX,turn);changed();});
+                        end(result);
+                    }
+                });
+            }catch(RejectedExecutionException e){running.remove(CODEX,turn);end("busy");}
+        }
+    }
+    private void liveEvent(String key,String type,String value){
+        emit("window.genieJerryEvent?.("+JSONObject.quote(key)+","+JSONObject.quote(type)+","+JSONObject.quote(value)+")");
+    }
+    private void closeCat(){
+        CatCall c=cat;
+        if(c==null)return;
+        cat=null;c.state.cancel();
+        if(!c.offered)return;
+        // Prefer the official stop RPC, then reap this session's own child if stalled.
+        try{workers.execute(c.state::finish);}catch(RejectedExecutionException ignored){}
+        if(closed)c.adapter.cancel();
+        else web.postDelayed(c.adapter::cancel,1200);
+    }
+    @JavascriptInterface public boolean jerryPersonalized(){
+        try(java.io.InputStream in=activity.getAssets().open("jerry-profile.txt")){
+            return in.available()>0;
+        }catch(IOException absent){return false;}
+    }
+    // Only the APK may supply a private profile. The protocol verifies its digest.
+    private String packagedProfile(String fallback)throws IOException {
+        if(!jerryPersonalized())return fallback;
+        try(java.io.InputStream in=activity.getAssets().open("jerry-profile.txt")){
+            byte[] data=new byte[4096];
+            int count=0,n;
+            while(count<data.length&&(n=in.read(data,count,data.length-count))>0)count+=n;
+            if(count==0||count==data.length)throw new IOException("invalid");
+            return new String(data,0,count,java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+    @JavascriptInterface public boolean jerryHasMic(){
+        return activity.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+    @JavascriptInterface public void jerryStart(String key,String model){
+        if(key==null||!key.matches("[0-9a-f]{32}")||!PhoneCodexProtocol.liveModel(model))return;
+        final long epoch=pauseVersion;
+        web.post(()->{
+            if(!active()||epoch!=pauseVersion||!activity.hasWindowFocus()||!gesture.getAsBoolean()){
+                liveEvent(key,"end","blocked");return;
+            }
+            if(cat!=null){liveEvent(key,"end","busy");return;}
+            CatCall c=cat=new CatCall(key,model);
+            web.postDelayed(()->{if(cat==c&&!c.offered)c.end("timeout");},30000);
+            if(!enqueue(()->{
+                try{
+                    if(!c.valid())return;
+                    if(store==null)store=new PhoneConversations(activity.getNoBackupFilesDir());
+                    c.owner=codex.owner();
+                    String phase=status(CODEX,c.owner);
+                    if(!"ready".equals(phase)){c.end(phase);return;}
+                    if(fetching.contains(CODEX)){c.end("busy");return;}
+                    c.event("ready","");
+                }catch(Exception e){c.end(safe(e));}
+            }))c.end("busy");
+        });
+    }
+    @JavascriptInterface public void jerryOffer(String key,String sdp,String profile){
+        if(key==null||key.length()!=32||!PhoneCodexProtocol.audioSdp(sdp)||profile==null||profile.length()>2048)return;
+        web.post(()->{
+            CatCall c=cat;
+            if(c==null||!c.key.equals(key)||!c.valid()||c.offered)return;
+            if(!active()||!activity.hasWindowFocus()||android.os.SystemClock.elapsedRealtime()>=c.deadline){
+                c.end("blocked");return;
+            }
+            c.offered=true;
+            if(!enqueue(()->c.offer(sdp,profile)))c.end("busy");
+        });
+    }
+    @JavascriptInterface public void jerryStop(String key){
+        web.post(()->{if(cat!=null&&cat.key.equals(key))closeCat();});
+    }
     void destroy(){
         closed=true;deferred=null;web.removeJavascriptInterface("GenieProviders");
-        exports.destroy();dictation.cancel();dialogs.close();gpt.cancel();google.disconnect();codex.cancel();media.close();
+        closeCat();exports.destroy();dictation.cancel();dialogs.close();gpt.cancel();google.disconnect();codex.cancel();media.close();
         workers.shutdownNow();
         serial.getQueue().clear();
         serial.execute(()->{if(store!=null)store.close();});

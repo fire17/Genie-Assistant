@@ -229,6 +229,17 @@ public final class PhoneCodex {
             }
         }
     }
+    void live(String who,String model,String offer,String profile,PhoneCodexProtocol.Live live,
+              PhoneCodexProtocol.LiveSink sink)throws IOException {
+        synchronized(SESSION){
+            if(live.stopped())throw new IOException("cancelled");
+            if(who.isEmpty()||!who.equals(owner()))throw new IOException("account");
+            run(false,1200,(op,cwd)->{
+                op.server.live(who,cwd,model,offer,profile,live,sink);
+                return null;
+            });
+        }
+    }
     public JSONArray models() throws IOException {
         synchronized (SESSION) {
             String who=owner();
