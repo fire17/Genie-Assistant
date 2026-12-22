@@ -9,6 +9,7 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
 import companion
+import device_dev
 from story import DAY, History, arm_debug, observation, save, SCREENS, EVENTS
 
 
@@ -73,6 +74,67 @@ class StoryTests(IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 observation(dict(packet(), chatUi=invalid))
         self.assertNotIn('chatUi', observation(packet()))
+
+    async def test_development_requires_same_live_verified_page(self):
+        wake = companion.UpdateWake(lambda: True)
+        self.assertEqual(await wake.request('update.status'), dict(error='stale'))
+        page = dict(packet(), chatUi=45)
+        background = dict(packet(), chatUi=45, development=False)
+        background['timeline']['current'] = ''
+        for unknown in (page, background, dict(packet(), development=False), b'online',
+                        dict(packet(story='off'), chatUi=45, development=False),
+                        *(dict(page, development=v) for v in ('false', 0, 1, None))):
+            for frame, expected in ((dict(page, development=True), True),
+                                    (dict(page, development=False), False), (unknown, None)):
+                info = await companion.heartbeat(Peer(frame))
+                wake.observe(info, False, None, None)
+                result = await wake.request('update.status')
+                if expected is None:
+                    self.assertNotIn('development', result)
+                else:
+                    self.assertIs(result['development'], expected)
+                    self.assertEqual((result['build'], result['chatUi']), (44, 45))
+        wake.observe(dict(page, development=False), True, None, None)
+        wake.seen -= 16
+        self.assertEqual(await wake.request('update.status'), dict(error='stale'))
+
+    async def test_development_private_status_without_sharing(self):
+        # The authenticated connection has no temporary sharing stream.
+        connected = asyncio.Event()
+        class Idle:
+            async def accept_bi(self):
+                connected.set()
+                await asyncio.Future()
+        wake = companion.UpdateWake(lambda: True)
+        server = asyncio.create_task(device_dev.watch_connection(Idle(), self.root, wake.owns, wake.request))
+        try:
+            await asyncio.wait_for(connected.wait(), 2)
+            self.assertEqual(await device_dev.request(self.root, 'status'), dict(state='waiting'))
+            self.assertEqual(await device_dev.request(self.root, 'update.status'), dict(error='stale'))
+            peer = Peer(dict(packet(), chatUi=45, development=False), None)
+            def publish(phase, info):
+                self.assertNotIn('development', info)
+                self.history.report(info)
+            async def read_while_connected():
+                self.assertEqual(await device_dev.request(self.root, 'update.status'),
+                                 dict(ok=True, status='online', build=44, chatUi=45, development=False))
+                self.assertFalse(wake.signal.is_set())
+            with patch.object(wake.signal, 'wait', read_while_connected):
+                with self.assertRaises(ConnectionAbortedError):
+                    await companion.monitor(peer, self.history, publish, wake)
+            self.assertNotIn('development', self.history.path.read_text())
+        finally:
+            server.cancel()
+            await asyncio.gather(server, return_exceptions=True)
+        self.assertEqual(await device_dev.request(self.root, 'update.status'), dict(error='unavailable'))
+
+    def test_development_projection_is_read_only(self):
+        status = dict(ok=True, status='online', build=44, chatUi=45, development=True)
+        self.assertNotIn('development', device_dev.project('update.check', status))
+        for change in (dict(ok=False), dict(status='checking'), dict(development=1)):
+            self.assertNotIn('development', device_dev.project('update.status', dict(status, **change)))
+        del status['chatUi']
+        self.assertNotIn('development', device_dev.project('update.status', status))
 
     def test_pairing_extension(self):
         info = packet()

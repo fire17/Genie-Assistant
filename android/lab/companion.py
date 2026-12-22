@@ -36,6 +36,8 @@ async def heartbeat(ch, debug=False, wake=False):
         if len(reply)>256:raise ValueError()
         return health(data)
     info=observation(data)
+    if 'chatUi' in info and type(data.get('development')) is bool:
+        info['development']=data['development']
     if 'state' in data:info.update(health(data))
     if data.get('updateWake') is True:info['updateWake']=True
     if wake:info['updateCheck']=data.get('updateCheck')
@@ -49,12 +51,16 @@ class UpdateWake:
         self.pending=None
         self.capable=False
         self.info={}
+        self.development=None
         self.seen=self.next=0
 
     async def request(self,op):
         now=time.monotonic()
-        if now-self.seen>15:return dict(error='stale')
-        if op=='update.status':return dict(ok=True,status='online',**self.info)
+        if not self.seen or now-self.seen>15:return dict(error='stale')
+        if op=='update.status':
+            status=dict(ok=True,status='online',**self.info)
+            if type(self.development) is bool:status['development']=self.development
+            return status
         if not self.capable:return dict(error='unsupported')
         if self.pending:return dict(ok=False,status='busy',**self.info)
         if now<self.next:return dict(ok=False,status='limited',**self.info)
@@ -72,6 +78,7 @@ class UpdateWake:
         self.capable=capable
         # Already consent-filtered by story.observation, never a staged version.
         self.info={k:info[k] for k in ('build','chatUi') if k in info}
+        self.development=info.get('development') if 'chatUi' in self.info and 'build' in self.info else None
         if sent is self.pending and sent is not None and not sent.done():
             if ack not in ('checking','busy','limited','disabled'):ack='unconfirmed'
             sent.set_result(dict(ok=ack=='checking',status=ack,**self.info))
@@ -90,7 +97,8 @@ async def monitor(ch,history,publish,wake=None):
         capable=info.pop('updateWake',False)
         ack=info.pop('updateCheck',None)
         requested |= request
-        if publish('online',info) is False:return
+        # The switch belongs only to this connection's private status socket.
+        if publish('online',{k:v for k,v in info.items() if k!='development'}) is False:return
         if wake:wake.observe(info,capable,ack,sent)
         eligible=not requested and info.get('story')=='eligible'
         if eligible and history.armed():delay=1

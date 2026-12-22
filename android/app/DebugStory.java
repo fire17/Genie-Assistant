@@ -212,7 +212,12 @@ final class DebugStory {
         reply.put("updateWake",true);
         if(enabled()){
             // Zero identifies a healthy bundled page. Omit paused or unverified pages.
-            if(chatPage>=0)reply.put("chatUi",chatPage==0?build:chatPage);
+            if(chatPage>=0){
+                reply.put("chatUi",chatPage==0?build:chatPage);
+                // Report the phone's switch independently of a temporary sharing session.
+                try{reply.put("development",AppUpdates.development(application));}
+                catch(RuntimeException ignored){} // A failed read must stay unknown.
+            }
             // Older companions reject unknown row names. Keep their heartbeat
             // readable while sending newer handoff events as an optional extension.
             JSONObject value=timeline();

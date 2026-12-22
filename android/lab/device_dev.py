@@ -89,6 +89,9 @@ def project(op,value):
         out['status']=state
         if 'build' in value:out['build']=integer(value['build'],44,2100000000)
         if 'chatUi' in value:out['chatUi']=integer(value['chatUi'],out['build'],2100000000)
+        if (op=='update.status' and out['ok'] and state=='online' and 'chatUi' in out
+                and type(value.get('development')) is bool):
+            out['development']=value['development']
     if op.startswith('page.'):
         state=value['status']
         require(state in ('base','preview','loading','restoring','blocked','wrong-host','invalid','timeout'))
@@ -387,6 +390,7 @@ async def update_check(root,targets,seconds):
             return dict(ok=False,verified=False,error='unconfirmed',check=receipt['status'])
         await asyncio.sleep(.75)
         latest=await request(root,'update.status')
+        latest.pop('development',None)
 
 
 async def main():
