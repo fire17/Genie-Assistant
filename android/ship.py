@@ -13,8 +13,20 @@ QA_CERT='ac08b799b607c33781b48b8945c58d5c6ec29ae02f0bf6853196e4f3ba041739'
 
 def gh(*args):
     # Large universal APKs can need more than a metadata request's deadline.
-    transfer=args[:2] in (("run","download"),("release","upload"),("release","download"))
+    transfer=args[:2] in (("release","upload"),("release","download"))
+    if args[:2]==('run','download'):
+        return subprocess.check_output(['gh',*args],text=True,timeout=240,stderr=subprocess.PIPE).strip()
     return subprocess.check_output(['gh',*args],text=True,timeout=240 if transfer else 40).strip()
+
+def download_apk(run,artifact,directory):
+    # The Actions list can lead availability of its archive by a few seconds.
+    # Retry only the read of the identical named artifact. Never replay a send.
+    for delay in (1,2,4,8,None):
+        try:
+            return gh('run','download',run,'--name',artifact,'--dir',str(directory))
+        except subprocess.CalledProcessError as error:
+            if delay is None or 'HTTP 404:' not in (error.stderr or ''):raise
+            time.sleep(delay)
 
 def wait_for_build(run,artifact=None):
     """Deliver the phone artifact while the universal upload is still running."""
@@ -96,7 +108,7 @@ def main():
     with staging(args.dest.resolve(),run,temporary=args.phone and not args.keep_apk) as directory:
         apk=directory/('Genie'+suffix+'.apk')
         if not apk.exists():
-            gh('run','download',run,'--name',artifact,'--dir',str(directory))
+            download_apk(run,artifact,directory)
         sdk=Path(os.environ['ANDROID_HOME'])/'build-tools'/'35.0.0'
         cert=subprocess.check_output([sdk/'apksigner','verify','--print-certs',apk],text=True)
         if 'Signer #1 certificate SHA-256 digest: '+QA_CERT not in cert:raise SystemExit('QA signing certificate mismatch')

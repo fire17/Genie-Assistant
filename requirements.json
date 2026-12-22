@@ -2448,10 +2448,10 @@
             {
               "id": "R-JERRY-LIVE",
               "request": "Open Jerry from a cat button in the Android inbox header. Talk through the on-device Codex subscription with automatic model choice or a request for GPT-Live 1.1 or 1.2. Offer Jerry as a hidden option with the shortcut visible by default on personalized installations. Offer direct Codex sign-in from the cat with a clear connected state. Start the microphone only from an explicit call action. Use the same default browser sign-in as the unmodified Codex runtime. Make Auto, Live 1.1 and Live 1.2 use the stock on-device Codex voice transport. Distinguish model rejection from connection failures. Show the returned model when available and require a tap to retry with Auto. After setup, tapping the cat itself starts the voice call. Match the Mac call view with a large animated Jerry, five worlds, touch, voice-reactive movement, captions and direct controls. Keep audio off after backgrounding or setup until the next explicit action. Detect a silent incoming stream separately from muted device output, render a single audible voice from available Codex audio and let the user switch output during a call. Let a story change the background with a local opt-out.",
-              "progress": 88,
+              "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "Signed 258 reached a phone with captions but no audible speech or movement. Added local signal and route indicators, direct Android speech playback, bounded alternate PCM input, Opus negotiation, manual output selection and scene cues. Synthetic checks cover remote sound, playback, silence and interruption. Still require a real audible response with matching motion on an Android phone, headset and phone speaker, across model choices."
+              "note": "A phone running 258 received captions without voice or speech animation. Signed 259 was delivered. Synthetic tests on the signed page cover real WebRTC tone detection, Android PCM handoff, audio route changes, silence recovery over a second source, interruption, cleanup and both languages. Android mixer tests use a simulated device. A physical audible reply with matching motion and comparison with Mac still require confirmation."
             },
             {
               "id": "R475",
@@ -3421,10 +3421,10 @@
             },
             {
               "id": "R190",
-              "request": "Deliver the first usable signed phone build immediately. Continue verification and improvements in parallel, then send any follow-up fixes. Prefer regular updates and compatible OTA releases. Use an already authorized paired install for time-sensitive native changes.",
+              "request": "Deliver the first usable signed phone build immediately. Continue verification and improvements in parallel, then send any follow-up fixes. Prefer regular updates and compatible OTA releases. Use an already authorized paired install for time-sensitive native changes. Have a separate agent coordinate tests while development and signed delivery continue.",
               "progress": 100,
               "quality": "verified",
-              "note": "Signed updates reached Android devices through the update feed and paired installation. Delivery and reported installation are verified separately. Large signed package uploads have a longer timeout after a public delivery stalled. Metadata operations retain their short timeout.",
+              "note": "Signed updates reached Android devices through the update feed and paired installation. Delivery and reported installation are verified separately. Large signed package uploads have a longer timeout after a public delivery stalled. Metadata operations retain their short timeout. The delivery tool retries an archive briefly if it appears in the index before it is downloadable. Checks cover eventual availability, bounded failure and denied access. Transfer itself stays single-shot.",
               "priority": 0
             },
             {

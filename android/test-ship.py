@@ -1,4 +1,5 @@
 """Exercise overlapping build completions without contacting a paired phone."""
+import subprocess
 import tempfile
 import threading
 import time
@@ -6,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
-from ship import QA_CERT, main, send_to_phone
+from ship import QA_CERT, main, send_to_phone, download_apk
 
 def cleanup_test():
     with tempfile.TemporaryDirectory() as temp:
@@ -45,7 +46,24 @@ def cleanup_test():
             assert send.call_count==3 and len(set(runs))==4
     print('Phone staging cleared on success, transfer failure and invalid signature. Explicit download preserved.')
 
+def availability_test():
+    missing=subprocess.CalledProcessError(1,'gh',stderr='error downloading artifact: HTTP 404: Not Found')
+    denied=subprocess.CalledProcessError(1,'gh',stderr='HTTP 403: Forbidden')
+    with patch('ship.time.sleep') as delay,patch('ship.subprocess.check_output',side_effect=[missing,'ok']) as fetch:
+        assert download_apk('42','Genie-APK-arm64','stage')=='ok'
+        delay.assert_called_once_with(1)
+        assert fetch.call_count==2 and fetch.call_args_list[0]==fetch.call_args_list[1]
+        assert fetch.call_args.kwargs['stderr']==subprocess.PIPE
+    for failure,attempts in ((missing,5),(denied,1)):
+        with patch('ship.time.sleep') as delay,patch('ship.gh',side_effect=failure) as fetch:
+            try:download_apk('42','Genie-APK-arm64','stage')
+            except subprocess.CalledProcessError as error:assert error is failure
+            else:raise AssertionError('missing archive accepted')
+            assert fetch.call_count==attempts and delay.call_count==attempts-1
+    print('Newly listed archive retries are bounded, keep the same build and preserve permission errors')
+
 def check():
+    availability_test()
     cleanup_test()
     with tempfile.TemporaryDirectory() as root:
         gate=threading.Barrier(3,timeout=5)
