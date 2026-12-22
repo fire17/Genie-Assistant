@@ -27,6 +27,9 @@
     rev===mutation&&key.parentNode===stream&&tail===t.posts.at(-1)&&
     !glass.dataset.picking&&chatInfo.hidden&&!document.hidden&&!by('room').inert;
    if(!tail?.id||!current()||key.hasAttribute('aria-busy'))return;
+   // A wrapped retry label can be taller than the loading label. Shrinking
+   // the last row while pinned would clamp scrollTop before the reply.
+   key.style.minHeight=key.offsetHeight+'px';
    key.setAttribute('aria-busy','true');
    key.textContent=findLabel('טוען הודעות…','Loading messages…');
    let retry=false;
@@ -43,6 +46,9 @@
     }
     if(!added.length&&result.historical){retry=true;return}
     const focused=document.activeElement===key,top=stream.scrollTop;
+    // Sample when the page arrives so scrolling during the read still wins.
+    const hit=stream.querySelector(':scope > [data-jump]'),y=hit?.offsetTop;
+    const visible=hit&&y<top+stream.clientHeight&&y+hit.offsetHeight>top;
     if(added.length){
      const fragment=document.createDocumentFragment();
      let first;
@@ -65,10 +71,11 @@
      end.setAttribute('role','status');key.replaceWith(end);
      if(focused&&!added.length)latest.focus({preventScroll:true})
     }
-    stream.scrollTop=top
+    stream.scrollTop=visible&&hit.parentNode===stream?top+hit.offsetTop-y:top
    }finally{
     key.removeAttribute('aria-busy');
-    key.textContent=retry?findLabel('טעינה חוזרת של הודעות חדשות יותר','Retry loading newer messages'):label()
+    key.textContent=retry?findLabel('טעינה חוזרת של הודעות חדשות יותר','Retry loading newer messages'):label();
+    key.style.removeProperty('min-height')
    }
   }
  }

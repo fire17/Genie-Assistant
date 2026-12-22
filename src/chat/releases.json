@@ -1,5 +1,21 @@
 [
   {
+    "version": 276,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "שמירת מיקום תוצאת החיפוש בזמן טעינת הודעות נוספות ושיפור מהירות האריזה של עדכוני הפיתוח."
+      ],
+      "en": [
+        "Keep search results in place when loading more messages. Prepare native update packages in parallel where supported."
+      ]
+    }
+  },
+  {
     "version": 275,
     "stage": "development",
     "title": {

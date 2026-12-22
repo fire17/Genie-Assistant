@@ -120,25 +120,38 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   // Delay the expired preview above the search result until it is fully
   // positioned. Its recovery button must never displace the reader.
   await p.waitForFunction(()=>!!window.releasePreview);
-  await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  await p.evaluate(async()=>{
+   await document.fonts.ready;
+   await Promise.allSettled(document.querySelector('#room').getAnimations()
+    .filter(a=>a.transitionProperty==='transform').map(a=>a.finished));
+   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+  });
   const originalTop=(await anchor.boundingBox()).y;
+  const stillAnchored=async phase=>{
+   const top=(await anchor.boundingBox()).y;
+   assert(Math.abs(top-originalTop)<1.5,phase+' moved the search hit from '+originalTop+' to '+top)
+  };
   await p.evaluate(()=>window.releasePreview());
   await p.locator('#history [data-wa-id="c"] .waRecover').waitFor();
-  assert(Math.abs((await anchor.boundingBox()).y-originalTop)<1.5,'An expired preview moved the search hit');
+  await stillAnchored('An expired preview');
   await p.evaluate(()=>{window.nextPage='broken'});
   await newer.tap();
   await p.waitForFunction(()=>document.querySelector('button.waNextPage')?.textContent.includes('חוזרת'));
+  await stillAnchored('Offering a retry');
+  const retryHeight=await newer.evaluate(b=>b.offsetHeight);
   assert.equal(await p.locator('#history [data-wa-id="spoof"]').count(),0);
   await p.evaluate(()=>{window.nextPage='first';window.hold='a'});
   const prevAround=(await calls('around')).length;
   await newer.tap();await p.waitForFunction(()=>!!window.release);
   await newer.evaluate(b=>b.click());
   assert.equal((await calls('around')).length,prevAround+1);
+  assert(await newer.evaluate(b=>b.offsetHeight)>=retryHeight,'The pending retry shrank the history');
+  await stillAnchored('Waiting for the retried page');
   await p.evaluate(()=>{window.release();window.hold=''});
   await p.locator('[data-wa-id="n14"]').waitFor();
   assert.equal(await p.locator('#history .day').count(),heightBefore);
   assert.equal(await p.locator('#history [data-wa-id="n0"]').count(),1);
-  assert(Math.abs((await anchor.boundingBox()).y-originalTop)<1.5,'Appending newer rows moved the search hit');
+  await stillAnchored('Appending newer rows');
   assert.equal(await p.locator('#history [data-jump]').count(),1);
   await p.evaluate(()=>{window.nextPage='end'});
   await newer.scrollIntoViewIfNeeded();

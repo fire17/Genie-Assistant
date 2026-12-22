@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 sdk=${ANDROID_HOME:?Android SDK required}
 export PATH="$sdk/build-tools/35.0.0:$PATH"
 platform="$sdk/platforms/android-35/android.jar"
+source android/apkpack/compress.sh
 mkdir -p build
 out="$PWD/build"
 tmp=$(mktemp -d)
@@ -23,9 +24,10 @@ export_times() {
   if [[ "$1" == 0 ]]; then mark_stage success; else mark_stage failed; fi
   python3 -ISB android/build_timing.py "$tmp/timing.txt" 2>/dev/null || true
 }
-trap 'export_times "$?"; rm -rf "$tmp"' EXIT
+trap 'export_times "$?"; if [[ -n "$apk_join_pid" ]]; then wait "$apk_join_pid" || true; fi; rm -rf "$tmp"' EXIT
 mkdir "$tmp/assets" "$tmp/classes"
 mark_stage dependencies
+prepare_apk_join "$tmp"
 bash android/deps.sh
 mark_stage telegram
 bash android/telegram/build.sh "$tmp/assets/telegram.js"
@@ -70,7 +72,7 @@ fi
 mark_stage apk-package
 # Compress the bytecode and all native modules once. Both packages use
 # identical assets and ARM64 payloads by default.
-(cd "$tmp" && mv jni lib && zip -q -9 -r base.apk classes*.dex lib)
+package_apk "$tmp"
 cp "$tmp/base.apk" "$tmp/arm64.apk"
 zip -qd "$tmp/arm64.apk" 'lib/armeabi-v7a/*' 'lib/x86/*' 'lib/x86_64/*'
 # Only explicitly requested ARM64 distributions preload a signed runtime.
