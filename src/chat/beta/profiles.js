@@ -1,6 +1,6 @@
 // Local rehearsals have their own program, account key and delivery queue.
 // A profile ID never selects a real identity, grant, contact or transport.
-function betaPlayground(api,random,store,seed={}){
+function betaPlayground(api,random,store,seed={},now=Date.now){
  let session,sequence=0;
  const key=()=>random()+random();
  const check=ok=>{if(!ok)throw Error('beta-profile')};
@@ -11,6 +11,15 @@ function betaPlayground(api,random,store,seed={}){
   const profile=lookup(room,id);
   check(profile);
   if(profile.role==='member')return {role:'member',tickets:[],members:[],out:[]};
+  if(profile.role==='helper'){
+   // A helper receives an explicit, temporary copy of public conversation posts.
+   // No member key, contact, internal note, ticket ID or ability to dispatch.
+   const tickets=room.manager.tickets.filter(t=>assigned(room,id,t)).map(t=>({
+    grant:t.delegation.grant,until:t.delegation.until,proposal:t.delegation.proposal,
+    state:t.state,type:t.type,posts:t.posts.slice(0,t.delegation.end).map(({side,text})=>({side,text}))
+   }));
+   return {role:'helper',tickets,members:[],out:[]}
+  }
   if(profile.role==='observer'){
    // A separate projection. No membership tokens, private notes or posts.
    return {role:'observer',tickets:room.manager.tickets.map(({type,state})=>({type,state})),out:[],members:[]}
@@ -40,7 +49,7 @@ function betaPlayground(api,random,store,seed={}){
  }
  function configure(room,values,id){
   const {role,name,arm,ideas,resolve}=values;
-  check(['tester','observer','member'].includes(role)&&typeof name==='string'&&name.trim()&&name.length<=36);
+  check(['tester','observer','member','helper'].includes(role)&&typeof name==='string'&&name.trim()&&name.length<=36);
   check(['A','B',''].includes(arm));
   const p=id?lookup(room,id):{id:key(),role};
   check(p&&p.role===role&&!room.profiles.some(v=>v!==p&&v.name.toLowerCase()===name.trim().toLowerCase()));
@@ -85,6 +94,7 @@ function betaPlayground(api,random,store,seed={}){
   const room=await store(scopeFor(account,program));
   if(generation!==sequence||session||!room)return null;
   check(api.own(room.manager)&&Array.isArray(room.profiles));
+  const review=betaReviewTools(api);
   const manager=room.manager,people=new Map(room.profiles.map(p=>[p.id,p]));
   const identities=new Map(manager.members.map(m=>[m.token,people.get(m.key)]));
   let unread=0,latest=null,local=null;
@@ -95,7 +105,7 @@ function betaPlayground(api,random,store,seed={}){
    if(latest&&latest.at>=ticket.at)continue;
    const other=api.find(p.client,ticket.member,ticket.ref);
    latest={name:p.name,id:p.id,at:ticket.at,m:ticket.member,r:ticket.ref,
-    team:ticket.posts.at(-1).side==='team',state:ticket.state,active:api.enrolled(p.client),
+    ...review.result(ticket),team:ticket.posts.at(-1).side==='team',state:ticket.state,active:api.enrolled(p.client),
     waiting:!!other?.unread&&api.enrolled(p.client),
     preview:Array.from(ticket.posts.at(-1).text).slice(0,100).join('')}
   }
@@ -130,6 +140,7 @@ function betaPlayground(api,random,store,seed={}){
    const result=fn(room,a.id);
    if(result===false)return false;
    drain(room);
+   for(const t of room.manager.tickets)if(t.delegation&&!assigned(room,t.delegation.id,t))delete t.delegation;
    await store(a.scope,room);
    if(session!==a)return false;
    a.room=room;
@@ -139,8 +150,31 @@ function betaPlayground(api,random,store,seed={}){
  function change(fn){
   return write((room,id)=>{
    const s=view(room,id);
-   check(s.role!=='observer'&&s.role!=='member');
+   check(owner(id)||lookup(room,id)?.role==='tester');
    return fn(s)
+  })
+ }
+ function eligible(room,t){
+  return !!t&&t.state!=='closed'&&room.manager.members.some(m=>m.token===t.member&&m.state==='active')
+ }
+ function assigned(room,id,t){
+  return t.delegation?.id===id&&t.delegation.until>now()&&eligible(room,t)
+ }
+ function assign(member,ref,helper){
+  return write((room,id)=>{
+   check(owner(id));
+   const t=api.find(room.manager,member,ref);check(t);
+   if(!helper){delete t.delegation;return}
+   check(eligible(room,t)&&lookup(room,helper)?.role==='helper');
+   t.delegation={id:helper,grant:key(),until:now()+3600000,end:t.posts.length}
+  })
+ }
+ function propose(grant,text){
+  return write((room,id)=>{
+   check(lookup(room,id)?.role==='helper'&&typeof text==='string'&&text.trim()&&text.length<=900);
+   const t=room.manager.tickets.find(t=>t.delegation?.grant===grant);
+   check(t&&assigned(room,id,t));
+   t.delegation.proposal=text.trim();t.unread=true;
   })
  }
  function save(values,id){
@@ -168,7 +202,7 @@ function betaPlayground(api,random,store,seed={}){
    genieProfileWorkspace(actor(room,id),access(room,id),op,value,Date.now,seed)
   })
  }
- return {start,overview,select,close,change,save,list,access,workspace,perform,
+ return {start,overview,select,close,change,save,list,access,workspace,perform,assign,propose,
   get preview(){return session?.scope[2]==='development-preview'},get active(){return !!session},get id(){return session?.id},
   get data(){return session&&view(session.room,session.id)},
   name:id=>session&&lookup(session.room,id)?.name}

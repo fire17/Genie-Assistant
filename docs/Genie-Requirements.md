@@ -895,7 +895,7 @@ Rank 3 · P0 · 3/4 done · 91% complete · 3/4 good or verified
 
 ## Beta feedback and supervision
 
-Rank 3 · P0 · 6/22 done · 71% complete · 9/20 good or verified
+Rank 3 · P0 · 6/22 done · 74% complete · 9/20 good or verified
 
 ### Intake and moderation
 
@@ -933,12 +933,12 @@ Rank 2 · P0 · 1/2 done · 50% complete · 1/1 good or verified
 
 ### Beta program on the phone
 
-Rank 1 · P0 · 0/10 done · 60% complete · 0/10 good or verified
+Rank 1 · P0 · 0/10 done · 66% complete · 0/10 good or verified
 
 - [ ] **R-BETA-HUB · P1 · #5 · 86% · Needs testing** — Keep Calls at the outside edge with Beta immediately inside it for participants. Make Beta directly accessible in Android development mode, with explicit enrollment outside development. Restore the ordinary dock after leaving.
   - Calls stays at the outside edge. Development exposes setup before enrollment. Standalone Beta UI and logic changes now trigger the signed Android channel, with a release filter test for each packaged source. Verify navigation on the phone. Web enrollment remains open.
 - [ ] **R-BETA-PRACTICE · P0 · #1 · 94% · Needs testing** — Rehearse the ticket lifecycle on a single phone by switching between simulated management and named testers on the same ticket. Keep synthetic delivery, invitations, drafts, notes and trial counts separate from real participants.
-  - A labeled local inbox remains visible after exiting a rehearsal. Resume the exact ticket as either side, recover prior sample chats by profile and deliberately turn selected text into a ticket. Controller tests cover both languages, restart and editing. Validate visibility, keyboard and back behavior on the phone.
+  - The signed inbox recovery release loaded on the selected phone. Local controller tests cover both languages, restart, conversion of sample chat, testing a fix from the exit card and returning to the same person. Screen layout, keyboard and back behavior still need direct phone observation.
 - [ ] **R-BETA-PROFILES · P1 · #6 · 76% · Needs testing** — Open My profile from the inbox, view the current identity and connections, and create or edit fictional Beta profiles with scoped permissions and chosen A/B cohorts. Preserve development controls.
   - The inbox profile supports per-account local tab settings and layout. A manager can rehearse a tester, standard user or read-only observer. The native development setting is unchanged. Multiple real account sign-ins remain open.
 - [ ] **R-BETA-POLICY · P0 · #2 · 50% · Needs testing** — Apply authenticated profile permissions and experiment variants consistently across application features, operations and visuals. Changing a simulated role must never elevate real access.
@@ -947,14 +947,14 @@ Rank 1 · P0 · 0/10 done · 60% complete · 0/10 good or verified
   - Program, Direct grant and membership identifiers are scoped to one host and local account store. Node tests cover revoked and mismatched peers. Cross-installation account binding and hosted intake remain open.
 - [ ] **R-BETA-TICKETS · P1 · #7 · 77% · Needs testing** — Give each participant a durable private ticket, personal replies, staff notes, progress, resolution and reopening, with independent delivery state.
   - Ticket rows show the latest message and participant. Status history, unopened updates, reopening and a private pin have independent tests. Confirm Direct delivery between phones, media and assignment.
-- [ ] **R-BETA-REACH · P1 · #8 · 68% · Needs testing** — Use the phone to review feedback by person, topic, state and cohort. Reach a reviewed group in private threads with one current recipient per membership.
-  - Search participant names, ticket numbers and messages. Filter by action due, unread, pin, type, status and cohort. Tests cover private note exclusion, group deduplication and revoked members. Saved segments and large-audience delivery remain open.
+- [ ] **R-BETA-REACH · P1 · #8 · 80% · Needs testing** — Use the phone to review feedback by person, topic, state and cohort. Reach a reviewed group in private threads with one current recipient per membership.
+  - Review tickets by area, private goal, type and outcome. Filter by person, name, message, status, action due, pin and cohort. Local suggestions are editable. Tests cover distinct affected people, overdue open items, private labels and one reviewed update per active recipient. Saved segments and large-audience delivery remain open.
 - [ ] **R-BETA-TRIAL · P1 · #9 · 61% · Needs testing** — Separate enrollment, experiment consent, stable treatment, actual exposure, completion, pause and rollback.
   - The ticket trial keeps exposure and completion per membership. Optional layout B adds compact rows and quick actions in other tabs. Participants can follow their trial or preview a layout locally. Broader experiment outcome metrics, staged assignments and cross-device validation remain open.
-- [ ] **R-BETA-SUPPORT · P0 · #4 · 25% · Needs testing** — Allow non-developer support, researchers and temporary contributors distinct scoped access with revocable grants and safe agent briefs.
-  - The pilot has one program owner per host, private notes, manual Lab brief preparation and existing Lab review grants. Separate distributed support roles, approval logs, researcher limits and revocation still need service enforcement.
-- [ ] **R-BETA-IMPACT · P2 · #10 · 22% · Needs testing** — Follow a wish from the affected UI moment to a proposed change, eligible rollout, actual retest, private impact history and regression alert.
-  - A practice wish or sample message can become a reviewed ticket. Both sides can follow state changes and reopen it. Release association, retest evidence and proactive regression alerts remain open.
+- [ ] **R-BETA-SUPPORT · P0 · #4 · 44% · Needs testing** — Allow non-developer support, researchers and temporary contributors distinct scoped access with revocable grants and safe agent briefs.
+  - Rehearse one-hour access to selected ticket posts. Tests cover explicit handoff, a private suggested reply, manager review, revocation, expiry and exclusion of future posts and internal notes. Real support and research roles need distributed enforcement and audit logs. The Lab brief remains manual.
+- [ ] **R-BETA-IMPACT · P2 · #10 · 43% · Needs testing** — Follow a wish from the affected UI moment to a proposed change, eligible rollout, actual retest, private impact history and regression alert.
+  - Turn a wish or chat into a reviewed ticket and ask the reporter to retest. Distinguish a tester confirmation from staff closure. Controller tests cover return to the ticket after a repeat and the same case after a successful fix. Build association, independent evidence and automatic regression alerts remain open.
 
 ## Requirements and public release
 

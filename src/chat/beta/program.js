@@ -122,7 +122,7 @@ function betaProgram(random,now=Date.now){
    if(filter.member&&filter.member!==t.member)return false;
    if(filter.state&&filter.state!=='all'&&t.state!==filter.state)return false;
    if(filter.queue==='open'&&t.state==='closed'||filter.queue==='unread'&&!t.unread||filter.queue==='star'&&!t.pinned)return false;
-   if(filter.queue==='mine'&&(t.state==='closed'||(own(s)?(!t.member||!active(s,p)||!['new','working'].includes(t.state)):!['waiting','ready'].includes(t.state))))return false;
+   if(filter.queue==='mine'&&(t.state==='closed'||(own(s)?(!t.member||p?.state!=='active'||!['new','working'].includes(t.state)):!['waiting','ready'].includes(t.state))))return false;
    return !q||('#'+t.ref).includes(q)||label(t,p).toLowerCase().includes(q)||t.posts.some(x=>x.text.toLowerCase().includes(q))
   });
   return result.sort((a,b)=>(byTime?0:Number(!!b.pinned)-Number(!!a.pinned))||b.at-a.at)
@@ -131,9 +131,9 @@ function betaProgram(random,now=Date.now){
  // original ticket on dispatch. A later invitation carries a new token.
  function audience(s,items){
   must(own(s));const ids=new Set(),rows=[];
+  const tickets=new Set(s.tickets),activeTokens=new Set(s.members.filter(p=>p.state==='active').map(p=>p.token));
   for(const t of items){
-   const p=s.members.find(x=>x.token===t.member);
-   if(t.state==='closed'||!active(s,p)||ids.has(t.member)||!s.tickets.includes(t))continue;
+   if(!tickets.has(t)||t.state==='closed'||!activeTokens.has(t.member)||ids.has(t.member))continue;
    rows.push({m:t.member,r:t.ref});ids.add(t.member)
   }
   return rows
@@ -252,4 +252,68 @@ function betaProgram(random,now=Date.now){
  }
  return {fresh,parse,own,enrolled,active,user,host,scan,invite,join,leave,submit,reply,status,ingest,
   types,states,review,pin,canSubmit,canResolve,allowed,find,audience,dispatch,experiment,consent,trial,measure}
+}
+
+// Derive a local, reversible view of the current queue. Component suggestions
+// are deliberately coarse. They never merge records or grant access to a peer.
+function betaReviewTools(api,clock=Date.now){
+ const areas={
+  voice:/\b(audio|recording|microphone|voice|sound)\b|הקלט|אודיו|מיקרופון|קולי|שמע/i,
+  messages:/\b(chat|message|reply|inbox|conversation)\b|שיח|הודע|צ׳אט|צ'אט|מענה|תשוב/i,
+  beta:/\b(ticket|tester|simulation|beta|feedback)\b|בטא|פני[יה]|פניות|סימול|בודק|משוב/i,
+  identity:/\b(account|profile|permission|login)\b|פרופיל|חשבון|הרשא|התחבר/i,
+  delivery:/\b(update|version|install|release)\b|גרס|עדכו|התקנ/i,
+  other:null
+ };
+ function suggest(t){
+  const text=t.posts[0].text;
+  return Object.keys(areas).find(k=>areas[k]?.test(text))||'other'
+ }
+ function area(t){return t.area||suggest(t)}
+ function classify(s,t,key,topic){
+  if(!api.own(s)||!s.tickets.includes(t)||!(key===''||Object.hasOwn(areas,key))||
+   typeof topic!=='string'||topic.length>55)throw Error('beta-classify');
+  if(key)t.area=key;else delete t.area;
+  t.topic=topic.trim().replace(/\s+/g,' ')
+ }
+ function result(t){
+  let ready=false,reopened=false,verified=false;
+  for(const ch of t.changes||[]){
+   if(ch.state==='ready'){ready=true;verified=false}
+   if(ch.state==='waiting'||ch.state==='new'){ready=false;verified=false}
+   if(ch.state==='working'){
+    if((ready||verified)&&ch.side==='me')reopened=true;
+    ready=false;verified=false
+   }
+   if(ch.state==='closed'){
+    verified=ready&&ch.side==='me'&&!!t.member;
+    ready=false
+   }
+  }
+  return {verified,reopened}
+ }
+ function groups(s,items,by){
+  if(!api.own(s)||!['area','topic','type','outcome','person'].includes(by))throw Error('beta-groups');
+  const present=new Set(s.tickets),buckets=new Map(),visited=new Set();
+  const active=new Set(s.members.filter(p=>p.state==='active').map(p=>p.token));
+  const threshold=clock()-2*86400000;
+  for(const t of items){
+   if(!present.has(t)||visited.has(t))continue;
+   visited.add(t);
+   const {verified,reopened}=result(t);
+   const key=by==='topic'?(t.topic||'').toLowerCase():by==='area'?area(t):by==='type'?t.type:by==='person'?t.member:
+    verified?'verified':t.state==='ready'?'ready':reopened&&t.state!=='closed'?'returned':t.state;
+   if(!buckets.has(key))buckets.set(key,{key,title:by==='topic'?t.topic:'',items:[],people:new Set(),open:0,unread:0,late:0,verified:0,returned:0});
+   const bucket=buckets.get(key);
+   bucket.items.push(t);
+   if(t.member)bucket.people.add(t.member);
+   if(t.state!=='closed')bucket.open++;
+   if(t.unread)bucket.unread++;
+   if(verified)bucket.verified++;
+   if(reopened)bucket.returned++;
+   if(active.has(t.member)&&t.at<threshold&&['new','working'].includes(t.state))bucket.late++
+  }
+  return [...buckets.values()].sort((a,b)=>b.people.size-a.people.size||b.open-a.open||b.items.length-a.items.length)
+ }
+ return {areas:Object.keys(areas),suggest,area,classify,groups,result}
 }

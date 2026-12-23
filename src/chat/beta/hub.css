@@ -134,3 +134,9 @@
  #dockPage .betaReceipt,#dockPage .betaPortal>.latest{animation:betaArrival .19s ease-out both}
  @keyframes betaArrival{from{opacity:.45;transform:translateY(3px)}}
 }
+#dockPage .betaBtn.topic{display:flex;flex-direction:column;align-items:stretch;text-align:start;padding:16px;gap:11px;background:linear-gradient(110deg,#a3d7ff10,#ac93fd13);box-shadow:inset 0 0 0 1px var(--betaLine)}
+#dockPage .betaMeter{height:5px;border-radius:8px;background:#c9e8ff1c;overflow:hidden}
+#dockPage .betaMeter i{display:block;height:100%;border-radius:inherit;background:linear-gradient(105deg,#74eed3,#a7ddff 65%,#c6a1ff)}
+#dockPage .betaLog .betaBtn{margin-block:6px;width:100%}
+#dockPage .betaPage .betaTabs{overflow-x:auto;scrollbar-width:none}
+#dockPage .betaTabs .betaBtn.pill{white-space:nowrap;flex-basis:auto;flex-shrink:0}

@@ -3,7 +3,7 @@ const source=n=>fs.readFileSync(path.join(__dirname,n+'.js'),'utf8');
 const {betaProgram,betaPlayground}=new Function(source('access')+'\n'+source('program')+'\n'+source('profiles')+'\nreturn {betaProgram,betaPlayground}')();
 const seeds=['מאיה','Noam'];
 const preset={name:'New tester',role:'tester',arm:'B',ideas:false,resolve:false};
-async function fixture(){
+async function fixture(now=Date.now){
  let n=0,fail=false;
  const random=()=>(++n).toString(16).padStart(32,'0');
  const api=betaProgram(random);
@@ -18,7 +18,7 @@ async function fixture(){
   }
   return structuredClone(records.get(JSON.stringify(key)))
  };
- const sim=betaPlayground(api,random,store);
+ const sim=betaPlayground(api,random,store,{},now);
  await sim.start(account,owner,seeds);
  return {api,sim,account,owner,records,check:()=>assert.deepEqual(owner,before),fail:()=>{fail=true}}
 }
@@ -219,4 +219,41 @@ test('ordinary practice conversations remain local and are recoverable without a
  await sim.start(account,owner,seeds);sim.select(summary.local.id);
  assert.equal(sim.workspace().messages[0].text,'Just chatting');
  check()
+});
+test('one-hour contributor gets one snapshot, no later posts, no notes, no send and no stale grants',async()=>{
+ let now=40000;
+ const {sim,api,check}=await fixture(()=>now);
+ const [maya,noam]=sim.list();
+ const helper=await sim.save({...preset,name:'Reviewer',role:'helper'});
+ sim.select(maya.id);await sim.change(s=>api.submit(s,'help','My report'));
+ sim.select(noam.id);await sim.change(s=>api.submit(s,'bug','Other tester'));
+ sim.select('manager');
+ const {member,ref}=sim.data.tickets.find(t=>t.posts[0].text==='My report');
+ const ticket=s=>api.find(s,member,ref);
+ await sim.change(s=>api.reply(s,ticket(s),'Internal',true));
+ await assert.rejects(sim.assign(member,ref,noam.id));
+ await sim.assign(member,ref,helper);
+ await sim.change(s=>api.reply(s,ticket(s),'Subsequent message'));
+ sim.select(helper);
+ const view=sim.data,grant=view.tickets[0].grant;
+ assert.equal(view.tickets.length,1);
+ assert.equal(view.tickets[0].posts[0].text,'My report');
+ for(const key of [member,ref,'Internal','Other tester','Subsequent message'])assert(!JSON.stringify(view).includes(key));
+ assert(!sim.access().can('send'));assert(!sim.access().can('report'));assert(sim.access().can('beta'));
+ await assert.rejects(sim.change(s=>api.submit(s,'help','Blocked')));
+ await assert.rejects(sim.perform(helper,'send',{contact:'maya',text:'Blocked'}));
+ await assert.rejects(sim.assign(member,ref,null));
+ await sim.propose(grant,'Suggested response');
+ sim.select(maya.id);assert(!JSON.stringify(sim.data).includes('Suggested response'));
+ assert.equal(ticket(sim.data).posts.length,2);
+ sim.select('manager');assert.equal(ticket(sim.data).delegation.proposal,'Suggested response');
+ await sim.assign(member,ref,null);sim.select(helper);
+ assert.equal(sim.data.tickets.length,0);await assert.rejects(sim.propose(grant,'Revoked'));
+ sim.select('manager');await sim.assign(member,ref,helper);sim.select(helper);
+ const next=sim.data.tickets[0].grant;assert.notEqual(next,grant);
+ await assert.rejects(sim.propose(grant,'Wrong grant'));
+ now+=3600000;assert.equal(sim.data.tickets.length,0);await assert.rejects(sim.propose(next,'Expired'));
+ sim.select('manager');await sim.assign(member,ref,helper);
+ await sim.change(s=>api.status(s,ticket(s),'closed'));
+ assert(!ticket(sim.data).delegation);sim.select(helper);assert.equal(sim.data.tickets.length,0);check()
 });

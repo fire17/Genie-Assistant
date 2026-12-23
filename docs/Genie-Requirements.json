@@ -3279,7 +3279,7 @@
               "progress": 94,
               "quality": "test",
               "priority": 0,
-              "note": "A labeled local inbox remains visible after exiting a rehearsal. Resume the exact ticket as either side, recover prior sample chats by profile and deliberately turn selected text into a ticket. Controller tests cover both languages, restart and editing. Validate visibility, keyboard and back behavior on the phone."
+              "note": "The signed inbox recovery release loaded on the selected phone. Local controller tests cover both languages, restart, conversion of sample chat, testing a fix from the exit card and returning to the same person. Screen layout, keyboard and back behavior still need direct phone observation."
             },
             {
               "id": "R-BETA-PROFILES",
@@ -3316,10 +3316,10 @@
             {
               "id": "R-BETA-REACH",
               "request": "Use the phone to review feedback by person, topic, state and cohort. Reach a reviewed group in private threads with one current recipient per membership.",
-              "progress": 68,
+              "progress": 80,
               "quality": "test",
               "priority": 1,
-              "note": "Search participant names, ticket numbers and messages. Filter by action due, unread, pin, type, status and cohort. Tests cover private note exclusion, group deduplication and revoked members. Saved segments and large-audience delivery remain open."
+              "note": "Review tickets by area, private goal, type and outcome. Filter by person, name, message, status, action due, pin and cohort. Local suggestions are editable. Tests cover distinct affected people, overdue open items, private labels and one reviewed update per active recipient. Saved segments and large-audience delivery remain open."
             },
             {
               "id": "R-BETA-TRIAL",
@@ -3332,18 +3332,18 @@
             {
               "id": "R-BETA-SUPPORT",
               "request": "Allow non-developer support, researchers and temporary contributors distinct scoped access with revocable grants and safe agent briefs.",
-              "progress": 25,
+              "progress": 44,
               "quality": "test",
               "priority": 0,
-              "note": "The pilot has one program owner per host, private notes, manual Lab brief preparation and existing Lab review grants. Separate distributed support roles, approval logs, researcher limits and revocation still need service enforcement."
+              "note": "Rehearse one-hour access to selected ticket posts. Tests cover explicit handoff, a private suggested reply, manager review, revocation, expiry and exclusion of future posts and internal notes. Real support and research roles need distributed enforcement and audit logs. The Lab brief remains manual."
             },
             {
               "id": "R-BETA-IMPACT",
               "request": "Follow a wish from the affected UI moment to a proposed change, eligible rollout, actual retest, private impact history and regression alert.",
-              "progress": 22,
+              "progress": 43,
               "quality": "test",
               "priority": 2,
-              "note": "A practice wish or sample message can become a reviewed ticket. Both sides can follow state changes and reopen it. Release association, retest evidence and proactive regression alerts remain open."
+              "note": "Turn a wish or chat into a reviewed ticket and ask the reporter to retest. Distinguish a tester confirmation from staff closure. Controller tests cover return to the ticket after a repeat and the same case after a successful fix. Build association, independent evidence and automatic regression alerts remain open."
             }
           ]
         }

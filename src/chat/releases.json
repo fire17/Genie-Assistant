@@ -1,5 +1,21 @@
 [
   {
+    "version": 300,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "תצוגת נושאים בבטא, סינון לפי אנשים ותוצאות, בדיקת תיקונים ושיתוף פעולה זמני בסימולציה."
+      ],
+      "en": [
+        "Explore Beta by topic or outcome, retest a fix, and rehearse a one-hour collaborator handoff."
+      ]
+    }
+  },
+  {
     "version": 299,
     "stage": "development",
     "title": {

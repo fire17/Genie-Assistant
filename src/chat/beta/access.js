@@ -1,10 +1,10 @@
 // One decision per destination or action. The actor comes from the bound
 // account or the practice session. A preference may narrow a grant only.
 function genieProfileAccess({role,practice=false,development=false,grants={},arm=''}) {
- const viewer=role==='observer',member=role==='member';
+ const viewer=role==='observer'||role==='helper',member=role==='member';
  const tester=role==='tester',owner=role==='owner';
  const writer=owner||tester||member;
- const beta=practice?(!member&&['observer','owner','tester','offered','joining','left'].includes(role)):owner||tester||development;
+ const beta=practice?(!member&&['observer','helper','owner','tester','offered','joining','left'].includes(role)):owner||tester||development;
  const allow={
   chat:true,projects:grants.projects!==false,wishes:grants.wishes!==false,
   calls:grants.calls!==false,beta,agents:!viewer&&grants.agents!==false,

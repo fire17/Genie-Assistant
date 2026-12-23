@@ -111,3 +111,39 @@ test('manager queue distinguishes opening from responding, supports private pins
  assert.deepEqual(report.changes,t.changes);
  api.leave(owner,owner.members[0]);assert.equal(review({queue:'mine'}).length,0)
 });
+const betaReviewTools=new Function(source('program')+'\nreturn betaReviewTools')();
+test('topics count people separately, exclude unrelated reports and keep organizer labels private',()=>{
+ const {api,owner,client,pass,enroll}=fixture();enroll(false);
+ const review=betaReviewTools(api,()=>3*86400000);
+ api.submit(client,'bug','Voice dropped');api.submit(client,'idea','שיפור הקלטה');
+ pass(client,owner,b);
+ const [t,u]=owner.tickets;
+ const groups=review.groups(owner,[t,u,t,client.tickets[0]],'area');
+ assert.equal(groups.length,1);assert.equal(groups[0].key,'voice');
+ assert.equal(groups[0].people.size,1);assert.equal(groups[0].items.length,2);assert.equal(groups[0].late,2);
+ assert.throws(()=>review.groups(client,client.tickets,'area'));
+ assert.throws(()=>review.classify(owner,t,'__proto__','Bad area'));
+ assert.throws(()=>review.classify(client,client.tickets[0],'beta','Not allowed'));
+ review.classify(owner,t,'beta','  Back to    inbox ');review.classify(owner,u,'','back to inbox');
+ assert.equal(review.area(t),'beta');assert.equal(t.topic,'Back to inbox');
+ assert.equal(review.groups(owner,[t,u],'topic').length,1);assert.equal(owner.out.length,0);
+ api.reply(owner,t,'More details?');pass(owner,client,a);
+ assert(!JSON.stringify(client).includes('Back to inbox'));
+ review.classify(owner,t,'','');assert.equal(review.area(t),'voice');
+ api.leave(owner,owner.members[0]);assert.equal(review.groups(owner,[u],'area')[0].late,0)
+});
+test('only a tester closing a ready fix verifies it and a repeat goes back to the team',()=>{
+ const {api,owner,client,pass,enroll}=fixture();enroll(false);
+ const review=betaReviewTools(api);
+ api.submit(client,'bug','Please fix it');pass(client,owner,b);
+ const [t]=owner.tickets,[mine]=client.tickets;
+ const outcome=()=>review.groups(owner,[t],'outcome')[0].key;
+ api.status(owner,t,'ready');pass(owner,client,a);assert.equal(outcome(),'ready');
+ api.status(client,mine,'working');pass(client,owner,b);assert.equal(outcome(),'returned');
+ api.status(owner,t,'ready');pass(owner,client,a);
+ api.status(client,mine,'closed');pass(client,owner,b);assert.equal(outcome(),'verified');
+ api.status(client,mine,'working');pass(client,owner,b);assert.equal(outcome(),'returned');
+ api.status(owner,t,'ready');api.status(owner,t,'closed');assert.equal(outcome(),'closed');
+ api.status(owner,t,'ready');api.reply(owner,t,'Another question');pass(owner,client,a);
+ api.status(client,mine,'closed');pass(client,owner,b);assert.equal(outcome(),'closed')
+});
