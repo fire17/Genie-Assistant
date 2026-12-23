@@ -1040,7 +1040,7 @@ final class WhatsApp {
                             else if(sound==null&&!ChatCallService.acquire(host,info)){
                                 String idToken=connected;
                                 long generation=++soundGeneration;
-                                sound=new Sound(host.getApplicationContext(),idToken,()->{
+                                sound=new Sound(host.getApplicationContext(),idToken,info.optString("recordingKey"),info.optString("name"),()->{
                                     if(soundGeneration==generation&&sound!=null&&idToken.equals(sound.token))hangup();
                                 });
                                 sound.start();
@@ -1125,22 +1125,34 @@ final class WhatsApp {
         return exchange(path,9,packet);
     }
     static final class Sound extends Thread {
-        final String token;
+        final String token,recordingKey,displayName;
         private final String path;
         private final android.content.Context host;
         private final Runnable stopped;
-        Sound(android.content.Context context,String id,Runnable stopped){
+        Sound(android.content.Context context,String id,String recordingKey,String name,Runnable stopped){
             super("Genie Chat voice");
             this.host=context.getApplicationContext();
             this.path=new File(host.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
-            this.token=id;this.stopped=stopped;
+            this.token=id;this.stopped=stopped;this.displayName=name;
+            this.recordingKey=recordingKey!=null&&recordingKey.matches("[0-9a-f]{64}")?recordingKey:"";
         }
         private static volatile Sound current;
         static boolean talking(){return current!=null;}
-        static Sound recordable(String id){
-            Sound s=current;
-            return s!=null&&s.running&&!s.paused()&&s.token.equals(id)?s:null;
+        static Sound connected(){Sound s=current;return s!=null&&s.running?s:null;}
+        // A permission prompt may replace the audio worker during the same
+        // call. Keep an explicit stop across workers, in memory only.
+        private static volatile String recordingStoppedFor;
+        static Sound matching(String id){
+            Sound s=connected();
+            return s!=null&&s.token.equals(id)?s:null;
         }
+        static Sound recordable(String id){
+            Sound s=matching(id);
+            return s!=null&&!s.paused()?s:null;
+        }
+        void excludeRecording(){recordingStoppedFor=token;}
+        boolean allowsAutoRecording(){return !token.equals(recordingStoppedFor);}
+        void resumeRecording(){if(!allowsAutoRecording())recordingStoppedFor=null;}
         private AudioManager routes;
         private boolean changedRoute,initialSpeaker;
         @SuppressWarnings("deprecation")
@@ -1222,7 +1234,7 @@ final class WhatsApp {
                     claimed=true;
                 }
                 routes=manager;current=this;
-                CallRecCapture.phoneAudioClaimed();
+                CallRecCapture.phoneAudioClaimed(this);
                 int input=AudioFormat.CHANNEL_IN_MONO,output=AudioFormat.CHANNEL_OUT_MONO,pcm=AudioFormat.ENCODING_PCM_16BIT;
                 mic=new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION,16000,input,pcm,
                     Math.max(7680,AudioRecord.getMinBufferSize(16000,input,pcm)));

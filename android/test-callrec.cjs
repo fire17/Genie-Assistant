@@ -14,13 +14,13 @@ function silence(seconds){
 }
 function fixture(){
  window.GenieHost={
-  callRecRepeatAvailable:()=>true,openCalls(){window.wrongRoute=true},storyEnabled:()=>false,story(){},pinChat(){},chatTask:()=>true,leaveChatTask(){},overlay:()=>false,
+  callRecAutoAvailable:()=>true,callRecRepeatAvailable:()=>true,openCalls(){window.wrongRoute=true},storyEnabled:()=>false,story(){},pinChat(){},chatTask:()=>true,leaveChatTask(){},overlay:()=>false,
   selected:()=>false,paired:()=>false,overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,
   sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},send(){},listen(){},realtime(){}
  };
  window.statusAt=[];window.ops=[];window.phase='idle';window.rows=[];window.failures={};
  const now=Date.now(),day=86400000;
- let repeat=false,serial=1;
+ let repeat=false,automatic=false,serial=1;
  function add(n,title,note,at,duration,source){
   rows.push({id:'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),title,note,at,duration,
    source,bytes:duration*32000,silent:n===2,imported:source==='import',starred:false})
@@ -36,19 +36,21 @@ function fixture(){
   let data={ok:true};
   if(failures[op]){data={error:failures[op]};delete failures[op]}
   else switch(op){
-   case 'status':statusAt.push(performance.now());data.capture={phase,duration:12100,level:57,source:'mic',repeat,id:String(serial),until:repeat?now+8*3600000:0};break;
+   case 'status':statusAt.push(performance.now());data.capture={phase,playbackAllowed:phase==='armed',duration:12100,level:57,source:window.audioSource||'mic',repeat,automatic,ready:automatic&&phase!=='idle',
+    cellular:!window.noSim,id:String(serial),until:repeat&&!automatic?now+8*3600000:0};break;
    case 'list':{
+    if(args.links)data.linked=rows.filter(r=>args.links.includes(r.recordingKey));
     const found=rows.filter(r=>(!args.starred||r.starred)&&(r.title+' '+r.note).includes(args.query));
     found.sort((a,b)=>args.sort==='duration'?b.duration-a.duration:args.sort==='oldest'?a.at-b.at:b.at-a.at);
     data.items=found.slice(args.offset,args.offset+2);data.total=found.length;break
    }
    case 'start':
-    repeat=args.repeat===true;phase=args.nextCall?'armed':'recording';
+    repeat=args.repeat===true;automatic=args.persistent===true;phase=args.nextCall?'armed':'recording';
     if(repeat&&!document.querySelector('.crPrompt[data-repeat=true]'))window.wrongRoute=true;
     break;
    case 'stop':
     if(phase==='recording')add(1,'Demo <b>one</b>','',now,12,'mic');
-    repeat=false;phase='idle';break;
+    repeat=automatic=false;phase='idle';break;
    case 'import':
     add(2,'ישן','בדיקה',now-day*12,3661,'import');
     add(3,'Clip','',now-day*2,3,'import');
@@ -60,7 +62,7 @@ function fixture(){
    default:window.wrongRoute=true;data={error:'unsupported'}
   }
   const result=structuredClone(data);
-  setTimeout(()=>genieCallRec(request,result),5)
+  setTimeout(()=>genieCallRec(request,result),op==='play'&&window.delayPlay?300:5)
  }
 }
 async function test(browser,html,dir,width,height){
@@ -99,7 +101,7 @@ async function test(browser,html,dir,width,height){
   await tap(dock);await q('.crRecord').waitFor();
   assert.equal(await q('.crBar').count(),1);
   assert.equal(await q('.callRow').count(),0); // Unlinked devices must not show demo calls.
-  assert.equal(await q('.crRecord').innerText(),dir==='rtl'?'הקלטה':'Record');
+  assert.equal(await q('.crRecord').getAttribute('aria-label'),dir==='rtl'?'הקלטה ידנית':'Record manually');
   await layout();await shot('calls');
   await tap(dock);
   await q('.crRecord').evaluate(b=>b.click());
@@ -237,7 +239,8 @@ async function test(browser,html,dir,width,height){
  }catch(e){console.error(dir,errors,blocked,await p.evaluate(()=>ops.slice(-5)));await shot('error');throw e}
  finally{await p.close()}
 }
-(async()=>{
+if(require.main!==module)module.exports={fixture,silence};
+else (async()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'genie-callrec-ui-'));
  let browser;
  try{

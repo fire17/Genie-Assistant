@@ -266,6 +266,7 @@ jobs:
           node android/test-inbox-archive.cjs
           node android/test-linked-calls.cjs
           node android/test-callrec.cjs
+          node android/test-callrec-inline.cjs
           node android/test-documents.cjs
           node android/test-sticker-maker.cjs
           node android/test-stickers.cjs

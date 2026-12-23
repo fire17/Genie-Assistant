@@ -83,6 +83,7 @@ public final class GenieChat extends Genie {
         super.onWindowFocusChanged(focus);
         if(!focus&&surface!=null)DeviceDev.suspend(surface);
         AppUpdates.focus(this,focus);
+        if(focus)CallRecCapture.restore(this);
         if(focus&&surface!=null){surface.chatFocused();continueUpdate();DeviceDev.resume(surface);}
     }
     @Override protected void onRestart(){

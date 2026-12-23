@@ -31,10 +31,14 @@ public final class CallRecLibraryTest {
             expect(lib.search("",false,"newest").size()==1);
             CallRecLibrary.Item e=lib.get(id);
             expect(e.ms==1000&&e.source.equals("whatsapp")&&!e.imported);
+            lib.save(e);expect(lib.get(id).recordingKey.isEmpty());
+            String key=String.join("",Collections.nCopies(32,"ab"));e.recordingKey=key;lib.save(e);e=lib.get(id);
             e.edit("קול", "A private note <script>",true);lib.save(e);
             CallRecLibrary.Item imported=lib.install(file(lib),"Recording","audio/mp4",123456,2200,true);
             CallRecLibrary again=new CallRecLibrary(root.toFile());
             expect(again.folder().equals(lib.folder())&&active.exists());
+            expect(again.get(id).recordingKey.equals(key));
+            expect(again.get(imported.id).recordingKey.isEmpty());
             expect(again.get(imported.id).silent&&again.get(imported.id).imported);
             expect(again.get(imported.id).extension().equals("m4a"));
             expect(again.search("PRIVATE",true,"newest").get(0).title.equals("קול"));

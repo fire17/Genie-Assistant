@@ -15,7 +15,7 @@ final class CallRecLibrary {
         final File file;
         long at,ms;
         boolean starred,imported,silent;
-        String title="",note="",source="mic",mime="audio/wav";
+        String title="",note="",source="mic",mime="audio/wav",recordingKey="";
         Item(String id,File file){this.id=id;this.file=file;}
         void edit(String name,String memo,boolean star) throws IOException {
             if(name.length()>100||memo.length()>1500)throw new IOException("invalid");
@@ -70,6 +70,8 @@ final class CallRecLibrary {
                 DataOutputStream out=new DataOutputStream(new BufferedOutputStream(bytes))){
                 out.writeInt(1);out.writeUTF(e.title);out.writeUTF(e.note);out.writeBoolean(e.starred);
                 out.writeLong(e.at);out.writeLong(e.ms);out.writeUTF(e.mime);out.writeBoolean(e.silent);
+                // Optional trailer. Earlier readers ignore it and old recordings stay playable.
+                if(!e.imported&&e.recordingKey.matches("[0-9a-f]{64}"))out.writeUTF(e.recordingKey);
                 out.flush();bytes.getFD().sync();
             }
             replace(tmp,meta);
@@ -82,6 +84,10 @@ final class CallRecLibrary {
             if(in.readInt()!=1)throw new IOException("invalid");
             e.edit(in.readUTF(),in.readUTF(),in.readBoolean());
             e.at=in.readLong();e.ms=in.readLong();e.mime=in.readUTF();e.silent=in.readBoolean();
+            if(!e.imported&&in.available()==66){
+                String key=in.readUTF();
+                if(key.matches("[0-9a-f]{64}"))e.recordingKey=key;
+            }
             if(e.extension().isEmpty()||e.ms<0||e.at<0)throw new IOException("invalid");
         }
     }

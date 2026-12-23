@@ -475,6 +475,47 @@ func TestAudio(t *testing.T) {
 	}
 }
 
+func TestRecordingLink(t *testing.T) {
+	_, s := local(t)
+	peer := types.NewJID("123", types.DefaultUserServer)
+	if err := s.upsert(peer, "Fixture", 1, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(query string) {
+		if _, err := s.db.Exec(query, peer.String()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("INSERT INTO outgoing_calls VALUES(20000,?1,51)")
+	exec("INSERT INTO incoming_calls VALUES(90000,?1,'Fixture',20,'incoming')")
+	check := func(want ...string) {
+		reply, err := s.recentCalls()
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows := reply["calls"].([]object)
+		if len(rows) != len(want) {
+			t.Fatal(rows)
+		}
+		for i, row := range rows {
+			if k, _ := row["recordingKey"].(string); k != want[i] {
+				t.Fatal(i, row)
+			}
+		}
+	}
+	in, out := callRecordingKey(peer.String(), "incoming", 90000), callRecordingKey(peer.String(), "outgoing", 20000)
+	if len(in) != 64 || in == out || in == callRecordingKey(peer.String(), "outgoing", 90000) || in == callRecordingKey("another", "incoming", 90000) {
+		t.Fatal("wrong identity")
+	}
+	check(in, out)
+	exec("INSERT INTO synced_calls VALUES('a',?1,21000,51,'outgoing',0,1),('b',?1,89999,20,'incoming',0,1)")
+	check(in, out)
+	exec("INSERT INTO synced_calls VALUES('c',?1,89998,8,'incoming',0,1)")
+	check("", "", out)
+	exec("INSERT INTO outgoing_calls VALUES(21001,?1,10)")
+	check("", "", "")
+}
+
 func TestLocalCalls(t *testing.T) {
 	_, s := local(t)
 	j := types.NewJID("100", types.DefaultUserServer)

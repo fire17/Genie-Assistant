@@ -123,6 +123,12 @@
   </service>
   <receiver android:name=".GeniePhone$Control" android:exported="false"/>
   <service android:name=".DeviceDevCaptureService" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="microphone|mediaProjection"/>
+  <receiver android:name=".CallRecCapture$Restore" android:exported="false">
+   <intent-filter>
+    <action android:name="android.intent.action.BOOT_COMPLETED"/>
+    <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+   </intent-filter>
+  </receiver>
   <service android:name=".CallRecCapture" android:exported="false" android:foregroundServiceType="microphone"/>
   <service android:name=".ChatCallService" android:exported="false" android:foregroundServiceType="microphone"/>
   <service android:name=".ChatNotificationService" android:exported="false" android:foregroundServiceType="remoteMessaging"/>

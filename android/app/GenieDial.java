@@ -81,7 +81,7 @@ public final class GenieDial extends Activity {
     @Override protected void onStart(){
         super.onStart();minimized.clear();visible=this;render();
     }
-    @Override protected void onResume(){super.onResume();placing=false;render();}
+    @Override protected void onResume(){super.onResume();CallRecCapture.restore(this);placing=false;render();}
     @Override protected void onStop(){
         if(visible==this){
             visible=null;

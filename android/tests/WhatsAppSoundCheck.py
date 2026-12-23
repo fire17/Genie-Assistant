@@ -110,8 +110,10 @@ class CallRecCapture {
     static int frames;
     static boolean record;
     static boolean recording(Object o){return record;}
-    static void stopWhatsApp(Object o){} static void phoneAudioClaimed(){}
-    static void frame(Object owner,byte[] up,int offset,byte[] down,boolean muted){frames++;}
+    static WhatsApp.Sound claimed;
+    static void stopWhatsApp(Object o){if(o==claimed)claimed=null;}
+    static void phoneAudioClaimed(WhatsApp.Sound sound){assert sound==WhatsApp.Sound.connected();claimed=sound;}
+    static void frame(Object owner,byte[] up,int offset,byte[] down,boolean muted){assert owner==claimed && muted==(frames==0);frames++;}
 }
 class ChatCallService {
     static String owner="";
@@ -141,9 +143,11 @@ public class WhatsApp {
     static void check(android.content.Context ctx,int mode,int changes){
         reads=packets=done=0;SystemClock.millis=0;
         ctx.audio.mode=mode;
-        Sound sound=new Sound(ctx,token,()->done++);
+        String clip="a".repeat(64);
+        Sound sound=new Sound(ctx,token,clip,"Sample",()->done++);
+        assert clip.equals(sound.recordingKey) && "Sample".equals(sound.displayName);
         sound.run();
-        assert done==1 && !sound.running && !ChatCallService.inCall();
+        assert CallRecCapture.claimed==null && done==1 && !sound.running && !ChatCallService.inCall();
         assert ctx.audio.mode==mode && ctx.audio.writes==changes;
         assert ctx.audio.abandoned==(ctx.audio.denied?0:1);
     }
@@ -167,11 +171,22 @@ public class WhatsApp {
         AudioRecord.stall=false;
         android.content.Context c=new android.content.Context();
         reads=done=0;inside=new CountDownLatch(1);resume=new CountDownLatch(1);
-        Sound first=new Sound(c,token,()->done++), second=new Sound(c,token,()->done++);
+        Sound first=new Sound(c,token,"invalid","",()->done++), second=new Sound(c,token,null,null,()->done++);
+        assert first.recordingKey.isEmpty() && second.recordingKey.isEmpty();
         first.start();assert inside.await(2,TimeUnit.SECONDS);
         assert first.route(true);
+        assert Sound.recordable(token)==first && Sound.matching("wrong")==null;
+        GeniePhone.busy=true;
+        assert Sound.recordable(token)==null && Sound.matching(token)==first;
+        Sound.matching(token).excludeRecording();
+        GeniePhone.busy=false;
+        assert !first.allowsAutoRecording() && !second.allowsAutoRecording();
+        assert new Sound(c,"next",null,"",()->{}).allowsAutoRecording();
         second.start();resume.countDown();
         first.join(2000);second.join(2000);
+        assert !second.allowsAutoRecording();
+        second.resumeRecording();
+        assert second.allowsAutoRecording();
         assert !first.isAlive() && !second.isAlive() && !Sound.talking();
         assert c.audio.mode==0 && c.audio.writes==4 && c.audio.abandoned==2 && c.audio.clear==1;
     }

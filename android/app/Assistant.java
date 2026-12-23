@@ -125,6 +125,7 @@ public final class Assistant extends VoiceInteractionService {
     private boolean atHome;
     private final BroadcastReceiver screen=new BroadcastReceiver(){
         @Override public void onReceive(Context c,Intent i){
+            if(Intent.ACTION_USER_PRESENT.equals(i.getAction()))CallRecCapture.restore(Assistant.this);
             if(Intent.ACTION_CLOSE_SYSTEM_DIALOGS.equals(i.getAction())){
                 // Home is consumed by Android before overlay views get key events.
                 // The assistant, Recents and notification shade use other reasons.
@@ -177,6 +178,7 @@ public final class Assistant extends VoiceInteractionService {
         if(Build.VERSION.SDK_INT>=33)registerReceiver(screen,filter,Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(screen,filter);
         listening=true;wake();
+        CallRecCapture.restore(this);
     }
     private void wake(){
         generation++;

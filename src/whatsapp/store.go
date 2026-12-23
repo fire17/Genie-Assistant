@@ -819,13 +819,23 @@ func (s *session) media(ctx context.Context, r request) (object, error) {
 
 func (s *session) recentCalls() (object, error) { return s.callPage(request{}) }
 func (s *session) callPage(r request) (object, error) {
-	rows, err := s.db.QueryContext(s.ctx, `SELECT * FROM (SELECT c.jid,c.name,o.started AS started,o.seconds,'outgoing' AS direction,1,0,'' AS identifier FROM outgoing_calls o JOIN conversations c ON c.jid=o.jid
+	// Never guess by title or recording time. A synced row can replace a
+	// local one only when the existing dedup window is unique on both sides.
+	rows, err := s.db.QueryContext(s.ctx, `SELECT p.*,CASE
+ WHEN p.identifier='' THEN p.started
+ WHEN p.direction='outgoing' THEN (
+  SELECT min(o.started) FROM outgoing_calls o WHERE o.jid=p.jid AND o.seconds>0 AND o.started BETWEEN p.started-1500 AND p.started+1500
+  HAVING count(*)=1 AND (SELECT count(*) FROM synced_calls x WHERE x.jid=p.jid AND x.direction='outgoing' AND x.started BETWEEN o.started-1500 AND o.started+1500)=1)
+ WHEN p.direction='incoming' THEN (
+  SELECT min(i.started) FROM incoming_calls i WHERE i.jid=p.jid AND i.outcome='incoming' AND i.started BETWEEN p.started-1500 AND p.started+1500
+  HAVING count(*)=1 AND (SELECT count(*) FROM synced_calls x WHERE x.jid=p.jid AND x.direction!='outgoing' AND x.started BETWEEN i.started-1500 AND i.started+1500)=1)
+ END FROM (SELECT * FROM (SELECT c.jid,c.name,o.started AS started,o.seconds,'outgoing' AS direction,1,0,'' AS identifier FROM outgoing_calls o JOIN conversations c ON c.jid=o.jid
  WHERE NOT EXISTS(SELECT 1 FROM synced_calls l WHERE l.jid=o.jid AND l.direction='outgoing' AND l.started BETWEEN o.started-1500 AND o.started+1500)
  UNION ALL SELECT i.jid,COALESCE(NULLIF(c.name,''),i.name),i.started,i.seconds,i.outcome,c.jid IS NOT NULL,0,''
  FROM incoming_calls i LEFT JOIN conversations c ON c.jid=i.jid
  WHERE NOT EXISTS(SELECT 1 FROM synced_calls l WHERE l.jid=i.jid AND l.direction!='outgoing' AND l.started BETWEEN i.started-1500 AND i.started+1500)
  UNION ALL SELECT l.jid,coalesce(c.name,''),l.started,l.seconds,l.direction,c.jid IS NOT NULL,l.video,l.id
- FROM synced_calls l LEFT JOIN conversations c ON c.jid=l.jid) WHERE (?1='' OR jid=?1) AND (NOT ?2 OR direction='missed') ORDER BY started DESC,identifier LIMIT 101 OFFSET ?3`, r.JID, r.Flag, max(r.Offset, 0))
+ FROM synced_calls l LEFT JOIN conversations c ON c.jid=l.jid) WHERE (?1='' OR jid=?1) AND (NOT ?2 OR direction='missed') ORDER BY started DESC,identifier LIMIT 101 OFFSET ?3) p ORDER BY p.started DESC,p.identifier`, r.JID, r.Flag, max(r.Offset, 0))
 	if err != nil {
 		return nil, err
 	}
@@ -840,11 +850,16 @@ func (s *session) callPage(r request) (object, error) {
 		if len(recent) == 100 {
 			return object{"calls": recent, "more": true}, nil
 		}
-		if err = rows.Scan(&jid, &name, &started, &sec, &outcome, &known, &video, &id); err != nil {
+		var localAt sql.NullInt64
+		if err = rows.Scan(&jid, &name, &started, &sec, &outcome, &known, &video, &id, &localAt); err != nil {
 			return nil, err
 		}
 		j, _ := types.ParseJID(jid)
-		recent = append(recent, object{"jid": jid, "name": first(name, j.User), "at": started, "seconds": sec, "direction": outcome, "known": known, "video": video})
+		entry := object{"jid": jid, "name": first(name, j.User), "at": started, "seconds": sec, "direction": outcome, "known": known, "video": video}
+		if key := callRecordingKey(jid, outcome, localAt.Int64); sec > 0 && key != "" {
+			entry["recordingKey"] = key
+		}
+		recent = append(recent, entry)
 	}
 	return object{"calls": recent}, rows.Err()
 }

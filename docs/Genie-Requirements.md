@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-23 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 173/535 done · 88% complete · 277/527 good or verified
+**Current work** · 173/537 done · 88% complete · 278/529 good or verified
 
 **Future scope** · 18 requests
 
@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 70/281 done · 91% complete · 139/279 good or verified
+Rank 10 · P0 · 70/283 done · 91% complete · 140/281 good or verified
 
 ### Navigation and lists
 
@@ -164,7 +164,7 @@ Rank 5 · P0 · 24/35 done · 97% complete · 30/35 good or verified
 
 ### Inside a conversation
 
-Rank 3 · P0 · 10/25 done · 89% complete · 13/25 good or verified
+Rank 4 · P0 · 10/25 done · 89% complete · 13/25 good or verified
 
 - [ ] **R028 · P0 · #1 · 95% · Looks good** — Hide the dock in an open chat. Keep the Magic Line directly above the message field with no intervening channel selector, including during keyboard and route changes.
   - The send route no longer occupies space between the line and the input. Checked the shared Hebrew and English thread layouts and the packaged narrow keyboard layout. Earlier inset tests covered 12 width and navigation combinations. Recheck live transitions on phones. The Magic Line hit target and visual layer now follow Android window bounds immediately. Rotation and split-screen behavior still need a physical phone check.
@@ -272,21 +272,25 @@ Rank 6 · P0 · 9/24 done · 93% complete · 10/24 good or verified
 
 ### Wishes and call history
 
-Rank 4 · P0 · 1/7 done · 74% complete · 4/7 good or verified
+Rank 2 · P0 · 1/9 done · 76% complete · 5/9 good or verified
 
-- [x] **R038 · P2 · #7 · 100% · Looks good** — Organize wishes by type and distinguish agent work from finished assets. Include images, video, generated apps and a library.
+- [x] **R038 · P2 · #9 · 100% · Looks good** — Organize wishes by type and distinguish agent work from finished assets. Include images, video, generated apps and a library.
   - Wish views include types, tasks, apps and a media library with sample content.
-- [ ] **R039 · P1 · #3 · 45% · Needs testing** — Keep trivial phone tasks lightweight. Track consequential requests, such as changing a restaurant reservation, through verified completion.
+- [ ] **R039 · P1 · #4 · 45% · Needs testing** — Keep trivial phone tasks lightweight. Track consequential requests, such as changing a restaurant reservation, through verified completion.
   - Status and task UI exist. Real reservation execution and independent completion checks remain open.
-- [ ] **R040 · P2 · #5 · 65% · Needs testing** — List recent and older calls with a path back to chat. Later, optionally open a scrollable half-screen conversation during live transcription.
+- [ ] **R040 · P2 · #7 · 65% · Needs testing** — List recent and older calls with a path back to chat. Later, optionally open a scrollable half-screen conversation during live transcription.
   - Recent and older calls have chat links. The optional half-screen transcript is deferred.
-- [ ] **R471 · P0 · #1 · 90% · Looks good** — Bring offline CallRec to Android Calls. Start or stop a local recording, arm one or more cellular calls, see signal and time, and keep a visible notification with Stop.
-  - The signed QA channel published builds 242, 244 and 245. Both APK signatures and the paired UI match for 245. Synthetic tests cover one call in 15 minutes or an opt-in eight-hour session, separate files, SIM changes, cancellation during save, silence and WAV recovery. The recorder releases the mic between calls and never arms on restart. Check real devices, both sides, dual SIM and background limits. Persistent recording, external VoIP detection and audio source comparison remain open.
-- [ ] **R472 · P0 · #2 · 93% · Looks good** — Record audio from both sides of an active WhatsApp call in Genie only on explicit request. Preserve mute and stop at hangup.
-  - Go and Java tests verify exact call routing, notification mute, PCM mix and stale call rejection. Packaged UI tests exercise start, cancel, stop and rotation. Verify audio, interruptions and notification controls on hardware.
-- [ ] **R473 · P1 · #4 · 92% · Looks good** — Keep a compact, offline Calls library with playback, search, labels, notes, favorites, sharing, removal and import of earlier CallRec audio.
+- [ ] **R471 · P0 · #2 · 90% · Looks good** — Bring offline CallRec to Android Calls. Start or stop a local recording, arm one or more cellular calls, see signal and time, and keep a visible notification with Stop.
+  - Manual capture, one-call arming and the optional eight-hour cellular session remain available. The separate opt-in persistent mode is tracked under R-CALL-AUTO. Local tests cover signal, mute, recovery, consent and interruption. Hardware validation is still needed for audio availability and dual SIM.
+- [ ] **R472 · P0 · #3 · 89% · Looks good** — Record both sides of a WhatsApp call handled by Genie with explicit per-call approval or the user-enabled automatic mode. Respect mute and stop at hangup.
+  - The individual recording control remains available. Automatic mode shares the exact-call stream without a second microphone. A per-call stop survives an audio worker replacement without changing the global preference. A synthetic test checks paused and replacement workers, mute and cleanup. Verify both in-app and foreground-service call audio, interruptions, mute and handoff on hardware. External WhatsApp audio is outside this stream.
+- [ ] **R473 · P1 · #5 · 92% · Looks good** — Keep a compact, offline Calls library with playback, search, labels, notes, favorites, sharing, removal and import of earlier CallRec audio.
   - The signed 245 ARM64 page passed isolated Hebrew and English tests at 390 and 320 pixels for playback, consent, editing and deletion. Library fixtures cover legacy names and interrupted imports. Verify the original Android share sheet, document picker and playback with the system decoder. The private library uses no backup or network sync.
-- [ ] **R474 · P2 · #6 · 30% · Needs testing** — Keep transcription manual and replaceable. Defer connecting a transcription provider until one is selected. Preserve the preference for the linked ChatGPT plan.
+- [ ] **R-CALL-AUTO · P0 · #1 · 83% · Needs testing** — In Android Calls, enable local automatic recording of cellular and Genie-hosted WhatsApp calls until explicitly turned off. Keep the setting across phone restarts, show actual readiness and support turning it off in the notification.
+  - The eight-hour limit applies only to the separate temporary session. Re-arm on eligible app or selected assistant return. A boot reminder covers Android microphone startup restrictions. No mic between calls. Long calls roll into bounded WAV files. Simulated service restarts, delayed SIM, notification Stop, 500 alternating calls and packaged UI checked. Test actual reboot, foreground restrictions, both audio paths, long calls, SIM changes and OEM behavior before broad rollout. Android may block cellular audio.
+- [ ] **R-CALL-INLINE · P1 · #6 · 90% · Looks good** — Play each available recording in its own Calls row, with pause, seeking, speed and elapsed time. Preserve scroll position and keep unrecorded attempts grouped.
+  - Linked calls use a local key. Ambiguous and legacy recordings remain in the device library. Android UI tests use synthetic clips in Hebrew and English including short landscape, delayed leases and interruptions. Go and Java checks cover history sync and metadata compatibility. Verify real-device playback and call interruption after integration. No automatic transcription.
+- [ ] **R474 · P2 · #8 · 30% · Needs testing** — Keep transcription manual and replaceable. Defer connecting a transcription provider until one is selected. Preserve the preference for the linked ChatGPT plan.
   - A disabled interface accepts only an explicit single-use request. Offline tests cover cancellation and refusing background requests. No transcription engine, account access or audio upload is enabled. Live transcripts, summaries and transcript navigation are deferred.
 
 ### Linked WhatsApp account
@@ -616,7 +620,7 @@ Rank 1 · P0 · 20/160 done · 90% complete · 62/159 good or verified
 
 ### AI provider chats
 
-Rank 2 · P0 · 5/27 done · 91% complete · 17/26 good or verified
+Rank 3 · P0 · 5/27 done · 91% complete · 17/26 good or verified
 
 - [x] **R363 · P1 · #25 · 100% · Verified** — Open a new agent conversation from Genie using a paired, owner-operated subscription host and a separate sign-in for each supported provider.
   - Packaged phone flows exercised in both directions through real Python routing and a simulated transport. Real private loopback pairing and a live Codex turn passed separately. Physical phone pairing remains a user step.

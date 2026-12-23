@@ -72,7 +72,8 @@ function renderCalls(){
  if(typeof window.GenieHost?.callRec==='function'){
   detail=null;
   phoneControl(pageTitle(inboxLabel('שיחות','Calls')));
-  pageList().append(node('p','logEmpty',inboxLabel('שיחות WhatsApp יופיעו כאן לאחר החיבור.','WhatsApp calls will appear here after linking.')));
+  const list=pageList();callRec.mount(list);
+  list.append(node('p','logEmpty',inboxLabel('שיחות WhatsApp יופיעו כאן לאחר החיבור.','WhatsApp calls will appear here after linking.')));
   return
  }
  if(detail!==null){

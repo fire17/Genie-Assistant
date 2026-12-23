@@ -103,6 +103,7 @@ func (s *session) ring(c mediaCall, peer types.JID, name string, generation uint
 		return
 	}
 	started := time.Now().UnixMilli()
+	v.recordingKey = callRecordingKey(peer.String(), "incoming", started)
 	// A permission or confirmation sheet can outlive an offer. Bind its reply
 	// to a fresh local token and the peer, never to "the current call".
 	id := rand.Text()

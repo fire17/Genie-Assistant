@@ -23,7 +23,7 @@ public final class ChatCallService extends Service {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor();
     private final ChatCallTap.Ongoing controls=new ChatCallTap.Ongoing();
-    private String token="";
+    private String token="",recordingKey="",displayName="";
     private boolean muted,stopped;
     private long since;
     private WhatsApp.Sound audio;
@@ -52,7 +52,7 @@ public final class ChatCallService extends Service {
             if(!permitted(context))return false;
             owner=id;GenieDial.changed();
             Intent start=new Intent(context,ChatCallService.class).setAction("active")
-                .putExtra("ticket",id).putExtra("muted",info.optBoolean("muted")).putExtra("since",info.optLong("since"));
+                .putExtra("ticket",id).putExtra("displayName",info.optString("name")).putExtra("recordingKey",info.optString("recordingKey")).putExtra("muted",info.optBoolean("muted")).putExtra("since",info.optLong("since"));
             if(context.startForegroundService(start)==null)throw new IllegalStateException();
             return true;
         }catch(RuntimeException denied){
@@ -93,11 +93,13 @@ public final class ChatCallService extends Service {
         }
         String op=control?controls.take(intent.getIdentifier()):intent.getAction();
         if("active".equals(op)&&token.isEmpty()){
-            token=id;since=intent.getLongExtra("since",System.currentTimeMillis());muted=intent.getBooleanExtra("muted",false);
+            token=id;displayName=intent.getStringExtra("displayName");recordingKey=intent.getStringExtra("recordingKey");since=intent.getLongExtra("since",System.currentTimeMillis());muted=intent.getBooleanExtra("muted",false);
             try{
                 if(!permitted(this))throw new IllegalStateException();
                 if(Build.VERSION.SDK_INT>=30)startForeground(NOTICE,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
                 else startForeground(NOTICE,notification());
+                // Only after Android allows this foreground call.
+                CallRecCapture.restore(this);
                 worker.scheduleWithFixedDelay(()->check("state"),0,450,TimeUnit.MILLISECONDS);
             }catch(RuntimeException denied){
                 failed=id;finish(true);
@@ -121,7 +123,7 @@ public final class ChatCallService extends Service {
             try{
                 if(!status.optBoolean("active")||!permitted(this)){finish(true);return;}
                 if(audio==null){
-                    audio=new WhatsApp.Sound(getApplicationContext(),token,()->finish(true));
+                    audio=new WhatsApp.Sound(getApplicationContext(),token,recordingKey,displayName,()->finish(true));
                     audio.start();
                 }
                 if(!"state".equals(op)||muted!=status.optBoolean("muted")){

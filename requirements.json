@@ -950,15 +950,15 @@
               "progress": 90,
               "quality": "good",
               "priority": 0,
-              "note": "The signed QA channel published builds 242, 244 and 245. Both APK signatures and the paired UI match for 245. Synthetic tests cover one call in 15 minutes or an opt-in eight-hour session, separate files, SIM changes, cancellation during save, silence and WAV recovery. The recorder releases the mic between calls and never arms on restart. Check real devices, both sides, dual SIM and background limits. Persistent recording, external VoIP detection and audio source comparison remain open."
+              "note": "Manual capture, one-call arming and the optional eight-hour cellular session remain available. The separate opt-in persistent mode is tracked under R-CALL-AUTO. Local tests cover signal, mute, recovery, consent and interruption. Hardware validation is still needed for audio availability and dual SIM."
             },
             {
               "id": "R472",
-              "request": "Record audio from both sides of an active WhatsApp call in Genie only on explicit request. Preserve mute and stop at hangup.",
-              "progress": 93,
+              "request": "Record both sides of a WhatsApp call handled by Genie with explicit per-call approval or the user-enabled automatic mode. Respect mute and stop at hangup.",
+              "progress": 89,
               "quality": "good",
               "priority": 0,
-              "note": "Go and Java tests verify exact call routing, notification mute, PCM mix and stale call rejection. Packaged UI tests exercise start, cancel, stop and rotation. Verify audio, interruptions and notification controls on hardware."
+              "note": "The individual recording control remains available. Automatic mode shares the exact-call stream without a second microphone. A per-call stop survives an audio worker replacement without changing the global preference. A synthetic test checks paused and replacement workers, mute and cleanup. Verify both in-app and foreground-service call audio, interruptions, mute and handoff on hardware. External WhatsApp audio is outside this stream."
             },
             {
               "id": "R473",
@@ -967,6 +967,22 @@
               "quality": "good",
               "priority": 1,
               "note": "The signed 245 ARM64 page passed isolated Hebrew and English tests at 390 and 320 pixels for playback, consent, editing and deletion. Library fixtures cover legacy names and interrupted imports. Verify the original Android share sheet, document picker and playback with the system decoder. The private library uses no backup or network sync."
+            },
+            {
+              "id": "R-CALL-AUTO",
+              "request": "In Android Calls, enable local automatic recording of cellular and Genie-hosted WhatsApp calls until explicitly turned off. Keep the setting across phone restarts, show actual readiness and support turning it off in the notification.",
+              "progress": 83,
+              "quality": "test",
+              "priority": 0,
+              "note": "The eight-hour limit applies only to the separate temporary session. Re-arm on eligible app or selected assistant return. A boot reminder covers Android microphone startup restrictions. No mic between calls. Long calls roll into bounded WAV files. Simulated service restarts, delayed SIM, notification Stop, 500 alternating calls and packaged UI checked. Test actual reboot, foreground restrictions, both audio paths, long calls, SIM changes and OEM behavior before broad rollout. Android may block cellular audio."
+            },
+            {
+              "id": "R-CALL-INLINE",
+              "request": "Play each available recording in its own Calls row, with pause, seeking, speed and elapsed time. Preserve scroll position and keep unrecorded attempts grouped.",
+              "progress": 90,
+              "quality": "good",
+              "priority": 1,
+              "note": "Linked calls use a local key. Ambiguous and legacy recordings remain in the device library. Android UI tests use synthetic clips in Hebrew and English including short landscape, delayed leases and interruptions. Go and Java checks cover history sync and metadata compatibility. Verify real-device playback and call interruption after integration. No automatic transcription."
             },
             {
               "id": "R474",

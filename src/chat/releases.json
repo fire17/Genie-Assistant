@@ -1,5 +1,21 @@
 [
   {
+    "version": 301,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "אפשר להפעיל הקלטת שיחות עד לכיבוי ולהאזין מתוך רשימת השיחות. ההקלטות נשמרות במכשיר בלבד."
+      ],
+      "en": [
+        "Opt in to ongoing call recording and play linked recordings from Calls. Audio stays on this phone."
+      ]
+    }
+  },
+  {
     "version": 300,
     "stage": "development",
     "title": {

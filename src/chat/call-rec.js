@@ -31,6 +31,7 @@ const callRec=(()=>{
   const reasons={
    permission:['נדרשת הרשאת מיקרופון להקלטה.','Allow microphone access to record.'],
    notifications:['יש לאפשר התראות כדי להציג את לחצן העצירה.','Allow notifications for the recording stop control.'],
+   paused:['ההקלטה מושהית. יש לבדוק הרשאות מיקרופון והתראות.','Recording paused. Check microphone and notification permissions.'],
    phone:['נדרשת הרשאת טלפון כדי לזהות שיחה סלולרית.','Allow phone access to detect a cellular call.'],
    busy:['פעולה אחרת עדיין מתבצעת.','Another operation is in progress.'],
    unsupported:['לא התקבל שמע. ייתכן ש־Android חסם את המיקרופון בזמן השיחה.','No signal. Android may have blocked the microphone during the call.'],
@@ -57,6 +58,7 @@ const callRec=(()=>{
  }
  const stamp=t=>new Date(t).toLocaleString(stage.dir==='ltr'?'en-GB':'he-IL',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
  const name=item=>item.title||(item.imported?l('הקלטה מיובאת','Imported recording'):l('הקלטה מהטלפון','Phone recording'));
+ const playable=state=>!!state&&(idle(state.phase)||state.phase==='armed'&&state.playbackAllowed===true);
  const idle=p=>!['starting','recording','armed','stopping'].includes(p);
  function open(options={}){
   if(!detail)scrollPlaces.calls=page.querySelector('.pageList')?.scrollTop||0;
@@ -73,26 +75,35 @@ const callRec=(()=>{
  }
  function release(){
   const v=current;if(!v)return;
-  current=null;
+  current=null;page.removeAttribute('data-cr-busy');
+  window.removeEventListener('genieCallPlaybackInterrupted',v.interrupt);
+  window.removeEventListener('genieRecordingInterrupted',v.interrupt);
   document.removeEventListener('visibilitychange',v.visibility);v.overlay.disconnect();
   clearTimeout(v.timer);clearTimeout(v.filterTimer);
-  if(v.audio){v.audio.pause();v.audio.removeAttribute('src');v.audio.load()}
+  closeAudio(v)
  }
  function view(){
   release();
-  const v=current={valid:()=>current===v&&tab==='calls',seq:0};
+  const v=current={valid:()=>current===v&&tab==='calls',seq:0,playEpoch:0,marks:new Map()};
   v.error=node('p','crError');v.error.setAttribute('role','status');
   v.report=(code,source)=>{
    if(!v.valid())return;
    if(!code&&source&&v.failed!==source)return;
    v.failed=code?source:null;
    v.error.textContent=code&&code!=='cancelled'?problem(code):'';
-   if(code==='notifications')v.error.append(action('crSettings',l('הגדרות','Settings'),null,b=>change(v,b,'settings',{})))
+   if(code==='notifications'||code==='paused')v.error.append(action('crSettings',l('הגדרות','Settings'),null,b=>change(v,b,'settings',{})))
   };
+  v.interrupt=()=>{
+   if(!v.valid())return;
+   if(v.inline)closeAudio(v);
+   else{v.playEpoch++;v.audio?.pause()}
+  };
+  window.addEventListener('genieCallPlaybackInterrupted',v.interrupt);
+  window.addEventListener('genieRecordingInterrupted',v.interrupt);
   const covered=()=>document.hidden||stage.hasAttribute('data-wa-screen');
   v.visibility=()=>{
    clearTimeout(v.timer);v.seq++;
-   if(covered())v.audio?.pause();
+   if(covered())v.interrupt()
    else v.refresh(true)
   };
   v.refresh=async(resumed=false)=>{
@@ -110,13 +121,20 @@ const callRec=(()=>{
    v.status=data;
    const state=data.capture||{},phase=state.phase;
    v.paint?.(state);
+   if(state.lastError!==prev?.capture?.lastError)v.report(state.lastError||'','clip');
    if(phase==='error'&&prev?.capture?.phase!==phase)v.report(state.error||'unavailable');
    if(phase==='saved'&&state.error&&prev?.capture?.phase!==phase){
     v.report(state.error);
     v.error.prepend(l('נשמרה הקלטה חלקית. ','A partial recording was saved. '))
    }
+   if(state.automatic&&idle(phase)){
+    if(v.failed!=='resume')v.report('paused','resume')
+   }else v.report('','resume');
+   const busy=!playable(state);
+   if(!busy)v.report('','quick');
+   page.toggleAttribute('data-cr-busy',busy);
+   if(busy&&v.inline)closeAudio(v);
    if(v.audio){
-    const busy=!idle(phase);
     if(busy&&!v.audio.paused)v.audio.pause();
     v.player.inert=busy;v.player.toggleAttribute('data-busy',busy)
    }
@@ -126,7 +144,7 @@ const callRec=(()=>{
    const nextFile=prior?.repeat&&state.repeat&&(
     phase==='armed'&&prior.phase!=='armed'||prior.id&&state.id&&prior.id!==state.id);
    if(resumed||nextFile||prior&&!idle(prior.phase)&&idle(phase))v.reload?.();
-   if(!document.hidden&&!idle(phase)){
+   if(!document.hidden&&(!idle(phase)||state.automatic)){
     v.timer=setTimeout(v.refresh,phase==='recording'?320:1200)
    }
   };
@@ -143,7 +161,7 @@ const callRec=(()=>{
   const result=await ask(op,params);
   if(!v.valid())return;
   b.disabled=false;b.removeAttribute('aria-busy');
-  if(!result.ok){v.report(result.error);return}
+  if(!result.ok){v.report(result.error);v.paint?.(v.status?.capture||{});return}
   after?.(result);
   if(v.valid())v.refresh()
  }
@@ -151,6 +169,7 @@ const callRec=(()=>{
  function controls(v,library,activeOnly=false){
   const bar=node('div','crBar'),label=node('span','crHeading'),sub=node('small');
   const title=node('strong','',library?l('מיקרופון','Microphone'):'CallRec');
+  const auto=!library&&typeof window.GenieHost.callRecAutoAvailable==='function'&&window.GenieHost.callRecAutoAvailable();
   const main=library?node('div','crMain'):action('crMain crOpen',l('פתיחת הקלטות','Open recordings'),null,()=>open(),true);
   const crest=iconEl('crWave','crCrest'),meter=node('span','crMeter'),time=node('bdi','crClock');
   time.dir='ltr';meter.setAttribute('aria-hidden','true');
@@ -161,14 +180,16 @@ const callRec=(()=>{
    if(nextCall||!explained){detail.askStart=nextCall?'next':'now';renderDock();return}
    start(b,false)
   }
-  function start(b,nextCall,repeat=false){
+  function start(b,nextCall,repeat=false,persistent=false){
    const request={nextCall};
    if(nextCall&&repeat)request.repeat=true;
+   if(persistent)request.persistent=true;
+   closeAudio(v);
    change(v,b,'start',request,()=>{
     explained=true;
     if(library)detail.askStart='';
-    v.prompt?.remove();
-    v.status={capture:{phase:'starting',repeat}};v.paint(v.status.capture)
+    v.dismiss?.();v.prompt?.remove();
+    v.status={capture:{phase:'starting',repeat,automatic:persistent}};v.paint(v.status.capture)
    })
   }
   const record=action('crRecord',l('הקלטה','Record'),null,b=>begin(b,false));
@@ -176,17 +197,68 @@ const callRec=(()=>{
   const arm=action('crArm',l('בשיחה הבאה','Next call'),'waPhone',b=>begin(b,true));
   bar.append(main,record,stop);
   if(library)bar.append(arm);
+  let toggle,scope;
+  if(auto){
+   bar.classList.add('crHome');
+   record.setAttribute('aria-label',l('הקלטה ידנית','Record manually'));
+   record.title=record.getAttribute('aria-label');
+   const caption=node('span','crHeading');
+   scope=node('small');
+   caption.append(node('strong','',l('אוטומטי','Auto record')),scope);
+   toggle=action('crAuto',l('הקלטה אוטומטית של שיחות סלולר ושל שיחות WhatsApp בג׳יני','Automatically record cellular calls and WhatsApp calls in Genie'),null,b=>{
+    const state=v.status?.capture;
+    if(!state||!window.genieRecVisible())return;
+    if(state.automatic===true){
+     change(v,b,'stop',{},()=>v.paint({phase:'stopping',repeat:true,automatic:false}));return
+    }
+    if(!idle(state.phase))return;
+    if(v.prompt?.isConnected){v.dismiss();return}
+    // Keep the selected scope visible through the Android permission handoff.
+    if(v.inline)closeAudio(v);
+    const prompt=v.prompt=node('div','crPrompt crConsent'),actions=node('div','crButtons');
+    prompt.dataset.repeat='true';prompt.dataset.persistent='true';
+    prompt.append(node('strong','',l('הקלטה אוטומטית עד לכיבוי','Record calls until you turn it off')),
+     node('p','',l('שיחות סלולר ושיחות WhatsApp שמתנהלות בג׳יני יישמרו במכשיר. יש לקבל את הסכמת כל המשתתפים לפני ההקלטה. בסלולר ייתכן שיוקלט רק הצד שלך או שהשמע ייחסם.',
+       'Record cellular calls and WhatsApp calls handled by Genie on this phone. Get everyone’s consent before recording. Cellular audio may be one-sided or blocked.')),
+     node('p','',l('המיקרופון משתחרר בין שיחות. הבחירה נשמרת אחרי אתחול. אם נדרש חידוש, יש לפתוח את ג׳יני מההתראה. אפשר לכבות כאן או בהתראה.',
+       'The mic is released between calls. Your choice survives restarts. If prompted, open Genie from the notification to resume. Turn it off here or in the notification.')));
+    const accept=action('crStart',l('הפעלת הקלטה','Enable recording'),null,key=>{
+     toggle.disabled=true;
+     start(key,true,true,true)
+    });
+    actions.append(action('crCancel',l('ביטול','Cancel'),null,()=>{if(!accept.disabled)v.dismiss()}),accept);
+    prompt.append(actions);bar.after(prompt);
+    toggle.setAttribute('aria-expanded','true');record.disabled=true
+   },true);
+   toggle.setAttribute('role','switch');toggle.setAttribute('aria-expanded','false');
+   toggle.append(caption,node('span','crTrack'));bar.append(toggle);
+   v.dismiss=()=>{
+    v.prompt?.remove();v.prompt=null;toggle.setAttribute('aria-expanded','false');
+    record.disabled=false;toggle.disabled=false
+   }
+  }
   v.paint=state=>{
    const {phase,since,duration,level}=state;
    const off=idle(phase),live=phase==='recording',armed=phase==='armed';
    const repeat=state.repeat===true&&!off;
+   const enabled=state.automatic===true,paused=enabled&&off;
+   const persistent=enabled&&repeat;
+   bar.toggleAttribute('data-paused',paused);
    if(bar.dataset.phase!==phase||bar.hasAttribute('data-repeat')!==repeat)v.emptyState?.(phase,repeat);
    bar.toggleAttribute('data-repeat',repeat);
-   const end=repeat?l('סיום הסבב','End session'):l('עצירה','Stop');
+   const end=persistent?l('כיבוי ההקלטה','Turn off auto'):repeat?l('סיום הסבב','End session'):l('עצירה','Stop');
    if(stop.lastChild.textContent!==end)stop.lastChild.textContent=end;
    bar.dataset.phase=phase||'idle';bar.hidden=activeOnly&&off;
-   stop.hidden=off;stop.disabled=phase==='stopping'||stop.hasAttribute('aria-busy');
-   record.hidden=!off;arm.hidden=!off;
+   if(auto){
+    toggle.hidden=!off&&!persistent;
+    toggle.setAttribute('aria-checked',String(enabled));
+    toggle.disabled=!v.status||phase==='stopping'||phase==='starting'||toggle.hasAttribute('aria-busy')||!!v.prompt?.querySelector('.crStart[aria-busy=true]');
+    scope.textContent=paused?l('מושהה','Paused'):enabled&&state.ready&&state.cellular===false?l('רק WhatsApp','WhatsApp only'):
+     enabled?l('עד לכיבוי','Until turned off'):l('סלולר ו־WhatsApp','Cell + WhatsApp');
+    if(!off&&v.prompt&&!v.prompt.querySelector('.crStart[aria-busy=true]'))v.dismiss()
+   }
+   stop.hidden=off||auto&&persistent;stop.disabled=phase==='stopping'||stop.hasAttribute('aria-busy');
+   record.hidden=arm.hidden=!off||paused;
    time.hidden=!live;meter.hidden=!live;crest.hidden=live;
    if(live){
     const last=meter.firstChild;meter.append(last);
@@ -195,11 +267,16 @@ const callRec=(()=>{
    }
    const msg=armed?(repeat?l('בהמתנה','Waiting'):l('ממתינים לשיחה','Waiting for call')):live?l('מקליט','Recording'):
     phase==='stopping'?l('עוצר…','Stopping…'):phase==='starting'?l('מתחיל…','Starting…'):library?l('מיקרופון','Microphone'):'CallRec';
-   if(title.textContent!==msg)title.textContent=msg;
-   const session=state.until>0?l('סבב עד ','Until ')+displayTime(state.until):l('סבב של 8 שעות','8h session');
+   const heading=auto&&off?l('הקלטות','Recordings'):msg;
+   if(title.textContent!==heading)title.textContent=heading;
+   const session=persistent?l('עד לכיבוי','Until turned off'):state.until>0?l('סבב עד ','Until ')+displayTime(state.until):l('סבב של 8 שעות','8h session');
    sub.textContent=off?(library?l('שמירה במכשיר','On device'):l('הקלטות במכשיר','Device recordings')):
     repeat?session:armed?l('שיחה סלולרית אחת','One cellular call'):state.source==='whatsapp'?'WhatsApp':l('דרך המיקרופון','Microphone');
-   if(!off&&v.prompt&&!v.prompt.querySelector('.crStart[aria-busy=true]')){detail.askStart='';bar.classList.remove('crAsking');v.prompt.remove()}
+   if(auto&&off)sub.textContent=l('במכשיר','On device');
+   if(auto&&persistent)sub.textContent=live?(state.source==='whatsapp'?'WhatsApp':l('שיחה סלולרית','Cellular call')):
+    state.ready&&state.cellular===false?l('רק WhatsApp','WhatsApp only'):l('סלולר ו־WhatsApp','Cell + WhatsApp');
+   if(paused)sub.textContent=l('במכשיר','On device');
+   if(library&&!off&&v.prompt&&!v.prompt.querySelector('.crStart[aria-busy=true]')){detail.askStart='';bar.classList.remove('crAsking');v.prompt.remove()}
   };
   v.paint({});
   if(library&&!activeOnly&&detail.askStart){
@@ -244,7 +321,7 @@ const callRec=(()=>{
  function status(heading){
   if(!available())return;
   const v=view();
-  heading.after(controls(v,true,true),v.error);v.refresh()
+  heading.after(controls(v,false),v.error);v.refresh()
  }
  function contact(card,title){
   if(!available()||!title)return;
@@ -319,6 +396,7 @@ const callRec=(()=>{
    }
    v.report('','list');
    if(!more){
+    if(v.inline)closeAudio(v);
     v.emptyState=null;group=older=null;body=results;results.replaceChildren(tools);
     count.textContent=l('הקלטות','Recordings')+' · '+data.total;
     if(!data.items.length){
@@ -363,7 +441,8 @@ const callRec=(()=>{
     if(item.note)meta.append(iconEl('crText'));
     if(item.silent)meta.append(' · ',l('שקט','Silent'));
     copy.append(title,meta);
-    openItem.append(iconEl('notePlay','crBadge'),copy,node('bdi','crDuration',clock(item.duration)));
+    openItem.append(copy,node('bdi','crDuration',clock(item.duration)));
+    row.append(quick(v,item,row));
     row.append(openItem,favorite(v,item,()=>{if(d.starred)load()}));body.append(row)
    }
    offset=from+data.items.length;
@@ -434,8 +513,8 @@ const callRec=(()=>{
    action('crConfirm',l('מחיקה','Delete'),null,b=>change(v,b,'delete',{id},()=>{d.mode='';back()})));
   panel.append(buttons);list.append(panel)
  }
- function playback(v,item,card){
-  const marks=detail.marks??=new Map();
+ function playback(v,item,card,inline=null){
+  const marks=inline?v.marks:(detail.marks??=new Map());
   const audio=v.audio=new Audio(),rail=node('div','crRail'),seek=node('input','crSeek'),elapsed=node('bdi'),end=node('bdi');
   const times=node('div','crTimes'),tools=node('div','crTransport');
   seek.type='range';seek.min=0;seek.step='0.1';seek.setAttribute('aria-label',l('מיקום בהקלטה','Playback position'));
@@ -443,7 +522,7 @@ const callRec=(()=>{
   const duration=()=>Number.isFinite(audio.duration)?audio.duration:item.duration||0;
   function update(){
    const at=audio.readyState?audio.currentTime:marks.get(item.id)||0,total=duration();
-   if(audio.readyState&&v.valid()){
+   if(audio.readyState&&v.valid()&&audio===v.audio){
     if(at>0&&at<total)marks.set(item.id,at);
     else marks.delete(item.id)
    }
@@ -453,6 +532,8 @@ const callRec=(()=>{
    seek.setAttribute('aria-valuetext',elapsed.textContent+' / '+end.textContent)
   }
   function moved(){
+   if(audio!==v.audio)return;
+   if(inline)inline.paint(!audio.paused);
    play.replaceChildren(iconEl(audio.paused?'notePlay':'notePause'));
    play.setAttribute('aria-label',audio.paused?l('השמעה','Play'):l('השהיה','Pause'))
   }
@@ -461,7 +542,7 @@ const callRec=(()=>{
    if(!audio.src||audio.error){
     const data=await (loading??=ask('play',{id:item.id}));
     loading=null;
-    if(!v.valid())return false;
+    if(!v.valid()||audio!==v.audio)return false;
     if(!data.ok||!/^https:\/\/appassets\.androidplatform\.net\/callrec\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(data.url)){
      v.report(data.error||'invalid');return false
     }
@@ -469,15 +550,22 @@ const callRec=(()=>{
    }
    return true
   }
-  const play=action('crPlay',l('השמעה','Play'),'notePlay',async b=>{
+  async function togglePlay(b){
+   const epoch=++v.playEpoch;
    if(!audio.paused)return audio.pause();
    v.report('');b.disabled=true;
-   try{if(await load()&&v.valid()&&!document.hidden&&!card.inert&&!stage.hasAttribute('data-wa-screen'))await audio.play()}
-   catch{v.report('invalid')}
-   finally{b.disabled=false}
-  },true);
+   b.setAttribute('aria-busy','true');
+   try{
+    if(await load()&&epoch===v.playEpoch&&v.valid()&&audio===v.audio&&card.isConnected&&!document.hidden&&!card.inert&&!stage.hasAttribute('data-wa-screen'))await audio.play()
+   }catch{if(audio===v.audio&&epoch===v.playEpoch)v.report('invalid')}
+   finally{
+    b.disabled=false;b.removeAttribute('aria-busy');
+    if(inline&&audio===v.audio&&(!audio.src||audio.error))closeAudio(v)
+   }
+  }
+  const play=action('crPlay',l('השמעה','Play'),'notePlay',togglePlay,true);
   async function jump(at){
-   if(!await load()||!v.valid())return;
+   if(!await load()||!v.valid()||audio!==v.audio)return;
    const target=Math.max(0,Math.min(duration(),at));
    marks.set(item.id,target);
    audio.currentTime=target;update()
@@ -499,9 +587,141 @@ const callRec=(()=>{
    update()
   };
   audio.ontimeupdate=audio.onseeked=update;
-  audio.onplay=audio.onpause=moved;audio.onerror=()=>{if(audio.src)v.report('invalid')};
-  audio.onended=()=>{audio.currentTime=0;update()};
-  update();tools.append(slower,play,faster,speed);card.append(rail,tools)
+  audio.onplay=audio.onpause=moved;
+  audio.onerror=()=>{if(audio===v.audio&&audio.src){v.report('invalid');if(inline)closeAudio(v)}};
+  audio.onended=()=>{
+   if(audio!==v.audio)return;
+   audio.currentTime=0;update();if(inline)closeAudio(v)
+  };
+  update();
+  if(inline){
+   const title=node('strong','',inline.title);title.dir='auto';
+   times.prepend(title);rail.prepend(times);rail.append(seek);
+   tools.append(speed);card.append(rail,tools);
+   return togglePlay
+  }
+  tools.append(slower,play,faster,speed);card.append(rail,tools)
  }
- return {render,attach,status,contact,back,release}
+ // One revocable audio lease for this view. Switching rows invalidates
+ // outstanding native replies, including delayed media and seek events.
+ function closeAudio(v){
+  v.playEpoch++;
+  const audio=v.audio,inline=v.inline;
+  v.inline=v.audio=v.player=null;
+  if(audio){
+   audio.onplay=audio.onpause=audio.onended=audio.onerror=null;
+   audio.onloadedmetadata=audio.ontimeupdate=audio.onseeked=audio.oncanplay=null;
+   audio.pause();audio.removeAttribute('src');audio.load()
+  }
+  if(inline){
+   inline.row.classList.remove('crListening');
+   inline.card.remove();inline.paint(false)
+  }
+ }
+ function quick(v,item,row,title=name(item)){
+  const label=l('השמעת הקלטה','Play recording')+' · '+title+' · '+stamp(item.at);
+  function paint(on){
+   b.replaceChildren(iconEl(on?'notePause':'notePlay'));
+   b.setAttribute('aria-label',on?l('השהיה','Pause')+' · '+title:label);
+   b.classList.toggle('crPlaying',on)
+  }
+  const b=action('crQuick',label,'notePlay',key=>{
+   if(!v.valid()||!window.genieRecVisible())return;
+   if(!playable(v.status?.capture)||v.prompt?.isConnected){
+    v.report('busy','quick');return
+   }
+   if(v.inline?.row!==row){
+    closeAudio(v);
+    const card=v.player=node('div','crNow');
+    const inline=v.inline={row,card,title,paint};
+    row.classList.add('crListening');row.prepend(card);
+    inline.play=playback(v,item,card,inline)
+   }
+   v.inline.play(key)
+  },true);
+  return b
+ }
+ function localRow(v,item){
+  const row=node('div','crRow crLocal'),summary=node('span','crSummary');
+  const label=node('strong','',name(item));label.dir='auto';
+  const when=new Date(item.at),today=when.toDateString()===new Date().toDateString();
+  const meta=node('small');
+  meta.append(node('bdi','',source(item)),' · ',node('bdi','',today?displayTime(item.at):stamp(item.at)));
+  if(item.silent)meta.append(' · ',l('שקט','Silent'));
+  summary.append(label,meta);
+  const openItem=action('crItem',l('פרטי הקלטה','Recording details')+' · '+name(item),null,()=>open({item}),true);
+  openItem.append(iconEl('crWave','crBadge'),summary,node('bdi','crDuration',clock(item.duration)));
+  row.append(openItem,quick(v,item,row));
+  return row
+ }
+ // The library and the linked call log are independent. Only an exact
+ // host-generated key can join them. Every other clip gets its own row.
+ function mount(list,links=new Map(),onlyLinked=false,draw){
+  const v=current;
+  if(!v?.valid())return;
+  if(v.inline)closeAudio(v);
+  v.logEpoch=(v.logEpoch||0)+1;
+  const slot=node('section','crLocalList'),epoch=v.logEpoch;
+  const valid=()=>v.valid()&&epoch===v.logEpoch&&list.isConnected;
+  if(!onlyLinked)list.prepend(slot);
+  let seq=0;
+  async function load(){
+   const n=++seq;
+   if(!valid()||!window.genieRecVisible())return;
+   // Keep requests below the Android bridge's 12 KiB limit. The search is
+   // local. Only playback requests can fetch media.
+   const keys=Array.from(links.keys());
+   const read=group=>ask('list',{offset:0,sort:'newest',query:'',starred:false,
+    ...(group.length?{links:group}:{})});
+   const data=await read(keys.splice(0,150));
+   while(keys.length&&valid()&&seq===n&&data.ok){
+    const next=await read(keys.splice(0,150));
+    if(!next.ok)break;
+    data.linked=(data.linked||[]).concat(next.linked||[])
+   }
+   if(!valid()||seq!==n)return;
+   if(!Array.isArray(data.items)){
+    if(data.error!=='cancelled'){
+     v.report(data.error,'recent');
+     if(!onlyLinked){
+      slot.querySelector('.crLoad')?.remove();
+      slot.append(action('crLoad',l('טעינה מחדש','Retry recordings'),'restore',b=>{b.disabled=true;load()}))
+     }
+    }
+    return
+   }
+   v.report('','recent');
+   if(v.inline)closeAudio(v);
+   slot.replaceChildren();
+   for(const row of links.values())row?.querySelector('.crQuick')?.remove();
+   const used=new Set(),seen=new Set();
+   let shown=0;
+   const rows=[...data.items,...(data.linked||[])];
+   draw?.(rows);
+   for(const item of rows){
+    if(!item.id||seen.has(item.id))continue;
+    seen.add(item.id);
+    const match=item.source==='whatsapp'&&!item.imported&&item.recordingKey&&links.get(item.recordingKey);
+    if(match&&!used.has(match)){
+     const target=match.querySelector('.callToChat');
+     const button=quick(v,item,match,match.querySelector('.logName strong')?.textContent||name(item));
+     match.insertBefore(button,target);used.add(match);continue
+    }
+    if(onlyLinked)continue;
+    if(!shown++)slot.append(sectionTitle(l('הקלטות במכשיר','On this device')));
+    if(shown<=2)slot.append(localRow(v,item))
+   }
+   if(shown&&(data.items.length<data.total||shown>2)){
+    slot.append(action('crLoad',l('לכל ההקלטות','All recordings'),null,()=>open()))
+   }
+  }
+  v.reload=()=>load();load()
+ }
+ function resetLog(){
+  const v=current;
+  if(!v?.valid())return;
+  if(v.inline)closeAudio(v);
+  v.logEpoch=(v.logEpoch||0)+1;v.reload=null
+ }
+ return {render,attach,status,contact,back,release,mount,resetLog}
 })();

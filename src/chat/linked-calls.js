@@ -4,7 +4,14 @@ lineArt.waDeclined='M5 8l7 7 7-7M5 15V8h7M16 15l5 5m0-5-5 5';
 async function callsPanel(){
  const account=attempt,peer=detail?.waPeer,rtl=stage.dir!=='ltr';
  const l=(he,en)=>rtl?he:en;
- const heading=pageTitle(peer?l('פרטי שיחה','Call details'):l('שיחות WhatsApp','WhatsApp calls'));
+ const local=typeof window.GenieHost?.callRec==='function';
+ const links=new Map();
+ function link(entry,row,index=links){
+  const key=entry.recordingKey;
+  if(local&&entry.seconds>0&&/^[0-9a-f]{64}$/.test(key))
+   index.set(key,index.has(key)?null:row)
+ }
+ const heading=pageTitle(peer?l('פרטי שיחה','Call details'):local?l('שיחות','Calls'):l('שיחות WhatsApp','WhatsApp calls'));
  heading.querySelector('.next').setAttribute('aria-label',peer?l('חזרה לרשימה','Back to calls'):l('חזרה לצ׳אט','Back to chats'));
  if(!peer)phoneControl(heading);else callRec.status(heading);
  const list=pageList();list.classList.add('waLog');
@@ -106,7 +113,7 @@ async function callsPanel(){
   for(const e of entries){
    if(previous!==dateKey(e.at)){previous=dateKey(e.at);list.append(sectionTitle(day(e.at)))}
    const item=node('div','logAttempt');
-   item.append(status(e),moment(e.at));list.append(item);
+   item.append(status(e),moment(e.at));list.append(item);link(e,item);
    if(e.at===detail.at&&e.direction===detail.direction){selected=item;item.setAttribute('aria-current','true')}
   }
   heading.querySelector('.next').focus({preventScroll:true});
@@ -136,7 +143,7 @@ async function callsPanel(){
  const [log,initial]=await Promise.all([ask('calls',scope),peer||callFilter==='missed'?null:ask('list',{offset:0,text:''})]);
  if(!valid())return;
  list.setAttribute('aria-busy','false');list.replaceChildren();
- if(log.error||!Array.isArray(log.calls)){retry(list);return}
+ if(log.error||!Array.isArray(log.calls)){if(!peer)callRec.mount(list);retry(list);return}
  const normalize=rows=>rows.filter(e=>e?.jid&&Number.isFinite(e.at)).map(e=>({...e,
   direction:['incoming','declined','missed'].includes(e.direction)?e.direction:'outgoing',
   seconds:Number.isFinite(e.seconds)&&e.seconds>0?Math.floor(e.seconds):0
@@ -160,7 +167,8 @@ async function callsPanel(){
   target.append(b)
  }
  function details(){
-  list.replaceChildren();showDetail(calls.filter(e=>e.jid===peer));if(more)loadOlder()
+  callRec.resetLog();links.clear();list.replaceChildren();showDetail(calls.filter(e=>e.jid===peer));if(more)loadOlder();
+  if(links.size)callRec.mount(list,links,true)
  }
  if(peer){details();return}
  const filters=node('div','filters callFilters logFilters');
@@ -174,25 +182,46 @@ async function callsPanel(){
   const missed=items.filter(c=>c.direction==='missed'),content=document.createDocumentFragment();
   const caption=missed.length?' · '+missed.length+(hasMore?'+':''):'';
   const entries=key==='contacts'?null:key==='missed'?missed:items;
+  // A prepared voice filter must not modify the live list or start a
+  // library request before it is committed.
+  const clips=new Map();
+  let draw;
   if(entries){
    content.append(sectionTitle(l('שיחות WhatsApp','WhatsApp calls')));
    if(!entries.length)content.append(node('p','logEmpty',key==='missed'?l('אין שיחות שלא נענו','No missed calls'):l('עדיין אין שיחות','No recent calls')));
-   const groups=new Map();
-   for(const e of entries){
-    const key=dateKey(e.at)+'/'+e.jid;
-    if(!groups.has(key))groups.set(key,[]);
-    groups.get(key).push(e)
-   }
-   for(const group of groups.values())content.append(row(group[0],group,local));
+   const end=document.createComment('calls');
+   content.append(end);
+   let split=new Set();
+   draw=recorded=>{
+    if(recorded){
+     const next=new Set(recorded.filter(r=>r.source==='whatsapp'&&!r.imported&&clips.get(r.recordingKey)).map(r=>r.recordingKey));
+     if(split.size===next.size&&[...next].every(k=>split.has(k)))return;
+     split=next;clips.clear();
+     for(const item of list.querySelectorAll(':scope > .callRow'))item.remove()
+    }
+    const groups=new Map();
+    for(const e of entries){
+     const groupKey=split.has(e.recordingKey)?e:dateKey(e.at)+'/'+e.jid;
+     if(!groups.has(groupKey))groups.set(groupKey,[]);
+     groups.get(groupKey).push(e)
+    }
+    for(const group of groups.values()){
+     const item=row(group[0],group,local);
+     end.before(item);
+     if(key==='all')for(const e of group)link(e,item,clips)
+    }
+   };
+   draw();
    if(hasMore)loadOlder(content)
   }
-  return {caption,entries,content}
+  return {caption,entries,content,clips,draw}
  }
  function render(local=false,view=compose(callFilter,calls,more,local)){
   const offset=scrollPlaces.calls||0;
   if(count.data!==view.caption)count.data=view.caption;
   for(const b of filters.children)b.setAttribute('aria-pressed',b.dataset.logFilter===callFilter);
-  list.replaceChildren(view.content);
+  callRec.resetLog();list.replaceChildren(view.content);
+  if(callFilter==='all')callRec.mount(list,view.clips,false,view.draw);
   pageCollections.calls.publish(list,view.entries,!!view.entries&&more);
   if(callFilter!=='missed'&&(!local||requested)){
    list.append(directory);

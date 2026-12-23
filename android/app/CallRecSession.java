@@ -5,14 +5,14 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.UUID;
 
-/** One explicit request. No persistent arming state and no caller identifiers. */
+/** One process-local recording session. No stored caller identifiers or authorization. */
 final class CallRecSession {
     static final int RATE=16000, WAIT_MS=15*60_000, REPEAT_MS=8*60*60_000, MAX_MS=120*60_000;
     static final long MAX_BYTES=MAX_MS*(2L*RATE)/1000;
     // Stop is scoped to the explicit request, while each saved call has its own id.
     final String ticket=UUID.randomUUID().toString();
     volatile String id=ticket;
-    final boolean next,repeat;
+    final boolean next,repeat,persistent;
     final long requested;
     private boolean ended,cancelled;
     volatile String phase="starting", error="", source="";
@@ -26,17 +26,24 @@ final class CallRecSession {
         this(next,false,now,wall);
     }
     CallRecSession(boolean next,boolean repeat,long now,long wall){
-        if(repeat&&!next)throw new IllegalArgumentException();
+        this(next,repeat,false,now,wall);
+    }
+    static CallRecSession automatic(long now,long wall){
+        return new CallRecSession(true,true,true,now,wall);
+    }
+    private CallRecSession(boolean next,boolean repeat,boolean persistent,long now,long wall){
+        if(repeat&&!next||persistent&&!repeat)throw new IllegalArgumentException();
+        this.persistent=persistent;
         this.next=next;this.repeat=repeat;requested=now;since=wall;
     }
-    long remaining(long now){return Math.max(0,requested+(repeat?REPEAT_MS:WAIT_MS)-now);}
+    long remaining(long now){return persistent?Long.MAX_VALUE:Math.max(0,requested+(repeat?REPEAT_MS:WAIT_MS)-now);}
     boolean expired(long now){return next&&remaining(now)==0;}
     synchronized boolean rearm(boolean saved,String result,long now,long wall){
-        // Only a clean hangup can continue. A Stop request can arrive while
-        // the writer is syncing the previous file, after the idle callback.
+        // A global Stop always wins, including during file finalization.
+        // A short/unsupported clip must not disarm future independent calls.
         if(!repeat||!ended||cancelled||!phase.equals("stopping")||!error.isEmpty()||
-            !saved||!result.isEmpty()||expired(now))return false;
-        line=-1;ended=false;source="";duration=0;level=0;
+            (!persistent&&(!saved||!result.isEmpty()))||expired(now))return false;
+        line=-1;ended=false;mix=null;title="";source="";duration=0;level=0;
         since=wall;id=UUID.randomUUID().toString();phase="armed";
         return true;
     }
@@ -54,22 +61,27 @@ final class CallRecSession {
     // callback must never terminate or re-arm this recording.
     synchronized boolean connected(int sim,long now){
         if(sim<0)return false;
-        if(repeat&&line>=0&&sim!=line)stop("busy");
+        if(repeat&&!persistent&&line>=0&&sim!=line)stop("busy");
         if(!phase.equals("armed"))return false;
         if(expired(now)){stop("timeout");return false;}
         line=sim;phase="starting";
         return true;
     }
+    synchronized boolean connectWhatsApp(Object call,String name){
+        if(!persistent||call==null||!phase.equals("armed"))return false;
+        source="whatsapp";title=name!=null&&name.length()<=100?name.trim():"";
+        mix=new Mix(call);phase="starting";return true;
+    }
     synchronized void disconnected(int sim){
         if(line>=0&&sim==line)hangup();
     }
     synchronized void hangup(){
-        if(!next||line<0){stop("");return;}
+        if(!next||line<0&&mix==null){stop("");return;}
         if(!phase.equals("recording"))return;
         ended=true;phase="stopping";level=0;
     }
     synchronized boolean begin(long wall){
-        if(!phase.equals("starting")||next&&line<0)return false;
+        if(!phase.equals("starting")||next&&line<0&&mix==null)return false;
         since=wall;phase="recording";
         return true;
     }
@@ -78,15 +90,22 @@ final class CallRecSession {
         return m!=null&&m.call==call&&"recording".equals(phase);
     }
     synchronized void phoneAudioClaimed(){
-        if(mix==null&&(repeat||!next||line>=0))stop("busy");
+        if(persistent){
+            if(line>=0)hangup();
+        }else if(mix==null&&(repeat||!next||line>=0))stop("busy");
     }
     void frame(Object call,byte[] up,int offset,byte[] down,boolean muted){
         Mix m=mix;
         if(m!=null&&m.call==call&&"recording".equals(phase))m.offer(up,offset,down,muted);
     }
-    void stopCall(Object call){
+    synchronized void stopCall(Object call){
         Mix m=mix;
-        if(m!=null&&m.call==call)stop("");
+        if(m!=null&&m.call==call)hangup();
+    }
+    synchronized boolean nextPart(long wall){
+        if(!persistent||!phase.equals("recording")||cancelled)return false;
+        id=UUID.randomUUID().toString();since=wall;duration=0;level=0;
+        return true;
     }
     synchronized void stop(String reason){
         if(!busy()||cancelled)return;
@@ -154,6 +173,7 @@ final class CallRecSession {
         }
         long duration(){return bytes*1000/(2*RATE);}
         boolean full(){return bytes>=MAX_BYTES;}
+        boolean fits(int n){return n>=0&&bytes<=MAX_BYTES-n;}
         boolean flatStart(){return !signal&&duration()>=2000;}
         boolean silent(){return silent>=8*RATE*2||!signal&&duration()>=8000;}
         void write(byte[] buf,int n)throws IOException{

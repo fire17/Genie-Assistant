@@ -3,8 +3,11 @@ package whatsapp
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"io"
+	"strconv"
 	"sync"
 	"time"
 
@@ -64,8 +67,19 @@ type voice struct {
 	logEnd           func(int64)
 	peer, name, mode string
 	since            int64
+	recordingKey     string
 	muted            bool
 	sound            *audio
+}
+
+// Correlate a local recording with the original log row. Keep the peer
+// address and the live control token out of the recording library.
+func callRecordingKey(peer, direction string, started int64) string {
+	if started <= 0 || peer == "" || (direction != "incoming" && direction != "outgoing") {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(peer + "\x00" + direction + "\x00" + strconv.FormatInt(started, 10)))
+	return hex.EncodeToString(sum[:])
 }
 
 func (v *voice) status() any {
@@ -74,7 +88,7 @@ func (v *voice) status() any {
 	if v.mode == "" {
 		return nil
 	}
-	return object{"videoAvailable": v.video != nil, "videoRequest": v.video != nil && v.video.request != "", "group": v.groupCall, "invited": v.invited, "jid": v.peer, "id": v.offerID, "name": v.name, "phase": v.mode, "muted": v.muted, "since": v.since}
+	return object{"videoAvailable": v.video != nil, "videoRequest": v.video != nil && v.video.request != "", "group": v.groupCall, "invited": v.invited, "jid": v.peer, "id": v.offerID, "name": v.name, "phase": v.mode, "muted": v.muted, "since": v.since, "recordingKey": v.recordingKey}
 }
 func (v *voice) mute(flag bool) { v.muteFor(flag, "") }
 func (v *voice) muteFor(flag bool, id string) {
@@ -120,6 +134,7 @@ func (v *voice) reset() {
 	v.sound = nil
 	v.mode = ""
 	v.since = 0
+	v.recordingKey = ""
 	v.muted = false
 	v.cancelCall = nil
 }
@@ -166,6 +181,7 @@ func (s *session) placeVoice(j types.JID, name string, invited []string, place f
 		return nil, invalid
 	}
 	started := time.Now().UnixMilli()
+	v.recordingKey = callRecordingKey(j.String(), "outgoing", started)
 	v.logEnd = func(seconds int64) {
 		s.db.ExecContext(s.ctx, "INSERT OR IGNORE INTO outgoing_calls(started,jid,seconds) VALUES(?,?,?)", started, j.String(), seconds)
 	}

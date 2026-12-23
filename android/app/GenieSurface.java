@@ -81,6 +81,12 @@ final class GenieSurface extends ContextWrapper {
             chat.web.evaluateJavascript("window.agentPeer?.resume?.()",null);
         }
     }
+    // Main thread. Interrupt any pending lease as well as audible playback.
+    static void interruptCallPlayback(){
+        GenieSurface chat=chatVisible;
+        if(chat!=null&&chat.foreground&&!chat.destroyed&&chat.chatOrigin())
+            chat.web.evaluateJavascript("window.dispatchEvent(new Event('genieCallPlaybackInterrupted'))",null);
+    }
     static void phoneChanged(){
         GenieSurface chat=chatVisible;
         if(chat!=null&&chat.foreground&&!chat.destroyed&&chat.chatOrigin())
@@ -800,6 +806,7 @@ final class GenieSurface extends ContextWrapper {
             });
         }
         // Older APKs understand only the single-call option, even with a newer UI.
+        @JavascriptInterface public boolean callRecAutoAvailable(){return recordings!=null;}
         @JavascriptInterface public boolean callRecRepeatAvailable(){return recordings!=null;}
         @JavascriptInterface public void callRec(String json){
             if(recordings!=null&&json!=null&&json.length()<=12288)

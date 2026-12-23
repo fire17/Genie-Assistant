@@ -80,6 +80,45 @@ public final class CallRecCaptureTest {
         check(s.arm(51)&&s.connected(1,52)&&s.begin(502));s.hangup();
         check(!s.rearm(true,"",200,650));
     }
+    private static void persistent(){
+        long month=31L*24*3600*1000;
+        Object first=new Object(),second=new Object();
+        CallRecSession s=CallRecSession.automatic(33,100);
+        check(s.persistent&&s.next&&s.repeat&&s.arm(34)&&!s.expired(month));
+        String ticket=s.ticket,firstId=s.id;
+        s.phoneAudioClaimed();
+        check(s.connectWhatsApp(first,"Sample")&&s.begin(123));
+        check(!s.connected(1,month)&&!s.connectWhatsApp(second,"Other"));
+        s.stopCall(second);s.disconnected(1);
+        check(s.recording(first)&&!s.recording(second));
+        CallRecSession.Mix firstMix=s.mix;
+        check(s.nextPart(month)&&!s.id.equals(firstId)&&s.mix==firstMix&&s.recording(first));
+        s.stopCall(first);
+        check(!s.nextPart(month+1)&&s.rearm(true,"",month,300)&&s.mix==null&&s.title.isEmpty());
+        check(s.connected(7,month)&&s.begin(302)&&!s.recording(first));
+        s.stopCall(first);s.disconnected(2);check(s.phase.equals("recording"));
+        s.disconnected(7);check(s.rearm(false,"short",month+1,303));
+        check(s.ticket.equals(ticket)&&s.connected(2,month+2)&&s.begin(304));
+        s.phoneAudioClaimed();check(s.rearm(false,"unsupported",month+3,305));
+        check(s.connectWhatsApp(second,"Second")&&s.begin(306)&&s.mix!=firstMix);
+        s.stopCall(first);check(s.recording(second));
+        s.stopCall(second);s.stop("");
+        check(!s.rearm(true,"",month+4,308)&&!s.connectWhatsApp(first,""));
+        check(!s.connected(7,month+5));
+        // A restored process starts with a fresh stop ticket, never an old
+        // call, playback lease or audio buffer.
+        CallRecSession restored=CallRecSession.automatic(2,month);
+        check(restored.arm(3)&&restored.mix==null&&!restored.ticket.equals(ticket));
+        check(restored.connected(1,month)&&restored.begin(402));
+        restored.stop("permission");check(!restored.rearm(false,"",month,411));
+        for(int i=0;i<500;i++){
+            if(i==0){s=CallRecSession.automatic(0,0);check(s.arm(1));}
+            if(i%2==0)check(s.connectWhatsApp(first,"Test"));
+            else check(s.connected(i,month+i));
+            check(s.begin(month+i));s.hangup();check(s.rearm(true,"",month+i,month+i));
+            check(s.mix==null&&s.source.isEmpty()&&s.title.isEmpty()&&s.phase.equals("armed"));
+        }
+    }
     static void callFrames(){
         Object call=new Object(),other=new Object();
         CallRecSession s=new CallRecSession(false,0,0);
@@ -141,7 +180,7 @@ public final class CallRecCaptureTest {
         }finally{Files.deleteIfExists(file.toPath());}
     }
     public static void main(String[] args)throws Exception{
-        transitions();repeatedCalls();callFrames();wave();
+        transitions();repeatedCalls();persistent();callFrames();wave();
         System.out.println("CallRec lifecycle, repeated cellular calls, exact call, mute, PCM mix, silence and interrupted WAV recovery passed");
     }
 }
