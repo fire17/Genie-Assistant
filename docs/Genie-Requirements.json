@@ -3849,10 +3849,10 @@
             {
               "id": "R-DEV-LIVE-SESSION",
               "request": "Start a separate on-phone Live 1.2 voice session by explicit choice during developer sharing. Validate the model, keep normal Jerry sessions independent, end voice on interruption and consider optional use without computer sharing. Explain the phone and development agent roles in spoken replies. After voice acceptance, combine development start and stop while protecting microphone consent. Use the same automatic model selection and native media playback as Jerry for the first combined trial. Show an actual model only when reported. For the development tools trial, request Live 1.1 explicitly using the proven bridge configuration.",
-              "progress": 85,
-              "quality": "test",
+              "progress": 93,
+              "quality": "good",
               "priority": 0,
-              "note": "A real paired phone confirmed the original Live audio and bilateral captions. Removed the incompatible explicit tool isolation after a startup regression. Recheck on the installed recovery release."
+              "note": "A paired Android device running build and UI 291 started Live after the startup regression. Two-way captions, original voice playback and a clean Live end were observed. The selected model still needs an independent service confirmation."
             },
             {
               "id": "R-DEV-LIVE-CAPTIONS",
@@ -3884,23 +3884,23 @@
               "progress": 65,
               "quality": "issue",
               "priority": 0,
-              "note": "Live startup failed on device with explicit dynamic-tool isolation. Codex disallows that option on Realtime. Restored the ephemeral read-only voice thread with scoped calls. Verify local display, remote symbol and call end separately."
+              "note": "Build 291 forwarded a local display request to the Lab while the local tool stayed idle. Separate on-phone execution from explicit Lab requests. Verify local display, combined actions and hang-up separately."
             },
             {
               "id": "R-DEV-LIVE-LAB",
               "request": "Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent. Show each regular Live delegation as a native event, distinguishing local acceptance, actual Lab receipt and reply. Keep Lab delivery independent of local tool errors. Show deliberate single-symbol replies to a typed task with distinct attribution.",
-              "progress": 85,
+              "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "Operator received multiple on-device handoffs and replied through the voice session. Retain explicit paired replies independently from local completion. Recheck this behavior and the two displays after restoring the compatible voice thread."
+              "note": "On a paired phone running 291, the agent returned a symbol for a matching typed handoff. Phone acceptance, spoken acknowledgement and owner confirmation were observed. The separate emoji function and simultaneous displays remain unverified."
             },
             {
               "id": "R-DEV-LIVE-CONTEXT",
               "request": "Support scoped real-time delegation of relevant transcript excerpts and later optional audio with separate consent. Forward explicit delegated requests to the active developer and return a short spoken and written response.",
               "progress": 65,
-              "quality": "test",
+              "quality": "issue",
               "priority": 1,
-              "note": "A dedicated action carries up to 400 characters and a single reply up to 160 for 45 seconds. It does not read the ambient transcript. Live testing and optional audio remain open."
+              "note": "A typed handoff and a spoken reply completed on Android. Local-only actions also reached the Lab as requests while bilateral sharing was active. Keep caption consent independent from action routing and honor explicit local-only intent."
             },
             {
               "id": "R-DEV-LIVE-VISUAL",
@@ -3986,10 +3986,10 @@
             {
               "id": "R-DEV-BULLETIN",
               "request": "Let a paired developer show a temporary plain-text progress banner on the foreground phone during active sharing.",
-              "progress": 75,
-              "quality": "test",
+              "progress": 90,
+              "quality": "good",
               "priority": 0,
-              "note": "Only an active lease can receive one bounded notice at a time. Dismiss or expire locally. Verify real phone receipt."
+              "note": "The paired foreground phone accepted a bounded bulletin during Live on build 291. Check visibility and dismissal across rotations."
             },
             {
               "id": "R-DEV-LAB-TALK",
