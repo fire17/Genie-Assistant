@@ -46,8 +46,11 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     @Override public boolean pairedReplies(){return lab&&direct!=null;}
     private volatile long extendedUntil;
     @Override public boolean longHandoff(){return pairedReplies()&&now()<extendedUntil;}
+    private long nextBriefing,nextRejection;
     boolean canReadout(){
-        return listening&&!closed&&lab&&direct!=null&&!ending&&replyUntil>now()&&
+        boolean fresh=replyUntil>now();
+        boolean listeningOnly=audio.listeningOnly()&&now()>=nextBriefing&&labAudioAvailable();
+        return listening&&!closed&&lab&&direct!=null&&!ending&&!audio.silenced()&&(fresh||listeningOnly)&&
             pendingId.isEmpty()&&proof.request().isEmpty()&&DeviceDev.talkEnabled(owner);
     }
     private long lastDialogue;
@@ -229,6 +232,19 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         }else if("tool-status".equals(type)){
             toolPhase=data;
             send(owner,key,type,data,0);
+            if(listening&&!ending&&pendingId.isEmpty()&&proof.request().isEmpty()){
+                String reason="too-long".equals(data)?"That request was too long. Nothing was sent. Please split it into shorter requests.":
+                    "invalid".equals(data)?"The phone rejected that action. Please rephrase it.":
+                    "no-action".equals(data)?"No action was taken on that request. Please ask again briefly.":"";
+                if(!reason.isEmpty()){
+                    handoffPhase="idle";labSource="none";
+                    if(!"requested".equals(labSpeech))labSpeech="idle";
+                    if(now()>=nextRejection&&DeviceDev.talkEnabled(owner)&&!audio.silenced()){
+                        nextRejection=now()+5000;
+                        provider.devResult(key,reason,false);
+                    }
+                }
+            }
         }else if("handoff".equals(type)){
             toolPhase="delegated";
             send(owner,key,"local-handoff",data,0);
@@ -368,6 +384,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
             String text=DevBulletin.decode("bulletin."+op.substring("readout.".length()));
             if(text.isEmpty())return result.put("error","invalid");
             replyUntil=0;
+            nextBriefing=at+120000;
             send(owner,key,"direct-note",text,0);
             labSpeech="requested";
             provider.devLabAnswer(key,text);

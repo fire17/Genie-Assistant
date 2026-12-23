@@ -1,5 +1,21 @@
 [
   {
+    "version": 317,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "משוב קולי על בקשה שלא עברה ועדכוני מעבדה גם כשהמיקרופון מושתק"
+      ],
+      "en": [
+        "Hear why a Live request failed and receive Lab updates with your mic muted"
+      ]
+    }
+  },
+  {
     "version": 316,
     "stage": "development",
     "title": {

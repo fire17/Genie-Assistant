@@ -213,8 +213,8 @@
     'בזמן Live תמלול שני הצדדים נשלח ישירות למפתח דרך חיבור ה־Lab המקושר. התמלול החלקי הוא תצוגה מקדימה, ואחריו נשלח הנוסח הסופי.',
     'While Live is active, captions from both sides go directly to the developer as text over your paired Lab connection. Partial captions are previews, followed by the final transcript.')));
    if(observes&&allowCaptions)info.append(make('span','deviceDevObservationInfo',t(
-    'עדכוני קול מהמעבדה מאפשרים גם התראות קצרות על תקלות בממשק בזמן Live.',
-    'Lab voice updates also allow brief interface alerts during Live.')));
+    'כשהמיקרופון מושתק, המעבדה יכולה להשמיע עדכון קצר כל שתי דקות. ההגדרה כוללת גם התראות ממשק.',
+    'Lab voice updates include interface alerts and a short update every two minutes while your mic is muted.')));
    // The remembered checkbox is a preference, never a Start command.
    const choice=allowCaptions&&!(caps&2)?updateChoice():-1;
    const updates=choice<0?null:option('deviceDevLiveUpdates',t(
@@ -260,7 +260,8 @@
    ['focus-denied',['שמע תפוס','Audio busy']],['interrupted',['שמע נקטע','Interrupted']]
   ]);
   const toolStates=new Map([
-   ['unavailable',['הכלי לא זמין','Tool unavailable']],['invalid',['בקשה לא תקינה','Invalid request']],
+   ['unavailable',['הכלי לא זמין','Tool unavailable']],['invalid',['נסו לנסח שוב','Please rephrase']],
+   ['too-long',['ארוך מדי · נא לפצל','Too long · Split request']],
    ['checking',['בודק שוב…','Checking again…']],['no-action',['לא הופעל כלי','No tool called']],
    ['ending',['מסיים שיחה…','Ending session…']]
   ]);
@@ -486,7 +487,11 @@
     return
    }
    if(kind==='tool-status'&&toolStates.has(text)){
-    s.toolStatus.dataset.code=text;s.toolStatus.textContent=t(...toolStates.get(text));return
+    s.toolStatus.dataset.code=text;s.toolStatus.textContent=t(...toolStates.get(text));
+    if(['invalid','too-long','no-action'].includes(text)&&s.lab&&['returned','expired','failed'].includes(s.handoff.dataset.step)){
+     s.handoff.textContent='';delete s.handoff.dataset.step;s.answer.textContent=''
+    }
+    return
    }
    if((kind==='local-text'||(kind==='lab-answer'||kind==='direct-note')&&s.lab)&&typeof text==='string'&&text.length<=320&&Array.from(text).length<=160){
     const value=text.replace(/[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g,' ').trim();

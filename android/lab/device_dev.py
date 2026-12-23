@@ -34,7 +34,7 @@ DEV_LABELS={
     'devTalk':frozenset('idle playing played stopped failed disabled'.split()),
     'devLabSource':frozenset('none live tool'.split()),
     'devLabSpeech':frozenset('idle requested accepted rejected'.split()),
-    'devTool':frozenset('idle delegated text local lab ending invalid unavailable checking no-action'.split()),
+    'devTool':frozenset('idle delegated text local lab ending invalid unavailable checking no-action too-long'.split()),
     'devRoute':frozenset('muted headset speaker earpiece unknown focus-denied interrupted'.split()),
     'devHandoff':frozenset('idle pending accepted returned expired failed'.split()),
     'devLive':frozenset('idle attempt requested connecting listening speaking local pending returned failed blocked ended'.split()),

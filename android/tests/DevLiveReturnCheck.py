@@ -173,7 +173,8 @@ class PhoneProviders {
     void devStop(String key){}
     boolean devAudio(String key,DevLiveAudio audio){return true;}
     boolean devQuiet(String key){return true;}
-    void devResult(String key,String text,boolean ok){}
+    String notice="";int spoken;
+    void devResult(String key,String text,boolean ok){notice=text;spoken++;}
     void devLabAnswer(String key,String text){}
     void devLabReceipt(String key,boolean he){}
 }
@@ -283,6 +284,27 @@ class Check {
             assert DevLiveReturn.capture(muted,101,true)==null;
             assert DevLiveReturn.capture(muted,101,false)==null;
         }
+        GenieSurface updates=begin();
+        DeviceDevLive call=updates.devLive;
+        call.route="speaker";
+        assert !call.canReadout();
+        call.event("tool-status","checking");
+        assert updates.provider.spoken==0;
+        call.event("tool-status","too-long");
+        assert updates.provider.spoken==1&&updates.provider.notice.contains("split");
+        call.event("tool-status","invalid");
+        assert updates.provider.spoken==1;
+        updates.host.gesture=true;
+        call.mute(START,"mic",true);
+        assert call.canReadout();
+        call.command(DeviceDev.lease(),"readout.4869");
+        assert !call.canReadout();
+        SystemClock.now+=120001;
+        assert call.canReadout();
+        updates.host.gesture=true;
+        call.mute(START,"voice",true);
+        call.event("tool-status","no-action");
+        assert !call.canReadout()&&updates.provider.spoken==1;
         blocked(s->DeviceDevLive.end(s,s.key));
         blocked(s->s.permit=false);
         blocked(s->s.focused=false);

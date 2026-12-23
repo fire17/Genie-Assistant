@@ -221,10 +221,11 @@ async function check(browser,html,width,height,dir){
   await event('local-text','<b>❤</b>');await event('local-text','x'.repeat(161));
   assert.equal(await el('LocalText').innerText(),'<b>❤</b>');assert.equal(await el('LocalText').locator('b').count(),0);
   assert.equal(await el('Reply').innerText(),'local-tool ❤ lab-reply');await proof('Tool','waiting');await proof('Agent','waiting');
-  for(const code of ['unavailable','invalid','checking','no-action']){
+  for(const code of ['unavailable','too-long','invalid','checking','no-action']){
    await event('tool-status',code);await event('tool-status','invalid extra');
    assert.equal(await el('ToolStatus').getAttribute('data-code'),code);await fits(el('ToolStatus'))
   }
+  assert.equal(await el('Handoff').innerText(),'');assert.equal(await el('Answer').innerText(),'');
   await event('local-handoff','start');assert.equal(await el('ToolStatus').innerText(),'');
   await event('tool-status','checking');await event('handoff','pending');
   assert.equal(await el('Answer').innerText(),'');await event('lab-answer','<b>test</b>');

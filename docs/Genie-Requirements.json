@@ -4057,11 +4057,19 @@
             },
             {
               "id": "R-DEV-LAB-TALK",
-              "request": "Let the paired developer send a short spoken update during authorized development sharing even if the voice session or its delegation fails. Label the source, allow stop and opt-out, preserve media volume and active calls. Allow a clearly labeled spoken update through Live after an acknowledged user caption even without delegation.",
-              "progress": 85,
+              "request": "Let the paired developer send a short spoken update during authorized development sharing even if the voice session or its delegation fails. Label the source, allow stop and opt-out, preserve media volume and active calls. Allow a clearly labeled spoken update through Live after an acknowledged user caption even without delegation. While the microphone is muted, allow a short progress note every two minutes without another utterance, subject to playback and sharing controls.",
+              "progress": 89,
               "quality": "test",
               "priority": 0,
-              "note": "Deliberate independent readback through an active Live session worked on the phone. The separate foreground audio player has session, mute, stop, duration and replay checks. Verify a standalone clip and audible playback with Live disconnected."
+              "note": "Deliberate independent readback through an active Live session worked on the phone. The separate foreground audio player has session, mute, stop, duration and replay checks. One-way microphone mute, throttling, playback mute and rejection feedback passed synthetic checks. Verify sustained updates on hardware. Independent clip voice verification remains open."
+            },
+            {
+              "id": "R-DEV-LIVE-REJECTION",
+              "request": "Correct a failed Live tool request visibly and by voice. Differentiate oversized input, invalid actions and no action. Never present the last Lab reply as delivery of a new request.",
+              "progress": 90,
+              "quality": "test",
+              "priority": 0,
+              "note": "Short localized prompts use the active voice session. Superseded reply text clears on failure, while pending deliveries and verified emoji proof remain separate. Native synthetic checks cover repeated notices and mute. The packaged UI passed both directions at four sizes. Verify real speech and correction on the target."
             },
             {
               "id": "R-DEV-FLAGS",
