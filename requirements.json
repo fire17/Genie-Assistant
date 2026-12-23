@@ -1913,11 +1913,11 @@
             },
             {
               "id": "R470",
-              "request": "Show all verified numbers, labels, the primary number and additional device contact fields. Choose a specific reply number or follow the most recent sender. Protect a draft if a different line becomes active.",
-              "progress": 94,
-              "quality": "good",
+              "request": "Show all verified numbers, labels, the primary number and additional device contact fields. Choose a specific reply number or follow the most recent sender. Protect a draft if a different line becomes active. In a unified conversation, show SMS history for every verified line, including several Android threads for one number and a selected number without its own previous messages.",
+              "progress": 95,
+              "quality": "test",
               "priority": 0,
-              "note": "Android and browser fixtures cover several SMS threads beyond the first inbox page, primary-first ordering, RTL country prefixes, number normalization, ambiguous records, first-message routing, draft safety and permission loss. Extended details such as email, company, postal address and events are fetched only on an explicit card open. Test a real address book and carrier callbacks on a dual-SIM device."
+              "note": "Build 238 added device cards and number selection. Follow-up tests cover multiple histories under one verified destination, the Android contact picker, older pages, late WhatsApp phone resolution, number changes, draft preservation, split view, ambiguous cards and permission loss. National SMS addresses must match the full international number. Contact details are fetched on demand. Pending real-device verification with local and imported histories, dual SIMs and carrier callbacks."
             },
             {
               "id": "R469",

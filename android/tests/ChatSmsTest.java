@@ -54,6 +54,18 @@ public final class ChatSmsTest {
         set.add(a,"Mobile",0,"2025550123;extension");
         set.add(a,"Mobile",0,"+12025550125");
         check(set.addresses.size()==4);
+        SmsRules.PhoneSet saved=new SmsRules.PhoneSet();
+        String mobile="+447700900123",national="07700900123";
+        saved.add(mobile,"Mobile",0,mobile);saved.add(a,"Home",0,a);
+        check(saved.searchAddresses(n->n).equals(saved.addresses));
+        java.util.Set<String> aliases=saved.searchAddresses(n->{
+            if(n.equals(national))return mobile;
+            if(n.equals(local))return a;
+            return "+19999999999";
+        });
+        check(aliases.size()==4&&aliases.containsAll(Arrays.asList(mobile,a,national,local)));
+        check(!aliases.contains("7700900123")&&!aliases.contains("900123"));
+        check(saved.labels.size()==2&&!saved.addresses.contains(national));
         set.add(a,"Main",1,a);check(a.equals(set.primary()));
         set.add(b,"Mobile",2,b);check(b.equals(set.primary()));
         set.add(a,"Home",2,a);check(set.primary().isEmpty());

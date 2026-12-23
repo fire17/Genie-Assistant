@@ -23618,7 +23618,10 @@ function githubSettings(){
    const n=number(t);
    if(!n)continue;
    const key=channel(t)+n;
-   if(channels.has(key))ambiguous.add(key);
+   // Android can retain separate histories for the same handset number
+   // (e.g. restored SMS and a newer SIM). Only join them on a verified
+   // device card. Other providers still have separate account identities.
+   if(channels.has(key)&&!(t.feed==='sms'&&cardFor(t)))ambiguous.add(key);
    channels.add(key)
   }
   for(const t of all){
@@ -23642,6 +23645,13 @@ function githubSettings(){
   return groups
  }
  function membersFor(t){
+  // The OS picker may select the only number without an Android thread.
+  // Keep its Send target, and mount the other verified SMS histories.
+  if(t.smsTicket){
+   const card=unified&&cardFor(t);
+   if(!card)return [t];
+   return [t,...providers.get('sms').rows.filter(row=>row.address!==t.address&&cardFor(row)===card)]
+  }
   const base=t.wa?window.waChat.rows:[];
   const rows=t.wa?[t,...base.filter(row=>row.id!==t.id)]:base;
   return groups(rows,t).find(g=>g.some(r=>r.id===t.id))
@@ -23679,12 +23689,27 @@ function githubSettings(){
   return number(t)
  }
  const newSmsJid=n=>'new:'+n;
+ // Keep every native thread for reading, but offer one route per number.
+ // Only a verified card can resolve duplicate Android thread IDs for one
+ // number. Retain the exact active thread, otherwise follow latest inbound.
+ function smsRoutes(rows,selected){
+  const map=new Map();
+  for(const t of rows){
+   if(t.feed!=='sms'||!phone(t.address))continue;
+   const n=t.address,prior=map.get(n);
+   if(!map.has(n)){map.set(n,t);continue}
+   if(!prior||!cardFor(t)){map.set(n,null);continue}
+   if(prior===selected)continue;
+   if(t===selected||inbound(t)>inbound(prior)||
+      inbound(t)===inbound(prior)&&post(t).at>post(prior).at)map.set(n,t)
+  }
+  return map
+ }
  // Android can create the first thread while a different room is open.
  // Move only exact, unambiguous identities, including the pending ACK key.
  function adoptSmsThreads(rows){
   if(!drafts.size&&!outbox.size&&!choices.size)return;
-  const byPhone=new Map(),replacements=new Map();
-  for(const t of rows)if(phone(t.address))byPhone.set(t.address,byPhone.has(t.address)?null:t);
+  const byPhone=smsRoutes(rows),replacements=new Map();
   for(const [n,t] of byPhone){
    if(!t)continue;
    const id=JSON.stringify(['sms',newSmsJid(n),n]);
@@ -23707,12 +23732,17 @@ function githubSettings(){
  function smsTarget(result,name){
   const n=phone(result.phone);
   if(!n||!result.ticket||!providers.get('sms')?.compose)return;
-  const matches=providers.get('sms').rows.filter(t=>t.address===n);
-  if(matches.length>1)return;
-  if(matches.length)return matches[0];
+  const routes=smsRoutes(providers.get('sms').rows);
+  if(routes.has(n))return routes.get(n);
   const t=normalize('sms',{jid:newSmsJid(n),phone:n,name:name||result.name||n,text:'',at:0,canSend:true});
   t.smsTicket=result.ticket;
-  if(providers.get('sms').contacts)t.contact=compactCard(result.contact,n);
+  const state=providers.get('sms');
+  if(state.contacts)t.contact=compactCard(result.contact,n);
+  if(t.contact&&unified){
+   const cards=indexCards([...state.rows,t]);
+   if(cards.has(n))state.cards=cards;
+   else delete t.contact
+  }
   return t
  }
  function smsError(error){
@@ -24173,7 +24203,12 @@ const meta=(()=>{
    }
   }
   if(id==='sms'){
-   state.cards=indexCards(state.rows);
+   // The selected contact is looked up separately from the inbox page.
+   // Some SMS summaries have no card, especially on older pages. Reuse
+   // only a current lookup, checking it for conflicts with every row.
+   if(foundCard&&(!active||number(active)!==contactPhone))foundCard=undefined;
+   state.cards=indexCards(foundCard?[...state.rows,{contact:foundCard}]:state.rows);
+   if(foundCard&&!state.cards.has(contactPhone))foundCard=null;
    adoptSmsThreads(state.rows)
   }
   if(id==='telegram')for(const t of state.rows)if(t.telegramDrafts)telegramDrafts.receive(t,draftSnapshot);
@@ -24236,13 +24271,12 @@ const meta=(()=>{
   const checked=contactPhone===number(root)&&foundCard!==undefined;
   owner.localCard=checked?foundCard:null;
   if(checked&&owner.cardPanel?.isConnected&&savedNumber?.key!==foundCard?.key)closeChatInfo();
-  const exact=n=>state.rows.filter(t=>t.address===n);
+  const routes=old.some(t=>t.smsTicket)&&smsRoutes(state.rows);
   const eligible=new Map((membersFor(root)||[]).filter(t=>t.feed==='sms').map(t=>[t.id,t]));
   let added=false;
   for(const item of old){
-   const matches=item.smsTicket?exact(item.address):[];
-   const next=matches.length===1?matches[0]:eligible.get(item.id);
-   if(item.smsTicket&&!matches.length&&state.compose&&
+   const next=item.smsTicket?routes.get(item.address):eligible.get(item.id);
+   if(item.smsTicket&&!routes.has(item.address)&&state.compose&&
       (item===root||smsNumber(root)===item.address||lineFor(item.address)||
        !checked&&savedNumber?.phones.some(line=>line.number===item.address)&&state.contacts&&!cardFor(root))){
     if(!checked&&!cardFor(root))owner.localCard=savedNumber;
@@ -24279,7 +24313,10 @@ const meta=(()=>{
   if(!old.length&&!added&&!checked)loadCompact(owner)
  }
  function checkIdentity(){
-  if(!unified||!room?.t.wa)return;
+  if(!unified)return;
+  // WhatsApp can resolve an opaque personal ID after the thread opened.
+  if(!room&&active?.wa&&smsNumber(active)){bind(active,true);return}
+  if(!room?.t.wa)return;
   const root=room.t,key=routeKey(root);
   if(!room.members.some(t=>t.feed&&t.feed!=='genie')){room.key=key;return}
   if(room.key!==key||window.waChat.rows.some(t=>t.id!==root.id&&number(t)===number(root))){
@@ -24865,7 +24902,7 @@ const meta=(()=>{
   send.removeAttribute('aria-busy');
   by('star').hidden=!!t?.feed;
   if(!t||!t.feed&&!t.wa||!providers.size&&!pair(t))return;
-  const members=t.smsTicket?[t]:membersFor(t);
+  const members=membersFor(t);
   if(!members||members.length===1&&t.wa&&!smsNumber(t))return;
   members[members.findIndex(r=>r.id===t.id)]=t;
   const key=routeKey(t);
@@ -24885,8 +24922,16 @@ const meta=(()=>{
   const result=await ask('sms','contact',{phone:n});
   owner.lookingUp=false;
   if(room!==owner||owner.scope!==scope()||state!==providers.get('sms')||!canDeviceCard(owner.t)||number(owner.t)!==n)return;
-  owner.localCard=compactCard(result.contact,n);
-  if(!owner.localCard)return;
+  const contact=compactCard(result.contact,n);
+  if(!contact)return;
+  if(unified&&contact.phones.length>1){
+   const cards=indexCards([...state.rows,{contact}]);
+   if(!cards.has(n))return;
+   state.cards=cards;
+   refreshNumbers(state,n,contact);
+   return
+  }
+  owner.localCard=contact;
   route();merge();
   if(owner.picker?.isConnected)choose()
  }
@@ -25545,9 +25590,9 @@ function mountMeshPlanner(root,he,standalone=false){
    button.isConnected&&!chatInfo.hidden&&providers.get('sms')?.compose&&
    phone(n)&&(number(owner.t)===n||lineFor(n));
   if(!valid())return;
-  const matches=owner.members.filter(t=>t.feed==='sms'&&t.address===n);
-  if(matches.length>1)return smsError('invalid');
-  let t=matches[0];
+  const routes=smsRoutes(owner.members,owner.route);
+  let t=routes.get(n);
+  if(!t&&routes.has(n))return smsError('invalid');
   if(!t){
    button.disabled=true;
    const result=await ask('sms','selectNumber',{phone:n});
@@ -25614,7 +25659,9 @@ function mountMeshPlanner(root,he,standalone=false){
    l('הבחירה בין WhatsApp לג׳יני תישמר לאיש הקשר הזה.','Your choice between WhatsApp and Genie is saved for this contact.'):
    l('התשובה תישלח דרך המקור שנבחר או המקור שממנו התקבלה הודעה, לפי המאוחר מביניהם.','Replies use your latest choice or the last incoming message, whichever is newer.')));
   const apply=()=>applyDestination(owner);
+  const routes=smsRoutes(room.members,owner.route);
   for(const t of room.members){
+   if(t.feed==='sms'&&routes.get(t.address)&&routes.get(t.address)!==t)continue;
    const id=channel(t),blocked=t.feed&&!t.canSend||!acceptsReply(replyTarget,t);
    const subtitle=lineLabel(number(t));
    const key=option(body,id,labels[id]+(subtitle?' · '+subtitle:''),destination(t)+(blocked?' · '+l('קריאה בלבד','Read only'):''),!blocked&&(()=>{
@@ -47806,7 +47853,7 @@ function telegramAlerts(client,account,valid){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='22dfcccf4b795447072e',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='edf37e58c351666dcedf',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

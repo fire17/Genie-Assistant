@@ -424,17 +424,18 @@ final class ChatSms {
     private void supplement(JSONArray chats,Set<String> latest,ContactDirectory directory,
             SmsRules.PhoneSet numbers,CancellationSignal signal)throws JSONException{
         Set<String> excluded=new LinkedHashSet<>(latest);
-        String match=HISTORY+" AND address IN ("+placeholders(numbers.addresses.size())+")";
+        Set<String> addresses=numbers.searchAddresses(n->address(n,directory.sim,directory.regions));
+        String match=HISTORY+" AND address IN ("+placeholders(addresses.size())+")";
         // Use an exact address filter with bound arguments. Exclude each
         // thread already seen so one busy line cannot fill every window.
-        for(int pass=0;pass<16&&excluded.size()-latest.size()<16;pass++){
+        for(int pass=0;pass<32&&excluded.size()-latest.size()<32;pass++){
             String where=match+(excluded.isEmpty()?"":" AND thread_id NOT IN ("+placeholders(excluded.size())+")");
-            List<String> args=new ArrayList<>(numbers.addresses);
+            List<String> args=new ArrayList<>(addresses);
             args.addAll(excluded);
             int count=0,start=excluded.size();
             try(Cursor row=query(Sms.CONTENT_URI,new String[]{Sms.THREAD_ID},where,args.toArray(new String[0]),
                     "_id DESC",64,signal)){
-                while(count<64&&excluded.size()-latest.size()<16&&row.moveToNext()){
+                while(count<64&&excluded.size()-latest.size()<32&&row.moveToNext()){
                     count++;
                     String thread=row.getString(0);
                     if(thread==null||!SmsRules.jid(thread+"@sms")||!excluded.add(thread))continue;
@@ -604,7 +605,7 @@ final class ChatSms {
             try(Cursor row=query(Phone.CONTENT_URI,columns,Phone.CONTACT_ID+" = ?",
                     new String[]{Long.toString(id)},Phone._ID+" ASC",64,signal)){
                 int count=0;
-                while(count++<64&&row.moveToNext()&&numbers.labels.size()<16){
+                while(count++<64&&row.moveToNext()&&numbers.labels.size()<32){
                     String n=canonical(row.getString(1),row.getString(2));
                     // A shared family/work number must not join two people.
                     if(n.isEmpty()||owner(n).id!=id)continue;
@@ -865,6 +866,23 @@ final class SmsRules {
             if(rank<=ranks.getOrDefault(n,-1))return;
             labels.put(n,label);
             ranks.put(n,rank);
+        }
+        // A saved +country number can have national-format SMS history.
+        // Only use aliases that round-trip to the complete number through
+        // Android's SIM-region formatter. appendChat independently verifies
+        // the current sender with the message's own source subscription.
+        Set<String> searchAddresses(java.util.function.Function<String,String> normalize){
+            Set<String> out=new LinkedHashSet<>(addresses);
+            for(String n:labels.keySet()){
+                String digits=n.substring(1);
+                for(int prefix=0;prefix<=3&&digits.length()-prefix>=7;prefix++){
+                    String local=digits.substring(prefix);
+                    if(n.equals(normalize.apply(local)))out.add(local);
+                    String trunk=(prefix==0?"00":"0")+local;
+                    if(phone(trunk)&&n.equals(normalize.apply(trunk)))out.add(trunk);
+                }
+            }
+            return out;
         }
         // Raw accounts can disagree on IS_PRIMARY. Only choose a unique
         // highest rank. Android's aggregate default is IS_SUPER_PRIMARY.

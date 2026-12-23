@@ -1,5 +1,21 @@
 [
   {
+    "version": 306,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בשיחה מאוחדת מוצגות גם הודעות SMS ממספרים נוספים של איש הקשר. כל מספר מופיע פעם אחת בבחירת היעד לתשובה."
+      ],
+      "en": [
+        "Unified chats include SMS from a contact’s other verified numbers. Each number appears once when choosing where to reply."
+      ]
+    }
+  },
+  {
     "version": 305,
     "stage": "development",
     "title": {

@@ -15,6 +15,8 @@ function fixture([a,b,c,other]){
   '12@sms':[{phone:c,text:'Work text',at:at+3000,id:'sms:12'}]
  };
  const paged=location.pathname==='/paged';
+ const split=location.pathname==='/split-threads';
+ if(split)records['14@sms']=[{phone:b,text:'Same line, second thread',at:at+4000,id:'sms:14'}];
  const f=window.multiFixture={sent:[],detail:[],wa:[],contacts:true,lookups:[]};
  f.receive=()=>{
   records['11@sms'].push({phone:b,text:'New home text',id:'sms:13',at:Date.now()+500});
@@ -27,8 +29,8 @@ function fixture([a,b,c,other]){
   const result={
    startContact:q.op==='startContact'?{jid:jid(q.phone),name}:undefined,
    state:{linked:true,phase:'online',rev:1,account:'a'.repeat(64)},
-   list:{chats:[{jid:jid(a),name,at:at+2000,text:'Primary WA'},{jid:jid(other),name,at,text:'Other person'}]},
-   thread:{lastInbound:at+2000,messages:[{id:'wa',kind:'text',at:at+2000,text:q.jid===jid(a)?'Primary WA':q.jid===jid(b)?'Alternate WA':'Other person'}]}
+   list:{chats:[{jid:location.pathname==='/late'?'98765@lid':jid(a),name,at:at+2000,text:'Primary WA'},{jid:jid(other),name,at,text:'Other person'}]},
+   thread:{lastInbound:at+2000,messages:[{id:'wa',kind:'text',at:at+2000,text:q.jid===jid(a)||q.jid==='98765@lid'?'Primary WA':q.jid===jid(b)?'Alternate WA':'Other person'}]}
   }[q.op]||{};
   queueMicrotask(()=>waReply(id,JSON.stringify(result)))
  }};
@@ -41,9 +43,9 @@ function fixture([a,b,c,other]){
    // Two different cards now claim the same WhatsApp number. Neither
    // endpoint may bridge another contact through the shared number.
    const contact=f.conflict?{name,phones:card.phones.filter(x=>x.number===a||x.number===phone)}:card;
-   return {jid,phone,text,name,at,lastInbound:at,canSend:true,...(f.contacts?{contact}:{})}
+   return {jid,phone,text,name,at,lastInbound:at,canSend:true,...(f.contacts&&!f.omitRowCards?{contact}:{})}
   });
-  const page={chats:f.empty?[]:f.work?list:list.slice(0,1)};
+  const page={chats:f.empty?[]:f.work||split?list:list.slice(0,1)};
   if(paged&&q.op==='list'){
    f.lookups.push(q);
    page.before='cursor';
@@ -54,6 +56,7 @@ function fixture([a,b,c,other]){
    state:{enabled:true,contacts:f.contacts,compose:true,contactCards:f.contacts},
    list:page,thread:{messages:records[q.jid]},
    contact:f.contacts&&[a,b,c].includes(q.phone)&&!f.conflict?{contact:q.detail?{...card,fields}:card}:{},
+   pickContact:{phone:a,name,contact:card,ticket:'picked-number'},
    selectNumber:{phone:q.phone,ticket:'fixture-ticket'},send:{sent:true},sendNumber:{sent:true}
   }[q.op]||{};
   queueMicrotask(()=>smsReply(id,JSON.stringify(result)))
@@ -189,6 +192,44 @@ async function checkMultiNumber(browser){
   const lookups=await p.evaluate(()=>multiFixture.lookups);
   assert(lookups.filter(q=>q.contactPhone===a).length>=2);
   assert(!lookups.some(q=>q.before||q.contactPhone&&q.contactPhone!==a));
+  assert.deepEqual(await sent(),[]);
+  // A targeted lookup can prove the card even if individual summary rows
+  // are missing it. Do not detach the open room on the next refresh.
+  await p.evaluate(()=>{multiFixture.omitRowCards=true;return smsChanged(true,true)});
+  assert.deepEqual(await texts(),['First home text','Home text','Primary WA','Work text','New home text']);
+  await p.goto('https://example.invalid/split-threads');
+  await p.evaluate(()=>waChat.start());
+  await entry('Other person').waitFor();
+  assert.equal(await rows.count(),2,'Every verified SMS history belongs to the contact, including two for one line');
+  await entry('Same line, second thread').tap();await posts.nth(4).waitFor();
+  assert.deepEqual(await texts(),['First home text','Home text','Primary WA','Work text','Same line, second thread']);
+  await tap('.feedRoute');
+  assert.equal(await address(b).count(),1,'Two histories must not duplicate the destination');
+  assert.equal(await address(b).getAttribute('aria-pressed'),'true');
+  await address(b).tap();await draft.fill('Current line');await tap('#send');
+  assert.deepEqual(await sent(),[{op:'send',jid:'14@sms',phone:b,text:'Current line'}]);
+  await p.evaluate(()=>multiFixture.receive());
+  await posts.filter({hasText:'New home text'}).waitFor();
+  await tap('.feedRoute');await address(b).tap();await draft.fill('Most recent');await tap('#send');
+  assert.deepEqual((await sent()).at(-1),{op:'send',jid:'11@sms',phone:b,text:'Most recent'});
+  await leave();await tap('#compose');await tap('[data-sms-contact]');
+  await posts.filter({hasText:'New home text'}).waitFor();
+  assert.deepEqual((await texts()).sort(),['First home text','Home text','Work text','Same line, second thread','New home text','Current line','Most recent'].sort());
+  assert((await hint.innerText()).includes(a),'An explicit contact pick keeps the selected number, including a first SMS');
+  await draft.fill('Picked primary');await tap('#send');
+  assert.deepEqual((await sent()).at(-1),{op:'sendNumber',phone:a,ticket:'picked-number',text:'Picked primary'});
+  await leave();await p.evaluate(()=>chatFeeds.setUnified(false));
+  assert.equal(await rows.count(),5,'Split view keeps the separate provider records');
+  await p.goto('https://example.invalid/late');
+  await p.evaluate(()=>{chatFeeds.setUnified(true);waChat.start()});
+  await entry('Primary WA').tap();await posts.first().waitFor();
+  assert.deepEqual(await texts(),['Primary WA'],'An opaque WhatsApp ID cannot join contacts by display name');
+  await p.evaluate(n=>{
+   waChat.rows.find(t=>t.jid==='98765@lid').identityPhone=n;
+   chatFeeds.checkIdentity()
+  },a);
+  await posts.nth(2).waitFor();
+  assert.deepEqual(await texts(),['First home text','Home text','Primary WA']);
   assert.deepEqual(await sent(),[]);
   assert.deepEqual(errors,[]);
   console.log('Contact numbers, source changes, exact SMS replies, private details, conflict and permission boundaries passed')
