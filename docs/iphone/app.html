@@ -16339,7 +16339,7 @@ if(request.has('messages'))requestAnimationFrame(()=>requestAnimationFrame(()=>{
  openMessages();const id=request.get('messages');if(id)jumpChat(id)
 }));
 
-const releaseNotes=[{"version":16,"title":{"he":"אנשי הקשר שלך בג׳יני","en":"Your contacts in Genie"},"changes":{"he":["ייבוא כרטיסי קשר עם תצוגה מקדימה ובחירת מספר לכל פעולה.","באייפון אפשר לפתוח את Messages ולאשר שם את השליחה. תיבת ההודעות נשארת ב־Messages."],"en":["Review and save selected vCards, search by name or number and pick a line.","On iPhone, open Messages to confirm a text. Your inbox stays in Messages."]}},{"version":15,"title":{"he":"ממשיכים להקליד אחרי שליחה","en":"Keep typing after Send"},"changes":{"he":["אחרי שליחה אפשר להמשיך להקליד מיד. אישור מאוחר לא מזיז את הסמן בטיוטה הבאה.","גופן ההקלדה תואם לגופן ההודעות בשיחות עם אנשים ועם סוכנים, בעברית ובאנגלית."],"en":["Start the next message immediately. A late delivery update keeps the cursor in place in your new draft.","Typed text matches the messages in personal, group and agent chats in both Hebrew and English."]}},{"version":14,"title":{"he":"כותרת נקייה יותר","en":"A simpler header"},"changes":{"he":["כפתור הקסם הוסתר מראש המסך הראשי. פס הקסם ממשיך לפעול כרגיל."],"en":["The Magic button is hidden at the top of Main. The Magic Line still works as before."]}},{"version":13,"title":{"he":"בחירת חיווי לכל מקור","en":"Choose unread indicators by source"},"changes":{"he":["SuperLists עברו לתפריט שלוש הנקודות במסך הראשי. אפשר גם לצבוט את רשימת השיחות.","חיווי הודעות שלא נקראו בפס המקורות כבוי כברירת מחדל. בהגדרות ערוצים וחיבורים אפשר להפעיל אותו לראשי ולכל מקור בנפרד. המונים ליד השיחות וההתראות נשארים כפי שהיו."],"en":["Open SuperLists from the three-dot menu on Main, or pinch the chat list.","Unread badges in the source bar and grid are off by default. Choose Main or individual sources in Channels and connections. Chat counts and notifications stay the same."]}},{"version":12,"title":{"he":"הקלטות וקבצים בשיחות ישירות","en":"Voice and files in Direct"},"changes":{"he":["שני הצדדים יכולים להקליט, להאזין לפני השליחה ולשתף תמונות, סרטונים או קבצים עם כיתוב עד 16 מ״ב לקובץ. אפשר לחפש בשיחה לפי הודעה, כיתוב או שם קובץ.","יש לפתוח את גרסת הווב העדכנית בשני המכשירים. בשיחה נשמרות עד 100 הודעות ועד 64 מ״ב של קבצים."],"en":["Record, review and send voice messages, photos, videos and files with optional captions. Search your chat by message, caption or filename. The limit is 16 MB per file.","Open the updated web app on both devices to connect. Each chat keeps up to 100 messages and 64 MB of attachments."]}},{"version":11,"previewSetting":true,"title":{"he":"חזרה מהירה לשיחה ושמירה על טיוטות","en":"Faster return to chats and safer drafts"},"changes":{"he":["ג׳יני בודקת אם WhatsApp כבר פתוחה לפני טעינת מנוע ההתראות ומתקנת רק קבצים חסרים או פגומים.","בחזרה לאפליקציה, רשימת השיחות והשיחה הפתוחה מתאוששות בנפרד מסנכרון שנתקע.","הטיוטה בפתקים אישיים נשמרת גם במעבר מהיר לרקע ובזמן הוספת תמונה.","אם שמירת הודעה מג׳יני לג׳יני נכשלה בזמן שכתבתם הודעה נוספת, אפשר לנסות שוב בלי לאבד את הטיוטה החדשה."],"en":["Genie checks whether WhatsApp is already running before loading the notification engine and repairs only missing or damaged files.","When you return, your chat list and open conversation recover independently from stalled reads.","Personal notes save your draft when you leave the app, even while a photo is loading.","If a Genie to Genie message fails to save as you type the next one, you can retry without losing the new draft."]}},{"version":10,"previewSetting":true,"title":{"he":"התראות WhatsApp בהגדרה אחת","en":"One setup for WhatsApp alerts"},"changes":{"he":["אחרי אישור ההתראות, ג׳יני מגדירה אוטומטית גם קבלה כשהיא סגורה. שם ותוכן מוצגים כברירת מחדל בכפוף להגדרות מסך הנעילה. בחירות קודמות לכיבוי נשמרות.","ג׳יני מנסה שוב אם החיבור נקטע. אפשר לשנות כל בחירה בהרשאות והתראות.","עדכונים נבדקים שוב לפני ההתקנה. חלונות שנפתחים יחד משתפים הורדה של אותם קובצי אפליקציה."],"en":["Allow notifications once. Genie sets up WhatsApp alerts when closed, with name and message previews by default where your Lock Screen allows them. Previous opt-outs stay off.","Genie retries interrupted setup. Change your choices in Permissions and notifications.","Updates are checked again before installation. Windows that open together share app downloads."]}},{"version":9,"previewSetting":true,"title":{"he":"מי כתב גם כשג׳יני סגורה","en":"WhatsApp previews while Genie is closed"},"changes":{"he":["כשתצוגות מקדימות פעילות, האייפון יכול להתחבר ישירות ל־WhatsApp לזמן קצר כדי להציג מי כתב ומה נשלח. אין צורך במחשב.","אם הסנכרון לא מסתיים בזמן, תתקבל התראה כללית. אפשר לבדוק מה קרה בהרשאות והתראות."],"en":["With previews on, your iPhone can briefly sync directly with WhatsApp to show who wrote and what they sent. No computer needed.","If sync can’t finish in time, the alert stays generic. Check Permissions and notifications for the last result."]}},{"version":8,"title":{"he":"יומן שיחות וצ׳אט ישיר","en":"Call history and Direct chats"},"changes":{"he":["בלשונית השיחות אפשר לדפדף ביומן שסונכרן מ־WhatsApp, לסנן שיחות שלא נענו ולעבור לצ׳אט. חיוג אינו זמין בדפדפן.","שיחות ישירות בין משתמשי ג׳יני נפתחות במסך מלא בטלפון. אפשר לראות עיצוב טקסט, שעה וסימוני מסירה."],"en":["Browse synced WhatsApp calls, filter missed calls and open the related chat. Calling remains unavailable in the browser.","Direct conversations now fill the phone screen, with formatted text, inline timestamps and delivery indicators."]}},{"version":7,"previewSetting":true,"title":{"he":"מי כתב ומה נשלח","en":"See who messaged you"},"changes":{"he":["אפשר להציג שם ותוכן בהתראות WhatsApp, כולל שם השולח בקבוצה. אפשר לשנות את הבחירה גם בהרשאות והתראות.","כשהאייפון מקבל רק איתות בלי פרטי הודעה, ההתראה נשארת כללית."],"en":["Show WhatsApp names, messages and group senders in alerts. You can change this in Permissions and notifications.","If the iPhone receives only a wake signal without message details, the alert stays private."]}},{"version":6,"title":{"he":"הקלדה נוחה יותר באייפון","en":"Typing on iPhone"},"changes":{"he":["תיקנו קפיצה של השיחה בזמן פתיחת המקלדת. שדה ההודעה, הכיתוב לתמונה וכפתור השליחה נשארים מעל המקלדת."],"en":["Fixed a jump when the keyboard opens. The message field, photo caption and Send button stay above the keyboard."]}},{"version":5,"title":{"he":"עדכונים בלי להתחבר מחדש","en":"Update without signing in again"},"changes":{"he":["בפתיחה ובחזרה לג׳יני, האפליקציה בודקת אם יש עדכון ומציגה כפתור להתקנה כשהוא מוכן.","במסך גרסאות ועדכונים אפשר לתקן את קובצי האפליקציה ולפתוח אותה מחדש. השיחות והחיבורים נשמרים."],"en":["Genie checks for updates when you open or return to the app. Tap the banner when an update is ready.","In Releases, repair and reopen the app without removing chats or disconnecting accounts."]}},{"version":4,"title":{"he":"בדיקת התראות ברקע","en":"Check background delivery"},"changes":{"he":["במסך הרשאות והתראות אפשר לראות אם המכשיר קיבל התראת WhatsApp כשג׳יני הייתה ברקע. הבדיקה המקומית נפרדת.","ג׳יני שומרת במכשיר רק אם התקבלה התראה, בלי לשמור את התוכן, השעה או פרטי השולח."],"en":["Permissions and notifications shows whether this device has received WhatsApp push in the background. Local tests are separate.","Only a yes or no is saved on this device. It contains no message, timestamp or sender."]}},{"version":3,"title":{"he":"חוזרים לשיחות גם בלי קליטה","en":"Reopen chats offline"},"changes":{"he":["בעדכון הבא ג׳יני תשמור במכשיר את רכיבי WhatsApp וטלגרם שכבר הורדתם.","כשהעדכון מוכן, אפשר להתקין אותו מרשימת השיחות או לבדוק ידנית במסך הזה.","בהרשאות והתראות אפשר להפעיל התראות מטלגרם ומשיחות ג׳יני כל עוד האפליקציה פעילה."],"en":["Updates now keep previously downloaded WhatsApp and Telegram components available on this device.","Install a ready update from the inbox or check for one here.","Turn on Telegram and Genie Direct alerts in Permissions and notifications while Genie is running."]}},{"version":2,"title":{"he":"אנשי קשר והתראות","en":"Contacts and alerts"},"changes":{"he":["שמות מאנשי הקשר מתעדכנים גם אחרי שהשיחה נטענה.","אפשר להפעיל ולבדוק התראות WhatsApp דרך הרשאות והתראות."],"en":["Saved WhatsApp names refresh after a chat has loaded.","Turn on and test WhatsApp alerts in Permissions and notifications."]}},{"version":1,"title":{"he":"ג׳יני במסך הבית","en":"Genie on your Home Screen"},"changes":{"he":["הוסיפו את ג׳יני למסך הבית דרך תפריט השיתוף של Safari.","אפשר לחבר WhatsApp במכשיר הזה ולשמור הודעות לעצמכם."],"en":["Add Genie to your Home Screen from Safari’s Share menu.","Connect WhatsApp on this device and save private notes."]}}];
+const releaseNotes=[{"version":17,"title":{"he":"ניסוי Codex במכשיר","en":"On-device Codex preview"},"changes":{"he":["במכשירים תומכים אפשר להריץ את Codex ב־Linux דרך הדפדפן. הניסוי דורש מקור קבצים ושרת רשת מהימנים.","אפשר לשמור כמה חיבורים ולבחור ביניהם. השיחה והכניסה זמניות."],"en":["On compatible devices, try Codex in browser Linux with a trusted asset source and network relay.","Save several routes and choose one per session. Sign-in and chats are temporary."]}},{"version":16,"title":{"he":"אנשי הקשר שלך בג׳יני","en":"Your contacts in Genie"},"changes":{"he":["ייבוא כרטיסי קשר עם תצוגה מקדימה ובחירת מספר לכל פעולה.","באייפון אפשר לפתוח את Messages ולאשר שם את השליחה. תיבת ההודעות נשארת ב־Messages."],"en":["Review and save selected vCards, search by name or number and pick a line.","On iPhone, open Messages to confirm a text. Your inbox stays in Messages."]}},{"version":15,"title":{"he":"ממשיכים להקליד אחרי שליחה","en":"Keep typing after Send"},"changes":{"he":["אחרי שליחה אפשר להמשיך להקליד מיד. אישור מאוחר לא מזיז את הסמן בטיוטה הבאה.","גופן ההקלדה תואם לגופן ההודעות בשיחות עם אנשים ועם סוכנים, בעברית ובאנגלית."],"en":["Start the next message immediately. A late delivery update keeps the cursor in place in your new draft.","Typed text matches the messages in personal, group and agent chats in both Hebrew and English."]}},{"version":14,"title":{"he":"כותרת נקייה יותר","en":"A simpler header"},"changes":{"he":["כפתור הקסם הוסתר מראש המסך הראשי. פס הקסם ממשיך לפעול כרגיל."],"en":["The Magic button is hidden at the top of Main. The Magic Line still works as before."]}},{"version":13,"title":{"he":"בחירת חיווי לכל מקור","en":"Choose unread indicators by source"},"changes":{"he":["SuperLists עברו לתפריט שלוש הנקודות במסך הראשי. אפשר גם לצבוט את רשימת השיחות.","חיווי הודעות שלא נקראו בפס המקורות כבוי כברירת מחדל. בהגדרות ערוצים וחיבורים אפשר להפעיל אותו לראשי ולכל מקור בנפרד. המונים ליד השיחות וההתראות נשארים כפי שהיו."],"en":["Open SuperLists from the three-dot menu on Main, or pinch the chat list.","Unread badges in the source bar and grid are off by default. Choose Main or individual sources in Channels and connections. Chat counts and notifications stay the same."]}},{"version":12,"title":{"he":"הקלטות וקבצים בשיחות ישירות","en":"Voice and files in Direct"},"changes":{"he":["שני הצדדים יכולים להקליט, להאזין לפני השליחה ולשתף תמונות, סרטונים או קבצים עם כיתוב עד 16 מ״ב לקובץ. אפשר לחפש בשיחה לפי הודעה, כיתוב או שם קובץ.","יש לפתוח את גרסת הווב העדכנית בשני המכשירים. בשיחה נשמרות עד 100 הודעות ועד 64 מ״ב של קבצים."],"en":["Record, review and send voice messages, photos, videos and files with optional captions. Search your chat by message, caption or filename. The limit is 16 MB per file.","Open the updated web app on both devices to connect. Each chat keeps up to 100 messages and 64 MB of attachments."]}},{"version":11,"previewSetting":true,"title":{"he":"חזרה מהירה לשיחה ושמירה על טיוטות","en":"Faster return to chats and safer drafts"},"changes":{"he":["ג׳יני בודקת אם WhatsApp כבר פתוחה לפני טעינת מנוע ההתראות ומתקנת רק קבצים חסרים או פגומים.","בחזרה לאפליקציה, רשימת השיחות והשיחה הפתוחה מתאוששות בנפרד מסנכרון שנתקע.","הטיוטה בפתקים אישיים נשמרת גם במעבר מהיר לרקע ובזמן הוספת תמונה.","אם שמירת הודעה מג׳יני לג׳יני נכשלה בזמן שכתבתם הודעה נוספת, אפשר לנסות שוב בלי לאבד את הטיוטה החדשה."],"en":["Genie checks whether WhatsApp is already running before loading the notification engine and repairs only missing or damaged files.","When you return, your chat list and open conversation recover independently from stalled reads.","Personal notes save your draft when you leave the app, even while a photo is loading.","If a Genie to Genie message fails to save as you type the next one, you can retry without losing the new draft."]}},{"version":10,"previewSetting":true,"title":{"he":"התראות WhatsApp בהגדרה אחת","en":"One setup for WhatsApp alerts"},"changes":{"he":["אחרי אישור ההתראות, ג׳יני מגדירה אוטומטית גם קבלה כשהיא סגורה. שם ותוכן מוצגים כברירת מחדל בכפוף להגדרות מסך הנעילה. בחירות קודמות לכיבוי נשמרות.","ג׳יני מנסה שוב אם החיבור נקטע. אפשר לשנות כל בחירה בהרשאות והתראות.","עדכונים נבדקים שוב לפני ההתקנה. חלונות שנפתחים יחד משתפים הורדה של אותם קובצי אפליקציה."],"en":["Allow notifications once. Genie sets up WhatsApp alerts when closed, with name and message previews by default where your Lock Screen allows them. Previous opt-outs stay off.","Genie retries interrupted setup. Change your choices in Permissions and notifications.","Updates are checked again before installation. Windows that open together share app downloads."]}},{"version":9,"previewSetting":true,"title":{"he":"מי כתב גם כשג׳יני סגורה","en":"WhatsApp previews while Genie is closed"},"changes":{"he":["כשתצוגות מקדימות פעילות, האייפון יכול להתחבר ישירות ל־WhatsApp לזמן קצר כדי להציג מי כתב ומה נשלח. אין צורך במחשב.","אם הסנכרון לא מסתיים בזמן, תתקבל התראה כללית. אפשר לבדוק מה קרה בהרשאות והתראות."],"en":["With previews on, your iPhone can briefly sync directly with WhatsApp to show who wrote and what they sent. No computer needed.","If sync can’t finish in time, the alert stays generic. Check Permissions and notifications for the last result."]}},{"version":8,"title":{"he":"יומן שיחות וצ׳אט ישיר","en":"Call history and Direct chats"},"changes":{"he":["בלשונית השיחות אפשר לדפדף ביומן שסונכרן מ־WhatsApp, לסנן שיחות שלא נענו ולעבור לצ׳אט. חיוג אינו זמין בדפדפן.","שיחות ישירות בין משתמשי ג׳יני נפתחות במסך מלא בטלפון. אפשר לראות עיצוב טקסט, שעה וסימוני מסירה."],"en":["Browse synced WhatsApp calls, filter missed calls and open the related chat. Calling remains unavailable in the browser.","Direct conversations now fill the phone screen, with formatted text, inline timestamps and delivery indicators."]}},{"version":7,"previewSetting":true,"title":{"he":"מי כתב ומה נשלח","en":"See who messaged you"},"changes":{"he":["אפשר להציג שם ותוכן בהתראות WhatsApp, כולל שם השולח בקבוצה. אפשר לשנות את הבחירה גם בהרשאות והתראות.","כשהאייפון מקבל רק איתות בלי פרטי הודעה, ההתראה נשארת כללית."],"en":["Show WhatsApp names, messages and group senders in alerts. You can change this in Permissions and notifications.","If the iPhone receives only a wake signal without message details, the alert stays private."]}},{"version":6,"title":{"he":"הקלדה נוחה יותר באייפון","en":"Typing on iPhone"},"changes":{"he":["תיקנו קפיצה של השיחה בזמן פתיחת המקלדת. שדה ההודעה, הכיתוב לתמונה וכפתור השליחה נשארים מעל המקלדת."],"en":["Fixed a jump when the keyboard opens. The message field, photo caption and Send button stay above the keyboard."]}},{"version":5,"title":{"he":"עדכונים בלי להתחבר מחדש","en":"Update without signing in again"},"changes":{"he":["בפתיחה ובחזרה לג׳יני, האפליקציה בודקת אם יש עדכון ומציגה כפתור להתקנה כשהוא מוכן.","במסך גרסאות ועדכונים אפשר לתקן את קובצי האפליקציה ולפתוח אותה מחדש. השיחות והחיבורים נשמרים."],"en":["Genie checks for updates when you open or return to the app. Tap the banner when an update is ready.","In Releases, repair and reopen the app without removing chats or disconnecting accounts."]}},{"version":4,"title":{"he":"בדיקת התראות ברקע","en":"Check background delivery"},"changes":{"he":["במסך הרשאות והתראות אפשר לראות אם המכשיר קיבל התראת WhatsApp כשג׳יני הייתה ברקע. הבדיקה המקומית נפרדת.","ג׳יני שומרת במכשיר רק אם התקבלה התראה, בלי לשמור את התוכן, השעה או פרטי השולח."],"en":["Permissions and notifications shows whether this device has received WhatsApp push in the background. Local tests are separate.","Only a yes or no is saved on this device. It contains no message, timestamp or sender."]}},{"version":3,"title":{"he":"חוזרים לשיחות גם בלי קליטה","en":"Reopen chats offline"},"changes":{"he":["בעדכון הבא ג׳יני תשמור במכשיר את רכיבי WhatsApp וטלגרם שכבר הורדתם.","כשהעדכון מוכן, אפשר להתקין אותו מרשימת השיחות או לבדוק ידנית במסך הזה.","בהרשאות והתראות אפשר להפעיל התראות מטלגרם ומשיחות ג׳יני כל עוד האפליקציה פעילה."],"en":["Updates now keep previously downloaded WhatsApp and Telegram components available on this device.","Install a ready update from the inbox or check for one here.","Turn on Telegram and Genie Direct alerts in Permissions and notifications while Genie is running."]}},{"version":2,"title":{"he":"אנשי קשר והתראות","en":"Contacts and alerts"},"changes":{"he":["שמות מאנשי הקשר מתעדכנים גם אחרי שהשיחה נטענה.","אפשר להפעיל ולבדוק התראות WhatsApp דרך הרשאות והתראות."],"en":["Saved WhatsApp names refresh after a chat has loaded.","Turn on and test WhatsApp alerts in Permissions and notifications."]}},{"version":1,"title":{"he":"ג׳יני במסך הבית","en":"Genie on your Home Screen"},"changes":{"he":["הוסיפו את ג׳יני למסך הבית דרך תפריט השיתוף של Safari.","אפשר לחבר WhatsApp במכשיר הזה ולשמור הודעות לעצמכם."],"en":["Add Genie to your Home Screen from Safari’s Share menu.","Connect WhatsApp on this device and save private notes."]}}];
 // The notes and the installed version always belong to the host. Films are
 // optional, independently published, display-only assets. Never load scripts.
 function createReleaseFilms(l){
@@ -46948,6 +46948,149 @@ window.geniePeople=(()=>{
  return {open,resolve,messages}
 })();
 
+;// A self-contained session. Never inherit a room, attachment, prompt or credentials.
+window.genieLocalCodex=(()=>{
+ const l=inboxLabel,store='genie.iphone.codex-routes.v1';
+ const name=()=>'Codex · '+l('במכשיר הזה','On this device');
+ function routes(){
+  try{
+   const saved=JSON.parse(localStorage.getItem(store)||'[]');
+   return Array.isArray(saved)?saved.slice(0,8).filter(r=>r&&typeof r.server==='string'&&typeof r.assets==='string'&&r.kind==='wisp'):[]
+  }catch{return []}
+ }
+ function address(value,protocol){
+  const u=new URL(value.trim());
+  const local=u.hostname==='127.0.0.1'&&location.hostname===u.hostname;
+  if((u.protocol!==protocol&&!(local&&u.protocol===protocol.replace('s:',':')))||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/')||u.href.length>512)throw Error('address');
+  return u.href
+ }
+ function open(){
+  const panel=window.chatFeeds.mediaPanel(name());
+  panel.classList.add('iosPeople','iosCodex');
+  const info=node('p','iosPeopleNote');
+  info.setAttribute('role','status');
+  const controls=node('div','iosCodexControls');
+  panel.append(info,controls);
+  const button=(title,fn,primary=false)=>{
+   const b=btn(title,primary?'pearl':'feedItem',e=>{if(e.isTrusted&&b.isConnected)fn()});controls.append(b);return b
+  };
+  let worker,timer,line,editor;
+  function stop(){
+   clearTimeout(timer);worker?.terminate();worker=null
+  }
+  const observer=new MutationObserver(()=>{
+   if(!panel.isConnected){stop();observer.disconnect();window.removeEventListener('pagehide',exit)}
+  });
+  observer.observe(chatInfo,{childList:true});
+  function exit(){if(panel.isConnected&&worker){stop();controls.replaceChildren();info.textContent=l('השיחה הסתיימה','Session ended');button(l('חזרה','Back'),open)}}
+  window.addEventListener('pagehide',exit);
+  function failed(why){
+   stop();controls.replaceChildren();
+   info.textContent=({
+    unsupported:l('גרסה זו חסרה תמיכה ב־WebAssembly JSPI.','This version lacks WebAssembly JSPI support.'),
+    boot:l('ההפעלה נכשלה. בדקו את מקור הקבצים ואת המקום הפנוי.','Couldn’t start. Check the asset server and available space.'),
+    login:l('הכניסה לא הושלמה. בדקו את חיבור הרשת והחשבון.','Sign-in did not complete. Check the network and account.'),
+    integrity:l('הקובץ שונה מהגרסה המאושרת. ההפעלה נעצרה.','File verification failed. Startup stopped.'),
+    policy:l('ההרשאות לא התאימו לשיחה מוגנת.','The session returned unexpected permissions.')
+   })[why]||l('החיבור הסתיים. לא נשלח דבר שוב.','Session ended. Nothing was resent.');
+   button(l('חזרה','Back'),open)
+  }
+  const deadline=ms=>{clearTimeout(timer);timer=setTimeout(()=>failed('timeout'),ms)};
+  const supported=typeof WebAssembly?.Suspending==='function'&&typeof WebAssembly?.promising==='function'&&typeof Worker==='function';
+  if(!supported){
+   info.textContent=l('להפעלה במכשיר צריך גרסת דפדפן עם WebAssembly JSPI. אפשר גם להתחבר לסוכן במחשב.','On-device Codex needs WebAssembly JSPI. You can still connect to a computer agent.');
+   button(l('חיבור לסוכן שלי','Connect an agent'),()=>{closeChatInfo();window.agentPeer.connect()});return
+  }
+  function run(route){
+   controls.replaceChildren();
+   button(l('עצירה','Stop'),open);
+   const update=({kind,value})=>{
+    const stages={
+     assets:l('מאמת קובצי מערכת…','Verifying runtime files…'),boot:l('מפעיל Linux…','Starting Linux…'),
+     starting:l('מפעיל את Codex…','Starting Codex…')
+    };
+    if(stages[kind]){info.textContent=stages[kind];deadline(150000);return}
+    if(kind==='error'||kind==='closed')return failed(value);
+    if(kind==='ready'){
+     clearTimeout(timer);
+     info.textContent=l('Codex פועל במכשיר. כדי לשוחח יש להתחבר.','Codex is running locally. Sign in to start a chat.');
+     controls.replaceChildren();
+     button(l('כניסה עם ChatGPT','Sign in with ChatGPT'),()=>{
+      controls.replaceChildren();button(l('ביטול','Cancel'),open);
+      info.textContent=l('מבקש קוד כניסה…','Requesting a sign-in code…');
+      deadline(45000);worker.postMessage({action:'login'})
+     },true);
+     button(l('עצירה','Stop'),open)
+    }
+    if(kind==='code'){
+     deadline(900000);controls.replaceChildren();
+     info.textContent=l('הקלידו את הקוד רק באתר OpenAI. אין לשתף אותו.','Enter this code only on OpenAI’s site. Never share it.');
+     const code=node('strong','',value);code.dir='ltr';
+     const link=node('a','iosNumberAction',l('פתיחה ב־OpenAI','Open OpenAI'));
+     link.href='https://auth.openai.com/codex/device';link.rel='noopener noreferrer';link.target='_blank';
+     controls.append(code,link);button(l('ביטול','Cancel'),open)
+    }
+    if(kind==='signed'){
+     clearTimeout(timer);controls.replaceChildren();
+     info.textContent=l('מחובר · שיחה זמנית, ללא גישה לשיחות אחרות.','Connected · Private session without access to other chats.');
+     const log=node('div','iosCodexLog');log.setAttribute('role','log');
+     editor=node('textarea','iosBookSearch');editor.dir='auto';editor.maxLength=12000;
+     editor.placeholder=l('הודעה ל־Codex','Message Codex');editor.setAttribute('aria-label',editor.placeholder);
+     controls.append(log,editor);
+     const send=button(l('שליחה','Send'),()=>{
+      const text=editor.value.trim();if(!text||editor.disabled)return;
+      const bubble=node('p','iosAsk',text);bubble.dir='auto';
+      line=node('p','iosReply','…');line.dir='auto';log.append(bubble,line);
+      editor.disabled=send.disabled=true;editor.value='';deadline(120000);
+      worker.postMessage({action:'send',text});log.scrollTop=log.scrollHeight
+     },true);
+     editor.oninput=()=>send.disabled=!editor.value.trim();
+     send.disabled=true;
+     button(l('סיום ומחיקת השיחה','End and clear session'),open)
+    }
+    if(kind==='delta'||kind==='reply'){
+     line.textContent=value;line.parentNode.scrollTop=line.parentNode.scrollHeight;
+     if(kind==='reply'){clearTimeout(timer);editor.disabled=false;editor.focus()}else deadline(120000)
+    }
+   };
+   try{
+    worker=new Worker('/iphone/codex/worker.mjs',{type:'module'});
+    const current=worker;
+    worker.onmessage=e=>{if(panel.isConnected&&current===worker)update(e.data)};
+    worker.onerror=()=>{if(current===worker)failed('boot')};
+    update({kind:'assets'});worker.postMessage({action:'boot',route})
+   }catch{failed('boot')}
+  }
+  info.textContent=l('ניסוי · המנוע רץ במכשיר. דרושים מקור קבצים ומעבר רשת מהימן. ההורדה הראשונה עשויה להגיע ל־255 MB. סגירה מוחקת את השיחה והכניסה.','Preview · Runs locally. Requires a trusted asset source and network relay. First use may download 255 MB. Closing clears the conversation and sign-in.');
+  const saved=routes();
+  for(const route of saved){
+   try{address(route.assets,'https:');address(route.server,'wss:')}catch{continue}
+   button(l('הפעלה דרך ','Start via ')+new URL(route.server).host,()=>run(route));
+   button(l('הסרת מסלול','Remove route'),()=>{
+    try{localStorage.setItem(store,JSON.stringify(saved.filter(r=>r!==route)));open()}catch{failed('storage')}
+   })
+  }
+  const fields=node('details'),form=node('div','iosCodexControls');
+  fields.append(node('summary','',l('הוספת חיבור','Add a connection')),form);controls.append(fields);
+  function field(title,placeholder){
+   const group=node('label','',title),input=node('input','iosBookSearch');
+   input.dir='ltr';input.type='url';input.autocomplete='off';input.placeholder=placeholder;input.maxLength=512;
+   group.append(input);form.append(group);return input
+  }
+  const assets=field(l('קובצי מנוע','Runtime files'),'https://…/'),server=field(l('שרת Wisp','Wisp relay'),'wss://…/');
+  form.append(node('p','',l('השרת רואה יעדים וזמני חיבור. השתמשו רק בכתובות מהימנות ללא סיסמאות.','Relays can see destinations and timing. Use trusted addresses without secrets.')));
+  const save=button(l('שמירת חיבור','Save connection'),()=>{
+   try{
+    const r={kind:'wisp',server:address(server.value,'wss:'),assets:address(assets.value,'https:')};
+    if(saved.length>=8)throw Error('full');
+    localStorage.setItem(store,JSON.stringify([r,...saved.filter(x=>x.server!==r.server||x.assets!==r.assets)]));open()
+   }catch{info.textContent=l('בדקו שהכתובות מסתיימות ב־/ ושיש פחות משמונה חיבורים.','Check for trailing slashes and a maximum of eight connections.')}
+  },true);form.append(save);
+  button(l('חיבור לסוכן במחשב','Connect a computer agent'),()=>{closeChatInfo();window.agentPeer.connect()})
+ }
+ return {open,get name(){return name()}}
+})();
+
 ;// Runs in the shared Genie Chat closure in the installed web edition.
 window.genieIphone=(()=>{
  const l=inboxLabel,deskKey='genie.iphone.desk.v1';
@@ -47086,6 +47229,7 @@ window.genieIphone=(()=>{
    };
    empty?.remove();
    if(!inboxMain.composeSource&&chatKind!=='agents')add('people',l('אנשי קשר','Contacts'),()=>window.geniePeople.open());
+   if(!inboxMain.composeSource&&chatKind!=='people')add('agents',window.genieLocalCodex.name,()=>window.genieLocalCodex.open());
    if(direct())add('bubble',l('מג׳יני לג׳יני','Genie to Genie'),()=>window.genieDirect.open());
    if(![...chatRows.children].some(row=>row.chatPerson===notes))add('write',notes.name,openNotes);
    if(!inboxMain.composeSource)add('sourceGear',l('ערוצים וחיבורים','Channels and connections'),channels);
@@ -47140,6 +47284,7 @@ window.genieIphone=(()=>{
    ['bubble',l('ערוצים וחיבורים','Channels and connections'),channels],
    ...window.waChat.menuItems(),
    ...(direct()?[['bubble',l('מג׳יני לג׳יני','Genie to Genie'),()=>window.genieDirect.open()]]:[]),
+   ['agents',window.genieLocalCodex.name,()=>window.genieLocalCodex.open()],
    ['agents',l('חיבור לסוכן שלי','Connect an agent'),connect],
    ['write',notes.name,openNotes],
    ['sourceGear',l('English','עברית'),switchLanguage],
@@ -48292,7 +48437,7 @@ function telegramAlerts(client,account,valid){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='235cc3ef0dc6827692fd',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='a0e6d35d9f7c89e2ae94',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

@@ -7356,6 +7356,14 @@ html:not([data-genie-install]) body main #stage{
 #stage .iosPhoneLine{padding:16px 14px 12px;margin-bottom:14px;border:1px solid #fff2;border-radius:21px;background:#0819324d;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #stage .iosPhoneLine>bdi{width:100%;font-size:20px;font-variant-numeric:tabular-nums;text-align:center}
 #stage .iosNumberAction{display:grid;place-items:center;min-height:46px;flex:1;box-sizing:border-box;border-radius:22px;background:#a3ffed17;font-size:16px;font-weight:600;color:#a3ffed;text-decoration:none}
+#stage .iosCodexControls{display:grid;gap:12px;min-width:0}
+#stage .iosCodexControls summary{padding:16px;background:#a3ffed13;border-radius:18px;color:var(--ice);cursor:pointer}
+#stage .iosCodexControls label{display:block;margin-top:12px}
+#stage .iosCodexControls .iosBookSearch{margin:6px 0;resize:vertical}
+#stage .iosCodexControls strong{text-align:center;font-size:24px;letter-spacing:2px;user-select:text;-webkit-user-select:text}
+#stage .iosCodexLog{max-height:30dvh;overflow:auto}
+#stage .iosCodexLog p{width:fit-content;margin:4px;padding:12px;border-radius:16px;color:inherit;background:#ffffff12;white-space:pre-wrap}
+#stage .iosCodexLog .iosAsk{margin-inline-start:auto;background:#a3ffed28}
 
 /* Native dialog keeps focus in the sheet and makes the rest of Chat inert. */
 html:has(#geniePermissions[open]){overflow:hidden}

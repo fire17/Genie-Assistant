@@ -1,0 +1,12 @@
+# On-device Codex preview
+
+Open **Codex · On this device** from the inbox menu on a browser with Worker JSPI. A linked computer remains a separate option. There is no preselected relay. Save a trusted HTTPS asset directory and a WSS relay URL with trailing slashes, then choose a route. Never put secrets in either field. Close the panel to stop the worker and discard the guest. A new session requires sign-in. The browser caches only verified public runtime files. Closing the guest does not erase provider-side account records.
+
+## Integration points
+
+- `scripts/iphone-codex-assets.py OUTPUT` downloads pinned upstream artifacts into a new directory outside the checkout. Requires Python 3.10+, curl and zstd. Set up an authorized static origin allowing cross-origin GET from your Genie origin. Preserve licenses and satisfy source distribution obligations before redistributing any upstream binary. The 4 MiB chunks are verified individually on every read, including cached reads. A route has no ability to supply new hashes.
+- `docs/iphone/codex/runtime.mjs` isolates the SDK, asset source, read-only guest filesystem and network adapter. Supply a reviewed alternative backend factory to `network` when adding transports. The first adapter speaks Wisp. The guest handles provider TLS. The outer policy and the relay both limit destinations to provider port 443. Do not change connections during an active login or automatically retry a prompt on another route.
+- `scripts/iphone-codex-relay.py` is a loopback reference for development using Python websockets 13.x. It only serves local clients. Never publish this listener directly. A deployment needs its own authenticated TLS ingress, exact origins, rate limits and operational review. Only the browser origin and WSS transport are shared with the user, never deployment credentials.
+- `docs/iphone/codex/session.mjs` handles Codex app-server commands inside the dedicated worker. Sign-in uses the provider's device page because the isolated guest cannot handle a browser redirect to the host's loopback. Only a verified ChatGPT account can start a turn. The app does not import phone chats, files, credentials or tools.
+
+Run `node --test scripts/test-iphone-codex-session.mjs` to check protocol isolation. With prepared assets, run `node scripts/test-iphone-codex.cjs OUTPUT --network` for a real unsigned-in guest, restricted TLS request and inbox launch. This does not verify a personal account or iPhone. Keep the login step owner-controlled.

@@ -117,7 +117,7 @@ ${meta}
  patch("if(m.kind==='pong')continue;","if(window.geniePush.frame(peer,conn,m))continue;\n    if(m.kind==='pong')continue;");
  patch("function release(peer,conn){","function release(peer,conn){\n  window.geniePush.disconnect(peer,conn);");
  patch('peers.delete(p.key);','window.geniePush.unlink(p);peers.delete(p.key);');
- patch('})();\n</script>\n</body>',`\n;${src('people.js')}\n;${src('chats.js')}\n;${src('desktop.js')}\n;${src('welcome.js')}\n;window.genieIphone.start();\n${src('updates.js')}\nif(window.GenieWhatsApp?.hasSession())window.waChat.start();else window.genieWelcome.start();\n})();\n</script>\n</body>`);
+ patch('})();\n</script>\n</body>',`\n;${src('people.js')}\n;${src('codex.js')}\n;${src('chats.js')}\n;${src('desktop.js')}\n;${src('welcome.js')}\n;window.genieIphone.start();\n${src('updates.js')}\nif(window.GenieWhatsApp?.hasSession())window.waChat.start();else window.genieWelcome.start();\n})();\n</script>\n</body>`);
  app=app.replace(/^[ \t]+$/gm,'');
  app=require('./iphone-telegram.cjs')(app);
  // Page identity is separate from the worker hash. A new controller can

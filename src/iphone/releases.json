@@ -1,5 +1,13 @@
 [
   {
+    "version": 17,
+    "title": {"he": "ניסוי Codex במכשיר", "en": "On-device Codex preview"},
+    "changes": {
+      "he": ["במכשירים תומכים אפשר להריץ את Codex ב־Linux דרך הדפדפן. הניסוי דורש מקור קבצים ושרת רשת מהימנים.", "אפשר לשמור כמה חיבורים ולבחור ביניהם. השיחה והכניסה זמניות."],
+      "en": ["On compatible devices, try Codex in browser Linux with a trusted asset source and network relay.", "Save several routes and choose one per session. Sign-in and chats are temporary."]
+    }
+  },
+  {
     "version": 16,
     "title": {"he": "אנשי הקשר שלך בג׳יני", "en": "Your contacts in Genie"},
     "changes": {
