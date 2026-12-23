@@ -3,7 +3,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {execFileSync}=require('node:child_process');
 function host(){
- const f=window.fixture={starts:[],stops:[],volumes:[],taps:[],dev:true,caps:1,settings:16};
+ const f=window.fixture={observations:[],starts:[],stops:[],volumes:[],taps:[],dev:true,caps:1,settings:16};
  window.GenieHost={
   pinChat(){},chatTask:()=>true,leaveChatTask(){},overlay:()=>false,selected:()=>false,paired:()=>false,
   overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',
@@ -13,6 +13,7 @@ function host(){
   deviceDevTalkEnabled:()=>f.talk!==false,deviceDevSetTalk:on=>{f.talk=on;genieDevTalk('settings')},
   deviceDevStopTalk:()=>genieDevTalk('stopped'),
   deviceDevStop:()=>genieDeviceDevState('off'),deviceDevSettings:()=>f.settings,deviceDevWindowSupported:()=>true,
+  deviceDevObservation:(kind,target)=>f.observations.push([kind,target]),
   deviceDevLiveVolume:id=>f.volumes.push(id),deviceDevLiveTap:value=>f.taps.push(value),deviceDevLiveReady:()=>f.caps,deviceDevLiveStart:(id,video,lab)=>f.starts.push({id,video,lab}),
   deviceDevLiveStartWithCaptions:(id,video,lab)=>f.starts.push({id,video,lab,captions:true}),
   deviceDevLiveStartAuto:(id,video,lab)=>f.starts.push({id,video,lab,captions:true,auto:true}),
@@ -26,6 +27,42 @@ function host(){
   queueMicrotask(()=>waReply(id,JSON.stringify(result)))
  }};
  window.signal=(kind,text,ms)=>genieDeviceDevLive(f.starts.at(-1).id,kind,text,ms)
+}
+async function verifyObservations(p){
+ const calls=p.locator('#appDock [data-dock=calls]');
+ const chat=p.locator('#appDock [data-dock=chat]');
+ const reports=()=>p.evaluate(()=>fixture.observations);
+ const block=()=>calls.evaluate(b=>b.addEventListener('click',e=>e.stopImmediatePropagation(),{once:true,capture:true}));
+ await calls.tap();await chat.tap();
+ await p.waitForTimeout(850);
+ assert.deepEqual(await reports(),[],'normal navigation stays quiet');
+ await block();await calls.tap();
+ await p.waitForFunction(()=>fixture.observations.some(x=>x[0]==='delay'));
+ assert.deepEqual(await reports(),[['delay','calls']]);
+ await calls.evaluate(b=>b.click());
+ await p.waitForFunction(()=>fixture.observations.length===2);
+ assert.deepEqual((await reports())[1],['recovered','calls']);
+ await chat.tap();
+ await calls.evaluate(b=>{
+  b.style.overflow='hidden';
+  const span=document.createElement('div');span.style.width='900px';span.textContent='hidden synthetic canary';b.append(span);
+  window.dispatchEvent(new Event('resize'))
+ });
+ await p.waitForFunction(()=>fixture.observations.length===3);
+ assert.deepEqual((await reports())[2],['clipped','navigation']);
+ await calls.evaluate(b=>{b.style.overflow='';b.lastElementChild.remove()});
+ await p.evaluate(()=>genieDeviceDevState('active'));
+ for(let i=0;i<3;i++){await block();await calls.tap()}
+ assert.deepEqual((await reports()).slice(3),[['repeated','calls']]);
+ await p.evaluate(()=>genieDeviceDevState('waiting'));
+ await p.waitForTimeout(1900);
+ assert.equal((await reports()).length,4,'stale delay after disconnect');
+ await p.evaluate(()=>{genieDeviceDevState('active');window.originalPrivacy=geniePrivacy.incognito;geniePrivacy.incognito=()=>true});
+ await block();await calls.tap();
+ await p.waitForTimeout(1900);
+ assert.equal((await reports()).length,4,'incognito stayed private');
+ await p.evaluate(()=>{geniePrivacy.incognito=window.originalPrivacy;delete window.originalPrivacy});
+ assert.deepEqual(await p.evaluate(()=>fixture.starts),[],'an observation must not start a call')
 }
 async function check(browser,html,width,height,dir){
  const p=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true});
@@ -51,6 +88,7 @@ async function check(browser,html,width,height,dir){
    genieReleases.update({current:192,installed:192,available:0,phase:'idle',whatsNew:0,development:true});
    genieDeviceDevState('active')
   });
+  if(width===390||width===320)await verifyObservations(p);
   const bulletin=p.locator('#deviceDevBulletin');
   const audio=p.locator('#deviceDevAudio'),talk=p.locator('#deviceDevTalk'),cut=p.locator('#deviceDevCut');
   await audio.tap();assert.equal(await talk.getAttribute('aria-checked'),'true');
@@ -104,6 +142,21 @@ async function check(browser,html,width,height,dir){
   assert.notEqual(first.id,second.id);assert(second.video&&second.lab&&second.captions&&!second.auto);
   await event('listening');
   assert(await p.evaluate(()=>genieDeviceDevLiveCanFrame(fixture.starts.at(-1).id)));
+  if(width===390){
+   // Continue the same conversation before, during and after a missing transition.
+   const menu=p.locator('#inboxMore');
+   const count=await p.evaluate(()=>fixture.observations.length);
+   await event('transcript','בדיקה');
+   await menu.evaluate(b=>b.addEventListener('click',e=>e.stopImmediatePropagation(),{once:true,capture:true}));
+   await menu.tap();
+   await p.waitForFunction(n=>fixture.observations.length>n,count);
+   assert.deepEqual(await p.evaluate(()=>fixture.observations.at(-1)),['delay','menu']);
+   await menu.evaluate(b=>b.click());
+   await p.waitForFunction(n=>fixture.observations.length>n+1,count);
+   assert.deepEqual(await p.evaluate(()=>fixture.observations.at(-1)),['recovered','menu']);
+   await p.evaluate(()=>genieDeviceDevAct('menu.close'));
+   assert.deepEqual(await p.evaluate(()=>[fixture.starts.length,fixture.stops.length]),[2,1]);
+  }
   await event('transcript-done','הודעה');await event('assistant-caption','תשובה');
   await event('local-handoff','request');await event('direct-note','בדיקה');
   assert.match(await el('Answer').innerText(),/עדכון ישיר|Direct update/);

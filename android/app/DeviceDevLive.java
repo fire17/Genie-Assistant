@@ -44,6 +44,15 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         return listening&&!closed&&lab&&direct!=null&&!ending&&replyUntil>now()&&
             pendingId.isEmpty()&&proof.request().isEmpty()&&DeviceDev.talkEnabled(owner);
     }
+    private long lastDialogue;
+    // A short phone status, never a user request, transcript, Lab task or separate audio stream.
+    void observation(DevObservation policy,DevObservation.Fact fact){
+        long at=now();
+        if(!pairedReplies()||!DeviceDev.talkEnabled(owner)||!labAudioAvailable())return;
+        boolean quiet=at-lastDialogue>=900&&caption.isEmpty()&&replyCaption.isEmpty()&&
+            pendingId.isEmpty()&&proof.request().isEmpty()&&!"requested".equals(labSpeech);
+        if(policy.announce(fact,at,quiet))provider.devResult(key,fact.status(),false);
+    }
     String labSource="none";
     String labSpeech="idle",route="unknown",handoffPhase="idle",toolPhase="idle";
     private boolean ending;
@@ -115,6 +124,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     private void stop(String reason){stop(reason,"unknown");}
     private void stop(String reason,String code){
         if(closed)return;
+        DeviceDev.clearObservations(owner);
         closed=true;listening=false;DeviceDev.stopTalk(owner);proof.close();pendingId=input=replyCaption=caption="";speechStart=0;
         main.removeCallbacksAndMessages(null);media.close();
         if(direct!=null){direct.clear();spoken.clear();}
@@ -165,6 +175,8 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
             send(owner,key,"route",route,0);return;
         }
         if(!listening||data==null)return;
+        if("userDelta".equals(type)||"userDone".equals(type)||"assistantDelta".equals(type)||
+           "assistantDone".equals(type))lastDialogue=now();
         if("live-request".equals(type)){
             if(pairedReplies()&&!ending&&PhoneCodexProtocol.labIntent(data)&&PhoneCodexProtocol.directLab(data))
                 queueRequest(data,"live",now());

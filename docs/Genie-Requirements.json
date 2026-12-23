@@ -4474,6 +4474,14 @@
               "note": "A live phone confirmed a paired close and an idle inbox. Build 273 and its UI were confirmed on a physical device, followed by verified menu open and close actions. Old versions treated focus loss as Stop. New starts remember selected sources and resume on a fresh connection. Legacy sessions keep their original expiry. Local choice checks cover revoked and mismatched pairings. Verify physical lock, reconnect, APK and OTA return, signed preview selection and durable Stop. Other apps’ playback still needs fresh system approval."
             },
             {
+              "id": "R-DEV-OBSERVE",
+              "request": "During approved developer sharing, notice when an expected screen or local message bubble fails to appear, gestures repeat, drawing slows or controls look clipped. Surface timely, deduplicated observations and recovery to the paired developer and speak short notices in the current opted-in Live conversation while the user tests Genie. Reuse existing controls, voice and connection. Keep message content private.",
+              "progress": 70,
+              "quality": "test",
+              "priority": 1,
+              "note": "Packaged touch tests in both directions cover delayed navigation and recovery, repeated taps, clipping, privacy and disconnection. Native checks cover expiry and voice status without task creation. Synthetic speech trials returned audible data with the intended meaning in Hebrew and English. The paired monitor accepts only closed labels. The first targets cover navigation, chats, menus and the shared composer. Extend to more flows and confirm timing, interruption and audible playback on a consenting physical device."
+            },
+            {
               "id": "R-DEV-WINDOW",
               "request": "Let the paired developer follow the visible Genie window and selected app audio with a separate foreground mode based on Shake reporting, without system screen projection. Keep the layout-only option. Make sharing visible, reversible and safe around sensitive views.",
               "progress": 74,

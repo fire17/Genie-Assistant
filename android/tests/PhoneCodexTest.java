@@ -742,6 +742,22 @@ public final class PhoneCodexTest {
             public boolean autoLab(){return true;}
             public boolean show(String tool,String text){events.add(tool+" "+text);return true;}
         };
+        // Even in auto-forward mode a local status uses only the active voice thread.
+        events.clear();
+        DevObservation policy=new DevObservation();
+        DevObservation.Fact fact=policy.record("delay","calls",100);
+        PhoneCodexProtocol.Live watch=new PhoneCodexProtocol.Live();
+        Wire statusWire=new Wire().prepare().recheck(limits()).result(obj())
+            .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text","תצוגת השיחות מתעכבת")))
+            .packet(event("thread/realtime/closed",obj("threadId",THREAD)));
+        statusWire.server().live(owner(),CWD,model,sdp,null,watch,(k,v)->{
+            if("assistantDone".equals(k)&&policy.announce(fact,100,true))check(watch.speakResult(fact.status(),false));
+        },automatic);
+        String statusText=statusWire.sent("thread/realtime/appendSpeech").getString("text");
+        check(statusText.contains("Do not take further action or delegate")&&statusText.endsWith(JSONObject.quote(fact.status())));
+        check(!statusWire.output.toString("UTF-8").contains("turn/start")&&events.isEmpty());
+        check(!watch.speakResult(fact.status(),false));
         for(boolean optIn:new boolean[]{false,true}){
             events.clear();
             Wire auto=new Wire().prepare().recheck(limits()).result(obj())

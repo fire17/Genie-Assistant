@@ -41,6 +41,7 @@ final class DeviceDev {
     private final DeviceDevFrames frames;
     private final DeviceAudio sound;
     private final DevLabTalk talk;
+    private final DevObservation observations=new DevObservation();
     private String talkState="idle";
     private DeviceDevLive quietLive;
     private final int build;
@@ -89,7 +90,7 @@ final class DeviceDev {
         DeviceDev d=live(lease());
         if(d==null||d.owner!=owner||!d.safe()||!owner.devPage.base()||!d.host.consumeSmsGesture())return;
         owner.getSharedPreferences("phone.link",Context.MODE_PRIVATE).edit().putBoolean("labVoiceNotes",enabled).apply();
-        if(!enabled)d.talk.stop();
+        if(!enabled){d.observations.reset();d.talk.stop();}
         owner.web.evaluateJavascript("window.genieDevTalk?.('settings')",null);
     }
     static void stopTalk(GenieSurface owner){
@@ -294,6 +295,19 @@ final class DeviceDev {
     private String devLive="idle",devFault="none";
     private int devAttempt,devStep;
     private long lastBulletin;
+    static void observe(GenieSurface owner,long id,String kind,String target){
+        DeviceDev d=live(id);
+        if(d==null||d.owner!=owner||!d.safe()||!owner.devPage.base()||
+           !DeviceDevChoice.unlocked(owner)||!owner.reviewSafe())return;
+        DevObservation.Fact fact=d.observations.record(kind,target,now());
+        DeviceDevLive call=owner.devLive;
+        if(fact!=null&&call!=null&&!"playing".equals(d.talkState))
+            call.observation(d.observations,fact);
+    }
+    static void clearObservations(GenieSurface owner){
+        DeviceDev d=current;
+        if(d!=null&&d.owner==owner)d.observations.reset();
+    }
     static void liveTap(GenieSurface owner,String label){
         DeviceDev d=current;
         if(d==null||d.owner!=owner||!d.linked||!owner.releaseReady()||!owner.devPage.base())return;
@@ -495,6 +509,9 @@ final class DeviceDev {
            .put("bulletin",true).put("devAttempt",devAttempt).put("devStep",devStep);
         out.put("playback",playback).put("rx",replies).put("level",level).put("seconds",(now()-start)/1000)
             .put("age",lastSound==0?-1:now()-lastSound);
+        DevObservation.Fact fact=observations.current(now());
+        if(fact!=null&&Boolean.TRUE.equals(raw.opt("observationSafe"))&&owner.devPage.base()&&owner.reviewSafe()&&DeviceDevChoice.unlocked(owner))
+            out.put("observation",new JSONObject().put("seq",fact.seq).put("kind",fact.kind).put("target",fact.target));
         out.put("errors",errors).put("errorLine",errorLine).put("fault",fault);
         for(int i=0;i<SOURCES.length;i++)out.put(SOURCES[i],sound.enabled(i));
         return out;

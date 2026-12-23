@@ -21,6 +21,21 @@
  let state='off',audio={},jerry=null,owner=null,returnFrom=null,sheetWatch,sessionWatch,timer;
  let expanded=false,quietUntil=0;
  const held=new Set();
+ /*device-observation*/
+ const observes=typeof host.deviceDevObservation==='function'&&typeof observeDeviceUI==='function';
+ let stopObserver,observationUntil=0;
+ function observationSafe(){
+  if(!observes||state!=='active'||!bar.isConnected||document.hidden||!document.hasFocus()||
+     devicePage!=='ready'||!stage.matches('.in-chat')||glass.inert||!chatInfo.hidden||
+     stage.matches('[data-setup],[data-peer],[data-ringing],[data-call-strip],[data-wa-screen]')||
+     window.geniePrivacy?.incognito?.()!==false||window.waPlayback?.privateClip?.()||
+     call||voiceNote||!floatLayer.hidden||!by('gcLayer').hidden||document.querySelector('dialog[open],body[data-web-modal]'))return false;
+  for(const el of document.querySelectorAll('input[type=password],input[autocomplete=one-time-code],input[autocomplete=current-password],input[autocomplete=new-password],[data-sensitive],[data-private]')){
+   if(el.getClientRects().length)return false
+  }
+  return true
+ }
+ function stopObserving(){stopObserver?.();stopObserver=null;observationUntil=0}
  const running=()=>['authorizing','waiting','reconnecting','active'].includes(state);
  const ready=()=>{try{return host.deviceDevReady()===true}catch{return false}};
  const continuous=typeof host.deviceDevContinue==='function'&&typeof host.deviceDevSettings==='function';
@@ -182,6 +197,9 @@
    if(allowCaptions)info.append(make('span','deviceDevLiveDisclosure',t(
     'בזמן Live תמלול שני הצדדים נשלח ישירות למפתח דרך חיבור ה־Lab המקושר. התמלול החלקי הוא תצוגה מקדימה, ואחריו נשלח הנוסח הסופי.',
     'While Live is active, captions from both sides go directly to the developer as text over your paired Lab connection. Partial captions are previews, followed by the final transcript.')));
+   if(observes&&allowCaptions)info.append(make('span','deviceDevObservationInfo',t(
+    'עדכוני קול מהמעבדה מאפשרים גם התראות קצרות על תקלות בממשק בזמן Live.',
+    'Lab voice updates also allow brief interface alerts during Live.')));
    const begin=make('button','deviceDevLiveStart',t('התחלת Live','Start Live'));
    begin.setAttribute('aria-describedby',info.id);
    begin.onclick=e=>{
@@ -450,7 +468,7 @@
  }
  function stopSharing(){
   if(!running())return;
-  clearBulletin();live?.stop();
+  stopObserving();clearBulletin();live?.stop();
   // Keep the visible stop control until the host confirms that the lease
   // has actually ended, including when the Android bridge is unavailable.
   try{host.deviceDevStop()}catch{
@@ -465,6 +483,10 @@
   // A signed, approved UI refresh reattaches to the still-active native lease.
   if((next==='active'||next==='waiting'||next==='reconnecting'||next==='authorizing')&&!sessionWatch)observeSession();
   state=next;
+  if(next!=='active')stopObserving();
+  else if(observes&&!stopObserver)stopObserver=observeDeviceUI(observationSafe,(kind,target)=>{
+   try{host.deviceDevObservation(kind,target);observationUntil=performance.now()+5000}catch{}
+  });
   if(next!=='active'){talking=false;clearBulletin();live?.stop()}
   if(!running()){
    clearTimeout(timer);sessionWatch?.disconnect();sessionWatch=null;
@@ -534,6 +556,7 @@
    info.textContent=choices.app?t(
     'המחשב המקושר יראה את חלון ג׳יני, כולל ההודעות שמוצגות, וישמע רק את המקורות שסימנת. אפשר לנווט בתיבה ולסגור את ג׳רי. מסכי כניסה ומצב פרטי מוסתרים. השיתוף חוזר בפתיחה עד לעצירה או כיבוי מצב פיתוח.',
     'Your paired computer sees the Genie window, including visible messages, hears selected sources and can navigate the inbox and close Jerry. Sign-in and Incognito screens stay hidden. Returns on reopen until you stop or leave development mode.'):layoutText;
+   if(observes)info.textContent+=t(' תקלות בממשק מדווחות לפי סוג ואזור בלבד.',' Interface issues are reported by type and area only.');
    for(const b of modes.children)b.setAttribute('aria-pressed',String((b.dataset.mode==='window')===choices.app));
    const start=card.querySelector('#deviceDevStart');
    if(start)start.textContent=choices.app?t('שיתוף חלון ג׳יני','Share Genie window'):t('התחלת שיתוף','Start sharing')
@@ -732,6 +755,7 @@
  window.genieDeviceDevInspect=()=>{
   const data=measure();
   if(canFrame())data.appFrame=true;
+  if(observationUntil>performance.now()&&observationSafe())data.observationSafe=true;
   return JSON.stringify(data)
  };
  window.genieDeviceDevAct=action=>{

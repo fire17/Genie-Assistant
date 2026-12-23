@@ -881,6 +881,11 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public void deviceDevLiveVolume(String key){
             runOnUiThread(()->{if(devLive!=null)devLive.volume(key);});
         }
+        @JavascriptInterface public void deviceDevObservation(String kind,String target){
+            long lease=DeviceDev.lease();
+            if(lease!=0&&DevObservation.valid(kind,target))
+                runOnUiThread(()->DeviceDev.observe(GenieSurface.this,lease,kind,target));
+        }
         @JavascriptInterface public void deviceDevLiveTap(String label){
             if(label!=null&&label.length()<=8)runOnUiThread(()->DeviceDev.liveTap(GenieSurface.this,label));
         }

@@ -166,7 +166,8 @@ class Window:
         else:
             text = f"{s.get('seconds',0)}s    Replies {s.get('rx',0)}    Playout {s.get('playback',0)}    Level {s.get('level',0)}"
         self.metric.configure(text=text)
-        self.alert.configure(text=flag or '')
+        fact=s.get('observation')
+        self.alert.configure(text=flag or (f"{fact['target']} · {fact['kind']}" if fact else ''))
         self.update_actions(s)
         allowed = {k for k in SOURCES if s.get(k)}
         if allowed.intersection(SOURCES): allowed.add('mix')
@@ -267,7 +268,7 @@ async def observe(root, ui, owner):
         pulse = due = audio = 0
         frame = False
         fresh = clock()
-        faults = 0
+        faults = observed = 0
         while True:
             if ui and ui.pending:
                 op,stamp,expected = ui.pending
@@ -290,6 +291,12 @@ async def observe(root, ui, owner):
                     await asyncio.sleep(.15)
                     continue
                 fresh = now
+                fact=data.get('observation')
+                if fact and fact['seq']>observed:
+                    observed=fact['seq']
+                    # Console errors are already emitted by the existing interface-error path.
+                    if fact['kind']!='error':
+                        report('observation',**fact)
                 if data.get('errors',0)>faults:
                     faults=data['errors']
                     report('interface-error',count=faults,line=data.get('errorLine',0),kind=data.get('fault','unknown'))

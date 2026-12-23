@@ -4,6 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch, Mock
 import device_watch
+from device_dev import project
+
 
 
 class SessionReturn(unittest.IsolatedAsyncioTestCase):
@@ -37,3 +39,17 @@ class SessionReturn(unittest.IsolatedAsyncioTestCase):
         ui.speaker.stop.assert_called_once()
         ui.canvas.delete.assert_called_once_with('all')
         ui.update_actions.assert_called_once_with()
+
+
+class Observations(unittest.TestCase):
+    def test_closed_labels_on_frames_and_inspect(self):
+        fact=dict(kind='delay',target='calls',seq=1)
+        for op in ('frame','inspect'):
+            sample=dict(screen='other',phase='idle')
+            self.assertNotIn('observation',project(op,sample))
+            sample.update(observation=dict(**fact,content='not for the wire'))
+            self.assertEqual(project(op,sample)['observation'],fact)
+            for change in (dict(target='private'),dict(kind='error'),dict(kind='input'),
+                           dict(seq=True),dict(seq=0),dict(seq=-7),dict(target=['calls'])):
+                sample.update(observation={**fact,**change})
+                self.assertNotIn('observation',project(op,sample))

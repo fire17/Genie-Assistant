@@ -113,6 +113,20 @@ def box(row):
     return [integer(n,-65535,65535) for n in row]
 
 
+def observation(value):
+    """Drop unknown versions and extra fields without interrupting the live feed."""
+    if type(value) is not dict:return None
+    seq,kind,target=(value.get(k) for k in ('seq','kind','target'))
+    if type(seq) is not int or not 0<seq<=2147483647:return None
+    if type(kind) is not str or type(target) is not str:return None
+    if kind in ('delay','recovered','repeated'):
+        allowed=('chat','calls','wishes','projects','conversation','menu','back','send')
+    elif kind=='clipped':allowed=('navigation','header','composer')
+    elif kind in ('slow','error'):allowed=('interface',)
+    else:return None
+    if target in allowed:return dict(seq=seq,kind=kind,target=target)
+
+
 def project(op,value):
     """Project only bounded, recognized values for each explicit request."""
     require(type(value) is dict)
@@ -176,6 +190,8 @@ def project(op,value):
                 if type(label) is str and label in allowed:out[field]=label
         for key in ('width','height','build','ui','playback','rx','level','age','seconds','errors','errorLine'):
             if key in value:out[key]=integer(value[key],-1 if key=='age' else 0)
+        fact=observation(value.get('observation'))
+        if fact:out['observation']=fact
         fault=value.get('fault','none')
         if re.fullmatch(r'(?:page|reload)-(?:type|reference|syntax|promise|resource|policy|console)',fault):
             out['fault']=fault

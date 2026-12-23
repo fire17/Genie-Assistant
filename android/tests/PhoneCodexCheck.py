@@ -15,6 +15,8 @@ if __name__ == "__main__":
         subprocess.run(["javac", "--release", "8", "-encoding", "UTF-8", "-cp", jar, "-d", tmp,
                         ROOT / "app/PhoneAgentTools.java", ROOT / "app/PhoneCodexProtocol.java",
                         ROOT / "app/PhoneCodexTunnel.java",
+                        ROOT / "app/DevObservation.java", ROOT / "tests/DevObservationTest.java",
                         ROOT / "tests/PhoneCodexTest.java"], check=True)
+        subprocess.run(["java", "-ea", "-cp", tmp, "io.akeyo.genie.qa.DevObservationTest"], check=True)
         subprocess.run(["java", "-cp", os.pathsep.join([tmp, jar]), "io.akeyo.genie.qa.PhoneCodexTest"],
                        check=True, timeout=30)

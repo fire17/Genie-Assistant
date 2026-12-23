@@ -1,5 +1,21 @@
 [
   {
+    "version": 304,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בזמן בדיקה ב־Live, ג׳יני יכולה להתריע בקול על עיכובים וכפתורים חתוכים ולעדכן כשהמסך נפתח."
+      ],
+      "en": [
+        "During Live testing, Genie can flag delays and clipped buttons aloud and tell you when the screen appears."
+      ]
+    }
+  },
+  {
     "version": 303,
     "stage": "development",
     "title": {
