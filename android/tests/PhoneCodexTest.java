@@ -699,6 +699,42 @@ public final class PhoneCodexTest {
                 "delegate this task","send this to the Lab for review","תעשה דלגציה למעבדה","תבדקי מול המעבדה אם יש עדכון","delegate to the lab to review this feature"}){
             if(!PhoneCodexProtocol.labIntent(remote)||!PhoneCodexProtocol.directLab(remote))throw new AssertionError(remote);
         }
+        String split="אתה יכול לב קש מהמע בדה שתבדוק את החיפוש?";
+        for(String remote:new String[]{split,"את יכולה לבקש מהמעבדה שתציג עיגול?",
+                "תוכל בבקשה לבקש מהמעבדה משוב","תוכלי לשאול את המעבדה מתי הבדיקה תסתיים",
+                "את יכולה לב קש מהמעבדה קיצור","תוכלי לבקש בבקשה מהמע בדה לבדוק חיפוש",
+                "אפשר לבקש מהמעבדה לבדוק את הגלילה","בבקשה תוכל להעביר למעבדה דיווח על התפריט",
+                "אתה יכול להגיד למוח תודה","לא, המעבדה צריכה להציג משולש"}){
+            if(!PhoneCodexProtocol.labIntent(remote)||!PhoneCodexProtocol.directLab(remote))throw new AssertionError(remote);
+        }
+        for(String local:new String[]{"את יכולה להציג לב","אתה יכול לבקש ממני עזרה במעבדה",
+                "אתה יכול להסביר איך לבקש מהמעבדה עזרה","אם תוכל לבקש מהמעבדה משהו מה תבחר",
+                "תוכלי לא לבקש מהמעבדה בדיקה","את יכולה לבקש מהמעבדה בדיקה בעצם לא",
+                "אתה יכול לב קש מהמע בדה עזרה בלי להעביר","את יכולה לבקש מהמעבדה",
+                "את יכולה לבקש מהמעבדה להציג סמל רק כאן","אפשר לבקש מהמעבדה לבדוק אבל אל תשלח",
+                "אתה יכול לבקש מהמעבדות ציוד","תציגי את המילים אתה יכול לב קש מהמע בדה עזרה",
+                "את יכולה לבקש מהמעבדה ״לבדוק״","לא המעבדה צריכה להציג ריבוע",
+                "לא, המעבדה צריכה להציג ריבוע בעצם לא","לא, המעבדה צריכה להציג ריבוע אלא הטלפון"}){
+            if(PhoneCodexProtocol.labIntent(local)||PhoneCodexProtocol.directLab(local))throw new AssertionError(local);
+        }
+        for(String mixed:new String[]{"את יכולה להציג כאן עיגול ולבקש מהמעבדה להציג ריבוע",
+                "תוכל לבקש מהמעבדה ריבוע ולהציג כאן עיגול"}){
+            check(PhoneCodexProtocol.labIntent(mixed)&&!PhoneCodexProtocol.directLab(mixed));
+        }
+        // Captions, even with a complete address, cannot start a task. Only the
+        // unique typed handoff forwards the original request, never its context.
+        events.clear();
+        Wire polite=new Wire().prepare().recheck(limits()).result(obj())
+            .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+            .packet(event("thread/realtime/transcript/delta",obj("threadId",THREAD,"role","user","delta",split)))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","user","text",split)))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text",split)))
+            .packet(handoff("ask",split)).packet(handoff("ask",split))
+            .packet(event("thread/realtime/closed",obj("threadId",THREAD)));
+        polite.server().live(owner(),CWD,model,sdp,null,new PhoneCodexProtocol.Live(),(k,v)->{
+            if("live-request".equals(k)||"handoff".equals(k))events.add(k+v);
+        },host);
+        check(events.equals(Collections.singletonList("live-request"+split))&&polite.nth("thread/start",2)==null);
         events.clear();
         Wire local=new Wire().prepare().recheck(limits()).result(obj());
         int cleanupId=local.seq+3; // executor, turn, unsubscribe

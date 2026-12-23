@@ -923,34 +923,45 @@ final class PhoneCodexProtocol {
     private static final String DEST="(?:the (?:lab|brain)|lab|brain|[מלב]?ה?(?:מעבדה|מוח|לאב))";
     private static final String ASK="(?:ask|tell|message|contact|ת?בקשי?|ת?שלחי?|תגידי?|תעבירי?|תמסרי?|תפני?|תדווחי?|תקראי?|תני?|מסור|העבר|פנה|דווח|אמור|תאמרי?|ת?שאלי?|בררי?|תבררי?|תבדקי?)";
     private static final String DELEGATE="(?:(?:תעשי?|תעשה|תשלחי?|תבצעי?|תעבירי?|שלח|בצע) (?:את ה)?(?:דלי?גציה|דל גציה)|delegate)";
+    // Infinitives also occur in descriptions and questions about the feature.
+    // Require a request at the start, its specific preposition and a destination.
+    // Tolerate word breaks only within this address. Never rewrite the payload.
+    private static final String POLITE_HE="^(?:בבקשה |(?:בבקשה )?(?:אפשר|(?:האם )?(?:אתה יכול|את יכולה|תוכלי?|יכולה?)) (?:בבקשה )?)";
+    private static final String ASK_HE="(?:לב ?קש (?:בבקשה )?מ|לשאול את |(?:למסור|להעביר|לשלוח|לומר|להגיד) ל|לפנות אל |(?:לבדוק|לברר) מול )"
+        +"(?:ה?(?:מעבדה|מוח|לאב)|המע בדה) .+";
     private static String normalizeAction(String text){
         return text.toLowerCase(Locale.ROOT).replace('’','\'').replaceAll("[\\s,.:;!?־]+"," ").trim();
     }
     private static boolean permitsLab(String s){
+        if(s.matches(".*(?:(?:^| )[׳״'‘]|[׳״'’](?: |$)).*"))return false;
         if(s.matches("^(?:did you|what if|how (?:can|do|would)|why did|אם|מה אם|איך|למה|האם כבר|האם אפשר|אפשר בכלל|האם את יכולה להסביר)(?: |$).*"))return false;
         if(s.matches(".*(?:^| )(?:cancel that|never mind|nevermind|בעצם לא|עזבי?|תבטלי?|ביטול|רק מקומי|אל תעבירי?)(?: |$).*"))return false;
         if(s.matches(".*(?:[\"“”\\x60]|(?:^| )(?:never|without (?:the lab|the brain|asking|sending|contacting|delegating)|don't|dont|do not|instead of|local only|בלי (?:לשלוח|להעביר|לפנות|לבקש|לשאול|ה?מעבדה|דלגציה)|אל (?:ת[א-ת]+|תעשו)|שלא|רק פה|רק כאן|רק אצל[יך])(?: |$)).*"))return false;
         if(s.matches(".*(?:^| )(?:no|not|לא) (?:ask|send|tell|delegate|[א-ת]*(?:שלח|עביר|בקש|שאל|דלג|פנ)[א-ת]*|"+DEST+")(?: |$).*"))return false;
         return true;
     }
-    static boolean labIntent(String input){
+    static boolean labIntent(String input){return labIntent(input,false);}
+    static boolean directLab(String input){return labIntent(input,true);}
+    private static boolean labIntent(String input,boolean directOnly){
         String s=normalizeAction(input);
-        if(!permitsLab(s))return false;
-        if(directLab(s))return true;
-        if(s.matches("^(?:no|not|לא)(?: |$).*"))return false;
-        return s.matches(".*(?:^| )ו?(?:"+ASK+"|send|pass|relay|forward|request|have|let|"+DELEGATE+") (?:[א-תa-z]+ ){0,4}"+DEST+"(?: |$).*")
-            ||s.matches(".*(?:^| )ו?שה(?:מעבדה|מוח) (?:ת|י)[א-ת]+(?: |$).*");
-    }
-    static boolean directLab(String input){
-        String s=normalizeAction(input);
+        // A pause and an explicit reassignment distinguish a correction from
+        // denying the destination. All remaining vetoes still apply.
+        boolean correction=input.trim().matches("לא\\s*[,!:].*")&&s.matches("לא (?:המעבדה צריכה|המוח צריך) (?:להציג|להראות|לשלוח) .+")
+            &&!s.matches(".* (?:אלא|לא|בלי|במקום)(?: |$).*");
+        if(!correction&&s.matches("^(?:no|not|לא)(?: |$).*"))return false;
+        if(!permitsLab(correction?s.substring("לא ".length()):s))return false;
         String prefix="^(?:please |בבקשה |אפשר |אפשר בבקשה |can you |could you )?";
         boolean addressed=s.matches(prefix+"(?:"+ASK+" (?:את |עם |מול |אל )?"+DEST+"|(?:send|pass|forward|relay) (?:this |it )?to "+DEST+
             "|(?:ת?שלחי?|תעבירי?|העבר|מסור) (?:את זה |את הבקשה |את ההערה |את המשימה )ל(?:ה)?(?:מעבדה|מוח|לאב))(?: .*|$)");
         boolean delegate=s.matches(prefix+DELEGATE+" (?:to |אל )?"+DEST+"(?: .*|$)")
             ||(s.matches(prefix+DELEGATE+"(?: (?:this|that|the task|לתקן|לבדוק|לשפר|להוסיף|לברר|לפתח|לשנות|את זה|כדי|של)(?: .*|$)|$)")
                 &&!s.matches(".* (?:to|אל|עבור) (?!"+DEST+"(?: |$)).*"));
-        return (addressed||delegate)
-            &&!s.matches(".*(?:\\band\\b|\\balso\\b|\\bboth\\b|\\bhere\\b| (?:וגם|ו?כאן|אצלי|בעצמך|ות[א-ת]+)(?: |$)).*");
+        if(addressed||delegate||correction||s.matches(POLITE_HE+ASK_HE))
+            return !directOnly||!s.matches(".*(?:\\band\\b|\\balso\\b|\\bboth\\b|\\bhere\\b| (?:וגם|ו?כאן|פה|אצלי|בעצמך|ות[א-ת]+|ו(?:להציג|להראות|לצייר|לכתוב|לנתק|לסיים))(?: |$)).*");
+        if(directOnly)return false;
+        return s.matches(POLITE_HE+"(?:להציג|לצייר|להראות|לכתוב) .+ ו(?:גם )?"+ASK_HE)
+            ||s.matches(".*(?:^| )ו?(?:"+ASK+"|send|pass|relay|forward|request|have|let|"+DELEGATE+") (?:[א-תa-z]+ ){0,4}"+DEST+"(?: |$).*")
+            ||s.matches(".*(?:^| )ו?שה(?:מעבדה|מוח) (?:ת|י)[א-ת]+(?: |$).*");
     }
 
     static boolean fallbackAllowed(String input){

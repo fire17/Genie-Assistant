@@ -3921,10 +3921,10 @@
             {
               "id": "R-DEV-LIVE-CONTEXT",
               "request": "Support scoped real-time delegation of relevant transcript excerpts and later optional audio with separate consent. Forward explicit delegated requests to the active developer and return a short spoken and written response. Keep actions local by default. Only a current explicit request to involve the Lab may create a delegated task, even while both caption streams are shared.",
-              "progress": 91,
+              "progress": 93,
               "quality": "test",
-              "priority": 1,
-              "note": "Explicit free-form questions and development requests go to the Lab. Tests cover Hebrew, English, cancellation, optional fallback and ordinary local calls. Some spoken requests previously triggered a local action without reaching the developer. Check real free-form receipt, reply and reconnect."
+              "priority": 0,
+              "note": "Some explicit Hebrew requests previously ran only locally. Synthetic phone checks now route polite requests, split words and clear destination corrections from a typed Live handoff. Repeated handoffs and captions create no extra task. Tests cover mixed actions, quotations, denials, cancellation, English and optional fallback. Verify receipt, spoken reply and reconnect on the paired phone."
             },
             {
               "id": "R-DEV-LIVE-VISUAL",

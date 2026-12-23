@@ -1,5 +1,21 @@
 [
   {
+    "version": 308,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "Live מזהה בקשות מפורשות למעבדה גם בניסוח מנומס בעברית ובמילים שהתפצלו בדיבור"
+      ],
+      "en": [
+        "Live recognizes polite Hebrew requests addressed to the Lab even when speech recognition splits words"
+      ]
+    }
+  },
+  {
     "version": 307,
     "stage": "development",
     "title": {
