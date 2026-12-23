@@ -102,9 +102,8 @@
  #stage.landscape #glass #contacts .empty>button{min-height:42px;padding:7px 12px}
  #stage #glass #contacts .empty{min-height:min(220px,calc(var(--usable) - 160px))}
 
- /* The new-chat audience selector occupies the inline end even when
-    the composer action and overflow button have been hidden. */
- #stage.landscape #glass #inbox:has(#exitChat:not([hidden])) .lookup{inset-inline:172px 144px}
+ /* Reserve space for both the audience selector and the overflow menu. */
+ #stage.landscape #glass #inbox:has(#exitChat:not([hidden])) .lookup{inset-inline:172px 178px}
  #stage.landscape[dir=rtl] #glass #inbox:has(#exitChat:not([hidden])) .lookup{inset-inline-start:187px}
  #stage.landscape #glass #inbox:has(#exitChat:not([hidden])) #boxTitle{min-width:0;max-width:125px}
  #stage.landscape #glass #dockPage .titlebar{height:50px}

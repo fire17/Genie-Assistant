@@ -3641,11 +3641,11 @@
             },
             {
               "id": "R449",
-              "request": "Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens.",
-              "progress": 97,
+              "request": "Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens. Fill the bottom edge on iPhone in the browser and from the Home Screen, including after rotation and reopening. Keep controls clear of the home indicator.",
+              "progress": 96,
               "quality": "test",
               "priority": 0,
-              "note": "Chrome and WebKit checked safe areas, rotation, sources, search, archive, welcome and the update banner in Hebrew and English. Welcome targets remain usable at 320 px. Repeated viewport events now defer layout to the existing frame. Chat and caption focus, keyboard dismissal and draft retention passed. Confirm with the keyboard on a physical iPhone."
+              "note": "A shortened viewport could leave a strip below navigation. The installed shell recovers missing inset space on a matching full-width screen. Chrome checks with synthetic viewport changes cover both orientations, Hebrew and English, navigation and composer placement, keyboard dismissal, retained drafts and the landscape search menu. Earlier WebKit checks covered safe areas and onboarding. Verify the new bottom edge on a physical iPhone after a Home Screen relaunch, rotation and keyboard use."
             },
             {
               "id": "R450",

@@ -47006,14 +47006,20 @@ window.genieIphone=(()=>{
    const s=getComputedStyle(probe),inset=side=>parseFloat(s['padding'+side])||0;
    const left=inset('Left'),right=inset('Right'),top=inset('Top'),bottom=inset('Bottom');
    const wide=window.genieWide.enabled();
-   // In standalone WebKit the visible page can grow after launch or
-   // rotation, before the layout viewport catches up.
+   // WebKit can restore all three viewport measurements short by the
+   // safe insets. Only use screen dimensions for a full-width Home Screen
+   // app, in the current orientation, and only to recover that small gap.
    const fixed=ios&&unzoomed?probe.getBoundingClientRect():null;
-   const screenHeight=Math.max(innerHeight,unzoomed?v.height:0,fixed?.height||0);
+   const viewportHeight=Math.max(innerHeight,unzoomed?v.height:0,fixed?.height||0);
+   let screenHeight=viewportHeight;
+   if(fixed&&!wide&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches)){
+    const full=screen.width===innerWidth?screen.height:screen.height===innerWidth?screen.width:0;
+    if(full>viewportHeight&&full-viewportHeight<=top+bottom+1)screenHeight=full
+   }
    const width=innerWidth-left-right,landscape=!wide&&innerWidth>screenHeight;
    const ratio=wide?1:landscape?Math.min(1,width/W):Math.min(1.18,width/W);
    if(ratio<=0)return;
-   const typing=!!unzoomed&&screenHeight-v.height>Math.max(55,bottom);
+   const typing=!!unzoomed&&viewportHeight-v.height>Math.max(55,top+bottom+1);
    // Measure the fixed origin independently of the stage's previous offset.
    const pan=typing?Math.max(0,Math.min(v.offsetTop,screenHeight-v.height)):0;
    const y=pan-(fixed?.top||0),edge=typing?v.height:screenHeight-bottom;
@@ -47047,6 +47053,8 @@ window.genieIphone=(()=>{
   v?.addEventListener('scroll',refit);
   if(ios){
    window.addEventListener('scroll',refit,{passive:true});
+   window.addEventListener('orientationchange',refit);
+   window.addEventListener('focus',refit);
    document.addEventListener('focusin',refit);
    document.addEventListener('focusout',refit)
   }
@@ -48127,7 +48135,7 @@ function telegramAlerts(client,account,valid){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='dd34d5bc9df1b029a46c',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='98cf456810989593b02c',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

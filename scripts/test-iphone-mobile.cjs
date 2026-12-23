@@ -92,6 +92,37 @@ async function exercise(browser,locale){
   assert(await p.evaluate(()=>['#stage','#glass','#appDock'].every(sel=>
    Math.abs(document.querySelector(sel).getBoundingClientRect().bottom-innerHeight)<1)),device+' full height')
  }
+ // Restoring from the Home Screen can leave every WebKit height short by the
+ // safe area, even when the display reports portrait dimensions in landscape.
+ for(const [width,height,top,bottom,left,missing,event] of [
+  [390,844,47,34,0,34,'pageshow'],[844,390,0,21,47,21,'orientationchange'],
+  [390,844,47,34,0,81,'focus']
+ ]){
+  await resize([width,height,top,bottom,left]);
+  await p.evaluate(({short,event})=>{
+   const probe=document.querySelector('.iphoneInsets');
+   const prop=Object.getOwnPropertyDescriptor(window,'innerHeight');
+   window.restoreHeight=()=>prop?Object.defineProperty(window,'innerHeight',prop):delete window.innerHeight;
+   Object.defineProperty(window,'innerHeight',{value:short,configurable:true});
+   Object.defineProperty(visualViewport,'height',{value:short,configurable:true});
+   Object.defineProperty(screen,'width',{value:390,configurable:true});
+   Object.defineProperty(screen,'height',{value:844,configurable:true});
+   probe.style.height=short+'px';probe.style.minHeight='0';
+   window.dispatchEvent(new Event(event))
+  },{short:height-missing,event});
+  await settle();
+  const edge=await p.evaluate(()=>['#stage','#glass','#appDock','.dockTabs'].map(sel=>
+   Math.round(document.querySelector(sel).getBoundingClientRect().bottom)));
+  assert.deepEqual(edge.slice(0,3),[height,height,height],device+' restored edge');
+  assert(edge[3]<=height-bottom+1&&edge[3]>height-bottom-18,device+' duplicate safe inset');
+  await p.evaluate(()=>{
+   window.restoreHeight();delete window.restoreHeight;delete visualViewport.height;delete screen.width;delete screen.height;
+   const probe=document.querySelector('.iphoneInsets');
+   probe.style.removeProperty('height');probe.style.removeProperty('min-height');
+   window.dispatchEvent(new Event('resize'))
+  });
+  await settle()
+ }
  await p.evaluate(()=>window.genieReleases.update({current:1,available:2,phase:'available'}));
  for(const phone of [[320,480],[480,300],[568,320,0,20,44],[844,390,0,21,47]]){
   await resize(phone);

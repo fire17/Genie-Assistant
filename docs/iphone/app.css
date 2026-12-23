@@ -7302,6 +7302,7 @@ body main #stage{display:block!important;border-radius:0!important;box-shadow:no
    Apply safe insets to interactive controls once, never to the canvas. */
 @supports(height:100dvh){
  html,body,body main,body main #stage{height:100dvh!important}
+ .iphoneInsets{min-height:100dvh}
 }
 html:not([data-genie-install]) body main #stage{
  height:var(--iphone-screen,100%)!important;bottom:auto
@@ -7915,9 +7916,8 @@ html:has(#genieDirect[open]){overflow:hidden}
  #stage.landscape #glass #contacts .empty>button{min-height:42px;padding:7px 12px}
  #stage #glass #contacts .empty{min-height:min(220px,calc(var(--usable) - 160px))}
 
- /* The new-chat audience selector occupies the inline end even when
-    the composer action and overflow button have been hidden. */
- #stage.landscape #glass #inbox:has(#exitChat:not([hidden])) .lookup{inset-inline:172px 144px}
+ /* Reserve space for both the audience selector and the overflow menu. */
+ #stage.landscape #glass #inbox:has(#exitChat:not([hidden])) .lookup{inset-inline:172px 178px}
  #stage.landscape[dir=rtl] #glass #inbox:has(#exitChat:not([hidden])) .lookup{inset-inline-start:187px}
  #stage.landscape #glass #inbox:has(#exitChat:not([hidden])) #boxTitle{min-width:0;max-width:125px}
  #stage.landscape #glass #dockPage .titlebar{height:50px}
@@ -8311,6 +8311,7 @@ html[data-genie-install] body > :not(#genie-install) {display:none!important}
   --gi-quiet:#d0daee;
   position:fixed;
   inset:0;
+  min-height:100dvh;
   z-index:2147483647;
   overflow:auto;
   overscroll-behavior:contain;
