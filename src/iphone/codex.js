@@ -10,8 +10,7 @@ window.genieLocalCodex=(()=>{
  }
  function address(value,protocol){
   const u=new URL(value.trim());
-  const local=u.hostname==='127.0.0.1'&&location.hostname===u.hostname;
-  if((u.protocol!==protocol&&!(local&&u.protocol===protocol.replace('s:',':')))||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/')||u.href.length>512)throw Error('address');
+  if(u.protocol!==protocol||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/')||u.href.length>512)throw Error('address');
   return u.href
  }
  function open(){

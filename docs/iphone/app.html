@@ -46960,8 +46960,7 @@ window.genieLocalCodex=(()=>{
  }
  function address(value,protocol){
   const u=new URL(value.trim());
-  const local=u.hostname==='127.0.0.1'&&location.hostname===u.hostname;
-  if((u.protocol!==protocol&&!(local&&u.protocol===protocol.replace('s:',':')))||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/')||u.href.length>512)throw Error('address');
+  if(u.protocol!==protocol||u.username||u.password||u.search||u.hash||!u.pathname.endsWith('/')||u.href.length>512)throw Error('address');
   return u.href
  }
  function open(){
@@ -48437,7 +48436,7 @@ function telegramAlerts(client,account,valid){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='a0e6d35d9f7c89e2ae94',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='e16557b6e03337a3cce9',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

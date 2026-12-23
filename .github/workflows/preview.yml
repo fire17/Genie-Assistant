@@ -43,6 +43,8 @@ jobs:
           node scripts/test-iphone-direct.cjs
           node scripts/test-iphone-direct-media.cjs
           node scripts/test-iphone-connectors.cjs
+          node scripts/test-iphone-people.cjs
+          node --test scripts/test-iphone-codex-session.mjs
           node --test src/iphone/google/test-gmail.cjs
           node src/iphone/workspace/test.cjs
           node scripts/test-iphone-google.cjs
