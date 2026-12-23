@@ -220,7 +220,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     }
     private void queueRequest(String value,String source,long at){
         if(!pendingId.isEmpty())clearHandoff("expired");
-        labSource=source;
+        toolPhase="lab";labSource=source;
         pendingId=UUID.randomUUID().toString().replace("-","").substring(16);
         input=value;deadline=at+45000;
         phase("pending");

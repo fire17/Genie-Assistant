@@ -1,5 +1,21 @@
 [
   {
+    "version": 310,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "לייב בודק שוב פעם אחת אם לא נקרא כלי. פעולה שכבר נוסתה לא נשלחת שוב, והחיווי מתעדכן עם בקשה חדשה."
+      ],
+      "en": [
+        "Live rechecks an empty tool turn once, never repeats an attempted action and clears stale status on the next request."
+      ]
+    }
+  },
+  {
     "version": 309,
     "stage": "development",
     "title": {

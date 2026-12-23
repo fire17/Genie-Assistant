@@ -759,6 +759,39 @@ public final class PhoneCodexTest {
         check(local.nth("thread/start",2).getJSONArray("dynamicTools").length()==3);
         check(local.nth("thread/start",3)==null&&!local.output.toString("UTF-8").contains("private"));
         events.clear();
+        // A successful but actionless turn can be repaired once in the same
+        // isolated thread. A tool attempt, failure or interruption never retries.
+        for(String scenario:new String[]{"repair","empty","interrupted","rejected","error","stale"}){
+            events.clear();failures.clear();
+            String completed="interrupted".equals(scenario)?"interrupted":"error".equals(scenario)?"failed":"completed";
+            Wire proof=new Wire().prepare().recheck(limits()).result(obj())
+                .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+                .packet(handoff("gesture","show a star")).result(executor()).result(obj("turn",obj("id","dev-turn")));
+            if("rejected".equals(scenario))proof.packet(emoji("bad",lab,"🌟"));
+            proof.packet(event("turn/completed",obj("threadId",EXEC,"turn",obj("id","dev-turn","status",completed))));
+            boolean again=Arrays.asList("repair","empty","stale").contains(scenario);
+            if(again){
+                proof.result(obj("turn",obj("id","recheck")));
+                if(!"empty".equals(scenario)){
+                    JSONObject retry=emoji("once",live,"🌟");
+                    if(!"stale".equals(scenario))retry.getJSONObject("params").put("turnId","recheck");
+                    proof.packet(retry);
+                }
+                proof.packet(event("turn/completed",obj("threadId",EXEC,"turn",obj("id","recheck","status","completed"))));
+            }
+            proof.packet(event("thread/realtime/closed",obj("threadId",THREAD)));
+            proof.server().live(owner(),CWD,model,sdp,null,new PhoneCodexProtocol.Live(),(k,v)->{
+                if("tool-status".equals(k))failures.add(v);
+            },host);
+            check((proof.nth("turn/start",2)!=null)==again&&proof.nth("turn/start",3)==null);
+            check(proof.nth("thread/start",3)==null&&proof.nth("thread/start",2).getJSONArray("dynamicTools").length()==3);
+            check("repair".equals(scenario)?events.equals(Arrays.asList(live+"🌟")):events.isEmpty());
+            check(failures.contains("checking")==again);
+            check(failures.contains("no-action")=="empty".equals(scenario));
+            check(failures.contains("unavailable")=="error".equals(scenario));
+            check(failures.contains("invalid")==Arrays.asList("rejected","stale").contains(scenario));
+        }
+        events.clear();
         Wire followup=new Wire().prepare().recheck(limits()).result(obj())
             .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
             .packet(handoff("first","show a blue circle")).result(executor()).result(obj("turn",obj("id","dev-turn")))

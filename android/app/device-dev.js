@@ -238,6 +238,7 @@
   ]);
   const toolStates=new Map([
    ['unavailable',['הכלי לא זמין','Tool unavailable']],['invalid',['בקשה לא תקינה','Invalid request']],
+   ['checking',['בודק שוב…','Checking again…']],['no-action',['לא הופעל כלי','No tool called']],
    ['ending',['מסיים שיחה…','Ending session…']]
   ]);
   function clearToolError(s){
@@ -354,6 +355,7 @@
     s.status.textContent=t('התקבלה משימה מ־Live','Live handoff received');return
    }
    if(kind==='local-handoff'&&['start','steer'].includes(text)){
+    clearToolError(s);
     s.turns=(s.turns||0)+1;
     s.status.textContent=(text==='start'?t('משימה ב־Codex','Codex task'):t('המשך ב־Codex','Codex follow-up'))+' · '+s.turns;
     return
@@ -370,6 +372,7 @@
    }
    // Delegation status never creates, satisfies or replaces emoji proof.
    if(kind==='handoff'&&s.lab&&stages.has(text)){
+    if(text==='pending')clearToolError(s);
     if(text==='pending'||!s.count){s.count++;s.answer.textContent=''}
     s.handoff.dataset.step=text;
     s.handoff.textContent=t('משימה ','Task ')+s.count+' · '+t(...stages.get(text));
@@ -396,11 +399,12 @@
     s.labProof.show('verified',text,t('תשובת סוכן','Agent reply'));return
    }
    if(kind==='lab-pending'&&s.lab&&validProof(text,ms)){
-    s.pending=text;s.labProof.show('pending','',t('ממתין לסוכן…','Awaiting agent…'))
+    clearToolError(s);s.pending=text;s.labProof.show('pending','',t('ממתין לסוכן…','Awaiting agent…'))
    }else if(kind==='lab-timeout'&&s.pending){
     s.pending=false;s.labProof.show('expired','',t('אין מענה','Timed out'))
    }else if((kind==='local-tool'||kind==='lab-reply'&&s.pending===text)&&validProof(text,ms)){
-    if(kind==='lab-reply')s.pending=false;else clearToolError(s);
+    if(kind==='lab-reply')s.pending=false;
+    clearToolError(s);
     const result=kind==='local-tool'?s.localProof:s.labProof;
     result.show('verified',text,ms===0?'✓':'✓ '+(ms<1000?ms+' ms':(ms/1000).toFixed(2)+' s'))
    }

@@ -839,13 +839,13 @@ final class PhoneCodexProtocol {
     private static final class DevTools implements PhoneAgentTools {
         private final DevEmoji host;
         private final boolean lab,fallback;
-        private boolean delegated,localAttempt;
+        private boolean delegated,localAttempt,rechecking;
         DevTools(DevEmoji host,boolean lab,boolean fallback){this.host=host;this.lab=lab;this.fallback=fallback;}
         // These instructions go to different actors. The voice has one
         // handoff, while the thread receiving that handoff owns the tools.
         String voicePrompt(){
             return "You are Genie Live, talking with the developer in Genie Chat on Android. Speak aloud briefly in the user's language, including Hebrew. "
-                +"Use a real handoff immediately for phone actions, every explicit Lab request, feedback, question or task addressed to the Lab. Preserve the speaker's exact intent, destination and negation. Never just promise to pass it along. "
+                +"Use a real handoff immediately for phone actions, every explicit Lab request, feedback, question or task addressed to the Lab. Preserve the speaker's exact intent, destination and negation. For an explicit request solely to the Lab start the handoff with Ask the Lab followed by the actual request in the original language. Do not add this address to any other handoff. Never just promise to pass it along. "
                 +"If the user explicitly says delegate or תעשי דלגציה, the destination here is the Lab. If a pronoun is unclear ask who they mean. "
                 +(fallback?"This session also permits a handoff for a concrete task beyond local capabilities. ":"Only explicit requests to involve the Lab may be sent there. ")
                 +"Ordinary conversation stays here. Never turn a local action, failure or cancellation into a Lab request. A Lab receipt means received, not answered. "
@@ -888,6 +888,8 @@ final class PhoneCodexProtocol {
         }
         public JSONObject call(String name,JSONObject args)throws Exception {
             boolean remote="send_to_agent".equals(name)||"lab_emoji".equals(name);
+            if(rechecking&&("hang_up".equals(name)||remote&&!lab))
+                return obj("success",false,"text","No escalation or hangup on recheck.");
             if(remote){
                 if(!lab&&(!fallback||delegated||localAttempt||!"send_to_agent".equals(name)))
                     return obj("success",false,"text","No additional delegation allowed.");
@@ -983,7 +985,15 @@ final class PhoneCodexProtocol {
         int openId,turnId;
         long until;
         Workspace workspace;
-        boolean acted;
+        boolean attempted;
+        // One scoped repair only when a completed Dev turn made zero tool
+        // requests. Never replay a rejected, interrupted or uncertain action.
+        void startTurn(String prompt)throws Exception{
+            guard.check();
+            turnId=write("turn/start",obj("threadId",executor,"environments",new JSONArray(),
+                "approvalPolicy","never","effort","low","sandboxPolicy",obj("type","readOnly","networkAccess",false),
+                "input",new JSONArray().put(obj("type","text","text",prompt))));
+        }
         // Only successful local symbols, scoped to this voice session. Never
         // retain utterances, displayed text, remote replies or tool authority.
         final ArrayDeque<String> symbols=new ArrayDeque<>();
@@ -1021,7 +1031,7 @@ final class PhoneCodexProtocol {
         void reset()throws Exception{
             if(!turn.isEmpty())write("turn/interrupt",obj("threadId",executor,"turnId",turn));
             release(executor);
-            openId=turnId=0;executor=turn=input="";workspace=null;acted=false;
+            openId=turnId=0;executor=turn=input="";workspace=null;attempted=false;
         }
         void fail()throws Exception{
             reset();sink.event("tool-status","unavailable");
@@ -1068,10 +1078,7 @@ final class PhoneCodexProtocol {
                 executor=target;openId=0;
                 if(target.isEmpty()||!Boolean.TRUE.equals(info.opt("isolatedDynamicTools"))||
                     !threadSafe(info)||System.nanoTime()>=until){fail();return true;}
-                guard.check();
-                turnId=write("turn/start",obj("threadId",executor,"environments",new JSONArray(),
-                    "approvalPolicy","never","effort","low","sandboxPolicy",obj("type","readOnly","networkAccess",false),
-                    "input",new JSONArray().put(obj("type","text","text",input))));
+                startTurn(input);
                 input="";
                 return true;
             }
@@ -1085,12 +1092,12 @@ final class PhoneCodexProtocol {
             }
             boolean own=!executor.isEmpty()&&executor.equals(string(p,"threadId"));
             if(TOOL_CALL.equals(method)&&frame.has("id")){
+                if(own)attempted=true;
                 if(!own||turn.isEmpty()||System.nanoTime()>=until||state.stopped()){
                     send(obj("id",id,"error",obj("code",-32602,"message","No matching live action")));
                     if(own&&System.nanoTime()>=until)fail();
                     else if(own)sink.event("tool-status","unavailable");
-                }else if(workspace.dispatch(frame,executor,turn))acted=true;
-                else sink.event("tool-status","invalid");
+                }else if(!workspace.dispatch(frame,executor,turn))sink.event("tool-status","invalid");
                 return true;
             }
             if(!own)return false;
@@ -1098,7 +1105,17 @@ final class PhoneCodexProtocol {
             if("turn/started".equals(method)&&turnId!=0&&turn.isEmpty()&&value.length()<=128)turn=value;
             if("turn/completed".equals(method)&&!turn.isEmpty()&&turn.equals(value)){
                 turn="";
-                if(!acted)sink.event("tool-status","unavailable");
+                String status=string(p.optJSONObject("turn"),"status");
+                if(!attempted&&workspace.tools instanceof DevTools&&"completed".equals(status)){
+                    if(!((DevTools)workspace.tools).rechecking&&!state.stopped()&&System.nanoTime()<until&&turnId==0){
+                        ((DevTools)workspace.tools).rechecking=true;
+                        sink.event("tool-status","checking");
+                        startTurn("No phone action was performed. Recheck the original request once. Use only an explicitly requested available function. "
+                            +"For ordinary conversation, denials, quotes or an unclear destination, take no action. Do not escalate, end Live or change the requested destination.");
+                        return true;
+                    }
+                    sink.event("tool-status","no-action");
+                }else if(!attempted&&!"interrupted".equals(status))sink.event("tool-status","unavailable");
                 reset();
             }
             return true;

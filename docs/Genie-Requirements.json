@@ -3904,11 +3904,11 @@
             },
             {
               "id": "R-DEV-LIVE-TOOL",
-              "request": "Prove a live model can invoke a local emoji display tool during speech, separately from delegated actions. Support explicit display of text and ending the current Live session. Indicate real tool execution separately from model claims.",
-              "progress": 94,
-              "quality": "good",
+              "request": "Prove a live model can invoke a local emoji display tool during speech, separately from delegated actions. Support explicit display of text and ending the current Live session. Indicate real tool execution separately from model claims. Distinguish a turn with no tool call from unavailable tools. Do not replay an attempted action.",
+              "progress": 88,
+              "quality": "test",
               "priority": 0,
-              "note": "A local symbol and a separate Lab request worked in one spoken turn on a physical device. Recent confirmed symbols are available only within that session. Verify corrections, local text, and hang-up again."
+              "note": "Previously a confirmed local emoji and a paired reply worked, but later empty turns could show a misleading tool error. A single recheck stays within the original isolated task and deadline. No implicit escalation, hangup on retry or repeat of a tool attempt. Synthetic checks cover recovery, idle completions, failed turns, interruption, rejection and stale calls. Verify corrected routing and audible receipts on a physical phone."
             },
             {
               "id": "R-DEV-LIVE-LAB",
