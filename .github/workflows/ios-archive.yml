@@ -1,0 +1,33 @@
+name: Genie iPhone archive
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  archive:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ios/
+            /docs/iphone/icon-512.png
+      - name: Select toolchain
+        run: |
+          xcodebuild -version
+          command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+      - name: Create unsigned device archive
+        env:
+          GENIE_BUILD: ${{ github.run_number }}
+        run: |
+          bash ios/archive.sh "$RUNNER_TEMP/Genie.xcarchive"
+          ditto -c -k --keepParent "$RUNNER_TEMP/Genie.xcarchive" "$RUNNER_TEMP/Genie.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Genie-unsigned
+          path: ${{ runner.temp }}/Genie.zip
+          retention-days: 2

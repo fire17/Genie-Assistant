@@ -1,5 +1,13 @@
 [
   {
+    "version": 16,
+    "title": {"he": "אנשי הקשר שלך בג׳יני", "en": "Your contacts in Genie"},
+    "changes": {
+      "he": ["ייבוא כרטיסי קשר עם תצוגה מקדימה ובחירת מספר לכל פעולה.", "באייפון אפשר לפתוח את Messages ולאשר שם את השליחה. תיבת ההודעות נשארת ב־Messages."],
+      "en": ["Review and save selected vCards, search by name or number and pick a line.", "On iPhone, open Messages to confirm a text. Your inbox stays in Messages."]
+    }
+  },
+  {
     "version": 15,
     "title": {"he": "ממשיכים להקליד אחרי שליחה", "en": "Keep typing after Send"},
     "changes": {

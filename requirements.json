@@ -3754,10 +3754,26 @@
             {
               "id": "R459",
               "request": "Identify which native phone connections and device controls are usable from an installed iPhone web app.",
-              "progress": 35,
-              "quality": "issue",
+              "progress": 53,
+              "quality": "test",
               "priority": 1,
-              "note": "The browser identifies Android-only SMS and does not offer a false connection. Device control, native calling and access to the phone message store have no equivalent web adapter here. Keep those limits visible in the connection inventory."
+              "note": "On iPhone, the installed web app offers an explicit Messages handoff by number. The native iOS host can present the system composer. Neither imports Messages history. Carrier messaging requires separate entitlement, default selection and regional eligibility. Device controls and native calling parity remain open."
+            },
+            {
+              "id": "R-IOS-CONTACTS",
+              "request": "Choose contacts and individual phone numbers in the installed app and native iPhone client. Support SMS where the platform permits it.",
+              "progress": 68,
+              "quality": "test",
+              "priority": 0,
+              "note": "Browser checks cover selective vCard import, multiple numbers, local search, exact WhatsApp labels, duplicate and conflicting cards, removal, and Messages links in English and Hebrew. Check the system contact picker, WhatsApp and delivery on a physical iPhone."
+            },
+            {
+              "id": "R-IOS-TESTFLIGHT",
+              "request": "Build the native Genie Chat app for iPhone and deliver a beta to friends through TestFlight.",
+              "progress": 30,
+              "quality": "test",
+              "priority": 0,
+              "note": "The iOS target includes native contact selection, a system Messages sheet and the shared chat interface. Project generation, Info.plist and Swift syntax passed locally. Device archive, signing, processing, real phone verification and external beta review are distinct gates."
             }
           ]
         }

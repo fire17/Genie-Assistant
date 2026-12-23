@@ -1,7 +1,7 @@
 // Installation in iOS Safari is a browser action. This screen explains where
 // to find it. Only a Home Screen launch signals a standalone installation.
 window.genieInstall = (() => {
-  const standalone = () => navigator.standalone === true ||
+  const standalone = () => !!window.webkit?.messageHandlers?.genieContacts || navigator.standalone === true ||
     window.matchMedia?.('(display-mode: standalone)').matches === true;
 
   function shouldShow() {

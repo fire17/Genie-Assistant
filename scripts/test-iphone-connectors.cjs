@@ -69,8 +69,8 @@ async function check(browser,entry){
   assert.equal(await p.evaluate(()=>!!window.bindings),false);
   assert.equal(await p.evaluate(()=>!!window.GenieHost||!!window.GenieProviders||!!window.GenieGmail||!!window.GenieSms),false);
   await channels();
-  assert(await source('sms').isDisabled());
-  assert.match(await source('sms').innerText(),/Android/);
+  assert(await source('sms').isEnabled());
+  assert.match(await source('sms').innerText(),/Messages.*No inbox sync/);
   assert.match(await source('gmail').innerText(),/computer/i);
   assert.match(await source('agents').innerText(),/computer/i);
   await source('genie').tap();

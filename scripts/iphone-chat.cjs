@@ -140,7 +140,10 @@ function measureThread(){
   `const setup=id==='telegram'&&adapter?.direct?l('חיבור במכשיר הזה','Connect on this device'):l('חיבור דרך מחשב','Connect via computer');`);
  patch("l('ניהול ספקים','Manage providers'),window.agentPeer?.providers",
   "l('ניהול ספקים דרך מחשב','Manage via computer'),window.agentPeer?.providers");
- patch("option(body,'sms','SMS',missing,sms&&", "option(body,'sms','SMS',l('נדרשת אפליקציית Android','Requires the Android app'),sms&&");
+ patch("name:c.name,fav:c.fav,group:c.group?", "providerLabel:c.name,name:window.geniePeople?.resolve(c)||c.name,fav:c.fav,group:c.group?");
+ patch("option(body,'sms','SMS',missing,sms&&", `option(body,'sms','SMS',
+   window.geniePeople?.messages?l('פתיחה בהודעות לאישור השליחה · ללא סנכרון תיבה','Confirm in Messages · No inbox sync'):missing,
+   window.geniePeople?.messages?()=>window.geniePeople.open(()=>sources('sms')):sms&&`);
  patch("const wishTabs={wishes:'למעקב',tasks:'משימות',apps:'אפליקציות',library:'ספרייה'};",
   "const wishTabs={wishes:'למעקב',tasks:'משימות'};");
  patch(/^ form\.append\(kinds,help,label\('בקשה'.*$/m,

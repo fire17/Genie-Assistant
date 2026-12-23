@@ -135,6 +135,7 @@ window.genieIphone=(()=>{
     chatRows.append(entry)
    };
    empty?.remove();
+   if(!inboxMain.composeSource&&chatKind!=='agents')add('people',l('אנשי קשר','Contacts'),()=>window.geniePeople.open());
    if(direct())add('bubble',l('מג׳יני לג׳יני','Genie to Genie'),()=>window.genieDirect.open());
    if(![...chatRows.children].some(row=>row.chatPerson===notes))add('write',notes.name,openNotes);
    if(!inboxMain.composeSource)add('sourceGear',l('ערוצים וחיבורים','Channels and connections'),channels);
@@ -185,6 +186,7 @@ window.genieIphone=(()=>{
    ['settings',l('הרשאות והתראות','Permissions and notifications'),()=>window.geniePermissions.open()],
    ['updates',l('גרסאות ועדכונים','Releases'),()=>window.genieReleases.open()],
    searchAppearanceItem(),
+   ['people',l('אנשי קשר','Contacts'),()=>window.geniePeople.open()],
    ['bubble',l('ערוצים וחיבורים','Channels and connections'),channels],
    ...window.waChat.menuItems(),
    ...(direct()?[['bubble',l('מג׳יני לג׳יני','Genie to Genie'),()=>window.genieDirect.open()]]:[]),
