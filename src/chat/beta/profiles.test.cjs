@@ -170,3 +170,53 @@ test('read-only, non-member, revoked features and denied dispatch including deep
  }
  check()
 });
+test('exit opens a recoverable inbox with the latest ticket and the other side of its reply',async()=>{
+ const {sim,api,owner,account,check}=await fixture();
+ const [maya,noam]=sim.list();
+ sim.select(maya.id);
+ await sim.change(s=>api.submit(s,'help','First report'));
+ sim.close();
+ const summary=await sim.overview(account,owner);
+ assert.equal(summary.unread,1);
+ assert.equal(summary.latest.id,maya.id);
+ assert.equal(summary.latest.name,maya.name);
+ assert.equal(summary.latest.preview,'First report');
+ assert(!JSON.stringify(summary).includes('Production only'));
+ assert.equal(await sim.overview('different-account',owner),null);
+ const another=api.fresh();api.host(another);
+ assert.equal(await sim.overview(account,another),null);
+ await sim.start(account,owner,seeds);
+ const {m,r}=summary.latest;
+ await sim.change(s=>{const t=api.find(s,m,r);t.unread=false;api.reply(s,t,'Staff only',true);api.reply(s,t,'Please retry')});
+ sim.close();
+ const after=await sim.overview(account,owner);
+ assert.equal(after.unread,0);
+ assert.equal(after.latest.r,r);
+ assert(after.latest.team&&after.latest.waiting);
+ assert.equal(after.latest.preview,'Please retry');
+ assert(!JSON.stringify(after).includes('Staff only'));
+ await sim.start(account,owner,seeds);sim.select(noam.id);
+ assert.equal(api.find(sim.data,m,r),undefined);
+ await assert.rejects(sim.overview(account,api.fresh()));
+ assert.equal(await sim.overview(account,owner),null);
+ sim.select(after.latest.id);
+ assert.equal(api.find(sim.data,m,r).posts.at(-1).text,'Please retry');
+ check()
+});
+test('ordinary practice conversations remain local and are recoverable without a message preview',async()=>{
+ const {sim,owner,account,records,check}=await fixture();
+ const [maya]=sim.list();
+ sim.select(maya.id);
+ await sim.perform(maya.id,'send',{contact:'daniel',text:'Just chatting'});
+ sim.close();
+ const before=structuredClone(records);
+ const summary=await sim.overview(account,owner);
+ assert.equal(summary.unread,0);
+ assert.equal(summary.local.contact,'daniel');
+ assert.equal(summary.local.id,maya.id);
+ assert(!JSON.stringify(summary).includes('Just chatting'));
+ assert.deepEqual(records,before);
+ await sim.start(account,owner,seeds);sim.select(summary.local.id);
+ assert.equal(sim.workspace().messages[0].text,'Just chatting');
+ check()
+});

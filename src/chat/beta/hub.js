@@ -53,8 +53,9 @@ function createBetaHub(){
   const b=act(label,()=>handle(!on),'toggle');b.setAttribute('role','switch');
   b.setAttribute('aria-checked',String(on));b.append(node('span','betaSwitch'));return b
  }
+ function draftScope(key){return [sim.id||'real',data()?.program||'',key].join('|')}
  function input(key,placeholder,label,send){
-  key=(sim.id||'real')+'|'+key;
+  key=draftScope(key);
   const field=node('textarea','betaInput');field.rows=3;field.dir='auto';
   field.dataset.betaDraft=key;field.maxLength=900;field.placeholder=placeholder;field.setAttribute('aria-label',placeholder);
   const b=act(label,async()=>{
@@ -83,7 +84,7 @@ function createBetaHub(){
  function updateDevelopment(){
   const next=development();if(next===dev)return;
   dev=next;
-  if(!next&&sim.active&&!api.own(wire.data))leave()
+  if(!next){overviewCache.clear();if(sim.preview||!wire.data||!api.own(wire.data))leave()}
   position();
   if(tab==='beta')paint(true)
  }
@@ -135,11 +136,11 @@ function createBetaHub(){
  new MutationObserver(()=>{position();paint()}).observe(stage,{attributes:true,attributeFilter:['dir']});
  const currentScroll=()=>page.querySelector('.betaPage')?.scrollTop||0;
  function reset(){
-  route={};filter={state:'open',kind:'all',arm:'all'};batch=[];history.length=0;clearTimeout(expires)
+  route={};filter={state:'all',queue:'all',kind:'all',arm:'all',search:''};batch=[];history.length=0;clearTimeout(expires)
  }
  function changed(rebind=false){
   if(rebind){
-   sim.close();accountEpoch++;broken=false;drafts.clear();reset();
+   sim.close();overviewCache.clear();accountEpoch++;broken=false;drafts.clear();reset();
    if(tab==='beta')switchDock('chat')
   }
   if(sim.active)return;
@@ -161,10 +162,11 @@ function createBetaHub(){
   history.push({...route,y:currentScroll()});route=next;paint()
  }
  function back(){
+  if(busy)return true;
   if(!history.length){
    if(!sim.active)return false;
    if(route.space&&route.space!=='chat'){navigate('chat');return true}
-   if(!route.space){navigate('chat');return true}
+   if(!route.space){if(host())endPractice();else swap('manager');return true}
    endPractice();return true
   }
   route=history.pop();paint();
@@ -173,7 +175,7 @@ function createBetaHub(){
  }
  function home(){reset();paint()}
  function leave(){
-  sim.close();accountEpoch++;reset();position()
+  sim.close();overviewCache.clear();accountEpoch++;reset();position()
  }
  function open(){switchDock('beta',true);wire.refresh()}
  function profiles(){open();go({page:'profiles'})}
@@ -250,18 +252,26 @@ function createBetaHub(){
  }
  function sorted(){return [...data().tickets].sort((a,b)=>b.at-a.at)}
  function ticketRow(t){
-  const status=delivery(t);
-  return row(title(t),[code(t),author(t),stamp(t.at)].join(' · '),()=>showTicket(t),t.type==='idea'?'agents':'bubble',badge((t.unread?'● ':'')+status,t.unread))
+  const who=host()?author(t):l('צוות הבטא','Beta team'),last=t.posts.at(-1);
+  const v=act(null,()=>showTicket(t),'ticket');
+  const unread=!!t.unread;
+  const mark=initial(who);
+  if(unread){v.classList.add('unread');mark.append(node('i'));v.setAttribute('aria-description',l('לא נקראה','Unread'))}
+  const name=node('strong','',who);name.dir='auto';
+  const message=node('span','betaSnippet',last.text);message.dir='auto';
+  const category=caption((t.pinned?'★ · ':'')+names()[t.type]+' · '+code(t)+(t.posts.length>1?' · '+t.posts.length+' '+l('הודעות','posts'):''));
+  v.append(mark,stack(group(name,caption(stamp(t.at))),message,group(category,badge(delivery(t),unread))));return v
  }
- function showTicket(t){
-  if(t.unread)mutate(s=>{api.find(s,t.member,t.ref).unread=false});
-  go({page:'thread',r:t.ref,m:t.member})
+ function showTicket(t,sent=false){
+  if(t.unread&&!busy)mutate(s=>{const found=api.find(s,t.member,t.ref);if(!found||found.posts.length!==t.posts.length||found.at!==t.at)return false;found.unread=false});
+  go({page:'thread',r:t.ref,m:t.member,sent})
  }
  function mine(list){
   const s=data(),items=sorted(),first=items.find(t=>t.unread)||items.find(t=>t.state!=='closed');
-  if(first)list.append(hero(delivery(first)+' · '+code(first),title(first),stamp(first.at),
+  if(first)list.append(hero(delivery(first)+' · '+code(first),first.posts.at(-1).text.slice(0,90),first.posts.length>1?title(first):stamp(first.at),
     act(l('לפתוח את הפנייה','View ticket'),()=>showTicket(first),'primary')));
   else list.append(hero('Genie Beta',l('מה היית רוצה לשפר?','What should we improve?'),l('לכל פנייה יש שיחה אישית עם הצוות.','Every ticket has a private thread with the team.')));
+  if(sim.active)list.append(act(l('הודעה למנהל','Message manager'),()=>go({page:'new',kind:'help'}),'chosen','bubble'));
   const create=act(l('פנייה חדשה','New ticket'),()=>go({page:'new',kind:'bug'}),'primary','plus');
   list.append(api.canSubmit(s,'idea')?grid(create,act(l('יש לי חלום','My wish'),()=>go({page:'new',kind:'idea'}),'action','agents')):create,
    titleRow(l('הפניות שלי','My tickets')+' · '+items.length));
@@ -277,14 +287,14 @@ function createBetaHub(){
   const opts=pack('Tabs',...api.types.filter(type=>api.canSubmit(s,type)).map(type=>{
    const b=act(names()[type],()=>{route.kind=type;paint()},'pill');b.setAttribute('aria-pressed',String(k===type));return b
   }));
-  const dest=sim.active?l('סימולציה · נשמר במכשיר בלבד','Simulation · On this phone only'):host()?l('פנייה מקומית בתוכנית שלך','Local ticket in your program'):l('בג׳יני ישיר אל ','Via Genie Direct to ')+person(s.members[0]);
+  const dest=sim.active?(host()?l('סימולציה · פנייה מקומית של המנהל','Simulation · Local manager ticket'):l('אל תיבת המנהל · בסימולציה בלבד','To the manager inbox · Simulation only')):host()?l('פנייה מקומית בתוכנית שלך','Local ticket in your program'):l('בג׳יני ישיר אל ','Via Genie Direct to ')+person(s.members[0]);
   const sample=k==='idea'?l('הלוואי ש…','I wish…'):k==='help'?l('מה רצית לדעת?','What would you like to know?'):l('מה קרה ומה ציפית שיקרה?','What happened? What did you expect?');
   if(e?.arm==='B')list.append(caption(sample));
-  const draftKey='new-'+k;
-  list.append(opts,input(draftKey,e?.arm==='B'?l('כתבו כאן','Write here'):sample,host()?l('שמירה','Save'):l('שליחה','Send'),text=>{
+  const draftKey=route.imported?'from-'+route.imported:'new-'+k;
+  list.append(opts,caption(dest),input(draftKey,e?.arm==='B'?l('כתבו כאן','Write here'):sample,host()?l('שמירה','Save'):sim.active?l('שליחה למנהל','Send to manager'):l('שליחה','Send'),text=>{
    let t;
-   return mutate(d=>{t=api.submit(d,k,text);if(e)api.measure(d,e.run,true)},()=>{if(history.length)history.pop();showTicket(t)})
-  }),caption(dest),caption(l('הימנעו מסיסמאות ומידע אישי. רק מה שכתבתם ייכלל בפנייה.','Leave out passwords and private details. Only your text is included in the ticket.')),
+   return mutate(d=>{t=api.submit(d,k,text);if(e)api.measure(d,e.run,true)},()=>{route=history.pop()||{};showTicket(t,true)})
+  }),caption(l('הימנעו מסיסמאות ומידע אישי. רק מה שכתבתם ייכלל בפנייה.','Leave out passwords and private details. Only your text is included in the ticket.')),
   ...(sim.active?[]:[row(l('דיווח עם הקלטה','Report with recording'),l('מסלול נפרד במעבדה · בדיקת היעד לפני שליחה','Separate Lab route · review destination before sending'),lab.recording,'agents')]));
   const epoch=accountEpoch;
   if(e&&!e.seen)requestAnimationFrame(()=>{
@@ -297,18 +307,38 @@ function createBetaHub(){
   const t=ticket();if(!t)return;
   const p=member(t.member),canEdit=api.enrolled(data())&&(!t.member||api.active(data(),p));
   const dkey=t.member+'-'+t.ref;
-  const change=fn=>mutate(s=>fn(s,api.find(s,t.member,t.ref)));
+  const change=(fn,after)=>mutate(s=>fn(s,api.find(s,t.member,t.ref)),after);
+  if(sim.active&&p&&canEdit){
+   const toManager=!host(),label=toManager?(t.state==='closed'?l('פתיחה כמנהל','View as manager'):l('לענות כמנהל','Reply as manager')):l('לראות בתור ','View as ')+person(p);
+   const sent=route.sent?(toManager?l('התקבל בתיבת המנהל','In the manager inbox'):l('התשובה הגיעה אל ','Delivered to ')+person(p)):
+    (toManager?l('שיחה עם צוות הבטא','Chat with the Beta team'):person(p));
+   const receipt=pack('Receipt',stack(node('strong','',sent),caption(l('אותה פנייה · ','Same ticket · ')+code(t))),
+    act(label,()=>swap(toManager?'manager':p.key),'chosen'));
+   receipt.setAttribute('role','status');list.append(receipt)
+  }
   list.append(group(node('b','',code(t)+' · '+names()[t.type]),badge(delivery(t))),
    host()&&p?act(person(p)+' · '+short(p),()=>go({page:'member',key:p.key}),'plain','people'):caption(stamp(t.at)));
-  if(host()&&canEdit)list.append(select(l('שלב הטיפול','Ticket stage'),api.states.map(k=>[k,names()[k]]),t.state,
-    value=>change((s,x)=>api.status(s,x,value))));
+  if(host()&&canEdit)list.append(group(
+   select(l('שלב הטיפול','Ticket stage'),api.states.map(k=>[k,names()[k]]),t.state,
+    value=>change((s,x)=>api.status(s,x,value))),
+   act(t.pinned?l('הסרת נעיצה','Unpin'):l('נעיצה','Pin'),()=>change((s,x)=>api.pin(s,x)),t.pinned?'chosen':'quiet')));
+  const log=node('details','betaLog');
+  const updates=t.changes||[{at:t.posts[0].at,state:'new',side:'me'}];
+  log.append(node('summary','',l('היסטוריית טיפול','Status history')+' · '+stamp(t.at)));
+  for(const event of updates)log.append(group(badge(names()[event.state]),caption((event.side==='me'?author(t):l('צוות הבטא','Beta team'))+' · '+stamp(event.at))));
+  list.append(log);
   if(t.posts.length>(route.limit||20))list.append(act(l('הודעות קודמות','Earlier posts'),()=>{route.limit=(route.limit||20)+20;paint()}));
+  let latestBubble;
   for(const post of t.posts.slice(-(route.limit||20))){
    const mine=post.side==='me';
    const pending=data().out.some(o=>o.id===post.delivery);
    const body=node('div','betaBody',post.text);body.dir='auto';
-   list.append(pack('Bubble'+(mine?'':' team'),node('b','',mine?author(t):l('צוות הבטא','Beta team')),body,
-    caption(stamp(post.at)+(pending?' · '+l('בתור לשליחה','Queued'):''))))
+   latestBubble=pack('Bubble'+(mine?'':' team'),node('b','',mine?author(t):l('צוות הבטא','Beta team')),body,
+    caption(stamp(post.at)+(pending?' · '+l('בתור לשליחה','Queued'):'')));list.append(latestBubble)
+  }
+  if(route.latest||t.posts.length>3&&!route.limit&&!route.note){
+   route.latest=false;
+   requestAnimationFrame(()=>{if(list.isConnected&&latestBubble)list.scrollTop=Math.max(0,latestBubble.offsetTop-list.clientHeight*.36)})
   }
   if(!canEdit){list.append(caption(l('החברות הסתיימה · קריאה בלבד','Membership ended · Read only')));return}
   if(host()){
@@ -322,7 +352,7 @@ function createBetaHub(){
     return
    }
   }
-  if(t.state!=='closed')list.append(input('reply-'+dkey,l('כתבו תשובה…','Write a reply…'),host()&&!t.member?l('שמירה','Save'):l('שליחה','Send'),txt=>change((s,x)=>api.reply(s,x,txt))));
+  if(t.state!=='closed')list.append(input('reply-'+dkey,l('כתבו תשובה…','Write a reply…'),host()&&!t.member?l('שמירה','Save'):l('שליחה','Send'),txt=>change((s,x)=>api.reply(s,x,txt),()=>{if(ticket()?.ref===t.ref){route.sent=true;route.latest=true}})));
   if(api.canResolve(data()))list.append(act(t.state==='closed'?l('פתיחה מחדש','Reopen'):l('סימון כנפתר','Mark resolved'),()=>change((s,x)=>api.status(s,x,t.state==='closed'?'working':'closed')),'plain'));
   if(host()&&!sim.active)list.append(row(l('הכנת תקציר למעבדה','Prepare a Lab brief'),l('נוסח נפרד לאישור ללא שמות או תכתובות','Separate review without names or messages'),()=>go({page:'brief',r:t.ref,m:t.member}),'agents'))
  }
@@ -331,12 +361,32 @@ function createBetaHub(){
   list.append(caption(l('תארו את ההתנהגות הרצויה ומבחן קבלה בלי פרטי הבודק. לפני שליחה בדקו את היעד במעבדה.','Describe expected behavior and an acceptance test without tester details. Check the Lab destination before sending.')),
    input('brief-'+t.member+t.ref,l('מה צריך לקרות? איך נבדוק?','What should happen? How do we test it?'),l('לתצוגה לפני שליחה','Review draft'),async text=>{lab.reviewDraft(text);return false}))
  }
- function query(){
-  return sorted().filter(t=>(filter.state==='all'||(filter.state==='open'?t.state!=='closed':t.state===filter.state))&&
-   (filter.kind==='all'||filter.kind===t.type)&&(filter.arm==='all'||member(t.member)?.opt&&member(t.member)?.arm===filter.arm&&member(t.member).run===data().experiment?.run))
+ function query(){return api.review(data(),filter,t=>author(t))}
+ function filters(list){
+  const s=data();
+  const counts=pack('Queue');
+  for(const [key,label] of [['all',l('הכול','All')],['mine',l('לטיפולי','My turn')],['unread',l('לא נקראו','Unread')],['star',l('נעוצות','Pinned')]]){
+   const n=key==='all'?s.tickets.length:api.review(s,{queue:key}).length;
+   const b=act(label+' '+n,()=>{filter.queue=key;route.limit=20;paint()},'pill');
+   b.setAttribute('aria-pressed',String(filter.queue===key));counts.append(b)
+  }
+  const search=node('input','betaInput betaSearch');search.type='search';search.dir='auto';search.maxLength=90;
+  search.placeholder=l('חיפוש לפי שם, הודעה או מספר פנייה','Search name, text or ticket ID');search.setAttribute('aria-label',search.placeholder);search.value=filter.search;
+  const active=filter.state!=='all'||filter.kind!=='all'||filter.arm!=='all'||!!filter.member;
+  const control=act(l('סינון','Filter')+(active?' •':''),()=>{route.filters=!route.filters;paint(true)},route.filters||active?'chosen':'quiet');
+  control.setAttribute('aria-expanded',String(!!route.filters));
+  list.append(counts,pack('Find',search,control));
+  if(route.filters){
+   const picker=(key,all,keys)=>select(all,[['all',all],...keys],filter[key],v=>{filter[key]=v;route.limit=20;paint(true)});
+   list.append(grid(picker('state',l('כל המצבים','Any status'),api.states.map(k=>[k,names()[k]])),
+    picker('kind',l('כל הסוגים','All types'),api.types.map(k=>[k,names()[k]]))));
+   if(s.experiment)list.append(picker('arm',l('כל הקהלים','All audiences'),[['A',l('קבוצה A','Group A')],['B',l('קבוצה B','Group B')]]))
+  }
+  if(active||filter.search||filter.queue!=='all')list.append(act(l('ניקוי סינון','Clear filters'),home,'plain'));
+  return search
  }
  function inbox(list){
-  const s=data(),items=query(),n=new Set(items.map(t=>t.member)).size;
+  const s=data();
   if(!s.tickets.length&&sim.active){
    const first=sim.list().find(p=>p.state==='tester');
    list.append(hero(l('סימולציה','Simulation'),l('מוכנים לפנייה הראשונה','Ready for the first ticket'),
@@ -346,17 +396,18 @@ function createBetaHub(){
    list.append(hero(l('מנהל ראשי','Superadmin'),l('הבטא שלך פתוחה','Your beta is ready'),l('הזמינו בודקים דרך ג׳יני ישיר או נסו פנייה משלכם.','Invite testers via Genie Direct or try a ticket of your own.'),
     act(l('הזמנת בודקים','Invite testers'),()=>go({page:'invite'}),'primary','people')));
   }else{
-   function picker(key,all,keys){
-    return select(all,[['all',all],...keys],filter[key],v=>{filter[key]=v;route.limit=20;paint()})
-   }
-   list.append(grid(picker('state',l('כל הפניות','Any status'),[['open',l('כל הפתוחות','Open tickets')],...api.states.map(k=>[k,names()[k]])]),
-    picker('kind',l('כל הסוגים','All types'),api.types.map(k=>[k,names()[k]]))));
-   if(s.experiment)list.append(picker('arm',l('כל הקהלים','All audiences'),[['A',l('קבוצה A','Group A')],['B',l('קבוצה B','Group B')]]));
-   const targets=api.audience(s,items);
-   list.append(titleRow(items.length+l(' פניות · ',' tickets · ')+n+l(' מדווחים',' reporters'),targets.length?act(l('עדכון קבוצה','Update group'),()=>{batch=targets;go({page:'batch'})},'plain'):null));
-   for(const t of items.slice(0,route.limit||20))list.append(ticketRow(t));
-   if(!items.length)list.append(caption(l('אין פניות מתאימות לסינון הזה.','No tickets match these filters.')));
-   nextPage(list,items.length)
+   const search=filters(list),rows=pack('Tickets');
+   list.append(rows);
+   const draw=()=>{
+    const items=query(),n=new Set(items.map(t=>t.member)).size;
+    const targets=api.audience(s,items);
+    rows.replaceChildren(titleRow(items.length+l(' פניות · ',' tickets · ')+n+l(' מדווחים',' reporters'),targets.length?act(l('עדכון קבוצה','Update group'),()=>{batch=targets;go({page:'batch'})},'plain'):node('span')));
+    for(const t of items.slice(0,route.limit||20))rows.append(ticketRow(t));
+    if(!items.length)rows.append(caption(l('אין פניות מתאימות לסינון הזה.','No tickets match these filters.')),act(l('הצגת כל הפניות','Show all tickets'),home,'chosen'));
+    nextPage(rows,items.length)
+   };
+   search.oninput=()=>{if(!search.isConnected)return;filter.search=search.value;route.limit=20;draw()};
+   draw()
   }
   list.append(grid(act(l('פנייה חדשה','New ticket'),()=>go({page:'new',kind:'bug'}),'primary','plus'),
    act(l('יש לי חלום','My wish'),()=>go({page:'new',kind:'idea'}),'action','agents')),
@@ -484,26 +535,82 @@ function createBetaHub(){
   finally{busy=false}
   return false
  }
+ // A portal, not a combined store. An exit never copies practice posts into Direct.
+ const sandbox={role:'owner',program:'development-preview'};
+ let overviewCache=new Map();
  function practiceEntry(){
-  return row(l('סימולציית פרופילים','Simulate profiles'),l('מנהל, בודקים וקבוצות A/B במכשיר הזה','Manager, testers and A/B groups on this phone'),startPractice,'people')
+  const holder=pack('Portals');
+  const primary=api.own(wire.data)?wire.data:sandbox;
+  const versions=dev&&primary!==sandbox?[primary,sandbox]:[primary];
+  for(const program of versions){
+   const panel=pack('Portal');
+   const secondary=program!==primary,epoch=accountEpoch;
+   const key=JSON.stringify([epoch,lab.betaAccount(),program.program]);
+   const openAs=target=>()=>startPractice(program,target);
+   const pick=()=>act(l('פרופילים','Profiles'),openAs('cast'),'quiet','people');
+   if(!secondary)panel.append(row(l('סימולציית פרופילים','Simulate profiles'),
+    l('לנסות שליחה ומענה בטלפון הזה','Try both sides on this phone'),openAs('cast'),'people'));
+   else panel.hidden=true;
+   holder.append(panel);
+   if(!overviewCache.has(key))overviewCache.set(key,sim.overview(lab.betaAccount(),program));
+   overviewCache.get(key).then(summary=>{
+    if(!panel.isConnected||accountEpoch!==epoch||!canStart()||sim.active||!summary)return;
+    const {latest:t,local,unread,total}=summary;
+    if(secondary&&!total&&!local)return;
+    panel.hidden=false;
+    const inbox=act(l('תיבת המנהל','Manager inbox')+(unread?' · '+unread:''),openAs('inbox'),'quiet','bubble');
+    panel.replaceChildren(group(badge(secondary?l('סימולציה קודמת','Earlier simulation'):l('סימולציה','Simulation')),
+     caption(l('במכשיר הזה בלבד','Only on this phone'))));
+    if(t){
+     const name=node('strong','',t.name);name.dir='auto';
+     const preview=node('div','betaSnippet',t.preview);preview.dir='auto';
+     const open=act(null,openAs({...t,id:'manager'}),'latest');
+     open.append(initial(t.name),stack(group(name,caption(displayTime(t.at))),preview,
+      caption((t.team?l('תשובת המנהל','Manager reply'):l('פנייה למנהל','Sent to manager'))+' · #'+t.r.slice(0,6).toUpperCase())));
+     panel.append(open);
+     if(t.waiting&&t.team)panel.append(act(l('לראות את התשובה בתור ','Read reply as ')+t.name,openAs(t),'primary'));
+     else panel.append(act(t.state==='closed'||t.team||!t.active?l('פתיחה כמנהל','View as manager'):l('לענות כמנהל','Reply as manager'),openAs({...t,id:'manager'}),'primary'));
+    }
+    if(local&&(!t||local.at>t.at)){
+     panel.append(row(l('צ׳אט לדוגמה של ','Practice chat · ')+local.name,
+      l('נשמר בפרופיל בלבד · פתיחה ושיתוף כפנייה','Saved to this profile · Open to share as a ticket'),openAs(local),'bubble'))
+    }
+    if(!t&&!local)panel.append(caption(l('בחרו בודק, שלחו פנייה וענו כמנהל.','Pick a tester, send a ticket and reply as manager.')));
+    panel.append(grid(inbox,pick()))
+   }).catch(()=>{overviewCache.delete(key);if(panel.isConnected&&!secondary)panel.append(caption(l('התצוגה המקדימה אינה זמינה','Preview unavailable')))})
+  }
+  return holder
  }
- async function startPractice(){
-  if(!canStart()||busy||sim.active)return;
+ function initial(text){
+  const mark=node('span','betaAvatar',Array.from(text.trim())[0]||'•');
+  mark.setAttribute('aria-hidden','true');return mark
+ }
+ async function startPractice(program,target){
+  if(!canStart()||busy||sim.active||!(program===sandbox?dev:program.program===wire.data.program))return;
   const epoch=accountEpoch;busy=true;
   try{
-   const program=api.own(wire.data)?wire.data:{role:'owner',program:'development-preview'};
-   if(await sim.start(lab.betaAccount(),program,[l('מאיה','Maya'),l('נועם','Noam')])&&epoch===accountEpoch){
-    accountEpoch++;reset();route.page='cast';position();paint()
+   if(!await sim.start(lab.betaAccount(),program,[l('מאיה','Maya'),l('נועם','Noam')])||epoch!==accountEpoch)return;
+   if(program===sandbox&&!dev){sim.close();return}
+   accountEpoch++;overviewCache.clear();reset();
+   if(target==='cast')route.page='cast';
+   else if(target?.id&&target.id!=='manager'&&sim.list().some(p=>p.id===target.id))sim.select(target.id);
+   if(target?.contact){
+    route.space='chat';
+    if(sim.workspace().messages.some(m=>m.contact===target.contact)){history.push({...route});route.contact=target.contact}
    }
+   position();
+   const t=target?.r&&api.find(data(),target.m,target.r);
+   if(t){busy=false;showTicket(t);return}
+   paint()
   }catch{if(epoch===accountEpoch)failed()}finally{busy=false}
  }
- function swap(id){
+ function swap(id,keep=true){
   if(!sim.active||busy)return;
-  const original=route.page==='thread'?ticket():null;
+  const original=keep&&route.page==='thread'?ticket():null;
   const space=route.space;
   sim.select(id);accountEpoch++;reset();
   const policy=permissions();
-  if(space&&policy.can(space))route.space=space;
+  if(id!=='manager'&&space&&policy.can(space))route.space=space;
   else if(!policy.can('beta'))route.space='chat';
   position();
   const t=original&&api.find(data(),original.member,original.ref);
@@ -525,8 +632,8 @@ function createBetaHub(){
   picker.setAttribute('aria-label',profilesLabel()+' · '+title);
   picker.append(stack(node('small','',practiceLabel()+(arm?' · '+arm:'')),name));
   const peer=manager&&route.page==='thread'?member(ticket()?.member):null;
-  const quick=manager?peer&&act(l('לבודק','Tester'),()=>swap(peer.key),'switchRole'):
-   act(l('למנהל','Manager'),()=>swap('manager'),'switchRole');
+  const quick=manager?peer&&act(l('לתיבה','Inbox'),()=>navigate('beta'),'switchRole'):
+   act(l('לתיבת המנהל','Manager inbox'),()=>swap('manager',false),'switchRole');
   list.append(pack('Switchbar',picker,quick,act(l('יציאה','Exit'),endPractice,'plain')))
  }
  const observerLabel=()=>l('צפייה בלבד','View only');
@@ -592,6 +699,22 @@ function createBetaHub(){
     card(node('strong','betaValue',String(items.filter(t=>t.state!=='closed').length)),caption(l('פתוחות','Open')))));
   for(const type of api.types)list.append(group(node('b','',names()[type]),badge(String(items.filter(t=>t.type===type).length))))
  }
+ function fromWorkspace(kind,text,source){
+  if(!sim.active||busy||!api.canSubmit(data(),kind))return;
+  const key=draftScope('from-'+source);
+  if(!drafts.has(key))drafts.set(key,text);
+  go({page:'new',kind,imported:source})
+ }
+ function workspaceTeam(){
+  if(!api.enrolled(data()))return null;
+  const items=sorted(),recent=items.find(t=>t.unread)||items[0];
+  const count=items.filter(t=>t.unread).length;
+  const heading=host()?l('תיבת המנהל','Manager inbox'):l('צוות הבטא','Beta team');
+  const open=row(heading,recent?recent.posts.at(-1).text.slice(0,84):l('פניות ותשובות · סימולציה','Feedback and replies · Simulation'),
+   ()=>go({}),'bubble',count?badge(String(count),true):null);
+  if(host())return open;
+  return pack('Team',open,act(l('הודעה למנהל','Message manager'),()=>go({page:'new',kind:'help'}),'chosen','send'))
+ }
  function render(){
   clearTimeout(expires);
   const s=data();
@@ -599,7 +722,7 @@ function createBetaHub(){
    if(s.experiment?.until>Date.now())expires=setTimeout(()=>paint(true),s.experiment.until-Date.now()+20);
    return geniePracticeScreen({l,policy:permissions(),space:route.space,route,
     content:sim.workspace(),simulationStrip,navigate,go,act,stack,card,grid,group,badge,caption,input,row,titleRow,paint,
-    execute:practiceAction});
+    execute:practiceAction,team:workspaceTeam,share:!host()&&api.enrolled(s)?fromWorkspace:null,ideas:api.canSubmit(s,'idea')});
   }
   const bar=pageTitle(route.page==='profiles'?l('הפרופיל שלי','My profile'):menuTitle()),list=pageList();
   list.classList.add('betaPage');list.dir=stage.dir;
@@ -620,7 +743,7 @@ function createBetaHub(){
    if(host()&&!route.page){
     const tabs=pack('Tabs');
     for(const [key,text] of [['inbox',l('פניות','Tickets')],['people',l('אנשים','People')],['experiment',l('ניסויים','Trials')]]){
-     const b=act(text,()=>{route.section=key;paint()},'pill');b.setAttribute('aria-pressed',String((route.section||'inbox')===key));tabs.append(b)
+     const b=act(text,()=>{route.section=key;route.limit=20;paint()},'pill');b.setAttribute('aria-pressed',String((route.section||'inbox')===key));tabs.append(b)
     }
     list.append(tabs);
     if(!sim.active&&(route.section||'inbox')==='inbox')list.append(practiceEntry())

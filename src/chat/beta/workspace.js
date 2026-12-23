@@ -1,7 +1,7 @@
 // Same dock, components and application back stack, isolated practice records.
 // Interactive controls dispatch local intent names only. No live recipient,
 // media, provider, address book or dialer is reachable from these renderers.
-function geniePracticeScreen({l,policy,space,route,content,simulationStrip,navigate,go,act,stack,card,grid,group,badge,caption,input,row,titleRow,paint,execute}){
+function geniePracticeScreen({l,policy,space,route,content,simulationStrip,navigate,go,act,stack,card,grid,group,badge,caption,input,row,titleRow,paint,execute,team,share,ideas}){
  const labels={chat:l('צ׳אטים','Chats'),wishes:l('משאלות','Wishes'),projects:l('פרויקטים','Projects'),calls:l('שיחות','Calls')};
  if(!policy.can(space)||!Object.hasOwn(labels,space))return navigate('chat');
  const bar=pageTitle(labels[space]),list=pageList();
@@ -26,17 +26,21 @@ function geniePracticeScreen({l,policy,space,route,content,simulationStrip,navig
   const p=find(route.contact);
   if(p){
    list.append(titleRow(p.name,policy.can('dial')?call(p):null));
+   list.append(caption(l('זוהי שיחת דוגמה. רק פנייה לצוות הבטא מגיעה לתיבת המנהל.','Sample chat. Only tickets to the Beta team reach the manager inbox.')));
    const posts=node('div','practicePosts');
-   for(const m of [{text:p.text},...content.messages.filter(m=>m.contact===p.id)]){
+   const messages=content.messages.filter(m=>m.contact===p.id);
+   for(const [index,m] of [{text:p.text},...messages].entries()){
     const line=node('div','post '+(m.at?'mine':'received')),bubble=node('div','bubble');
     bubble.dir='auto';bubble.textContent=m.text;
     if(m.at)bubble.append(node('time','stamp',displayTime(m.at)));
-    line.append(bubble);posts.append(line)
+    line.append(bubble);posts.append(line);
+    if(m.at&&share)posts.append(act(l('הפיכה לפנייה למנהל','Turn into a ticket'),()=>share('help',m.text,p.id+'-'+index+'-'+m.at),'forward'))
    }
    list.append(posts,policy.can('send')?edit('chat-'+p.id,l('הודעה לדוגמה','Practice message'),l('שליחה מקומית','Send locally'),'send',{contact:p.id}):read());
    requestAnimationFrame(()=>{if(list.isConnected)list.scrollTop=list.scrollHeight});
    return
   }
+  const entry=team();if(entry)list.append(entry);
   if(policy.quick&&policy.can('wishes'))list.append(row(labels.wishes,l('קיצור דרך','Quick access'),()=>navigate('wishes'),'agents'));
   const latest=new Map(content.messages.map(m=>[m.contact,m]));
   for(const c of contacts.sort((a,b)=>(latest.get(b.id)?.at||0)-(latest.get(a.id)?.at||0))){
@@ -71,7 +75,8 @@ function geniePracticeScreen({l,policy,space,route,content,simulationStrip,navig
    const change=allowed?alive(()=>execute('complete',{index})):null;
    list.append(wishRow({...w,id:'preview-'+index,group:'personal',sub:w.done?l('הושלמה','Done'):l('במעקב','Tracking')},
     {open:alive(()=>{route.detail=route.detail===index?null:index;paint(true)}),change}));
-   if(route.detail===index)list.append(card(node('strong','',w.title),change?act(w.done?l('פתיחה מחדש','Reopen'):l('סיום','Complete'),change,'chosen'):read()))
+   if(route.detail===index)list.append(card(node('strong','',w.title),change?act(w.done?l('פתיחה מחדש','Reopen'):l('סיום','Complete'),change,'chosen'):read(),
+    share&&ideas?act(l('שיתוף כחלום עם צוות הבטא','Share a wish with Beta'),()=>share('idea',w.title,'wish-'+index),'plain'):null))
   }
   list.append(allowed?edit('new-wish',l('מה המשאלה שלך?','What do you wish for?'),l('הוספה','Add'),'wish'):read());return
  }

@@ -62,6 +62,15 @@ function betaProgram(random,now=Date.now){
   revoke(s,p,own(s)?'removed':'left');
   queue(s,p,own(s)?'remove':'leave')
  }
+ function stage(t,state,side){
+  if(state!==t.state){
+   t.changes??=[{state:'new',side:'me',at:t.posts[0].at}];
+   t.changes.push({state,side,at:now()});
+   if(t.changes.length>64)t.changes.splice(1,1);
+   t.state=state
+  }
+  t.at=now()
+ }
  function newTicket(s,ref,member,type,text){
   must(types.includes(type)&&validText(text)&&id(ref));
   const t={ref,member,type,state:'new',at:now(),posts:[{text,at:now(),side:'me'}],notes:[]};
@@ -89,13 +98,34 @@ function betaProgram(random,now=Date.now){
   if(internal){must(own(s));t.notes.push({at:now(),text});return}
   const m={side:own(s)?'team':'me',at:now(),text};
   if(p)m.delivery=queue(s,p,'reply',{r:t.ref,text});
-  t.posts.push(m);t.at=m.at;t.state=own(s)?'waiting':'working'
+  t.posts.push(m);stage(t,own(s)?'waiting':'working',m.side)
  }
  function status(s,t,value){
   must(states.includes(value)&&(own(s)||canResolve(s)&&['closed','working'].includes(value)));
   const p=target(s,t);
   if(p)queue(s,p,'state',{r:t.ref,value});
-  t.at=now();t.state=value
+  stage(t,value,own(s)?'team':'me')
+ }
+ // Private triage metadata never travels in a report. A reopened issue
+ // stays with the same membership and ticket even after a trial has ended.
+ function pin(s,t){
+  must(own(s)&&s.tickets.includes(t));t.pinned=!t.pinned
+ }
+ function review(s,filter={},label=()=>'',byTime=false){
+  must(enrolled(s));
+  const members=new Map(s.members.map(m=>[m.token,m]));
+  const q=filter.search?.trim().toLowerCase();
+  const result=s.tickets.filter(t=>{
+   const p=members.get(t.member),e=s.experiment;
+   if(filter.kind&&filter.kind!=='all'&&t.type!==filter.kind)return false;
+   if(filter.arm&&filter.arm!=='all'&&!(p?.opt&&e&&p.run===e.run&&p.arm===filter.arm))return false;
+   if(filter.member&&filter.member!==t.member)return false;
+   if(filter.state&&filter.state!=='all'&&t.state!==filter.state)return false;
+   if(filter.queue==='open'&&t.state==='closed'||filter.queue==='unread'&&!t.unread||filter.queue==='star'&&!t.pinned)return false;
+   if(filter.queue==='mine'&&(t.state==='closed'||(own(s)?(!t.member||!active(s,p)||!['new','working'].includes(t.state)):!['waiting','ready'].includes(t.state))))return false;
+   return !q||('#'+t.ref).includes(q)||label(t,p).toLowerCase().includes(q)||t.posts.some(x=>x.text.toLowerCase().includes(q))
+  });
+  return result.sort((a,b)=>(byTime?0:Number(!!b.pinned)-Number(!!a.pinned))||b.at-a.at)
  }
  // The audience is captured at review. Re-evaluate each grant and the
  // original ticket on dispatch. A later invitation carries a new token.
@@ -199,11 +229,11 @@ function betaProgram(random,now=Date.now){
   }
   if(v.k==='reply'&&validText(v.text)){
    t.posts.push({at:now(),side:own(s)?'me':'team',text:v.text});
-   t.state=own(s)?'working':'waiting'
+   stage(t,own(s)?'working':'waiting',own(s)?'me':'team')
   }else if(v.k==='state'&&states.includes(v.value)&&(!own(s)||['closed','working'].includes(v.value))){
-   t.state=v.value
+   stage(t,v.value,own(s)?'me':'team')
   }else return;
-  t.at=now();t.unread=true
+  t.unread=true
  }
  function ingest(s,key,reports){
   if(!peer(key)||!user(s,key))return;
@@ -221,5 +251,5 @@ function betaProgram(random,now=Date.now){
   return active(s,p)&&(!['trial','seen','done'].includes(o.k)||p.opt)
  }
  return {fresh,parse,own,enrolled,active,user,host,scan,invite,join,leave,submit,reply,status,ingest,
-  types,states,canSubmit,canResolve,allowed,find,audience,dispatch,experiment,consent,trial,measure}
+  types,states,review,pin,canSubmit,canResolve,allowed,find,audience,dispatch,experiment,consent,trial,measure}
 }

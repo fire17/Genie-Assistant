@@ -3276,10 +3276,10 @@
             {
               "id": "R-BETA-PRACTICE",
               "request": "Rehearse the ticket lifecycle on a single phone by switching between simulated management and named testers on the same ticket. Keep synthetic delivery, invitations, drafts, notes and trial counts separate from real participants.",
-              "progress": 88,
+              "progress": 94,
               "quality": "test",
-              "priority": 1,
-              "note": "Rehearsals keep the selected role across all five dock destinations. Chat, wishes, tasks and calls use separate local records for each persona. Command, storage, trial and denial checks passed. Verify keyboard, navigation and long sessions on the target."
+              "priority": 0,
+              "note": "A labeled local inbox remains visible after exiting a rehearsal. Resume the exact ticket as either side, recover prior sample chats by profile and deliberately turn selected text into a ticket. Controller tests cover both languages, restart and editing. Validate visibility, keyboard and back behavior on the phone."
             },
             {
               "id": "R-BETA-PROFILES",
@@ -3308,18 +3308,18 @@
             {
               "id": "R-BETA-TICKETS",
               "request": "Give each participant a durable private ticket, personal replies, staff notes, progress, resolution and reopening, with independent delivery state.",
-              "progress": 65,
+              "progress": 77,
               "quality": "test",
               "priority": 1,
-              "note": "A transactional pilot outbox queues Direct messages with stable IDs. Tests cover offline retry, state transitions and local-only notes. Check two phones, media association, reminders and assignment."
+              "note": "Ticket rows show the latest message and participant. Status history, unopened updates, reopening and a private pin have independent tests. Confirm Direct delivery between phones, media and assignment."
             },
             {
               "id": "R-BETA-REACH",
               "request": "Use the phone to review feedback by person, topic, state and cohort. Reach a reviewed group in private threads with one current recipient per membership.",
-              "progress": 55,
+              "progress": 68,
               "quality": "test",
               "priority": 1,
-              "note": "Filters by ticket type, status and trial. Local membership and group deduplication checks pass. Add semantic links, saved segments, large audience workers and delivery reporting."
+              "note": "Search participant names, ticket numbers and messages. Filter by action due, unread, pin, type, status and cohort. Tests cover private note exclusion, group deduplication and revoked members. Saved segments and large-audience delivery remain open."
             },
             {
               "id": "R-BETA-TRIAL",
@@ -3340,10 +3340,10 @@
             {
               "id": "R-BETA-IMPACT",
               "request": "Follow a wish from the affected UI moment to a proposed change, eligible rollout, actual retest, private impact history and regression alert.",
-              "progress": 10,
+              "progress": 22,
               "quality": "test",
               "priority": 2,
-              "note": "Personal tickets distinguish ready, resolved and reopened. Link release receipts, consented evidence, guided retest, impact and unresolved cohorts next."
+              "note": "A practice wish or sample message can become a reviewed ticket. Both sides can follow state changes and reopen it. Release association, retest evidence and proactive regression alerts remain open."
             }
           ]
         }

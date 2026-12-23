@@ -79,3 +79,35 @@ test('durable transmission: uncertain send retries identical id, account changes
  assert.equal(sent[1],sent[0]);assert.equal(saved.get(a).out.length,0);
  fail=true;assert.equal(await tr.change(s=>api.submit(s,'idea','x')),false);assert.equal(tr.data.tickets.length,0)
 });
+test('manager queue distinguishes opening from responding, supports private pins and searches only public posts',()=>{
+ const {api,owner,client,pass,enroll}=fixture();enroll(true);
+ const report=api.submit(client,'help','Hello');
+ api.submit(client,'idea','חלום');
+ pass(client,owner,b);
+ const t=api.find(owner,report.member,report.ref);
+ const review=f=>api.review(owner,f,()=> 'Maya');
+ assert.equal(review({queue:'mine'}).length,2);
+ t.unread=false;
+ assert.equal(review({queue:'unread'}).length,1);
+ assert.equal(review({queue:'mine'}).length,2);
+ assert.equal(review({search:'maya',kind:'help'})[0],t);
+ assert.equal(review({search:'חלום'}).length,1);
+ assert.equal(review({search:'#'+t.ref})[0],t);
+ api.pin(owner,t);assert.equal(review({})[0],t);
+ api.reply(owner,t,'Internal only',true);
+ assert.equal(review({search:'internal'}).length,0);
+ api.reply(owner,t,'Can you try again?');pass(owner,client,a);
+ assert.equal(review({queue:'mine'}).length,1);
+ assert.equal(review({queue:'star',search:'TRY'})[0],t);
+ assert.equal(report.pinned,undefined);
+ assert.throws(()=>api.pin(client,report));
+ api.status(owner,t,'ready');pass(owner,client,a);
+ assert.equal(api.review(client,{queue:'mine'})[0],report);
+ api.status(client,report,'closed');pass(client,owner,b);
+ assert.equal(review({queue:'open'}).length,1);
+ api.status(client,report,'working');pass(client,owner,b);
+ assert.equal(review({queue:'mine'}).length,2);
+ assert.deepEqual(t.changes.map(x=>x.state),['new','waiting','ready','closed','working']);
+ assert.deepEqual(report.changes,t.changes);
+ api.leave(owner,owner.members[0]);assert.equal(review({queue:'mine'}).length,0)
+});

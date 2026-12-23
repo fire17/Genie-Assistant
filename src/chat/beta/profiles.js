@@ -74,11 +74,43 @@ function betaPlayground(api,random,store,seed={}){
   for(const [i,name] of names.entries())configure(room,{role:'tester',name,arm:i?'B':'A',ideas:true,resolve:true});
   return room
  }
+ // Use the existing practice record, even for rooms created before the inbox.
+ // No client chat bodies, internal notes or transport identities in the summary.
+ function scopeFor(account,program){
+  check(account&&api.own(program)&&program.program);
+  return ['practice-v1',account,program.program]
+ }
+ async function overview(account,program){
+  const generation=sequence;
+  const room=await store(scopeFor(account,program));
+  if(generation!==sequence||session||!room)return null;
+  check(api.own(room.manager)&&Array.isArray(room.profiles));
+  const manager=room.manager,people=new Map(room.profiles.map(p=>[p.id,p]));
+  const identities=new Map(manager.members.map(m=>[m.token,people.get(m.key)]));
+  let unread=0,latest=null,local=null;
+  for(const ticket of manager.tickets){
+   const p=identities.get(ticket.member);
+   if(!p)continue;
+   if(ticket.unread)unread++;
+   if(latest&&latest.at>=ticket.at)continue;
+   const other=api.find(p.client,ticket.member,ticket.ref);
+   latest={name:p.name,id:p.id,at:ticket.at,m:ticket.member,r:ticket.ref,
+    team:ticket.posts.at(-1).side==='team',state:ticket.state,active:api.enrolled(p.client),
+    waiting:!!other?.unread&&api.enrolled(p.client),
+    preview:Array.from(ticket.posts.at(-1).text).slice(0,100).join('')}
+  }
+  for(const p of room.profiles){
+   const last=p.apps?.messages?.at(-1);
+   if(!last||last.contact==='genie'&&p.grants?.agents===false)continue;
+   if(!local||local.at<last.at)local={name:p.name,id:p.id,contact:last.contact,at:last.at}
+  }
+  return {unread,latest,local,total:manager.tickets.length,profiles:room.profiles.length}
+ }
  function close(){session=null;sequence++}
  async function start(account,program,names){
-  check(account&&api.own(program)&&program.program);
+  const scope=scopeFor(account,program);
   close();
-  const generation=sequence,scope=['practice-v1',account,program.program];
+  const generation=sequence;
   let room=await store(scope);
   if(generation!==sequence)return false;
   if(!room){room=create(names);await store(scope,room)}
@@ -136,8 +168,8 @@ function betaPlayground(api,random,store,seed={}){
    genieProfileWorkspace(actor(room,id),access(room,id),op,value,Date.now,seed)
   })
  }
- return {start,select,close,change,save,list,access,workspace,perform,
-  get active(){return !!session},get id(){return session?.id},
+ return {start,overview,select,close,change,save,list,access,workspace,perform,
+  get preview(){return session?.scope[2]==='development-preview'},get active(){return !!session},get id(){return session?.id},
   get data(){return session&&view(session.room,session.id)},
   name:id=>session&&lookup(session.room,id)?.name}
 }
