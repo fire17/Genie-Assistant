@@ -1,5 +1,21 @@
 [
   {
+    "version": 305,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בטריילר של עדכון אחד יש כפתור צפייה אחד, ומספר הגרסה מופיע לצד פקדי הניגון."
+      ],
+      "en": [
+        "Single-release trailers now have one play button and show the release number beside playback controls."
+      ]
+    }
+  },
+  {
     "version": 304,
     "stage": "development",
     "title": {

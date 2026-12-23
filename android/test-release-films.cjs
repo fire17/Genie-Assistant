@@ -68,6 +68,11 @@ async function check(browser,html,media,width,height,dir){
   await p.locator('.rfNext').click();await p.locator('.rfCard').waitFor();
   assert.equal(await p.locator('.rfVersion').textContent(),'Genie 259');
   assert(gets.includes(bad+'.mp4'));
+  await p.locator('.rfSince').selectOption('258');
+  assert.equal(await p.locator('.rfStatus').textContent(),dir==='rtl'?'סרטון מוכן':'Film ready');
+  assert.equal(await p.locator('.rfActions .rfSingle').isVisible(),false);
+  await p.locator('.rfSince').selectOption('256');
+  assert.equal(await p.locator('.rfActions .rfSingle').isVisible(),true);
   await p.locator('.rfLane').selectOption('public');
   await p.waitForFunction(()=>document.querySelector('.rfStatus').textContent.includes('3'));
   assert.equal(catalogs.at(-1),'review');
@@ -79,7 +84,9 @@ async function check(browser,html,media,width,height,dir){
   await p.evaluate(()=>publish('idle',{current:262,installed:262,previous:256,development:true}));
   assert.equal(await p.locator('.rfSince').inputValue(),'259');
   await p.locator('.rfSince').selectOption('261');
-  await p.locator('.rfLatest').waitFor();await p.locator('.rfLatest').click();
+  await p.locator('.rfLatest').waitFor();
+  assert.equal(await p.locator('.rfStatus').textContent(),dir==='rtl'?'תקציר הגרסה':'Release recap');
+  await p.locator('.rfLatest').click();
   await p.locator('.rfVideo').waitFor();
   await p.locator('#releaseBack').click();
   await p.locator('.releaseFilms').waitFor({state:'detached'});

@@ -104,10 +104,8 @@ function createReleaseFilms(l){
   latest.hidden=true;
   actions.append(start);shell.append(headRow,info,actions,latest,watch);
   const hero=body.querySelector('.releaseHero');hero.after(shell);
-  if(all.length>1&&head===state.current){
-   const only=btn(l('רק הגרסה הזו','Just this release'),'rfSingle',()=>run([notes[0]]));
-   actions.append(only)
-  }
+  const only=btn(l('רק הגרסה הזו','Just this release'),'rfSingle',()=>run([notes[0]]));
+  actions.append(only);
   const expanded=new Map(),lifetime=new AbortController();
   function historyRow(row){
    if(!row.open||expanded.has(row))return;
@@ -117,7 +115,10 @@ function createReleaseFilms(l){
   }
   function paint(){
    const list=range(),count=list.filter(n=>items.has(n.version)).length;
-   status.textContent=count?l(count+' סרטונים · '+list.length+' גרסאות',count+' on film · '+list.length+' releases'):
+   only.hidden=!!active||list.length<=1||head!==state.current||!list.includes(notes[0]);
+   const films=count===1?'סרטון אחד':count+' סרטונים';
+   if(list.length===1)status.textContent=count?l('סרטון מוכן','Film ready'):l('תקציר הגרסה','Release recap');
+   else status.textContent=count?l(films+' · '+list.length+' גרסאות',count+' on film · '+list.length+' releases'):
     l('תקציר · '+list.length+' גרסאות','Recap · '+list.length+' releases');
    const ready=available();
    latest.hidden=count>0||!ready.length||!!active;
@@ -160,7 +161,7 @@ function createReleaseFilms(l){
    if(!list.length||disposed)return;
    reset();
    if(row)row.append(watch);else start.hidden=true;
-   watch.hidden=false;latest.hidden=true;
+   watch.hidden=false;only.hidden=latest.hidden=true;
    active={list,index:0,abort:new AbortController(),jobs:new Map(),paused:false,ended:false};
    show(active);
    watch.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
@@ -212,7 +213,7 @@ function createReleaseFilms(l){
   function controlsState(a){
    back.disabled=!a.index&&!a.page;next.disabled=a.ended;
    pause.textContent=a.ended?l('שוב','Replay'):a.paused?l('ניגון','Play'):l('השהיה','Pause');
-   counter.textContent=(a.index+1)+' / '+a.list.length;
+   counter.textContent=a.list.length===1?'Genie '+a.list[0].version:(a.index+1)+' / '+a.list.length;
    if(a.pages.length>1)counter.textContent+=' · '+(a.page+1)+'/'+a.pages.length
   }
   function panel(a){
