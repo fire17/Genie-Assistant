@@ -66,6 +66,14 @@ class Release(unittest.TestCase):
                 operator.publish(SHA)
         self.assertFalse(any('push' in op.args for op in self.git.call_args_list))
 
+    def test_android_only_beta_sources_trigger_a_release(self):
+        # These sources enter through pack.cjs, not the shared web demo.
+        module = operator.ROOT/'src/chat/beta'
+        for src in [*module.glob('*.js'), *module.glob('*.css')]:
+            path = src.relative_to(operator.ROOT).as_posix()
+            self.assertTrue(operator.triggers(WORKFLOW, [path]), path)
+        self.assertFalse(operator.triggers(WORKFLOW, ['src/chat/beta/hub.test.cjs']))
+
     def test_owner_identity_and_sha(self):
         self.gh.side_effect = [json.dumps(PUBLIC), 'reader']
         with self.assertRaises(ValueError):

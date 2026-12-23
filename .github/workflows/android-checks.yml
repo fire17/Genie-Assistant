@@ -250,6 +250,7 @@ jobs:
           node src/chat/test-broadcast-text.cjs
           node android/test-broadcast.cjs
           node android/test-lab-chat.cjs
+          node --test src/chat/beta/*.test.cjs
           node android/test-groups.cjs
   chat-media:
     runs-on: ubuntu-24.04

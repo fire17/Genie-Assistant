@@ -3271,7 +3271,7 @@
               "progress": 86,
               "quality": "test",
               "priority": 1,
-              "note": "Calls remains the outside anchor in both directions. Development previously required enrollment to see Beta. It now exposes setup without creating a real membership. Verify signed phone navigation and settings changes. Web enrollment remains open."
+              "note": "Calls stays at the outside edge. Development exposes setup before enrollment. Standalone Beta UI and logic changes now trigger the signed Android channel, with a release filter test for each packaged source. Verify navigation on the phone. Web enrollment remains open."
             },
             {
               "id": "R-BETA-PRACTICE",

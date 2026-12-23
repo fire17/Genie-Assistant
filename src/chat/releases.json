@@ -1,5 +1,21 @@
 [
   {
+    "version": 299,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בטא שומרת על רצף השיחה גם אחרי היציאה מהסימולציה. אפשר לענות כמנהל, לחזור לבודק, לחפש פניות ולשתף הודעה לדוגמה."
+      ],
+      "en": [
+        "Resume practice tickets after exit, answer as manager, return to the tester, search feedback and turn a sample message into a ticket."
+      ]
+    }
+  },
+  {
     "version": 298,
     "stage": "development",
     "title": {
