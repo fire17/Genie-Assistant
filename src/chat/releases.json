@@ -1,5 +1,21 @@
 [
   {
+    "version": 311,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "Live מעביר למעבדה גם שאלות ובקשות שמופנות אליה ישירות. ברכה לבדה נשארת בטלפון."
+      ],
+      "en": [
+        "Live routes questions and requests addressed directly to the Lab. A greeting alone stays on the phone."
+      ]
+    }
+  },
+  {
     "version": 310,
     "stage": "development",
     "title": {

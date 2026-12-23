@@ -931,6 +931,23 @@ final class PhoneCodexProtocol {
     private static final String POLITE_HE="^(?:בבקשה |(?:בבקשה )?(?:אפשר|(?:האם )?(?:אתה יכול|את יכולה|תוכלי?|יכולה?)) (?:בבקשה )?)";
     private static final String ASK_HE="(?:לב ?קש (?:בבקשה )?מ|לשאול את |(?:למסור|להעביר|לשלוח|לומר|להגיד) ל|לפנות אל |(?:לבדוק|לברר) מול )"
         +"(?:ה?(?:מעבדה|מוח|לאב)|המע בדה) .+";
+    private static final String LAB_GREETING="(?:היי|הי|שלום|הלו|hey|hi|hello) ";
+    private static final String LAB_ADDRESS="^(?:"+LAB_GREETING+")?(?:ה?מעבדה|lab|the lab)(?: |$)";
+    // A name or greeting alone has no authority. Accept a direct check-in
+    // or instruction, never reported speech or a third-person observation.
+    private static boolean labQuestionOrRequest(String input,String s,String body){
+        if(body.matches(".*(?:^| )(?:אל|לא|בלי|אם|אמרתי|אמר[הת]?|שאלתי|שאלה?|ציטוט|בעבר|אתמול|רק בטלפון|not|no|if|said|asked|quote|yesterday|locally only)(?: |$).*"))return false;
+        boolean marked=s.matches(LAB_GREETING+".*")||input.trim().matches("(?i)(?:ה?מעבדה|lab)\\s*[,!:].*");
+        if(s.startsWith("the lab ")||(!marked&&s.startsWith("המעבדה ")&&!body.matches("את(?:ה|ם|ן)? .+")))return false;
+        if(!marked&&body.matches("(?:check|fix|show|display|review) .+"))return false;
+        return body.matches("(?:האם )?את(?:ה|ם|ן)? (?:שם|שומע(?:ת|ים|ות)?(?: אותי| אותנו)?)(?: עכשיו)?")
+            ||(marked&&body.matches("שומע(?:ת|ים|ות)? (?:אותי|אותנו)(?: עכשיו)?"))
+            ||body.matches("(?:מה שלומך|מה חדש|מה מצב (?:הבדיקה|המשימה|העדכון)|מה הסטטוס)")
+            ||body.matches("(?:בבקשה )?(?:תבדקי?|תתקן|תתקני|תציגי?|תשלחי?|תראי?|תעני|תענה) .+")
+            ||body.matches(POLITE_HE+"(?:לבדוק|לתקן|להציג|לשלוח|להראות|לענות) .+")
+            ||body.matches("(?:are you there|(?:can|do) you hear (?:me|us)(?: now)?|what is the status)")
+            ||body.matches("(?:(?:could|can) you )?(?:please )?(?:check|fix|show|send|display|review) .+");
+    }
     private static String normalizeAction(String text){
         return text.toLowerCase(Locale.ROOT).replace('’','\'').replaceAll("[\\s,.:;!?־]+"," ").trim();
     }
@@ -952,13 +969,16 @@ final class PhoneCodexProtocol {
             &&!s.matches(".* (?:אלא|לא|בלי|במקום)(?: |$).*");
         if(!correction&&s.matches("^(?:no|not|לא)(?: |$).*"))return false;
         if(!permitsLab(correction?s.substring("לא ".length()):s))return false;
+        String body=s.replaceFirst(LAB_ADDRESS,"");
+        boolean vocative=!s.equals(body);
+        if(vocative&&!labQuestionOrRequest(input,s,body))return false;
         String prefix="^(?:please |בבקשה |אפשר |אפשר בבקשה |can you |could you )?";
         boolean addressed=s.matches(prefix+"(?:"+ASK+" (?:את |עם |מול |אל )?"+DEST+"|(?:send|pass|forward|relay) (?:this |it )?to "+DEST+
             "|(?:ת?שלחי?|תעבירי?|העבר|מסור) (?:את זה |את הבקשה |את ההערה |את המשימה )ל(?:ה)?(?:מעבדה|מוח|לאב))(?: .*|$)");
         boolean delegate=s.matches(prefix+DELEGATE+" (?:to |אל )?"+DEST+"(?: .*|$)")
             ||(s.matches(prefix+DELEGATE+"(?: (?:this|that|the task|לתקן|לבדוק|לשפר|להוסיף|לברר|לפתח|לשנות|את זה|כדי|של)(?: .*|$)|$)")
                 &&!s.matches(".* (?:to|אל|עבור) (?!"+DEST+"(?: |$)).*"));
-        if(addressed||delegate||correction||s.matches(POLITE_HE+ASK_HE))
+        if(addressed||delegate||correction||vocative||s.matches(POLITE_HE+ASK_HE))
             return !directOnly||!s.matches(".*(?:\\band\\b|\\balso\\b|\\bboth\\b|\\bhere\\b| (?:וגם|ו?כאן|פה|אצלי|בעצמך|ות[א-ת]+|ו(?:להציג|להראות|לצייר|לכתוב|לנתק|לסיים))(?: |$)).*");
         if(directOnly)return false;
         return s.matches(POLITE_HE+"(?:להציג|לצייר|להראות|לכתוב) .+ ו(?:גם )?"+ASK_HE)
@@ -968,7 +988,7 @@ final class PhoneCodexProtocol {
 
     static boolean fallbackAllowed(String input){
         String s=normalizeAction(input);
-        return permitsLab(s)&&!s.matches("^(?:no|not|לא)(?: |$).*")
+        return permitsLab(s)&&!s.matches(LAB_ADDRESS+".*")&&!s.matches("^(?:no|not|לא)(?: |$).*")
             &&!s.matches(".*(?:^| )(?:show|display|draw|emoji|hang up|end live|different color|another color|ת?ציגי?|תראי?|ת?ציירי?|תנתקי?|תסיימי?|אימוג[׳']?י|צבע|תסגרי?)(?: |$).*");
     }
     // Single-use, isolated tool thread on the existing stdio connection.

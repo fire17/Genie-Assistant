@@ -700,14 +700,26 @@ public final class PhoneCodexTest {
             if(!PhoneCodexProtocol.labIntent(remote)||!PhoneCodexProtocol.directLab(remote))throw new AssertionError(remote);
         }
         String split="אתה יכול לב קש מהמע בדה שתבדוק את החיפוש?";
-        for(String remote:new String[]{split,"את יכולה לבקש מהמעבדה שתציג עיגול?",
+        String greeting="שלום מעבדה, את שומעת אותנו?";
+        for(String remote:new String[]{greeting,"היי מעבדה, אתם שומעים אותי עכשיו?","מעבדה את שם",
+                "מעבדה, שומעת אותנו?","הלו מעבדה שומעים אותי",
+                "המעבדה, תוכלי לבדוק את התפריט?","מעבדה, תציגי בבקשה ריבוע","שלום מעבדה מה מצב הבדיקה",
+                "Hello Lab, can you hear us?","Lab, please check the menu","Lab, are you there?",
+                split,"את יכולה לבקש מהמעבדה שתציג עיגול?",
                 "תוכל בבקשה לבקש מהמעבדה משוב","תוכלי לשאול את המעבדה מתי הבדיקה תסתיים",
                 "את יכולה לב קש מהמעבדה קיצור","תוכלי לבקש בבקשה מהמע בדה לבדוק חיפוש",
                 "אפשר לבקש מהמעבדה לבדוק את הגלילה","בבקשה תוכל להעביר למעבדה דיווח על התפריט",
                 "אתה יכול להגיד למוח תודה","לא, המעבדה צריכה להציג משולש"}){
             if(!PhoneCodexProtocol.labIntent(remote)||!PhoneCodexProtocol.directLab(remote))throw new AssertionError(remote);
         }
-        for(String local:new String[]{"את יכולה להציג לב","אתה יכול לבקש ממני עזרה במעבדה",
+        for(String local:new String[]{"מעבדה","שלום מעבדה","היי, מעבדה!","המעבדה שומעת אותי?",
+                "המעבדה תבדוק את הדוגמה מחר","המעבדה תציג את התוצאות","the Lab check was completed","Lab check passed",
+                "מעבדה, אל תשלחי כלום","מעבדה תציגי עיגול בעצם לא","מעבדה, תבדקי את זה רק כאן",
+                "המעבדה אמרה לשאול את המעבדה מחר","המעבדה שאלה אם שמעת אותנו","מעבדה, את שומעת אותנו, שאלתי קודם",
+                "היי, מעבדה, ״תבדקי מחר״","מה אם מעבדה תציג ריבוע","תכתוב היי מעבדה את שם",
+                "hi Lab","the Lab","the Lab said to ask the Lab","Lab, please check this, never mind",
+                "Lab, can you hear us, I asked yesterday","Lab, ‘can you hear me?’","hey Lab do not respond",
+                "את יכולה להציג לב","אתה יכול לבקש ממני עזרה במעבדה",
                 "אתה יכול להסביר איך לבקש מהמעבדה עזרה","אם תוכל לבקש מהמעבדה משהו מה תבחר",
                 "תוכלי לא לבקש מהמעבדה בדיקה","את יכולה לבקש מהמעבדה בדיקה בעצם לא",
                 "אתה יכול לב קש מהמע בדה עזרה בלי להעביר","את יכולה לבקש מהמעבדה",
@@ -721,6 +733,8 @@ public final class PhoneCodexTest {
                 "תוכל לבקש מהמעבדה ריבוע ולהציג כאן עיגול"}){
             check(PhoneCodexProtocol.labIntent(mixed)&&!PhoneCodexProtocol.directLab(mixed));
         }
+        for(String mention:new String[]{"שלום מעבדה","המעבדה אמרה לבדוק את התפריט","the Lab","Hey lab, I asked for help"})
+            check(!PhoneCodexProtocol.fallbackAllowed(mention));
         // Captions, even with a complete address, cannot start a task. Only the
         // unique typed handoff forwards the original request, never its context.
         events.clear();
@@ -730,11 +744,14 @@ public final class PhoneCodexTest {
             .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","user","text",split)))
             .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text",split)))
             .packet(handoff("ask",split)).packet(handoff("ask",split))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","user","text",greeting)))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text",greeting)))
+            .packet(handoff("check",greeting)).packet(handoff("check",greeting))
             .packet(event("thread/realtime/closed",obj("threadId",THREAD)));
         polite.server().live(owner(),CWD,model,sdp,null,new PhoneCodexProtocol.Live(),(k,v)->{
             if("live-request".equals(k)||"handoff".equals(k))events.add(k+v);
         },host);
-        check(events.equals(Collections.singletonList("live-request"+split))&&polite.nth("thread/start",2)==null);
+        check(events.equals(Arrays.asList("live-request"+split,"live-request"+greeting))&&polite.nth("thread/start",2)==null);
         events.clear();
         Wire local=new Wire().prepare().recheck(limits()).result(obj());
         int cleanupId=local.seq+3; // executor, turn, unsubscribe
