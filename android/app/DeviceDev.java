@@ -354,6 +354,17 @@ final class DeviceDev {
                     }catch(Exception e){d.talk.stop();reply.complete(null);}
                 }else if(op.startsWith("bulletin.")){
                     String line=DevBulletin.decode(op);
+                    // Reserved delivery status on the existing authenticated notice channel.
+                    // Never display the request id or turn a notice into a reply.
+                    final String delivered="Lab received #";
+                    if(line.startsWith(delivered)){
+                        try{
+                            DeviceDevLive call=d.owner.devLive;
+                            boolean ok=call!=null&&call.received(id,line.substring(delivered.length()));
+                            reply.complete(new View(new JSONObject().put("ok",ok),null));
+                        }catch(Exception e){reply.complete(null);}
+                        return;
+                    }
                     if(line.isEmpty()||!d.owner.devPage.base()||d.lastBulletin>0&&now()-d.lastBulletin<800){
                         reply.complete(null);return;
                     }

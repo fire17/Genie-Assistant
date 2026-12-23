@@ -145,6 +145,7 @@
     info.textContent=t('שיחה פעילה עד לסיום או יציאה מג׳יני.','Live ends when you stop or leave Genie.');
     if(current.allowCaptions)info.append(t(' תמלול שני הצדדים משותף עם המפתח דרך Lab.',
      ' Both sides of the conversation are shared as text with the developer via Lab.'));
+    if(current.auto)info.append(t(' בקשות מחוץ לכלים המקומיים מועברות אוטומטית למפתח.',' Requests beyond local tools go to the developer automatically.'));
     panel.append(endButton('deviceDevLiveEnd'));
     return panel
    }
@@ -155,18 +156,29 @@
    }
    info.textContent=t('הקול שלך יישלח ל־OpenAI דרך Codex. תמלול זמני יוצג כאן עד לסיום או יציאה מג׳יני.',
     'Your microphone goes to OpenAI via Codex. Live captions appear here until you stop or leave Genie.');
-   function option(id,text){
+   function option(id,text,change){
+    let checked=false;
     const button=make('button',id,text);
     button.setAttribute('role','checkbox');button.setAttribute('aria-checked','false');
-    button.onclick=e=>{if(local(e)&&!current)button.setAttribute('aria-checked',String(!checked()))};
+    button.onclick=e=>{
+     if(!local(e)||current)return;
+     checked=!checked;button.setAttribute('aria-checked',String(checked));change?.(checked)
+    };
     panel.append(button);
-    function checked(){return button.getAttribute('aria-checked')==='true'}
-    return checked
+    return ()=>checked
    }
    const video=caps&2&&appActive()?option('deviceDevLiveVideo',t('לשתף עם OpenAI את חלון ג׳יני, כולל הודעות גלויות','Share the Genie window with OpenAI, including visible messages')):()=>false;
    const allowLab=!!(caps&4),allowCaptions=canRelay(caps);
-   if(allowLab)info.append(t(' פעולות מתבצעות בטלפון. רק בקשה מפורשת למעבדה תישלח כמשימה (עד 400 תווים או אימוג׳י). ייתכן שהתשובות יוקראו.',
-    ' Actions run on this phone. Only explicit Lab requests become tasks (up to 400 characters or an emoji). Replies may be read aloud.'));
+   const policy=make('span');
+   const explicit=t(' פעולות מתבצעות בטלפון. רק בקשה מפורשת למעבדה תישלח כמשימה (עד 400 תווים או אימוג׳י). ייתכן שהתשובות יוקראו.',
+    ' Actions run on this phone. Only explicit Lab requests become tasks (up to 400 characters or an emoji). Replies may be read aloud.');
+   if(allowLab){policy.textContent=explicit;info.append(policy)}
+   const auto=allowCaptions&&typeof host.deviceDevLiveStartAuto==='function'?
+    option('deviceDevLiveAuto',t('העברה אוטומטית למפתח של בקשות מחוץ לכלים המקומיים בשיחה הזו בלבד',
+     'Auto-forward requests beyond local tools to the developer for this session only'),on=>{
+      policy.textContent=on?t(' בקשות אלו יישלחו למפתח כמשימות דרך Lab. ייתכן שהתשובות יוקראו.',
+       ' These requests go to the developer as Lab tasks. Replies may be read aloud.'):explicit
+     }):()=>false;
    if(allowCaptions)info.append(make('span','deviceDevLiveDisclosure',t(
     'בזמן Live תמלול שני הצדדים נשלח ישירות למפתח דרך חיבור ה־Lab המקושר. התמלול החלקי הוא תצוגה מקדימה, ואחריו נשלח הנוסח הסופי.',
     'While Live is active, captions from both sides go directly to the developer as text over your paired Lab connection. Partial captions are previews, followed by the final transcript.')));
@@ -183,11 +195,11 @@
      if(state!=='active'||sheet.querySelector('#releaseDevelopment')?.getAttribute('aria-checked')!=='true'||!ready())return blocked('blocked');
      if(!permitted())return blocked('screen');
      const allowVideo=video(),needed=1|(allowVideo?2:0)|(allowLab?4:0),fresh=capability();
-     if((fresh&needed)!==needed||!!(fresh&4)!==allowLab||canRelay(fresh)!==allowCaptions){
+     if((fresh&needed)!==needed||!!(fresh&4)!==allowLab||canRelay(fresh)!==allowCaptions||auto()&&typeof host.deviceDevLiveStartAuto!=='function'){
       panel.replaceWith(card());return blocked('review')
      }
      if(allowVideo&&!canFrame())return blocked('video');
-     start(allowVideo,allowLab,allowCaptions)
+     start(allowVideo,allowLab,allowCaptions,auto())
     }catch{stopLive();blocked('live-start')}
    };
    panel.append(begin);
@@ -215,7 +227,7 @@
    s.toolStatus.textContent='';delete s.toolStatus.dataset.code
   }
   const stages=new Map([
-   ['pending',['ממתין למעבדה','Queued']],['accepted',['הגיע למעבדה','Received by Lab']],['returned',['חזרה תשובה','Returned']],
+   ['pending',['ממתין למעבדה','Queued']],['accepted',['התקבל בקישור','Accepted by link']],['returned',['חזרה תשובה','Returned']],
    ['expired',['פג הזמן','Expired']],['failed',['נכשל','Failed']]
   ]);
   function showRoute(s,route){
@@ -224,7 +236,7 @@
    s.volume.textContent='♪ '+name;s.volume.dataset.route=route;
    s.volume.setAttribute('aria-label',t('עוצמת מדיה ב־Android','Android media volume')+' · '+name)
   }
-  function start(video,lab,allowCaptions){
+  function start(video,lab,allowCaptions,auto){
    const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
    const head=make('div','deviceDevLiveHead'),proofs=make('div','deviceDevLiveProofs');
    const move=make('button','deviceDevLiveDock'),status=make('bdi','deviceDevLiveStatus',t('מתחברים…','Connecting…'));
@@ -238,7 +250,7 @@
    localText.setAttribute('role','status');localText.setAttribute('aria-label',t('תוצאה מקומית של Codex','Local Codex result'));
    answer.setAttribute('role','status');answer.setAttribute('aria-label',t('תשובה מהמעבדה','Lab answer'));
    const relay=allowCaptions?make('bdi','deviceDevLiveRelay'):null;
-   const s=current={id,video,lab,allowCaptions,relay,receipts:0,localProof,labProof,head,proofs,status,caption,reply,volume,handoff,answer,toolStatus,localText,count:0,sheet:by('releaseSheet')};
+   const s=current={id,video,lab,allowCaptions,auto,relay,receipts:0,localProof,labProof,head,proofs,status,caption,reply,volume,handoff,answer,toolStatus,localText,count:0,sheet:by('releaseSheet')};
    if(typeof host.deviceDevLiveVolume==='function'){
     showRoute(s,'unknown');volume.setAttribute('aria-live','polite');
     volume.onclick=e=>{
@@ -270,7 +282,8 @@
    expanded=false;renderBar();bar.prepend(head);bar.append(proofs);
    by('deviceDevLiveCard')?.replaceWith(card());
    s.connect=setTimeout(()=>{if(current===s){tap('timeout');stopLive();failed('timeout')}},45000);
-   if(allowCaptions)host.deviceDevLiveStartWithCaptions(id,video,lab);
+   if(auto)host.deviceDevLiveStartAuto(id,video,lab);
+   else if(allowCaptions)host.deviceDevLiveStartWithCaptions(id,video,lab);
    else host.deviceDevLiveStart(id,video,lab)
   }
   function captionLine(s,line,text){
@@ -325,6 +338,16 @@
    if(kind==='local-handoff'&&['start','steer'].includes(text)){
     s.turns=(s.turns||0)+1;
     s.status.textContent=(text==='start'?t('משימה ב־Codex','Codex task'):t('המשך ב־Codex','Codex follow-up'))+' · '+s.turns;
+    return
+   }
+   // Delivery is a receipt, never an answer. Keep the pending emoji so
+   // only a matching return can verify it and a timeout still expires it.
+   if(kind==='lab-delivered'&&s.lab){
+    if(text==='emoji'&&s.pending)s.labProof.show('delivered','',t('הגיע למפתח','At developer'));
+    if(text==='task'&&s.handoff.dataset.step==='accepted'){
+     s.handoff.dataset.step='delivered';
+     s.handoff.textContent=t('משימה ','Task ')+s.count+' · '+t('הגיע למפתח','Developer received')
+    }
     return
    }
    // Delegation status never creates, satisfies or replaces emoji proof.

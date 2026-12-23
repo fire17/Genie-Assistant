@@ -689,14 +689,15 @@ public final class PhoneCodexTest {
         blocked("invalid",()->new Wire().init().server().live(owner(),CWD,model,sdp,"",new PhoneCodexProtocol.Live(),sink,host));
         for(String local:new String[]{"show a heart","show the word lab","never ask the lab","do not send to the lab",
                 "תציגי לב סגול","לא להעביר למעבדה","תבקשי ממני להראות לב","תציגי את המילה מעבדה",
-                "did you ask the lab","ask the lab for a change, never mind","תשאלי את המעבדה בעצם לא",
+                "delegate this to someone else","תעשי דלגציה לדנה","אל תעשי דלגציה","did you ask the lab","ask the lab for a change, never mind","תשאלי את המעבדה בעצם לא",
                 "איך אפשר לבקש מהמעבדה עזרה","רק כאן בלי המעבדה","אל תשאלי את המעבדה","לא לשלוח למעבדה","תציגי לב","תגידי לו שזה עבד","show this quote: “ask the lab”"}){
             check(!PhoneCodexProtocol.labIntent(local));
         }
         for(String remote:new String[]{"ask the lab for a heart","tell the brain about the bug",
                 "תבקשי מהמעבדה להציג לב","תגיד למעבדה תודה","תעבירי למוח בקשה","תשאלי את המעבדה מה לא הסתיים",
-                "תעשה דלגציה למעבדה","תבדקי מול המעבדה אם יש עדכון","delegate to the lab to review this feature"}){
-            check(PhoneCodexProtocol.labIntent(remote)&&PhoneCodexProtocol.directLab(remote));
+                "תעשי דלגציה לתקן את החיפוש","תעבירי למעבדה לתקן בלי לשנות את הצבע","תשלחי אל המעבדה שאלה",
+                "delegate this task","send this to the Lab for review","תעשה דלגציה למעבדה","תבדקי מול המעבדה אם יש עדכון","delegate to the lab to review this feature"}){
+            if(!PhoneCodexProtocol.labIntent(remote)||!PhoneCodexProtocol.directLab(remote))throw new AssertionError(remote);
         }
         events.clear();
         Wire local=new Wire().prepare().recheck(limits()).result(obj());
@@ -733,6 +734,28 @@ public final class PhoneCodexTest {
         String prompt=followup.nth("thread/start",3).getString("developerInstructions");
         check(prompt.contains("🔵")&&!prompt.contains("🔒")&&!prompt.contains("show a blue circle"));
         check(followup.nth("thread/start",3).getJSONArray("dynamicTools").length()==3);
+        events.clear();
+        for(String deny:new String[]{"do not delegate this","אל תעבירי כלום","show an emoji","תציגי לב","עוד צבע","local only","never mind"})
+            check(!PhoneCodexProtocol.fallbackAllowed(deny));
+        PhoneCodexProtocol.DevEmoji automatic=new PhoneCodexProtocol.DevEmoji(){
+            public boolean pairedReplies(){return true;}
+            public boolean autoLab(){return true;}
+            public boolean show(String tool,String text){events.add(tool+" "+text);return true;}
+        };
+        for(boolean optIn:new boolean[]{false,true}){
+            events.clear();
+            Wire auto=new Wire().prepare().recheck(limits()).result(obj())
+                .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+                .packet(handoff("build","fix the search layout")).result(executor()).result(obj("turn",obj("id","dev-turn")))
+                .packet(emoji("remote-icon",lab,"🌸"));
+            for(int i=0;i<2;i++)auto.packet(event("item/tool/call",obj("threadId",EXEC,"turnId","dev-turn","tool","send_to_agent",
+                "callId","auto-"+i,"arguments",obj("agent","genie","message","fix search"))).put("id","auto-"+i));
+            auto.packet(event("thread/realtime/closed",obj("threadId",THREAD)));
+            auto.server().live(owner(),CWD,model,sdp,null,new PhoneCodexProtocol.Live(),(k,v)->{},optIn?automatic:host);
+            check(auto.nth("thread/start",2).getJSONArray("dynamicTools").length()==(optIn?4:3));
+            check(auto.response("remote-icon").has("error"));
+            check(optIn?events.equals(Arrays.asList("send_to_agent fix search")):events.isEmpty());
+        }
         events.clear();
         Wire stale=new Wire().prepare().recheck(limits()).result(obj())
             .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))

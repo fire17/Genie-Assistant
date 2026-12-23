@@ -16,7 +16,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     private final String key;
     private final DevLiveProof proof;
     private final DevMedia media;
-    private final boolean lab;
+    private final boolean lab,auto;
     private final DevCaptions direct,spoken;
     private final Runnable purge=this::purgeCaptions;
     private void purgeCaptions(){
@@ -53,7 +53,9 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     private long speechStart;
     private static long now(){return SystemClock.elapsedRealtime();}
 
-    private DeviceDevLive(GenieSurface owner,PhoneProviders provider,String key,long lease,boolean lab,boolean captions){
+    @Override public boolean autoLab(){return auto&&pairedReplies();}
+    private DeviceDevLive(GenieSurface owner,PhoneProviders provider,String key,long lease,boolean lab,boolean captions,boolean auto){
+        this.auto=auto;
         this.owner=owner;this.provider=provider;this.key=key;this.lease=lease;
         direct=lab&&captions?new DevCaptions():null;
         spoken=direct==null?null:new DevCaptions();
@@ -72,6 +74,9 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         return (provider.devReady()?1:0)|4|8;
     }
     static void start(GenieSurface s,PhoneProviders provider,String key,boolean video,boolean lab,boolean captions){
+        start(s,provider,key,video,lab,captions,false);
+    }
+    static void start(GenieSurface s,PhoneProviders provider,String key,boolean video,boolean lab,boolean captions,boolean auto){
         if(key==null||!key.matches("[0-9a-f]{32}"))return;
         long id=DeviceDev.lease();
         if(video||id==0||s.devLive!=null||(ready(s,provider)&1)==0||!s.releaseReady()||
@@ -81,7 +86,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
             send(s,key,"failed","blocked",0);return;
         }
         DeviceDev.stopTalk(s);
-        DeviceDevLive call=new DeviceDevLive(s,provider,key,id,lab,captions);
+        DeviceDevLive call=new DeviceDevLive(s,provider,key,id,lab,captions,auto);
         s.devLive=call;
         DeviceDev.reportLive(id,"connecting","none");
         try{call.media.open();provider.devStart(key,call);}catch(RuntimeException e){call.stop("failed");}
@@ -244,6 +249,24 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
             send(owner,key,"lab-pending",symbol,0);
         }else return false;
         speechStart=0;
+        return true;
+    }
+    // A matching, authenticated developer receipt is independent of the final
+    // answer. Polling, captions and ordinary bulletins never acknowledge work.
+    private String taskReceived="",symbolReceived="";
+    boolean received(long id,String request){
+        if(!allowed()||id!=lease||!pairedReplies()||!listening||ending||!request.matches("[0-9a-f]{16}"))return false;
+        long at=now();
+        boolean symbol=proof.valid(id,at)&&proof.request().equals(request);
+        if(symbol){
+            if(symbolReceived.equals(request))return false;
+            symbolReceived=request;
+        }else{
+            if(!pendingId.equals(request)||!"accepted".equals(handoffPhase)||at>=deadline||taskReceived.equals(request))return false;
+            taskReceived=request;
+        }
+        send(owner,key,"lab-delivered",symbol?"emoji":"task",0);
+        provider.devResult(key,"The Lab received the request. The answer is pending.",false);
         return true;
     }
     JSONObject command(long id,String op)throws Exception{

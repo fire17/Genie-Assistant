@@ -3881,26 +3881,26 @@
             {
               "id": "R-DEV-LIVE-TOOL",
               "request": "Prove a live model can invoke a local emoji display tool during speech, separately from delegated actions. Support explicit display of text and ending the current Live session. Indicate real tool execution separately from model claims.",
-              "progress": 92,
-              "quality": "test",
+              "progress": 94,
+              "quality": "good",
               "priority": 0,
-              "note": "Multiple local symbol actions ran on a physical phone without a Lab task. The isolated tool executor now sees up to eight recent symbols from successful local displays in the same session, cleared after 90 seconds of inactivity. Verify color corrections, text and hang-up on device."
+              "note": "A local symbol and a separate Lab request worked in one spoken turn on a physical device. Recent confirmed symbols are available only within that session. Verify corrections, local text, and hang-up again."
             },
             {
               "id": "R-DEV-LIVE-LAB",
-              "request": "Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent. Show each regular Live delegation as a native event, distinguishing local acceptance, actual Lab receipt and reply. Keep Lab delivery independent of local tool errors. Show deliberate single-symbol replies to a typed task with distinct attribution.",
+              "request": "Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent. Show each regular Live delegation as a native event, distinguishing local acceptance, actual Lab receipt and reply. Keep Lab delivery independent of local tool errors. Show deliberate single-symbol replies to a typed task with distinct attribution. Let Live know when the paired developer receives a task, separately from its result.",
               "progress": 96,
               "quality": "good",
               "priority": 0,
-              "note": "A separate Lab symbol request, matched return and original voice acknowledgment followed local-only actions in one real phone session. Verify simultaneous local and Lab requests in one utterance and reconnection."
+              "note": "Verified a mixed request with a matching paired emoji return and an original voice response on a real device. New receipt status is keyed to a pending request, distinct from link acceptance and final answer. Verify receipt timing and recovery on device."
             },
             {
               "id": "R-DEV-LIVE-CONTEXT",
               "request": "Support scoped real-time delegation of relevant transcript excerpts and later optional audio with separate consent. Forward explicit delegated requests to the active developer and return a short spoken and written response. Keep actions local by default. Only a current explicit request to involve the Lab may create a delegated task, even while both caption streams are shared.",
-              "progress": 88,
+              "progress": 91,
               "quality": "test",
               "priority": 1,
-              "note": "Only explicit current requests to involve the Lab enable delegation. Protocol checks cover free-form questions and development requests in English and Hebrew, including negation, cancellations and mentions. Verify natural follow-ups on device. Keep optional audio separate."
+              "note": "Explicit free-form questions and development requests go to the Lab. Tests cover Hebrew, English, cancellation, optional fallback and ordinary local calls. Some spoken requests previously triggered a local action without reaching the developer. Check real free-form receipt, reply and reconnect."
             },
             {
               "id": "R-DEV-LIVE-VISUAL",
@@ -3912,11 +3912,11 @@
             },
             {
               "id": "R-DEV-LIVE-ROUTE",
-              "request": "Classify visual requests separately from feature development, then optionally route development to the authorized on-device Codex harness.",
-              "progress": 0,
-              "quality": "unrated",
+              "request": "Classify visual requests separately from feature development, then optionally route development to the authorized on-device Codex harness. Allow a separate optional mode during developer Live for handing unsupported tasks to the paired Lab.",
+              "progress": 34,
+              "quality": "test",
               "priority": 2,
-              "note": "Deferred until visual editing is accepted. Consider a separate opt-in for routing longer requests. Never infer permission to involve the Lab from task complexity."
+              "note": "A session opt-in lets Live request Lab assistance for concrete work outside its phone tools. Explicit requests remain the default. The option never activates from a transcript alone or a timeout. Verify routing on device. Local visual editing and autonomous feature development remain separate future work."
             },
             {
               "id": "R-DEV-TIMING",

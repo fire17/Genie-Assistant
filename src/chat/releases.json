@@ -1,5 +1,21 @@
 [
   {
+    "version": 298,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "Live מציגה אישור מהמעבדה לפני התשובה. אפשר לבחור להעביר גם בקשות שחורגות מהכלים המקומיים בשיחה הנוכחית."
+      ],
+      "en": [
+        "See when the Lab receives a request. Optionally forward tasks beyond local tools for this Live session."
+      ]
+    }
+  },
+  {
     "version": 297,
     "stage": "development",
     "title": {

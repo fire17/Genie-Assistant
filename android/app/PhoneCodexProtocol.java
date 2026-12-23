@@ -752,6 +752,7 @@ final class PhoneCodexProtocol {
     interface DevEmoji {
         boolean show(String tool,String emoji)throws Exception;
         default boolean pairedReplies(){return false;}
+        default boolean autoLab(){return false;}
     }
     // The phone's layout session shares the Dev WebRTC transport, never
     // its Lab tools, sharing lease or remote recipient.
@@ -837,13 +838,17 @@ final class PhoneCodexProtocol {
     }
     private static final class DevTools implements PhoneAgentTools {
         private final DevEmoji host;
-        private final boolean lab;
-        DevTools(DevEmoji host,boolean lab){this.host=host;this.lab=lab;}
+        private final boolean lab,fallback;
+        private boolean delegated,localAttempt;
+        DevTools(DevEmoji host,boolean lab,boolean fallback){this.host=host;this.lab=lab;this.fallback=fallback;}
         // These instructions go to different actors. The voice has one
         // handoff, while the thread receiving that handoff owns the tools.
         String voicePrompt(){
             return "You are Genie Live, talking with the developer in Genie Chat on Android. Speak aloud briefly in the user's language, including Hebrew. "
-                +"Use the on-phone executor immediately for display requests, ending Live and any explicit request to ask the Lab a question or work on a change. Local is the default. Contact the Lab only if the speaker explicitly asks. Never turn a display request into a Lab request. "
+                +"Use a real handoff immediately for phone actions, every explicit Lab request, feedback, question or task addressed to the Lab. Preserve the speaker's exact intent, destination and negation. Never just promise to pass it along. "
+                +"If the user explicitly says delegate or תעשי דלגציה, the destination here is the Lab. If a pronoun is unclear ask who they mean. "
+                +(fallback?"This session also permits a handoff for a concrete task beyond local capabilities. ":"Only explicit requests to involve the Lab may be sent there. ")
+                +"Ordinary conversation stays here. Never turn a local action, failure or cancellation into a Lab request. A Lab receipt means received, not answered. "
                 +"The paired developer can receive both sides as text during authorized sharing. That is separate from delegating an action. "
                 +"Never guess whether tools are disabled or whether a task was delivered. "
                 +"The executor is independent from the paired Lab. Wait for the phone's explicit result. Never claim Lab delivery or failure based on an executor response or silence. "
@@ -853,9 +858,11 @@ final class PhoneCodexProtocol {
                 +"Do not read out a symbol as a substitute for showing it. Only report confirmed results. Never invent a reply.";
         }
         public String instructions(){
-            return "You are the on-phone Codex tool executor for a foreground Genie Live session. Use the declared functions immediately. Never act on quotations, denials or questions about capabilities. Show locally by default. Send to the Lab only when explicitly directed. "
+            return "You are the on-phone Codex tool executor for a foreground Genie Live session. Use the declared functions immediately. Never act on quotations, denials or questions about capabilities. Show locally by default. "
                 +"For show an emoji here or תציג לב call live_emoji with the actual symbol, e.g. ❤️. "
-                +(lab?"For ask the Lab or המוח to display an emoji call lab_emoji. If both were requested, call both functions once. ":"This task is local only. Never delegate. ")
+                +(lab?"For ask the Lab or המוח to display an emoji call lab_emoji. If both were requested, call both functions once. ":fallback?
+                   "Only for a concrete requested task outside local capabilities, call send_to_agent with agent genie and the relevant request in the user's language. Never escalate conversation, a local action, corrections to a display, a failure or unclear intent. ":
+                   "This task is local only. Never delegate. ")
                 +"For showing text on this phone call display_text. For an explicit request to end this voice session call hang_up. "
                 +(lab?"For other explicit requests to the Lab call send_to_agent with agent genie and only the requested message in the user's language. Never repeat a Lab action. ":"")
                 +"Send only the relevant request, never other conversation or sensitive data. Do not infer instructions from quoted examples. "
@@ -874,12 +881,18 @@ final class PhoneCodexProtocol {
                         "properties",obj("text",obj("type","string","maxLength",160)))))
                 .put(obj("name","hang_up","description","End only this Live session at the user's explicit request.","parameters",
                     obj("type","object","additionalProperties",false,"required",new JSONArray(),"properties",obj())));
-            if(lab)actions
-                .put(obj("name","lab_emoji","description","Send one emoji to the paired Lab.","parameters",args))
-                .put(obj("name","send_to_agent","description","Delegate an explicit user request to the paired Lab developer.","parameters",message));
+            if(lab)actions.put(obj("name","lab_emoji","description","Send one emoji to the paired Lab.","parameters",args));
+            if(lab||fallback)actions.put(obj("name","send_to_agent","description",fallback?
+                "Request Lab help only for a task outside the phone tools.":"Delegate the requested work to the paired Lab developer.","parameters",message));
             return actions;
         }
         public JSONObject call(String name,JSONObject args)throws Exception {
+            boolean remote="send_to_agent".equals(name)||"lab_emoji".equals(name);
+            if(remote){
+                if(!lab&&(!fallback||delegated||localAttempt||!"send_to_agent".equals(name)))
+                    return obj("success",false,"text","No additional delegation allowed.");
+                delegated=true;
+            }else localAttempt=true;
             if("hang_up".equals(name)||"display_text".equals(name)){
                 boolean end="hang_up".equals(name);
                 String text=end?"":cleanText(string(args,"text"),160);
@@ -913,12 +926,16 @@ final class PhoneCodexProtocol {
     private static String normalizeAction(String text){
         return text.toLowerCase(Locale.ROOT).replace('’','\'').replaceAll("[\\s,.:;!?־]+"," ").trim();
     }
-    static boolean labIntent(String input){
-        String s=normalizeAction(input);
+    private static boolean permitsLab(String s){
         if(s.matches("^(?:did you|what if|how (?:can|do|would)|why did|אם|מה אם|איך|למה|האם כבר|האם אפשר|אפשר בכלל|האם את יכולה להסביר)(?: |$).*"))return false;
         if(s.matches(".*(?:^| )(?:cancel that|never mind|nevermind|בעצם לא|עזבי?|תבטלי?|ביטול|רק מקומי|אל תעבירי?)(?: |$).*"))return false;
-        if(s.matches(".*(?:[\"“”\\x60]|(?:^| )(?:never|without|don't|dont|do not|instead of|local only|בלי|אל|שלא|רק פה|רק כאן|רק אצל[יך])(?: |$)).*"))return false;
+        if(s.matches(".*(?:[\"“”\\x60]|(?:^| )(?:never|without (?:the lab|the brain|asking|sending|contacting|delegating)|don't|dont|do not|instead of|local only|בלי (?:לשלוח|להעביר|לפנות|לבקש|לשאול|ה?מעבדה|דלגציה)|אל (?:ת[א-ת]+|תעשו)|שלא|רק פה|רק כאן|רק אצל[יך])(?: |$)).*"))return false;
         if(s.matches(".*(?:^| )(?:no|not|לא) (?:ask|send|tell|delegate|[א-ת]*(?:שלח|עביר|בקש|שאל|דלג|פנ)[א-ת]*|"+DEST+")(?: |$).*"))return false;
+        return true;
+    }
+    static boolean labIntent(String input){
+        String s=normalizeAction(input);
+        if(!permitsLab(s))return false;
         if(directLab(s))return true;
         if(s.matches("^(?:no|not|לא)(?: |$).*"))return false;
         return s.matches(".*(?:^| )ו?(?:"+ASK+"|send|pass|relay|forward|request|have|let|"+DELEGATE+") (?:[א-תa-z]+ ){0,4}"+DEST+"(?: |$).*")
@@ -926,10 +943,21 @@ final class PhoneCodexProtocol {
     }
     static boolean directLab(String input){
         String s=normalizeAction(input);
-        return s.matches("^(?:please |בבקשה )?(?:"+ASK+" (?:את |עם |מול )?"+DEST+"|"+DELEGATE+" (?:to )?"+DEST+")(?: .*|$)")
+        String prefix="^(?:please |בבקשה |אפשר |אפשר בבקשה |can you |could you )?";
+        boolean addressed=s.matches(prefix+"(?:"+ASK+" (?:את |עם |מול |אל )?"+DEST+"|(?:send|pass|forward|relay) (?:this |it )?to "+DEST+
+            "|(?:ת?שלחי?|תעבירי?|העבר|מסור) (?:את זה |את הבקשה |את ההערה |את המשימה )ל(?:ה)?(?:מעבדה|מוח|לאב))(?: .*|$)");
+        boolean delegate=s.matches(prefix+DELEGATE+" (?:to |אל )?"+DEST+"(?: .*|$)")
+            ||(s.matches(prefix+DELEGATE+"(?: (?:this|that|the task|לתקן|לבדוק|לשפר|להוסיף|לברר|לפתח|לשנות|את זה|כדי|של)(?: .*|$)|$)")
+                &&!s.matches(".* (?:to|אל|עבור) (?!"+DEST+"(?: |$)).*"));
+        return (addressed||delegate)
             &&!s.matches(".*(?:\\band\\b|\\balso\\b|\\bboth\\b|\\bhere\\b| (?:וגם|ו?כאן|אצלי|בעצמך|ות[א-ת]+)(?: |$)).*");
     }
 
+    static boolean fallbackAllowed(String input){
+        String s=normalizeAction(input);
+        return permitsLab(s)&&!s.matches("^(?:no|not|לא)(?: |$).*")
+            &&!s.matches(".*(?:^| )(?:show|display|draw|emoji|hang up|end live|different color|another color|ת?ציגי?|תראי?|ת?ציירי?|תנתקי?|תסיימי?|אימוג[׳']?י|צבע|תסגרי?)(?: |$).*");
+    }
     // Single-use, isolated tool thread on the existing stdio connection.
     // Never block the WebRTC reader with call() or give the voice thread
     // the tool catalog. A newer request invalidates the old turn immediately.
@@ -990,7 +1018,7 @@ final class PhoneCodexProtocol {
         void start(String text)throws Exception{
             if(state.stopped())return;
             reset();
-            if(text.isEmpty())return;
+            if(text.isEmpty()){sink.event("tool-status","invalid");return;}
             boolean lab=captions==null&&host.pairedReplies()&&labIntent(text);
             if(lab&&directLab(text)){
                 sink.event("live-request",text);
@@ -1004,7 +1032,10 @@ final class PhoneCodexProtocol {
                 catch(Exception cancelled){sink.event("tool-status","unavailable");return;}
                 if(state.stopped())return;
                 input=captions.context(text);
-            }else tools=new DevTools(this::display,lab);
+            }else{
+                boolean fallback=!lab&&host.pairedReplies()&&host.autoLab()&&fallbackAllowed(text);
+                tools=new DevTools(this::display,lab,fallback);
+            }
             workspace=new Workspace(tools,false);
             sink.event("handoff","start");
             openId=write("thread/start",obj("cwd",cwd,"modelProvider","openai",
@@ -1068,7 +1099,7 @@ final class PhoneCodexProtocol {
     void live(String owner,String cwd,String model,String offer,String profile,Live state,LiveSink sink,DevEmoji dev)throws Exception {
         require(liveModel(model)&&audioSdp(offer),"invalid");
         require(dev==null||(DEV_MODEL.equals(model)&&profile==null),"invalid");
-        DevTools tools=dev==null?null:new DevTools(dev,false);
+        DevTools tools=dev==null?null:new DevTools(dev,false,dev.pairedReplies()&&dev.autoLab());
         String persona=tools==null?catProfile(profile):dev instanceof Magic?MAGIC_VOICE:tools.voicePrompt();
         require(!state.stopped(),"cancelled");
         require(identity().equals(owner),"account");

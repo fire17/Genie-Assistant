@@ -15,6 +15,7 @@ function host(){
   deviceDevStop:()=>genieDeviceDevState('off'),deviceDevSettings:()=>f.settings,deviceDevWindowSupported:()=>true,
   deviceDevLiveVolume:id=>f.volumes.push(id),deviceDevLiveTap:value=>f.taps.push(value),deviceDevLiveReady:()=>f.caps,deviceDevLiveStart:(id,video,lab)=>f.starts.push({id,video,lab}),
   deviceDevLiveStartWithCaptions:(id,video,lab)=>f.starts.push({id,video,lab,captions:true}),
+  deviceDevLiveStartAuto:(id,video,lab)=>f.starts.push({id,video,lab,captions:true,auto:true}),
   deviceDevLiveStop:id=>f.stops.push(id)
  };
  window.GenieWhatsApp={request(id,raw){
@@ -93,12 +94,14 @@ async function check(browser,html,width,height,dir){
   assert.equal(await p.evaluate(()=>genieDeviceDevLiveCanFrame(fixture.starts[0].id)),false);
   await el('Stop').tap();assert.deepEqual(await p.evaluate(()=>fixture.stops),[first.id]);
   await open(15);
+  await el('Auto').evaluate(b=>b.click());
+  assert.equal(await el('Auto').getAttribute('aria-checked'),'false');
   assert.match(await el('Disclosure').innerText(),/תצוגה מקדימה|previews/);
   assert.equal(await el('Lab').count(),0);assert.match(await el('Info').innerText(),/Lab.*400|למעבדה.*400/);
   assert.equal(await el('Video').getAttribute('aria-checked'),'false');await el('Video').tap();
   await el('Start').tap();
   const second=await p.evaluate(()=>fixture.starts.at(-1));
-  assert.notEqual(first.id,second.id);assert(second.video&&second.lab&&second.captions);
+  assert.notEqual(first.id,second.id);assert(second.video&&second.lab&&second.captions&&!second.auto);
   await event('listening');
   assert(await p.evaluate(()=>genieDeviceDevLiveCanFrame(fixture.starts.at(-1).id)));
   await event('transcript-done','הודעה');await event('assistant-caption','תשובה');
@@ -134,10 +137,13 @@ async function check(browser,html,width,height,dir){
   await event('lab-answer','x'.repeat(161));assert.equal(await el('Answer').innerText(),'<b>test</b>');
   await proof('Agent','waiting');
   await event('transcript-done',dir==='rtl'?'מה קורה עכשיו?':'What is happening now?');
-  await event('lab-pending','🐈',0);await proof('Agent','pending');await event('lab-timeout');
+  await event('lab-delivered','emoji');await proof('Agent','waiting');
+  await event('lab-pending','🐈',0);await proof('Agent','pending');
+  await event('lab-delivered','emoji');await proof('Agent','delivered');await event('lab-timeout');
   await event('lab-reply','🐈',88);await proof('Agent','expired');
   await event('local-tool','🧪',32);await proof('Tool','verified');await proof('Agent','expired');
   await event('lab-pending','🐈',0);await event('lab-reply','🧪',19);await proof('Agent','pending');
+  await event('lab-delivered','emoji');await proof('Agent','delivered');
   await event('lab-reply','🐈',1613);await proof('Agent','verified');
   await event('handoff','pending');await proof('Agent','verified');
   assert.match(await el('Agent').innerText(),/1.61 s/);assert.match(await el('Tool').innerText(),/32 ms/);
@@ -149,7 +155,13 @@ async function check(browser,html,width,height,dir){
   await event('tool-status','ending');assert.equal(await el('ToolStatus').getAttribute('data-code'),'ending');
   assert.equal(await icon('Tool'),'❤️');assert.match(await el('Agent').innerText(),/80 ms/);
   await event('handoff','pending');await event('lab-task-symbol','💛',40);assert.equal(await icon('Agent'),'❤');
-  await event('handoff','accepted');await event('handoff','returned');await event('lab-task-symbol','💛',45);
+  await event('lab-delivered','task');assert.equal(await el('Handoff').getAttribute('data-step'),'pending');
+  await event('handoff','accepted');await event('lab-delivered','task');
+  assert.equal(await el('Handoff').getAttribute('data-step'),'delivered');
+  await event('lab-task-symbol','💛',44);assert.equal(await icon('Agent'),'❤');
+  assert.equal(await el('Answer').innerText(),'');
+  await event('handoff','returned');await event('lab-delivered','task');
+  assert.equal(await el('Handoff').getAttribute('data-step'),'returned');await event('lab-task-symbol','💛',45);
   assert.equal(await icon('Agent'),'💛');assert.equal(await icon('Tool'),'❤️');
   await event('lab-pending','🚀',0);await event('lab-task-symbol','💛',40);await proof('Agent','pending');
   const bar=p.locator('#deviceDevBar');
@@ -212,13 +224,20 @@ async function check(browser,html,width,height,dir){
   assert.equal(await el('Reply').innerText(),'תשובה מלאה');
   assert.equal(await p.locator('#stage[data-setup]').count(),0);
   await event('local-tool','🧪',25);await proof('Tool','verified');await el('Stop').tap();
-  await open(9);assert.equal(await el('Disclosure').count(),0);await p.evaluate(()=>genieReleases.back());
+  await open(13);await el('Auto').tap();assert.equal(await el('Auto').getAttribute('aria-checked'),'true');
+  await el('Start').tap();await event('listening');
+  assert(await p.evaluate(()=>{const s=fixture.starts.at(-1);return s.auto&&s.lab&&s.captions&&!s.video}));
+  await el('Stop').tap();await open(13);assert.equal(await el('Auto').getAttribute('aria-checked'),'false');
+  await el('Auto').tap();await el('Start').tap();await event('listening');await event('stopped');
+  await open(13);assert.equal(await el('Auto').getAttribute('aria-checked'),'false');
+  await p.evaluate(()=>genieReleases.back());
+  await open(9);assert.equal(await el('Auto').count(),0);assert.equal(await el('Disclosure').count(),0);await p.evaluate(()=>genieReleases.back());
   await open(5);await p.evaluate(()=>fixture.caps=13);
   const count=await p.evaluate(()=>fixture.starts.length);
   await el('Start').tap();assert.equal(await p.evaluate(()=>fixture.starts.length),count);
   await el('Disclosure').waitFor();await p.evaluate(()=>genieReleases.back());
   await p.evaluate(()=>delete GenieHost.deviceDevLiveStartWithCaptions);
-  await open(13);assert.equal(await el('Disclosure').count(),0);
+  await open(13);assert.equal(await el('Disclosure').count(),0);assert.equal(await el('Auto').count(),0);
   await p.evaluate(()=>{
    const old=window.setTimeout;
    window.setTimeout=(fn,delay,...args)=>old(fn,delay===45000?20:delay,...args)

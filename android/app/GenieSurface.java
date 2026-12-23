@@ -868,6 +868,9 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public void deviceDevLiveStart(String session,boolean video,boolean lab){
             runOnUiThread(()->DeviceDevLive.start(GenieSurface.this,providers,session,video,lab,false));
         }
+        @JavascriptInterface public void deviceDevLiveStartAuto(String session,boolean video,boolean lab){
+            if(lab)runOnUiThread(()->DeviceDevLive.start(GenieSurface.this,providers,session,video,true,true,true));
+        }
         @JavascriptInterface public void deviceDevLiveStartWithCaptions(String session,boolean video,boolean lab){
             runOnUiThread(()->DeviceDevLive.start(GenieSurface.this,providers,session,video,lab,true));
         }
