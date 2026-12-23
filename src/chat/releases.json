@@ -1,5 +1,21 @@
 [
   {
+    "version": 314,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "זיהוי מהיר של רכיבים ב־Magic Line, בדיקה חוזרת לבקשות ללא תוצאה ושיתוף תמלולים לבחירה בפיתוח"
+      ],
+      "en": [
+        "Faster Magic Line targeting, bounded recovery for unfinished requests and optional developer transcript sharing"
+      ]
+    }
+  },
+  {
     "version": 313,
     "stage": "development",
     "title": {

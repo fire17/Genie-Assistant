@@ -631,11 +631,43 @@ const visualNodeTree=(()=>{
       // object does not inherit the previous object's other properties.
       if(earlier&&!query.kind&&!query.shape&&Object.keys(query).length)return {...earlier,...query}
     }
+    // The same lazy traversal supplies the on-device name resolver and the
+    // compact, text-free overview. Never traverse records or an editor.
+    const controls='button,a[href],input,textarea,select,img,[role=img],[role=button],[role=tab],[role=switch],[role=checkbox],[role=radio],[aria-label],[aria-description],[title],[data-visual-description]'
+    function scan(callback){
+      if(!eligible(root)||root.closest(lock))return false
+      let count=0
+      const walk=doc.createTreeWalker(root,1,{acceptNode(n){
+        if(++count>2048)throw Error('tree-budget')
+        if(n.matches(closed+','+lock+',[aria-hidden=true]'))return 2
+        return n.matches(controls)?1:3
+      }})
+      for(let n=walk.nextNode();n;n=walk.nextNode())if(callback(n)===false)return false
+      return true
+    }
+    function visible(n){
+      if(n.checkVisibility?.({opacityProperty:true,visibilityProperty:true})===false)return null
+      const b=n.getBoundingClientRect(),win=doc.defaultView
+      return b.width&&b.height&&b.right>0&&b.bottom>0&&b.left<win.innerWidth&&b.top<win.innerHeight?b:null
+    }
+    function overview(limit=28){
+      watch()
+      const result=[]
+      // Return opaque, grant-bound handles only. The model may page the tree
+      // for deeper elements. Do not displace handles held by an older turn.
+      try{scan(n=>{
+        if(nodes.size>=960||result.length>=Math.min(48,limit))return false
+        const box=visible(n)
+        if(box)result.push({name:remember(n),kind:kind(n),box:[box.x,box.y,box.width,box.height].map(Math.round),
+          ...(n.matches('img,[role=img]')||n.querySelector('svg,img')?{graphic:true}:{})})
+      })}catch{}
+      return result
+    }
     // Partial speech can only point at a unique visible affordance.
     // No contact text or field values. No matching result leaves the device.
     function spoken(words,alive){
       if(!words){unpoint();return}
-      const normalize=s=>s.toLowerCase().replace(/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+      const normalize=s=>s.toLowerCase().replace(/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/g,'').replace(/[’'׳]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
       const phrase=normalize(words.slice(-220))
       const parts=phrase.split(/(?:^| )(?:בעצם|התכוונתי|אלא|לא לא|i mean|instead|actually|rather) /)
       const hint=parts.at(-1)
@@ -656,28 +688,40 @@ const visualNodeTree=(()=>{
         if(sentence.includes(' '+name+' '))return true
         return /^[א-ת]/.test(name)&&['ה','ל','ב','לה','בה'].some(prefix=>sentence.includes(' '+prefix+name+' '))
       }
-      const controls=root.querySelectorAll('input[type=search],button[aria-label],button[data-visual-option],[role=button][aria-label],input[placeholder],textarea[placeholder]')
-      if(controls.length>384)return unpoint()
-      for(const node of controls){
-        if(!eligible(node)||node.closest(lock))continue
-        const registered=node.hasAttribute('data-visual-option')
-        const labels=registered?
-          (typeof localAppActions!=='undefined'&&localAppActions.spokenLabels?.(node)):
-          [node.getAttribute('aria-label'),node.getAttribute('placeholder')]
-        if(!labels)continue
-        if(!registered&&node.matches('input[type=search]'))labels.push('search','חיפוש')
-        if(!labels.some(mentions))continue
-        if(!node.getClientRects().length||node.checkVisibility?.({opacityProperty:true,visibilityProperty:true})===false)continue
-        if(match)return unpoint()
-        match=node
+      // Exact labels beat distinctive words. A tie abstains. Keep every
+      // label local and never use textContent, values, private IDs or URLs.
+      let best=0
+      const filler=/^(?:the|and|you|with|talk|show|button|open|this|that|icon|אתה|את|עם|שיחה|תראה|כפתור|אייקון|הזה|הזאת|של|אתם|תאיר|רואה)$/
+      function rank(label){
+        if(!label||label.length>100)return 0
+        const name=normalize(label)
+        if(mentions(name))return 100+name.length
+        const words=new Set(name.split(' ').map(w=>w.replace(/^ה(?=[א-ת]{3})/,'')))
+        let score=0
+        for(const w of words)if(w.length>=3&&!filler.test(w)&&mentions(w))score+=1
+        return score
       }
+      try{
+        if(!scan(node=>{
+          const registered=node.hasAttribute('data-visual-option')
+          const labels=registered?
+            (typeof localAppActions!=='undefined'&&localAppActions.spokenLabels?.(node)):
+            ['aria-label','aria-description','data-visual-description','title','alt','placeholder'].map(k=>node.getAttribute(k))
+          if(!labels)return
+          if(!registered&&node.matches('input[type=search]'))labels.push('search','חיפוש')
+          const score=Math.max(0,...labels.map(rank))
+          if(!score||score<best||!visible(node))return
+          if(score===best){match=null;return}
+          best=score;match=node
+        }))return unpoint()
+      }catch{return unpoint()}
       if(match)return point(match,alive)
       else unpoint()
     }
     return {
       pin:bindings&&bindings.pin,
       expose(node){if(!eligible(node)||node.closest(lock))return null;watch();return remember(node)},
-      read:page,since,bind,point,unpoint,spoken,capture,find,known:name=>nodes.has(name),has:name=>localName.test(name)||savedName.test(name),
+      read:page,since,bind,point,unpoint,spoken,overview,capture,find,known:name=>nodes.has(name),has:name=>localName.test(name)||savedName.test(name),
       changed(){
         if(!observer)return false
         changed(observer.takeRecords())

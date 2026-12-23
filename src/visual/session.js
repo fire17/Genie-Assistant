@@ -976,6 +976,7 @@ const openVisualSession = (() => {
         guard()
         return selections?.directory(node=>{guard();return tree.expose(node)},tree.pin)
       },
+      overview(limit){guard();return tree?.overview(limit)},
       brief(){guard();return directory.brief()},snapshot(){
       guard()
       // The local save path serializes a snapshot before detaching the

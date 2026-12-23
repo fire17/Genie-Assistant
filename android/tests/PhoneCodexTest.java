@@ -873,6 +873,24 @@ public final class PhoneCodexTest {
         check(failed.output.toString("UTF-8").split("thread/realtime/start",-1).length==2);
     }
     private static void magicLine()throws Exception {
+        MagicRelay route=new MagicRelay();
+        route.note("userDelta","Synthetic",1);
+        route.note("userDone","Synthetic final",2);
+        route.note("assistantDone","Synthetic answer",3);
+        JSONObject first=route.command("magic.poll",4,true);
+        String sid=first.getString("session");
+        check("user".equals(first.getString("role"))&&first.getBoolean("done"));
+        check(route.command("magic.ack."+sid+".invalid",5,true)==null);
+        check(route.command("magic.ack."+sid+"."+first.getString("id"),5,true).getBoolean("ok"));
+        check("assistant".equals(route.command("magic.poll",6,false).getString("role")));
+        String change="magic.tune."+sid+".1.16.0";
+        check(route.command(change,7,false)==null);
+        check(route.command(change,8,true).getInt("version")==1);
+        check(!route.profile().getBoolean("repair")&&route.profile().getInt("limit")==16);
+        check(route.command(change,9,true)==null&&route.command("magic.tune."+sid+".2.99.1",9,true)==null);
+        check(!route.command("magic.poll",30009,true).has("input"));
+        route.close();check(route.command("magic.poll",30010,true)==null);
+
         String sdp="v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n";
         List<String> invoked=new ArrayList<>();
         PhoneCodexProtocol.Magic renderer=(grant,args)->{
@@ -912,6 +930,19 @@ public final class PhoneCodexTest {
         check(w.response("lab-denied").has("error")&&w.response("repeat").has("error"));
         check(w.response("view").getJSONObject("result").getBoolean("success"));
         check(w.sent("thread/realtime/appendSpeech").getString("text").contains("Highlighted"));
+        for(String status:new String[]{"completed","interrupted","failed"}){
+            invoked.clear();
+            Wire loop=new Wire().prepare().recheck(limits()).result(obj())
+                .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+                .packet(handoff("lookup","identify the icon")).result(executor()).result(obj("turn",obj("id","first")))
+                .packet(event("turn/completed",obj("threadId",EXEC,"turn",obj("id","first","status",status))));
+            if(status.equals("completed"))loop.result(obj("turn",obj("id","second")))
+                .packet(event("turn/completed",obj("threadId",EXEC,"turn",obj("id","second","status","completed"))));
+            loop.packet(event("thread/realtime/closed",obj("threadId",THREAD)));
+            loop.server().live(owner(),CWD,"gpt-live-1.1",sdp,null,new PhoneCodexProtocol.Live(),(k,v)->{},renderer);
+            check((loop.nth("turn/start",2)!=null)==status.equals("completed")&&loop.nth("turn/start",3)==null);
+            check(loop.nth("thread/start",3)==null&&invoked.size()==1);
+        }
     }
     public static void main(String[] args) throws Exception {
         billing(); jerry(); development(); magicLine(); login(); conversations(); models(); workspace(); media(); largeEcho(); transport();

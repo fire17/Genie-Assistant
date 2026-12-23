@@ -359,3 +359,9 @@
 #stage.landscape #dockPage:has(>.rtLocalChoices+.rtLocalChoices)>.pageList{grid-row:span 3}
 #stage.landscape #dockPage:has(>.rtLocalChoices)>.rtOverview{min-height:65px;align-self:stretch;max-height:90px}
 #stage.landscape #dockPage:has(>.rtLocalChoices) .rtOverName{white-space:nowrap}
+
+#glass :is(.rtSheet,.rtInline) button.rtFeedback{
+ display:block;flex:0 0 auto;margin:0 auto 4px;padding:5px 12px;min-height:34px;
+ max-width:100%;font-size:12px;line-height:1.25;color:var(--ice);background:#b0e4fc12;border-radius:20px
+}
+#glass :is(.rtSheet,.rtInline) button.rtFeedback[aria-pressed=true]{color:#141e32;background:var(--ice)}

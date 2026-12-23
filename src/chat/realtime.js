@@ -269,6 +269,7 @@ function createRealtime(link,chatFor,refreshRoom){
     return {revision:info.revision,comparison:info.comparison,history:info.history,customized:info.customized,display:owner.session.display(),direction:stage.dir==='rtl'?'rtl':'ltr',shift:info.shift,last:info.last,regions}
    },
    choices:()=>{personalLocks.flush();return owner.session?.choiceDirectory()},
+   overview:limit=>owner.session?.overview(limit),
    capture:()=>owner.session?.capture(),
    readChange:(cursor,base)=>owner.session?.readChange(cursor,base),
    hint:text=>{

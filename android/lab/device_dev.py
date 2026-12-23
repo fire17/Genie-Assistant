@@ -20,6 +20,7 @@ OPS=('inspect','frame','audio','audio.voice','audio.mic','audio.media',*ACTIONS,
      'stop','page.status','page.restore')
 ROLES=set('button header list input bubble media panel row status'.split())
 ERRORS=set('inactive unavailable denied blocked busy stale oversize timeout failed unsupported invalid interrupted unsafe closed expired cancelled'.split())
+MAGIC=re.compile(r'magic[.](?:poll|ack[.][a-f0-9]{16}[.][a-f0-9]{16}|tune[.][a-f0-9]{16}[.](?:[1-9]|[1-5][0-9]|6[0-4])[.](?:[89]|[1-3][0-9]|4[0-8])[.][01])')
 LAB_POLL='lab.poll'
 HANDOFF_POLL='handoff.poll'
 CAPTION_POLL='caption.poll'
@@ -82,7 +83,7 @@ def talk_upload(op):
 
 
 def scoped(op):
-    return (op in (LAB_POLL,HANDOFF_POLL,CAPTION_POLL,LIVE_POLL) or bool(CAPTION_ACK.fullmatch(op) or LIVE_ACK.fullmatch(op))
+    return (bool(MAGIC.fullmatch(op)) or op in (LAB_POLL,HANDOFF_POLL,CAPTION_POLL,LIVE_POLL) or bool(CAPTION_ACK.fullmatch(op) or LIVE_ACK.fullmatch(op))
             or lab_reply(op) or handoff_reply(op) or is_bulletin(op) or is_readout(op)
             or op=='talk.stop' or bool(TALK_PLAY.fullmatch(op) or talk_upload(op)))
 
@@ -139,6 +140,23 @@ def project(op,value):
     if op.startswith('talk.'):
         require(scoped(op) and type(value.get('ok')) is bool)
         return dict(ok=value['ok'])
+    if op.startswith('magic.'):
+        require(MAGIC.fullmatch(op) and value.get('ok') is True)
+        if op.startswith('magic.ack.'):return dict(ok=True)
+        out=dict(ok=True,version=integer(value['version'],0,64))
+        if op.startswith('magic.tune.'):
+            require(out['version']==int(op.split('.')[3]))
+            return out
+        require(LAB_ID.fullmatch(value['session']) and type(value['preview']) is bool)
+        out.update(session=value['session'],preview=value['preview'])
+        if 'id' in value:
+            require(LAB_ID.fullmatch(value['id']) and value.get('role') in ('user','assistant','tool'))
+            require(type(value.get('done')) is bool and type(value.get('input')) is str and len(value['input'])<=1600)
+            # Transcripts can legitimately contain line breaks, bidi controls and
+            # emoji selectors. Never let them terminate the development lease.
+            text=''.join(c if c.isprintable() and not BULLETIN_HIDDEN.search(c) else ' ' for c in value['input'])
+            out.update(id=value['id'],role=value['role'],input=text if plain(text,1600) else '[...]',done=value['done'])
+        return out
     if op in (CAPTION_POLL,LIVE_POLL):
         require(value.get('ok') is True)
         if not value.keys() & {'id','seq','done','input'}:return dict(ok=True)
@@ -175,6 +193,7 @@ def project(op,value):
         require(screen in ('inbox','menu','jerry','releases','other') and phase in ('idle','preview','setup','waiting','active'))
         out=dict(screen=screen,phase=phase)
         if op=='inspect':
+            if value.get('magicRelay') is True:out['magicRelay']=True
             if value.get('captions') is True:out['captions']=True
             if type(value.get('labTalk')) is bool:out['labTalk']=value['labTalk']
             if value.get('readout') is True:out['readout']=True
@@ -304,6 +323,7 @@ class Session:
         self.talk_capable=False
         self.talk_expected=None
         self.talk_until=0
+        self.magic_capable=False
         self.live_capable=False
         self.live_expected=None
         self.live_consumed=None
@@ -343,6 +363,8 @@ class Session:
         if not self.open or not owns():return dict(error='inactive')
         # Unknown operations close legacy streams. Only probe a phone which
         # explicitly advertised support on this lease. Consume before sending.
+        if op.startswith('magic.') and (not self.magic_capable or not MAGIC.fullmatch(op)):
+            return dict(error='unsupported')
         if op.startswith('readout.'):
             if not self.readout_capable or not is_readout(op):return dict(error='unsupported')
             self.readout_capable=False
@@ -414,6 +436,7 @@ class Session:
                 self.talk_capable=data.get('labTalk') is True and data.get('devTalk')!='disabled'
                 if not self.talk_capable:self.talk_expected=None
                 self.caption_capable=data.get('captions') is True
+                self.magic_capable=data.get('magicRelay') is True
                 self.live_capable=self.caption_capable and data.get('liveCaptions') is True
                 if not self.live_capable:self.live_expected=None
                 if not self.caption_capable:self.caption_expected=None
@@ -471,7 +494,7 @@ async def watch_connection(conn,directory,owns,update=None):
             target=session
             require(owns())
             if op=='status':
-                result=dict(state='active',session=target.generation,readoutRelay=True,talkRelay=True,labRelay=True,handoffRelay=True,captionRelay=True,liveCaptionRelay=True) if target and target.open else dict(state='waiting')
+                result=dict(state='active',session=target.generation,magicRelay=True,readoutRelay=True,talkRelay=True,labRelay=True,handoffRelay=True,captionRelay=True,liveCaptionRelay=True) if target and target.open else dict(state='waiting')
             elif op in UPDATES:
                 # Independent of the optional UI-sharing lease, no access to its stream.
                 require(scope is None and update)
@@ -544,6 +567,7 @@ async def request(root,op,body=None,*,scope=None):
             if reply['state']=='active' and 'session' in reply:
                 require(re.fullmatch('[a-f0-9]{16}',reply['session']))
                 status=dict(state='active',session=reply['session'])
+                if reply.get('magicRelay') is True:status['magicRelay']=True
                 if reply.get('talkRelay') is True:status['talkRelay']=True
                 if reply.get('readoutRelay') is True:status['readoutRelay']=True
                 if reply.get('captionRelay') is True:status['captionRelay']=True
@@ -768,6 +792,7 @@ async def main():
     elif op in ACTIONS:result=await action(args.directory,op,verify=args.verify)
     else:result=await request(args.directory,op,body)
     result.pop('session',None)
+    result.pop('magicRelay',None)
     result.pop('readoutRelay',None)
     result.pop('talkRelay',None)
     result.pop('captionRelay',None)

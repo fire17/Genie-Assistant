@@ -6,7 +6,8 @@ function phoneMagicPort(s,design){
  const key=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
  let closed=false,serial=0,spoken='',ended=false,grant='',pending=null,frame=null,receipt=null
  const notify=msg=>s.ws?.onmessage?.({data:JSON.stringify(msg)})
- const driver=design.visualCall({captionsArmed:true,send,notify,stopPlayback(){}})
+ let profile={limit:28,repair:true},snapshot=profile,tail='',timer
+ const driver=design.visualCall({captionsArmed:true,profile:()=>snapshot,send,notify,stopPlayback(){}})
  const valid=()=>!closed&&call===s&&!document.hidden
  function reply(payload){
   const request=pending
@@ -18,6 +19,7 @@ function phoneMagicPort(s,design){
   driver.event({type:'response.done',response:{metadata:response.metadata,id:response.metadata.layout,status,output}})
  }
  function cancel(){
+  clearTimeout(timer)
   grant=''
   receipt=null
   if(pending)reply({})
@@ -47,13 +49,13 @@ function phoneMagicPort(s,design){
     const fields=tool.parameters.properties
     if(fields.base)delete fields.base.enum
     if(fields.ticket)delete fields.ticket.enum
-    reply({tool,instructions:r.instructions})
+    reply({tool,instructions:r.instructions,repair:snapshot.repair})
    }else{
     const result=receipt||{error:'unverified'}
     receipt=null
     const finished=!r.tools.length||result.applied===true||result.indicated===true
     reply({result,finished,...(finished?{}:{next:r.instructions})})
-    if(finished){grant='';frame=null;done(r)}
+    if(finished){clearTimeout(timer);grant='';frame=null;done(r)}
    }
   }
  }
@@ -69,9 +71,13 @@ function phoneMagicPort(s,design){
   if(q.command===null){
    if(grant)cancel()
    if(!spoken)onset()
+   snapshot=profile
    grant=q.grant
+   clearTimeout(timer)
+   timer=setTimeout(()=>{if(valid()&&q.grant===grant){cancel();phoneToast(stage.dir==='rtl'?'הבקשה פגה. נסה שוב':'Request expired. Try again')}},15500)
    pending=q
    const item_id=spoken
+   tail=ended?'':spoken
    spoken=''
    driver.event({type:'input_audio_buffer.speech_stopped',item_id})
    driver.event({type:'input_audio_buffer.committed',item_id})
@@ -89,8 +95,41 @@ function phoneMagicPort(s,design){
   driver.event({type:'response.output_item.done',response_id:response.metadata.layout,item})
   done(response,[item])
  }
+ let feedback
+ function sharing(state){
+  const he=stage.dir==='rtl',enabled=state==='sharing'
+  if(!enabled)profile={limit:28,repair:true}
+  if(state==='off'){feedback?.remove();feedback=null;return}
+  if(!feedback){
+   const host=document.querySelector('.rtShade[data-voice] .rtBar,.rtInline[data-listening]')
+   if(!host)return
+   feedback=document.createElement('button')
+   feedback.type='button'
+   feedback.className='rtFeedback'
+   feedback.setAttribute('data-visual-editor','')
+   feedback.onclick=e=>{
+    if(!e.isTrusted||!valid())return
+    GenieHost.magicLive(key,feedback.getAttribute('aria-pressed')==='true'?-3:-2,'')
+   }
+   if(host.classList.contains('rtInline'))host.append(feedback)
+   else host.after(feedback)
+  }
+  feedback.setAttribute('aria-pressed',String(enabled))
+  feedback.textContent=enabled?(he?'שיתוף תמלול פעיל · עצירה':'Sharing transcripts · Stop'):
+    (he?'שיתוף שני התמלולים בצ׳אט Codex במחשב':'Share both transcripts in desktop Codex chat')
+ }
  function receive(type,value){
   if(!valid())return
+  if(type==='feedback'){sharing(value);return}
+  if(type==='profile'&&feedback?.getAttribute('aria-pressed')==='true'){
+   const next=JSON.parse(value)
+   if(Number.isInteger(next.limit)&&next.limit>=8&&next.limit<=48&&typeof next.repair==='boolean'&&
+      Number.isInteger(next.version)&&next.version>(profile.version||0)){
+    profile=next
+    phoneToast(stage.dir==='rtl'?'הגדרות זיהוי חדשות לבקשה הבאה':'New discovery settings for the next request')
+   }
+   return
+  }
   if(type==='started'){notify({type:'ready'});deviceStatus();phoneToast('Live 1.1 · Codex')}
   else if(type==='end'){
    stop()
@@ -103,23 +142,30 @@ function phoneMagicPort(s,design){
    }
   }else if(type==='request')request(value)
   else if(type==='expired'&&value===grant)cancel()
-  else if(type==='tool-status'&&grant){
+  else if(type==='tool-status'&&value==='checking'&&grant){
+   phoneToast(stage.dir==='rtl'?'בודק את הממשק שוב…':'Checking the interface again…')
+  }else if(type==='tool-status'&&grant){
    cancel()
    phoneToast('Live 1.1 · הפעולה לא אומתה')
   }else if(type==='level')deviceOutput=clamp(Number(value)/100)
   else if(type==='onset'||type==='userDelta'||type==='userDone'){
-   if(type!=='userDone'||!spoken)onset()
+   // A final after a handoff still belongs to the committed utterance.
+   if(type==='onset')tail=''
+   if(!tail&&(type!=='userDone'||!spoken))onset()
    deviceInput=type==='userDone'?0:.55
    if(type==='onset')return
    const final=type==='userDone'
    driver.event({type:'conversation.item.input_audio_transcription.'+(final?'completed':'delta'),
-    item_id:spoken,...(final?{transcript:value}:{delta:value})})
+    item_id:tail||spoken,...(final?{transcript:value}:{delta:value})})
+   if(tail){if(final)tail='';return}
    if(final){ended=true;driver.event({type:'input_audio_buffer.speech_stopped',item_id:spoken})}
   }
  }
  return {key,driver,receive,start:()=>GenieHost.magicLive(key,0,''),close(){
   if(closed)return
   closed=true
+  sharing("off")
+  clearTimeout(timer)
   pending=frame=receipt=null
   GenieHost.magicLive(key,-1,'')
   driver.close()

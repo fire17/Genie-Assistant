@@ -86,6 +86,7 @@ internal object DeviceDevStream {
                             receiveTalk(recv,lease,fields){write(prefix+"ready")}
                         }else{
                             require(op in operations || op=="talk.stop" || play.matches(op) ||
+                                op=="magic.poll" || op.startsWith("magic.ack.") || op.startsWith("magic.tune.") ||
                                 op=="lab.poll" || op=="handoff.poll" || op=="caption.poll" || op=="caption.live" ||
                                 op.startsWith("caption.live.ack.") || op.startsWith("caption.ack.") ||
                                 op.startsWith("respond.") || op.startsWith("readout.") || lab.matches(op) || op.startsWith("bulletin."))

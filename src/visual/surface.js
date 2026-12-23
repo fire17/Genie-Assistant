@@ -431,6 +431,7 @@ function localSurface({root,regions,placement,storage,title,saveTitle,l,surface,
    const voice=owner.voice={visualCall:port=>owner.driver=visualVoiceTurns({
     ...port,surface,allowed,appUse:owner.use,finish:()=>{if(state===owner)close()},present:visit,
     choices:()=>{personalLocks.flush();return owner.view.choiceDirectory()},
+    overview:limit=>owner.view.overview(limit),
     capture:()=>owner.view.capture(),
     readChange:(cursor,base)=>owner.view.readChange(cursor,base),
     hint:text=>owner.view.hint(text),

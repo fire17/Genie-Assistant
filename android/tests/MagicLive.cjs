@@ -10,6 +10,7 @@ module.exports=async function magicLive(browser,html){
   await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:html}):r.abort())
   await p.addInitScript(()=>{
    window.events=[]
+   window.GenieProviders={jerryStartMode(){}}
    const stray=()=>events.push('wrong-route')
    window.GenieHost={chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,
     overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'offline',linkHealth(){},shareHealth(){},pinChat(){},
@@ -65,12 +66,55 @@ module.exports=async function magicLive(browser,html){
   const controls=JSON.parse(apply.instructions.split('Current layout capabilities: ')[1]).localControls
   const answer=await rpc(8,'d',{op:'activate',ticket:controls.find(c=>c.choice==='unread').ticket})
   assert(answer.result.executed)
+  // Both a real signed icon and arbitrary future nested controls use
+  // local accessibility descriptions. No model-facing caption dictionary.
+  await emit('feedback','available')
+  await p.locator('.rtFeedback').tap()
+  await emit('feedback','sharing')
+  await emit('profile',JSON.stringify({limit:8,version:1,repair:false}))
+  const directory=async(id,g,text)=>{
+   await emit('onset')
+   await emit('userDelta',text)
+   const packet=await rpc(id,g,null)
+   const hints=JSON.parse(packet.instructions.split('Current layout capabilities: ')[1])
+   assert(hints.visible.length<=8)
+   assert.equal(packet.repair,false)
+   assert(!packet.instructions.includes('Sensitive label'))
+   await emit('userDone',text) // A late final must not interrupt its own tool.
+   return hints
+  }
+  const hit=async(id,g,hints,selector)=>{
+   assert(hints.focus,'expected a unique local speech match')
+   const box=await p.locator(selector).boundingBox()
+   assert(box)
+   const reply=await rpc(id,g,{op:'point',name:hints.focus})
+   assert(reply.result.indicated)
+   const glow=await p.locator('[data-visual-cue]').boundingBox()
+   assert(glow&&Math.abs(glow.x-box.x)<6&&Math.abs(glow.y-box.y)<6)
+  }
+  const cat=await directory(9,'d','אתה רואה את החתול')
+  assert(cat.visible.some(n=>n.graphic&&n.name===cat.focus))
+  await hit(10,'d',cat,'#jerryKey')
+  await p.evaluate(()=>{
+   const box=document.createElement('div')
+   box.innerHTML='<div><button id="probe" aria-label="Sensitive label telescope">◇</button><div data-visual-private><button title="telescope">X</button></div></div>'
+   box.style.cssText='position:fixed;top:90px;left:190px;z-index:2000'
+   document.querySelector('#inbox').append(box)
+  })
+  const unknown=await directory(11,'e','point to the telescope')
+  await hit(12,'e',unknown,'#probe')
+  await p.evaluate(()=>document.querySelector('#probe').setAttribute('data-visual-lock','personal'))
+  const hidden=await directory(13,'f','point to the telescope')
+  assert(!hidden.focus)
+  assert(!hidden.visible.some(n=>n.name===unknown.focus))
+  await emit('feedback','off')
+  assert.equal(await p.locator('.rtFeedback').count(),0)
   await emit('end')
   await emit('request',JSON.stringify({id:9,grant:'late',command:null}))
   const out=await p.evaluate(()=>events.map(e=>e.id??e))
-  assert.deepEqual(out,[0,1,2,3,4,5,6,7,8,-1])
+  assert.deepEqual(out,[0,1,2,3,4,5,6,7,8,-2,9,10,11,12,13,-1])
   assert.deepEqual(errors,[])
-  console.log('Magic Line: Codex-only tap, captions, edit, correction, highlight, local activation and close passed')
+  console.log('Magic Line: Codex-only tap, captions, edit, correction, highlight, unregistered nodes, local activation and close passed')
  }catch(e){console.error(errors,await p.evaluate(()=>events?.map(e=>e.id??e)));throw e}
  finally{await p.close()}
 }

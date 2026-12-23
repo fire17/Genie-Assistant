@@ -16,6 +16,17 @@ OP=f'emoji.{ID}.1f680'
 
 
 class LabProjection(unittest.TestCase):
+    def test_magic_is_not_a_lab_message(self):
+        offer=dict(ok=True,session=ID,version=0,preview=False,id=ID,role='assistant',done=True,input='Synthetic')
+        self.assertEqual(dev.project('magic.poll',dict(offer,extra='ignored')),offer)
+        self.assertEqual(dev.project('magic.poll',dict(offer,input='one\ntwo\ufe0f'))['input'],'one two ')
+        self.assertEqual(dev.project('magic.poll',dict(offer,input='\u2067'))['input'],'[...]')
+        self.assertRaises(ValueError,dev.project,'magic.poll',dict(offer,role='system'))
+        self.assertTrue(dev.scoped('magic.ack.'+ID+'.'+ID))
+        self.assertTrue(dev.scoped('magic.tune.'+ID+'.2.48.1'))
+        for op in ('magic.tune.'+ID+'.2.49.1','magic.tune.'+ID+'.2.48.eval','magic.eval','magic.poll.more'):
+            self.assertFalse(dev.scoped(op))
+
     def test_captions_only_on_explicit_poll(self):
         cap=dict(ok=True,id=ID,seq=1,done=False,input='😀'*1600)
         raw=dict(cap,screen='inbox',phase='idle',captions=True,other='untrusted')

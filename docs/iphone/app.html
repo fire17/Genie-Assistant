@@ -31803,11 +31803,43 @@ const visualNodeTree=(()=>{
       // object does not inherit the previous object's other properties.
       if(earlier&&!query.kind&&!query.shape&&Object.keys(query).length)return {...earlier,...query}
     }
+    // The same lazy traversal supplies the on-device name resolver and the
+    // compact, text-free overview. Never traverse records or an editor.
+    const controls='button,a[href],input,textarea,select,img,[role=img],[role=button],[role=tab],[role=switch],[role=checkbox],[role=radio],[aria-label],[aria-description],[title],[data-visual-description]'
+    function scan(callback){
+      if(!eligible(root)||root.closest(lock))return false
+      let count=0
+      const walk=doc.createTreeWalker(root,1,{acceptNode(n){
+        if(++count>2048)throw Error('tree-budget')
+        if(n.matches(closed+','+lock+',[aria-hidden=true]'))return 2
+        return n.matches(controls)?1:3
+      }})
+      for(let n=walk.nextNode();n;n=walk.nextNode())if(callback(n)===false)return false
+      return true
+    }
+    function visible(n){
+      if(n.checkVisibility?.({opacityProperty:true,visibilityProperty:true})===false)return null
+      const b=n.getBoundingClientRect(),win=doc.defaultView
+      return b.width&&b.height&&b.right>0&&b.bottom>0&&b.left<win.innerWidth&&b.top<win.innerHeight?b:null
+    }
+    function overview(limit=28){
+      watch()
+      const result=[]
+      // Return opaque, grant-bound handles only. The model may page the tree
+      // for deeper elements. Do not displace handles held by an older turn.
+      try{scan(n=>{
+        if(nodes.size>=960||result.length>=Math.min(48,limit))return false
+        const box=visible(n)
+        if(box)result.push({name:remember(n),kind:kind(n),box:[box.x,box.y,box.width,box.height].map(Math.round),
+          ...(n.matches('img,[role=img]')||n.querySelector('svg,img')?{graphic:true}:{})})
+      })}catch{}
+      return result
+    }
     // Partial speech can only point at a unique visible affordance.
     // No contact text or field values. No matching result leaves the device.
     function spoken(words,alive){
       if(!words){unpoint();return}
-      const normalize=s=>s.toLowerCase().replace(/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+      const normalize=s=>s.toLowerCase().replace(/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/g,'').replace(/[’'׳]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
       const phrase=normalize(words.slice(-220))
       const parts=phrase.split(/(?:^| )(?:בעצם|התכוונתי|אלא|לא לא|i mean|instead|actually|rather) /)
       const hint=parts.at(-1)
@@ -31828,28 +31860,40 @@ const visualNodeTree=(()=>{
         if(sentence.includes(' '+name+' '))return true
         return /^[א-ת]/.test(name)&&['ה','ל','ב','לה','בה'].some(prefix=>sentence.includes(' '+prefix+name+' '))
       }
-      const controls=root.querySelectorAll('input[type=search],button[aria-label],button[data-visual-option],[role=button][aria-label],input[placeholder],textarea[placeholder]')
-      if(controls.length>384)return unpoint()
-      for(const node of controls){
-        if(!eligible(node)||node.closest(lock))continue
-        const registered=node.hasAttribute('data-visual-option')
-        const labels=registered?
-          (typeof localAppActions!=='undefined'&&localAppActions.spokenLabels?.(node)):
-          [node.getAttribute('aria-label'),node.getAttribute('placeholder')]
-        if(!labels)continue
-        if(!registered&&node.matches('input[type=search]'))labels.push('search','חיפוש')
-        if(!labels.some(mentions))continue
-        if(!node.getClientRects().length||node.checkVisibility?.({opacityProperty:true,visibilityProperty:true})===false)continue
-        if(match)return unpoint()
-        match=node
+      // Exact labels beat distinctive words. A tie abstains. Keep every
+      // label local and never use textContent, values, private IDs or URLs.
+      let best=0
+      const filler=/^(?:the|and|you|with|talk|show|button|open|this|that|icon|אתה|את|עם|שיחה|תראה|כפתור|אייקון|הזה|הזאת|של|אתם|תאיר|רואה)$/
+      function rank(label){
+        if(!label||label.length>100)return 0
+        const name=normalize(label)
+        if(mentions(name))return 100+name.length
+        const words=new Set(name.split(' ').map(w=>w.replace(/^ה(?=[א-ת]{3})/,'')))
+        let score=0
+        for(const w of words)if(w.length>=3&&!filler.test(w)&&mentions(w))score+=1
+        return score
       }
+      try{
+        if(!scan(node=>{
+          const registered=node.hasAttribute('data-visual-option')
+          const labels=registered?
+            (typeof localAppActions!=='undefined'&&localAppActions.spokenLabels?.(node)):
+            ['aria-label','aria-description','data-visual-description','title','alt','placeholder'].map(k=>node.getAttribute(k))
+          if(!labels)return
+          if(!registered&&node.matches('input[type=search]'))labels.push('search','חיפוש')
+          const score=Math.max(0,...labels.map(rank))
+          if(!score||score<best||!visible(node))return
+          if(score===best){match=null;return}
+          best=score;match=node
+        }))return unpoint()
+      }catch{return unpoint()}
       if(match)return point(match,alive)
       else unpoint()
     }
     return {
       pin:bindings&&bindings.pin,
       expose(node){if(!eligible(node)||node.closest(lock))return null;watch();return remember(node)},
-      read:page,since,bind,point,unpoint,spoken,capture,find,known:name=>nodes.has(name),has:name=>localName.test(name)||savedName.test(name),
+      read:page,since,bind,point,unpoint,spoken,overview,capture,find,known:name=>nodes.has(name),has:name=>localName.test(name)||savedName.test(name),
       changed(){
         if(!observer)return false
         changed(observer.takeRecords())
@@ -32926,6 +32970,7 @@ const openVisualSession = (() => {
         guard()
         return selections?.directory(node=>{guard();return tree.expose(node)},tree.pin)
       },
+      overview(limit){guard();return tree?.overview(limit)},
       brief(){guard();return directory.brief()},snapshot(){
       guard()
       // The local save path serializes a snapshot before detaching the
@@ -33006,7 +33051,7 @@ for (const region of Object.values(inboxVisualRegions)) if (!region.signals) reg
 // This driver has no bridge or executable command. Only a foreground host grant
 // can provide ephemeral local capabilities to this adapter. A fresh utterance
 // may continue through several visual tool calls on the same voice connection.
-function visualVoiceTurns({send, notify, present, allowed, finish, context, failure, surface, preflight, hint, capture, readChange, appUse, choices, stopPlayback, captionsArmed=false}) {
+function visualVoiceTurns({send, notify, present, allowed, finish, context, failure, surface, preflight, hint, capture, overview, profile, readChange, appUse, choices, stopPlayback, captionsArmed=false}) {
   const definition = {
     type:'function',name:'inbox_view',
     description:'Inbox: order needs every slot. Numeric fields use listed ranges. move shifts the selector by signed physical pixels. '+
@@ -33236,6 +33281,13 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
           if(!index?.error)hints={revision:index?.revision}
         }else{
           hints=withTreeChange(context())
+          if(hints&&profile&&overview){
+            // A handoff can beat the next paint. Resolve the last caption
+            // with the same checks as the provisional local glow.
+            if(hintFrame!==undefined){cancelAnimationFrame(hintFrame);resolveWords(null)}
+            const focus=typeof provisional==='function'&&provisional()
+            hints={...hints,visible:overview(profile().limit),...(focus?{focus}:{})}
+          }
           if(hints&&choices){
             directory=choices()
             if(directory)hints={...hints,choiceInputs:directory.options}
@@ -33300,7 +33352,11 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
       ' The last highlighted target is gone. For a reference to it use no_edit and ask which target. ':''
     const compact=hints?.selectionTickets?
       ' selectionTickets maps exact family/choice to its one-use local selection ticket. Use its value as ticket for activate, never the name. ':''
-    const foreground=guide+(offers.length?operate+compact:viewOnly)
+    const locate=profile&&hints?.visible?
+      ' visible lists current controls and graphics with opaque names and physical boxes. focus is a tentative local speech match. '+
+      'For the described object prefer that exact handle if consistent. For identification point directly by name. Do not substitute another control. '+
+      'For an edit use its name in changes. If uncertain inspect the tree and narrow by geometry or children. Never assume a graphic can be activated. ':''
+    const foreground=guide+locate+(offers.length?operate+compact:viewOnly)
     const instructions=selecting&&tools?
       'The previous local selection was verified. Use only the next distinct selection explicitly requested in this utterance. '+
       'Use activate with one fresh ticket and base. Omit next to finish. For another requested selection set next:"select". '+
@@ -33332,7 +33388,7 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
     }
     if(!tools&&series)actionReply='Speak briefly in the user’s language. Confirm only steps with executed:true or a successful visual receipt in this utterance. '+
       'If a requested step did not succeed, mention where you stopped. Never claim anything about private records.'
-    active={token,tools,deciding,discard:false,base:knownRevision,reference,directory,operable:offers.length>0,offers,after:afterControl,selecting}
+    active={token,tools,deciding,focus:hints?.focus,discard:false,base:knownRevision,reference,directory,operable:offers.length>0,offers,after:afterControl,selecting}
     watch(active,30000)
     send({type:'response.create',response:{
       metadata:{layout:token},instructions:tools?instructions:actionReply||
@@ -33401,6 +33457,9 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
       }catch{return lost}
     }
     if(q.op==='catalog'||q.op==='tree'||q.op==='inspect'||q.op==='no_edit')return q
+    // A late correction or remount cannot retarget a local hint.
+    if(turn.focus&&(q.name===turn.focus||Object.hasOwn(q.changes||{},turn.focus))&&
+       (typeof provisional!=='function'||provisional()!==turn.focus))return lost
     const edits=q.op==='compare'?q.variants:[q.changes]
     if(Array.isArray(edits))for(const changes of edits){
       if(!changes||typeof changes!=='object'||Array.isArray(changes))continue
@@ -34174,6 +34233,7 @@ function localSurface({root,regions,placement,storage,title,saveTitle,l,surface,
    const voice=owner.voice={visualCall:port=>owner.driver=visualVoiceTurns({
     ...port,surface,allowed,appUse:owner.use,finish:()=>{if(state===owner)close()},present:visit,
     choices:()=>{personalLocks.flush();return owner.view.choiceDirectory()},
+    overview:limit=>owner.view.overview(limit),
     capture:()=>owner.view.capture(),
     readChange:(cursor,base)=>owner.view.readChange(cursor,base),
     hint:text=>owner.view.hint(text),
@@ -34535,6 +34595,7 @@ function localSurface({root,regions,placement,storage,title,saveTitle,l,surface,
     return {revision:info.revision,comparison:info.comparison,history:info.history,customized:info.customized,display:owner.session.display(),direction:stage.dir==='rtl'?'rtl':'ltr',shift:info.shift,last:info.last,regions}
    },
    choices:()=>{personalLocks.flush();return owner.session?.choiceDirectory()},
+   overview:limit=>owner.session?.overview(limit),
    capture:()=>owner.session?.capture(),
    readChange:(cursor,base)=>owner.session?.readChange(cursor,base),
    hint:text=>{
@@ -48066,7 +48127,7 @@ function telegramAlerts(client,account,valid){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='f15d5309bcdfc6d63266',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='dd34d5bc9df1b029a46c',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

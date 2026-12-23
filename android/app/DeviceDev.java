@@ -259,6 +259,7 @@ final class DeviceDev {
         // Once linked, even a brief interruption revokes the pending countdown.
         if(linked||!failed)DevLiveReturn.cancel(owner,null);
         current=null;linked=false;main.removeCallbacks(check);talk.stop();sound.close();
+        owner.magicDetached(id);
         DeviceDevLive.end(owner,null);
         DeviceDevCapture.stop(host);DeviceDevStream.changed();
         state(owner,failed?"blocked":"off");DeviceDevPage.stop(id,owner);
@@ -367,7 +368,12 @@ final class DeviceDev {
                 if(reply.isDone()||now()>deadline||surface(id)!=d.owner){reply.complete(null);return;}
                 if("stop".equals(op)){stop(d.host);reply.complete(null);return;}
                 if(!d.owner.releaseReady()||DeviceDevPage.loading(d.owner)){reply.complete(null);return;}
-                if(op.startsWith("talk.play.")||op.equals("talk.stop")){
+                if(op.startsWith("magic.")){
+                    try{
+                        JSONObject result=d.owner.magicCommand(id,op);
+                        reply.complete(result==null?null:new View(result,null));
+                    }catch(Exception invalid){reply.complete(null);}
+                }else if(op.startsWith("talk.play.")||op.equals("talk.stop")){
                     try{
                         boolean ok;
                         if(op.equals("talk.stop")){d.talk.stop();ok=true;}
@@ -507,6 +513,7 @@ final class DeviceDev {
         for(int i=0;i<list.length()&&i<ACTIONS.length;i++)if(index(ACTIONS,list.getString(i))>=0)actions.put(list.getString(i));
         out.put("nodes",nodes).put("actions",actions).put("build",build).put("ui",Math.max(build,owner.currentPage()));
         DeviceDevLive voice=owner.devLive;
+        out.put("magicRelay",true);
         out.put("labTalk",talkEnabled(owner)).put("devTalk",talkEnabled(owner)?talkState:"disabled");
         out.put("readout",voice!=null&&voice.canReadout()).put("captions",true).put("liveCaptions",true).put("handoff",true).put("devRoute",voice==null?"unknown":voice.route)
             .put("devLabSource",voice==null?"none":voice.labSource)

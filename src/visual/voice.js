@@ -1,7 +1,7 @@
 // This driver has no bridge or executable command. Only a foreground host grant
 // can provide ephemeral local capabilities to this adapter. A fresh utterance
 // may continue through several visual tool calls on the same voice connection.
-function visualVoiceTurns({send, notify, present, allowed, finish, context, failure, surface, preflight, hint, capture, readChange, appUse, choices, stopPlayback, captionsArmed=false}) {
+function visualVoiceTurns({send, notify, present, allowed, finish, context, failure, surface, preflight, hint, capture, overview, profile, readChange, appUse, choices, stopPlayback, captionsArmed=false}) {
   const definition = {
     type:'function',name:'inbox_view',
     description:'Inbox: order needs every slot. Numeric fields use listed ranges. move shifts the selector by signed physical pixels. '+
@@ -231,6 +231,13 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
           if(!index?.error)hints={revision:index?.revision}
         }else{
           hints=withTreeChange(context())
+          if(hints&&profile&&overview){
+            // A handoff can beat the next paint. Resolve the last caption
+            // with the same checks as the provisional local glow.
+            if(hintFrame!==undefined){cancelAnimationFrame(hintFrame);resolveWords(null)}
+            const focus=typeof provisional==='function'&&provisional()
+            hints={...hints,visible:overview(profile().limit),...(focus?{focus}:{})}
+          }
           if(hints&&choices){
             directory=choices()
             if(directory)hints={...hints,choiceInputs:directory.options}
@@ -295,7 +302,11 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
       ' The last highlighted target is gone. For a reference to it use no_edit and ask which target. ':''
     const compact=hints?.selectionTickets?
       ' selectionTickets maps exact family/choice to its one-use local selection ticket. Use its value as ticket for activate, never the name. ':''
-    const foreground=guide+(offers.length?operate+compact:viewOnly)
+    const locate=profile&&hints?.visible?
+      ' visible lists current controls and graphics with opaque names and physical boxes. focus is a tentative local speech match. '+
+      'For the described object prefer that exact handle if consistent. For identification point directly by name. Do not substitute another control. '+
+      'For an edit use its name in changes. If uncertain inspect the tree and narrow by geometry or children. Never assume a graphic can be activated. ':''
+    const foreground=guide+locate+(offers.length?operate+compact:viewOnly)
     const instructions=selecting&&tools?
       'The previous local selection was verified. Use only the next distinct selection explicitly requested in this utterance. '+
       'Use activate with one fresh ticket and base. Omit next to finish. For another requested selection set next:"select". '+
@@ -327,7 +338,7 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
     }
     if(!tools&&series)actionReply='Speak briefly in the user’s language. Confirm only steps with executed:true or a successful visual receipt in this utterance. '+
       'If a requested step did not succeed, mention where you stopped. Never claim anything about private records.'
-    active={token,tools,deciding,discard:false,base:knownRevision,reference,directory,operable:offers.length>0,offers,after:afterControl,selecting}
+    active={token,tools,deciding,focus:hints?.focus,discard:false,base:knownRevision,reference,directory,operable:offers.length>0,offers,after:afterControl,selecting}
     watch(active,30000)
     send({type:'response.create',response:{
       metadata:{layout:token},instructions:tools?instructions:actionReply||
@@ -396,6 +407,9 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
       }catch{return lost}
     }
     if(q.op==='catalog'||q.op==='tree'||q.op==='inspect'||q.op==='no_edit')return q
+    // A late correction or remount cannot retarget a local hint.
+    if(turn.focus&&(q.name===turn.focus||Object.hasOwn(q.changes||{},turn.focus))&&
+       (typeof provisional!=='function'||provisional()!==turn.focus))return lost
     const edits=q.op==='compare'?q.variants:[q.changes]
     if(Array.isArray(edits))for(const changes of edits){
       if(!changes||typeof changes!=='object'||Array.isArray(changes))continue

@@ -14,6 +14,8 @@
   '<path fill="#b15442" d="M28 40q4-2 8 0l-4 4Z"/></svg>';
  const button=document.createElement('button');
  button.setAttribute('data-web-gesture','');
+ button.setAttribute('aria-description',t('ג׳רי החתול','Jerry the cat'));
+ button.setAttribute('data-visual-description','Jerry the cat · ג׳רי החתול');
  button.type='button';button.id='jerryKey';button.innerHTML=cat;button.setAttribute('aria-haspopup','dialog');
  // Keep the original inbox geometry until the cat is revealed.
  const personal=!!native.jerryPersonalized?.(),setting='genie.jerry.visible.v1';

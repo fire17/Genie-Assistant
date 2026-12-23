@@ -656,8 +656,28 @@ final class PhoneProviders {
         }
     }
     // A Magic Line session owns exactly one foreground display and its
-    // ephemeral tool replies. It never inherits developer sharing or a Lab.
+    // ephemeral tool replies. Sharing text requires a separate local tap.
     private final class MagicCall extends CatCall implements PhoneCodexProtocol.Magic {
+        MagicRelay feedback;
+        boolean canShare(){
+            GenieSurface s=DeviceDev.surface(monitor);
+            return s!=null&&s.getBaseContext()==activity&&s.releaseReady()&&s.devPage.base()&&
+                s.devLive==null&&DeviceDevChoice.unlocked(s)&&allowed()&&voice.started();
+        }
+        void detach(){
+            if(feedback!=null)feedback.close();
+            feedback=null;
+            if(valid())notifyUI("feedback",canShare()?"available":"off");
+        }
+        void share(boolean enable){
+            if(!enable){detach();return;}
+            if(feedback!=null||!gesture.getAsBoolean()||!canShare())return;
+            feedback=new MagicRelay();
+            notifyUI("feedback","sharing");
+        }
+        void report(String type,String value){
+            if(feedback!=null&&canShare())feedback.note(type,value,android.os.SystemClock.elapsedRealtime());
+        }
         volatile CompletableFuture<String> pending;
         int token;
         MagicCall(String key){super(key,PhoneCodexProtocol.DEV_MODEL,false,"magic-live");}
@@ -671,13 +691,18 @@ final class PhoneProviders {
             if(allowed())notifyUI("onset","");
         }
         @Override void notifyUI(String type,String value){
-            if("end".equals(type)||allowed())magicEvent(key,type,value);
+            if("end".equals(type)||allowed()){
+                magicEvent(key,type,value);
+                if("started".equals(type)&&canShare())magicEvent(key,"feedback","available");
+                if(type.endsWith("Done")||type.endsWith("Delta")||type.equals("tool-status"))report(type,value);
+            }
         }
         @Override void receive(String type,String value){
+            if("handoff".equals(type)){web.post(()->{if(valid())report(type,value);});return;}
             if(!"tool-status".equals(type)){super.receive(type,value);return;}
             if(valid())web.post(()->{if(allowed())notifyUI(type,value);});
         }
-        void revoke(){CompletableFuture<String> wait=pending;if(wait!=null)wait.cancel(false);}
+        void revoke(){detach();CompletableFuture<String> wait=pending;if(wait!=null)wait.cancel(false);}
         // The tool RPC waits on the Codex worker only. Never block WebRTC,
         // the UI thread or the JavaScript interface while a local view settles.
         public JSONObject exchange(String grant,JSONObject command)throws Exception {
@@ -697,7 +722,16 @@ final class PhoneProviders {
                 }))return null;
                 String receipt=wait.get(2,TimeUnit.SECONDS);
                 if(valid()&&running.get(CODEX)==turn&&owner.equals(codex.owner())&&System.nanoTime()<until)
-                    return new JSONObject(receipt);
+                {
+                    JSONObject packet=new JSONObject(receipt);
+                    if(packet.optBoolean("finished")&&packet.optJSONObject("result")!=null){
+                        JSONObject result=packet.getJSONObject("result");
+                        String effect=result.optBoolean("executed")?"executed":result.optBoolean("indicated")?"indicated":
+                            result.optBoolean("applied")?"applied":"unchanged";
+                        web.post(()->{if(valid())report("outcome",effect);});
+                    }
+                    return packet;
+                }
             }catch(TimeoutException|CancellationException aborted){
                 web.post(()->{if(allowed())notifyUI("expired",grant);});
             }finally{pending=null;wait.cancel(false);}
@@ -715,11 +749,25 @@ final class PhoneProviders {
         }
         new MagicCall(key).start();
     }
+    void magicDetached(long lease){
+        CatCall c=cat;
+        if(c instanceof MagicCall&&c.monitor==lease)((MagicCall)c).detach();
+    }
+    JSONObject magicCommand(long lease,String op)throws Exception{
+        CatCall c=cat;
+        if(!(c instanceof MagicCall)||lease!=c.monitor)return null;
+        MagicCall m=(MagicCall)c;
+        if(m.feedback==null||!m.canShare())return null;
+        JSONObject result=m.feedback.command(op,android.os.SystemClock.elapsedRealtime(),DeviceDev.previews(lease));
+        if(result!=null&&op.startsWith("magic.tune."))m.notifyUI("profile",m.feedback.profile().toString());
+        return result;
+    }
     void magicReply(String key,int token,String value){
         CatCall current=cat;
         if(!(current instanceof MagicCall)||!current.key.equals(key))return;
-        if(token<0){closeCat();return;}
         MagicCall session=(MagicCall)current;
+        if(token==-2||token==-3){session.share(token==-2);return;}
+        if(token<0){closeCat();return;}
         CompletableFuture<String> pending=session.pending;
         if(pending!=null&&session.allowed()&&token==session.token&&running.get(CODEX)==session.turn)pending.complete(value);
     }

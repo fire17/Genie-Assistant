@@ -13,7 +13,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         jar = deps["dependency"](deps["DESKTOP"][1], Path(tmp), "--ci" in sys.argv)
         subprocess.run(["javac", "--release", "8", "-encoding", "UTF-8", "-cp", jar, "-d", tmp,
-                        ROOT / "app/PhoneAgentTools.java", ROOT / "app/PhoneCodexProtocol.java",
+                        ROOT / "app/MagicRelay.java", ROOT / "app/PhoneAgentTools.java", ROOT / "app/PhoneCodexProtocol.java",
                         ROOT / "app/PhoneCodexTunnel.java",
                         ROOT / "app/DevObservation.java", ROOT / "tests/DevObservationTest.java",
                         ROOT / "tests/PhoneCodexTest.java"], check=True)

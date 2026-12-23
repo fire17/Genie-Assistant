@@ -181,6 +181,10 @@ final class GenieSurface extends ContextWrapper {
             ",available:"+available+",phase:"+JSONObject.quote(phase)+",whatsNew:"+notes+
             ",previous:"+previous+",check:"+JSONObject.quote(check)+",development:"+AppUpdates.development(this)+"})",null);
     }
+    JSONObject magicCommand(long lease,String op)throws Exception{
+        return providers==null?null:providers.magicCommand(lease,op);
+    }
+    void magicDetached(long lease){if(providers!=null)providers.magicDetached(lease);}
     boolean reviewSafe(){
         return foreground&&loaded&&live==null&&chooser==null&&!requesting&&noteMic==null&&
             !providerBusy()&&(sms==null||!sms.pickingContact());

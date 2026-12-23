@@ -763,7 +763,9 @@ final class PhoneCodexProtocol {
     private static final String MAGIC_VOICE=
         "You are Genie on this phone. Speak briefly in the caller's language including Hebrew. "
         +"Immediately hand off requests to point to, change, undo or operate the on-screen interface to the phone executor. "
+        +"Hand off even an unfamiliar icon, control or nested element. Never guess availability before discovery. "
         +"Include the exact target, corrections and user intent. A question like 'do you see this?' means highlight only. "
+        +"If the executor cannot verify a result ask one short clarification. Do not keep promising work after it ends. "
         +"Use a single handoff for the request. Wait for the phone's confirmed status before claiming an effect. "
         +"Never delegate your own replies, status messages or quoted material. No desktop, Lab or external actions.";
 
@@ -800,12 +802,19 @@ final class PhoneCodexProtocol {
         final JSONObject spec;
         final String guide;
         final Live state;
-        boolean finished;
+        boolean finished,rechecking,inspected,mutating;
+        final boolean repair;
         int budget=8;
+        boolean mayRecheck(){
+            if(!repair||finished||rechecking||mutating||budget<=0||state.stopped())return false;
+            rechecking=true;
+            return true;
+        }
         MagicTools(Magic host,Live state)throws Exception {
             this.host=host;this.state=state;
             JSONObject contract=host.exchange(grant,null);
             require(contract!=null,"blocked");
+            repair=contract.optBoolean("repair",true);
             spec=contract.getJSONObject("tool");
             String name=spec.getString("name");
             guide=contract.getString("instructions");
@@ -820,8 +829,13 @@ final class PhoneCodexProtocol {
                 +"Stop on finished:true. Live speaks the verified outcome. Do not speak or send messages yourself. "+guide;
         }
         public JSONObject call(String name,JSONObject args)throws Exception{
-            if(finished||state.stopped()||budget--<=0||args.toString().length()>8192)
+            if(finished||state.stopped()||budget--<=0||args.toString().length()>8192||
+                    rechecking&&"activate".equals(args.optString("op")))
                 return obj("success",false,"text","Expired layout decision.");
+            String op=args.optString("op");
+            inspected="tree".equals(op)||"inspect".equals(op)||"catalog".equals(op);
+            // Never replay a write or retry a command of uncertain outcome.
+            if(!inspected)mutating=true;
             JSONObject packet=host.exchange(grant,args);
             if(packet==null||state.stopped()){finished=true;return obj("success",false,"text","Cancelled.");}
             JSONObject result=packet.getJSONObject("result");
@@ -1126,7 +1140,17 @@ final class PhoneCodexProtocol {
             if("turn/completed".equals(method)&&!turn.isEmpty()&&turn.equals(value)){
                 turn="";
                 String status=string(p.optJSONObject("turn"),"status");
-                if(!attempted&&workspace.tools instanceof DevTools&&"completed".equals(status)){
+                if(workspace.tools instanceof MagicTools){
+                    MagicTools task=(MagicTools)workspace.tools;
+                    if(!task.finished&&"completed".equals(status)&&turnId==0&&System.nanoTime()<until&&
+                            (!attempted||task.inspected)&&task.mayRecheck()){
+                        sink.event("tool-status","checking");
+                        startTurn("No UI outcome yet. Complete the original request once using the current visible handles and tree. "
+                            +"If ambiguous use no_edit. Do not repeat an action or operate a control on this retry.");
+                        return true;
+                    }
+                    if(!task.finished&&!"interrupted".equals(status))sink.event("tool-status","unavailable");
+                }else if(!attempted&&workspace.tools instanceof DevTools&&"completed".equals(status)){
                     if(!((DevTools)workspace.tools).rechecking&&!state.stopped()&&System.nanoTime()<until&&turnId==0){
                         ((DevTools)workspace.tools).rechecking=true;
                         sink.event("tool-status","checking");
