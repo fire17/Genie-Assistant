@@ -94,7 +94,7 @@ async function check(browser,html,width,height,dir){
   await el('Stop').tap();assert.deepEqual(await p.evaluate(()=>fixture.stops),[first.id]);
   await open(15);
   assert.match(await el('Disclosure').innerText(),/תצוגה מקדימה|previews/);
-  assert.equal(await el('Lab').count(),0);assert.match(await el('Info').innerText(),/400.*Lab/);
+  assert.equal(await el('Lab').count(),0);assert.match(await el('Info').innerText(),/Lab.*400|למעבדה.*400/);
   assert.equal(await el('Video').getAttribute('aria-checked'),'false');await el('Video').tap();
   await el('Start').tap();
   const second=await p.evaluate(()=>fixture.starts.at(-1));

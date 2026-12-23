@@ -165,11 +165,11 @@
    }
    const video=caps&2&&appActive()?option('deviceDevLiveVideo',t('לשתף עם OpenAI את חלון ג׳יני, כולל הודעות גלויות','Share the Genie window with OpenAI, including visible messages')):()=>false;
    const allowLab=!!(caps&4),allowCaptions=canRelay(caps);
-   if(allowLab)info.append(t(' Codex מעביר בקשות שהועברו לטיפול (עד 400 תווים) ואימוג׳י מבוקש לסוכן ה־Lab המקושר שלך. ייתכן שהתשובות יוקראו.',
-    ' Codex forwards delegated requests (up to 400 characters) and requested emoji to your paired Lab agent. Replies may be read aloud.'));
+   if(allowLab)info.append(t(' פעולות מתבצעות בטלפון. רק בקשה מפורשת למעבדה תישלח כמשימה (עד 400 תווים או אימוג׳י). ייתכן שהתשובות יוקראו.',
+    ' Actions run on this phone. Only explicit Lab requests become tasks (up to 400 characters or an emoji). Replies may be read aloud.'));
    if(allowCaptions)info.append(make('span','deviceDevLiveDisclosure',t(
-    'בזמן Live תמלול שני הצדדים ובקשות שהועברו מ־Live נשלחים ישירות למפתח דרך חיבור ה־Lab המקושר. התמלול החלקי הוא תצוגה מקדימה, ואחריו נשלח הנוסח הסופי.',
-    'While Live is active, both sides and Live handoff requests go directly to the developer as text over your paired Lab connection. Partial captions are previews, followed by the final transcript.')));
+    'בזמן Live תמלול שני הצדדים נשלח ישירות למפתח דרך חיבור ה־Lab המקושר. התמלול החלקי הוא תצוגה מקדימה, ואחריו נשלח הנוסח הסופי.',
+    'While Live is active, captions from both sides go directly to the developer as text over your paired Lab connection. Partial captions are previews, followed by the final transcript.')));
    const begin=make('button','deviceDevLiveStart',t('התחלת Live','Start Live'));
    begin.setAttribute('aria-describedby',info.id);
    begin.onclick=e=>{

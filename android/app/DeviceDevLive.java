@@ -38,7 +38,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         main.postDelayed(routeCheck,1000);
     }
     private final Runnable expiry=()->clearHandoff("expired");
-    private long liveRequestAt=-1,replyUntil;
+    private long replyUntil;
     @Override public boolean pairedReplies(){return lab&&direct!=null;}
     boolean canReadout(){
         return listening&&!closed&&lab&&direct!=null&&!ending&&replyUntil>now()&&
@@ -160,16 +160,9 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
             send(owner,key,"route",route,0);return;
         }
         if(!listening||data==null)return;
-        if("turn-finished".equals(type)){
-            liveRequestAt=-1;
-        }else if("live-request".equals(type)){
-            send(owner,key,"local-handoff","request",0);
-            // Only the foreground two-sided sharing grant permits forwarding
-            // the current handoff itself. This is never a device action.
-            if(direct!=null&&lab&&!data.isEmpty()&&!ending){
-                liveRequestAt=now();
-                queueRequest(data,"live",liveRequestAt);
-            }
+        if("live-request".equals(type)){
+            if(pairedReplies()&&!ending&&PhoneCodexProtocol.labIntent(data)&&PhoneCodexProtocol.directLab(data))
+                queueRequest(data,"live",now());
         }else if("lab-speech".equals(type)){
             labSpeech=data;send(owner,key,type,data,0);
         }else if("tool-status".equals(type)){
@@ -228,18 +221,12 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         if("display_text".equals(tool)){
             if(value.isEmpty())return false;
             toolPhase="text";send(owner,key,"local-text",value,0);
-            if(pairedReplies())provider.devResult(key,"The phone displayed the requested text.",false);
+            provider.devResult(key,"The phone displayed the requested text.",false);
             return true;
         }
         if("send_to_agent".equals(tool)){
             toolPhase="lab";
             if(!lab||value.isEmpty())return false;
-            // The backing executor can follow the original handoff with a
-            // typed task. Keep the receipt for the request already in flight.
-            if(liveRequestAt>=0&&at-liveRequestAt<45000){
-                liveRequestAt=-1;
-                return !pendingId.isEmpty()||"returned".equals(handoffPhase);
-            }
             queueRequest(value,"tool",at);
             return true;
         }
@@ -248,7 +235,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         if("live_emoji".equals(tool)){
             toolPhase="local";DeviceDev.reportLive(lease,"local","none");
             send(owner,key,"local-tool",symbol,speechStart>0?Math.max(0,at-speechStart):0);
-            if(pairedReplies())provider.devResult(key,"The phone displayed the requested local emoji "+symbol,false);
+            provider.devResult(key,"The phone displayed the requested local emoji "+symbol,false);
         }else if("lab_emoji".equals(tool)){
             String id=UUID.randomUUID().toString().replace("-","").substring(16);
             if(!proof.offer(id,symbol,at))return false;

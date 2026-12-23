@@ -1,5 +1,21 @@
 [
   {
+    "version": 293,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "פעולות Live רצות בטלפון. רק בקשה מפורשת למעבדה נשלחת כמשימה."
+      ],
+      "en": [
+        "Live runs actions on your phone. Only explicit Lab requests become tasks."
+      ]
+    }
+  },
+  {
     "version": 292,
     "stage": "development",
     "title": {
