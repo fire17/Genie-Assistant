@@ -9,6 +9,8 @@ window.chatFeeds=(()=>{
  const labels={agents:'Agents',whatsapp:'WhatsApp',genie:'Genie',sms:'SMS',telegram:'Telegram',gmail:'Gmail',github:'GitHub',messenger:'Messenger',instagram:'Instagram'};
  const metaIDs=['messenger','instagram'],isMeta=id=>metaIDs.includes(id);
  const ids=['sms','telegram','gmail',...metaIDs],providers=new Map(),pending=new Map();
+ FEED_HISTORY
+ const recent=createFeedHistory();
  GITHUB_PM
  const github=(!window.GenieHost||window.GenieHost.chatTask?.()===true)?githubPM(()=>changed('github')):null;
  ids.push('github');
@@ -413,6 +415,7 @@ window.chatFeeds=(()=>{
  // One filled silhouette keeps the handset legible even in a 13px stamp.
  lineArt.feedWhatsApp='M12 1.2a10.7 10.7 0 1 1-5.1 20.1L1 22.9l1.55-5.7A10.7 10.7 0 0 1 12 1.2Zm0 1.9a8.8 8.8 0 0 0-7.52 13.4l.22.36-.95 3.36 3.47-.91.33.2A8.8 8.8 0 1 0 12 3.1ZM8.1 6.8c-.66.04-1.65 1.1-1.82 2.17-.2 1.32.36 2.43 1.36 3.79 1.77 2.43 4 4 6.57 4.54 1.51.32 2.92-.49 3.22-1.4l.16-.94q.04-.35-.33-.54l-2.41-1.15q-.43-.19-.7.2l-.97 1.17q-.24.29-.62.12a8.1 8.1 0 0 1-3.51-3.08q-.2-.32.05-.6l.74-.94q.22-.3.09-.62L8.96 7.2Q8.8 6.8 8.5 6.8Z';
  function reset(){
+  recent.forget();
   glass.removeAttribute('data-standalone');
   window.telegramPortrait?.clear();
   telegramDrafts.reset();forgetOutgoing();providers.clear();waiting.clear();links.clear();choices.clear();drafts.clear();started=false;bind(null);reviews.clear()
@@ -425,6 +428,7 @@ window.chatFeeds=(()=>{
   for(const id of ids)if(driver(id))changed(id)
  }
  function drop(id){
+  recent.forget(id);
   if(id==='telegram'){window.telegramPortrait?.clear();telegramDrafts.reset()}
   if(id==='sms'&&room){
    room.localCard=null;
@@ -488,6 +492,7 @@ window.chatFeeds=(()=>{
   const status=await ask(id,'state');
   if(!current())return;
   if(status.error==='cancelled')return;
+  if(id==='telegram'&&status.error==='connection'&&driver(id)?.paired?.())return;
   state.loaded=!!status.enabled;
   if(!status.enabled){
    // Android pauses idle connections in the background. Keep an open
@@ -507,13 +512,9 @@ window.chatFeeds=(()=>{
    state.contactCards=status.contactCards===true;
    if(!status.contacts&&state.contacts){drop(id);return changed(id)}
   }
-  if(isMeta(id)&&state.rows.some(t=>t.account!==status.account)){
-   // Retire old drafts, selections and links before loading a new account.
+  if((isMeta(id)||id==='telegram')&&state.rows.some(t=>t.account!==status.account)){
+   // Retire old drafts, selections and cached history before switching accounts.
    drop(id);return changed(id)
-  }
-  if(id==='telegram'&&state.rows.some(r=>r.account!==status.account)){
-   window.telegramPortrait?.clear();telegramDrafts.reset();forgetOutgoing(id);append=false;
-   for(const [key,d] of drafts)if(d.feed===id)drafts.delete(key)
   }
   const draftSnapshot=telegramDrafts.snapshot();
   const list=append?state.rows.slice():[];
@@ -592,7 +593,7 @@ window.chatFeeds=(()=>{
     state.pairs.set(row.sourceID,state.pairs.has(row.sourceID)?null:row)
    }
    for(const row of previous?.rows||[])if(state.pairs.get(row.sourceID)?.id!==row.id&&driver('genie')?.lookup?.(row.sourceID)?.address!==row.address){
-    drafts.delete(row.id);
+    recent.forget(id,row.sourceID);drafts.delete(row.id);
     forgetReviews(id,row.id);forgetOutgoing(id,row.id);
     try{localStorage.removeItem(pinKey(row))}catch{}
    }
@@ -968,7 +969,7 @@ window.chatFeeds=(()=>{
  function merge(update){
   if(!room||room.t.historical)return;
   const pinned=stream.scrollHeight-stream.scrollTop-stream.clientHeight<36;
-  const anchor=pinned?null:firstVisible();
+  let anchor=pinned?null:firstVisible();
   const offset=()=>anchor.getBoundingClientRect().top-stream.getBoundingClientRect().top;
   const top=anchor&&offset();
   const showWA=shows('whatsapp'),wa=showWA?[...stream.querySelectorAll('.post[data-wa-id],.post[data-outgoing-source=whatsapp]:not([data-outgoing-media])')]:[];
@@ -998,6 +999,8 @@ window.chatFeeds=(()=>{
     room.rendered.set(item,row);
     if(item.outgoingState)row.inert=true
    }
+   // An edit can replace the visible row while the local page refreshes.
+   if(anchor?.chatPost&&anchor.chatPost.feed===item.feed&&anchor.chatPost.key===item.key)anchor=row;
    if(item.outgoingState&&row.dataset.outgoingState!==item.outgoingState)
     window.outgoingUI.update({row},item.outgoingState)
    const unit=wa[i]?.closest('.mediaAlbum')||wa[i];
@@ -1120,6 +1123,9 @@ window.chatFeeds=(()=>{
  // Retain only affected IDs from the mounted dialog. A resumed app may
  // have missed updates entirely, so recheck its loaded window once.
  function invalidateTelegram(account,peer,ids,readThrough){
+  // Discard edits/deletions even when the affected conversation is closed.
+  // A bare resume signal only requests reconciliation of the current page.
+  if(ids?.length)recent.forget('telegram',peer==null?null:'tg.'+account+'.'+peer);
   const t=room?.members.find(t=>t.telegramMedia&&t.account===account);
   if(!t||peer!=null&&t.sourceID!=='tg.'+account+'.'+peer)return;
   const page=room.pages.get(t);
@@ -1156,21 +1162,31 @@ window.chatFeeds=(()=>{
   if(t.smsTicket){
    owner.pages.set(t,{items:[],loaded:true});return
   }
+  let page=owner.pages.get(t),loading,timer;
+  if(!page){
+   page={items:[],privateVisit:recent.privateVisit()};
+   owner.pages.set(t,page);
+   // Reuse only display data for this exact provider and identity. A room
+   // becomes eligible for read receipts only after an authoritative page.
+   if((!t.pending||isMeta(t.feed))&&owner.scope&&owner.scope===scope())recent.restore(t,items=>{
+    if(room!==owner||owner.pages.get(t)!==page||owner.scope!==scope()||page.loaded||page.revoked||page.dirty)return false;
+    page.items=items;loading?.remove();merge();return true
+   })
+  }
   if(!t.telegramMedia&&!isMeta(t.feed)&&t.feed!=='sms')return fetchPage(t,older);
-  // A burst of notifications must not cancel the history we are waiting
-  // for. Collapse invalidations into one trailing refresh per open room.
-  const page=owner.pages.get(t)||{items:[]};
-  owner.pages.set(t,page);
+  // Collapse invalidations into one trailing refresh per open room.
   if(page.busy){if(older)page.more=true;else page.refresh=true;return}
   page.busy=true;
-  let loading;
-  if(!page.loaded&&!page.error&&owner.t===t){
-   loading=node('div','tgLoading',l('טוען הודעות…','Loading messages…'));
-   loading.setAttribute('role','status');stream.append(loading)
+  if(!page.loaded&&!page.error&&!page.items.length&&owner.t===t){
+   timer=setTimeout(()=>{
+    if(room!==owner||owner.pages.get(t)!==page||page.items.length||!shows(t.feed))return;
+    loading=node('div','tgLoading',l('טוען הודעות…','Loading messages…'));
+    loading.setAttribute('role','status');stream.append(loading)
+   },200)
   }
   try{await fetchPage(t,older)}
   finally{
-   loading?.remove();page.busy=false;
+   clearTimeout(timer);loading?.remove();page.busy=false;
    if(owner===room&&owner.pages.get(t)===page){
     if(page.more&&page.before){page.more=false;load(t,true)}
     else if(page.refresh){page.refresh=false;load(t)}
@@ -1186,7 +1202,7 @@ window.chatFeeds=(()=>{
    if(isMeta(t.feed)){page.error=true;page.retryOlder=older;merge()}
    return
   }
-  let before=older?page.before:null;
+  let before=older?page.before:null,cacheable,headSize;
   let items=older?page.items:[];
   const request={jid:t.sourceID,...(t.feed==='genie'?{address:t.address}:isMeta(t.feed)?{account:t.account}:{})};
   const cached=new Map(page.items.map(p=>[p.key,p]));
@@ -1194,9 +1210,18 @@ window.chatFeeds=(()=>{
    const r=await ask(t.feed,'thread',{...request,...(before?{before}:{})});
    if(room!==owner||owner.pages.get(t)!==page||page.ticket!==ticket)return;
    if(!Array.isArray(r.messages)){
+    if(['scope','permission','auth','revoked','changed','destination_changed','forbidden'].includes(r.error)){
+     page.revoked=true;page.items=[];page.before=null;recent.forget(t.feed,t.sourceID)
+    }
     page.error=true;page.retryOlder=older;merge();
-    if(t.feed!=='telegram'&&!isMeta(t.feed)&&r.error!=='cancelled')unavailable();
+    if(!page.items.length&&t.feed!=='telegram'&&!isMeta(t.feed)&&r.error!=='cancelled')unavailable();
     return
+   }
+   if(!before){
+    cacheable=r.cacheable;headSize=r.messages.length;
+    // An encrypted snapshot may have arrived during the request. Reuse
+    // matching nodes so selection, scroll and playing media survive.
+    if(!page.loaded&&!cached.size)for(const p of page.items)cached.set(p.key,p)
    }
    const block=r.messages.map(p=>{
     if(t.telegramMedia)return telegramPost(t,p);
@@ -1213,7 +1238,7 @@ window.chatFeeds=(()=>{
     return {at:p.at,text:p.text,mine:p.mine,feed:t.feed,key:p.id,phone:origin,...(media?{media:{...media,peer:t.address},kind:media.kind}:{})}
    });
    items=block.concat(items);
-   if(t.telegramMedia&&!older&&block.length&&r.before&&cached.has(block[0].key)){
+   if(t.telegramMedia&&page.loaded&&!older&&block.length&&r.before&&cached.has(block[0].key)){
     // The fresh edge overlaps our mounted history. Reuse the older
     // prefix and its cursor without downloading every deep page again.
     const index=page.items.indexOf(cached.get(block[0].key));
@@ -1222,7 +1247,7 @@ window.chatFeeds=(()=>{
    }
    if(before===r.before||!block.length){before=null;break}
    before=r.before
-  }while(before&&items.length<page.items.length);
+  }while(before&&page.loaded&&items.length<page.items.length);
   let unique=[...new Map(items.map(p=>[p.key,p])).values()];
   if(t.telegramMedia){
    if(!older&&page.dirty===dirty)page.dirty=null;
@@ -1235,8 +1260,14 @@ window.chatFeeds=(()=>{
    }
    unique=telegramQuotes(t,unique,cached)
   }
-  const repaint=!page.loaded||page.error||page.before!==before||unique.length!==page.items.length||unique.some((p,i)=>p!==page.items[i]);
+  const repaint=(!page.loaded&&!page.items.length)||page.error||page.before!==before||unique.length!==page.items.length||unique.some((p,i)=>p!==page.items[i]);
   const update=repaint&&page.loaded&&!older?{page,cached,after:page.items.reduce((at,p)=>Math.max(at,p.at),0)}:null;
+  // Never append a cached prefix to the first live page. Messages may
+  // have been edited or removed since the previous visit.
+  if(!older&&owner.scope&&owner.scope===scope()){
+   if(cacheable===false||!headSize)recent.forget(t.feed,t.sourceID);
+   else if(!page.privateVisit&&!page.dirty&&!page.refresh)recent.save(t,unique.slice(-headSize),cacheable)
+  }
   page.loaded=true;page.error=false;page.before=before;page.items=unique;
   for(const p of page.items)if(!p.mine)t.lastInbound=Math.max(inbound(t),p.at);
   route();if(repaint)merge(update);

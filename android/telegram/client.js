@@ -296,6 +296,13 @@ export function feed(client,account,current,attachment){
   if(!valid())return {error:'cancelled'};
   const messages=history.slice(0,page).reverse().map(m=>safeMessage(m,d)).filter(Boolean);
   for(const m of messages)if(!m.mine)reads.shown=Math.max(reads.shown,Number(m.id));
-  return {messages,before:history.length>page?messages[0]?.id:undefined}
+  // Only a normal, non-expiring recent page can survive a room change.
+  // Do not persist protected content, even when it has a text caption.
+  let cacheable=false;
+  try{
+   cacheable=!peer.hasContentProtection&&!d.peer.hasContentProtection&&history.slice(0,page).every(m=>
+    !m.isContentProtected&&!m.ttlPeriod&&!m.raw?.ttlPeriod&&!m.raw?.media?.ttlSeconds&&!m.media?.ttlSeconds)
+  }catch{} // Unknown or unsupported wrappers stay in the open view.
+  return {messages,cacheable,before:history.length>page?messages[0]?.id:undefined}
  }
 }

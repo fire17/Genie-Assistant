@@ -182,6 +182,23 @@ async function run(){
    const {chats}=await feed(client,41,()=>true,'Attachment')('list');
    return chats.map(c=>[c.kind,c.seconds,c.fileAudio,c.entities[0],c.text.length,!!(c.media||c.token||c.waveform||c.filename)])
   }),[false,true].map(file=>['audio',10,file,{type:'italic',offset:243,length:7},250,false]));
+  assert.deepEqual(await p.evaluate(async()=>{
+   const {feed}=await import('/real.js');
+   const message={id:8,date:new Date(),text:'Sample'};
+   const d={peer:{type:'user',id:42,inputPeer:{userId:42}},lastMessage:message};
+   let protectedPeer=false,extra={};
+   const request=feed({
+    async *iterDialogs(){yield d},
+    async getPeerDialogs(){return [{...d,peer:{...d.peer,hasContentProtection:protectedPeer}}]},
+    async getHistory(){return [{...message,...extra}]}
+   },7,()=>true,'Attachment');
+   const [{jid}]=(await request('list')).chats;
+   const allowed=async details=>{extra=details;return (await request('thread',{jid})).cacheable};
+   const results=[await allowed({}),await allowed({ttlPeriod:10}),await allowed({isContentProtected:true}),
+    await allowed({raw:{media:{ttlSeconds:30}}})];
+   protectedPeer=true;
+   return [...results,await allowed({})]
+  }),[true,false,false,false,false],'Protect disappearing messages and recheck the live chat policy');
   // An inbox refresh can reorder the open dialog while its history loads.
   // Preserve valid messages around unsupported wrappers and expire stale work.
   assert.deepEqual(await p.evaluate(async()=>{

@@ -1,5 +1,21 @@
 [
   {
+    "version": 307,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "פתיחה מיידית של שיחות אחרונות וסנכרון ברקע, כולל שחזור הודעות טלגרם שמורות אחרי הפעלה מחדש"
+      ],
+      "en": [
+        "Recent chats open instantly while syncing, with eligible Telegram messages restored after restart."
+      ]
+    }
+  },
+  {
     "version": 306,
     "stage": "development",
     "title": {

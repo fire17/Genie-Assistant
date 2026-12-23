@@ -1249,10 +1249,10 @@
             },
             {
               "id": "R206",
-              "request": "Eliminate flashes, overlapping ink and empty frames when entering, leaving and reopening a conversation.",
-              "progress": 97,
+              "request": "Eliminate flashes, overlapping ink and empty frames when entering, leaving and reopening a conversation. On Android and iPhone, show available recent messages immediately across connectors while syncing in the background.",
+              "progress": 98,
               "quality": "test",
-              "note": "A delayed WebView callback could leave both the messages and composer blank at entry. A deterministic Android handoff test reproduced the gap and now covers delayed layout, cancellation, fallback and resize. Both navigation directions pass. Verify on a handset during live sync.",
+              "note": "Android handoff tests cover delayed layout, cancellation, fallback and resize in both directions. In Chromium and WebKit, android/test-feed-history.cjs reopened Telegram, SMS, Gmail, Messenger and Instagram before a delayed reply. It checks edits, scroll position, privacy, account changes and offline fallback. scripts/test-iphone-telegram.cjs recovered an encrypted Telegram page across reload without acknowledging it and verified logout cleanup. The shared cache holds up to 40 recent messages per conversation for 32 conversations in memory. Only eligible direct Telegram pages receive an additional encrypted local copy for up to 24 hours. Verify live sync on both handsets.",
               "priority": 1
             },
             {

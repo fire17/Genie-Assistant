@@ -67,7 +67,11 @@ async function test(browser){
     return new Promise((resolve,reject)=>abortSignal.addEventListener('abort',()=>reject(Error())))
    },
    async *iterDialogs(){yield dialog},async getPeerDialogs(){return [dialog]},
-   async getHistory(peer,{offset}){if(offset.date!==0)throw Error();return [message]},
+   async getHistory(peer,{offset}){
+    if(offset.date!==0)throw Error();
+    if(sessionStorage.getItem('holdHistory'))await new Promise(resolve=>window.releaseHistory=resolve);
+    return [message]
+   },
    async sendText(peer,text){window.sent.push([peer.userId,text]);return {id:44}},
    async readHistory(){window.reads.push(true)},async saveDraft(){window.writes.push(true)}
   })
@@ -127,6 +131,29 @@ async function test(browser){
  await other.close();
  await p.reload();await selectTelegram();await row.waitFor();
  assert(await p.evaluate(()=>restored));
+ // Restore the last normal view after restart while Telegram is still
+ // answering. A cached page alone must never acknowledge a message.
+ await row.tap();await p.locator('#history .caption').first().waitFor();
+ const checkHistory=empty=>p.waitForFunction(async empty=>{
+  const db=await new Promise(resolve=>{
+   const open=indexedDB.open('genie-recent-telegram-v1');open.onsuccess=()=>resolve(open.result)
+  });
+  try{
+   const req=db.transaction('recent').objectStore('recent').getAll();
+   const saved=await new Promise(resolve=>req.onsuccess=()=>resolve(req.result[0]));
+   return empty?!saved:saved?.key.extractable===false&&saved.data instanceof ArrayBuffer&&!JSON.stringify(saved).includes('Fixture message')
+  }finally{db.close()}
+ },empty);
+ await checkHistory(false);
+ await p.evaluate(()=>sessionStorage.setItem('holdHistory','1'));
+ await p.reload();await selectTelegram();await row.tap();
+ await p.waitForFunction(()=>!!window.releaseHistory);
+ await p.locator('#history .caption').filter({hasText:'Fixture message'}).first().waitFor({timeout:1600});
+ assert.equal(await p.locator('#history .tgLoading').count(),0);
+ assert.deepEqual(await p.evaluate(()=>reads),[]);
+ await p.evaluate(()=>{sessionStorage.removeItem('holdHistory');releaseHistory()});
+ await p.locator('#leaveRoom').tap();
+ await p.reload();await selectTelegram();await row.waitFor();
  // The alternate composer must retain an exact trusted action, without
  // entering the thread or triggering a read or a draft.
  await p.evaluate(()=>{inboxSources.setDefault('telegram',true);inboxSources.select('main')});
@@ -197,6 +224,7 @@ async function test(browser){
  assert.deepEqual(await p.evaluate(()=>sent),[[43,'Hello'],[43,'Keyboard']]);
  await open();await panel.getByRole('button',{name:'Disconnect Telegram'}).tap();
  await primary();await p.waitForFunction(()=>window.loggedOut&&!genieProviders.telegram.paired());
+ await checkHistory(true);
  assert.deepEqual(await p.evaluate(()=>{
   tg.incoming(60);return [tg.alerts.length,tg.alerts.at(-1)[3](),tg.clears.at(-1)]
  }),[3,false,['telegram']],'Sign out dismisses every Telegram alert and invalidates callbacks');
