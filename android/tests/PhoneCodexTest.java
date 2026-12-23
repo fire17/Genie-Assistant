@@ -689,11 +689,13 @@ public final class PhoneCodexTest {
         blocked("invalid",()->new Wire().init().server().live(owner(),CWD,model,sdp,"",new PhoneCodexProtocol.Live(),sink,host));
         for(String local:new String[]{"show a heart","show the word lab","never ask the lab","do not send to the lab",
                 "תציגי לב סגול","לא להעביר למעבדה","תבקשי ממני להראות לב","תציגי את המילה מעבדה",
-                "רק כאן בלי המעבדה","תגידי לו שזה עבד","show this quote: “ask the lab”"}){
+                "did you ask the lab","ask the lab for a change, never mind","תשאלי את המעבדה בעצם לא",
+                "איך אפשר לבקש מהמעבדה עזרה","רק כאן בלי המעבדה","אל תשאלי את המעבדה","לא לשלוח למעבדה","תציגי לב","תגידי לו שזה עבד","show this quote: “ask the lab”"}){
             check(!PhoneCodexProtocol.labIntent(local));
         }
         for(String remote:new String[]{"ask the lab for a heart","tell the brain about the bug",
-                "תבקשי מהמעבדה להציג לב","תגיד למעבדה תודה","תעבירי למוח בקשה"}){
+                "תבקשי מהמעבדה להציג לב","תגיד למעבדה תודה","תעבירי למוח בקשה","תשאלי את המעבדה מה לא הסתיים",
+                "תעשה דלגציה למעבדה","תבדקי מול המעבדה אם יש עדכון","delegate to the lab to review this feature"}){
             check(PhoneCodexProtocol.labIntent(remote)&&PhoneCodexProtocol.directLab(remote));
         }
         events.clear();
@@ -719,6 +721,18 @@ public final class PhoneCodexTest {
         check(local.response("forbidden").has("error")&&local.response("expired").has("error"));
         check(local.nth("thread/start",2).getJSONArray("dynamicTools").length()==3);
         check(local.nth("thread/start",3)==null&&!local.output.toString("UTF-8").contains("private"));
+        events.clear();
+        Wire followup=new Wire().prepare().recheck(limits()).result(obj())
+            .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+            .packet(handoff("first","show a blue circle")).result(executor()).result(obj("turn",obj("id","dev-turn")))
+            .packet(emoji("blue",live,"🔵")).packet(emoji("rejected",live,"🔒"))
+            .packet(event("turn/completed",turn)).result(obj())
+            .packet(handoff("follow","a new color"))
+            .packet(event("thread/realtime/closed",obj("threadId",THREAD)));
+        followup.server().live(owner(),CWD,model,sdp,null,new PhoneCodexProtocol.Live(),(k,v)->{},host);
+        String prompt=followup.nth("thread/start",3).getString("developerInstructions");
+        check(prompt.contains("🔵")&&!prompt.contains("🔒")&&!prompt.contains("show a blue circle"));
+        check(followup.nth("thread/start",3).getJSONArray("dynamicTools").length()==3);
         events.clear();
         Wire stale=new Wire().prepare().recheck(limits()).result(obj())
             .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))

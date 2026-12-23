@@ -1,5 +1,21 @@
 [
   {
+    "version": 296,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "Live זוכרת סמלים שהוצגו לאחרונה בשיחה ומזהה יותר דרכים לבקש עזרה מהמעבדה."
+      ],
+      "en": [
+        "Live remembers recent symbols in this session and recognizes more ways to ask the Lab for help."
+      ]
+    }
+  },
+  {
     "version": 295,
     "stage": "development",
     "title": {

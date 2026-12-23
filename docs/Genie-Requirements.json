@@ -3865,10 +3865,10 @@
             {
               "id": "R-DEV-DIRECT-CAPTIONS",
               "request": "Stream partial and final user speech directly to the paired developer during explicit development Live without requiring a model delegation. Separate previews and receipts from agent actions. Reply through phone banners and keep the original voice channel available. Forward Live replies to the developer in real time separately from user speech so screenshots are unnecessary.",
-              "progress": 95,
+              "progress": 97,
               "quality": "good",
               "priority": 0,
-              "note": "Independent bilateral captions and genuine typed requests arrived on a development phone. After one busy preflight the relay removed a redundant read. Verify repeated timing and link recovery on device."
+              "note": "Both caption streams arrived independently of local actions and a paired Lab reply on a real device. Recheck latency and recovery after a link interruption."
             },
             {
               "id": "R-DEV-LIVE-VIDEO",
@@ -3881,26 +3881,26 @@
             {
               "id": "R-DEV-LIVE-TOOL",
               "request": "Prove a live model can invoke a local emoji display tool during speech, separately from delegated actions. Support explicit display of text and ending the current Live session. Indicate real tool execution separately from model claims.",
-              "progress": 85,
+              "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "Live now routes typed action requests through a separate temporary Codex executor on the phone. Local-only requests have no Lab tools. Protocol tests cover isolated startup, cross-thread rejection, local display, mixed tools, stale actions and denial. Verify real display and speech on the updated device."
+              "note": "Multiple local symbol actions ran on a physical phone without a Lab task. The isolated tool executor now sees up to eight recent symbols from successful local displays in the same session, cleared after 90 seconds of inactivity. Verify color corrections, text and hang-up on device."
             },
             {
               "id": "R-DEV-LIVE-LAB",
               "request": "Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent. Show each regular Live delegation as a native event, distinguishing local acceptance, actual Lab receipt and reply. Keep Lab delivery independent of local tool errors. Show deliberate single-symbol replies to a typed task with distinct attribution.",
-              "progress": 92,
-              "quality": "test",
+              "progress": 96,
+              "quality": "good",
               "priority": 0,
-              "note": "The direct typed symbol and spoken reply were confirmed on 291. Explicit requests addressed to the Lab retain that path. Mixed tasks use distinct functions on the phone. Check a fresh paired reply and both displays on device."
+              "note": "A separate Lab symbol request, matched return and original voice acknowledgment followed local-only actions in one real phone session. Verify simultaneous local and Lab requests in one utterance and reconnection."
             },
             {
               "id": "R-DEV-LIVE-CONTEXT",
               "request": "Support scoped real-time delegation of relevant transcript excerpts and later optional audio with separate consent. Forward explicit delegated requests to the active developer and return a short spoken and written response. Keep actions local by default. Only a current explicit request to involve the Lab may create a delegated task, even while both caption streams are shared.",
-              "progress": 85,
+              "progress": 88,
               "quality": "test",
               "priority": 1,
-              "note": "Bilateral captions stay separate from tasks. A local-only handoff cannot directly create a Lab task. Scoped Lab tools require a current explicit destination. Test Hebrew and English, negation, ambiguous follow-ups and mixed requests on device."
+              "note": "Only explicit current requests to involve the Lab enable delegation. Protocol checks cover free-form questions and development requests in English and Hebrew, including negation, cancellations and mentions. Verify natural follow-ups on device. Keep optional audio separate."
             },
             {
               "id": "R-DEV-LIVE-VISUAL",
@@ -3916,7 +3916,7 @@
               "progress": 0,
               "quality": "unrated",
               "priority": 2,
-              "note": "Deferred until visual editing is accepted. No implicit tool or workspace permission."
+              "note": "Deferred until visual editing is accepted. Consider a separate opt-in for routing longer requests. Never infer permission to involve the Lab from task complexity."
             },
             {
               "id": "R-DEV-TIMING",
@@ -3997,7 +3997,7 @@
               "progress": 85,
               "quality": "test",
               "priority": 0,
-              "note": "Android foreground player installed. The paired sender now pins preparation and play to a single active sharing session. Clip replacement, cancellation, mute, opt-out, duration and no-retry checks passed. Live readback was observed for typed tasks. The independent audio route still needs a verified clip and a playback check on the phone."
+              "note": "Deliberate independent readback through an active Live session worked on the phone. The separate foreground audio player has session, mute, stop, duration and replay checks. Verify a standalone clip and audible playback with Live disconnected."
             },
             {
               "id": "R-DEV-FLAGS",

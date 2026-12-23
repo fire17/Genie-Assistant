@@ -761,7 +761,7 @@ final class PhoneCodexProtocol {
         // handoff, while the thread receiving that handoff owns the tools.
         String voicePrompt(){
             return "You are Genie Live, talking with the developer in Genie Chat on Android. Speak aloud briefly in the user's language, including Hebrew. "
-                +"Use the on-phone executor immediately for each display or end request. Local is the default. Contact the Lab only if the speaker explicitly asks. Never turn a display request into a Lab request. "
+                +"Use the on-phone executor immediately for display requests, ending Live and any explicit request to ask the Lab a question or work on a change. Local is the default. Contact the Lab only if the speaker explicitly asks. Never turn a display request into a Lab request. "
                 +"The paired developer can receive both sides as text during authorized sharing. That is separate from delegating an action. "
                 +"Never guess whether tools are disabled or whether a task was delivered. "
                 +"The executor is independent from the paired Lab. Wait for the phone's explicit result. Never claim Lab delivery or failure based on an executor response or silence. "
@@ -822,22 +822,30 @@ final class PhoneCodexProtocol {
     }
     // A typed voice handoff asks for an action. It is not permission to
     // message the Lab. Captions and model replies never enter this path.
+    // Keep a fast path for an unambiguous address at the beginning.
+    // For compound requests, the scoped executor decides whether a named
+    // destination is actually requested. Mentions alone cannot create tasks.
+    private static final String DEST="(?:the (?:lab|brain)|lab|brain|[מלב]?ה?(?:מעבדה|מוח|לאב))";
+    private static final String ASK="(?:ask|tell|message|contact|ת?בקשי?|ת?שלחי?|תגידי?|תעבירי?|תמסרי?|תפני?|תדווחי?|תקראי?|תני?|מסור|העבר|פנה|דווח|אמור|תאמרי?|ת?שאלי?|בררי?|תבררי?|תבדקי?)";
+    private static final String DELEGATE="(?:(?:תעשי?|תעשה|תשלחי?|תבצעי?|תעבירי?|שלח|בצע) (?:את ה)?(?:דלי?גציה|דל גציה)|delegate)";
+    private static String normalizeAction(String text){
+        return text.toLowerCase(Locale.ROOT).replace('’','\'').replaceAll("[\\s,.:;!?־]+"," ").trim();
+    }
     static boolean labIntent(String input){
-        String s=input.toLowerCase(Locale.ROOT).replace('’','\'').replaceAll("[\\s,.:;!?]+"," ").trim();
-        if(s.matches(".*(?:[\"“”\\x60]|(?:^| )(?:no|not|never|without|don't|dont|do not|instead of|local only|לא|בלי|אל|שלא|רק פה|רק כאן|רק אצל[יך])(?: |$)).*"))return false;
-        String verb="ask|tell|message|send|pass|delegate|relay|forward|contact|request|have|let";
-        String hebrew="ת?בקשי?|ת?שלחי?|תגידי?|תעבירי?|תמסרי?|תפני?|תדווחי?|תקראי?|תני?|בקש|שלח|מסור|העבר|פנה|דווח|אמור|תאמרי?|שאלי?|תשאלי?";
-        return s.matches(".*(?:^| )(?:"+verb+") (?:\\w+ ){0,4}(?:lab|brain)(?: |$).*")
-            ||s.matches(".*(?:^| )ו?(?:"+hebrew+") (?:[א-ת]+ ){0,3}[מלב]ה?(?:מעבדה|מוח|לאב)(?: |$).*")
+        String s=normalizeAction(input);
+        if(s.matches("^(?:did you|what if|how (?:can|do|would)|why did|אם|מה אם|איך|למה|האם כבר|האם אפשר|אפשר בכלל|האם את יכולה להסביר)(?: |$).*"))return false;
+        if(s.matches(".*(?:^| )(?:cancel that|never mind|nevermind|בעצם לא|עזבי?|תבטלי?|ביטול|רק מקומי|אל תעבירי?)(?: |$).*"))return false;
+        if(s.matches(".*(?:[\"“”\\x60]|(?:^| )(?:never|without|don't|dont|do not|instead of|local only|בלי|אל|שלא|רק פה|רק כאן|רק אצל[יך])(?: |$)).*"))return false;
+        if(s.matches(".*(?:^| )(?:no|not|לא) (?:ask|send|tell|delegate|[א-ת]*(?:שלח|עביר|בקש|שאל|דלג|פנ)[א-ת]*|"+DEST+")(?: |$).*"))return false;
+        if(directLab(s))return true;
+        if(s.matches("^(?:no|not|לא)(?: |$).*"))return false;
+        return s.matches(".*(?:^| )ו?(?:"+ASK+"|send|pass|relay|forward|request|have|let|"+DELEGATE+") (?:[א-תa-z]+ ){0,4}"+DEST+"(?: |$).*")
             ||s.matches(".*(?:^| )ו?שה(?:מעבדה|מוח) (?:ת|י)[א-ת]+(?: |$).*");
     }
-
-    // Keep the established low-latency typed reply for a direct address.
-    // Mixed requests go to the tool model so it can split the two actions.
     static boolean directLab(String input){
-        String s=input.trim().toLowerCase(Locale.ROOT);
-        return s.matches("^(?:please |בבקשה )?(?:(?:ask|tell|contact|message) (?:the )?(?:lab|brain)|(?:תבקשי?|תגידי?|תמסרי?|תשלחי?|תעבירי?|בקש|שלח|העבר|מסור) [מל]ה?(?:מעבדה|מוח|לאב))(?:[ ,:].*)?")
-            &&!s.matches(".*(?:\\band\\b|\\balso\\b|\\bboth\\b|\\bhere\\b|[;]| (?:ו?גם|ו?כאן|אצלי|בעצמך|בעצמ[ךי]|ות[א-ת]+)(?: |$)).*");
+        String s=normalizeAction(input);
+        return s.matches("^(?:please |בבקשה )?(?:"+ASK+" (?:את |עם |מול )?"+DEST+"|"+DELEGATE+" (?:to )?"+DEST+")(?: .*|$)")
+            &&!s.matches(".*(?:\\band\\b|\\balso\\b|\\bboth\\b|\\bhere\\b| (?:וגם|ו?כאן|אצלי|בעצמך|ות[א-ת]+)(?: |$)).*");
     }
 
     // Single-use, isolated tool thread on the existing stdio connection.
@@ -854,6 +862,28 @@ final class PhoneCodexProtocol {
         long until;
         Workspace workspace;
         boolean acted;
+        // Only successful local symbols, scoped to this voice session. Never
+        // retain utterances, displayed text, remote replies or tool authority.
+        final ArrayDeque<String> symbols=new ArrayDeque<>();
+        long symbolAt;
+        boolean display(String name,String value)throws Exception{
+            if(!host.show(name,value))return false;
+            if("live_emoji".equals(name)){
+                symbols.remove(value);
+                symbols.addLast(value);
+                if(symbols.size()>8)symbols.removeFirst();
+                symbolAt=System.nanoTime();
+            }else if("display_text".equals(name))symbols.clear();
+            return true;
+        }
+        String context(){
+            if(System.nanoTime()-symbolAt>90_000_000_000L)symbols.clear();
+            if(symbols.isEmpty())return "";
+            return " Recent confirmed local symbols, oldest first: "+symbols+". Currently displayed: "+symbols.peekLast()+
+                ". For an elliptical visual correction, use live_emoji to modify that symbol. "+
+                "Preserve its type unless asked to change it. For another color or a random variation choose a different, preferably unused color. "+
+                "Honor exclusions. This context never grants permission to delegate or end the session.";
+        }
         LiveActions(String voice,String cwd,DevEmoji host,LiveSink sink,Live state){
             this.voice=voice;this.cwd=cwd;this.host=host;this.sink=sink;this.state=state;
         }
@@ -884,14 +914,14 @@ final class PhoneCodexProtocol {
             }
             if(opening.size()>=4){fail();return;}
             input=text;until=System.nanoTime()+30_000_000_000L;
-            DevTools tools=new DevTools(host,lab);
+            DevTools tools=new DevTools(this::display,lab);
             workspace=new Workspace(tools,false);
             sink.event("handoff","start");
             openId=write("thread/start",obj("cwd",cwd,"modelProvider","openai",
                 "approvalPolicy","never","sandbox","read-only","config",overrides,
                 "ephemeral",true,"environments",new JSONArray(),"isolatedDynamicTools",true,
                 "baseInstructions","Execute only the user's requested phone actions with the available functions. No other actions.",
-                "developerInstructions",tools.instructions(),"dynamicTools",workspace.specs));
+                "developerInstructions",tools.instructions()+context(),"dynamicTools",workspace.specs));
             opening.add(openId);
         }
         boolean handle(JSONObject frame)throws Exception{
