@@ -81,3 +81,46 @@ class ProjectOrbit(unittest.IsolatedAsyncioTestCase):
         with patch.object(orbit,'projection',revoke):
             await orbit.serve(events,lambda:granted,'/bin/cat')
         self.assertEqual(events.sent,[orbit.HELLO])
+
+class DeskTests(unittest.IsolatedAsyncioTestCase):
+    def test_grant_is_separate_and_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory=Path(tmp)
+            base, pin=orbit.grant(directory,'a'*64)
+            base.touch(mode=0o600)
+            base.write_text(pin)
+            path,desk=orbit.desk_grant(directory,'a'*64)
+            self.assertFalse(orbit.authorized(path,desk))
+            path.touch(mode=0o600)
+            path.write_text(pin)
+            self.assertFalse(orbit.authorized(path,desk))
+            path.write_text(desk)
+            self.assertTrue(orbit.authorized(path,desk))
+            self.assertFalse(orbit.authorized(*orbit.desk_grant(directory,'b'*64)))
+
+    def test_typed_requests_and_replay(self):
+        message=dict(op='send',key='a'*20,text='hello')
+        for patch in [dict(op='run'),dict(path='/other'),dict(key='bad'),dict(text='a'*24577),
+                      dict(text=2),dict(view='shell'),dict(query='\0')]:
+            with self.assertRaises(ValueError):
+                orbit.request(json.dumps(dict(seq=1,request={**message,**patch})).encode(),1)
+        raw=json.dumps(dict(seq=1,request=message)).encode()
+        self.assertEqual(json.loads(orbit.request(raw,1)),message)
+        with self.assertRaises(ValueError):orbit.request(raw,2)
+
+    async def test_only_desk_worker_receives_one_explicit_request(self):
+        raw=json.dumps(dict(seq=1,request=dict(op='read',view='room',key='a'*20))).encode()
+        with tempfile.TemporaryDirectory() as tmp:
+            f=Path(tmp)/'provider'
+            f.write_text('#!/usr/bin/env python3\nimport json,sys\nassert sys.argv[1:]==["--desk"]\n'
+                         'for line in sys.stdin:\n assert json.loads(line)["view"]=="room"\n print(\'{"title":"demo"}\',flush=True)\n')
+            f.chmod(0o700)
+            old=Feed(b'ready',raw)
+            await orbit.serve(old,lambda:True,f)
+            self.assertEqual(old.sent,[orbit.HELLO])
+            new=Feed(b'ready',raw,raw)
+            with self.assertRaises(ValueError):
+                await orbit.serve(new,lambda:True,f,desk=True)
+            self.assertEqual(new.sent[0],orbit.DESK)
+            self.assertEqual(len(new.sent),2)
+            self.assertEqual(json.loads(gzip.decompress(new.sent[1])),dict(seq=1,data=dict(title='demo')))

@@ -1,4 +1,4 @@
-// Only the native host can grant a live view. No transcript or project cache.
+// A separately granted host capability opens the interactive desk. No disk history.
 const orbitProject=(()=>{
  const t=(en,he)=>stage.dir==='ltr'?en:he;
  const kinds={'Main session':['Main session','שיחה ראשית'],'Side chat':['Side chat','שיחת צד'],Agent:['Agent','סוכן']};
@@ -61,6 +61,7 @@ const orbitProject=(()=>{
    '<path fill="#e4ffff" d="m21 62 1.3 4.6L27 68l-4.7 1.4L21 74l-1.4-4.6L15 68l4.6-1.4Z"/><g fill="#f3fbff"><circle cx="118" cy="43" r="1.6"/><circle cx="68" cy="106" r="1.6"/><circle cx="147" cy="68" r="1.4"/><circle cx="30" cy="36" r="1"/></g></svg>';
   return n
  }
+ let desk;
  let target,full,timer,ticket=0,revision=0,last=0,model,ui,scope,expanded,topic,query,limit,related;
  const views=()=>[['active',t('Now','עכשיו')],['needs',t('Review','לבדיקה')],['topics',t('Topics','נושאים')],['all',t('All','הכול')]];
  const pending=r=>model.warming&&!r.active;
@@ -80,6 +81,7 @@ const orbitProject=(()=>{
   wipe();target=null;ui=null
  }
  function wipe(){
+  desk?.destroy();desk=null;
   revision=last=0;model=null;reset();
   if(!full){target?.querySelector('.opCard')?.remove();return}
   if(!ui)return;
@@ -103,6 +105,7 @@ const orbitProject=(()=>{
  }
  function back(){
   if(!full||!ui||!model)return false;
+  if(desk?.back())return true;
   if(related){related='';expanded=''}
   else if(topic){topic='';expanded=''}
   else if(!ui.search.hidden){ui.queryMode(false);query='';ui.input.value='';expanded=''}
@@ -140,11 +143,12 @@ const orbitProject=(()=>{
    function queryMode(on){
     search.hidden=!on;find.hidden=on||!model;live.hidden=title.hidden=on;
     hero.hidden=on;tabs.hidden=on||!model;
-    list.classList.toggle('opSearching',on)
+    list.classList.toggle('opSearching',on);
+    desk?.searching(on)
    }
    list.append(hero,tabs,body);
    list.addEventListener('scroll',()=>tabs.classList.toggle('opPinned',list.scrollTop>=hero.offsetHeight&&list.scrollTop>0),{passive:true});
-   ui={live,find,search,input,summary,totals,tabs,body,queryMode};
+   ui={live,find,search,input,summary,totals,tabs,body,hero,queryMode};
    wipe()
   }
   timer=setInterval(poll,inside?1050:2400);poll()
@@ -167,6 +171,7 @@ const orbitProject=(()=>{
  function proof(item,map){
   const panel=node('div','opDetail');
   panel.id='opDetail';
+  if(desk)panel.append(link(t('Open conversation','פתיחת השיחה'),()=>desk.open('room',item.key),'opParent'));
   const parent=map.get(item.parent);
   if(pending(item)){panel.append(node('p','',action(item)));return panel}
   if(reasons[item.state])panel.append(node('p','opWhy',t(...reasons[item.state])));
@@ -197,6 +202,7 @@ const orbitProject=(()=>{
   root.dataset.key=item.key;
   root.dataset.state=review?'alert':running(item)?'running':'idle';
   const b=btn(null,'opMain',()=>{
+   if(desk){desk.open('room',item.key);return}
    expanded=open?'':item.key;render();
    if(!open){
     const el=ui.body.querySelector('.opMain[aria-expanded=true]')?.parentElement;
@@ -207,7 +213,8 @@ const orbitProject=(()=>{
     }
    }
   });
-  b.dataset.opFocus=item.key;b.setAttribute('aria-expanded',String(open));
+  b.dataset.opFocus=item.key;
+  if(!desk)b.setAttribute('aria-expanded',String(open));
   if(open)b.setAttribute('aria-controls','opDetail');
   const glyph=review?'alert':item.kind==='Main session'?'main':item.kind==='Agent'?'agent':'side';
   const track=node('span','opRail');track.append(icon(glyph));
@@ -261,7 +268,7 @@ const orbitProject=(()=>{
   if(!groups.size&&!model.warming)frag.append(node('p','opEmpty',t('No topics found in the latest turns.','לא זוהו נושאים בסבבים האחרונים.')))
  }
  function render(resetScroll=false){
-  if(!model||!ui)return;
+  if(!model||!ui||desk?.active())return;
   const {rows,total,warming}=model;
   const map=new Map(rows.map(r=>[r.key,r])),names=new Map();
   for(const r of rows)names.set(r.name,(names.get(r.name)||0)+1);
@@ -323,7 +330,7 @@ const orbitProject=(()=>{
   // A live completion should not remove the evidence being read.
   if(expanded&&!frag.querySelector('.opDetail')&&map.has(expanded))
    section(t('Updated while open','המצב התעדכן'),[map.get(expanded)]);
-  frag.append(node('p','opFoot',t('Read only · Latest turn per session. Passing checks do not confirm delivery. Review requests in Codex.','לצפייה בלבד · מוצג הסבב האחרון בכל שיחה. הצלחה בבדיקות אינה אישור מסירה. בקשות מאשרים בקודקס.')));
+  if(!desk)frag.append(node('p','opFoot',t('Read only · Latest turn per session. Passing checks do not confirm delivery. Review requests in Codex.','לצפייה בלבד · מוצג הסבב האחרון בכל שיחה. הצלחה בבדיקות אינה אישור מסירה. בקשות מאשרים בקודקס.')));
   area.replaceChildren(frag);
   if(oldFocus)[...area.querySelectorAll('[data-op-focus]')].find(b=>b.dataset.opFocus===oldFocus)?.focus({preventScroll:true});
   if(resetScroll)target.scrollTop=0;
@@ -340,6 +347,12 @@ const orbitProject=(()=>{
    if(!data.available){wipe();return}
    if(!full){card();return}
    if(!data.revision){if(last)wipe();return}
+   if(data.desk===true&&typeof window.GenieHost?.orbitDesk==='function'&&!desk){
+    desk=createOrbitDesk({t,ui,target,icon,stamp,render,evidence:key=>{
+     const item=model?.rows.find(r=>r.key===key);
+     return item?[action(item),...description(item),...item.topics.map(translated)].join(' · '):''
+    }})
+   }else if(!data.desk&&desk){wipe();return}
    if(data.snapshot?.v===1&&Array.isArray(data.snapshot.rows)&&data.revision!==revision){
     model=data.snapshot;revision=data.revision;render()
    }

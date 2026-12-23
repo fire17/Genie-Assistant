@@ -41,7 +41,7 @@ async def heartbeat(ch, debug=False, wake=False):
         info['development']=data['development']
     if 'state' in data:info.update(health(data))
     if data.get('updateWake') is True:info['updateWake']=True
-    if data.get('projectOrbit') is True:info['projectOrbit']=True
+    if data.get('projectOrbit') is True:info['projectOrbit']=2 if data.get('orbitDesk') is True else True
     if wake:info['updateCheck']=data.get('updateCheck')
     return info
 
@@ -96,7 +96,10 @@ async def monitor(ch,history,publish,wake=None,project_ready=None):
             if wake.capable and wake.pending and not wake.pending.done():sent=wake.pending
         request=sent is None and eligible and history.armed()
         info=await heartbeat(ch,request,sent is not None)
-        if info.pop('projectOrbit',False) and project_ready is not None:project_ready.set()
+        orbit = info.pop('projectOrbit',False)
+        if orbit and project_ready is not None:
+            project_ready.desk = orbit == 2
+            project_ready.set()
         capable=info.pop('updateWake',False)
         ack=info.pop('updateCheck',None)
         requested |= request

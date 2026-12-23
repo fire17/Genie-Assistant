@@ -21,11 +21,31 @@ async function check(browser,html,width,height,dir){
    chatTask:()=>true,overlay:()=>false,selected:()=>false,paired:()=>false,homeAccess:()=>false,
    overlayAllowed:()=>false,lineMode:()=>'off',sharingHealth:()=>false,linkState:()=>'online',linkHealth(){},
    shareHealth(){},pinChat(){},storyEnabled:()=>false,story(){},
+   orbitDesk(serial,raw){
+    const q=JSON.parse(raw);
+    const events=window.events??=[];
+    let result={ok:true};
+    if(q.op!=='read'){
+     events.push(q);
+     result={ok:true,stage:'Accepted by Codex',client:'unique'}
+    }else if(q.view==='room'){
+     const r=packet.rows.find(x=>x.key===q.key);
+     const items=[{id:1,role:'You',text:t('What changed in the last round?','מה השתנה בסבב האחרון?'),at:at-150},
+      {id:2,role:'Action',text:'File change',at:at-61},
+      {id:3,role:'Codex',text:t('The list now stays in place as new messages arrive. I’m checking the connection after a restart.','הרשימה נשארת במקום גם כשנכנסות הודעות חדשות. עכשיו אני בודק שהחיבור מתחדש אחרי הפעלה מחדש.'),at:at-60}];
+     if(window.synced)items.push({id:4,role:'You',text:'Hello',at,client:'unique'});
+     result={title:r.name,kind:r.kind,key:q.key,items,step:r.step,active:r.active,turn:'turn',owner:r.parent,ownerName:'Genie Chat'}
+    }else{
+     const rows=({features:[['feature','Offline sync','In progress · 72%'],['feature','Voice playback','Needs proof · 100%']],aspects:[['aspect','Audio','9 sessions · 2 active'],['aspect','Messaging','16 sessions · 1 active']],stack:[['stack','Models','4'],['stack','Packages','11']],sessions:[['room','Main','Main session']],feature:[['aspect','Audio','Aspect']],maps:[['map','Audio','Built in']]})[q.view]||[];
+     result={title:q.view,items:rows.map(([view,title,meta])=>({view,title,meta,key:'main'})),total:rows.length}
+    }
+    queueMicrotask(()=>window.genieOrbitReply?.(serial,JSON.stringify(result)))
+   },
    projectOrbit(id,open,known){
     if(!id){window.released++;return}
     window.answer=id;
     const ready=window.allowed;
-    const result=!ready?{}:!open?{available:true}:{available:true,revision:rev,snapshot:known===rev?undefined:packet};
+    const result=!ready?{}:!open?{available:true}:{available:true,desk:window.desk===true,revision:rev,snapshot:known===rev?undefined:packet};
     queueMicrotask(()=>window.genieOrbitReceive(id,JSON.stringify(result)))
    }
   }
@@ -131,6 +151,50 @@ async function check(browser,html,width,height,dir){
   await back.click();
   assert(await p.evaluate(()=>window.released>0));
   assert.equal(await p.locator('.opCard').count(),0);
+  await p.evaluate(()=>{window.desk=true;window.allowed=true;window.events=[];window.packet.rows.splice(6);window.packet.total=6;Object.assign(packet.rows[1],{active:true,step:'File changes',state:'Working'});packet.rows[2].state='Working'});
+  await p.locator('.opCard').click();
+  await p.locator('[data-desk=aspects]').waitFor();
+  await sample('desk');
+  const field=p.locator('.odCompose textarea');
+  await rows.first().locator('.opMain').click();
+  await field.fill('My draft');
+  await back.click();
+  await p.locator('[data-key=side] .opMain').click();
+  assert.equal(await field.inputValue(),'');
+  await sample('conversation');
+  await field.fill('Hello');
+  assert.equal(await p.evaluate(()=>events.length),0);
+  await p.locator('.odSend').click();
+  await p.locator('.odPending').waitFor();
+  assert.deepEqual(await p.evaluate(()=>events.map(x=>[x.op,x.key,x.text])),[['send','side','Hello']]);
+  await p.evaluate(()=>window.synced=true);
+  await p.waitForFunction(()=>!document.querySelector('.odPending')&&document.querySelector('.odBody').textContent.includes('Hello'));
+  await back.click();
+  await rows.first().locator('.opMain').click();
+  assert.equal(await field.inputValue(),'My draft');
+  await back.click();
+  await p.locator('[data-scope=all]').click();
+  await p.locator('[data-key=sound] .opMain').click();
+  await p.locator('.odOwner').waitFor();
+  assert.equal(await field.count(),0);
+  await p.locator('.odMenu').click();
+  await p.locator('.odRed').click();
+  assert.equal(await p.evaluate(()=>events.length),1);
+  await p.locator('.odDanger').click();
+  await p.waitForFunction(()=>events.length===2);
+  assert.deepEqual(await p.evaluate(()=>events.map(x=>[x.op,x.key,x.turn||''])),[['send','side',''],['stop','sound','turn']]);
+  await back.click();
+  for(const view of ['aspects','features','stack']){
+   await p.locator('[data-desk='+view+']').click();
+   await p.locator('.odRow').first().waitFor();
+   await sample(view);
+   await back.click()
+  }
+  await rows.first().locator('.opMain').click();
+  await field.waitFor();
+  await p.evaluate(()=>{window.allowed=false});
+  await p.waitForFunction(()=>!document.querySelector('.odShell'));
+  assert.equal(await p.locator('.odCompose').count(),0);
   assert.deepEqual(errors,[]);
  }catch(e){console.error(errors);throw e}finally{await p.close()}
 }

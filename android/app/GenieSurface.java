@@ -797,6 +797,17 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public void realtimeLayout(float gain){
             runOnUiThread(()->beginLive(gain,true));
         }
+        @JavascriptInterface public void orbitDesk(int serial, String request) {
+            if(serial<=0 || request==null || request.length()>32768)return;
+            runOnUiThread(()->{
+                if(!foreground || destroyed || !chatOrigin() || chatVisible!=GenieSurface.this)return;
+                ProjectOrbit.issue(request, ()->((GenieChat)getBaseContext()).consumeSmsGesture(), result->
+                    runOnUiThread(()->{
+                        if(!foreground || destroyed || !chatOrigin() || chatVisible!=GenieSurface.this)return;
+                        web.evaluateJavascript("window.genieOrbitReply?.("+serial+","+JSONObject.quote(result)+")",null);
+                    }));
+            });
+        }
         @JavascriptInterface public void projectOrbit(int ticket, boolean open, int known) {
             runOnUiThread(()->{
                 if(!foreground || !chatOrigin() || chatVisible!=GenieSurface.this) return;

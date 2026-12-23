@@ -1,5 +1,21 @@
 [
   {
+    "version": 302,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "ב־Orbit אפשר לכתוב לאותן שיחות בקודקס, לנהל עבודה ולראות אספקטים, פיצ׳רים וסטאק בטלפון עם הרשאה."
+      ],
+      "en": [
+        "Use existing Codex conversations, manage work and explore aspects, features and stack in Orbit on an authorized phone."
+      ]
+    }
+  },
+  {
     "version": 301,
     "stage": "development",
     "title": {

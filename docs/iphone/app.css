@@ -722,6 +722,89 @@ body main #stage.in-chat{overflow:clip}
  .opBody{min-width:0}
 }
 @media(orientation:landscape) and (max-height:365px){.opHero .opArt{display:none}}
+/* Read and write views share the same private Genie page and back stack. */
+#dockPage .odEnabled .opHero{min-height:90px;padding-bottom:6px}
+#dockPage .odEnabled .opArt{max-width:112px}
+#dockPage .odNavLinks{display:flex;gap:14px;align-items:center;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;border-bottom:1px solid var(--op-line)}
+#dockPage .odNavLinks button{flex:auto;color:var(--op-blue);font-size:14px;white-space:nowrap;min-height:44px;font-weight:570}
+#dockPage .opPage.odInside{position:relative;display:flex;flex-direction:column;padding:0;overflow:hidden;mask-image:none}
+.odShell,.odBody,.odHeading,.odRowText{min-width:0}
+.odShell{display:flex;flex-direction:column;flex:1;min-height:0;height:100%;position:relative}
+.odHead,.odTools,.odActions,.odCompose,.odPager,.odSheetHead{display:flex;align-items:center;flex:none;gap:12px;padding-inline:18px}
+.odHead{padding-block:5px 10px;justify-content:space-between}
+#dockPage .odHead h3{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:21px;font-weight:640;line-height:1.36;margin:0;text-align:match-parent}
+.odSub,.odMeta,.odCaption,.odNote,.odNotice,.odWarn,.odEmpty,.odEvent{color:var(--op-muted);font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.odSub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.odActions{gap:18px;overflow-x:auto;scrollbar-width:none}
+.odActions:not(:empty){border-bottom:1px solid var(--op-line)}
+#dockPage .odBtn{font:inherit;font-size:15px;font-weight:570;min-height:44px;display:inline-flex;align-items:center;justify-content:center;color:var(--op-aqua);text-align:start;overflow-wrap:anywhere}
+#dockPage .odActions .odBtn{flex:none}
+#dockPage .odMenu,#dockPage .odClose{min-width:44px;font-size:18px;border-radius:50%;background:#ffffff0b;color:white}
+#dockPage .odClose{font-size:25px}
+.odBody{overflow:auto;min-height:0;flex:1;padding:6px 18px 14px;overscroll-behavior:contain;overflow-anchor:none;scrollbar-width:thin}
+.odBody:empty{padding-block:0}
+.odNotice:not(:empty){margin:2px 18px 6px;color:var(--op-aqua);font-size:13px}
+.odNote{white-space:pre-wrap;padding:8px 0;font-size:15px;color:#eef1ff}
+.odMeta{font-size:13px}
+.odCaption{margin-top:5px;white-space:pre-wrap}
+.odWarn{color:var(--op-gold)}
+.odTitle{font-size:16px;font-weight:620;line-height:1.4;overflow-wrap:anywhere}
+#dockPage .odRow{display:flex;text-align:start;align-items:center;justify-content:space-between;gap:10px;color:white;min-height:56px;padding:13px 0;border-bottom:1px solid var(--op-line);width:100%}
+#dockPage .odRow[aria-pressed=true] .op-check{color:var(--op-aqua)}
+.odRowText{flex:1}
+.odRowText .odMeta{margin-top:4px}
+.odTools:not(:empty){padding-bottom:6px}
+#dockPage :is(.odInput,.odFilter){
+ font:inherit;font-size:16px;color:#fff;line-height:1.4;min-height:42px;min-width:0;box-sizing:border-box;
+ border-radius:18px;border:1px solid #e0eeff32;background:#10203947;padding:9px 13px;outline:none;caret-color:var(--op-aqua)
+}
+#dockPage .odFilter{font-size:14px;max-width:47%;color-scheme:dark}
+#dockPage .odInput{flex:1;resize:none;width:100%;user-select:text}
+#dockPage .odInput::placeholder{color:#c5d3e3}
+#dockPage .odInput:focus{border-color:var(--op-aqua)}
+.odEvent{font-size:12px;text-align:center;padding:4px 0}
+.odBubble{position:relative;max-width:94%;width:fit-content;padding:5px 13px 12px;color:#f6f9ff;background:#f1f6ff11;border:1px solid #dcefff32;border-radius:18px;margin-block:9px;border-end-start-radius:6px}
+.odBubble.odMine{margin-inline-start:auto;background:linear-gradient(112deg,#a7fff0,#b5e2fb 50%,#ded3fa);color:#142940;border-end-start-radius:18px;border-end-end-radius:6px}
+.odBubble .odText{font-size:16px;line-height:1.48;white-space:pre-wrap;user-select:text;overflow-wrap:anywhere}
+.odBubble .odMeta{display:flex;align-items:center;gap:9px;line-height:1.4}
+.odMine .odMeta{color:#24445f}
+.odMeta strong{font-weight:640}
+#dockPage .odPick{color:inherit;min-height:36px;margin-inline-start:auto;font-size:12.5px}
+#dockPage .odPick[aria-pressed=true]{font-weight:750;text-decoration:underline}
+#dockPage .odCompose{border-top:1px solid var(--op-line);padding:9px 14px 13px;gap:9px;align-items:flex-end}
+#dockPage .odCompose textarea{border-radius:22px;max-height:106px;min-height:44px;display:block}
+#dockPage .odSend,#dockPage .odPrimary{background:linear-gradient(125deg,#93f7e3,#afddff,#e8cffb);color:#182e48;font-weight:680;border-radius:25px}
+#dockPage .odSend{width:45px;height:45px;flex:none;display:grid;place-items:center}
+#dockPage .odSend:disabled{opacity:.43}
+#dockPage .odSend svg{width:22px;height:22px}
+#stage[dir=rtl] .odSend svg{transform:scaleX(-1)}
+#dockPage .odOwner{width:100%;justify-content:center}
+.odPager{justify-content:space-between;padding-block:5px}
+.odCover{position:absolute;z-index:8;inset:0;display:flex;align-items:flex-end;justify-content:center;background:#0910279e;backdrop-filter:blur(10px)}
+.odSheet{box-sizing:border-box;background:linear-gradient(132deg,#263956,#20243e);border:1px solid #c6deff39;border-radius:23px 23px 0 0;width:min(100%,530px);padding:9px 19px 18px;max-height:100%;overflow:auto;overscroll-behavior:contain}
+.odSheetHead{padding:0;justify-content:space-between;margin-bottom:9px}
+.odField{display:block;margin-block:10px;color:#c6d7ed;font-size:14px}
+#dockPage .odSheet .odInput{display:block;margin-top:6px;border-radius:12px}
+#dockPage .odSheet textarea{height:clamp(85px,18vh,170px)}
+#dockPage .odSheet>.odBtn{display:flex;justify-content:flex-start;width:100%;border-top:1px solid var(--op-line)}
+#dockPage .odSheet .odPrimary,#dockPage .odSheet .odDanger{justify-content:center;margin-top:10px}
+#dockPage .odRed{color:#ffc4be}
+#dockPage .odDanger{background:#b1314b;border-radius:22px;color:white}
+@media(orientation:landscape) and (max-height:500px){
+ #dockPage .odInside .odHead{padding-block:0}
+ #dockPage .odInside .odHeading{display:flex;align-items:baseline;gap:12px}
+ #dockPage .odHead h3{font-size:17px}
+ #dockPage .odCompose{padding-block:3px}
+ .odTools:not(:empty){padding-block:2px}
+ .odBody{padding-top:0}
+ #dockPage:has(.odThread) .opBar{position:absolute;inset-inline-start:14px;z-index:3;height:44px;min-height:44px;padding:0}
+ #dockPage:has(.odThread) .opBar :is(h2,.opStatus){display:none}
+ #dockPage .odThread .odHead{padding-inline-start:56px}
+ #dockPage .opPage.odInside{display:flex}
+ #dockPage .odEnabled:not(.odInside) .opHero{grid-row:1/4}
+ #dockPage .odCompose{padding-bottom:5px}
+ #dockPage .odEnabled:not(.odInside) .odNavLinks button{min-height:36px}
+}
 #dockPage .callFilters button{flex:1;padding:0 10px}
 #dockPage .callRow{display:flex;align-items:center;gap:11px;position:relative}
 #dockPage .callRow+.callRow:before{content:'';position:absolute;inset-inline:60px 0;top:0;height:1px;background:linear-gradient(100deg,#f3f4ff0a,#e7edff22)}

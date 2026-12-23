@@ -234,7 +234,15 @@
               "progress": 90,
               "quality": "test",
               "priority": 1,
-              "note": "Read-only Android view with a per-peer grant. Now separates working and quiet sessions. Review separates explicit status from estimates. Related sessions, topic links, search and latest-turn evidence survive live revisions. Packaged RTL and LTR checks at four sizes and 25 companion tests passed. Awaiting physical verification of the new view with the paired reader, including updates, background return and revocation."
+              "note": "Read-only Android baseline with a per-peer grant. Interactive access needs its own grant under R-PROJECT-ORBIT-DESK. Now separates working and quiet sessions. Review separates explicit status from estimates. Related sessions, topic links, search and latest-turn evidence survive live revisions. Packaged RTL and LTR checks at four sizes and 28 companion tests passed. Awaiting physical verification of the new view with the paired reader, including updates, background return and revocation."
+            },
+            {
+              "id": "R-PROJECT-ORBIT-DESK",
+              "request": "Use Orbit on the authorized phone with the same project and live sessions as on desktop. Write to the main and side chats, manage agents and handoffs, and explore and edit aspects, features, requests, stack links and surface maps. Keep both directions synchronized.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 1,
+              "note": "Separate per-peer control grant, typed operations and foreground actions. Synthetic checks cover direct send, steering a running turn, interrupt guards, access isolation and shared project state. Agent follow-ups go through their owner. Approvals stay on desktop. Verify two-way updates, revocation and recovery with the paired phone and the upgraded companion."
             },
             {
               "id": "R022",
