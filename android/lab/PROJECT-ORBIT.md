@@ -32,6 +32,13 @@ approvals. Counts cover the displayed window, up to 640 sessions within a
 120 KiB projection. The page indicates partial coverage. The reader exits
 when idle. There is no write path, conversation transcript or disk history.
 
+**Now** separates active work from open sessions with no recent activity.
+**Review** distinguishes explicit requests and failures from inferred follow-ups.
+Failed check commands remain in a session's evidence even if a retry succeeds.
+**Topics** groups sessions across the latest turns. **All** includes inactive
+sessions. Search covers the full displayed window. Open a row for evidence and
+related sessions. The back action unwinds nested filters before closing Orbit.
+
 Run `node android/test-project-orbit.cjs` after rebuilding the shared page.
 From this directory run `python3 -B -m unittest test_project_orbit test_phone test_story`.
 On hardware verify the card is absent for a different pairing. Check a live

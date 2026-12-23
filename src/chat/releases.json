@@ -1,5 +1,21 @@
 [
   {
+    "version": 295,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "ב־Orbit אפשר לראות מי עובד עכשיו, מה דורש בדיקה ואילו שיחות קשורות לכל נושא."
+      ],
+      "en": [
+        "Explore live work, review items and related sessions by topic in Orbit."
+      ]
+    }
+  },
+  {
     "version": 294,
     "stage": "development",
     "title": {

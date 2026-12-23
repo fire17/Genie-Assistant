@@ -210,6 +210,7 @@ function renderDock(){
  if(tab==='calls')renderCalls()
 }
 function dockBack(){
+ if(tab==='projects'&&detail===orbitProject&&orbitProject.back())return true;
  if(tab==='calls'&&detail?.callRec)return callRec.back();
  if(tab==='chat')return false;
  if(tab==='beta'&&window.genieBeta?.back())return true;

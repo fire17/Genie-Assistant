@@ -230,11 +230,11 @@
           "items": [
             {
               "id": "R-PROJECT-ORBIT",
-              "request": "Let the project owner view live Orbit activity in Genie Chat under Projects on the paired phone. Show the main session, side chats, agents, current work and items needing attention.",
-              "progress": 80,
+              "request": "Let the project owner view live Orbit activity in Genie Chat under Projects on the paired phone. Show the main session, side chats, agents, current work and items needing attention. Make activity, evidence and navigation distinct. Group linked sessions by topic and distinguish reported issues from estimates.",
+              "progress": 90,
               "quality": "test",
               "priority": 1,
-              "note": "Read-only Android project view and opt-in companion stream. A specific peer grant is required. The view filters the latest turn by status and topic, with evidence counts and automatic clearing. Packaged RTL and LTR tests and peer checks passed. Still needs the matching reader and companion, signed installation and end-to-end physical verification."
+              "note": "Read-only Android view with a per-peer grant. Now separates working and quiet sessions. Review separates explicit status from estimates. Related sessions, topic links, search and latest-turn evidence survive live revisions. Packaged RTL and LTR checks at four sizes and 25 companion tests passed. Awaiting physical verification of the new view with the paired reader, including updates, background return and revocation."
             },
             {
               "id": "R022",
