@@ -26,4 +26,4 @@ app="$archive/Products/Applications/Genie.app"
 plutil -extract UIDeviceFamily json -o - "$app/Info.plist" | grep -Fx '[1]'
 test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = dev.fire17.geniechat
 test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = iPhoneOS
-lipo -verify_arch arm64 "$app/Genie"
+lipo "$app/Genie" -verify_arch arm64
