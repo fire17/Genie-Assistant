@@ -741,7 +741,8 @@ final class GenieSurface extends ContextWrapper {
         epoch++;
         if(live!=null){live.stop();live=null;}
     }
-    private void beginLive(float gain){
+    private void beginLive(float gain,boolean layout){
+        if(layout&&(!foreground||!chatOrigin()||overlay!=null))return;
         endLive();
         if(!foreground||!phone.paired())return;
         if(!canListen())return;
@@ -751,8 +752,8 @@ final class GenieSurface extends ContextWrapper {
         }
         int id=epoch;
         live=new Realtime(this,gain,(kind,value)->runOnUiThread(()->{
-            if(foreground&&id==epoch)dispatch(kind,value);
-        }));
+            if(foreground&&id==epoch&&(!layout||chatOrigin()))dispatch(kind,value);
+        }),layout);
         if(overlay!=null)live.setVisual(overlay.strip());
         live.start(phone);
     }
@@ -763,6 +764,11 @@ final class GenieSurface extends ContextWrapper {
     // Only the bundled Chat document has this interface, including during initial
     // script evaluation before onPageFinished. Never send a late reply to another URL.
     public final class ChatHost extends Host {
+        // A layout conversation must be scoped before audio or captions
+        // arrive, including when the first words precede a WebView callback.
+        @JavascriptInterface public void realtimeLayout(float gain){
+            runOnUiThread(()->beginLive(gain,true));
+        }
         @JavascriptInterface public void projectOrbit(int ticket, boolean open, int known) {
             runOnUiThread(()->{
                 if(!foreground || !chatOrigin() || chatVisible!=GenieSurface.this) return;
@@ -1186,7 +1192,7 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public void linkHealth(String state,String fault){CompanionLink.update(state,fault);}
         @JavascriptInterface public void forget(){runOnUiThread(()->DeviceDev.stop(GenieSurface.this));runOnUiThread(GenieSurface.this::endLive);DebugStory.choose(false);phone.forget();GenieLinkService.sync(GenieSurface.this);CompanionLink.reconnect();}
         @JavascriptInterface public void realtime(boolean start,float gain){
-            runOnUiThread(()->{if(start)beginLive(gain);else endLive();});
+            runOnUiThread(()->{if(start)beginLive(gain,false);else endLive();});
         }
         @JavascriptInterface public void volume(float gain){
             runOnUiThread(()->{if(live!=null)live.volume(gain);});

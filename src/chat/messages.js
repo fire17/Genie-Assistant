@@ -642,7 +642,8 @@ function setMode(next,view){
  renderChatKind();
  by('inbox').querySelector('[data-filter=groups]').hidden=agents;
  syncInboxTitle();
- by('compose').hidden=by('inboxMore').hidden=by('inbox').querySelector('.filters').hidden=mode!=='inbox';
+ by('compose').hidden=by('inbox').querySelector('.filters').hidden=mode!=='inbox';
+ by('inboxMore').hidden=mode!=='inbox'&&!window.genieRealtime?.open;
  syncInboxSearch();search.maxLength=mode==='new'?48:140;
  for(const b of document.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',b.dataset.filter===filter);
  makeList();box.scrollTop=view?.top||0;
@@ -680,13 +681,24 @@ function pickInboxFilter(f){
  f.scrollIntoView({block:'nearest',inline:'nearest'});
  makeList();box.scrollTop=0
 }
+// Keep capabilities on the original static controls. User lists and source
+// queries have different effects even when they look identical.
+const inboxFilterNames={all:['הכול','All'],unread:['לא נקראו','Unread'],fav:['מועדפים','Favorites'],groups:['קבוצות','Groups']}
+for(const button of inboxRail.querySelectorAll(':scope > [data-filter]')){
+ const key=button.dataset.filter;
+ if(Object.hasOwn(inboxFilterNames,key))localAppActions.filter(button,'inbox',key,()=>{
+  pickInboxFilter(button);
+  return filter===key&&button.getAttribute('aria-pressed')==='true'
+ },()=>button.parentElement===inboxRail&&button.dataset.filter===key&&mode==='inbox','filter',inboxFilterNames[key])
+}
 function renderInboxLists(){
  const en=stage.dir==='ltr';
  inboxRail.setAttribute('aria-label',en?'Filter chats':'סינון שיחות');
- const labels=en?['All','Unread','Favorites','Groups']:['הכול','לא נקראו','מועדפים','קבוצות'];
  inboxRail.querySelectorAll('.customFilter,.listAdd,.sourceFilter').forEach(b=>b.remove());
- inboxRail.querySelectorAll('[data-filter]').forEach((b,i)=>{
-  b.textContent=labels[i];b.onclick=()=>pickInboxFilter(b);b.setAttribute('aria-pressed',b.dataset.filter===filter)
+ inboxRail.querySelectorAll('[data-filter]').forEach(b=>{
+  const names=inboxFilterNames[b.dataset.filter];
+  if(Array.isArray(names)&&b.textContent!==names[en?1:0])b.textContent=names[en?1:0];
+  b.onclick=()=>pickInboxFilter(b);b.setAttribute('aria-pressed',b.dataset.filter===filter)
  });
  for(const [id,list] of inboxLists){
   const b=btn(list.name,'customFilter',()=>filter===id?editInboxList(b,id):pickInboxFilter(b));
@@ -1082,7 +1094,8 @@ function unifiedSwitch(){
  return toggle
 }
 function inboxSettings(){runQuick({kind:'settings'})}
-by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
+const realtimeOption=()=>['agents',inboxLabel('מצב זמן אמת','Realtime'),()=>window.genieRealtime.open()];
+by('inboxMore').onclick=()=>popMenu(by('inboxMore'),mode!=='inbox'?[realtimeOption()]:[
  unifiedSwitch(),
  ...(superLists.canOpen()?[['layer','SuperLists',()=>superLists.open(by('inboxMore'))]]:[]),
  ...receiptPrivacy.controls(),
@@ -1096,7 +1109,7 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),[
  ['bubble',stage.dir==='ltr'?'Message sources':'מקורות הודעות',()=>window.chatFeeds.sources()],
  ...markReadItem(),
  ['archive',inboxLabel('ארכיון','Archive'),()=>setMode('archive')],
- ['agents',inboxLabel('מצב זמן אמת','Realtime'),()=>window.genieRealtime.open()],
+ realtimeOption(),
  ['agents',inboxLabel('גרסאות ועדכונים','Releases'),()=>window.genieReleases.open()],
  ['phone',inboxLabel('חזרה למסך הבית','Back to home screen'),closeMessages]]);
 function feedOptions(){

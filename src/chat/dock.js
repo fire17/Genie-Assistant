@@ -48,7 +48,7 @@ const demoState={
  wishes:null
 };
 const memoryKey='nima.dock.v1';
-let desk=demoState,tab='chat',detail=null,missedOnly=false;
+let desk=demoState,tab='chat',detail=null;
 const scrollPlaces={},partialInputs=new Map();
 try{
  const saved=JSON.parse(sessionStorage.getItem(memoryKey));
@@ -58,10 +58,69 @@ function rememberDesk(){try{sessionStorage.setItem(memoryKey,JSON.stringify(desk
 function dockBtn(icon,title,fn,cls=''){
  const b=btn(null,'icon '+cls,fn);b.setAttribute('aria-label',title);b.innerHTML=graphic(icon);return b
 }
+// The app owns these routes and capabilities. No names, chat identifiers,
+// list records or user-authored keys can become a style namespace.
+// Only a host adapter can grant a dimension. No selectors, arbitrary
+// expressions, record keys, free text or per-instance names in this API.
+const pageCollections=(()=>{
+ // Only the static UI dictionary below is eligible for voice vocabulary.
+ const create=(domain,dimensions)=>visualCollection({domain,dimensions,host:page,
+  terms:Object.fromEntries(Object.entries(dimensions).map(([key,d])=>[key,
+   Object.entries(d.labels).map(([value,labels])=>value+' = '+labels[0]).join(', ')])),
+  local:(he,en)=>stage.dir==='ltr'?en:he})
+ return {
+  calls:create('calls',{
+   direction:{title:['שיחות לפי סוג','Calls by direction'],labels:{
+    incoming:['נכנסות','Incoming'],outgoing:['יוצאות','Outgoing'],
+    missed:['לא נענו','Missed'],declined:['נדחו','Declined']},
+    project:e=>e.direction},
+   medium:{title:['אופן השיחה','Call format'],labels:{audio:['קול','Voice'],video:['וידאו','Video']},
+    project:e=>e.video?'video':'audio'}
+  }),
+  wishes:create('work',{
+   status:{title:['מצב הביצוע','Work status'],labels:{pending:['לביצוע','Pending'],done:['הושלמו','Done']},
+    project:w=>w.done?'done':'pending'},
+   category:{title:['לפי קטגוריה','By category'],labels:{
+    booking:['הזמנות','Bookings'],art:['יצירה','Creative'],plan:['תכנון','Planning'],personal:['אישי','Personal']},
+    project:w=>Object.hasOwn(families,w.group)?w.group:'personal'}
+  }),
+  projects:create('projects',{
+   progress:{title:['מצב הפרויקטים','Project progress'],labels:{
+    empty:['בלי משימות','Empty'],open:['בתהליך','Open'],complete:['הושלמו','Complete']},
+    project:p=>!p.items.length?'empty':p.items.every(item=>item[1])?'complete':'open'}
+  })
+ }
+})()
+const localFilters=new WeakSet()
+function localFilter(group,staticChoices){
+ localFilters.add(group)
+ if(staticChoices)visualStrips.declare(group,staticChoices)
+ return group
+}
+// Only for host-owned choices whose effect is confined to the current page.
+// Manual-only forms, destinations and data-driven rows use ordinary buttons.
+function dockChoices(family,options,label,css,read,change,kind='filter'){
+ const owner=tab;
+ return localAppActions.picker({host:page,family,options,label,css,read,change,kind,
+  allowed:()=>currentVisualPage()?.key===owner&&
+   !page.querySelector('input:focus,textarea:focus,[contenteditable]:focus,audio,video')&&
+   !(owner==='calls'&&(window.waChat?.live||typeof window.GenieHost?.callRec==='function'))})
+}
+function currentVisualPage(){
+ if(page.hidden||!page.isConnected||detail!==null||tab==='chat'||glass.dataset.page!==tab||
+    !Object.hasOwn(pageTitles,tab)||!dockKeys.some(b=>b.dataset.dock===tab))return null
+ return {root:page,key:tab,collection:pageCollections[tab]}
+}
+function keepVisualPage(e){
+ if(e.target===page.querySelector(':scope > form.newEntry input'))return true
+ const b=e.target.closest?.('button[aria-pressed]')
+ if(b&&b.parentElement?.parentElement===page&&(localFilters.has(b.parentElement)||localAppActions.owns(b.parentElement)))return true
+ return e.type==='pointerdown'&&page.contains(e.target)&&!!e.target.closest?.('.pageList')
+}
 function pageTitle(title){
  const bar=node('div','titlebar'),head=node('h2','',title);
  bar.append(dockBtn('next',detail!==null?'חזרה לרשימה':'חזרה לצ׳אט',dockBack,'next'),head);
- page.append(bar);page.setAttribute('aria-label',title);return bar
+ bar.setAttribute('role','banner');page.append(bar);page.setAttribute('aria-label',title);return bar
 }
 function entryInput(title,key,submit){
  const form=node('form','newEntry'),input=node('input');
@@ -73,7 +132,7 @@ function entryInput(title,key,submit){
  form.onsubmit=e=>{e.preventDefault();const v=input.value.trim();if(!v)return;partialInputs.delete(key);submit(v);rememberDesk();renderDock()};
  form.append(input,add);page.append(form);return input
 }
-function pageList(){const list=node('div','scroll pageList');page.append(list);return list}
+function pageList(){const list=node('div','scroll pageList');list.setAttribute('data-visual-private','');page.append(list);return list}
 function sectionTitle(text){return node('h3','pageSection',text)}
 function checkpoint(item,kind){
  const b=btn(null,'entryRow'+(item[1]?' done':''),()=>{
@@ -122,6 +181,7 @@ function renderProjects(){
  pageTitle('פרויקטים');
  entryInput('שם הפרויקט החדש','projects',title=>{desk.projects.unshift({title,items:[]});detail=0});
  const list=pageList();
+ pageCollections.projects.publish(list,desk.projects);
  orbitProject.start(list,false);
  desk.projects.forEach((p,i)=>{
   list.append(projectCard(p,i,()=>{detail=i;renderDock()}));
@@ -132,6 +192,7 @@ function renderProjects(){
 function projectCard(p,i,show){
    const folder=by('appDock').querySelector('[data-dock=projects] svg');
    const item=btn(null,'projectBox',show);item.style.setProperty('--accent',opalColors[i%4]);
+   item.setAttribute('data-rt-tile','');
    const label=node('div','projectLabel'),file=node('span','projectSymbol');
    const svg=folder.cloneNode(true);svg.classList.add('dockSymbol');file.append(svg);
    const left=iconEl('next','projectArrow');left.style.transform='scaleX(-1)';
@@ -141,6 +202,7 @@ function projectCard(p,i,show){
 WISH_UI
 CALL_UI
 function renderDock(){
+ window.genieRealtime?.syncPage?.();
  orbitProject.stop();releaseCallAudio();page.replaceChildren();
  if(tab==='beta')return window.genieBeta?.render();
  if(tab==='projects')renderProjects();
@@ -183,6 +245,7 @@ function switchDock(next,home=false){
  tab=next;detail=null;glass.dataset.page=tab;
  const chat=tab==='chat';
  by('inbox').hidden=by('room').hidden=!chat;page.hidden=chat;
+ window.genieRealtime?.syncPage?.();
  by('inbox').inert=!chat||!!active;by('room').inert=!chat||!active;
  dockKeys.forEach(button=>{
   if(button.dataset.dock===next){

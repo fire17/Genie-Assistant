@@ -31,12 +31,26 @@ final class Realtime extends WebSocketListener {
     private JSONObject session;
     private boolean model,writing,readingStarted;
     private String readTag="",readResponse="";
-    private String layoutTag="",layoutResponse="";
+    // A layout call stays scoped until this foreground session ends. The
+    // speaker can still hold samples after the server finishes a response.
+    private boolean requested,layoutMode,layoutSpeech;
+    private String layoutTag="",layoutResponse="",layoutPlayback="";
+    private String heardItem="";
+    private static final int POINTER_LIMIT=2048;
+    // Match the page's per-session replay guard before cutting hardware audio.
+    // Provider item IDs only, never words or samples. Cleared on shutdown.
+    private final java.util.Set<String> layoutInputs;
+    private int pointerBudget;
     private volatile boolean finishing;
     private final DuplexAudio audio;
     // A rapid close/reopen must not release the new call's communication route.
     private static final Object AUDIO_OWNER=new Object();
     Realtime(Context ctx,float gain,BiConsumer<String,String> ui){
+        this(ctx,gain,ui,false);
+    }
+    Realtime(Context ctx,float gain,BiConsumer<String,String> ui,boolean layout){
+        layoutMode=layout;
+        layoutInputs=layout?new java.util.HashSet<>():null;
         this.ui=ui;
         audio=new DuplexAudio(ctx,gain);
     }
@@ -58,7 +72,9 @@ final class Realtime extends WebSocketListener {
         },"GenieConnect").start();
     }
     synchronized void stop(){
-        stopped=true;visual=null;
+        stopped=true;visual=null;heardItem="";pointerBudget=0;
+        if(layoutInputs!=null)layoutInputs.clear();
+        if(layoutMode)silence();
         if(socket!=null)socket.cancel();
     }
     private synchronized void fail(String code){
@@ -97,11 +113,46 @@ final class Realtime extends WebSocketListener {
                     ui.accept("realtime",raw);
                 }else if(!"response_cancel_not_active".equals(code))fail("service");
             }else if(ready){
-                if(type.equals("input_audio_buffer.speech_started")){layoutTag=layoutResponse="";silence();}
+                if(type.equals("input_audio_buffer.speech_started")){
+                    String id=inputId(evt);
+                    if(layoutInputs!=null&&!id.isEmpty()&&!layoutInputs.add(id))return;
+                    silence();
+                    heardItem=id;
+                    // The foreground layout entry grants projection for this
+                    // call only. Do not buffer words before a scoped request.
+                    pointerBudget=heardItem.isEmpty()?0:layoutInputs!=null?POINTER_LIMIT:-1;
+                }else if(layoutInputs!=null&&type.equals("input_audio_buffer.committed")){
+                    // A host can provide a commit without a speech start.
+                    String id=inputId(evt);
+                    if(!id.isEmpty())layoutInputs.add(id);
+                }
+                if(!writing&&type.equals("conversation.item.input_audio_transcription.delta")){
+                    Object delta=evt.opt("delta");
+                    if(pointerBudget>0&&heardItem.equals(evt.opt("item_id"))&&delta instanceof String){
+                        int size=((String)delta).length();
+                        if(size>0&&size<=pointerBudget){
+                            pointerBudget-=size;
+                            ui.accept("realtime",new JSONObject().put("type",type)
+                                .put("item_id",heardItem).put("delta",delta).toString());
+                        }else pointerBudget=0;
+                    }
+                    return;
+                }
+                if((type.equals("conversation.item.input_audio_transcription.completed")||
+                    type.equals("conversation.item.input_audio_transcription.failed"))&&heardItem.equals(evt.opt("item_id"))){
+                    if(!writing&&type.endsWith(".failed")&&pointerBudget>=0&&!heardItem.isEmpty()){
+                        ui.accept("realtime",new JSONObject().put("type",type).put("item_id",heardItem).toString());
+                    }
+                    heardItem="";
+                    pointerBudget=0;
+                }
                 if(type.equals("response.output_audio.delta")||type.equals("response.audio.delta")){
                     // A cancelled response may still be in flight. During writing
                     // the only audible response is a specifically requested read.
+                    if(!requested)return;
                     if(writing&&(readResponse.isEmpty()||!readResponse.equals(evt.optString("response_id"))))return;
+                    if(layoutMode&&(layoutPlayback.isEmpty()||layoutResponse.isEmpty()
+                            ||!layoutResponse.equals(evt.opt("response_id"))))return;
                     if(!audio.enqueue(Base64.decode(evt.getString("delta"),Base64.DEFAULT))){fail("audio");return;}
                     if(writing&&!readingStarted){
                         readingStarted=true;
@@ -112,9 +163,18 @@ final class Realtime extends WebSocketListener {
                 }else if(type.equals("response.created")||type.equals("response.done")){
                     JSONObject response=evt.getJSONObject("response");
                     JSONObject meta=response.optJSONObject("metadata");
-                    if(!writing&&!layoutTag.isEmpty()&&meta!=null&&layoutTag.equals(meta.opt("layout"))){
-                        if(type.equals("response.created"))layoutResponse=response.optString("id","");
-                        else layoutTag=layoutResponse="";
+                    if(layoutMode&&!layoutTag.isEmpty()&&meta!=null&&layoutTag.equals(meta.opt("layout"))){
+                        Object id=response.opt("id");
+                        if(type.equals("response.created")){
+                            if(layoutResponse.isEmpty()&&id instanceof String&&!((String)id).isEmpty()&&((String)id).length()<=256){
+                                layoutResponse=(String)id;
+                                if(layoutSpeech){layoutPlayback=layoutTag;audio.arm();}
+                            }
+                        }else if(layoutResponse.isEmpty()||layoutResponse.equals(id)){
+                            if(!"completed".equals(response.opt("status")))silence();
+                            // Drain already accepted samples. Late deltas are never accepted.
+                            layoutTag=layoutResponse="";
+                        }
                     }
                     if(writing&&meta!=null&&meta.has("readback")){
                         if(readTag.isEmpty()||!readTag.equals(meta.optString("readback")))return;
@@ -128,6 +188,10 @@ final class Realtime extends WebSocketListener {
                 }
             }
         }catch(Exception e){fail("configuration");}
+    }
+    private static String inputId(JSONObject event){
+        Object id=event.opt("item_id");
+        return id instanceof String&&((String)id).length()<=256?(String)id:"";
     }
     // Forward a complete display call only within the requested voice turn.
     // Never forward argument fragments, audio, transcripts or unrelated tools.
@@ -147,6 +211,7 @@ final class Realtime extends WebSocketListener {
             .put("response_id",layoutResponse).put("item",payload).toString());
     }
     private void silence(){
+        layoutTag=layoutResponse=layoutPlayback="";layoutSpeech=false;
         readResponse=readTag="";readingStarted=false;audio.cut();
     }
     // Only change transcription. Preserve the provisioned model, VAD,
@@ -173,7 +238,20 @@ final class Realtime extends WebSocketListener {
         try{
             JSONObject msg=new JSONObject(text);
             String type=msg.getString("type");
+            // Local, opt-in and limited to a single active utterance. This
+            // never starts transcription or changes the provider session.
+            if(type.equals("watch_layout_targets")){
+                if(!writing&&!heardItem.isEmpty()&&heardItem.equals(msg.opt("item_id"))&&pointerBudget<0)
+                    pointerBudget=POINTER_LIMIT;
+                return;
+            }
+            if(type.equals("stop_layout_audio")){
+                // This is a local playback control, never a service message.
+                if(!layoutPlayback.isEmpty()&&layoutPlayback.equals(msg.opt("tag")))silence();
+                return;
+            }
             if(type.equals("session.update")&&msg.optString("event_id").startsWith("transcriber_")){
+                if(layoutMode)return;
                 configureWriter(msg);return;
             }
             if(type.equals("finish_writing")&&writing){finishing=true;silence();return;}
@@ -181,13 +259,14 @@ final class Realtime extends WebSocketListener {
                 if(readTag.equals(msg.optString("tag")))silence();
                 return;
             }
-            if(type.equals("response.cancel"))layoutTag=layoutResponse="";
+            if(type.equals("response.cancel")&&layoutMode)silence();
             if(type.equals("response.create")){
                 JSONObject r=msg.getJSONObject("response");
                 JSONObject metadata=r.optJSONObject("metadata");
-                String layout=metadata==null?"":metadata.optString("layout","");
-                layoutTag=!writing&&layout.startsWith("layout-")&&layout.length()<=256?layout:"";
-                layoutResponse="";
+                Object tagValue=metadata==null?null:metadata.opt("layout");
+                String layout=tagValue instanceof String?(String)tagValue:"";
+                boolean scoped=layout.startsWith("layout-")&&layout.length()>7&&layout.length()<=256;
+                if(layoutMode&&!scoped)return;
                 if(writing){
                     if(!"none".equals(r.optString("conversation")))return;
                     JSONObject meta=r.getJSONObject("metadata");
@@ -198,7 +277,18 @@ final class Realtime extends WebSocketListener {
                     }else if(!tag.startsWith("writer_")||!tag.equals(meta.optString("writer"))||
                         r.getJSONArray("tools").length()!=1||
                         !"revise_draft".equals(r.getJSONArray("tools").getJSONObject(0).optString("name")))return;
+                }else if(scoped){
+                    if(!layoutMode||!layoutPlayback.isEmpty())silence();
+                    layoutMode=true;
+                    layoutTag=layout;layoutResponse="";
+                    // A required tool call is a silent planning step. Only
+                    // a matching response.created can open the speaker.
+                    String choice=r.optString("tool_choice");
+                    org.json.JSONArray modes=r.optJSONArray("output_modalities");
+                    layoutSpeech=("auto".equals(choice)||"none".equals(choice))&&
+                        (!r.has("output_modalities")||(modes!=null&&modes.length()==1&&"audio".equals(modes.opt(0))));
                 }else audio.arm();
+                requested=true;
             }
             if(type.equals("response.create")||type.equals("response.cancel")||
                 (type.equals("conversation.item.create")&&msg.getJSONObject("item").getString("type").equals("function_call_output")))

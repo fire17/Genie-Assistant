@@ -37,7 +37,8 @@ window.waChat=(()=>{
  }
  const afterReply=Symbol('read after confirmed reply');
  const replies=new Set(['send','sendMention','sendPlace','sendContact','quickReply','createPoll','upload','uploadVisualOnce','forwardMedia']);
- function ask(op,params={},permission){
+ function ask(op,params={},permission,signal){
+  if(signal?.aborted)return Promise.resolve({error:'cancelled'});
   if(!host)return Promise.resolve({error:'unavailable'});
   if(window.geniePrivacy?.protectedMode()&&['played','readThrough','sendReadReceipt','seen'].includes(op)&&
      !(op==='readThrough'&&permission===afterReply&&!window.geniePrivacy.incognito()))return Promise.resolve({error:'privacy'});
@@ -47,6 +48,13 @@ window.waChat=(()=>{
   return new Promise(resolve=>{
    // A confirmed media upload can run for the entire linked session.
    const id=++serial,timer=op==='upload'||op==='uploadVisualOnce'||op==='sendMention'||op==='sendPlace'||op==='sendContact'||op==='forwardMedia'||op==='documentSave'||op==='createGroup'||op==='dialGroup'?null:setTimeout(()=>{pending.delete(id);resolve({error:'timeout'})},['hangup','reject','mute','speaker','typing'].includes(op)?4000:op==='answer'?12000:op==='state'&&lastCall?5500:op==='number'?120000:op==='watchPair'?20000:90000);
+   // Forget only the outstanding read. A late native reply is ignored by id.
+   if(signal&&op==='calls'){
+    const cancel=()=>{if(pending.delete(id)){clearTimeout(timer);resolve({error:'cancelled'})}};
+    signal.addEventListener('abort',cancel,{once:true});
+    const finish=resolve;
+    resolve=data=>{signal.removeEventListener('abort',cancel);finish(data)}
+   }
    pending.set(id,{resolve:release?result=>{
     resolve(result);
     if(result?.id&&!result.error)release()
@@ -1969,7 +1977,7 @@ window.waChat=(()=>{
    const jid=entry.params.jid;
    if(affected&&jid!=='self'&&!jid.startsWith('voice:')&&!affected.has(jid))return;
    forgetMini(el);entry.revoked=true;el.textContent=el.initial;
-   lazyImage(el,'avatar',entry.params)
+   if(!entry.cachedOnly)lazyImage(el,'avatar',entry.params)
   })
  }
  const viewer=by('picture'),still=viewer.querySelector('img'),blank=still.src;

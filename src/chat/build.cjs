@@ -4,6 +4,45 @@ function bundledReleases(){
  const notes=require('./release-history.cjs')(JSON.parse(file('releases.json')),JSON.parse(file('release-designations.json')));
  return JSON.stringify(notes).replace(/</g,'\\u003c')
 }
+// Names are derived from the built-in shell, never runtime markup or
+// content. Inserting another element or changing locale keeps them stable.
+function staticVisualKeys(template){
+ const {createHash}=require('node:crypto')
+ const entries=new Map(),tokens=new Set()
+ const markup=template.split('<script>')[0].replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,'')
+ for(const [,tag,id] of markup.matchAll(/<([a-z][a-z0-9-]*)\b[^<>]*?\sid="([a-zA-Z][a-zA-Z0-9_-]{0,95})"/gi)){
+  if(entries.has(id)){entries.set(id,null);continue}
+  const token='s_'+createHash('sha256').update(tag.toLowerCase()+'/'+id).digest('hex').slice(0,20)
+  if(tokens.has(token))throw Error('Duplicate visual identity')
+  entries.set(id,[token,tag.toLowerCase()])
+  tokens.add(token)
+ }
+ return JSON.stringify([...entries].filter(([,entry])=>entry)).slice(1,-1)
+}
+// Give unambiguous anonymous shells their own key during bundling. Only
+// immutable template facts participate. No translated text, runtime labels,
+// account identifiers, child order or live record data enters the key.
+function indexVisualShells(template){
+ const {createHash}=require('node:crypto')
+ const split=template.indexOf('<script>')
+ if(split<0)return template
+ const source=template.slice(0,split),rows=new Map(),seen=new Set()
+ const tags=/<(?:style|script)\b[^>]*>[\s\S]*?<\/(?:style|script)>|<!--[^]*?-->|<([a-z][a-z0-9-]*)\b([^<>]*)>/gi
+ for(const [html,tag,rest] of source.matchAll(tags)){
+  if(!tag||/\s(?:id|data-visual-[a-z-]+)\b/i.test(rest))continue
+  const facts=[...rest.matchAll(/\s(class|role|data-[a-z0-9-]+|for)="([a-zA-Z0-9_ -]{1,95})"/g)]
+    .map(([,k,v])=>k+'='+v.trim()).sort()
+  if(!facts.length)continue
+  const key='v_'+createHash('sha256').update([tag,...facts].join('/')).digest('hex').slice(0,20)
+  rows.set(html,key)
+  if(seen.has(key))rows.set(key,null)
+  seen.add(key)
+ }
+ return source.replace(tags,html=>{
+  const key=rows.get(html)
+  return !key||rows.has(key)?html:html.replace(/\/?\s*>$/,end=>' data-visual-key="'+key+'"'+end)
+ })+template.slice(split)
+}
 function build(localLinks='[]'){
 let template=file('shell.html').replace(' <p id="hint"',()=>file('reports.html')+' <p id="hint"');
 const stage=template.slice(template.indexOf(' <div id="stage"'),template.indexOf(' <footer>'));
@@ -14,9 +53,11 @@ template=template.replace(stage,'').replace(' <header>',()=>newStage+'\n <sectio
 .replace('</main>',()=>'</section>\n'+file('editor.html')+'</main>'+file('more.html'))
 .replace('נימה · Realtime 2.1','ג׳יני · פעולות ושיחות')
 .replace('</style>',()=>file('editor.css')+'\n'+file('phone.css')+'\n'+file('messages.css')+'\n'+file('reports.css')+'\n'+file('dock.css')+file('project-orbit.css')+file('calls.css')+file('call-rec.css')+file('linked-calls.css')+file('wishes.css')+file('daily.css')+file('schedule.css')+file('weather.css')+file('compact-clocks.css')+file('float.css')+file('widget.css')+file('expand.css')+file('alarm.css')+file('planner.css')+file('preferences.css')+file('thread.css')+file('device-card.css')+file('composer.css')+file('more.css')+file('whatsapp.css')+file('incoming.css')+file('find.css')+file('channels.css')+file('groups.css')+file('send-mentions.css')+file('group-create.css')+file('conference.css')+file('media-edit.css')+file('upload.css')+file('gallery.css')+file('share-event.css')+file('camera.css')+file('documents.css')+file('reactions.css')+file('quotes.css')+file('pinned-messages.css')+file('date-scroll.css')+file('activity.css')+file('selection.css')+file('work-status.css')+file('quick-reactions.css')+file('inbox-swipe.css')+file('inbox-layout.css')+file('superlists.css')+file('broadcast.css')+file('albums.css')+'\n'+file('receipts.css')+file('stickers.css')+file('sticker-maker.css')+file('polls.css')+file('quick-replies.css')+file('updates.css')+file('shared-items.css')+file('media-view.css')+file('catch-up.css')+file('format.css')+file('feeds.css')+file('github-pm.css')+file('typing-indicator.css')+file('meta.css')+file('room-filters.css')+file('telegram-media.css')+file('telegram-cards.css')+file('friends.css')+file('agent-peer.css')+file('agent-tree.css')+file('provider-chats.css')+file('supergenie-practice.css')+file('emoji.css').replace('EMOJI_FONT',()=>b('emoji.woff2'))+'/*'+file('emoji-license.txt')+'*/'+file('landscape.css')+file('landscape-rooms.css')+file('landscape-pages.css')+file('releases.css')+file('source-strip.css')+file('magic-button.css')+file('inbox-sources.css')+file('mesh-planner.css')+file('receipt-privacy.css')+file('media-storage.css')+file('lab-chat.css')+'\n</style>');
-const liveViews=['behavior','discovery','session','inbox','voice','line','surface'].map(name=>file('../visual/'+name+'.js')).join('\n')
+template=indexVisualShells(template)
+const liveViews=['behavior','discovery','tree','session','inbox','voice','line','surface'].map(name=>file('../visual/'+name+'.js')).join('\n')
+ .replace('/*STATIC_VISUAL_KEYS*/',()=>staticVisualKeys(template))
 template=template.replace('</style>',()=>file('realtime.css')+'\n</style>');
-let js=file('control.js').replace('EDITOR_CONTROLS',()=>file('editor.js')).replace('WAKE_CONTROLS',()=>file('handsfree.js').replace('REPORT_JS',()=>file('reports.js')));
+let js=file('../visual/app-use.js')+'\n'+file('../visual/strips.js')+'\n'+file('../visual/collection.js')+'\n'+file('control.js').replace('EDITOR_CONTROLS',()=>file('editor.js')).replace('WAKE_CONTROLS',()=>file('handsfree.js').replace('REPORT_JS',()=>file('reports.js')));
 const photos=Object.fromEntries('maya yonatan daniel noa tamar dad ella trip family sun'.split(' ').map(name=>[name,'data:image/jpeg;base64,'+b('photos/'+name+'.jpg')]));
 const media=Object.fromEntries(['opal1.jpg','opal2.jpg','opal3.jpg','poster.jpg','opal.mp4'].map(name=>[name,'data:'+(name.endsWith('.mp4')?'video/mp4':'image/jpeg')+';base64,'+b('media/'+name)]));
 const dockCode=file('dock.js').replace('ORBIT_PROJECT',()=>file('project-orbit.js')).replace('WISH_UI',()=>file('wishes.js').replace('WISH_MEDIA',()=>JSON.stringify(media)).replace('DINNER_ART',()=>file('dinner.svg').trim())).replace('CALL_UI',()=>file('call-rec.js')+'\n'+file('calls.js')+'\n'+file('thread.js')+'\n'+file('device-card.js')+'\n'+file('notes.js'));

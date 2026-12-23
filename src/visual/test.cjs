@@ -27,7 +27,7 @@ async function run(b,html,dir,width){
  await page.evaluate(d=>{document.querySelector('#stage').dir=d;return document.fonts.ready},dir)
  await page.waitForTimeout(300)
  // The test injects trusted local source. The model boundary accepts only JSON.
- await page.evaluate(src('behavior.js')+'\n'+src('session.js')+'\n'+src('inbox.js')+'\n'+src('turn.js')+'\n'+src('progress.js')+
+ await page.evaluate(src('behavior.js')+'\n'+src('discovery.js')+'\n'+src('session.js')+'\n'+src('inbox.js')+'\n'+src('turn.js')+'\n'+src('progress.js')+
   '\nwindow.previewTest={stream:progressiveViews,drive:visualTurns,open:openVisualSession,regions:inboxVisualRegions}')
  const shot=async id=>{
    if (process.env.GENIE_VISUAL_SHOTS) await page.screenshot({path:path.join(process.env.GENIE_VISUAL_SHOTS,dir+width+id+'.png'),clip:{x:0,y:0,width,height:420}})
@@ -377,9 +377,71 @@ async function run(b,html,dir,width){
   const grant=open({root,regions,authorized:()=>allowed,signal:new AbortController().signal})
   allowed=false
   expect(grant.call('{"op":"catalog"}').error==='expired','withdrawn')
+  // Measure the host readback path independently of cached undo/redo.
+  // This is local activation through computed style, not phone paint time.
+  const probe=open({root,regions,authorized:()=>true,signal:new AbortController().signal})
+  const measuredEdits=[]
+  input.focus({preventScroll:true})
+  input.value='synthetic';input.setSelectionRange(1,6)
+  for(let i=0;i<40;i++){
+   await new Promise(requestAnimationFrame)
+   const radius=7+i%12
+   const packet=JSON.stringify({op:'present',base:i,changes:{search:{radius}}})
+   const start=performance.now()
+   const receipt=probe.call(packet,true)
+   measuredEdits.push(performance.now()-start)
+   expect(receipt.applied&&receipt.checked?.length===1&&receipt.checked[0].key==='radius'&&
+    receipt.checked[0].name==='search'&&receipt.checked[0].kind==='computed-style','checked edit')
+   expect(getComputedStyle(input.parentElement).borderTopLeftRadius===radius+'px','rendered value')
+   expect(count()-base<=12,'bounded measured history')
+  }
+  probe.close()
+  expect(count()===base&&!root.hasAttribute('data-visual-preview'),'measured edits released')
+  expect(document.activeElement===input&&input.value==='synthetic'&&input.selectionStart===1&&input.selectionEnd===6,'measured focus')
+  input.value='';input.blur()
   const p95=s=>s.sort((a,b)=>a-b)[Math.ceil(s.length*.95)-1]
-  return {samples:times.length,activationP95:p95(times),layoutP95:p95(layouts)}
+  return {samples:times.length,activationP95:p95(times),layoutP95:p95(layouts),
+    checkedEdits:measuredEdits.length,checkedEditP95:p95(measuredEdits)}
  })
+ // Reuse one declaration on two separate host grants. Calls reconstructs
+ // the entire group on each tap. No component id appears in the rule.
+ for(const [where,filters] of [['inbox','#inbox .filters'],['dockPage','#dockPage .callFilters']]){
+  if(where==='dockPage')await page.locator('[data-dock=calls]').tap({timeout:2200})
+  const buttons=page.locator(filters+' > button[aria-pressed]')
+  await buttons.first().waitFor({timeout:2200})
+  const outcome=await page.evaluate(where=>{
+   const root=document.getElementById(where)
+   const v=previewTest.open({root,authorized:()=>true,signal:new AbortController().signal,indicatorInputs:{}})
+   window.testPaint=v
+   return v.call(JSON.stringify({op:'present',base:0,changes:{
+    groupButtons:{indicator:{from:'active',edges:['top','bottom'],size:2,color:'#B997FF'}}
+   }}))
+  },where)
+  assert(outcome.applied,JSON.stringify(outcome))
+  const selected=()=>buttons.evaluateAll(items=>items.map(el=>({
+   lit:getComputedStyle(el).boxShadow.includes('185, 151, 255'),
+   active:el.getAttribute('aria-pressed')==='true'
+  })))
+  function verify(snapshot){
+   assert.equal(snapshot.filter(s=>s.active).length,1)
+   for(const s of snapshot)assert.equal(s.lit,s.active,JSON.stringify(snapshot))
+   return snapshot.findIndex(s=>s.lit)
+  }
+  const a=verify(await selected()),b=a===1?0:1
+  await buttons.nth(b).tap({timeout:2200})
+  assert.equal(verify(await selected()),b)
+  await shot(where+'-pressed')
+  const undo=await page.evaluate(()=>{
+   const result=testPaint.call(JSON.stringify({op:'undo',base:1}))
+   testPaint.close()
+   delete window.testPaint
+   return result
+  })
+  assert(undo.applied)
+  assert(!(await selected()).some(s=>s.lit))
+  assert((await selected())[b].active)
+ }
+ await page.locator('[data-dock=chat]').tap({timeout:2200})
  await page.locator('#sourceGridKey').tap()
  await page.locator('#sourceGrid').waitFor({timeout:1400})
  assert.deepEqual(failures,[])

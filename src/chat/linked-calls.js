@@ -22,7 +22,21 @@ async function callsPanel(){
  const description=e=>e.direction==='outgoing'&&!e.seconds?l('ניסיון חיוג','Outgoing attempt'):labels[e.direction];
  const person=e=>rows.find(t=>t.jid===e.jid)||{wa:true,id:'wa-'+e.jid,jid:e.jid,name:e.name,
   group:e.group||e.jid.endsWith('@g.us')?l('קבוצת WhatsApp','WhatsApp group'):'',posts:[]};
- const face=(t,known)=>avatar(known?t:{name:t.name});
+ const face=(t,known,local=false)=>{
+  if(!local)return avatar(known?t:{name:t.name});
+  // Do not turn a voice filter into a portrait fetch. Use only an existing
+  // mini on this device and keep the normal account/revision invalidation.
+  const el=avatar({name:t.name});
+  if(!known||!t.jid)return el;
+  const params={jid:t.jid},key=JSON.stringify([params,0]),cached=lanes.avatar.cache.get(key);
+  if(cached?.expires>Date.now()&&cached.src?.startsWith('data:image/')){
+   const img=new Image();img.alt='';img.decoding='async';img.className='waPortrait';
+   el.initial=el.textContent;
+   jobs.set(el,{op:'avatar',params,key,version:0,targets:new Set([el]),cachedOnly:true});
+   img.src=cached.src;el.replaceChildren(img)
+  }
+  return el
+ };
  const nameFor=t=>{const label=node('strong','',t.name);label.dir='auto';return label};
  const openChat=t=>{
   if(!valid())return;
@@ -47,7 +61,7 @@ async function callsPanel(){
   const el=node('time','',displayTime(at));el.dateTime=new Date(at).toISOString();el.dir='ltr';
   el.title=new Date(at).toLocaleString(rtl?'he-IL':'en-GB');return el
  }
- function row(e,group){
+ function row(e,group,local=false){
   const t=person(e),known=e.known!==false;
   const item=node('div','callRow'),meta=node('span','about'),title=node('span','logName');
   title.append(nameFor(t));
@@ -59,9 +73,10 @@ async function callsPanel(){
   },'recent'+(group?' '+e.direction:''));
   meta.append(title);
   if(group){
+   item.setAttribute('data-rt-tile','');
    const when=moment(e.at);
    if(dateKey(e.at)!==today)when.append(node('small','',day(e.at)));
-   meta.append(status(e));open.append(face(t,known),meta,when);
+   meta.append(status(e));open.append(face(t,known,local),meta,when);
    open.setAttribute('aria-label',[l('פרטי שיחה עם','Call details for'),t.name,description(e),day(e.at),displayTime(e.at),
     e.seconds?duration(e.seconds):'',group.length>1?'×'+group.length:''].filter(Boolean).join(' · '))
   }else{
@@ -117,7 +132,7 @@ async function callsPanel(){
  }
  list.setAttribute('aria-busy','true');
  list.append(node('p','logEmpty',l('יומן השיחות נטען…','Loading calls…')));
- const scope=peer&&/@(s\.whatsapp\.net|lid|g\.us)$/.test(peer)?{jid:peer}:!peer&&callFilter==='missed'?{flag:true}:{};
+ let scope=peer&&/@(s\.whatsapp\.net|lid|g\.us)$/.test(peer)?{jid:peer}:!peer&&callFilter==='missed'?{flag:true}:{};
  const [log,initial]=await Promise.all([ask('calls',scope),peer||callFilter==='missed'?null:ask('list',{offset:0,text:''})]);
  if(!valid())return;
  list.setAttribute('aria-busy','false');list.replaceChildren();
@@ -126,10 +141,9 @@ async function callsPanel(){
   direction:['incoming','declined','missed'].includes(e.direction)?e.direction:'outgoing',
   seconds:Number.isFinite(e.seconds)&&e.seconds>0?Math.floor(e.seconds):0
  })).sort((a,b)=>b.at-a.at);
- const calls=normalize(log.calls);
+ let calls=normalize(log.calls);
  let more=!!log.more,offset=log.calls.length;
- function loadOlder(){
-  if(!more)return;
+ function loadOlder(target=list){
   const b=button(l('שיחות קודמות','Earlier calls'),async()=>{
    b.disabled=true;
    const next=await ask('calls',{...scope,offset});
@@ -143,36 +157,44 @@ async function callsPanel(){
    if(peer)details();else render();
    list.scrollTop=top
   },'waLoad');
-  list.append(b)
+  target.append(b)
  }
  function details(){
-  list.replaceChildren();showDetail(calls.filter(e=>e.jid===peer));loadOlder()
+  list.replaceChildren();showDetail(calls.filter(e=>e.jid===peer));if(more)loadOlder()
  }
  if(peer){details();return}
  const filters=node('div','filters callFilters logFilters');
+ // The count belongs to this view. It is never an option title or an alias.
+ const count=document.createTextNode('');
  filters.setAttribute('role','group');filters.setAttribute('aria-label',l('סינון שיחות','Filter calls'));
  const directory=node('div','logDirectory');
  directory.append(sectionTitle(l('שיחה חדשה ב־WhatsApp','New WhatsApp call')));
  let requested=false;
- function render(){
-  const offset=scrollPlaces.calls||0,missed=calls.filter(c=>c.direction==='missed');
-  filters.querySelector('[data-log-filter=missed]').textContent=l('לא נענו','Missed')+(missed.length?' · '+missed.length+(more?'+':''):'');
-  list.replaceChildren();
-  for(const b of filters.children)b.setAttribute('aria-pressed',b.dataset.logFilter===callFilter);
-  if(callFilter!=='contacts'){
-   const entries=callFilter==='missed'?missed:calls;
-   list.append(sectionTitle(l('שיחות WhatsApp','WhatsApp calls')));
-   if(!entries.length)list.append(node('p','logEmpty',callFilter==='missed'?l('אין שיחות שלא נענו','No missed calls'):l('עדיין אין שיחות','No recent calls')));
+ function compose(key,items,hasMore,local){
+  const missed=items.filter(c=>c.direction==='missed'),content=document.createDocumentFragment();
+  const caption=missed.length?' · '+missed.length+(hasMore?'+':''):'';
+  const entries=key==='contacts'?null:key==='missed'?missed:items;
+  if(entries){
+   content.append(sectionTitle(l('שיחות WhatsApp','WhatsApp calls')));
+   if(!entries.length)content.append(node('p','logEmpty',key==='missed'?l('אין שיחות שלא נענו','No missed calls'):l('עדיין אין שיחות','No recent calls')));
    const groups=new Map();
    for(const e of entries){
     const key=dateKey(e.at)+'/'+e.jid;
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push(e)
    }
-   for(const group of groups.values())list.append(row(group[0],group));
-   loadOlder()
+   for(const group of groups.values())content.append(row(group[0],group,local));
+   if(hasMore)loadOlder(content)
   }
-  if(callFilter!=='missed'){
+  return {caption,entries,content}
+ }
+ function render(local=false,view=compose(callFilter,calls,more,local)){
+  const offset=scrollPlaces.calls||0;
+  if(count.data!==view.caption)count.data=view.caption;
+  for(const b of filters.children)b.setAttribute('aria-pressed',b.dataset.logFilter===callFilter);
+  list.replaceChildren(view.content);
+  pageCollections.calls.publish(list,view.entries,!!view.entries&&more);
+  if(callFilter!=='missed'&&(!local||requested)){
    list.append(directory);
    if(!requested){
     requested=true;
@@ -181,6 +203,39 @@ async function callsPanel(){
    }
   }
   list.scrollTop=offset
+ }
+ // The two list filters share a signed selection contract. Only this local
+ // data source knows whether the current page is complete or another query
+ // of the device call log is required. Never hand the model rows or counts.
+ let previousAll=null;
+ async function prepareFilter(key,signal){
+  const before=callFilter,source=calls,index=offset;
+  if(!valid()||signal.aborted||before==='contacts')return null;
+  if(before===key)return ()=>valid()&&callFilter===key;
+  const missing=key==='missed'?!scope.flag&&more:!!scope.flag;
+  let next=missing&&key==='all'?previousAll:null;
+  if(missing&&!next){
+   const query=key==='missed'?{flag:true}:{};
+   const data=await ask('calls',query,undefined,signal);
+   if(signal.aborted||!valid()||data?.error||!Array.isArray(data?.calls)||
+    (data.more!=null&&typeof data.more!=='boolean')||(data.more&&!data.calls.length)||
+    data.calls.length>100||data.calls.some(c=>typeof c?.jid!=='string'||!c.jid||!Number.isFinite(c.at)||
+     !Number.isFinite(new Date(c.at).getTime())||typeof c.name!=='string'||
+     !['incoming','missed','outgoing','declined'].includes(c.direction)||query.flag&&c.direction!=='missed'))return null;
+   next={scope:query,calls:normalize(data.calls),more:!!data.more,offset:data.calls.length}
+  }
+  // Prepare off-screen. A bad row must leave the old list and query intact.
+  const view=compose(key,next?.calls??source,next?.more??more,true);
+  return ()=>{
+   if(!valid()||signal.aborted||callFilter!==before||calls!==source||index!==offset)return false;
+   if(next){
+    previousAll=key==='missed'?{scope,calls,more,offset}:null;
+    ({scope,calls,more,offset}=next)
+   }
+   callFilter=key;scrollPlaces.calls=0;
+   render(true,view);
+   return filters.querySelector('[data-log-filter="'+key+'"]')?.getAttribute('aria-pressed')==='true'&&valid()
+  }
  }
  for(const [key,label] of [['all',l('הכול','All')],['missed',l('לא נענו','Missed')],['contacts',l('אנשי קשר','Contacts')]]){
   const b=button(label,()=>{
@@ -191,7 +246,10 @@ async function callsPanel(){
    if(scope.flag||(key==='missed'&&more)){renderDock();return}
    render()
   },'');
-  b.dataset.logFilter=key;filters.append(b)
+  b.dataset.logFilter=key;filters.append(b);
+  if(key==='missed')b.append(count);
+  if(key!=='contacts')localAppActions.filter(b,'calls',key,{prepare:signal=>prepareFilter(key,signal)},
+   ()=>valid()&&callFilter!=='contacts'&&filters.parentElement===by('dockPage')&&b.parentElement===filters,'filter',[label],key==='missed'?count:null)
  }
- list.before(filters);render()
+ list.before(localFilter(filters));render()
 }

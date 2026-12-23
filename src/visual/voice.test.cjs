@@ -4,14 +4,14 @@ const {test}=require('node:test')
 const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'voice.js'),'utf8')
 const factory=new Function('performance','setTimeout','clearTimeout','crypto',source+'\nreturn visualVoiceTurns')
 
-function fixture(preflight){
+function fixture(preflight,stopPlayback){
   let time=0,serial=0,finished=0,allowed=true
   const timers=new Map(),wire=[],edits=[],failures=[],notices=[]
   const make=factory({now:()=>time},(run,ms)=>{
     timers.set(++serial,{run,at:time+ms})
     return serial
   },id=>timers.delete(id),require('node:crypto').webcrypto)
-  const driver=make({preflight,allowed:()=>allowed,finish:()=>finished++,failure:e=>failures.push(e),
+  const driver=make({preflight,stopPlayback,allowed:()=>allowed,finish:()=>finished++,failure:e=>failures.push(e),
     notify:e=>notices.push(e.type),send:m=>wire.push(m),
     context:()=>({revision:edits.length}),present:q=>{
       edits.push(q)
@@ -35,6 +35,49 @@ function fixture(preflight){
     commit:id=>speech('committed',id),revoke:()=>{allowed=false},finished:()=>finished,
     timers:()=>timers.size}
 }
+
+test('a late stop or commit cannot replace the correction, even before the old commit',()=>{
+  const f=fixture()
+  f.speech('speech_started','abandoned')
+  f.speech('speech_started','correction')
+  f.speech('speech_stopped','abandoned')
+  f.commit('abandoned')
+  assert.equal(f.requests().length,0)
+  f.commit('correction')
+  assert.equal(f.requests().length,0)
+  f.speech('speech_stopped','correction')
+  assert.equal(f.requests().length,1)
+  const chosen=f.latest()
+  f.speech('speech_started','abandoned')
+  f.speech('speech_started','correction')
+  f.commit('abandoned')
+  assert.equal(f.wire.filter(m=>m.type==='response.cancel').length,0)
+  f.done(chosen,'apply')
+  assert.equal(f.edits.length,1)
+  f.driver.close()
+  assert.equal(f.timers(),0)
+})
+
+test('manual selection during dictation retires even an uncommitted utterance',()=>{
+  for(const when of ['during','after-stop','after-commit']){
+    const f=fixture()
+    f.speech('speech_started','old')
+    if(when==='after-stop')f.speech('speech_stopped','old')
+    if(when==='after-commit')f.commit('old')
+    f.driver.supersede()
+    f.commit('old')
+    f.speech('speech_stopped','old')
+    assert.equal(f.requests().length,0,when)
+    f.speech('speech_started','new')
+    f.speech('speech_stopped','new')
+    f.commit('new')
+    assert.equal(f.requests().length,1)
+    f.done(f.latest(),'fresh')
+    assert.equal(f.edits.length,1)
+    f.driver.close()
+    assert.equal(f.timers(),0)
+  }
+})
 
 test('a delayed cancellation preserves the next utterance and its own tool budget',()=>{
   const f=fixture()
@@ -127,6 +170,34 @@ test('closing, losing access and opening a new session reject obsolete callbacks
   assert.deepEqual(live.failures,[])
 })
 
+test('only the matching acknowledgement speaks and the owner can silence its buffered tail exactly once',()=>{
+  const stops=[],f=fixture(null,tag=>stops.push(tag))
+  const response=(type,id,output=[],metadata=f.latest())=>f.driver.event({type:'response.'+type,
+    response:{metadata,id,status:'completed',output}})
+  f.commit('one')
+  response('created','plan')
+  assert.equal(f.driver.audible(),false)
+  response('done','plan',[{type:'function_call',status:'completed',name:'inbox_view',
+    call_id:'single',arguments:JSON.stringify({op:'move',delta:2})}])
+  assert.equal(f.edits.length,1)
+  const acknowledgement=f.latest()
+  assert.equal(f.driver.audible(),false)
+  response('created','answer')
+  assert.equal(f.driver.audible(),true)
+  response('done','answer')
+  assert.equal(f.driver.audible(),true)
+  f.driver.supersede()
+  f.driver.supersede()
+  assert.deepEqual(stops,[acknowledgement.layout])
+  assert.equal(f.driver.audible(),false)
+  f.commit('two')
+  response('created','answer',[],acknowledgement)
+  assert.equal(f.driver.audible(),false)
+  assert.equal(f.requests().at(-1).tool_choice,'required')
+  f.driver.close()
+  assert.equal(f.timers(),0)
+})
+
 test('bounded continuations do not restore exhausted tool permissions',()=>{
   const f=fixture()
   f.commit('one')
@@ -140,7 +211,7 @@ test('bounded continuations do not restore exhausted tool permissions',()=>{
 test('inspection and a past success never authorize a spoken edit acknowledgement',()=>{
   const sent=[],seen=[]
   const make=factory({now:()=>1},()=>0,()=>{},require('node:crypto').webcrypto)
-  const d=make({allowed:()=>true,finish(){},notify(){},send:m=>sent.push(m),
+  const d=make({allowed:()=>true,finish(){},notify(){},send:m=>sent.push(m),context:()=>({revision:seen.length}),
     present:q=>{
       seen.push(q.op)
       return q.op==='present'?{revision:1,applied:true}:{revision:1,edit:{}}
@@ -170,6 +241,53 @@ test('inspection and a past success never authorize a spoken edit acknowledgemen
   d.close()
 })
 
+test('a local comparison click retires an in-flight voice turn and its follow-ups',()=>{
+  const f=fixture()
+  f.commit('one')
+  const first=f.latest()
+  f.driver.supersede()
+  f.done(first,'late')
+  assert.equal(f.requests().length,1)
+  assert.equal(f.edits.length,0)
+  f.commit('two')
+  f.done(f.latest(),'fresh')
+  assert.equal(f.edits.length,1)
+  f.driver.close()
+  assert.equal(f.timers(),0)
+})
+
+test('local revision supersedes the last model receipt and a stale correction is never replayed',()=>{
+  for(const fresh of [true,false]){
+    const wire=[],seen=[]
+    let serial=0
+    const make=factory({now:()=>5},()=>0,()=>{},require('node:crypto').webcrypto)
+    const d=make({allowed:()=>true,finish(){},notify(){},send:e=>wire.push(e),
+      context:()=>({revision:4,comparison:{selected:2,count:2}}),
+      present:command=>{
+        seen.push(command.op)
+        return {revision:fresh?4:5}
+      }})
+    d.event({type:'input_audio_buffer.committed',item_id:'activate'})
+    const last=()=>wire.at(-1).response
+    const old=()=>d.event({type:'response.done',response:{status:'completed',metadata:last().metadata,
+      output:[{type:'function_call',name:'inbox_view',status:'completed',call_id:'late'+(++serial),
+        arguments:JSON.stringify({op:'choose',choice:1,base:1})}]}})
+    assert.deepEqual(last().tools[0].parameters.properties.base.enum,[4])
+    assert.match(last().instructions,/Selected option 2/)
+    old()
+    assert.deepEqual(seen,['catalog'])
+    if(fresh){
+      assert.equal(last().tool_choice,'required')
+      assert.deepEqual(last().output_modalities,['text'])
+      old()
+      assert.deepEqual(seen,['catalog'])
+    }
+    assert.equal(last().tool_choice,'none')
+    assert.match(last().instructions,/No change was applied/)
+    d.close()
+  }
+})
+
 function streamed(){
   let released=0
   const early=[]
@@ -188,6 +306,50 @@ function streamed(){
   const start=()=>f.driver.event({type:'response.created',response:{metadata,id:'r'}})
   return {...f,item,start,emit,complete:done,early,released:()=>released}
 }
+
+test('every order of correction stop, commit, previous completion and local override converges',()=>{
+  function* orders(events){
+    if(!events.length){yield [];return}
+    for(const event of events)for(const rest of orders(events.filter(e=>e!==event)))yield [event,...rest]
+  }
+  let checked=0
+  for(const manual of [false,true]){
+    const events=['stop','commit','old']
+    if(manual)events.push('manual')
+    for(const order of orders(events)){
+      const f=streamed()
+      f.start()
+      f.emit()
+      f.speech('speech_started','next')
+      const delivered=new Set()
+      for(const action of order){
+        delivered.add(action)
+        if(action==='old')f.complete()
+        if(action==='commit')f.commit('next')
+        if(action==='stop')f.speech('speech_stopped','next')
+        if(action==='manual')f.driver.supersede()
+        // A replay from the obsolete turn must not acquire ownership.
+        f.speech('speech_started','draw')
+        f.speech('speech_stopped','draw')
+        f.commit('draw')
+        if(!['stop','commit','old'].every(e=>delivered.has(e)))
+          assert.equal(f.requests().length,1,order.join('/'))
+      }
+      const sent=!manual||order.at(-1)==='manual'
+      assert.equal(f.requests().length,sent?2:1,order.join('/'))
+      if(sent)f.done(f.latest(),'new-result')
+      assert.equal(f.edits.length,manual?0:1,order.join('/'))
+      assert.equal(f.released(),1)
+      const receipts=f.wire.filter(m=>m.item?.call_id==='one')
+      assert.equal(receipts.length,1)
+      assert.equal(JSON.parse(receipts[0].item.output).error,'not-executed')
+      f.driver.close()
+      assert.equal(f.timers(),0)
+      checked++
+    }
+  }
+  assert.equal(checked,30)
+})
 
 test('precompute exactly one complete scoped call, activate and acknowledge once on final approval',()=>{
   const f=streamed()
@@ -272,4 +434,59 @@ test('detached compilation preserves manual alternatives, reuses approved work a
     assert.equal(sheets.size,0)
     assert(!active)
   }finally{view.close()}
+})
+
+test('a temporary loss during preflight expires the grant and releases staged work immediately',()=>{
+  for(const deny of [false,'throw']){
+    let permitted=true, ends=0, stored=0, edits=0
+    const make=factory({now:()=>1},()=>0,()=>{},require('node:crypto').webcrypto)
+    const sent=[]
+    const d=make({allowed:()=>{
+      if(permitted==='throw')throw Error('host offline')
+      return permitted
+    },finish:()=>ends++,notify(){},send:m=>sent.push(m),context:()=>({revision:5}),
+      present(){edits++},preflight(){stored++;return ()=>stored--}})
+    d.event({type:'input_audio_buffer.committed',item_id:'one'})
+    const response={id:'turn',metadata:sent[0].response.metadata,status:'completed'}
+    d.event({type:'response.created',response})
+    const item={type:'function_call',name:'inbox_view',status:'completed',call_id:'change',id:'preview',
+      arguments:JSON.stringify({op:'present',changes:{search:{radius:12}}})}
+    d.event({type:'response.output_item.done',response_id:'turn',item})
+    assert.equal(stored,1)
+    permitted=deny
+    d.event({type:'response.output_item.done',response_id:'turn',item})
+    assert.equal(stored,0)
+    assert.equal(ends,1)
+    permitted=true
+    d.event({type:'response.done',response:{...response,output:[item]}})
+    d.event({type:'input_audio_buffer.committed',item_id:'two'})
+    assert.equal(sent.length,1)
+    assert.equal(d.audible(),false)
+    d.close()
+    assert.equal(ends,1)
+    assert.equal(edits,0)
+  }
+})
+
+test('unseen revisions cannot stage or apply a change, including on a secondary surface',()=>{
+  for(const context of [()=>null,()=>({revision:1}),()=>{throw Error('unavailable')}]){
+    const make=factory({now:()=>1},()=>0,()=>{},require('node:crypto').webcrypto)
+    const sent=[],stages=[],visits=[]
+    const d=make({allowed:()=>true,finish(){},notify(){},send:m=>sent.push(m),context,
+      surface:{title:'fixture',description:'preview'},
+      present:q=>visits.push(q),preflight:q=>stages.push(q)})
+    d.event({type:'input_audio_buffer.committed',item_id:'one'})
+    const response={id:'turn',metadata:sent[0].response.metadata,status:'completed'}
+    d.event({type:'response.created',response})
+    const item={type:'function_call',name:'surface_view',status:'completed',call_id:'change',id:'preview',
+      arguments:JSON.stringify({op:'present',base:2,changes:{field:{radius:12}}})}
+    d.event({type:'response.output_item.done',response_id:'turn',item})
+    d.event({type:'response.done',response:{...response,output:[item]}})
+    assert.deepEqual(stages,[])
+    assert.deepEqual(visits,[])
+    assert.equal(JSON.parse(sent[1].item.output).error,'stale')
+    assert.equal(sent[2].response.tool_choice,'none')
+    assert.match(sent[2].response.instructions,/No change was applied/)
+    d.close()
+  }
 })

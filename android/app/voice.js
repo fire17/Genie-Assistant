@@ -7,6 +7,14 @@ function deviceSocket(s){
  };
  return ws
 }
+function beginDeviceRealtime(s){
+ if(s!==call||!s.direct)return;
+ const gain=geniePrefs.volume()/100;
+ // Repeat the same scoped start after Android grants microphone access.
+ // An older paired host continues on its existing transcript/tool path.
+ if(s.layoutCaptions)GenieHost.realtimeLayout(gain);
+ else GenieHost.realtime(true,gain)
+}
 async function toggle(kind,origin=195,design=null){
  if(!design?.visualCall)design=null;
  if(design&&(call||voiceNote||!inChatTask||!GenieHost.paired()))return false;
@@ -17,8 +25,13 @@ async function toggle(kind,origin=195,design=null){
  s.linked=deviceLinked||s.direct;
  deviceFault='';
  if(design){
-  s.turns=design.visualCall(msg=>GenieHost.control(JSON.stringify(msg)),
-   msg=>s.ws?.onmessage?.({data:JSON.stringify(msg)}))
+  const send=msg=>GenieHost.control(JSON.stringify(msg));
+  s.layoutCaptions=typeof GenieHost.realtimeLayout==='function';
+  s.turns=design.visualCall({
+   captionsArmed:s.layoutCaptions,
+   send,notify:msg=>s.ws?.onmessage?.({data:JSON.stringify(msg)}),
+   stopPlayback:tag=>send({type:'stop_layout_audio',tag})
+  })
  }else if(s.direct)s.turns=deviceTurns(msg=>GenieHost.control(JSON.stringify(msg)),msg=>s.ws?.onmessage?.({data:JSON.stringify(msg)}),()=>{
     deviceOutput=0;
     for(const source of s.sources){try{source.stop()}catch{}}
@@ -34,7 +47,7 @@ async function toggle(kind,origin=195,design=null){
  try{
   if(!s.direct)await ctx.resume();
   if(call!==s)return;
-  if(s.linked){link(s);if(s.direct)GenieHost.realtime(true,geniePrefs.volume()/100);else GenieHost.send('B','')}
+  if(s.linked){link(s);if(s.direct)beginDeviceRealtime(s);else GenieHost.send('B','')}
   else {s.ws=deviceSocket(s);s.ready=true;deviceStatus();GenieHost.listen(true)}
  }catch{stop('audio')}
  if(design)return s===call;
@@ -94,7 +107,7 @@ window.deviceEvent=(type,data)=>{
  }
  if(!s)return;
  if(type==='permission'){
-   if(data==='yes'){if(s.direct)GenieHost.realtime(true,geniePrefs.volume()/100);else GenieHost.listen(true)}
+   if(data==='yes'){if(s.direct)beginDeviceRealtime(s);else GenieHost.listen(true)}
    else failDevice('mic');
    return
  }

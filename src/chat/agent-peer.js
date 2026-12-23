@@ -10,7 +10,7 @@ window.agentPeer=(()=>{
  const exposed=()=>!glass.querySelector('.rtShade:is([data-peek],[data-conversation])');
  const link=createChatLink({changed,design:(p,m)=>realtime.receive(p,m),reading:p=>!window.geniePrivacy?.incognito()&&view==='chat'&&person===p&&pane.querySelector('.gcStream')?.latest?.following(),expired:()=>fail(true),failed:()=>fail(false)});
  const realtime=createRealtime(link,p=>open(row(p)),()=>pane.querySelector('.gcStream')?.latest?.refresh());
- window.genieRealtime={open:realtime.open,back:realtime.back,fieldOptions:realtime.fieldOptions,leaveField:realtime.leaveField,attachField:realtime.attachField};
+ window.genieRealtime={open:realtime.open,back:realtime.back,syncPage:realtime.syncPage,fieldOptions:realtime.fieldOptions,leaveField:realtime.leaveField,attachField:realtime.attachField};
  let person=null,view='',scope,epoch=0,line='',recording,track,url;
  const draftTimes=new WeakMap(),drafts=new Map(),pendingRefresh=new Map(),voiceDrafts=new WeakMap();
  function forgetVoice(p){

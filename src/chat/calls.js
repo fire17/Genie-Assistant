@@ -94,29 +94,41 @@ function renderCalls(){
   return
  }
  phoneControl(pageTitle(inboxLabel('שיחות','Calls')));
- const filters=node('div','filters callFilters');
- filters.setAttribute('role','group');filters.setAttribute('aria-label','סינון יומן השיחות');
- for(const [value,label] of [['all','הכול'],['people','אנשים'],['agents','סוכנים'],['missed','לא נענו']]){
-  const b=btn(label,'',()=>{
-   missedOnly=value==='missed';callAudience=value;scrollPlaces.calls=0;renderDock();
-   page.querySelector('.callFilters [aria-pressed=true]').focus({preventScroll:true})
+ const choices=dockChoices('calls',{all:'הכול',people:'אנשים',agents:'סוכנים',missed:'לא נענו'},
+  'סינון יומן השיחות','filters callFilters',()=>callAudience,(value,manual)=>{
+   if(manual){callAudience=value;scrollPlaces.calls=0;renderDock();return}
+   paintRows(value,0)
   });
-  b.setAttribute('aria-pressed',String(value===callAudience));filters.append(b)
+ page.append(choices);
+ const list=pageList();
+ function paintRows(value,top){
+  const fragment=document.createDocumentFragment(),cutoff=Date.now()-86400000;
+  const visible=[];
+  let group;
+  for(const entry of callHistory){
+   if(value==='missed'&&entry.direction!=='missed')continue;
+   const person=chats.find(c=>c.id===entry.id);
+   if(!person||(value==='agents'&&!person.agent)||(value==='people'&&person.agent))continue;
+   const title=entry.at>cutoff?'שיחות אחרונות':'שיחות קודמות';
+   if(group!==title){fragment.append(sectionTitle(title));group=title}
+   const tile=callRow(entry,person);tile.setAttribute('data-rt-tile','');
+   visible.push(entry);fragment.append(tile)
+  }
+  if(!group)fragment.append(node('div','empty','אין שיחות להצגה'));
+  // A local selection may re-use an already mounted archive. It must
+  // never start a new archive request or remount the phone controls.
+  const archive=list.querySelector(':scope > .realCalls');
+  if(archive){
+   archive.hidden=!['all','agents'].includes(value);
+   for(const child of [...list.children])if(child!==archive)child.remove();
+   list.append(fragment)
+  }else list.replaceChildren(fragment);
+  callAudience=value;scrollPlaces.calls=top;
+  pageCollections.calls.publish(list,visible);
+  list.scrollTop=top
  }
- page.append(filters);
- const list=pageList(),cutoff=Date.now()-86400000;
- showRecordings(list);
- let group;
- for(const entry of callHistory){
-  if(missedOnly&&entry.direction!=='missed')continue;
-  const person=chats.find(c=>c.id===entry.id);
-  if(!person||(callAudience==='agents'&&!person.agent)||(callAudience==='people'&&person.agent))continue;
-  const title=entry.at>cutoff?'שיחות אחרונות':'שיחות קודמות';
-  if(group!==title){list.append(sectionTitle(title));group=title}
-  list.append(callRow(entry,person))
- }
- if(!group)list.append(node('div','empty','אין שיחות להצגה'));
- list.scrollTop=scrollPlaces.calls||0
+ paintRows(callAudience,scrollPlaces.calls||0);
+ showRecordings(list)
 }
 
 // The bridge serves only completed local sessions. Audio is read on demand.

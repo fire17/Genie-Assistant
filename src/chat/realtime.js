@@ -3,6 +3,7 @@
 function createRealtime(link,chatFor,refreshRoom){
  VISUAL_BINDINGS
  const l=inboxLabel,storage='genie.ui.library.v1',lifetime=20*60*1000;
+ const personalLocks=visualLocks(by('inbox'),storage);
  // One catalog drives the toolbar, validation, personal versions and previews.
  const catalog=REALTIME_OPTIONS,keys=Object.keys(catalog);
  const enabled=k=>k!=='selectorGap'||!!kindGlass;
@@ -21,10 +22,11 @@ function createRealtime(link,chatFor,refreshRoom){
  let current=null,layer={},live=null,modal=null,previousFocus,room=null,strip=null,saveTimer;
  let unmount=null,selectedView;
  const canCompose=typeof structuredClone==='function'&&CSS.supports('selector(:has(*))');
- function visualSession(authorized,withSelector=false,initial){
+ function visualSession(authorized,withSelector=false,initial,local=withSelector){
   return openVisualSession({root:by('inbox'),regions:inboxVisualRegions,authorized,
-   discover:true,restoreKeys:Object.keys(initial||{}),
-   lifetime,signal:new AbortController().signal,
+   discover:true,nodeRoot:local?by('inbox'):null,restoreKeys:Object.keys(initial||{}),
+   indicatorInputs:local?{events:inboxEvents,states:inboxVisualStates}:null,
+   allowCompare:withSelector,port:local?visualControlPort(l):null,lifetime,signal:new AbortController().signal,
    shift:withSelector&&kindGlass?{
     read:()=>layer.shift||0,
     nudge:(current,delta)=>kindGlass.nudge(layer.selectorGap||'stock',current,delta),
@@ -36,7 +38,7 @@ function createRealtime(link,chatFor,refreshRoom){
   if(!canCompose||!view)return;
   let session;
   try{
-   session=visualSession(()=>true,false,view);
+   session=visualSession(()=>true,false,view,true);
    const result=session.call(JSON.stringify({op:'present',base:0,changes:view}));
    if(result.applied)unmount=session.freeze();
    else session.close()
@@ -50,16 +52,20 @@ function createRealtime(link,chatFor,refreshRoom){
    try{
     const initial=owner.beforeView===undefined?library.homeView:owner.beforeView;
     owner.session=visualSession(()=>live===owner&&p===room&&Date.now()<owner.until&&
-     (owner.voice?!!modal&&!document.hidden:link.designReady(p)),!!owner.voice,initial);
+     (owner.voice?!!modal&&!document.hidden&&voiceGranted():link.designReady(p)),!!owner.voice,initial);
     if(initial)owner.session.call(JSON.stringify({op:'present',base:0,changes:initial}))
    }catch{restoreView();return false}
   }
-  const result=owner.session.call(JSON.stringify(m.view));
+  const result=owner.session.call(JSON.stringify(m.view),!!owner.voice);
   if(result.applied){
    owner.composed=true;
    lastMove=null;lastTarget=null;
-   selectedView=owner.session.snapshot();
-   record(layer);
+   if(!result.previewOnly)selectedView=owner.session.snapshot();
+   if(owner.voice){
+    result.display=owner.session.display();
+    owner.choices.update(result)
+   }
+   if(!result.previewOnly)record(layer);
    sync()
   }
   return result
@@ -188,7 +194,7 @@ function createRealtime(link,chatFor,refreshRoom){
   if(current.steps.length>50)current.steps.shift();
   clearTimeout(saveTimer);saveTimer=setTimeout(()=>{persist();sync()},180);
  }
- function end(){
+ function end(keepView=false){
   const wasSpeaking=!!live?.voice;
   if(wasSpeaking)modal?.removeAttribute('data-voice');
   peek(false);
@@ -197,12 +203,17 @@ function createRealtime(link,chatFor,refreshRoom){
    clearTimeout(live.timer);
    const owner=live;
    live=null;
+   owner.choices?.clear();
+   owner.unpick?.();
+   owner.use?.close();
    owner.grant?.stop();
    owner.session?.close();
    if(owner.voice&&call?.visualCall===owner.voice)stop();
    // The selector and authored view form one preview. Restore the pair
    // together on every exit, including interruption and lost visibility.
-   selectedView=owner.beforeView;restoreView(selectedView);paint(owner.beforeLayer)
+   if(keepView!==true){
+    selectedView=owner.beforeView;restoreView(selectedView);paint(owner.beforeLayer)
+   }
   }
   if(current)persist();
   current=null;lastTarget=null;lastMove=null;
@@ -234,19 +245,34 @@ function createRealtime(link,chatFor,refreshRoom){
    typeof window.GenieHost?.realtime==='function'&&typeof window.GenieHost?.control==='function'
  }
  function voiceGranted(){
-  return voiceCapable()&&window.GenieHost.paired()
+  try{return voiceCapable()&&window.GenieHost.paired()===true}catch{return false}
  }
  async function speak(e){
   if(!e.isTrusted||!e.currentTarget.isConnected||!voiceAvailable()||live||document.hidden)return;
   const owner={peer:room,beforeLayer:layer,beforeView:selectedView,views:true,until:Date.now()+lifetime,timer:setTimeout(end,lifetime)};
   live=owner;
-  owner.voice={visualCall:(send,notify)=>visualVoiceTurns({
-   send,notify,allowed:()=>live===owner&&!!modal&&!document.hidden&&Date.now()<owner.until,
+  owner.choices=visualChoices(modal.querySelector('.rtSheet'),l,view=>{
+   if(live!==owner||!modal||document.hidden||!voiceGranted())return;
+   const result=visualCommand(owner.peer,{audience:'single',view});
+   if(result?.applied)owner.driver?.supersede()
+   else notice(l('לא ניתן לעבור לחלופה','Could not switch view'))
+  });
+  owner.use=appUseControls({root:by('inbox'),host:modal.querySelector('.rtBar'),field:search,owner,personalLocks,
+   view:()=>owner.session,allowed:()=>live===owner&&!!modal&&!document.hidden&&voiceGranted()&&Date.now()<owner.until,l,notice});
+  owner.voice={visualCall:port=>owner.driver=visualVoiceTurns({
+   ...port,appUse:owner.use,allowed:()=>live===owner&&!!modal&&!document.hidden&&voiceGranted()&&Date.now()<owner.until,
    context:()=>{
     const info=visualCommand(owner.peer,{audience:'single',view:{op:'catalog'}});
     if(!Number.isSafeInteger(info?.revision))return null;
     const regions=owner.session.brief();
-    return {revision:info.revision,customized:info.customized,direction:stage.dir==='rtl'?'rtl':'ltr',shift:info.shift,last:info.last,regions}
+    return {revision:info.revision,comparison:info.comparison,history:info.history,customized:info.customized,display:owner.session.display(),direction:stage.dir==='rtl'?'rtl':'ltr',shift:info.shift,last:info.last,regions}
+   },
+   choices:()=>{personalLocks.flush();return owner.session?.choiceDirectory()},
+   capture:()=>owner.session?.capture(),
+   readChange:(cursor,base)=>owner.session?.readChange(cursor,base),
+   hint:text=>{
+    if(!owner.session&&text)visualCommand(owner.peer,{audience:'single',view:{op:'catalog'}})
+    return owner.session?.hint(text)
    },
    preflight:input=>owner.session?.preflight(input),
    present:view=>visualCommand(owner.peer,{audience:'single',view}),
@@ -254,6 +280,7 @@ function createRealtime(link,chatFor,refreshRoom){
    finish:()=>{if(live===owner)end()}
   })};
   modal.setAttribute('data-voice','');
+  owner.unpick=visualLockPicker(by('inbox'),modal.querySelector('.rtBar'),l,notice,()=>owner.driver?.supersede(),personalLocks);
   peek(true);
   let started=false;
   try{started=await toggle('live',195,owner.voice)}catch{}
@@ -313,7 +340,7 @@ function createRealtime(link,chatFor,refreshRoom){
    altered?l('תצוגה מקדימה במכשיר הזה','Preview on this device'):
    Object.keys(layer).length||library.homeView?l('העיצוב שלי','My default'):'Stock Genie';
   modal.querySelector('.rtEnd').textContent=live?.voice?l('סיום ללא שמירה','Exit without saving'):l('סיום','Finish');
-  modal.querySelector('.rtSave').disabled=offline||conflict||(!altered&&!live);
+  modal.querySelector('.rtSave').disabled=offline||conflict||(!altered&&!live)||!!live?.session?.temporary();
   modal.querySelector('.rtEnd').hidden=!live;
   modal.querySelector('.rtUndo').disabled=!altered&&!live;
   modal.querySelector('.rtStock').disabled=!Object.keys(layer).length&&!Object.keys(library.home).length&&!library.homeView&&!live;
@@ -361,7 +388,7 @@ function createRealtime(link,chatFor,refreshRoom){
  }
  let releaseSurface;
  function close(){
-  if(field.close())return true;
+  if(field.close()||pages.close())return true;
   if(!modal)return false;
   const voice=live?.voice;
   releaseSurface?.();releaseSurface=null;
@@ -372,12 +399,15 @@ function createRealtime(link,chatFor,refreshRoom){
   previousFocus=null;return true
  }
  function setHome(set,stock=false){
-  let view=selectedView===undefined?library.homeView:selectedView;
+  let view=selectedView===undefined?library.homeView:selectedView,kept;
   try{
    if(stock)view=null;
-   else if(live?.composed)view=live.session.snapshot()
+   else if(live?.composed){
+    view=live.session.snapshot();
+    if(Object.keys(view).length)kept=live.session.freeze()
+   }
   }catch{end();return}
-  end();
+  end(!!kept);
   selectedView=undefined;
   const previous=library;
   library={...library,home:clean(set),homeView:view&&Object.keys(view).length?view:null};
@@ -385,12 +415,15 @@ function createRealtime(link,chatFor,refreshRoom){
   else if(!stock)delete library.favoriteView;
   // Stock is a switch, even if the original session later ages out.
   if(!stock&&(Object.keys(library.home).length||library.homeView))library.favorite=library.home;
-  if(!persist())library=previous;
-  restoreView();
+  if(!persist()){
+   kept?.();library=previous;restoreView();paint(previous.home);return
+  }
+  if(kept)unmount=kept;
+  else restoreView();
   paint(set)
  }
  function open(){
-  if(field.showing()||modal||!stage.classList.contains('in-chat')||glass.inert)return;
+  if(field.showing()||pages.showing()||modal||!stage.classList.contains('in-chat')||glass.inert)return;
   previousFocus=document.activeElement;
   const shade=modal=node('div','rtShade'),sheet=node('section','rtSheet'),bar=node('div','rtBar');
   shade.setAttribute('data-visual-editor','');
@@ -495,7 +528,9 @@ function createRealtime(link,chatFor,refreshRoom){
    // Test focus rules and scroll the preview before saving. A navigation
    // tap still closes the voice grant before the destination opens.
    if(!live?.voice||room)return false;
-   return e.target===search||(e.type==='pointerdown'&&(box.contains(e.target)||e.target.closest?.('#sourceStrip .sourceRail')))
+   const filter=e.target.closest?.('button[data-filter]')
+   if(filter?.parentNode===inboxRail&&['all','unread','fav','groups'].includes(filter.dataset.filter))return true
+   return e.target===search||e.target.closest?.('.rtShortcut')?.previousElementSibling===search||(e.type==='pointerdown'&&(box.contains(e.target)||e.target.closest?.('#sourceStrip .sourceRail')))
   });
   closeButton.focus({preventScroll:true})
  }
@@ -507,7 +542,7 @@ function createRealtime(link,chatFor,refreshRoom){
  document.addEventListener('visibilitychange',background);
  new MutationObserver(background).observe(stage,{attributes:true,attributeFilter:['class']});
  window.addEventListener('keydown',e=>{
-  if((modal||field.showing())&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
+  if((modal||field.showing()||pages.showing())&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
  },true);
  window.addEventListener('storage',e=>{
   if((!e.key||e.key===storage)&&signature!==e.newValue){conflict=true;end()}
@@ -517,15 +552,75 @@ function createRealtime(link,chatFor,refreshRoom){
   placement:messageBarPlacement,saveTitle:()=>l('שמירה לשיחות','Save for chats'),
   title:()=>l('עיצוב שורת ההודעה','Message bar style'),l,
   surface:messageBarVoice,capable:voiceCapable,granted:voiceGranted,
-  available:()=>!modal&&!live&&!glass.querySelector('.gcRecording')&&localVoiceAvailable(),
+  available:()=>!modal&&!live&&!pages.showing()&&!glass.querySelector('.gcRecording')&&localVoiceAvailable(),
   current:target=>{
    if(!stage.classList.contains('in-chat')||glass.inert||modal||live)return null
    if(target)return target.isConnected&&!target.closest('[hidden],[inert]')&&stage.hasAttribute('data-peer')?target:null
    return glass.classList.contains('thread')&&!room&&!stage.hasAttribute('data-peer')?active:null
   }
  });
+ const pages=visualPages({
+  route:currentVisualPage,host:glass,l,keep:keepVisualPage,bindLineHold,
+  capable:voiceCapable,granted:voiceGranted,available:localVoiceAvailable,
+  allowed:()=>!modal&&!live&&!field.showing()&&stage.classList.contains('in-chat')&&!glass.inert&&
+   !stage.matches('[data-peer],[data-ringing],[data-setup],[data-wa-screen],[data-native-strip]')&&
+   !glass.querySelector('.gcRecording')
+ });
+ // The same trusted hold follows the live host. Always recheck the
+ // original route before starting speech. Execution is a separate grant.
+ const stripKey=by('stripe')
+ let hold
+ function lineTarget(){
+  if(modal||room||live||field.showing()||pages.showing()||dictate||document.hidden||
+     !stage.classList.contains('in-chat')||glass.inert||!voiceAvailable()||
+     stage.matches('[data-setup],[data-peer],[data-ringing],[data-wa-screen],[data-native-strip],[data-line-surface]')||
+     glass.querySelector('.gcRecording'))return null
+  if(glass.classList.contains('thread'))return active||null
+  return glass.dataset.page==='chat'&&mode==='inbox'?by('inbox'):pages.lineTarget()
+ }
+ function cancelHold(){if(hold){hold.cancelled=true;hold.target=null}}
+ window.addEventListener('pagehide',cancelHold)
+ document.addEventListener('visibilitychange',cancelHold)
+ function clearHold(){clearTimeout(hold?.timer);hold=null}
+ function bindLineHold(key){
+  key.addEventListener('pointerdown',e=>{
+   if(!e.isTrusted||!e.isPrimary||e.button!==0){cancelHold();return}
+   clearHold()
+   const target=lineTarget()
+   hold=target?{id:e.pointerId,start:performance.now(),x:e.clientX,y:e.clientY,target}:null
+   if(hold)hold.timer=setTimeout(cancelHold,12000)
+   if(target&&glass.contains(document.activeElement)&&document.activeElement.matches('input,textarea'))e.preventDefault()
+  })
+  function checkMotion(e){
+   if(hold&&(e.pointerId!==hold.id||Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>12))cancelHold()
+  }
+  key.addEventListener('pointermove',checkMotion)
+  key.addEventListener('pointercancel',clearHold)
+  key.addEventListener('contextmenu',e=>{if(hold)e.preventDefault()})
+  key.addEventListener('pointerup',e=>{
+   checkMotion(e)
+   if(hold&&e.isTrusted&&e.pointerId===hold.id)hold.up=performance.now()
+   else clearHold()
+  })
+  key.addEventListener('click',e=>{
+   const press=hold
+   clearHold()
+   if(!press?.up||!e.isTrusted||!e.detail)return
+   // Don't fall through to an ordinary call if the page changed mid-hold.
+   if(!press.cancelled&&press.up-press.start<480)return
+   e.preventDefault()
+   e.stopImmediatePropagation()
+   if(press.cancelled||performance.now()-press.up>700||lineTarget()!==press.target)return
+   if(press.target===by('inbox')){
+    open()
+    if(modal)speak(e)
+   }else if(glass.classList.contains('thread'))field.open(null,e)
+   else pages.speak(press.target,e)
+  },true)
+ }
+ bindLineHold(stripKey)
  restoreView();paint(library.home);
- return {open,back:close,receive,bind,quick,fieldOptions:field.options,leaveField:field.leave,attachField:field.attach,status(p,event){
+ return {open,back:close,syncPage:pages.sync,receive,bind,quick,fieldOptions:field.options,leaveField:field.leave,attachField:field.attach,status(p,event){
   if(live?.peer===p&&['offline','removed'].includes(event))end();
   if(room===p)sync()
  }}

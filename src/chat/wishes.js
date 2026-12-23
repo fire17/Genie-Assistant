@@ -74,14 +74,6 @@ function saveChatAsWish(t,post){
 function changeWishTab(key){
  stopMedia();wishTrail=[];wishTab=key;detail=null;scrollPlaces.wishes=0;renderDock()
 }
-function wishChooser(options,current,label,css,fn){
- const nav=node('div',css);nav.setAttribute('role','group');nav.setAttribute('aria-label',label);
- for(const [key,text] of Object.entries(options)){
-  const b=btn(text,'',()=>{fn(key);page.querySelector('.'+css+' [aria-pressed=true]')?.focus({preventScroll:true})});
-  b.dataset.choice=key;b.setAttribute('aria-pressed',current===key);nav.append(b)
- }
- return nav
-}
 function actionButton(text,icon,fn,css='wishAction'){
  const b=btn(text,css,fn);b.prepend(iconEl(icon));return b
 }
@@ -89,7 +81,7 @@ function wishHeader(){
  const head=pageTitle('משאלות');
  const add=dockBtn('plus','הוספה למשאלות או למשימות',()=>presentWishView({view:'new'}),'pearl');
  head.append(add);
- page.append(wishChooser(wishTabs,wishTab,'תצוגת משאלות','wishSwitch',changeWishTab))
+ page.append(dockChoices('wishPage',wishTabs,'תצוגת משאלות','wishSwitch',()=>wishTab,changeWishTab,'view'))
 }
 function workStatus(w){
  if(w.done)return w.id==='table'?'השינוי אושר':w.task?'בוצעה':'הושלמה';
@@ -115,6 +107,7 @@ function wishThumb(w){
 }
 function wishRow(w,handlers){
  const row=node('div','wishRow'+(w.done?' completed':''));
+ row.setAttribute('data-rt-tile','');
  const b=btn(null,'wishOpen',handlers?.open||(()=>openWish(w)));b.dataset.wish=w.id;
  const info=node('span','wishLines'),name=node('strong','',w.title);name.dir='auto';
  const sub=[w.agent?agentProfiles[w.agent]?.name:'',w.id==='table'&&w.done?'השינוי אושר':w.sub||families[w.group]].filter(Boolean).join(' · ');
@@ -124,7 +117,7 @@ function wishRow(w,handlers){
 function dinnerCard(w){
  const box=node('div','dinnerCard');
  const art=node('div','dinnerArt');art.innerHTML=`DINNER_ART`;
- const b=btn(null,'dinnerOpen',()=>openWish(w));b.dataset.wish=w.id;
+ const b=btn(null,'dinnerOpen',()=>openWish(w));b.dir='auto';b.dataset.wish=w.id;
  const status=node('span','dinnerState',workStatus(w));status.prepend(iconEl('watchTime'));
  b.append(art,status,node('strong','',w.title),node('span','dinnerSub',w.sub));
  const more=node('span','dinnerMore','פרטי ההזמנה');more.prepend(iconEl('next'));b.append(more);
@@ -132,9 +125,10 @@ function dinnerCard(w){
 }
 function workList(){
  const isTask=wishTab==='tasks';
- if(!isTask)page.append(wishChooser({all:'הכול',...families},wishType,'סוג המשאלה','wishFilters',value=>{wishType=value;renderDock()}));
+ if(!isTask)page.append(dockChoices('wishes',{all:'הכול',...families},'סוג המשאלה','wishFilters',()=>wishType,value=>{wishType=value;renderDock()}));
  const list=pageList();
  const entries=desk.wishes.filter(w=>!!w.task===isTask&&(isTask||wishType==='all'||w.group===wishType));
+ pageCollections.wishes.publish(list,entries);
  const table=entries.find(w=>w.id==='table'&&!w.done);
  if(table)list.append(dinnerCard(table));
  for(const finished of [false,true]){
@@ -200,7 +194,13 @@ function newWork(){
   help.textContent=kind==='tasks'?'פעולה קצרה שתישמר ברשימת המשימות.':'נשארת במעקב עד לסימון ההשלמה.';
   form.querySelectorAll('.workKind button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.choice===kind))
  }
- const kinds=wishChooser({wishes:'משאלה למעקב',tasks:'משימה מהירה'},kind,'אופן המעקב','workKind',choose);
+ // This selector changes a draft. Keep it outside the local view port.
+ const kinds=node('div','workKind');
+ kinds.setAttribute('role','group');kinds.setAttribute('aria-label','אופן המעקב');
+ for(const [key,text] of [['wishes','משאלה למעקב'],['tasks','משימה מהירה']]){
+  const option=btn(text,'',()=>{choose(key);option.focus({preventScroll:true})});
+  option.dataset.choice=key;option.setAttribute('aria-pressed',kind===key);kinds.append(option)
+ }
  const label=(caption,input)=>{const el=node('label','',caption);el.append(input);return el};
  const select=options=>{
   const s=node('select');
@@ -255,7 +255,7 @@ function mediaGrid(files,mini=false){
  return grid
 }
 function galleryList(){
- page.append(wishChooser({all:'הכול',image:'תמונות',video:'סרטונים'},mediaType,'סוג המדיה','wishFilters',value=>{mediaType=value;renderDock()}));
+ page.append(dockChoices('media',{all:'הכול',image:'תמונות',video:'סרטונים'},'סוג המדיה','wishFilters',()=>mediaType,value=>{mediaType=value;renderDock()}));
  const list=pageList(),files=creations.filter(a=>a.type!=='app'&&(mediaType==='all'||a.type===mediaType));
  list.append(mediaGrid(files))
 }

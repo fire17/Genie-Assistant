@@ -6743,6 +6743,181 @@ body:has(#deviceDevBar[data-live-dock=top]) #releaseCallNotice{
 #glass .rtInline .rtPrimary:disabled{opacity:.55}
 #glass[data-visual-preview] :is(#sendForm>#messageField,.chatBar>.chatField){position:relative}
 
+/* Use the existing line surface. Keep every target reachable with a narrow
+   keyboard, preserve the writing range, and avoid slide-in geometry changes. */
+#glass .rtInline:has(> .rtVariants){flex-wrap:wrap}
+#glass .rtVariants{order:-1;flex:0 0 100%;display:flex;gap:4px;align-items:center;justify-content:center;min-width:0}
+#glass .rtSheet>.rtVariants{order:0;flex:0 0 auto;padding:0 10px 6px}
+#glass :is(.rtSheet,.rtInline) .rtVariants button{
+ min-width:44px;min-height:44px;max-width:110px;padding:5px 13px;
+ border-radius:24px;border:1px solid #cae4ff27;background:#cfeaff0d;color:#e6efff;
+ font-size:15px;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums
+}
+#glass :is(.rtSheet,.rtInline) .rtVariants button[aria-pressed=true]{
+ color:#10213b;border-color:transparent;background:linear-gradient(115deg,#94ffed,#c1dcff 70%,#ebd3ff)
+}
+#glass .rtVariants button:focus-visible{outline:2px solid var(--ice);outline-offset:1px}
+@media(prefers-reduced-motion:no-preference){
+ #glass .rtVariants button{transition:color .12s ease,background-color .12s ease}
+}
+
+/* Visibility is granted only by the active local recipe. */
+#glass :where(.rtShortcut){display:none;align-items:center;justify-content:center;flex:0 0 36px;height:36px;
+ color:#9affed;background:linear-gradient(130deg,#86faea26,#b6a0ff1c);border-radius:50%;touch-action:manipulation}
+#glass .rtShortcut svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;
+ stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#glass :is(#draft,.chatDraft,#searchBox):dir(rtl)+.rtShortcut svg{transform:scaleX(-1)}
+#glass .lookup>.rtShortcut{position:absolute;inset-inline-end:4px;z-index:1}
+#stage[dir=ltr] #inbox #searchBox{padding-right:var(--rt-inset,13px)}
+#stage[dir=rtl] #inbox #searchBox{padding-left:var(--rt-inset,13px)}
+#glass .rtShortcut:disabled{opacity:.45}
+#glass .rtShortcut:focus-visible{outline:2px solid currentColor}
+
+/* An entry on the existing line. The disclosure and controls use its
+   reserved space, outside the replaceable route and private content. */
+#stage .rtPageAccess{
+ position:absolute;z-index:5;top:var(--pos);left:50%;transform:translate(-50%,-50%);
+ display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;
+ background:radial-gradient(circle closest-side,#172741 58%,#99ffedaa 63%,transparent 71%);
+ color:#a5fff0;font:22px/1 system-ui;cursor:pointer
+}
+#stage .rtPageAccess[hidden],
+#stage:is(:not(.in-chat),[data-line-surface],:is([data-ime],[data-dock-ime]):not(:has(#dockPage > .newEntry input:focus)),[data-peer],[data-ringing],[data-setup],[data-native-strip],[data-wa-screen],:has(#floatLayer:not([hidden])),:has(#glass[inert])) .rtPageAccess{display:none}
+#glass .rtInline.rtPageRow{
+ position:absolute;inset:auto 0 0;z-index:28;display:flex;align-items:center;
+ max-height:min(60dvh,220px);overflow:auto;overscroll-behavior:contain;
+ padding:14px 12px max(8px,env(safe-area-inset-bottom),calc(var(--safe-end,0px)*var(--ratio,1)));
+ background:linear-gradient(transparent,#111c35cc 20px,#141e36f2)
+}
+#glass .rtInline.rtPageRow{
+ min-height:min(50dvh,calc(var(--dock-space,84px)*var(--ratio,1) + clamp(14px,3.3dvh,30px)));
+ gap:10px;padding-inline:max(15px,calc((100% - 610px)/2))
+}
+#glass .rtPageRow span{font-size:14px;line-height:1.4}
+#glass .rtPageRow .rtKeep{padding-inline:20px}
+
+/* One local display over an unchanged scroller. Never a tap target. */
+.rtOverview{flex:none;box-sizing:border-box;margin:5px 16px 7px;padding:10px 14px 12px;border-radius:19px;background:linear-gradient(112deg,#75ede40f,#c8b1ff13),#10193044;box-shadow:inset 0 0 0 1px #c6eeee24;pointer-events:none;color:#eff8ff;line-height:1.22;font-size:13px;container:breakdown / inline-size}
+.rtOverTitle{display:flex;gap:6px;align-items:baseline;justify-content:space-between}
+.rtOverTitle strong{font-weight:600}
+.rtOverTitle>span,.rtOverEmpty{color:#c5d1e3;font-size:12px}
+.rtOverValues{display:grid;grid-template-columns:repeat(var(--groups),minmax(0,1fr));gap:7px;margin-top:8px}
+.rtOverTile{display:grid;row-gap:2px;min-width:0;align-content:start}
+.rtOverview [data-ink]{--swatch:#cad2e0}
+.rtOverview [data-ink="0"]{--swatch:#9affef}
+.rtOverview [data-ink="1"]{--swatch:#cbb4ff}
+.rtOverview [data-ink="2"]{--swatch:#ffccab}
+.rtOverview [data-ink="3"]{--swatch:#a6d8ff}
+.rtOverValue{justify-self:start;font-weight:610;color:var(--swatch);font-size:19px;font-variant-numeric:tabular-nums;text-align:inherit;line-height:1.1}
+.rtOverName{font-size:12px;overflow-wrap:anywhere;letter-spacing:-.01em}
+.rtOverBand,.rtOverTrack{display:flex;overflow:hidden;border-radius:20px;height:5px;background:#eee2ff1c;margin-top:7px}
+.rtOverBand i,.rtOverTrack i{display:block;height:100%;background:var(--swatch);flex:none}
+.rtOverTrack{height:4px;margin-top:3px}
+.rtOverEmpty{display:block;padding-top:6px}
+@container breakdown (width < 293px){
+ .rtOverValues{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rtOverTile{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px}
+ .rtOverValue{font-size:15px}
+ .rtOverTrack{grid-column:1/-1}
+}
+#stage.landscape .rtOverview{margin-block:1px 3px;padding-block:5px;max-height:25vh;overflow:auto;pointer-events:auto}
+#stage.landscape .rtOverTile{grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:7px}
+#stage.landscape .rtOverTrack{grid-column:1/-1}
+#stage.landscape .rtOverValue{font-size:14px}
+#stage.landscape :is(.rtOverBand,.rtOverValues){margin-top:3px}
+@media(forced-colors:active){.rtOverview{border:1px solid CanvasText}.rtOverBand,.rtOverTrack{display:none}}
+
+/* The keyboard owns its inset. Keep the existing voice rail immediately
+   above it. No new overlay, second input or duplicate record elements. */
+#stage:is([data-dock-ime],[data-ime]):has(#dockPage > .newEntry input:focus) .rtPageAccess{top:calc(var(--pos) - 23px)}
+#stage.in-chat[data-line-surface]:is([data-ime],[data-dock-ime]):has(.rtPageRow){
+ --rt-edge:var(--dock-edge,var(--dock-y))
+}
+#stage.in-chat[data-line-surface]:is([data-ime],[data-dock-ime]):has(.rtPageRow) #voiceStrip{
+ top:calc(var(--rt-edge) - var(--line-height-px))
+}
+#stage.in-chat[data-line-surface]:is([data-ime],[data-dock-ime]) #glass:has(.rtPageRow) .rtPageRow{
+ bottom:calc(100% - var(--rt-edge));min-height:68px;max-height:min(38dvh,145px);padding-block:12px 6px
+}
+#stage.in-chat[data-line-surface]:is([data-ime],[data-dock-ime]) #glass:has(.rtPageRow) :is(.glass-content,#inbox){
+ height:max(0px,calc((var(--rt-edge) - var(--line-height-px))/var(--ratio,1) - 12px))
+}
+/* The signed renderer decides how its existing controls fit narrow cells.
+   The layout compiler knows only the generic collection and tile contracts. */
+@container rtList (min-width:0px){
+ #dockPage [data-rt-tile].callRow+.callRow:before{display:none}
+ #dockPage [data-rt-tile].wishRow{border:0;position:relative}
+}
+@container rtTile (max-width:266px){
+ #dockPage .projectLabel{display:grid;grid-template-columns:1fr auto;gap:10px}
+ #dockPage .projectLabel strong{grid-column:1/-1;grid-row:2;font-size:16px}
+ #dockPage .projectSymbol{height:34px;width:34px;border-radius:12px}
+ #dockPage .projectState{margin-top:11px;gap:6px;font-size:12px;flex-wrap:wrap}
+ #dockPage .projectBar{min-width:42px}
+ #dockPage [data-rt-tile] > :is(.recent,.wishOpen){
+  display:flex;flex-direction:column;align-items:flex-start;gap:7px;max-width:100%;padding:0;min-height:94px;height:auto;align-self:stretch
+ }
+ #dockPage [data-rt-tile] > :is(.recent,.wishOpen) + button{
+  position:absolute;inset-block-start:11px;inset-inline-end:11px;min-width:40px;min-height:40px;z-index:1
+ }
+ #dockPage [data-rt-tile] :is(.about,.wishLines){width:100%;flex:0 0 auto}
+ #dockPage [data-rt-tile] .recent time{display:flex;gap:6px;align-items:baseline}
+ #dockPage [data-rt-tile] .recent .about small{max-width:100%;flex-wrap:wrap;row-gap:2px}
+ #dockPage [data-rt-tile] .recent .about small span{min-width:0;max-width:100%}
+ #dockPage [data-rt-tile] .wishLines strong{white-space:normal;overflow-wrap:anywhere}
+}
+
+.rtOverScope{margin-top:4px;line-height:1.32;color:#91f8eb;overflow-wrap:anywhere;font-size:12.5px}
+
+/* Only the local picker shows locks. Recording and typing keep their own space. */
+#glass :is(.rtSheet,.rtInline) button.rtLock{display:grid;place-items:center;padding:0;flex:0 0 42px;width:42px;height:42px;color:var(--ice);background:#b0e4fc18}
+#glass :is(.rtSheet,.rtInline) button.rtLock[aria-pressed=true]{background:var(--ice);color:#10233d}
+#glass .rtInline span{min-width:0;overflow-wrap:anywhere}
+[data-visual-picking] [data-visual-lock]{outline:2px solid #fed69c;outline-offset:-2px}
+
+/* A grant lives on this line only. Keep the confirmation out of the
+   editable content and preserve room for the user's own close control. */
+#glass :is(.rtSheet,.rtInline) button.rtUse{
+ flex:none;min-height:42px;font-size:13px;font-weight:600;line-height:1.1;padding:0 11px;
+ border-radius:24px;color:#dbe6f6;background:#b0e4fc15;box-shadow:inset 0 0 0 1px #b0e4fc26
+}
+#glass :is(.rtSheet,.rtInline) button.rtUse[aria-pressed=true]{
+ color:#92fff0;background:#51e7ce26;box-shadow:inset 0 0 0 1px #92fff073
+}
+#glass :is(.rtSheet,.rtInline) button.rtUse[aria-pressed=true]::before{content:"✓ ";font-weight:700}
+#glass :is(.rtBar,.rtInline):has(.rtConfirmLocal){flex-wrap:wrap}
+#glass :is(.rtSheet,.rtInline) button.rtConfirmLocal{
+ order:10;flex:1 0 100%;min-height:44px;margin:0;background:#93ffec;color:#0a2b39;border-radius:24px;
+ font-size:15px;font-weight:650
+}
+#glass .rtInline:has(.rtUse)>span{order:8;flex-basis:100%;text-align:center;font-size:12px}
+#glass .rtInline:has(.rtUse){justify-content:space-between;flex-wrap:wrap}
+#glass .rtBar:has(.rtUse) .rtHeading{flex:1;overflow:hidden}
+#glass .rtBar:has(.rtUse) h2{font-size:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* Only static view options live here. Record counts stay in the private card. */
+.rtLocalChoices{flex:none;display:flex;gap:3px;border-radius:18px;margin:4px 16px;padding:3px;background:#0a162442;box-shadow:inset 0 0 0 1px #d8fcff24;overflow-x:auto;scrollbar-width:none;overscroll-behavior-inline:contain}
+.rtLocalChoices>button{flex:1 0 auto;min-width:54px;min-height:38px;padding:6px 11px;color:#e4efff;background:transparent;font-size:13px;font-weight:560;border:0;border-radius:15px;line-height:1.25;touch-action:manipulation}
+.rtLocalChoices>button[aria-pressed=true]{background:linear-gradient(111deg,#92f8ed,#beceff);color:#10233d;box-shadow:0 2px 6px #09142430}
+.rtLocalChoices>button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+@media(prefers-reduced-motion:no-preference){.rtLocalChoices>button{transition:color .12s,background-color .12s,box-shadow .14s}}
+@media(forced-colors:active){.rtLocalChoices>button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-4px}}
+#stage.landscape .rtLocalChoices{margin-block:1px;padding-block:2px}
+#stage.landscape .rtLocalChoices>button{min-height:32px;padding-block:4px}
+/* Short screens put live options next to the list. Keep both real subtrees
+   mounted, including the task entry, scroller and any focused control. */
+#stage.landscape #glass #dockPage:has(>.rtLocalChoices){
+ display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);grid-auto-flow:row dense;
+ grid-auto-rows:auto;align-content:stretch;overflow-y:auto
+}
+#stage.landscape #dockPage:has(>.rtLocalChoices)>*{grid-column:1/-1;min-width:0}
+#stage.landscape #dockPage:has(>.rtLocalChoices)>:is(.rtLocalChoices,.rtOverview){grid-column:1;align-self:center;margin-inline:12px 6px}
+#stage.landscape #dockPage:has(>.rtLocalChoices)>.pageList{
+ grid-column:2;grid-row:span 2;align-self:stretch;min-height:0;contain:size;padding-inline:10px 16px
+}
+#stage.landscape #dockPage:has(>.rtLocalChoices+.rtLocalChoices)>.pageList{grid-row:span 3}
+#stage.landscape #dockPage:has(>.rtLocalChoices)>.rtOverview{min-height:65px;align-self:stretch;max-height:90px}
+#stage.landscape #dockPage:has(>.rtLocalChoices) .rtOverName{white-space:nowrap}
+
 /* The message stream stays mounted. Only its current, explicitly zoomed
    viewport receives a display layer. No changes to the composer or header. */
 #glass :is(#history,.prStream,.gcStream){touch-action:pan-y}

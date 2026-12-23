@@ -6,26 +6,38 @@ function scrollSource(id,selector) {return visualEventSource(id,'scroll',selecto
 function visualEventSource(id,type,selector) {
   return {id,listen(root,pulse,signal) {
     root.addEventListener(type,event=>{
-      if (event.target.matches?.(selector)) pulse()
+      if(!event.target.matches?.(selector))return
+      if(type==='scroll'&&typeof visualReflows!=='undefined'&&visualReflows.has(event.target)){
+        const at=visualReflows.get(event.target)
+        visualReflows.delete(event.target)
+        if(at===event.target.scrollTop)return
+      }
+      pulse()
     },{capture:true,passive:true,signal})
   }}
 }
+const inboxEvents=Object.freeze({
+  listScroll:scrollSource('list','#contacts'),
+  sourceScroll:scrollSource('sources','.sourceRail'),
+  searchFocus:visualEventSource('search','focusin','#searchBox'),
+  searchBlur:visualEventSource('blur','focusout','#searchBox')
+})
 const inboxVisualRegions = {
   shelf: {
     role:'inbox navigation', needsGrid:true, selector:'.sourceShelf:has(> #sourceStrip:not([hidden])):not(:has(#releaseBanner:not([hidden])))',
     axis:'rows', slots:{sources:{selector:'#sourceStrip'}, search:{selector:'.releaseTop .lookup'}},
-    parameters:{spacing:['row-gap',0,10]}
+    observeStyle:true,parameters:{spacing:['row-gap',0,10]}
   },
   sources: {
     parent:'shelf', role:'source navigation', selector:'#sourceStrip:not([hidden])', axis:'columns',
     slots:{main:{selector:'button[data-inbox-source="main"]',track:'minmax(42px,auto)'},
       rail:{selector:'.sourceRail',track:'minmax(0,1fr)'}, grid:{selector:'#sourceGridKey',track:'42px'}},
-    parameters:{spacing:['column-gap',0,12]}
+    observeStyle:true,parameters:{spacing:['column-gap',0,12]}
   },
   search: {
-    parent:'shelf', role:'search input container', selector:'.lookup:has(> #searchBox)',
-    events:{listScroll:scrollSource('list','#contacts'),sourceScroll:scrollSource('sources','.sourceRail')},
-    parameters:{radius:['border-radius',0,24]}, decoration:6
+    parent:'shelf', role:'search input container',textTarget:'.lookup > input#searchBox[type=search]', selector:'.lookup:has(> #searchBox)',
+    events:inboxEvents,
+    observeStyle:true,parameters:{radius:['border-radius',0,24]}, decoration:6
   },
   rows: {
     role:'conversation summary', selector:'#chatRows > button.contact:has(> .face):has(> .about):not(:has(> :nth-child(3)))',
@@ -38,7 +50,7 @@ const inboxVisualRegions = {
 // Each new or recycled row is matched locally. No values enter the index.
 inboxVisualRegions.marks = {
   parent:'rows', role:'row edge drawing', selector:inboxVisualRegions.rows.selector+'[data-markable]',
-  decoration:6, edge:'start', signals:Object.freeze({
+  decoration:6, edge:'start', events:inboxEvents, signals:Object.freeze({
     unread:'.unseen', pinned:'[data-pinned]', muted:'[data-muted]', draft:'[data-draft]'
   })
 }

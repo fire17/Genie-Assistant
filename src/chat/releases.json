@@ -1,5 +1,21 @@
 [
   {
+    "version": 292,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "החזיקו את הקו הצבעוני כחצי שנייה ושחררו. בקשו מג׳יני להאיר פקד או לשנות את התצוגה. הפעלת מסננים מקומיים דורשת הרשאה נפרדת."
+      ],
+      "en": [
+        "Hold the Magic Line for half a second, then release. Ask Genie to highlight a control or adjust the view. Local filter actions require a separate permission."
+      ]
+    }
+  },
+  {
     "version": 291,
     "stage": "development",
     "title": {
