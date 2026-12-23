@@ -100,9 +100,24 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         DeviceDev.reportLive(id,"connecting","none");
         try{call.media.open();provider.devStart(key,call);}catch(RuntimeException e){call.stop("failed");}
     }
-    private final Runnable releaseTalk=()->resumeMic();
-    private void resumeMic(){
-        if(!closed&&listening&&allowed())provider.devMute(key,false);
+    private final DevLiveAudio audio=new DevLiveAudio();
+    boolean audioMuted(){return audio.muted();}
+    private void applyAudio(){
+        if(!allowed()||!provider.devAudio(key,audio)){stop("stopped");return;}
+        send(owner,key,"audio",audio.state(),0);
+    }
+    void mute(String session,String source,boolean muted){
+        if(!key.equals(session)||!listening||ending||!allowed())return;
+        if(!((GenieChat)owner.getBaseContext()).consumeSmsGesture()){
+            send(owner,key,"audio-denied","",0);return;
+        }
+        if(audio.set(source,muted))applyAudio();
+    }
+    private final Runnable releaseTalk=()->holdMic(false);
+    private void holdMic(boolean hold){
+        if(closed||!listening)return;
+        audio.hold(hold);
+        applyAudio();
     }
     boolean labAudioAvailable(){
         return listening&&!ending&&allowed()&&("speaker".equals(route)||"headset".equals(route)||"earpiece".equals(route))
@@ -111,7 +126,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     void labPlayback(boolean playing){
         main.removeCallbacks(releaseTalk);
         if(closed||!listening)return;
-        if(playing)provider.devMute(key,true);
+        if(playing)holdMic(true);
         else main.postDelayed(releaseTalk,250);
     }
     void volume(String session){
@@ -172,6 +187,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
             listening=true;purgeCaptions();checkMedia();
             String model=requested?"":data.startsWith("gpt-live-1.1")?"Live 1.1":"Live 1.2";
             send(owner,key,requested?"listening-requested":"listening",model,0);
+            send(owner,key,"audio",audio.state(),0);
             send(owner,key,"route",route,0);return;
         }
         if(!listening||data==null)return;

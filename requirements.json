@@ -3879,6 +3879,14 @@
               "note": "A paired Android device running build and UI 291 started Live after the startup regression. Two-way captions, original voice playback and a clean Live end were observed. The selected model still needs an independent service confirmation. The voice connection now checks its own startup ID once. A regression test injects a failed action cleanup before another Lab request."
             },
             {
+              "id": "R-DEV-LIVE-MUTES",
+              "request": "Show two clearly labeled buttons during development Live. Mute or restore my microphone and the Live voice independently, with a visible state for each. Keep captions available while Live playback is muted.",
+              "progress": 95,
+              "quality": "good",
+              "priority": 1,
+              "note": "The packaged interface passed Hebrew and English checks in both orientations, including moving the controls and rejecting stale state. Synthetic voice checks cover all four combinations, Live captions, reconnection and a Lab clip ending during a manual mute. Verify microphone capture, audible playback and unchanged media volume on a phone."
+            },
+            {
               "id": "R-DEV-LIVE-CAPTIONS",
               "request": "Stream partial and final user dictation during development calls, preserving Hebrew and English and clearing it on exit. Show the assistant reply as it streams on a separate labeled line beside the latest user speech. Keep both visible between turns.",
               "progress": 95,

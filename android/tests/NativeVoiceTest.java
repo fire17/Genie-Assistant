@@ -91,6 +91,40 @@ public final class NativeVoiceTest {
         }
     }
 
+    static void liveAudio(){
+        try(Call c=new Call()){
+            c.connect();
+            DevLiveAudio a=new DevLiveAudio();
+            assert !a.muted()&&"on on".equals(a.state())&&!a.set("media",true);
+            assert a.set("voice",true);a.apply(c.session);
+            assert !c.peer.muted&&c.peer.hushed&&a.muted()&&"on muted".equals(a.state());
+            c.session.fromProvider("userDone","Synthetic question");
+            c.level(80);c.silent();advance(33000);
+            assert c.has("userDone=Synthetic question")&&c.has("assistantDelta=Synthetic")&&
+                c.has("assistantDone=Synthetic answer")&&!c.has("level=80")&&c.failures==0&&c.replays==0;
+            assert a.set("mic",true);a.apply(c.session);
+            assert c.peer.muted&&c.peer.hushed&&"muted muted".equals(a.state());
+            c.event("state","disconnected");c.event("state","connected");
+            c.model("session.started",CONFIRMED);
+            assert c.peer.muted&&c.peer.hushed&&c.peer.unmutes==1;
+            assert a.set("voice",false);a.apply(c.session);
+            c.level(42);
+            assert c.has("level=42")&&c.peer.muted&&!c.peer.hushed&&a.muted()&&"muted on".equals(a.state());
+            a.hold(true);a.apply(c.session);
+            a.hold(false);a.apply(c.session);
+            assert c.peer.muted&&c.peer.unmutes==1; // The clip cannot undo a prior user mute.
+            a.hold(true);assert a.set("mic",false);a.apply(c.session);
+            assert c.peer.muted&&"held on".equals(a.state());
+            assert a.set("mic",true);a.apply(c.session);
+            a.hold(false);a.apply(c.session);
+            assert c.peer.muted&&c.peer.unmutes==1; // A mute during a clip also survives release.
+            assert a.set("mic",false);a.apply(c.session);
+            assert !c.peer.muted&&!c.peer.hushed&&c.peer.unmutes==2&&!a.muted();
+            a.hold(true);a.apply(c.session);assert c.peer.muted;
+            a.hold(false);a.apply(c.session);assert !c.peer.muted&&c.peer.unmutes==3;
+        }
+    }
+
     static void recovery(){
         try(Call c=new Call()){
             c.connect();c.reply();c.peer.advanceSilent();advance(1999);
@@ -203,7 +237,7 @@ public final class NativeVoiceTest {
     }
 
     public static void main(String[] args){
-        consent();recovery();pending();stats();lifecycle();
+        consent();liveAudio();recovery();pending();stats();lifecycle();
         System.out.println("Native voice passed");
     }
 }

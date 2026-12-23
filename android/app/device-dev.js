@@ -255,6 +255,41 @@
    s.volume.textContent='♪ '+name;s.volume.dataset.route=route;
    s.volume.setAttribute('aria-label',t('עוצמת מדיה ב־Android','Android media volume')+' · '+name)
   }
+  function audioControls(s,strip){
+   const group=make('div','deviceDevLiveAudio');
+   function control(source,id,label,name,path){
+    const button=make('button',id),state=make('small',id+'State','…'),title=make('span',null,label);
+    button.disabled=true;
+    button.setAttribute('aria-label',name);
+    button.setAttribute('aria-describedby',state.id);
+    button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/><path d="M3 3l18 18"/></svg>';
+    title.append(state);button.append(title);group.append(button);
+    button.onclick=e=>{
+     if(!local(e)||current!==s||!s.active||!permitted()||button.disabled)return;
+     // Request a specific setting. Only the session-bound native reply changes the display.
+     try{host.deviceDevLiveMute(s.id,source,button.dataset.state!=='muted')}
+     catch{audioDenied()}
+    };
+    return value=>{
+     if(value===button.dataset.state)return;
+     button.dataset.state=value;
+     button.setAttribute('aria-pressed',String(value==='muted'));
+     state.textContent=value==='muted'?t('מושתק','Muted'):value==='held'?t('בהשהיה','Paused'):t('פעיל','On');
+     button.disabled=false
+    }
+   }
+   const mic=control('mic','deviceDevLiveMic',t('המיקרופון שלי','My mic'),t('השתקת המיקרופון שלי','Mute my microphone'),
+    'M8 6a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0ZM5 11v1a7 7 0 0 0 14 0v-1M12 19v3');
+   const voice=control('voice','deviceDevLiveVoice',t('הקול של Live','Live voice'),t('השתקת הקול של Live','Mute Live voice'),
+    'M3 9h4l5-4v14l-5-4H3ZM16 9a4.5 4.5 0 0 1 0 6m3-9a9 9 0 0 1 0 12');
+   strip.append(group);
+   return text=>{
+    if(typeof text!=='string'||!/^(on|muted|held) (on|muted)$/.test(text))return;
+    const [input,output]=text.split(' ');
+    mic(input);voice(output)
+   }
+  }
+  function audioDenied(){notice(t('מצב השמע לא השתנה. נסו שוב.','Audio unchanged. Tap again.'))}
   function start(video,lab,allowCaptions,auto){
    const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
    const head=make('div','deviceDevLiveHead'),proofs=make('div','deviceDevLiveProofs');
@@ -283,6 +318,7 @@
     relay.dir='ltr';relay.setAttribute('role','status');
     stack.append(status,relay);strip.prepend(stack)
    }else strip.prepend(status);
+   if(typeof host.deviceDevLiveMute==='function')s.audio=audioControls(s,strip);
    localProof.tile.append(toolStatus);labProof.tile.append(handoff);
    // Native rechecks the lease for each event. Keep partial captions free
    // of synchronous WebView bridge calls and conversation DOM scans.
@@ -333,7 +369,7 @@
    if(kind==='route')return showRoute(s,text);
    if(kind==='listening'||kind==='listening-requested'){
     const confirmed=kind==='listening'&&['Auto','Live 1.1','Live 1.2'].includes(text);
-    if(!s.active||confirmed)s.status.textContent=t('מקשיב','Listening')+(confirmed?' · '+text:'')+
+    if(!s.active||confirmed)s.status.textContent=(s.audio?t('מחובר','Connected'):t('מקשיב','Listening'))+(confirmed?' · '+text:'')+
       (s.video?t(' · חלון משותף',' · Sharing window'):'');
     if(s.active)return;
     clearTimeout(s.connect);s.active=true;s.proofs.dataset.phase='listening';
@@ -344,6 +380,8 @@
     s.sheet=null;return
    }
    if(!s.active)return;
+   if(kind==='audio')return s.audio?.(text);
+   if(kind==='audio-denied'&&s.audio)return audioDenied();
    // Only a native acknowledgement counts. It never replaces a task,
    // tool receipt, assistant caption, route or independent Live status.
    if(kind==='caption-received'&&s.relay&&text===''){

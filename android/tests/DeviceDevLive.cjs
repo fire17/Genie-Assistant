@@ -3,7 +3,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {execFileSync}=require('node:child_process');
 function host(){
- const f=window.fixture={observations:[],starts:[],stops:[],volumes:[],taps:[],dev:true,caps:1,settings:16};
+ const f=window.fixture={observations:[],starts:[],stops:[],volumes:[],mutes:[],taps:[],dev:true,caps:1,settings:16};
  window.GenieHost={
   pinChat(){},chatTask:()=>true,leaveChatTask(){},overlay:()=>false,selected:()=>false,paired:()=>false,
   overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',
@@ -14,6 +14,7 @@ function host(){
   deviceDevStopTalk:()=>genieDevTalk('stopped'),
   deviceDevStop:()=>genieDeviceDevState('off'),deviceDevSettings:()=>f.settings,deviceDevWindowSupported:()=>true,
   deviceDevObservation:(kind,target)=>f.observations.push([kind,target]),
+  deviceDevLiveMute:(id,source,muted)=>f.mutes.push({id,source,muted}),
   deviceDevLiveVolume:id=>f.volumes.push(id),deviceDevLiveTap:value=>f.taps.push(value),deviceDevLiveReady:()=>f.caps,deviceDevLiveStart:(id,video,lab)=>f.starts.push({id,video,lab}),
   deviceDevLiveStartWithCaptions:(id,video,lab)=>f.starts.push({id,video,lab,captions:true}),
   deviceDevLiveStartAuto:(id,video,lab)=>f.starts.push({id,video,lab,captions:true,auto:true}),
@@ -124,7 +125,43 @@ async function check(browser,html,width,height,dir){
   await event('local-text','early');await event('tool-status','invalid');
   assert.equal(await el('LocalText').innerText(),'');assert.equal(await el('ToolStatus').innerText(),'');
   await event('local-tool','🧪',2);await proof('Tool','waiting');
+  const mic=el('Mic'),voice=el('Voice');
+  await event('audio','muted muted');assert(await mic.isDisabled()&&await voice.isDisabled());
   await event('listening');assert.equal(await p.locator('#releaseSheet').count(),0);
+  await event('audio','on on');
+  const checkAudio=async (input,output)=>{
+   for(const [button,value] of [[mic,input],[voice,output]]){
+    await fits(button);
+    assert.equal(await button.getAttribute('data-state'),value);
+    assert.equal(await button.getAttribute('aria-pressed'),String(value==='muted'));
+    const status=value==='muted'?['מושתק','Muted']:value==='held'?['בהשהיה','Paused']:['פעיל','On'];
+    assert.equal(await button.locator('small').innerText(),status[dir==='rtl'?0:1]);
+    assert.equal(await button.getAttribute('aria-describedby'),await button.locator('small').getAttribute('id'));
+    assert((await button.boundingBox()).height>=44)
+   }
+  };
+  assert.equal(await mic.getAttribute('aria-label'),dir==='rtl'?'השתקת המיקרופון שלי':'Mute my microphone');
+  assert.equal(await voice.getAttribute('aria-label'),dir==='rtl'?'השתקת הקול של Live':'Mute Live voice');
+  await checkAudio('on','on');
+  await mic.evaluate(b=>b.click());await voice.evaluate(b=>b.click());
+  assert.deepEqual(await p.evaluate(()=>fixture.mutes),[]);
+  await mic.tap();await checkAudio('on','on'); // Wait for the host, including when a gesture fails.
+  await event('audio-denied','');await checkAudio('on','on');
+  await mic.tap();await event('audio','muted on');await checkAudio('muted','on');
+  await voice.tap();await event('audio','muted muted');await checkAudio('muted','muted');
+  await event('route','speaker');await event('listening','Live 1.1');await event('audio','on on extra');
+  await checkAudio('muted','muted');
+  await mic.tap();await event('audio','on muted');await checkAudio('on','muted');
+  await event('assistant-caption','Visible');await event('assistant-caption-done','Visible answer');
+  assert.equal(await el('Reply').innerText(),'Visible answer');
+  await el('Dock').tap();await checkAudio('on','muted');await el('Dock').tap();
+  await voice.tap();await event('audio','on on');await checkAudio('on','on');
+  await event('audio','held on');await checkAudio('held','on');
+  await mic.tap();await event('audio','muted on');await checkAudio('muted','on');
+  assert.deepEqual(await p.evaluate(()=>fixture.mutes),[
+   ['mic',true],['mic',true],['voice',true],['mic',false],['voice',false],['mic',true]
+  ].map(([source,muted])=>({id:first.id,source,muted})));
+  assert.deepEqual(await p.evaluate(()=>fixture.volumes),[first.id]);
   await event('transcript','<b>local-tool 🧪 lab-reply</b>');
   assert.equal(await el('Caption').innerText(),'<b>local-tool 🧪 lab-reply</b>');
   await proof('Tool','waiting');await event('lab-pending','🐈',0);await event('lab-reply','🐈',42);await proof('Agent','waiting');
@@ -141,6 +178,9 @@ async function check(browser,html,width,height,dir){
   const second=await p.evaluate(()=>fixture.starts.at(-1));
   assert.notEqual(first.id,second.id);assert(second.video&&second.lab&&second.captions&&!second.auto);
   await event('listening');
+  await event('audio','on on');
+  await p.evaluate(()=>genieDeviceDevLive(fixture.starts[0].id,'audio','muted muted'));
+  await checkAudio('on','on');
   assert(await p.evaluate(()=>genieDeviceDevLiveCanFrame(fixture.starts.at(-1).id)));
   if(width===390){
    // Continue the same conversation before, during and after a missing transition.
@@ -229,8 +269,10 @@ async function check(browser,html,width,height,dir){
   assert.equal(await bulletin.count(),0);assert(!await p.evaluate(()=>genieDevBulletin('hidden')));
   assert.equal(await el('Proofs').count(),0);assert.deepEqual(await p.evaluate(()=>fixture.stops),[first.id,second.id]);
   await p.evaluate(()=>{fixture.settings=0;genieDeviceDevState('active')});
+  await p.evaluate(()=>delete GenieHost.deviceDevLiveMute);
   await open(7);assert.equal(await el('Disclosure').count(),0);assert.equal(await el('Video').count(),0);assert.equal(await el('Lab').count(),0);
   await el('Start').tap();await event('listening');
+  assert.equal(await el('Audio').count(),0);
   assert(!await p.evaluate(()=>fixture.starts.at(-1).captions));await event('caption-received','');
   assert.equal(await el('Relay').count(),0);
   await p.evaluate(()=>dispatchEvent(new Event('pagehide')));await event('local-tool','🐈',10);

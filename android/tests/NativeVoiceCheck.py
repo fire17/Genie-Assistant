@@ -106,7 +106,7 @@ final class NativeVoicePeer implements AutoCloseable {
 def run(directory):
     deps = runpy.run_path(str(ROOT / "test-friend-native.py"))
     jar = deps["dependency"](deps["DESKTOP"][1], directory, "--ci" in sys.argv)
-    sources = [ROOT / "app/NativeVoiceSession.java", ROOT / "tests/NativeVoiceTest.java"]
+    sources = [ROOT / "app/NativeVoiceSession.java", ROOT / "app/DevLiveAudio.java", ROOT / "tests/NativeVoiceTest.java"]
     for name, body in STUBS.items():
         package, cls = name.rsplit(".", 1)
         src = directory / (cls + ".java")

@@ -1,5 +1,21 @@
 [
   {
+    "version": 312,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "ב־Live אפשר להשתיק בנפרד את המיקרופון ואת הקול של Live. הכתוביות ממשיכות להופיע גם כשהקול מושתק."
+      ],
+      "en": [
+        "Mute your microphone and the Live voice independently. Captions stay visible when Live is muted."
+      ]
+    }
+  },
+  {
     "version": 311,
     "stage": "development",
     "title": {

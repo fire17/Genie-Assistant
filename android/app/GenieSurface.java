@@ -878,6 +878,9 @@ final class GenieSurface extends ContextWrapper {
         @JavascriptInterface public boolean autoUpdates(){return AppUpdates.enabled(GenieSurface.this);}
         // A renderer veto can only narrow the native foreground/idle checks.
         @JavascriptInterface public void holdUpdates(boolean held){updatesHeld=held;}
+        @JavascriptInterface public void deviceDevLiveMute(String key,String source,boolean muted){
+            runOnUiThread(()->{if(devLive!=null)devLive.mute(key,source,muted);});
+        }
         @JavascriptInterface public void deviceDevLiveVolume(String key){
             runOnUiThread(()->{if(devLive!=null)devLive.volume(key);});
         }

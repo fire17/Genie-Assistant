@@ -20,6 +20,8 @@ During foreground sharing the paired developer can issue a temporary text-only b
 
 ## Direct Live captions
 
+**My mic** mutes only the microphone going to Live. **Live voice** silences Live playback while its captions keep updating. Tap each button again to restore that direction. The labels reflect the active session’s audio controls independently of Android media volume. A short Lab clip can temporarily pause the microphone. When it ends, any mute you chose remains in effect. Moving the controls or reconnecting the same media session preserves both choices.
+
 On a supported phone the Start Live disclosure identifies the active paired developer. During that foreground session, a dedicated listener can receive partial dictation and final user text directly, independently of Codex handoffs. Each caption is limited to 1,600 characters. Partials replace the preview and never invoke tools. Up to eight final utterances remain in volatile memory for up to 30 seconds awaiting receipt. A receiver can additionally request partial and final Live replies on a separate, role-checked channel. Older listeners continue to receive only user speech. Each side has its own bounded queue. A receipt counts transport to the listening bridge only. It is separate from an agent reply. Stop, exit or loss of the grant clears the buffer. No caption enters diagnostics, update manifests, or general device inspection.
 
 Development Live may yield to Android installation review or a safe inbox refresh. The active microphone session ends during the transition. Ordinary calls still defer activation but show an update notice and allow signed preparation.

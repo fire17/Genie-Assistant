@@ -814,9 +814,11 @@ final class PhoneProviders {
         CatCall c=cat;
         return c instanceof DevCall&&c.key.equals(key)&&c.valid()&&c.voice.quietForLab();
     }
-    void devMute(String key,boolean muted){
+    boolean devAudio(String key,DevLiveAudio audio){
         CatCall c=cat;
-        if(c instanceof DevCall&&c.key.equals(key)&&c.valid()&&(muted||c.allowed()))c.voice.mute(muted);
+        if(!(c instanceof DevCall)||!c.key.equals(key)||!c.allowed()||!c.voice.started())return false;
+        audio.apply(c.voice);
+        return true;
     }
     private void liveEvent(String key,String type,String value){
         emit("window.genieJerryEvent?.("+JSONObject.quote(key)+","+JSONObject.quote(type)+","+JSONObject.quote(value)+")");
