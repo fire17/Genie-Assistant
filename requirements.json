@@ -3921,10 +3921,10 @@
             {
               "id": "R-DEV-LIVE-LAB",
               "request": "Delegate a requested emoji via Genie Link to the active development harness. Require a distinct agent reply to update a second indicator and measure both paths. Show the agent action only after a matching return. Include it in explicit Live start without a second checkbox. Have the original voice acknowledge the result returned by the paired agent. Show each regular Live delegation as a native event, distinguishing local acceptance, actual Lab receipt and reply. Keep Lab delivery independent of local tool errors. Show deliberate single-symbol replies to a typed task with distinct attribution. Let Live know when the paired developer receives a task, separately from its result.",
-              "progress": 96,
-              "quality": "good",
+              "progress": 93,
+              "quality": "test",
               "priority": 0,
-              "note": "Verified a mixed request with a matching paired emoji return and an original voice response on a real device. New receipt status is keyed to a pending request, distinct from link acceptance and final answer. Verify receipt timing and recovery on device."
+              "note": "A physical phone confirmed a local action and a separate paired return with a spoken response caption. Some Hebrew requests still missed the Lab. Synthetic checks distinguish explicit updates and corrections after a pause from reported speech, quotes and cancellations. Only a unique typed handoff delivers the original task. Verify corrected routing, receipt timing and audible readback on device."
             },
             {
               "id": "R-DEV-LIVE-CONTEXT",

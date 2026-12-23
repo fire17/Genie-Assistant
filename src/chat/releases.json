@@ -1,5 +1,21 @@
 [
   {
+    "version": 315,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "שיפור בזיהוי בקשות עדכון ותיקונים בעברית למעבדה בשיחת Live"
+      ],
+      "en": [
+        "Live recognizes Hebrew Lab update requests and corrections after a pause"
+      ]
+    }
+  },
+  {
     "version": 314,
     "stage": "development",
     "title": {

@@ -701,7 +701,15 @@ public final class PhoneCodexTest {
         }
         String split="אתה יכול לב קש מהמע בדה שתבדוק את החיפוש?";
         String greeting="שלום מעבדה, את שומעת אותנו?";
-        for(String remote:new String[]{greeting,"היי מעבדה, אתם שומעים אותי עכשיו?","מעבדה את שם",
+        String update="שלום, אה… אפשר בבקשה לבקש מהמע בדה עדכון על ההתקנה?";
+        String repair="לא! לא עשית את זה נכון. המע בדה צריכה לתקן את הטבלה.";
+        for(String remote:new String[]{update,repair,"שהמעבדה תעדכן אותנו לגבי הגרף",
+                "היי, אני אשמח בבקשה שהמע בדה תעדכן אותי על הגיבוי",
+                "שלום, אה... אשמח בבקשה לבקש מהמעבדה עדכון על ייבוא",
+                "אה... שהמעבדה תעדכן אותי","היי, בבקשה תבקשי מהמעבדה בדיקת חיבור",
+                "היי מעבדה, תעדכנו אותי לגבי החשבון","מעבדה, תעדכני אותנו על המיקום",
+                "שלום... אה... תוכלי בבקשה לבקש מהמעבדה לבדוק את הגיבוי?",
+                "לא, המעבדה צריכה לבדוק את הייצוא",greeting,"היי מעבדה, אתם שומעים אותי עכשיו?","מעבדה את שם",
                 "מעבדה, שומעת אותנו?","הלו מעבדה שומעים אותי",
                 "המעבדה, תוכלי לבדוק את התפריט?","מעבדה, תציגי בבקשה ריבוע","שלום מעבדה מה מצב הבדיקה",
                 "Hello Lab, can you hear us?","Lab, please check the menu","Lab, are you there?",
@@ -712,7 +720,15 @@ public final class PhoneCodexTest {
                 "אתה יכול להגיד למוח תודה","לא, המעבדה צריכה להציג משולש"}){
             if(!PhoneCodexProtocol.labIntent(remote)||!PhoneCodexProtocol.directLab(remote))throw new AssertionError(remote);
         }
-        for(String local:new String[]{"מעבדה","שלום מעבדה","היי, מעבדה!","המעבדה שומעת אותי?",
+        for(String local:new String[]{"שמעתי שהמעבדה תעדכן אותי","היא אמרה שהמעבדה תעדכן אותנו",
+                "אני לא רוצה שהמעבדה תעדכן אותי","שלום אם אפשר שהמעבדה תעדכן אותי מה יקרה",
+                "תראי את המילים שהמעבדה תעדכן אותי","לא, לא עשית את זה נכון, לא המעבדה צריכה לבדוק את הדוח",
+                "לא, לא עשית את זה נכון, המע בדה צריכה לתקן את הדוח אבל אל תשלחי",
+                "לא, לא עשית את זה נכון, המעבדה לא צריכה לבדוק דבר",
+                "היי המעבדה תעדכן אותי מחר","שלום, שהמעבדה תעדכן אותי בעצם לא",
+                "היי, לא לבקש מהמעבדה דיווח","היי, אפשר לבקש מהמעבדה בדיקה רק כאן",
+                "היי, אפשר לבקש מהמעבדה לבדוק? אל תעבירי","היי, ״שהמעבדה תעדכן אותי״",
+                "היי, לא, המעבדה צריכה לבדוק את התפריט במקום הטלפון","מעבדה","שלום מעבדה","היי, מעבדה!","המעבדה שומעת אותי?",
                 "המעבדה תבדוק את הדוגמה מחר","המעבדה תציג את התוצאות","the Lab check was completed","Lab check passed",
                 "מעבדה, אל תשלחי כלום","מעבדה תציגי עיגול בעצם לא","מעבדה, תבדקי את זה רק כאן",
                 "המעבדה אמרה לשאול את המעבדה מחר","המעבדה שאלה אם שמעת אותנו","מעבדה, את שומעת אותנו, שאלתי קודם",
@@ -729,7 +745,8 @@ public final class PhoneCodexTest {
                 "לא, המעבדה צריכה להציג ריבוע בעצם לא","לא, המעבדה צריכה להציג ריבוע אלא הטלפון"}){
             if(PhoneCodexProtocol.labIntent(local)||PhoneCodexProtocol.directLab(local))throw new AssertionError(local);
         }
-        for(String mixed:new String[]{"את יכולה להציג כאן עיגול ולבקש מהמעבדה להציג ריבוע",
+        for(String mixed:new String[]{"אני רוצה שהמעבדה תבדוק את הגרף","תציגי ריבוע ושהמעבדה תעדכן אותי על הגרף",
+                "שהמעבדה תעדכן אותנו וגם תציגי פה כוכב","את יכולה להציג כאן עיגול ולבקש מהמעבדה להציג ריבוע",
                 "תוכל לבקש מהמעבדה ריבוע ולהציג כאן עיגול"}){
             check(PhoneCodexProtocol.labIntent(mixed)&&!PhoneCodexProtocol.directLab(mixed));
         }
@@ -747,11 +764,16 @@ public final class PhoneCodexTest {
             .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","user","text",greeting)))
             .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text",greeting)))
             .packet(handoff("check",greeting)).packet(handoff("check",greeting))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text",repair)))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","user","text",update)))
+            .packet(handoff("update",update)).packet(handoff("update",update))
+            .packet(handoff("repair",repair)).packet(handoff("repair",repair))
             .packet(event("thread/realtime/closed",obj("threadId",THREAD)));
         polite.server().live(owner(),CWD,model,sdp,null,new PhoneCodexProtocol.Live(),(k,v)->{
             if("live-request".equals(k)||"handoff".equals(k))events.add(k+v);
         },host);
-        check(events.equals(Arrays.asList("live-request"+split,"live-request"+greeting))&&polite.nth("thread/start",2)==null);
+        check(events.equals(Arrays.asList("live-request"+split,"live-request"+greeting,
+            "live-request"+update,"live-request"+repair))&&polite.nth("thread/start",2)==null);
         events.clear();
         Wire local=new Wire().prepare().recheck(limits()).result(obj());
         int cleanupId=local.seq+3; // executor, turn, unsubscribe

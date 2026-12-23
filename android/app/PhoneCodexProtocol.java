@@ -946,6 +946,12 @@ final class PhoneCodexProtocol {
     private static final String ASK_HE="(?:לב ?קש (?:בבקשה )?מ|לשאול את |(?:למסור|להעביר|לשלוח|לומר|להגיד) ל|לפנות אל |(?:לבדוק|לברר) מול )"
         +"(?:ה?(?:מעבדה|מוח|לאב)|המע בדה) .+";
     private static final String LAB_GREETING="(?:היי|הי|שלום|הלו|hey|hi|hello) ";
+    // Only a leading greeting and hesitation may precede an explicit request.
+    // Never remove speech in the middle of the task or change its delivered text.
+    private static final String OPEN_HE="^(?:(?:היי|הי|שלום|הלו) )?(?:(?:אה+|אמ+|אהמ+) )?(?=[א-ת])";
+    private static final String WISH_HE="(?:אני )?(?:אשמח|מבקש(?:ת)?|רוצה) (?:בבקשה )?";
+    private static final String REQUEST_HE="(?:"+WISH_HE+"|בבקשה )?";
+    private static final String UPDATE_HE=REQUEST_HE+"שהמע ?בדה תעדכן (?:אותי|אותנו)(?: .+)?";
     private static final String LAB_ADDRESS="^(?:"+LAB_GREETING+")?(?:ה?מעבדה|lab|the lab)(?: |$)";
     // A name or greeting alone has no authority. Accept a direct check-in
     // or instruction, never reported speech or a third-person observation.
@@ -957,6 +963,7 @@ final class PhoneCodexProtocol {
         return body.matches("(?:האם )?את(?:ה|ם|ן)? (?:שם|שומע(?:ת|ים|ות)?(?: אותי| אותנו)?)(?: עכשיו)?")
             ||(marked&&body.matches("שומע(?:ת|ים|ות)? (?:אותי|אותנו)(?: עכשיו)?"))
             ||body.matches("(?:מה שלומך|מה חדש|מה מצב (?:הבדיקה|המשימה|העדכון)|מה הסטטוס)")
+            ||body.matches("(?:בבקשה )?תעדכ(?:ני|נו) (?:אותי|אותנו)(?: .+)?")
             ||body.matches("(?:בבקשה )?(?:תבדקי?|תתקן|תתקני|תציגי?|תשלחי?|תראי?|תעני|תענה) .+")
             ||body.matches(POLITE_HE+"(?:לבדוק|לתקן|להציג|לשלוח|להראות|לענות) .+")
             ||body.matches("(?:are you there|(?:can|do) you hear (?:me|us)(?: now)?|what is the status)")
@@ -976,28 +983,34 @@ final class PhoneCodexProtocol {
     static boolean labIntent(String input){return labIntent(input,false);}
     static boolean directLab(String input){return labIntent(input,true);}
     private static boolean labIntent(String input,boolean directOnly){
-        String s=normalizeAction(input);
-        // A pause and an explicit reassignment distinguish a correction from
-        // denying the destination. All remaining vetoes still apply.
-        boolean correction=input.trim().matches("לא\\s*[,!:].*")&&s.matches("לא (?:המעבדה צריכה|המוח צריך) (?:להציג|להראות|לשלוח) .+")
-            &&!s.matches(".* (?:אלא|לא|בלי|במקום)(?: |$).*");
-        if(!correction&&s.matches("^(?:no|not|לא)(?: |$).*"))return false;
-        if(!permitsLab(correction?s.substring("לא ".length()):s))return false;
-        String body=s.replaceFirst(LAB_ADDRESS,"");
-        boolean vocative=!s.equals(body);
-        if(vocative&&!labQuestionOrRequest(input,s,body))return false;
+        String spoken=normalizeAction(input.replace('…',' '));
+        String s=spoken.replaceFirst(OPEN_HE,"");
+        // Require both the pause and a positive assignment. A correction can
+        // reject a previous attempt, never a veto of the Lab destination.
+        boolean correction=input.trim().matches("לא\\s*[,!:.…].*")
+            &&s.matches("לא (?:לא עשית את זה נכון )?(?:המע ?בדה צריכה|המוח צריך) (?:להציג|להראות|לשלוח|לתקן|לבדוק|לעדכן) .+");
+        if(correction){
+            s=s.replaceFirst("^לא (?:לא עשית את זה נכון )?","");
+            if(s.matches(".* (?:אלא|לא|בלי|במקום)(?: |$).*"))return false;
+        }
+        if(s.matches("^(?:no|not|לא)(?: |$).*")||!permitsLab(s))return false;
+        String body=spoken.replaceFirst(LAB_ADDRESS,"");
+        boolean vocative=!spoken.equals(body);
+        if(vocative&&!labQuestionOrRequest(input,spoken,body))return false;
         String prefix="^(?:please |בבקשה |אפשר |אפשר בבקשה |can you |could you )?";
         boolean addressed=s.matches(prefix+"(?:"+ASK+" (?:את |עם |מול |אל )?"+DEST+"|(?:send|pass|forward|relay) (?:this |it )?to "+DEST+
             "|(?:ת?שלחי?|תעבירי?|העבר|מסור) (?:את זה |את הבקשה |את ההערה |את המשימה )ל(?:ה)?(?:מעבדה|מוח|לאב))(?: .*|$)");
         boolean delegate=s.matches(prefix+DELEGATE+" (?:to |אל )?"+DEST+"(?: .*|$)")
             ||(s.matches(prefix+DELEGATE+"(?: (?:this|that|the task|לתקן|לבדוק|לשפר|להוסיף|לברר|לפתח|לשנות|את זה|כדי|של)(?: .*|$)|$)")
                 &&!s.matches(".* (?:to|אל|עבור) (?!"+DEST+"(?: |$)).*"));
-        if(addressed||delegate||correction||vocative||s.matches(POLITE_HE+ASK_HE))
+        if(addressed||delegate||correction||vocative||s.matches(UPDATE_HE)||s.matches(POLITE_HE+ASK_HE)
+                ||s.matches(WISH_HE+ASK_HE))
             return !directOnly||!s.matches(".*(?:\\band\\b|\\balso\\b|\\bboth\\b|\\bhere\\b| (?:וגם|ו?כאן|פה|אצלי|בעצמך|ות[א-ת]+|ו(?:להציג|להראות|לצייר|לכתוב|לנתק|לסיים))(?: |$)).*");
         if(directOnly)return false;
         return s.matches(POLITE_HE+"(?:להציג|לצייר|להראות|לכתוב) .+ ו(?:גם )?"+ASK_HE)
             ||s.matches(".*(?:^| )ו?(?:"+ASK+"|send|pass|relay|forward|request|have|let|"+DELEGATE+") (?:[א-תa-z]+ ){0,4}"+DEST+"(?: |$).*")
-            ||s.matches(".*(?:^| )ו?שה(?:מעבדה|מוח) (?:ת|י)[א-ת]+(?: |$).*");
+            ||s.matches("(?:"+REQUEST_HE+"|(?:ת?ציגי?|ת?ראי?|ת?ציירי?|ת?כתבי?) .+ ו)(?:שהמע ?בדה ת|שהמוח י)"
+                +"(?:עדכן|בדוק|ציג|ראה|שלח|תקן|ענה|כתוב|פתח|שפר|וסיף|ברר|ריץ|טפל) .+");
     }
 
     static boolean fallbackAllowed(String input){
