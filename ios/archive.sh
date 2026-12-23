@@ -20,3 +20,10 @@ if [[ "${GENIE_VALIDATE_ONLY:-0}" == 1 ]]; then swiftc -frontend -parse Genie/*.
 xcodebuild archive -project Genie.xcodeproj -scheme Genie -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$archive" -derivedDataPath "$temp/derived" \
   CURRENT_PROJECT_VERSION="${GENIE_BUILD:-1}" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+
+# Target presets can override a project-level device family. Verify the actual binary.
+app="$archive/Products/Applications/Genie.app"
+plutil -extract UIDeviceFamily json -o - "$app/Info.plist" | grep -Fx '[1]'
+test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = dev.fire17.geniechat
+test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = iPhoneOS
+lipo -verify_arch arm64 "$app/Genie"

@@ -996,7 +996,7 @@ Rank 2 · P1 · 5/5 done · 100% complete · 5/5 good or verified
 
 ## Standalone Composer and shared editing
 
-Rank 5 · P0 · 7/36 done · 83% complete · 14/35 good or verified
+Rank 5 · P0 · 7/36 done · 84% complete · 14/35 good or verified
 
 ### One editor, multiple hosts
 
@@ -1035,7 +1035,7 @@ Rank 4 · P0 · 3/3 done · 100% complete · 3/3 good or verified
 
 ### Web app and iPhone Home Screen beta
 
-Rank 2 · P0 · 1/26 done · 82% complete · 7/26 good or verified
+Rank 2 · P0 · 1/26 done · 83% complete · 7/26 good or verified
 
 - [ ] **R443 · P0 · #16 · 98% · Verified** — Offer an installable Genie Chat beta on iPhone with Safari instructions for Share, Add to Home Screen and launching the installed app, without the App Store.
   - iOS 26.5 Simulator covered the install guide and welcome. Chrome and WebKit checked 18 configurations including direct Home Screen steps on supported iOS browsers, Safari fallback, enlarged text, embedded browsers, denied clipboard access and offline reopening. Verify installation from a physical phone.
@@ -1085,8 +1085,8 @@ Rank 2 · P0 · 1/26 done · 82% complete · 7/26 good or verified
   - On iPhone, the installed web app offers an explicit Messages handoff by number. The native iOS host can present the system composer. Neither imports Messages history. Carrier messaging requires separate entitlement, default selection and regional eligibility. Device controls and native calling parity remain open.
 - [ ] **R-IOS-CONTACTS · P0 · #13 · 68% · Needs testing** — Choose contacts and individual phone numbers in the installed app and native iPhone client. Support SMS where the platform permits it.
   - Browser checks cover selective vCard import, multiple numbers, local search, exact WhatsApp labels, duplicate and conflicting cards, removal, and Messages links in English and Hebrew. Check the system contact picker, WhatsApp and delivery on a physical iPhone.
-- [ ] **R-IOS-TESTFLIGHT · P0 · #14 · 38% · Needs testing** — Build the native Genie Chat app for iPhone and deliver a beta to friends through TestFlight.
-  - The Genie Chat bundle identifier is registered. An unsigned device archive workflow supports two Mac runner pools. Native contact selection, Messages and WebKit share one host. App Store Connect app record, signing, upload, device validation and external beta approval remain separate.
+- [ ] **R-IOS-TESTFLIGHT · P0 · #14 · 52% · Needs testing** — Build the native Genie Chat app for iPhone and deliver a beta to friends through TestFlight.
+  - The bundle identifier is registered. Xcode 26.3 produced an unsigned ARM64 archive with the app icon and iOS 17 deployment target. Inspecting its metadata found an unintended iPad target. Target-level iPhone settings and an archive guard address that. App record, signing, upload, device verification and external beta review remain open.
 - [ ] **R-IOS-ROUTES · P0 · #15 · 65% · Needs testing** — Separate the iPhone agent runtime, asset mirrors and network transports. Allow multiple connections and future adapters without pinning the product to an office or provider.
   - The web interface saves and removes multiple explicit HTTPS and WSS routes. A worker keeps provider authentication out of the relay, applies the same destination policy to alternate backends and verifies assets before use. The first adapter uses Wisp. A managed service and physical device checks are pending.
 

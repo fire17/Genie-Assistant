@@ -3770,10 +3770,10 @@
             {
               "id": "R-IOS-TESTFLIGHT",
               "request": "Build the native Genie Chat app for iPhone and deliver a beta to friends through TestFlight.",
-              "progress": 38,
+              "progress": 52,
               "quality": "test",
               "priority": 0,
-              "note": "The Genie Chat bundle identifier is registered. An unsigned device archive workflow supports two Mac runner pools. Native contact selection, Messages and WebKit share one host. App Store Connect app record, signing, upload, device validation and external beta approval remain separate."
+              "note": "The bundle identifier is registered. Xcode 26.3 produced an unsigned ARM64 archive with the app icon and iOS 17 deployment target. Inspecting its metadata found an unintended iPad target. Target-level iPhone settings and an archive guard address that. App record, signing, upload, device verification and external beta review remain open."
             },
             {
               "id": "R-IOS-ROUTES",
