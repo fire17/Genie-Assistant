@@ -13,7 +13,7 @@
    else localStorage.setItem(lastKey,String(current))
   }
  }catch{}
- const state={current,installed:current,whatsNew:prior&&prior<current?current:0};
+ const state={current,previous:prior,installed:current,whatsNew:prior&&prior<current?current:0};
  lineArt.updates='M5 6a9 9 0 1 1-2 8M5 2v5H1M12 7v10m-4-4 4 4 4-4';
  const sw=navigator.serviceWorker,tracked=new WeakSet();
  let reg,offer,checking,applying=false,repairing=false,checked=0,timer,revision=0,failed=false;

@@ -1,0 +1,22 @@
+name: Release films
+on:
+  push:
+    branches: [main]
+    paths: ['src/chat/releases.json', 'src/iphone/releases.json', '.github/workflows/release-films.yml', 'scripts/films/films.py']
+  workflow_dispatch:
+  schedule:
+    - cron: '31 4 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: release-film-catalog
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B scripts/films/films.py sync
+      - run: python3 -B scripts/films/films.py jobs >> "$GITHUB_STEP_SUMMARY"

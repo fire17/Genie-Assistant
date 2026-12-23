@@ -6342,6 +6342,80 @@ html[data-assistant] #stage.landscape #deviceUI:is([data-page=settings],[data-pa
 body:has(#deviceDevBar[data-live-dock=top]) #releaseCallNotice{
  top:auto;bottom:calc(max(6px,var(--lab-bottom,env(safe-area-inset-bottom))) + 56px)
 }
+#releaseSheet .releaseFilms,#releaseSheet .rfWatch{
+ position:relative;isolation:isolate;overflow:hidden;border-radius:22px;margin:0 0 16px;padding:16px;
+ background:radial-gradient(ellipse at 90% -20%,#4432688c,transparent 70%),linear-gradient(132deg,#133544ed,#151b33f5 68%);
+ box-shadow:inset 0 0 0 1px #bde5ff29;color:#f5faff;text-align:start
+}
+#releaseSheet .releaseFilms:before{
+ content:"";pointer-events:none;position:absolute;inset:0 12% auto;height:2px;
+ background:linear-gradient(90deg,transparent,#92ffeb,#e4b7ff,transparent);opacity:.75
+}
+#releaseSheet .rfTop,#releaseSheet .rfInfo,#releaseSheet .rfControls{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap
+}
+#releaseSheet .rfKicker{display:block;color:#9dffeb;font:600 14px Heebo,system-ui}
+#releaseSheet .rfTop strong{display:block;font:720 24px/1.35 Heebo,system-ui}
+#releaseSheet .rfInfo{margin:10px 0;gap:4px 9px}
+#releaseSheet .rfStatus{font:420 13px Heebo,system-ui;color:#d4dcf4}
+#releaseSheet :is(.rfSince,.rfLane){
+ font:500 14px Heebo,system-ui;max-width:100%;color:#eff7ff;background:#253550;
+ border:1px solid #c4ecff30;min-height:40px;border-radius:13px;padding:5px 9px
+}
+#releaseSheet :is(.rfStart,.rfSingle,.rfControls button,.rfReview button){
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;font:620 15px Heebo,system-ui;
+ min-width:42px;min-height:43px;height:auto;width:auto;border:0;border-radius:22px;padding:7px 10px;
+ color:#adffec;background:#8ceadf13;box-shadow:none;cursor:pointer
+}
+#releaseSheet .rfStart{width:100%;color:#142039;background:linear-gradient(106deg,#8ef7eb,#c1ddff 52%,#edd6ff)}
+#releaseSheet .rfSingle{margin:2px 0 13px}
+#releaseSheet .rfWatch{padding:0;margin:8px 0 12px;background:#0e1528;border-radius:17px}
+#releaseSheet .releaseFilms .rfWatch{margin-bottom:0}
+#releaseSheet .rfScreen{
+ display:grid;position:relative;aspect-ratio:16/9;isolation:isolate;
+ background:radial-gradient(ellipse at 15% 25%,#175068,transparent 68%),radial-gradient(ellipse at 89% 89%,#483777,transparent 72%),#0d1024
+}
+#releaseSheet .rfVideo,#releaseSheet .rfCard{position:absolute;inset:0;display:flex;width:100%;height:100%;object-fit:contain}
+#releaseSheet .rfCard{
+ padding:5% 6%;box-sizing:border-box;flex-direction:column;justify-content:safe center;align-items:flex-start;
+ gap:7px;text-align:start;overflow:auto;overflow-wrap:anywhere
+}
+#releaseSheet .rfCard:after{
+ content:"";position:absolute;inset:auto 7% 6%;height:2px;border-radius:100%;
+ background:linear-gradient(90deg,transparent,#8effeb,#ffceea,transparent);box-shadow:0 0 11px #88ffee75
+}
+#releaseSheet .rfCard strong{font:550 clamp(14px,4vw,24px)/1.32 Heebo,system-ui;text-wrap:pretty}
+#releaseSheet .rfVersion{color:#9ffce6;font:680 14px/1.15 Heebo,system-ui}
+#releaseSheet .rfControls{gap:3px;padding:4px;justify-content:space-evenly}
+#releaseSheet .rfControls button{padding:4px;min-width:37px;background:none;color:#f6faff;font-size:24px}
+#releaseSheet .rfControls .rfPause{font:580 14px Heebo,system-ui;color:#9cf7e9;padding:6px}
+#releaseSheet .rfControls button:disabled{opacity:.32}
+#releaseSheet .rfCount{color:#c6d7f3;font:450 12px Heebo,system-ui;font-variant-numeric:tabular-nums}
+#releaseSheet .rfReview details{padding:8px 13px;margin:0;background:none;color:white;border-top:1px solid #fff2;border-radius:0}
+#releaseSheet .rfReview summary{font:560 14px Heebo,system-ui;display:list-item;padding:7px 0;min-height:34px;cursor:pointer}
+#releaseSheet .rfReview textarea{display:block;margin:9px 0;width:100%;box-sizing:border-box;min-height:74px;background:#fff1;border:1px solid #ccd3ff3a;border-radius:13px;padding:11px;font:400 16px Heebo,system-ui;color:#fff}
+#releaseSheet .rfReview button{margin:3px;font-size:14px}
+#releaseSheet .rfReview small{display:block;overflow-wrap:anywhere;color:#c4d9ef}
+#releaseSheet .rfSingle[hidden],#releaseSheet .rfStart[hidden],#releaseSheet .rfWatch[hidden]{display:none}
+@media(prefers-reduced-motion:no-preference){
+ #releaseSheet .rfCard,#releaseSheet .rfVideo{animation:rfIn .38s cubic-bezier(.19,.86,.32,1)}
+ #releaseSheet .rfCard strong{animation:rfIn .55s ease-out}
+ @keyframes rfIn{from{transform:translateY(5px) scale(.983);opacity:0}}
+}
+@media(max-height:460px) and (orientation:landscape){
+ #releaseSheet .rfScreen{max-height:calc(100dvh - 127px);aspect-ratio:auto;height:54dvh}
+ #releaseSheet .rfCard{padding:4%}
+ #releaseSheet .rfCard strong{font-size:17px}
+}
+#releaseSheet .rfReview button[hidden]{display:none}
+#releaseSheet .rfStill{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#releaseSheet .rfActions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#releaseSheet .rfActions .rfSingle{flex:auto;margin:0;font-size:13px}
+#releaseSheet .rfActions .rfStart{flex:2 1 118px;}
+#releaseSheet .rfStart:disabled{opacity:.55}
+#releaseSheet .rfScrub{display:block;appearance:auto;margin:0 auto;accent-color:#94f9ed;box-sizing:border-box;width:calc(100% - 24px);height:21px;padding:0;border:0;background:none;box-shadow:none}
+#releaseSheet .rfScrub[hidden]{display:none}
+#releaseSheet .rfPreview{display:block;text-align:center;color:#aaffed;font:550 14px Heebo,system-ui}
 /* Source navigation is independent of the scrolling filter row. */
 #glass #sourceSettings{width:39px}
 #sourceSettings span,#sourceGridKey span,#sourceGrid button>span:first-child{display:grid;place-items:center}

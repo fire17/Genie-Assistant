@@ -1,5 +1,21 @@
 [
   {
+    "version": 303,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "במסך גרסאות ועדכונים אפשר לצפות בתקציר אחד מאז הגרסה הקודמת, לדלג בין פרקים ולראות הדגמות כשהן מוכנות."
+      ],
+      "en": [
+        "Watch one recap since your previous version in Releases. Skip between chapters and see new demos as they arrive."
+      ]
+    }
+  },
+  {
     "version": 302,
     "stage": "development",
     "title": {

@@ -1,7 +1,7 @@
 // Verification, automatic scheduling and installation belong to the host.
 // Manual controls request only the revision displayed on a trusted tap.
 window.genieReleases=(()=>{
- const l=inboxLabel,inbox=by('inbox');
+ const l=inboxLabel,inbox=by('inbox'),films=createReleaseFilms(l);
  const banner=btn(null,'releaseAction',install);
  banner.id='releaseBanner';banner.hidden=true;
  const top=node('div','releaseTop'),lookup=inbox.querySelector('.lookup');
@@ -269,7 +269,9 @@ window.genieReleases=(()=>{
   if(canDirect())parts.push(directControl());
   parts.push(current(releaseNotes.find(note=>note.version===state.current)));
   if(older.length)parts.push(node('h3','releaseEarlier',l('גרסאות קודמות','Earlier versions')),history(older,expanded));
-  body.replaceChildren(...parts);renderCheck(sheet);renderDevelopment(sheet);renderDirect(sheet);body.scrollTop=y
+  body.replaceChildren(...parts);
+  films.mount(sheet,body,state,releaseNotes.filter(n=>n.version<=state.current));
+  renderCheck(sheet);renderDevelopment(sheet);renderDirect(sheet);body.scrollTop=y
  }
  // Settings is also reachable before linking. The chat itself is inert
  // then, so cover the welcome screen without changing the pairing state.
@@ -377,12 +379,13 @@ window.genieReleases=(()=>{
   const development=canDevelop()&&(next.development??window.GenieHost.developmentUpdates())===true;
   const action=refresh||state.available!==next.available||state.phase!==next.phase||state.development!==development;
   if(state.development!==development)window.genieBeta?.updateDevelopment();
-  state={...next,development};
+  const laneChanged=state.development!==development||(state.check==='disabled')!==(next.check==='disabled');
+  state={...next,development};films.observe(state);
   if(success&&(refresh||!development||offered()))clearSuccess();
   if(action){renderAction(banner);showWelcomeOffer();showCallOffer()}
   const sheet=by('releaseSheet');
   if(sheet&&action)renderAction(by('releaseInstall'));
-  if(sheet&&refresh)renderSheet(sheet);
+  if(sheet&&(refresh||laneChanged))renderSheet(sheet);
   else if(sheet){renderCheck(sheet);renderDevelopment(sheet);renderDirect(sheet)}
   showWhenReady()
  }

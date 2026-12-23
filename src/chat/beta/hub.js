@@ -962,5 +962,7 @@ function createBetaHub(){
  wire.account(lab.betaAccount());
  window.addEventListener('online',refresh);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateDevelopment();position();refresh();if(tab==='beta')paint(true)}});
- return {render,reset,leave,back,open,profiles,onDock,updateDevelopment,can:key=>permissions().can(key),refresh,account:wire.account,preview,validEnvelope:text=>!!api.parse(text)}
+ return {render,reset,leave,back,open,profiles,onDock,updateDevelopment,can:key=>permissions().can(key),refresh,account:wire.account,preview,
+  filmRole:()=>!sim.active&&wire.data&&api.enrolled(wire.data)?wire.data.role:null,
+  validEnvelope:text=>!!api.parse(text)}
 }

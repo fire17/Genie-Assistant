@@ -4000,6 +4000,38 @@
               "note": "Signed package manifests bind both APKs and the UI to the exact commit, version, run and attempt for ordinary and targeted offers. Direct package mismatch and audience checks passed. Verify a targeted offer and automatic discovery on physical devices."
             },
             {
+              "id": "R-RELEASE-DEMOS",
+              "request": "Show offline, inline demonstrations of a highlighted change in the last ten releases. Capture the actual app version with its original layout, artwork and controls. Allow close-ups, gestures and a draggable diagonal comparison. Keep the original screenshot accessible. Direct each demonstration around the action and its result. Use a full view for orientation, then frame and magnify just the relevant control with restrained movement.",
+              "progress": 93,
+              "quality": "test",
+              "priority": 2,
+              "note": "Android 250–259 has ten embedded-player edits using historical app captures and example content. The package carries no video. The film player uses local animated notes when media is unavailable. Check real phones, coverage for newer releases, and full offline media availability."
+            },
+            {
+              "id": "R-RELEASE-RECAP",
+              "request": "Let people watch the latest ten release highlights or select a subset. Explain each change in order with smooth transitions, clear chapter titles and controls to skip, pause, seek and replay. Provide a publishable launch film in horizontal and portrait layouts with focus changes timed to the gestures, legible captions, and a cohesive sequence across releases. Default to everything since the previously installed version, independent of release-note acknowledgement.",
+              "progress": 94,
+              "quality": "test",
+              "priority": 2,
+              "note": "A 59.6-second master exists for Android 250–259. The in-app player composes a range on demand, with chapter controls, loading recovery, motion preferences and at most one clip of lookahead. Tested 256 to 259, restart, history and both layout directions. Check upgrades and playback on actual devices."
+            },
+            {
+              "id": "R-RELEASE-FILM-QUEUE",
+              "request": "Queue a beta demo and an editorial public trailer job for every new app release. Deliver ready chapters asynchronously, outside signing and without bundling media. Give future producers a repeatable skill for backfills.",
+              "progress": 88,
+              "quality": "test",
+              "priority": 1,
+              "note": "An independent workflow reconciles Android and web notes into versioned jobs. Isolated Git tests cover repeat runs, concurrent publication, stale revisions and tier separation. Validate hosted publication, reachability and the producer handoff. Finished cuts still require production."
+            },
+            {
+              "id": "R-RELEASE-FILM-REVIEW",
+              "request": "Allow the beta owner to preview films for each audience, approve a cut, request a revision with private notes or omit a minor public chapter. Require a more polished public edit.",
+              "progress": 79,
+              "quality": "test",
+              "priority": 1,
+              "note": "The owner review UI sends versioned briefs to the chosen Lab outbox. A trusted producer verifies the owner before applying the decision. Comments stay out of the public queue. Check real owner routing, promotion and delivery of a revised cut on device."
+            },
+            {
               "id": "R-RELEASE-CONTROL",
               "request": "Allow authorized operators to freeze, cancel or stage a hidden update for a timed reveal, select stable progressive or A/B cohorts, and restore a working baseline on affected installations.",
               "progress": 64,

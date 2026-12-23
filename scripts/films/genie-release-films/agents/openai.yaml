@@ -1,0 +1,4 @@
+interface:
+  display_name: "Genie Release Films"
+  short_description: "Produce, review and publish Genie release trailers"
+  default_prompt: "Use $genie-release-films to produce the next queued Genie release demo with synthetic data and verified footage."

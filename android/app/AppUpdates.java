@@ -371,7 +371,7 @@ final class AppUpdates {
                 development(chat)&&!idle(chat)?"deferred":"available";
             String check=!on?"disabled":installing?"busy":checking?"checking":feedback!=null?feedback:
                 "offline".equals(checkResult)?"offline":offer>0?"available":checkResult;
-            chat.surface.releaseState(base,current,offer,phase,notes,check);
+            chat.surface.releaseState(base,current,offer,phase,notes,check,state.getInt(SEEN,0));
         }catch(PackageManager.NameNotFoundException ignored){}
     }
     static void read(GenieChat chat,int revision){

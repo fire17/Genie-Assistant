@@ -218,7 +218,8 @@ async function check(browser,html,width,height,dir){
   console.log('Release controls passed',width,height,dir)
  }finally{await p.close()}
 }
-(async()=>{
+module.exports={host};
+if(require.main===module)(async()=>{
  nativeControls();
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'release-fixture-'));let browser;
  try{

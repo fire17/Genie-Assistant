@@ -172,11 +172,11 @@ final class GenieSurface extends ContextWrapper {
     boolean releaseReady(){
         return foreground&&healthyPage==pageVersion&&chatOrigin()&&getBaseContext() instanceof GenieChat;
     }
-    void releaseState(int installed,int current,int available,String phase,int notes,String check){
+    void releaseState(int installed,int current,int available,String phase,int notes,String check,int previous){
         if(!releaseReady())return;
         web.evaluateJavascript("window.genieReleases?.update({installed:"+installed+",current:"+current+
             ",available:"+available+",phase:"+JSONObject.quote(phase)+",whatsNew:"+notes+
-            ",check:"+JSONObject.quote(check)+",development:"+AppUpdates.development(this)+"})",null);
+            ",previous:"+previous+",check:"+JSONObject.quote(check)+",development:"+AppUpdates.development(this)+"})",null);
     }
     boolean reviewSafe(){
         return foreground&&loaded&&live==null&&chooser==null&&!requesting&&noteMic==null&&
@@ -385,6 +385,10 @@ final class GenieSurface extends ContextWrapper {
                 String host=req.getUrl().getHost();
                 if(!req.isForMainFrame()&&"https".equals(req.getUrl().getScheme())&&host!=null&&
                    (host.endsWith(".iroh.link")||host.endsWith(".iroh.link.")||host.endsWith(".iroh.computer")||host.endsWith(".n0.computer")))return null;
+                // The release player may read only fixed catalogs and digest-named video assets.
+                if (whatsapp!=null && overlay==null && !req.isForMainFrame() && "GET".equals(req.getMethod())
+                        && url.matches("https://raw[.]githubusercontent[.]com/fire17/Genie-Assistant/genie-release-media/v1/"+
+                            "(?:(?:android|web)/(?:beta|public|review)[.]json|[a-f0-9]{64}[.]mp4)")) return null;
                 // GitHub is a read-only, opt-in public profile directory for this chat task.
                 if (whatsapp!=null && overlay==null && !req.isForMainFrame() && "GET".equals(req.getMethod())
                         && url.matches("https://api[.]github[.]com/users/[a-z0-9][a-z0-9-]{0,38}")) return null;

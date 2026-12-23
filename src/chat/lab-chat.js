@@ -274,6 +274,14 @@ window.genieLab=(()=>{
  host.labArm(false);account('');
  return {open,close,back,row,account,settings,recording,
   betaAccount:()=>queue.data.id,
+  filmDestination:()=>({label:destination(),target:queue.data.config.target,agent:queue.data.config.agent}),
+  filmReview(account,to,text){
+   const s=queue.data;
+   if(!account||s.id!==account||s.loading||!to||s.config.target!==to.target||s.config.agent!==to.agent||
+      destination()!==to.label||window.genieBeta?.filmRole?.()!=='owner'||!text.startsWith('Genie release film v1\n'))
+    throw Error('Lab recipient changed');
+   return queue.submit('Change',text,null,0)
+  },
   reviewDraft:text=>compose({text}),
   isTester(account,peer){
    const s=queue.data;

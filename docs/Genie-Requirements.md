@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-23 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 173/538 done · 88% complete · 278/530 good or verified
+**Current work** · 173/542 done · 88% complete · 278/534 good or verified
 
 **Future scope** · 18 requests
 
@@ -1086,27 +1086,27 @@ Rank 1 · P0 · 1/23 done · 85% complete · 7/23 good or verified
 
 ## Android and remote device testing
 
-Rank 4 · P0 · 30/97 done · 84% complete · 48/94 good or verified
+Rank 4 · P0 · 30/101 done · 84% complete · 48/98 good or verified
 
 ### Independent build and delivery
 
-Rank 1 · P0 · 4/33 done · 80% complete · 13/31 good or verified
+Rank 1 · P0 · 4/37 done · 81% complete · 13/35 good or verified
 
-- [ ] **R122 · P1 · #27 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
+- [ ] **R122 · P1 · #29 · 90% · Looks good** — Build a signed Android APK in seconds independently of tests and checks.
   - Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds.
 - [ ] **R123 · P0 · #2 · 99% · Needs testing** — Run checks in parallel and use their findings to improve subsequent builds.
   - Automatic promotion now requires all six Android jobs for the exact push, rechecked by attempt before publishing. Thirty offline policy and publisher tests pass, including a retry during upload. The lab installs its helper before measuring onboarding. Confirm the new gate on a hosted release.
 - [ ] **R124 · P1 · #21 · 95% · Needs testing** — Send the exact CI APK via apk2phone and install it on the requested device.
   - The two test devices last reported builds 184 and 156. Build 186 is available through the signed QA channel. Delivery does not establish installation or the active UI revision. Verify each separately. Host 156 needs a one-time APK update. Host 184 supports a signed interface update. Its active UI version still needs confirmation.
-- [x] **R297 · P1 · #29 · 100% · Verified** — Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.
+- [x] **R297 · P1 · #31 · 100% · Verified** — Deliver each tested phone update directly and as a forwardable APK to the owner on WhatsApp for multi-device testing.
   - Build 186 from run 50581363848 passed signing checks. WhatsApp confirmed document delivery. The published ARM64 checksum matches the delivered file. Android lab run 50581577517 verified the package and published a signed UI update. Check installation separately.
-- [x] **R189 · P1 · #30 · 100% · Verified** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
+- [x] **R189 · P1 · #32 · 100% · Verified** — Reduce Android download size with a directly installable compressed phone APK while keeping all features.
   - The phone verified the 18,655,422-byte signed ARM64 APK. It is 72.3% smaller than build 36. The universal APK is 61,697,335 bytes. All 28 shared payload files matched by SHA-256, with only 12 libraries for other CPUs omitted.
-- [x] **R260 · P1 · #31 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
+- [x] **R260 · P1 · #33 · 100% · Verified** — Keep local storage lean. Use hosted builds and automatically clear phone transfer copies, test frames and superseded build outputs.
   - Temporary phone staging passed success, failure, signature rejection, concurrent transfer and explicit retention tests. Local generated APKs, obsolete fixtures and project-specific Go archives were cleared. Hosted artifacts remain available during their retention period.
 - [ ] **R308 · P0 · #1 · 96% · Needs a fix** — Check for Android updates by default on mobile data and Wi-Fi every minute while active and periodically in the background. Offer the exact release in a small top banner and wait for a tap before transferring or installing.
   - Foreground and scheduled checks fetch only metadata. The welcome screen and Releases work before pairing. Check now respects opt-out. Tests cover persisted offers, offline restart, stale releases, cancellation and permission return. Lab 50826526465 verified APK 220 waited for a tap on cellular, checked 223 against the public digest and reached Android approval without installing. Public package signatures verified for 243 and 244. During a rapid channel change anonymous checks briefly saw the previous feed. Recheck physical banner visibility and timing in focused idle, busy and search states. Verify approval and return on physical phones.
-- [ ] **R391 · P1 · #28 · 99% · Verified** — Show a compact, cheerful update banner in the inbox, a browsable release history, and a one-time summary of changes after the new version becomes active. Align Search and the update banner to both edges of the Main source row. Keep inbox Search borderless at rest and during input, with a visible focus indicator.
+- [ ] **R391 · P1 · #30 · 99% · Verified** — Show a compact, cheerful update banner in the inbox, a browsable release history, and a one-time summary of changes after the new version becomes active. Align Search and the update banner to both edges of the Main source row. Keep inbox Search borderless at rest and during input, with a visible focus indicator.
   - The inbox banner and Search share the Main row inset. Android fixtures check the borderless field and focus icon in both directions. English and Hebrew Android fixtures verified both edges at widths of 320, 390 and 430, including install and retry states. Signed emulators covered Android activation. Chrome and WebKit covered a welcome screen update, stale downloads, two windows, offline restarts and one-time notes. Verify the first launch after updating physical devices.
 - [ ] **R309 · P0 · #3 · 97% · Needs testing** — Automatically distribute compatible shared UI changes over the air to all Genie clients by default with minimal interruption.
   - Lab 50823753848 published the signed 1,017,848-byte UI for Android 223 and both APKs. Unpaired guests upgraded from 219 to UI 220 and from 222 to UI 223 over cellular. Offline tests cover signature, host mismatch, truncation, crash recovery and timing around drafts, actions and setup. Verify interrupted updates on physical phones and distribution to native desktop clients.
@@ -1130,9 +1130,9 @@ Rank 1 · P0 · 4/33 done · 80% complete · 13/31 good or verified
   - Verified a mixed request with a matching paired emoji return and an original voice response on a real device. New receipt status is keyed to a pending request, distinct from link acceptance and final answer. Verify receipt timing and recovery on device.
 - [ ] **R-DEV-LIVE-CONTEXT · P1 · #23 · 91% · Needs testing** — Support scoped real-time delegation of relevant transcript excerpts and later optional audio with separate consent. Forward explicit delegated requests to the active developer and return a short spoken and written response. Keep actions local by default. Only a current explicit request to involve the Lab may create a delegated task, even while both caption streams are shared.
   - Explicit free-form questions and development requests go to the Lab. Tests cover Hebrew, English, cancellation, optional fallback and ordinary local calls. Some spoken requests previously triggered a local action without reaching the developer. Check real free-form receipt, reply and reconnect.
-- [ ] **R-DEV-LIVE-VISUAL · P2 · #33 · 0% · Unrated** — After owner acceptance of both proofs, support visual-only live changes without a remote development agent.
+- [ ] **R-DEV-LIVE-VISUAL · P2 · #37 · 0% · Unrated** — After owner acceptance of both proofs, support visual-only live changes without a remote development agent.
   - Deferred for owner acceptance. No editing authorization is implied by a tool test.
-- [ ] **R-DEV-LIVE-ROUTE · P2 · #32 · 34% · Needs testing** — Classify visual requests separately from feature development, then optionally route development to the authorized on-device Codex harness. Allow a separate optional mode during developer Live for handing unsupported tasks to the paired Lab.
+- [ ] **R-DEV-LIVE-ROUTE · P2 · #34 · 34% · Needs testing** — Classify visual requests separately from feature development, then optionally route development to the authorized on-device Codex harness. Allow a separate optional mode during developer Live for handing unsupported tasks to the paired Lab.
   - A session opt-in lets Live request Lab assistance for concrete work outside its phone tools. Explicit requests remain the default. The option never activates from a transcript alone or a timeout. Verify routing on device. Local visual editing and autonomous feature development remain separate future work.
 - [ ] **R-DEV-TIMING · P0 · #6 · 80% · Needs testing** — Make agent development a real-time, continuously improving loop on the actual target. Measure every iteration and the full path to a working feature, visualize overlapping work and delays, and reduce avoidable human steering without sacrificing quality or consent.
   - The development timeline shows overlapping build, check and publication jobs, application signing and verification as distinct durations, and local measurements of phone actions. The first timing artifact had all 17 stages. Parallel compression reduced packaging in one measured comparison, while overall build duration stayed flat. Check equivalent end-to-end samples and retain the serial fallback. Verify an end-to-end early update and compare equivalent cohorts before claiming speedups. The new build prepares APK inputs alongside native clients and checks all client artifacts before signing. Hosted comparison pending.
@@ -1148,6 +1148,14 @@ Rank 1 · P0 · 4/33 done · 80% complete · 13/31 good or verified
   - Three concurrent submissions, including two independent edits of the same tracker, produced one confirmed remote commit (c6d8ec9). Tests cover detached workers, interrupted pushes, branch races, conflicting decisions, invalid inputs and recovery. Check Android release grouping under competing manual build dispatches and review semantic interactions on the real target.
 - [ ] **R-DIRECT-UPDATES · P0 · #9 · 82% · Needs testing** — Offer signed Android packages to one opted-in installation or a chosen group through Genie Updates without a companion or a linked computer. Support prompt native delivery on the regular and targeted channels without transferring an APK through the voice link. Distinguish an offered version from the installed binary and healthy UI.
   - Signed package manifests bind both APKs and the UI to the exact commit, version, run and attempt for ordinary and targeted offers. Direct package mismatch and audience checks passed. Verify a targeted offer and automatic discovery on physical devices.
+- [ ] **R-RELEASE-DEMOS · P2 · #35 · 93% · Needs testing** — Show offline, inline demonstrations of a highlighted change in the last ten releases. Capture the actual app version with its original layout, artwork and controls. Allow close-ups, gestures and a draggable diagonal comparison. Keep the original screenshot accessible. Direct each demonstration around the action and its result. Use a full view for orientation, then frame and magnify just the relevant control with restrained movement.
+  - Android 250–259 has ten embedded-player edits using historical app captures and example content. The package carries no video. The film player uses local animated notes when media is unavailable. Check real phones, coverage for newer releases, and full offline media availability.
+- [ ] **R-RELEASE-RECAP · P2 · #36 · 94% · Needs testing** — Let people watch the latest ten release highlights or select a subset. Explain each change in order with smooth transitions, clear chapter titles and controls to skip, pause, seek and replay. Provide a publishable launch film in horizontal and portrait layouts with focus changes timed to the gestures, legible captions, and a cohesive sequence across releases. Default to everything since the previously installed version, independent of release-note acknowledgement.
+  - A 59.6-second master exists for Android 250–259. The in-app player composes a range on demand, with chapter controls, loading recovery, motion preferences and at most one clip of lookahead. Tested 256 to 259, restart, history and both layout directions. Check upgrades and playback on actual devices.
+- [ ] **R-RELEASE-FILM-QUEUE · P1 · #26 · 88% · Needs testing** — Queue a beta demo and an editorial public trailer job for every new app release. Deliver ready chapters asynchronously, outside signing and without bundling media. Give future producers a repeatable skill for backfills.
+  - An independent workflow reconciles Android and web notes into versioned jobs. Isolated Git tests cover repeat runs, concurrent publication, stale revisions and tier separation. Validate hosted publication, reachability and the producer handoff. Finished cuts still require production.
+- [ ] **R-RELEASE-FILM-REVIEW · P1 · #27 · 79% · Needs testing** — Allow the beta owner to preview films for each audience, approve a cut, request a revision with private notes or omit a minor public chapter. Require a more polished public edit.
+  - The owner review UI sends versioned briefs to the chosen Lab outbox. A trusted producer verifies the owner before applying the decision. Comments stay out of the public queue. Check real owner routing, promotion and delivery of a revised cut on device.
 - [ ] **R-RELEASE-CONTROL · P0 · #10 · 64% · Needs testing** — Allow authorized operators to freeze, cancel or stage a hidden update for a timed reveal, select stable progressive or A/B cohorts, and restore a working baseline on affected installations.
   - Signed release policy, staged visibility, freeze, withdrawal, stable rollout buckets and return to the bundled UI are integrated. Native recovery still requires a signed forward build. Check publication, adoption, offline recovery and resumed rollout on real devices.
 - [ ] **R-DEV-BULLETIN · P0 · #18 · 90% · Looks good** — Let a paired developer show a temporary plain-text progress banner on the foreground phone during active sharing.
@@ -1156,7 +1164,7 @@ Rank 1 · P0 · 4/33 done · 80% complete · 13/31 good or verified
   - Deliberate independent readback through an active Live session worked on the phone. The separate foreground audio player has session, mute, stop, duration and replay checks. Verify a standalone clip and audible playback with Live disconnected.
 - [ ] **R-DEV-FLAGS · P0 · #12 · 50% · Needs testing** — Detect errors, failed starts, repeated open and close cycles and interruptions across features. Filter by focus and suppress noise. Notify and address relevant failures immediately.
   - Live now exposes bounded start, refusal, connection and response signals. Generalized event correlation and verified recovery remain open.
-- [ ] **R-DEV-LIVE-CALLBACK · P1 · #26 · 0% · Unrated** — Offer an incoming Lab voice invitation to the paired development phone. Warm non-recording resources in the background and open directly into development Live on answer. Keep decline, expiry and opt-out immediate and do not start capture before answer.
+- [ ] **R-DEV-LIVE-CALLBACK · P1 · #28 · 0% · Unrated** — Offer an incoming Lab voice invitation to the paired development phone. Warm non-recording resources in the background and open directly into development Live on answer. Keep decline, expiry and opt-out immediate and do not start capture before answer.
   - Planned after the interactive handoff and local action loop. Verify notification delivery, answer, decline, expiry, call conflicts and background restrictions on the phone.
 
 ### Android digital assistant

@@ -211,7 +211,7 @@ class GenieSurface {
     boolean idleInbox(){return idle;}
     boolean releaseReady(){return true;}
     int currentPage(){return page;}
-    void releaseState(int installed,int current,int available,String phase,int notes,String result){
+    void releaseState(int installed,int current,int available,String phase,int notes,String result,int previous){
         offer=available;check=result;this.phase=phase;
     }
 }
