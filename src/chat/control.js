@@ -142,6 +142,11 @@ function draw(){
 line.onclick=e=>{
  if(dictate)return enableDictation();
  if(call)return stop();
+ // The signed chat's capture listener owns Magic Line gestures. An
+ // unavailable surface or lost gesture must never open a second provider.
+ if(typeof inChatTask!=='undefined'&&inChatTask&&typeof window.GenieHost?.magicLive==='function'){
+  return phoneToast(stage.dir==='rtl'?'Live 1.1 לא זמין בתצוגה הזו':'Live 1.1 is unavailable in this view')
+ }
  const r=line.getBoundingClientRect();
  toggle('live',e.detail?390*clamp((e.clientX-r.left)/r.width):195)
 };

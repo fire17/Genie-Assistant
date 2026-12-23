@@ -3,12 +3,13 @@ const pcmBytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0)).buffer;
 function deviceSocket(s){
  const ws={readyState:1,bufferedAmount:0,
    send(text){if(typeof text==='string'){if(s.direct)s.turns.reply(JSON.parse(text));else GenieHost.send('T',text)}},
-   close(){this.readyState=3;if(s.direct){s.turns.close();GenieHost.realtime(false,0)}else if(s.linked)GenieHost.send('E','');else GenieHost.listen(false)}
+   close(){this.readyState=3;if(s.magic)s.magic.close();else if(s.direct){s.turns.close();GenieHost.realtime(false,0)}else if(s.linked)GenieHost.send('E','');else GenieHost.listen(false)}
  };
  return ws
 }
 function beginDeviceRealtime(s){
  if(s!==call||!s.direct)return;
+ if(s.magic)return s.magic.start();
  const gain=geniePrefs.volume()/100;
  // Repeat the same scoped start after Android grants microphone access.
  // An older paired host continues on its existing transcript/tool path.
@@ -17,14 +18,16 @@ function beginDeviceRealtime(s){
 }
 async function toggle(kind,origin=195,design=null){
  if(!design?.visualCall)design=null;
- if(design&&(call||voiceNote||!inChatTask||!GenieHost.paired()))return false;
+ const magic=!!design&&typeof GenieHost.magicLive==='function';
+ if(design&&(call||voiceNote||!inChatTask||(!magic&&!GenieHost.paired())))return false;
  if(call)return stop();
  if(voiceNote)return;
  const ctx=context(),s=start('live',ctx,origin,null,design);
- s.direct=(!!design||!deviceLinked)&&GenieHost.paired();
+ s.direct=magic||(!!design||!deviceLinked)&&GenieHost.paired();
  s.linked=deviceLinked||s.direct;
  deviceFault='';
- if(design){
+ if(magic){s.magic=phoneMagicPort(s,design);s.turns=s.magic.driver}
+ else if(design){
   const send=msg=>GenieHost.control(JSON.stringify(msg));
   s.layoutCaptions=typeof GenieHost.realtimeLayout==='function';
   s.turns=design.visualCall({
@@ -47,7 +50,9 @@ async function toggle(kind,origin=195,design=null){
  try{
   if(!s.direct)await ctx.resume();
   if(call!==s)return;
-  if(s.linked){link(s);if(s.direct)beginDeviceRealtime(s);else GenieHost.send('B','')}
+  if(s.linked){link(s);
+   if(s.magic){clearTimeout(s.watch);s.watch=setTimeout(()=>{if(call===s)stop('timeout')},43000)}
+   if(s.direct)beginDeviceRealtime(s);else GenieHost.send('B','')}
   else {s.ws=deviceSocket(s);s.ready=true;deviceStatus();GenieHost.listen(true)}
  }catch{stop('audio')}
  if(design)return s===call;
@@ -72,7 +77,7 @@ window.deviceEvent=(type,data)=>{
  if(type==='home'){if(s)stop();if(!inChatTask){exitUtilities();closeMessages()}return}
  if(type==='assist'){beginOverlay(data);return}
  if(type==='L'||type==='D'){
-   deviceLinked=type==='L';if(s&&s.linked!==deviceLinked)stop();return
+   deviceLinked=type==='L';if(s&&!s.magic&&s.linked!==deviceLinked)stop();return
  }
  if(type==='P'){
    const ctx=context(),raw=pcmBytes(data);
@@ -109,6 +114,11 @@ window.deviceEvent=(type,data)=>{
  if(type==='permission'){
    if(data==='yes'){if(s.direct)beginDeviceRealtime(s);else GenieHost.listen(true)}
    else failDevice('mic');
+   return
+ }
+ if(s.magic){
+   if(type==='magicBlocked'&&s.magic.key===data)s.magic.receive('end','blocked');
+   // Paired text, API audio and frames from previous sessions are unrelated.
    return
  }
  if(s.direct){

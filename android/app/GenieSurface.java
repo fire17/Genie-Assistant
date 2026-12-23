@@ -137,6 +137,8 @@ final class GenieSurface extends ContextWrapper {
     private Realtime live;
     private int epoch;
     private boolean retryMic;
+    private String pendingMagicMic;
+    private long magicMicUntil;
     private boolean loaded, foreground, requesting, destroyed;
     private final int storyHost=System.identityHashCode(this);
     private volatile String storyScreen;
@@ -733,6 +735,7 @@ final class GenieSurface extends ContextWrapper {
         requesting=false;
         if(code==7){
             boolean granted=grants.length>0&&grants[0]==0;
+            if(!granted)pendingMagicMic=null;
             DebugStory.event(granted?"mic_allowed":"mic_denied");
             if(granted&&!foreground)retryMic=true;else dispatch("permission",granted?"yes":"no");
         }
@@ -766,6 +769,25 @@ final class GenieSurface extends ContextWrapper {
     public final class ChatHost extends Host {
         // A layout conversation must be scoped before audio or captions
         // arrive, including when the first words precede a WebView callback.
+        @JavascriptInterface public void magicLive(String key,int token,String value){
+            if(providers==null||key==null||!key.matches("[0-9a-f]{32}")||value==null||value.length()>131072)return;
+            runOnUiThread(()->{
+                if(token!=0){
+                    if(token<0&&key.equals(pendingMagicMic))pendingMagicMic=null;
+                    providers.magicReply(key,token,value);
+                    return;
+                }
+                boolean retry=key.equals(pendingMagicMic)&&SystemClock.elapsedRealtime()<magicMicUntil;
+                pendingMagicMic=null;
+                if(!foreground||!loaded||!chatOrigin()||overlay!=null||destroyed||requesting||live!=null||
+                    noteMic!=null||devLive!=null||chooser!=null||!(getBaseContext() instanceof GenieChat)||
+                    (!retry&&!((GenieChat)getBaseContext()).consumeSmsGesture())){
+                    dispatch("magicBlocked",key);return;
+                }
+                if(!canListen()){pendingMagicMic=key;magicMicUntil=SystemClock.elapsedRealtime()+60000;return;}
+                providers.magicStart(key);
+            });
+        }
         @JavascriptInterface public void realtimeLayout(float gain){
             runOnUiThread(()->beginLive(gain,true));
         }

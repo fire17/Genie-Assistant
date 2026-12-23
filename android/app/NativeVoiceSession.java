@@ -15,6 +15,7 @@ final class NativeVoiceSession implements NativeVoicePeer.Sink, AutoCloseable {
         boolean quiet();
         boolean replay();
         void interrupt();
+        default void onset(){}
         void offer(String sdp);
         void display(String type,String value);
         void fail(String reason);
@@ -117,7 +118,7 @@ final class NativeVoiceSession implements NativeVoicePeer.Sink, AutoCloseable {
             peer.probe();
             peer.mute(false);
         }else if(started){
-            if("input_audio_buffer.speech_started".equals(type)){speaking=true;newTurn();}
+            if("input_audio_buffer.speech_started".equals(type)){speaking=true;newTurn();host.onset();}
             if("input_audio_buffer.speech_stopped".equals(type))speaking=false;
             if("response.cancelled".equals(type)){interrupted=true;cancelCheck();}
         }

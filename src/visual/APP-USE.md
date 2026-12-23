@@ -1,12 +1,18 @@
 # Genie App Use
 
-This document describes the isolated candidate. Distribution, a physical owner's conversation, coverage of every screen and biometric verification are outstanding.
+The Android renderer and Codex transport have synthetic regression coverage. A physical voice conversation, coverage of every screen and biometric verification remain separate checks.
 
 ## A natural turn
 
-Hold the Magic Line for about half a second and release in the inbox, on Calls, Wishes or Projects, or above the message bar in an ordinary chat. The star and the line share the same hold gesture. A tap on the star still shows the voice option first. The host checks the same surface on release. A hold never enables Actions. A message bar grants access to the bar only. A short tap keeps its existing behavior. The dedicated Realtime entry remains available. The foreground session starts with operations off. Use the Actions switch for the current session. On supported list screens the same switch is in the existing line during voice adjustment. Stop or turn it off to revoke it. A held line never consents to operations.
+On Android with the on-phone Codex bridge, tap the Magic Line or hold it for about half a second and release in the inbox, on Calls, Wishes or Projects, or above the message bar in an ordinary chat. The star and the line share the same hold gesture. A tap on the star still shows the voice option first. The host checks the same surface on release. A hold never enables Actions. A message bar grants access to the bar only. Older hosts keep their short tap behavior. The dedicated Realtime entry remains available. The foreground session starts with operations off. Use the Actions switch for the current session. On supported list screens the same switch is in the existing line during voice adjustment. Stop or turn it off to revoke it. A held line never consents to operations.
 
 Ask “Do you see the unread filter?” to point. Ask “Show only unread chats” to select the local view. A complete early tool item can illuminate the target. Only a matching final call can run it. The host checks the current state and returns a receipt. A missing, late, locked or ambiguous request must not be described as successful. A manual choice supersedes an outstanding answer. Open a search field and ask to move the cursor to the start. A separate tap is required, and a spoken correction withdraws the approval. Nothing in these examples sends a message.
+
+## On-phone voice delegation
+
+The Android chat uses the signed phone Codex runtime with the connected subscription and Live 1.1. A missing runtime or failed connection leaves this route unavailable. There is no API Plan retry or companion dependency. Voice stays on the existing WebRTC connection. The phone adapter holds up to six recent role-labelled text segments plus the two in-progress transcripts in session memory. This conversation uses the provider network. No Lab caption relay is opened by this gesture.
+
+Only a typed Live handoff creates an ephemeral, isolated Codex tool turn. Its sole function is the current view contract. Interim words can highlight a target. The renderer checks the current revision and local grant again at execution. The reply returns to the tool and confirmed outcomes can be spoken by Live. The signed view, its temporary capabilities and its account binding expire on departure. Test with Android's packaged renderer and the synthetic Codex transport before testing a real microphone.
 
 ## Local speech while listening
 

@@ -1,5 +1,21 @@
 [
   {
+    "version": 297,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "לחיצה על הקו הצבעוני בצ׳אט מפעילה את Live 1.1 דרך Codex בטלפון. הבקשות נעזרות בהקשר של שני הדוברים. אין צורך בחיבור למחשב או ב־API Plan."
+      ],
+      "en": [
+        "Tap the Magic Line in chat for Live 1.1 through Codex on your phone. Local tools use both sides of the conversation. No computer pairing or API Plan needed."
+      ]
+    }
+  },
+  {
     "version": 296,
     "stage": "development",
     "title": {

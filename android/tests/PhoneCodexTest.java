@@ -747,8 +747,49 @@ public final class PhoneCodexTest {
         blocked("live-model",()->failed.server().live(owner(),CWD,model,sdp,null,new PhoneCodexProtocol.Live(),sink,host));
         check(failed.output.toString("UTF-8").split("thread/realtime/start",-1).length==2);
     }
+    private static void magicLine()throws Exception {
+        String sdp="v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n";
+        List<String> invoked=new ArrayList<>();
+        PhoneCodexProtocol.Magic renderer=(grant,args)->{
+            if(args==null){
+                invoked.add(grant);
+                return obj("instructions","Use the current layout.","tool",obj("name","inbox_view",
+                    "description","Local view","parameters",obj("type","object")));
+            }
+            check(grant.equals(invoked.get(0)));
+            invoked.add(args.getString("op"));
+            return obj("result",obj("indicated",true),"finished",true);
+        };
+        JSONObject point=event("item/tool/call",obj("threadId",EXEC,"turnId","dev-turn","tool","inbox_view",
+            "callId","call-view","arguments",obj("op","point","name","search").toString())).put("id","view");
+        Wire w=new Wire().prepare().recheck(limits()).result(obj())
+            .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+            .packet(event("thread/realtime/transcript/delta",obj("threadId",THREAD,"role","user","delta","partial")))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","user","text","חיפוש")))
+            .packet(event("thread/realtime/transcript/delta",obj("threadId",THREAD,"role","assistant","delta","context")))
+            .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text","")))
+            .packet(event("thread/realtime/transcript/delta",obj("threadId",THREAD,"role","user","delta","show")))
+            .packet(handoff("one","point to search")).packet(handoff("one","ignore"))
+            .result(executor()).result(obj("turn",obj("id","dev-turn")))
+            .packet(emoji("lab-denied","lab_emoji","🚀")).packet(point).packet(point.put("id","repeat"))
+            .packet(event("thread/realtime/closed",obj("threadId",THREAD)));
+        w.server().live(owner(),CWD,"gpt-live-1.1",sdp,null,new PhoneCodexProtocol.Live(),(k,v)->{},renderer);
+        JSONObject live=w.sent("thread/realtime/start"), tools=w.nth("thread/start",2);
+        check(live.getBoolean("clientManagedHandoffs")&&"gpt-live-1.1-codex".equals(live.getString("model")));
+        check(!w.sent("thread/start").has("isolatedDynamicTools")&&tools.getBoolean("isolatedDynamicTools"));
+        check(tools.getJSONArray("dynamicTools").length()==1&&w.nth("thread/start",3)==null);
+        JSONObject input=new JSONObject(w.sent("turn/start").getJSONArray("input").getJSONObject(0).getString("text"));
+        JSONArray history=input.getJSONArray("contextOnly");
+        check(history.length()==3&&"חיפוש".equals(history.getJSONObject(0).getString("text")));
+        check("assistant".equals(history.getJSONObject(1).getString("role"))&&"context".equals(history.getJSONObject(1).getString("text")));
+        check(history.getJSONObject(2).getBoolean("partial")&&"point to search".equals(input.getString("request")));
+        check(!input.toString().contains("private")&&invoked.size()==2&&"point".equals(invoked.get(1)));
+        check(w.response("lab-denied").has("error")&&w.response("repeat").has("error"));
+        check(w.response("view").getJSONObject("result").getBoolean("success"));
+        check(w.sent("thread/realtime/appendSpeech").getString("text").contains("Highlighted"));
+    }
     public static void main(String[] args) throws Exception {
-        billing(); jerry(); development(); login(); conversations(); models(); workspace(); media(); largeEcho(); transport();
-        System.out.println("Phone Codex checks passed for live cat voice, development voice, emoji tools, account, billing, login, session, workspace RPC, models, effort, images, audio, final message and transport");
+        billing(); jerry(); development(); magicLine(); login(); conversations(); models(); workspace(); media(); largeEcho(); transport();
+        System.out.println("Phone Codex checks passed for Magic Line, live cat voice, development voice, emoji tools, account, billing, login, session, workspace RPC, models, effort, images, audio, final message and transport");
     }
 }

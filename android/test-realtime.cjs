@@ -433,6 +433,7 @@ async function run(browser,dir,width,height,android,fieldTest=false){
  const browser=await chromium.launch({channel:'chrome'});
  try{
   const android=androidUI();
+  await require("./tests/MagicLive.cjs")(browser,android);
   await run(browser,'ltr',390,850,android,true)
   await run(browser,'rtl',320,695,android,true)
   for(const page of [android,null]){

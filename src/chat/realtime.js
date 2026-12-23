@@ -242,10 +242,11 @@ function createRealtime(link,chatFor,refreshRoom){
  }
  function voiceCapable(){
   return canCompose&&typeof inChatTask!=='undefined'&&inChatTask&&
-   typeof window.GenieHost?.realtime==='function'&&typeof window.GenieHost?.control==='function'
+   (phoneMagic()||typeof window.GenieHost?.realtime==='function'&&typeof window.GenieHost?.control==='function')
  }
+ function phoneMagic(){return typeof window.GenieHost?.magicLive==='function'}
  function voiceGranted(){
-  try{return voiceCapable()&&window.GenieHost.paired()===true}catch{return false}
+  try{return voiceCapable()&&(phoneMagic()||window.GenieHost.paired()===true)}catch{return false}
  }
  async function speak(e){
   if(!e.isTrusted||!e.currentTarget.isConnected||!voiceAvailable()||live||document.hidden)return;
@@ -334,7 +335,7 @@ function createRealtime(link,chatFor,refreshRoom){
   const altered=selectedView!==undefined||JSON.stringify(layer)!==JSON.stringify(clean(library.home));
   info.textContent=offline?l('אין גישה לאחסון. השינויים זמניים.','Storage unavailable. Changes are temporary.'):
    conflict?l('הספרייה השתנתה בחלון אחר. פתחו מחדש כדי לשמור.','Library changed in another window. Reopen to save.'):
-   live?.voice?l('המיקרופון פעיל','Microphone on'):
+   live?.voice?(phoneMagic()?'Live 1.1 · Codex':l('המיקרופון פעיל','Microphone on')):
    modal.hasAttribute('data-conversation')?l('שינויים יישמרו רק לבחירתך','Only saved if you choose'):
    live?l('עריכה חיה עם ','Live with ')+live.peer.name:
    altered?l('תצוגה מקדימה במכשיר הזה','Preview on this device'):
@@ -489,7 +490,7 @@ function createRealtime(link,chatFor,refreshRoom){
      if(talk){
       const talk=btn('','rtStartVoice',speak);
       talk.append(iconEl('mic'),node('bdi','',l('לדבר עם ג׳יני','Talk to Genie')));
-      body.append(talk,node('p','',l('המיקרופון והמידות של רכיבי הממשק ישותפו עם שירות הקול. תוכן השיחות נשאר פרטי.','Voice and layout measurements go to the voice service. Chat text stays private.')))
+      body.append(talk,node('p','',l(phoneMagic()?'Live 1.1 מעביר את תמלול שני הצדדים ואת מבנה הממשק ל־Codex בטלפון.':'המיקרופון והמידות של רכיבי הממשק ישותפו עם שירות הקול. תוכן השיחות נשאר פרטי.',phoneMagic()?'Live 1.1 shares both sides of this conversation and the layout with Codex on this phone.':'Voice and layout measurements go to the voice service. Chat text stays private.')))
      }
      const label=node('label','rtConsent'),check=node('input');check.type='checkbox';
      label.append(check,node('span','',l('קבלת שינויים גם בשידור קבוצתי במפגש הזה','Also accept group previews this session')));
@@ -607,7 +608,7 @@ function createRealtime(link,chatFor,refreshRoom){
    clearHold()
    if(!press?.up||!e.isTrusted||!e.detail)return
    // Don't fall through to an ordinary call if the page changed mid-hold.
-   if(!press.cancelled&&press.up-press.start<480)return
+   if(!press.cancelled&&press.up-press.start<480&&!(key===stripKey&&phoneMagic()))return
    e.preventDefault()
    e.stopImmediatePropagation()
    if(press.cancelled||performance.now()-press.up>700||lineTarget()!==press.target)return

@@ -95,7 +95,7 @@ final class PhoneProviders {
     boolean blocksUpdate(boolean developmentLive){
         CatCall session=cat;
         return awaitingPlan||gpt.signingIn()||setup.holdsPage()||
-            session!=null&&(!developmentLive||session.jerry());
+            session!=null&&(!developmentLive||!(session instanceof DevCall));
     }
     void resume(){
         changed();
@@ -596,7 +596,7 @@ final class PhoneProviders {
         public boolean quiet(){return "muted".equals(audio.status());}
         public void display(String type,String value){
             if(valid()&&active()){
-                DeviceDev.signal(type,value);
+                if(!(this instanceof MagicCall))DeviceDev.signal(type,value);
                 if("started".equals(type))DebugStory.voice(2);
                 else if("level".equals(type)&&!"0".equals(value))DebugStory.voice(3);
                 notifyUI(type,value);
@@ -655,6 +655,74 @@ final class PhoneProviders {
             }catch(RejectedExecutionException e){running.remove(CODEX,turn);end("busy");}
         }
     }
+    // A Magic Line session owns exactly one foreground display and its
+    // ephemeral tool replies. It never inherits developer sharing or a Lab.
+    private final class MagicCall extends CatCall implements PhoneCodexProtocol.Magic {
+        volatile CompletableFuture<String> pending;
+        int token;
+        MagicCall(String key){super(key,PhoneCodexProtocol.DEV_MODEL,false,"magic-live");}
+        @Override boolean jerry(){return false;}
+        @Override public boolean monitorMic(){return false;}
+        @Override public void samples(boolean mic,byte[] pcm,int rate,int channels){}
+        @Override void open(String sdp)throws IOException {
+            adapter.live(owner,model,sdp,null,state,this::receive,this);
+        }
+        @Override public void onset(){
+            if(allowed())notifyUI("onset","");
+        }
+        @Override void notifyUI(String type,String value){
+            if("end".equals(type)||allowed())magicEvent(key,type,value);
+        }
+        @Override void receive(String type,String value){
+            if(!"tool-status".equals(type)){super.receive(type,value);return;}
+            if(valid())web.post(()->{if(allowed())notifyUI(type,value);});
+        }
+        void revoke(){CompletableFuture<String> wait=pending;if(wait!=null)wait.cancel(false);}
+        // The tool RPC waits on the Codex worker only. Never block WebRTC,
+        // the UI thread or the JavaScript interface while a local view settles.
+        public JSONObject exchange(String grant,JSONObject command)throws Exception {
+            if(!valid()||!owner.equals(codex.owner())||running.get(CODEX)!=turn)return null;
+            final int id=++token;
+            long until=System.nanoTime()+2_000_000_000L;
+            CompletableFuture<String> wait=new CompletableFuture<>();
+            pending=wait;
+            try{
+                String data=new JSONObject().put("id",id).put("grant",grant)
+                    .put("command",command==null?JSONObject.NULL:command).toString();
+                if(!web.post(()->{
+                    if(wait!=pending||!allowed()||!voice.started()||running.get(CODEX)!=turn||System.nanoTime()>=until){
+                        wait.cancel(false);return;
+                    }
+                    web.evaluateJavascript("window.genieMagicLive?.("+JSONObject.quote(key)+",'request',"+JSONObject.quote(data)+")",null);
+                }))return null;
+                String receipt=wait.get(2,TimeUnit.SECONDS);
+                if(valid()&&running.get(CODEX)==turn&&owner.equals(codex.owner())&&System.nanoTime()<until)
+                    return new JSONObject(receipt);
+            }catch(TimeoutException|CancellationException aborted){
+                web.post(()->{if(allowed())notifyUI("expired",grant);});
+            }finally{pending=null;wait.cancel(false);}
+            return null;
+        }
+    }
+    private void magicEvent(String key,String type,String value){
+        if(active())web.evaluateJavascript("window.genieMagicLive?.("+JSONObject.quote(key)+","+
+            JSONObject.quote(type)+","+JSONObject.quote(value)+")",null);
+    }
+    void magicStart(String key){
+        if(cat!=null){magicEvent(key,"end","busy");return;}
+        if(!active()||!activity.hasWindowFocus()||!jerryHasMic()){
+            magicEvent(key,"end","blocked");return;
+        }
+        new MagicCall(key).start();
+    }
+    void magicReply(String key,int token,String value){
+        CatCall current=cat;
+        if(!(current instanceof MagicCall)||!current.key.equals(key))return;
+        if(token<0){closeCat();return;}
+        MagicCall session=(MagicCall)current;
+        CompletableFuture<String> pending=session.pending;
+        if(pending!=null&&session.allowed()&&token==session.token&&running.get(CODEX)==session.turn)pending.complete(value);
+    }
     // Native-only launch. The Dev controller owns the foreground authorization
     // and revokes it on stop. No arbitrary model, prompt or tool crosses the UI.
     interface DevListener {
@@ -703,7 +771,7 @@ final class PhoneProviders {
     // are asynchronous after the user chooses to start.
     boolean devReady(){
         CatCall current=cat;
-        return !closed&&!setup.busy()&&(current==null?!running.containsKey(CODEX):!current.jerry());
+        return !closed&&!setup.busy()&&(current==null?!running.containsKey(CODEX):current instanceof DevCall);
     }
     // Codex v3 exposes audio and text only.
     boolean devCanVideo(){return false;}
@@ -717,11 +785,11 @@ final class PhoneProviders {
     }
     void devStop(String key){
         CatCall c=cat;
-        if(c!=null&&!c.jerry()&&c.key.equals(key))closeCat();
+        if(c instanceof DevCall&&c.key.equals(key))closeCat();
     }
     void devLabReceipt(String key,boolean hebrew){
         CatCall c=cat;
-        if(c==null||c.jerry()||!c.key.equals(key)||!c.allowed()||!c.voice.started())return;
+        if(!(c instanceof DevCall)||!c.key.equals(key)||!c.allowed()||!c.voice.started())return;
         try{
             workers.execute(()->{
                 if(c.valid()&&running.get(CODEX)==c.turn&&c.owner.equals(codex.owner())&&c.valid())
@@ -732,7 +800,7 @@ final class PhoneProviders {
     void devLabAnswer(String key,String text){devResult(key,text,true);}
     void devResult(String key,String text,boolean fromLab){
         CatCall c=cat;
-        if(c==null||c.jerry()||!c.key.equals(key)||!c.allowed()||!c.voice.started())return;
+        if(!(c instanceof DevCall)||!c.key.equals(key)||!c.allowed()||!c.voice.started())return;
         try{
             workers.execute(()->{
                 if(c.valid()&&running.get(CODEX)==c.turn&&c.owner.equals(codex.owner())&&c.valid())
@@ -742,11 +810,11 @@ final class PhoneProviders {
     }
     boolean devQuiet(String key){
         CatCall c=cat;
-        return c!=null&&!c.jerry()&&c.key.equals(key)&&c.valid()&&c.voice.quietForLab();
+        return c instanceof DevCall&&c.key.equals(key)&&c.valid()&&c.voice.quietForLab();
     }
     void devMute(String key,boolean muted){
         CatCall c=cat;
-        if(c!=null&&!c.jerry()&&c.key.equals(key)&&c.valid()&&(muted||c.allowed()))c.voice.mute(muted);
+        if(c instanceof DevCall&&c.key.equals(key)&&c.valid()&&(muted||c.allowed()))c.voice.mute(muted);
     }
     private void liveEvent(String key,String type,String value){
         emit("window.genieJerryEvent?.("+JSONObject.quote(key)+","+JSONObject.quote(type)+","+JSONObject.quote(value)+")");
@@ -755,6 +823,7 @@ final class PhoneProviders {
         CatCall c=cat;
         if(c==null)return;
         cat=null;c.state.cancel();
+        if(c instanceof MagicCall)((MagicCall)c).revoke();
         // Let the next foreground gesture start immediately. A late worker
         // may release only its own turn, never a new call or a chat.
         if(running.remove(CODEX,c.turn))changed();

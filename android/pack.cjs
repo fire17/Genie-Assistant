@@ -102,7 +102,7 @@ patch("function link(){stop('local')}",link);
 const protocol=require('./protocol.cjs');
 patch('  playPCM(s,Uint8Array.from(atob(m.audio)', '  if(!m.native)playPCM(s,Uint8Array.from(atob(m.audio)');
 patch('Math.max(0,(s.until-s.ctx.currentTime)*1000+65)', 'Math.max(0,s.direct?(m.remainingMs||0)+65:(s.until-s.ctx.currentTime)*1000+65)');
-patch(/async function toggle\(kind,[\s\S]*?^ \}/m,protocol+'\n'+read('android/app/voice.js'));
+patch(/async function toggle\(kind,[\s\S]*?^ \}/m,protocol+'\n'+read('android/app/magic-live.js')+'\n'+read('android/app/voice.js'));
 patch("function enableDictation(){phoneToast('הכתבה חיה זמינה בגרסה המחוברת למחשב')}",
  read('src/chat/daily.js').match(/^function enableDictation\(\)\{[\s\S]*?^\}/m)[0]
  .replace(' if(testing||voiceNote)', ` if(!deviceLinked&&!GenieHost.paired()){
