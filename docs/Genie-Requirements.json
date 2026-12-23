@@ -3852,7 +3852,7 @@
               "progress": 93,
               "quality": "good",
               "priority": 0,
-              "note": "A paired Android device running build and UI 291 started Live after the startup regression. Two-way captions, original voice playback and a clean Live end were observed. The selected model still needs an independent service confirmation."
+              "note": "A paired Android device running build and UI 291 started Live after the startup regression. Two-way captions, original voice playback and a clean Live end were observed. The selected model still needs an independent service confirmation. The voice connection now checks its own startup ID once. A regression test injects a failed action cleanup before another Lab request."
             },
             {
               "id": "R-DEV-LIVE-CAPTIONS",

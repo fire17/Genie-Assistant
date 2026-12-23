@@ -976,7 +976,10 @@ final class PhoneCodexProtocol {
         }
         // Match Codex v3's published 1.1 ID. Auto leaves the choice with Codex.
         if(!model.isEmpty())params.put("model","gpt-live-1.1".equals(model)?"gpt-live-1.1-codex":model);
-        state.start(this,thread,obj("id",++seq,"method","thread/realtime/start","params",params));
+        // Tool RPCs share this transport and advance seq after startup.
+        // Late tool cleanup errors cannot be voice startup failures.
+        int voiceStartId=++seq;
+        state.start(this,thread,obj("id",voiceStartId,"method","thread/realtime/start","params",params));
         boolean accepted=false,answered=false;
         String pending=null;
         Set<String> requests=new LinkedHashSet<>();
@@ -994,7 +997,7 @@ final class PhoneCodexProtocol {
                     sink.event("replayRejected","");
                     continue;
                 }
-                if(!frame.has("method")&&Integer.valueOf(seq).equals(frame.opt("id"))){
+                if(!accepted&&!frame.has("method")&&Integer.valueOf(voiceStartId).equals(frame.opt("id"))){
                     if(frame.has("error"))throw new Blocked(liveFailure(frame.optJSONObject("error"),"live-start"));
                     require(frame.optJSONObject("result")!=null,"live-start");
                     accepted=true;

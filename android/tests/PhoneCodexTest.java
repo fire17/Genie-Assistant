@@ -697,12 +697,17 @@ public final class PhoneCodexTest {
             check(PhoneCodexProtocol.labIntent(remote)&&PhoneCodexProtocol.directLab(remote));
         }
         events.clear();
-        Wire local=new Wire().prepare().recheck(limits()).result(obj())
+        Wire local=new Wire().prepare().recheck(limits()).result(obj());
+        int cleanupId=local.seq+3; // executor, turn, unsubscribe
+        local
             .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
             .packet(handoff("one","show a purple heart here")).packet(handoff("one","ask the lab"))
             .result(executor()).result(obj("turn",obj("id","dev-turn")))
             .packet(emoji("forbidden",lab,"🌸")).packet(emoji("purple",live,"💜"))
             .packet(event("turn/completed",turn))
+            // A late failure unsubscribing the tool thread cannot be
+            // mistaken for a failed start of the running voice thread.
+            .packet(obj("id",cleanupId,"error",obj("code",-32602)))
             .packet(handoff("two","ask the lab for a yellow heart"))
             .packet(emoji("expired",live,"🌸"))
             .packet(event("thread/realtime/closed",obj("threadId",THREAD)));
@@ -710,6 +715,7 @@ public final class PhoneCodexTest {
             if("live-request".equals(k))events.add(k+v);
         },host);
         check(events.equals(Arrays.asList(live+"💜","live-requestask the lab for a yellow heart")));
+        check(local.output.toString("UTF-8").contains("\"thread/unsubscribe\""));
         check(local.response("forbidden").has("error")&&local.response("expired").has("error"));
         check(local.nth("thread/start",2).getJSONArray("dynamicTools").length()==3);
         check(local.nth("thread/start",3)==null&&!local.output.toString("UTF-8").contains("private"));

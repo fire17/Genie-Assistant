@@ -1,5 +1,21 @@
 [
   {
+    "version": 294,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "שיחת Live ממשיכה גם אם מתקבלת שגיאה מאוחרת בסגירת כלי."
+      ],
+      "en": [
+        "Live keeps talking when a tool reports a late cleanup error."
+      ]
+    }
+  },
+  {
     "version": 293,
     "stage": "development",
     "title": {
