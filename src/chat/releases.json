@@ -1,5 +1,21 @@
 [
   {
+    "version": 309,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "שיחה חדשה נפתחת בערוץ שבחרתם. ב־SMS אפשר להקליד מספר או לבחור איש קשר גם בלי שיחה קודמת."
+      ],
+      "en": [
+        "New chats use the selected channel. Start an SMS by typing a number or choosing a phone contact, even without a previous conversation."
+      ]
+    }
+  },
+  {
     "version": 308,
     "stage": "development",
     "title": {

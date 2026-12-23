@@ -11,6 +11,7 @@ async function checkSms(browser){
    window.smsChats=[];window.smsHistory=[];window.requests=[];
    window.GenieWhatsApp={request(id,json){
     const q=JSON.parse(json);
+    if(q.op==='send'||q.op==='addressBook'||q.op==='list'&&q.text)window.waAction=q.op;
     const result={
      state:{linked:true,phase:'online',rev:1,account},
      list:{chats:[
@@ -32,11 +33,12 @@ async function checkSms(browser){
      state:{enabled:true,contacts:true,compose:true},
      list:{chats:smsChats},
      thread:{messages:q.jid==='10@sms'?window.forestHistory:smsHistory},
-     selectNumber:{phone:q.phone,ticket:'single-route'},
-     pickContact:{phone:'+12025550127',name:'Phone contact',ticket:'picked'},
+     selectNumber:window.simError?{error:'sim'}:{phone:q.phone==='2025550130'?'+12025550130':q.phone,ticket:'single-route'},
+     pickContact:window.cancelPick?{error:'cancelled'}:{phone:'+12025550127',name:'Phone contact',ticket:'picked'},
      sendNumber:{sent:true},send:{sent:true}
     }[q.op]||{};
     const done=()=>smsReply(id,JSON.stringify(result));
+    if(q.op==='selectNumber'&&window.holdNumber){window.holdNumber=false;window.finishNumber=done;return}
     if(q.op==='list'&&window.stall){window.stall=false;window.releaseList=done;return}
     if(q.op==='sendNumber'&&window.stallSend){window.stallSend=false;window.releaseSend=done;return}
     queueMicrotask(done)
@@ -152,6 +154,82 @@ async function checkSms(browser){
   assert.equal((await sends()).length,5);
   await p.evaluate(()=>smsChanged(false,false));
   await q('#chatRows .contact').first().waitFor();
+  // Start with an entirely empty SMS inbox and a linked WhatsApp account.
+  await p.reload();
+  await p.evaluate(()=>{document.getElementById('stage').dir='rtl';waChat.start()});
+  await q('#chatRows .contact').filter({hasText:'WA row'}).waitFor();
+  await tap('#sourceStrip [data-inbox-source=sms]');await tap('#compose');
+  const search=q('#searchBox'),pick='[data-sms-contact]',manual='[data-sms-number]';
+  await q(pick).waitFor();
+  assert.equal(await q('#chatRows [data-contact]').count(),0);
+  for(const value of ['+120','+0123456789','1234567890123456','2025550130x9','*1234567#','2025550130,2025550131']){
+   await search.fill(value);await search.press('Enter');
+   assert.equal(await q(manual).count(),0)
+  }
+  assert(!await p.evaluate(()=>requests.some(r=>['selectNumber','pickContact','sendNumber'].includes(r.op))));
+  // An abandoned lookup may not open the room after leaving and returning.
+  await p.evaluate(()=>window.holdNumber=true);
+  await search.fill('+1 (202) 555-0131');await tap(manual);
+  await p.waitForFunction(()=>!!window.finishNumber);
+  await tap('#exitChat');await tap('#compose');
+  await search.fill('+1 (202) 555-0131');
+  await p.evaluate(()=>finishNumber());
+  await q(manual).waitFor();
+  assert(await q('.feedSendHint').isHidden());
+  await p.evaluate(()=>window.simError=true);
+  await search.fill('202-555-0130');await tap(manual);
+  assert.equal(await search.inputValue(),'202-555-0130');
+  assert.deepEqual(await sends(),[]);
+  await p.evaluate(()=>window.simError=false);
+  await search.press('Enter');
+  await q('.feedSendHint').waitFor();
+  assert.match(await q('.feedSendHint').textContent(),/12025550130/);
+  assert.deepEqual(await sends(),[]);
+  await draft.fill('local');await tap('#send');
+  await q('#history [data-feed=sms] .waReceipt[data-status="2"]').waitFor();
+  assert.deepEqual(await sends(),[{op:'sendNumber',phone:'+12025550130',ticket:'single-route',text:'local'}]);
+  await leave();await tap('#compose');
+  await search.fill('\u200e+1 (202) 555-0132\u200f');
+  assert.equal(await q(manual+' small').innerText(),'+12025550132');
+  await tap(manual);await q('.feedSendHint').waitFor();
+  assert.match(await q('.feedSendHint').textContent(),/12025550132/);
+  await draft.fill('international');await tap('#send');
+  await q('#history [data-feed=sms] .waReceipt[data-status="2"]').waitFor();
+  assert.equal((await sends()).at(-1).phone,'+12025550132');
+  await leave();
+  await p.evaluate(()=>{document.getElementById('stage').dir='ltr';window.cancelPick=true});
+  await tap('#compose');await search.fill('Phone contact');
+  await tap(pick);assert.equal(await search.inputValue(),'Phone contact');
+  await p.evaluate(()=>window.cancelPick=false);
+  await tap(pick);await q('.feedSendHint').waitFor();
+  assert.match(await q('#who').textContent(),/Phone contact/);
+  assert.equal((await sends()).length,2);
+  await draft.fill('selected');await tap('#send');
+  await q('#history [data-feed=sms] .waReceipt[data-status="2"]').waitFor();
+  assert.deepEqual((await sends()).at(-1),{op:'sendNumber',phone:'+12025550127',ticket:'picked',text:'selected'});
+  await leave();
+  await p.evaluate(()=>{
+   const contact={name:'Phone contact',phones:[{number:'+12025550126',primary:true},{number:'+12025550127'}]};
+   window.smsChats=contact.phones.map(({number},i)=>({jid:(10+i)+'@sms',name:contact.name,phone:number,
+    contact,at:Date.now(),text:'selected',canSend:true}));
+   window.smsChats.unshift({...smsChats[1],jid:'12@sms',at:Date.now()-60000,text:'older history'});
+   return smsChanged(true,true)
+  });
+  await tap('#compose');
+  assert.equal(await q('#chatRows [data-contact]').count(),2,'Two numbers on one card, with one recipient for both histories of the second line');
+  await search.fill('+1 (202) 555-0127');
+  assert.equal(await q(manual).count(),0);
+  assert.equal(await q('#chatRows [data-contact]').count(),1);
+  await search.press('Enter');await q('.feedSendHint').waitFor();
+  await draft.fill('existing');await tap('#send');
+  assert.deepEqual((await sends()).at(-1),{op:'send',phone:'+12025550127',jid:'11@sms',text:'existing'});
+  assert.equal(await p.evaluate(()=>window.waAction),undefined);
+  await leave();await p.evaluate(()=>smsChanged(false,false));await tap('#compose');
+  assert.equal(await q(pick+','+manual).count(),0);
+  await q('#chatRows .empty button').filter({hasText:'SMS settings'}).tap();
+  assert.equal(await p.evaluate(()=>requests.at(-1).op),'settings');
+  assert.equal((await sends()).length,4);
+  console.log('New SMS from empty inbox, typed international and SIM-local numbers, cancelled and selected contacts, stale responses and exact thread reuse passed');
   assert.deepEqual(errors,[]);
   console.log('SMS contact choice, first Send, draft transfer, delayed thread after Back, echo before acknowledgment, refresh burst and exact thread reply passed')
  }finally{await p.close()}

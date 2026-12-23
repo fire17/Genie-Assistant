@@ -326,11 +326,11 @@
             },
             {
               "id": "R400",
-              "request": "Switch between Main and individual messaging sources in the inbox, including WhatsApp, SMS and Telegram. Retain All, Unread, Favorites and Groups within a source.",
+              "request": "Switch between Main and individual messaging sources in the inbox, including WhatsApp, SMS and Telegram. Retain All, Unread, Favorites and Groups within a source. New chat follows the selected service, including the initial send destination inside unified chats. Keep Main open to all sources.",
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "The strip and grid use the same loaded chats, with optional source indicators controlled separately in R468. Android test-main-inbox exercises counts, isolated search and navigation in both directions. Landscape search collapses the strip for extra room."
+              "note": "The strip and grid use the same loaded chats, with optional source indicators controlled separately in R468. Android test-main-inbox exercises counts, isolated search and navigation in both directions. Landscape search collapses the strip for extra room. The unified inbox test opens New chat from SMS, Telegram, WhatsApp and Main, refreshes a mixed conversation and checks the selected service at Send."
             },
             {
               "id": "R401",
@@ -1921,11 +1921,11 @@
             },
             {
               "id": "R469",
-              "request": "Choose SMS for a contact with a known phone number, even before the first SMS. Offer WhatsApp when linked and let people pick a number from Android contacts or another verified number on the same card.",
-              "progress": 95,
+              "request": "Choose SMS for a contact with a known phone number, even before the first SMS. Offer WhatsApp when linked and let people pick a number from Android contacts or another verified number on the same card. From New chat on the SMS channel, type a local or international phone number or choose a device contact, even with an empty inbox. Keep the exact selected line on multi-number contacts.",
+              "progress": 96,
               "quality": "good",
               "priority": 1,
-              "note": "Android build 237 checks the selected number and SIM at Send, including after a permission prompt. The picker blocks automatic page replacement. Synthetic checks cover separate and unified chats, unique phone matching, switching to WhatsApp, retiring a transferred draft and preserving the next draft after Back when the first SMS arrives before its acknowledgment. Verify the Android picker, SIM selection and carrier callback on hardware."
+              "note": "Android validates the number and SIM at Send, including after a permission prompt. The system picker prevents automatic page replacement. Local number entry uses the default SMS SIM region and asks for a country code if it cannot resolve the address. Synthetic checks cover an empty inbox, typing or picking a number, cancellation, stale lookups, separate lines on one contact, exact thread reuse and draft transfer during delayed acknowledgments. Verify the system picker, SIM selection and carrier callback on Android hardware."
             },
             {
               "id": "R275",

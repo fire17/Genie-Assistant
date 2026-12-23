@@ -7,6 +7,12 @@ public final class ChatSmsTest {
     private static void check(boolean condition){if(!condition)throw new AssertionError();}
     private static void contacts(){
         String a="+12025550123",b="+12025550124",local="2025550123";
+        check(a.equals(SmsRules.typedNumber("\u200e+1 (202) 555-0123\u200f")));
+        check(local.equals(SmsRules.typedNumber("202-555-0123")));
+        for(Object bad:new Object[]{null,123456789L,"","123","++12025550123","+0123456789",
+                "1234567890123456","2025550123;555","*1234567#","2025550123x5",a+","+b,"tel:"+a}){
+            check("".equals(SmsRules.typedNumber(bad)));
+        }
         check(a.equals(SmsRules.contactNumber("+1 (202) 555-0123",null)));
         check(a.equals(SmsRules.contactNumber("\u200e+1\u00a0202\u202f555\u20110123\u200f",null)));
         check("".equals(SmsRules.contactNumber("1-202-555-0123 x12",a)));

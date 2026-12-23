@@ -227,7 +227,7 @@ final class ChatSms {
                         if(!enabled()){error(id,"permission");return;}
                         if(pickingContact()||permission!=0||granted!=null){error(id,"busy");return;}
                         selected=null;
-                        if("selectNumber".equals(op)){selectNumber(id,r.optString("phone"),"",null);return;}
+                        if("selectNumber".equals(op)){selectTypedNumber(id,r.opt("phone"));return;}
                         Intent picker=new Intent(Intent.ACTION_PICK).setType(Phone.CONTENT_TYPE);
                         picking=id;
                         try{host.startActivityForResult(picker,PICK_PHONE);}
@@ -255,6 +255,32 @@ final class ChatSms {
                 if(!SmsRules.knownSim(sub)){error(id,"sim");return;}
                 ask(id,SEND,Manifest.permission.SEND_SMS,()->review(id,jid,phone,text,target,sub));
             }catch(JSONException|RuntimeException malformed){error(id,"invalid");}
+        });
+    }
+    // A local number needs the default SMS SIM's country. Resolve it off
+    // the UI thread, never from the display language or a partial match.
+    private void selectTypedNumber(int id,Object raw)throws JSONException{
+        String number=SmsRules.typedNumber(raw);
+        if(number.isEmpty()){error(id,"invalid");return;}
+        if(SmsRules.international(number)){selectNumber(id,number,"",null);return;}
+        int sub=defaultSubscription();
+        if(!SmsRules.knownSim(sub)){error(id,"sim");return;}
+        CancellationSignal signal=cancel;
+        picking=id;
+        worker.execute(()->{
+            String converted="";
+            try{converted=address(number,sub,new HashMap<>());}
+            catch(RuntimeException unavailable){/* Ask for an international number. */}
+            String international=converted;
+            main.post(()->{
+                if(id!=picking)return;
+                picking=0;
+                if(signal.isCanceled()||!ready()){error(id,"cancelled");return;}
+                if(!enabled()){error(id,"permission");return;}
+                if(!SmsRules.sameSim(sub,defaultSubscription())){error(id,"sim");return;}
+                try{selectNumber(id,international,"",null);}
+                catch(JSONException invalid){error(id,"invalid");}
+            });
         });
     }
     // Selecting a number cannot send. The subsequent Send needs a separate
@@ -823,6 +849,11 @@ final class SmsRules {
     private static final Pattern PHONE=Pattern.compile("(?:[0-9]{7,15}|\\+[1-9][0-9]{6,14})");
     static boolean phone(String number){
         return number!=null&&PHONE.matcher(number).matches();
+    }
+    static String typedNumber(Object raw){
+        if(!(raw instanceof String)||((String)raw).length()>48)return "";
+        String number=numeric((String)raw);
+        return phone(number)?number:"";
     }
     static boolean international(String number){return phone(number)&&number.startsWith("+");}
     // A fuzzy suffix or shared display name never establishes an identity.

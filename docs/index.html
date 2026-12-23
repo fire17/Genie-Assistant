@@ -5803,6 +5803,9 @@ function dayLabel(at,today=inboxLabel('היום','Today'),yesterday=inboxLabel('
  const year=date.getFullYear();
  return date.getDate()+'.'+(date.getMonth()+1)+(year===now.getFullYear()?'':'.'+year)
 }
+// Preserve the leading + and reject extensions, service codes and multiple recipients.
+const smsDigitsOf=value=>value.replace(/[() .\u00a0\u2007\u2009\u202f\u2010\u2011\u200e\u200f\u2066-\u2069-]/g,'');
+let composeVisit=0;
 let active=null,filter='all',mode='inbox',quote=null,previewURL=null,noticeTimer=null,coverTimer=null;
 const menu=by('menu'),veil=by('veil');
 const chatKinds=by('chatKinds'),kindKeys=['both','people','agents'];
@@ -6621,12 +6624,16 @@ const inboxMain=window.inboxSources=(()=>{
   if(f.startsWith('provider:'))return !!t.agent&&provider(t)===f.slice(9);
   return false
  }
+ const composeSource=()=>mode==='new'&&current!=='main'?current:null;
+ const allows=id=>mode==='archive'||(current==='main'?(mode==='new'||enabled(id)):current===id);
  function lens(all=false){
-  const p=all||mode==='new'?'all':mode==='archive'?'archive':current;
+  const p=all?'all':mode==='new'?composeSource()||'all':mode==='archive'?'archive':current;
   const count={},archived=new Map();
   if(!all)hasArchive=false;
   function includes(t,owner){
    if(p==='all')return true;
+   // New chat can reach archived recipients, but only on the chosen service.
+   if(mode==='new')return source(t)===p;
    if(!archived.has(t)){
     const hidden=inboxArchive.archived(t.feed==='genie'?owner:t);
     archived.set(t,hidden);
@@ -6651,8 +6658,8 @@ const inboxMain=window.inboxSources=(()=>{
  });
  return {get ids(){return settings.order},moveSource,key,source,enabled,indicator,setIndicator,override,visible,setRows,setDefault,select,standalone,lens,syncFilters,matches,reset,
   get active(){return current},get anyArchived(){return hasArchive},counts:()=>totals,
-  searchesWhatsApp:()=>mode!=='inbox'||current==='whatsapp'||current==='main'&&enabled('whatsapp'),
-  allows:id=>mode!=='inbox'||current==='main'&&enabled(id)||current===id,
+  get composeSource(){return composeSource()},
+  searchesWhatsApp:()=>allows('whatsapp'),allows,
   clearTemporary:()=>session.clear()}
 })();
 
@@ -8050,10 +8057,11 @@ function makeList(){
  }
  const normalized=t=>(t??'').trim().toLocaleLowerCase().replace(/[׳’']/g,'');
  const query=normalized(search.value);
+ const smsDigits=inboxMain.composeSource==='sms'&&smsDigitsOf(search.value.trim());
  const showArchive=mode==='inbox'&&filter==='all'&&!query&&inboxMain.anyArchived;
  let visible=source.filter(t=>inAudience(t)&&(mode==='new'||((mode==='archive')===archived.has(t))))
  .filter(t=>mode!=='inbox'||filter==='all'||(filter==='unread'&&t.unread)||(filter==='fav'&&t.fav)||(filter==='groups'&&t.group&&!t.broadcast)||inboxMain.matches(t,filter)||members?.has(t.id))
- .filter(t=>!query||(t.wa&&wa.query===search.value.trim())||normalized(t.name).includes(query)||t.feedTerms?.some(term=>normalized(term).includes(query))||agentProfiles[t.id]?.role.includes(query)||(mode!=='new'&&t.posts.some(p=>normalized(p.text).includes(query))));
+ .filter(t=>!query||(t.wa&&wa.query===search.value.trim())||normalized(t.name).includes(query)||(smsDigits&&t.address?.includes(smsDigits))||t.feedTerms?.some(term=>normalized(term).includes(query))||agentProfiles[t.id]?.role.includes(query)||(mode!=='new'&&t.posts.some(p=>normalized(p.text).includes(query))));
  if(mode==='new')visible.sort((a,b)=>a.name.localeCompare(b.name,inboxLabel('he','en')));
  else if(mode==='inbox'&&list?.rank)sortDraftList(visible,list);
  else visible.sort(inboxOrder);
@@ -8106,7 +8114,12 @@ function makeList(){
    if(t.muted)row.toggleAttribute('data-muted',true);
    if(t.draft||t.draftPreview)row.toggleAttribute('data-draft',true)
   }
-  if(mode==='new'){summary.append(node('small','',t.feedLabels||agentProfiles[t.id]?.role||t.group||inboxLabel('הודעה פרטית','Private chat')))}
+  if(mode==='new'){
+   const line=inboxMain.composeSource==='sms'&&t.address&&t.address!==t.name?t.address:null;
+   const detail=node('small','',line||t.feedLabels||agentProfiles[t.id]?.role||t.group||inboxLabel('הודעה פרטית','Private chat'));
+   if(line)detail.dir='ltr';
+   summary.append(detail)
+  }
   else{
    if(archive.scope)meta.append(inboxArchive.badge(archive));
    if(t.pinned)meta.append(iconEl('selPin','selPinMark'));
@@ -8154,7 +8167,7 @@ function makeList(){
   else chatRows.insertBefore(row,cursor)
  }
  if(focused&&document.activeElement===document.body)desired.find(row=>inboxRowID(row)===focused)?.focus({preventScroll:true});
- if(!wa?.live&&!feeds?.standalone&&mode==='new'&&chatKind!=='agents'&&query&&!chats.some(t=>!t.agent&&normalized(t.name)===query)){
+ if(!wa?.live&&!feeds?.standalone&&mode==='new'&&!inboxMain.composeSource&&chatKind!=='agents'&&query&&!chats.some(t=>!t.agent&&normalized(t.name)===query)){
   const name=search.value.trim().slice(0,48);
   const add=btn(null,'contact',()=>{
    const t={name,id:'local'+Date.now(),unread:0,posts:[]};chats.unshift(t);openRoom(t)
@@ -8188,7 +8201,7 @@ function makeList(){
    if(mode==='new'&&wa?.live)yield* wa.contactNames()
   })())
  }
- const ai=window.agentPeer?.providerEntry(mode==='new'&&!query);
+ const ai=window.agentPeer?.providerEntry(mode==='new'&&inboxMain.allows('agents')&&!query);
  if(ai){
   const add=btn(null,'contact feedConnect',()=>window.agentPeer.connect()),copy=node('span','about');
   copy.append(node('strong','',stage.dir==='ltr'?'Connect with my agent':'חיבור לסוכן שלי'),node('small','',stage.dir==='ltr'?'Codex, Claude or another agent':'Codex, Claude או סוכן אחר'));
@@ -8206,6 +8219,8 @@ function syncInboxSearch(){
  const label=inboxLabel;
  if(mode==='new'){
   search.placeholder=chatKind==='agents'?label('חיפוש לפי שם הסוכן או תחום','Search by agent name or specialty'):
+   inboxMain.composeSource==='sms'?label('שם איש קשר או מספר טלפון','Contact name or phone number'):
+   inboxMain.composeSource&&!inboxMain.allows('whatsapp')?label('חיפוש ב־','Search ')+window.sourceStrip.label(inboxMain.composeSource):
    window.chatFeeds?.standalone?label('שם איש קשר או מספר','Contact name or number'):
    window.waChat?.live?label('שם או מספר עם קידומת מדינה','Name or number with country code'):
    label('שם איש קשר או שם חדש','Contact name or new name')
@@ -8249,6 +8264,8 @@ function syncInboxTitle(){
  syncDraftHint();
  const main=mode==='inbox',english=stage.dir==='ltr';
  by('boxTitle').textContent=main?(english?'Genie':'ג׳יני'):mode==='new'?inboxLabel('שיחה חדשה','New chat'):inboxLabel('ארכיון','Archive');
+ chatKinds.hidden=!!inboxMain.composeSource;
+ if(inboxMain.composeSource)by('boxTitle').textContent+=' · '+window.sourceStrip.label(inboxMain.composeSource);
  const magic=by('magicButton');
  magic.title=inboxLabel('קסם','Magic');magic.setAttribute('aria-label',magic.title);
  by('compose').setAttribute('aria-label',inboxLabel('שיחה חדשה','New chat'));
@@ -8275,6 +8292,7 @@ new MutationObserver(()=>{
  for(const el of stream.querySelectorAll('.stamp>.messageEdited'))el.textContent=inboxLabel('נערכה','Edited')
 }).observe(stage,{attributes:true,attributeFilter:['dir']});
 function setMode(next,view){
+ composeVisit++;
  window.chatSelection?.resetSwipe();
  if(mode!==next)kindViews={};
  hideMenu();mode=next;filter=view?.filter||'all';search.value=view?.query||'';
@@ -8289,12 +8307,22 @@ function setMode(next,view){
  makeList();box.scrollTop=view?.top||0;
  if(mode==='new')search.focus({preventScroll:true})
 }
-search.oninput=()=>{makeList();box.scrollTop=0};
+search.oninput=()=>{if(mode==='new')composeVisit++;makeList();box.scrollTop=0};
 search.onkeydown=e=>{
  if(e.key!=='Enter'||e.isComposing)return;
  e.preventDefault();
  // An empty IME action must never open the first room and mark it read.
- if(search.value.trim())box.querySelector('.contact')?.click()
+ const value=search.value.trim();
+ if(!value)return;
+ if(inboxMain.composeSource==='sms'){
+  const number=box.querySelector('[data-sms-number]');
+  if(number)return number.click();
+  // Never open a partial number, an unrelated first match or the system picker on Enter.
+  const rows=box.querySelectorAll('[data-contact]');
+  if(rows.length===1&&(!/[0-9]/.test(value)||rows[0].chatPerson?.address===smsDigitsOf(value)))rows[0].click();
+  return
+ }
+ box.querySelector('.contact')?.click()
 };
 const inboxRail=by('inbox').querySelector('.filters'),listKey='genie.inbox.lists';
 const inboxLists=new Map();
@@ -23781,7 +23809,8 @@ function githubSettings(){
   // Resolve verified identities on the whole roster so hiding one ambiguous
   // number cannot accidentally turn it into a verified match. Then derive
   // the preview, search terms and counters from the visible routes only.
-  for(const all of groups(base)){
+  const roster=mode==='new'&&scope?.p==='sms'?smsRecipients():groups(base);
+  for(const all of roster){
    const group=scope?all.filter(t=>scope.includes(t,t.feed==='genie'?all[0]:t)):all;
    if(!group.length)continue;
    const first=group[0],direct=first.feed==='genie';
@@ -23795,7 +23824,7 @@ function githubSettings(){
     ...projectDraft(group,t),...(direct?{pinned:false}:{}),
     friend:group.some(r=>r.feed==='genie'),posts:latest?[latest]:[],unread:group.reduce((n,r)=>n+(r.unread||0),0),
     feedLabels:group.map(r=>labels[channel(r)]).join(' · '),
-    feedTerms:group.flatMap(r=>[r.name,destination(r),post(r)?.text])})
+    feedTerms:group.flatMap(r=>inboxMain.composeSource?[r.name,destination(r)]:[r.name,destination(r),post(r)?.text])})
   }
   return result
  }
@@ -23822,6 +23851,12 @@ function githubSettings(){
       inbound(t)===inbound(prior)&&post(t).at>post(prior).at)map.set(n,t)
   }
   return map
+ }
+ // Separate lines on a unified contact, keeping a single destination for
+ // verified duplicate histories. Unverified rows stay independently selectable.
+ function smsRecipients(){
+  const rows=providers.get('sms')?.rows||[],routes=smsRoutes(rows);
+  return rows.filter(t=>!routes.get(t.address)||routes.get(t.address)===t).map(t=>[t])
  }
  // Android can create the first thread while a different room is open.
  // Move only exact, unambiguous identities, including the pending ACK key.
@@ -23865,18 +23900,24 @@ function githubSettings(){
  }
  function smsError(error){
   if(error==='cancelled')return;
+  if(error==='unavailable')return notice(l('בחירת איש קשר אינה זמינה. אפשר להקליד מספר.','Contact picker unavailable. Enter a phone number.'));
+  if(error==='busy')return notice(l('בחירת מספר כבר מתבצעת','A number selection is already in progress'));
   notice(error==='sim'?l('יש לבחור SIM ברירת מחדל להודעות בהגדרות Android','Choose a default SMS SIM in Android settings'):
    error==='permission'?l('יש לאפשר גישה ל־SMS בהגדרות Android','Allow SMS access in Android settings'):
    l('יש לבחור מספר טלפון מלא וייחודי עם קידומת מדינה','Choose a unique phone number with its country code'))
  }
  let pickingContact=false;
- async function pickSms(){
-  if(pickingContact||mode!=='new'||active)return;
-  const session=scope(),source=inboxMain.active;
+ async function pickSms(button,n){
+  if(pickingContact||!button.isConnected||mode!=='new'||active||!inboxMain.allows('sms')||!providers.get('sms')?.compose)return;
+  if(n&&(inboxMain.composeSource!=='sms'||n!==smsDigitsOf(search.value.trim())))return;
+  const session=scope(),source=inboxMain.active,visit=composeVisit;
   pickingContact=true;
-  const result=await ask('sms','pickContact');
+  button.setAttribute('aria-busy','true');
+  const result=n?await ask('sms','selectNumber',{phone:n}):await ask('sms','pickContact');
   pickingContact=false;
-  if(mode!=='new'||active||source!==inboxMain.active||scope()!==session)return;
+  button.removeAttribute('aria-busy');
+  if(mode!=='new'||active||source!==inboxMain.active||scope()!==session||visit!==composeVisit)return;
+  if(result.error||!result.phone||phone(n)&&result.phone!==n)return smsError(result.error);
   const target=smsTarget(result);
   if(!target)return smsError(result.error);
   openRoom(target);
@@ -23885,16 +23926,33 @@ function githubSettings(){
    draft.value=initialDraft(target);updateDraft()
   }
  }
+ function smsAction(n){
+  const key=btn('','contact waStart',()=>pickSms(key,n));
+  if(n)key.dataset.smsNumber='';else key.dataset.smsContact='';
+  const info=node('div','about'),title=node('div','meta'),summary=node('div','summary');
+  title.append(node('strong','',n?l('הודעת SMS למספר','New SMS to'):l('בחירה מאנשי הקשר','Choose a contact')));
+  const detail=node('small','',n||l('בחירת מספר מהטלפון להודעת SMS','Text a number from your phone contacts'));
+  if(n)detail.dir='ltr';
+  summary.append(detail);info.append(title,summary);
+  key.append(iconEl(n?'bubble':'people','face'),info);
+  return key
+ }
  function decorate(){
   if(chatKind==='agents')return;
-  if(mode==='new'&&providers.get('sms')?.compose&&inboxMain.allows('sms')&&!search.value.trim()){
-   const key=btn('','contact waStart',pickSms);
-   key.dataset.smsContact='';
-   const info=node('div','about'),title=node('div','meta'),summary=node('div','summary');
-   title.append(node('strong','',l('SMS לאיש קשר','Text a contact')));
-   summary.append(node('small','',l('בחירת מספר מאנשי הקשר בטלפון','Choose a number from phone contacts')));
-   info.append(title,summary);key.append(iconEl('bubble','face'),info);
-   chatRows.querySelector('.empty')?.remove();chatRows.prepend(key)
+  const value=search.value.trim(),smsOnly=inboxMain.composeSource==='sms';
+  if(smsOnly&&sms&&!providers.has('sms')){
+   const empty=chatRows.querySelector('.empty');
+   empty?.replaceChildren(iconEl('bubble'),node('div','',l('כדי להתחיל שיחה יש לאפשר גישה ל־SMS','Allow SMS access to start a conversation')),
+    btn(l('הגדרות SMS','SMS settings'),'',()=>ask('sms','settings')));
+   return
+  }
+  if(mode==='new'&&providers.get('sms')?.compose&&inboxMain.allows('sms')&&(smsOnly||!value)){
+   const n=smsOnly&&smsDigitsOf(value);
+   chatRows.querySelector('.empty')?.remove();
+   chatRows.prepend(smsAction());
+   // Existing threads already have a selectable row with the exact number.
+   if(n&&(phone(n)||/^\d{7,15}$/.test(n))&&!providers.get('sms').rows.some(t=>t.address===n))
+    chatRows.prepend(smsAction(n))
   }
   for(const [id,state] of providers){
    if(state.before&&inboxMain.allows(id))chatRows.append(btn(l('שיחות נוספות','More chats')+' · '+labels[id],'waLoad',()=>changed(id,true)))
@@ -25054,6 +25112,12 @@ const meta=(()=>{
   members[members.findIndex(r=>r.id===t.id)]=t;
   const key=routeKey(t);
   room={t,key,members,localCard:t.smsTicket?t.contact:null,filter:'all',positions:new Map(),scope:scope(),pages:new Map(),rendered:new WeakMap(),route:rebind?t:null};
+  // Opening New chat from a channel is a choice for this visit only.
+  // Never rewrite a saved delivery preference for the unified conversation.
+  if(!rebind&&inboxMain.composeSource){
+   room.composeTarget=channel(t)===inboxMain.composeSource?t:members.find(m=>channel(m)===inboxMain.composeSource);
+   if(!room.composeTarget)room.needsChoice=true
+  }
   sync(t,t.posts);
   for(const item of members)if(item.feed)load(item);
   if(outbox.size)merge();
@@ -41288,7 +41352,7 @@ function renderQuickReplies(post,bubble){
    for(const c of book.entries)yield c.name
  }
  function populateContacts(){
-  if(mode!=='new'||!live||chatKind==='agents'){book=null;return}
+  if(mode!=='new'||!inboxMain.allows('whatsapp')||!live||chatKind==='agents'){book=null;return}
   // Retain the list, search and in-flight recipient while a late sync
   // replaces the names. A message by itself never reloads the full book.
   const slot=book??={entries:[],limit:50};
@@ -46798,6 +46862,7 @@ window.genieIphone=(()=>{
   if(active&&!window.genieWide?.enabled()||search.value.trim())return;
   const empty=chatRows.querySelector('.empty');
   if(mode==='new'){
+   if(!inboxMain.allows('genie'))return;
    const add=(icon,title,handler)=>{
     const entry=btn(null,'contact feedConnect',handler);
     entry.append(iconEl(icon,'face'),node('strong','',title),iconEl('next','gcForward'));
@@ -46806,7 +46871,7 @@ window.genieIphone=(()=>{
    empty?.remove();
    if(direct())add('bubble',l('מג׳יני לג׳יני','Genie to Genie'),()=>window.genieDirect.open());
    if(![...chatRows.children].some(row=>row.chatPerson===notes))add('write',notes.name,openNotes);
-   add('sourceGear',l('ערוצים וחיבורים','Channels and connections'),channels);
+   if(!inboxMain.composeSource)add('sourceGear',l('ערוצים וחיבורים','Channels and connections'),channels);
    return
   }
   if(!empty||mode!=='inbox'||filter!=='all'||!['main','agents','genie'].includes(inboxMain.active))return;
@@ -47037,6 +47102,7 @@ window.genieWide=(()=>{
   }
   title.textContent=choosing?l('עם מי לדבר?','Who would you like to chat with?'):l('ברוכים הבאים לג׳יני','Welcome to Genie');
   hint.textContent=choosing?l('בחרו איש קשר, התחברו לסוכן או פתחו פתק אישי.','Choose a contact, connect an agent, or open your personal notes.'):l('בחרו שיחה מהרשימה או התחילו שיחה חדשה.','Select a chat from the list or start a new conversation.');
+  if(inboxMain.composeSource)hint.textContent=l('בחרו מהרשימה של ','Choose from ')+window.sourceStrip.label(inboxMain.composeSource);
   newChat.hidden=choosing;
   if(choosing)newChat.tabIndex=-1;else newChat.removeAttribute('tabindex');
   const selected=stage.dataset.directChat||selectedAgent;
@@ -48000,7 +48066,7 @@ function telegramAlerts(client,account,valid){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='45982044fa9bb656be8a',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='f15d5309bcdfc6d63266',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

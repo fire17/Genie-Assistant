@@ -57,6 +57,7 @@ window.genieWide=(()=>{
   }
   title.textContent=choosing?l('עם מי לדבר?','Who would you like to chat with?'):l('ברוכים הבאים לג׳יני','Welcome to Genie');
   hint.textContent=choosing?l('בחרו איש קשר, התחברו לסוכן או פתחו פתק אישי.','Choose a contact, connect an agent, or open your personal notes.'):l('בחרו שיחה מהרשימה או התחילו שיחה חדשה.','Select a chat from the list or start a new conversation.');
+  if(inboxMain.composeSource)hint.textContent=l('בחרו מהרשימה של ','Choose from ')+window.sourceStrip.label(inboxMain.composeSource);
   newChat.hidden=choosing;
   if(choosing)newChat.tabIndex=-1;else newChat.removeAttribute('tabindex');
   const selected=stage.dataset.directChat||selectedAgent;

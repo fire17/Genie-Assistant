@@ -126,12 +126,16 @@ const inboxMain=window.inboxSources=(()=>{
   if(f.startsWith('provider:'))return !!t.agent&&provider(t)===f.slice(9);
   return false
  }
+ const composeSource=()=>mode==='new'&&current!=='main'?current:null;
+ const allows=id=>mode==='archive'||(current==='main'?(mode==='new'||enabled(id)):current===id);
  function lens(all=false){
-  const p=all||mode==='new'?'all':mode==='archive'?'archive':current;
+  const p=all?'all':mode==='new'?composeSource()||'all':mode==='archive'?'archive':current;
   const count={},archived=new Map();
   if(!all)hasArchive=false;
   function includes(t,owner){
    if(p==='all')return true;
+   // New chat can reach archived recipients, but only on the chosen service.
+   if(mode==='new')return source(t)===p;
    if(!archived.has(t)){
     const hidden=inboxArchive.archived(t.feed==='genie'?owner:t);
     archived.set(t,hidden);
@@ -156,7 +160,7 @@ const inboxMain=window.inboxSources=(()=>{
  });
  return {get ids(){return settings.order},moveSource,key,source,enabled,indicator,setIndicator,override,visible,setRows,setDefault,select,standalone,lens,syncFilters,matches,reset,
   get active(){return current},get anyArchived(){return hasArchive},counts:()=>totals,
-  searchesWhatsApp:()=>mode!=='inbox'||current==='whatsapp'||current==='main'&&enabled('whatsapp'),
-  allows:id=>mode!=='inbox'||current==='main'&&enabled(id)||current===id,
+  get composeSource(){return composeSource()},
+  searchesWhatsApp:()=>allows('whatsapp'),allows,
   clearTemporary:()=>session.clear()}
 })();

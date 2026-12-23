@@ -276,7 +276,8 @@ window.chatFeeds=(()=>{
   // Resolve verified identities on the whole roster so hiding one ambiguous
   // number cannot accidentally turn it into a verified match. Then derive
   // the preview, search terms and counters from the visible routes only.
-  for(const all of groups(base)){
+  const roster=mode==='new'&&scope?.p==='sms'?smsRecipients():groups(base);
+  for(const all of roster){
    const group=scope?all.filter(t=>scope.includes(t,t.feed==='genie'?all[0]:t)):all;
    if(!group.length)continue;
    const first=group[0],direct=first.feed==='genie';
@@ -290,7 +291,7 @@ window.chatFeeds=(()=>{
     ...projectDraft(group,t),...(direct?{pinned:false}:{}),
     friend:group.some(r=>r.feed==='genie'),posts:latest?[latest]:[],unread:group.reduce((n,r)=>n+(r.unread||0),0),
     feedLabels:group.map(r=>labels[channel(r)]).join(' · '),
-    feedTerms:group.flatMap(r=>[r.name,destination(r),post(r)?.text])})
+    feedTerms:group.flatMap(r=>inboxMain.composeSource?[r.name,destination(r)]:[r.name,destination(r),post(r)?.text])})
   }
   return result
  }
@@ -317,6 +318,12 @@ window.chatFeeds=(()=>{
       inbound(t)===inbound(prior)&&post(t).at>post(prior).at)map.set(n,t)
   }
   return map
+ }
+ // Separate lines on a unified contact, keeping a single destination for
+ // verified duplicate histories. Unverified rows stay independently selectable.
+ function smsRecipients(){
+  const rows=providers.get('sms')?.rows||[],routes=smsRoutes(rows);
+  return rows.filter(t=>!routes.get(t.address)||routes.get(t.address)===t).map(t=>[t])
  }
  // Android can create the first thread while a different room is open.
  // Move only exact, unambiguous identities, including the pending ACK key.
@@ -360,18 +367,24 @@ window.chatFeeds=(()=>{
  }
  function smsError(error){
   if(error==='cancelled')return;
+  if(error==='unavailable')return notice(l('בחירת איש קשר אינה זמינה. אפשר להקליד מספר.','Contact picker unavailable. Enter a phone number.'));
+  if(error==='busy')return notice(l('בחירת מספר כבר מתבצעת','A number selection is already in progress'));
   notice(error==='sim'?l('יש לבחור SIM ברירת מחדל להודעות בהגדרות Android','Choose a default SMS SIM in Android settings'):
    error==='permission'?l('יש לאפשר גישה ל־SMS בהגדרות Android','Allow SMS access in Android settings'):
    l('יש לבחור מספר טלפון מלא וייחודי עם קידומת מדינה','Choose a unique phone number with its country code'))
  }
  let pickingContact=false;
- async function pickSms(){
-  if(pickingContact||mode!=='new'||active)return;
-  const session=scope(),source=inboxMain.active;
+ async function pickSms(button,n){
+  if(pickingContact||!button.isConnected||mode!=='new'||active||!inboxMain.allows('sms')||!providers.get('sms')?.compose)return;
+  if(n&&(inboxMain.composeSource!=='sms'||n!==smsDigitsOf(search.value.trim())))return;
+  const session=scope(),source=inboxMain.active,visit=composeVisit;
   pickingContact=true;
-  const result=await ask('sms','pickContact');
+  button.setAttribute('aria-busy','true');
+  const result=n?await ask('sms','selectNumber',{phone:n}):await ask('sms','pickContact');
   pickingContact=false;
-  if(mode!=='new'||active||source!==inboxMain.active||scope()!==session)return;
+  button.removeAttribute('aria-busy');
+  if(mode!=='new'||active||source!==inboxMain.active||scope()!==session||visit!==composeVisit)return;
+  if(result.error||!result.phone||phone(n)&&result.phone!==n)return smsError(result.error);
   const target=smsTarget(result);
   if(!target)return smsError(result.error);
   openRoom(target);
@@ -380,16 +393,33 @@ window.chatFeeds=(()=>{
    draft.value=initialDraft(target);updateDraft()
   }
  }
+ function smsAction(n){
+  const key=btn('','contact waStart',()=>pickSms(key,n));
+  if(n)key.dataset.smsNumber='';else key.dataset.smsContact='';
+  const info=node('div','about'),title=node('div','meta'),summary=node('div','summary');
+  title.append(node('strong','',n?l('הודעת SMS למספר','New SMS to'):l('בחירה מאנשי הקשר','Choose a contact')));
+  const detail=node('small','',n||l('בחירת מספר מהטלפון להודעת SMS','Text a number from your phone contacts'));
+  if(n)detail.dir='ltr';
+  summary.append(detail);info.append(title,summary);
+  key.append(iconEl(n?'bubble':'people','face'),info);
+  return key
+ }
  function decorate(){
   if(chatKind==='agents')return;
-  if(mode==='new'&&providers.get('sms')?.compose&&inboxMain.allows('sms')&&!search.value.trim()){
-   const key=btn('','contact waStart',pickSms);
-   key.dataset.smsContact='';
-   const info=node('div','about'),title=node('div','meta'),summary=node('div','summary');
-   title.append(node('strong','',l('SMS לאיש קשר','Text a contact')));
-   summary.append(node('small','',l('בחירת מספר מאנשי הקשר בטלפון','Choose a number from phone contacts')));
-   info.append(title,summary);key.append(iconEl('bubble','face'),info);
-   chatRows.querySelector('.empty')?.remove();chatRows.prepend(key)
+  const value=search.value.trim(),smsOnly=inboxMain.composeSource==='sms';
+  if(smsOnly&&sms&&!providers.has('sms')){
+   const empty=chatRows.querySelector('.empty');
+   empty?.replaceChildren(iconEl('bubble'),node('div','',l('כדי להתחיל שיחה יש לאפשר גישה ל־SMS','Allow SMS access to start a conversation')),
+    btn(l('הגדרות SMS','SMS settings'),'',()=>ask('sms','settings')));
+   return
+  }
+  if(mode==='new'&&providers.get('sms')?.compose&&inboxMain.allows('sms')&&(smsOnly||!value)){
+   const n=smsOnly&&smsDigitsOf(value);
+   chatRows.querySelector('.empty')?.remove();
+   chatRows.prepend(smsAction());
+   // Existing threads already have a selectable row with the exact number.
+   if(n&&(phone(n)||/^\d{7,15}$/.test(n))&&!providers.get('sms').rows.some(t=>t.address===n))
+    chatRows.prepend(smsAction(n))
   }
   for(const [id,state] of providers){
    if(state.before&&inboxMain.allows(id))chatRows.append(btn(l('שיחות נוספות','More chats')+' · '+labels[id],'waLoad',()=>changed(id,true)))
@@ -1305,6 +1335,12 @@ window.chatFeeds=(()=>{
   members[members.findIndex(r=>r.id===t.id)]=t;
   const key=routeKey(t);
   room={t,key,members,localCard:t.smsTicket?t.contact:null,filter:'all',positions:new Map(),scope:scope(),pages:new Map(),rendered:new WeakMap(),route:rebind?t:null};
+  // Opening New chat from a channel is a choice for this visit only.
+  // Never rewrite a saved delivery preference for the unified conversation.
+  if(!rebind&&inboxMain.composeSource){
+   room.composeTarget=channel(t)===inboxMain.composeSource?t:members.find(m=>channel(m)===inboxMain.composeSource);
+   if(!room.composeTarget)room.needsChoice=true
+  }
   sync(t,t.posts);
   for(const item of members)if(item.feed)load(item);
   if(outbox.size)merge();

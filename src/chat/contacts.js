@@ -134,7 +134,7 @@
    for(const c of book.entries)yield c.name
  }
  function populateContacts(){
-  if(mode!=='new'||!live||chatKind==='agents'){book=null;return}
+  if(mode!=='new'||!inboxMain.allows('whatsapp')||!live||chatKind==='agents'){book=null;return}
   // Retain the list, search and in-flight recipient while a late sync
   // replaces the names. A message by itself never reloads the full book.
   const slot=book??={entries:[],limit:50};

@@ -10,9 +10,10 @@ const markup=require('../src/chat/build.cjs')();
   await p.addInitScript(()=>{
    localStorage.setItem('genie.inbox.sources.v1',JSON.stringify({defaults:{sms:true,telegram:true}}));
    const at=Date.now()-60000,name='Example',identityPhone='+15550100001',account='a'.repeat(64);
-   window.incoming=false;window.tgReads=[];window.outbox=[];window.reveal=true;
+   window.incoming=false;window.tgReads=[];window.outbox=[];window.reveal=true;window.waLookups=[];
    window.GenieWhatsApp={request(id,json){
     const q=JSON.parse(json);
+    if(q.op==='addressBook'||q.op==='list'&&q.text)waLookups.push(q.op);
     if(q.op==='send')outbox.push(q);
     const result={
      state:{linked:true,phase:'online',rev:1,account},
@@ -29,7 +30,7 @@ const markup=require('../src/chat/build.cjs')();
    window.GenieSms={request(id,json){
     const q=JSON.parse(json);
     if(q.op==='send')outbox.push(q);
-    const result={state:{enabled:true,contacts:true},
+    const result={state:{enabled:true,contacts:true},send:{sent:true},
      list:{chats:[{jid:'1@sms',name,phone:identityPhone,at,text:'SMS row',canSend:true}]},
      thread:{messages:[{id:'1',text:'SMS',at:at+1000}]}}[q.op]||{};
     queueMicrotask(()=>smsReply(id,JSON.stringify(result)))
@@ -71,6 +72,39 @@ const markup=require('../src/chat/build.cjs')();
    assert(await toggle.isVisible());
    await p.locator('#veil').evaluate(v=>v.click())
   };
+  // A newer Telegram message shares this number. New SMS must keep
+  // its explicit route even when a provider refreshes before Send.
+  await enter('rtl');
+  const source=id=>tap('#sourceStrip [data-inbox-source="'+id+'"]');
+  await source('sms');await tap('#compose');
+  assert.match(await p.locator('#boxTitle').innerText(),/SMS/);
+  assert.equal(await rows.count(),1);
+  assert.equal(await p.locator('#chatRows .waStart,#chatRows .feedConnect,#providerChats').count(),0);
+  await p.fill('#searchBox','+1 (555) 010-0001');
+  await rows.tap();
+  await p.waitForFunction(()=>document.getElementById('glass').dataset.feedRoute==='sms');
+  await p.evaluate(()=>chatFeeds.changed('telegram'));
+  await p.fill('#draft','SMS only');await tap('#send');
+  await p.waitForFunction(()=>outbox.length);
+  assert.deepEqual(await p.evaluate(()=>outbox.map(q=>[q.jid,q.text])),[['1@sms','SMS only']]);
+  await tap('#leaveRoom');
+  await source('telegram');await tap('#compose');
+  await p.fill('#searchBox','Other display');
+  await p.waitForTimeout(300);
+  assert.deepEqual(await p.evaluate(()=>waLookups),[]);
+  assert.equal(await rows.count(),1);
+  await rows.tap();
+  await p.locator('#glass[data-feed-route=telegram]').waitFor();
+  await tap('#leaveRoom');
+  await source('whatsapp');await tap('#compose');
+  await p.locator('.waStart').first().waitFor();
+  assert.equal(await rows.count(),4);
+  assert.equal(await p.locator('#providerChats').count(),0);
+  await tap('#exitChat');
+  await source('main');await tap('#compose');
+  await p.locator('.waStart').first().waitFor();
+  assert.equal(await p.locator('#chatRows .contact[data-contact]:not(.agentRow)').count(),7);
+  assert(await p.locator('#chatKinds').isVisible());
   await enter('ltr');
   assert.equal(await rows.count(),7);
   await rows.filter({hasText:'Telegram row'}).tap();

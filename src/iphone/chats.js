@@ -128,6 +128,7 @@ window.genieIphone=(()=>{
   if(active&&!window.genieWide?.enabled()||search.value.trim())return;
   const empty=chatRows.querySelector('.empty');
   if(mode==='new'){
+   if(!inboxMain.allows('genie'))return;
    const add=(icon,title,handler)=>{
     const entry=btn(null,'contact feedConnect',handler);
     entry.append(iconEl(icon,'face'),node('strong','',title),iconEl('next','gcForward'));
@@ -136,7 +137,7 @@ window.genieIphone=(()=>{
    empty?.remove();
    if(direct())add('bubble',l('מג׳יני לג׳יני','Genie to Genie'),()=>window.genieDirect.open());
    if(![...chatRows.children].some(row=>row.chatPerson===notes))add('write',notes.name,openNotes);
-   add('sourceGear',l('ערוצים וחיבורים','Channels and connections'),channels);
+   if(!inboxMain.composeSource)add('sourceGear',l('ערוצים וחיבורים','Channels and connections'),channels);
    return
   }
   if(!empty||mode!=='inbox'||filter!=='all'||!['main','agents','genie'].includes(inboxMain.active))return;
