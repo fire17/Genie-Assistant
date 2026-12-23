@@ -3977,11 +3977,11 @@
             },
             {
               "id": "R-DEV-CALL-UPDATES",
-              "request": "Discover and show signed development updates during active voice, calls and sharing. Prepare the download in advance and preserve the conversation until installation is safe. Let development Live yield automatically to an eligible update while protecting ordinary calls.",
-              "progress": 80,
+              "request": "Discover and show signed development updates during active voice, calls and sharing. Prepare the download in advance and preserve the conversation until installation is safe. Let development Live yield automatically to an eligible update while protecting ordinary calls. If Live was active, offer automatic foreground return after the update with the same paired developer. Require a disclosed opt-in, visible cancellation and fresh permission checks.",
+              "progress": 89,
               "quality": "test",
               "priority": 0,
-              "note": "Synthetic APK and OTA transfers work during development Live. Busy calls allow cache-only work and notices. Verify the live transition and return on hardware."
+              "note": "Synthetic APK and OTA transfers and Live returns passed. Other calls permit only preparation and notices. A one-use return waits for the same sharing grant and a five-second cancel window. Restart uses a fresh voice session without automatic task forwarding. Tests cover both mute switches, stop, lock, expiry, changed grants, installer cancellation, reboot and replay. Packaged controls passed in both directions at four sizes. Verify Android review, reconnection and audible Live on a paired phone after an opted-in update."
             },
             {
               "id": "R-DEV-AWAKE",

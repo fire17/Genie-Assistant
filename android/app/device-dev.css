@@ -227,3 +227,10 @@ dialog #deviceDevBar #deviceDevLiveOpen,#jerryLive #deviceDevBar #deviceDevLiveO
 #deviceDevLiveRelay{display:block;text-align:match-parent;margin-inline:7px;font-size:11px;
  line-height:1.35;font-weight:600;color:#a7fff0;font-variant-numeric:tabular-nums}
 #deviceDevLiveRelay:empty{display:none}
+#deviceDevLiveReturn{
+ grid-column:1/-1;display:flex;gap:8px;align-items:center;justify-content:space-between;
+ padding:4px 6px 5px 9px;font-size:13px;line-height:1.35;text-align:start
+}
+#deviceDevBar #deviceDevLiveCancel{
+ flex:none;padding-inline:14px;background:#ffd2d8;color:#372233;font-weight:700
+}

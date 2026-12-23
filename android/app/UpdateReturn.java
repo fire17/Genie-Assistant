@@ -39,13 +39,15 @@ final class UpdateReturn {
     }
     private static void write(Context c,int version,boolean manual,boolean foreground,boolean dev){
         // Package replacement can kill the process before an asynchronous write lands.
-        AppUpdates.prefs(c).edit().putInt(VERSION,version).putLong(AT,SystemClock.elapsedRealtime())
+        DevLiveReturn live=DevLiveReturn.takeApk(c,version);
+        dev|=live!=null;
+        DevLiveReturn.write(AppUpdates.prefs(c).edit(),live).putInt(VERSION,version).putLong(AT,SystemClock.elapsedRealtime())
             .putBoolean(MANUAL,manual).putBoolean(FOREGROUND,foreground)
             .putBoolean(DEV,dev).putInt(BOOT,dev?boot(c):-1).commit();
     }
     static boolean clear(Context c){
         SharedPreferences p=AppUpdates.prefs(c);
-        return !p.contains(VERSION)||p.edit().remove(VERSION).remove(AT).remove(MANUAL)
+        return !p.contains(VERSION)||DevLiveReturn.write(p.edit(),null).remove(VERSION).remove(AT).remove(MANUAL)
             .remove(FOREGROUND).remove(DEV).remove(BOOT).commit();
     }
     private static UpdateReturnState state(SharedPreferences p){
@@ -82,6 +84,7 @@ final class UpdateReturn {
         UpdateReturnState state=state(p);
         boolean dev=p.getBoolean(DEV,false);
         int armedBoot=p.getInt(BOOT,-1);
+        DevLiveReturn live=dev?DevLiveReturn.read(p,target,at):null;
         // Consume before any launch or notification. Never retry a replacement.
         if(!clear(c))return;
         try{
@@ -100,6 +103,7 @@ final class UpdateReturn {
         Intent chat=Intent.makeMainActivity(new ComponentName(c,GenieChat.class))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if(dev)chat.setIdentifier(INBOX);
+        boolean returning=live!=null&&state.launch()&&live.bind(c,chat);
         // Android can silently decline an activity launch. Leave a silent, short-lived
         // way back in that case. Normal onResume removes it immediately.
         checked=false;
@@ -110,7 +114,7 @@ final class UpdateReturn {
                 boolean he=c.getResources().getConfiguration().getLayoutDirection()==android.view.View.LAYOUT_DIRECTION_RTL;
                 nm.notify(NOTICE,new Notification.Builder(c,CHANNEL).setSmallIcon(android.R.drawable.stat_notify_chat)
                     .setContentTitle(he?"ג׳יני עודכנה":"Genie updated")
-                    .setContentText(dev?(he?"חזרה לתיבת השיחות":"Return to inbox"):(he?"חזרה לצ׳אט":"Return to chat"))
+                    .setContentText(returning?(he?"חזרה ל־Live עם מיקרופון אחרי 5 שניות":"Return to Live with microphone after 5 seconds"):dev?(he?"חזרה לתיבת השיחות":"Return to inbox"):(he?"חזרה לצ׳אט":"Return to chat"))
                     .setOnlyAlertOnce(true).setAutoCancel(true).setTimeoutAfter(120000)
                     .setContentIntent(PendingIntent.getActivity(c,NOTICE,chat,PendingIntent.FLAG_IMMUTABLE)).build());
             }

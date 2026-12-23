@@ -3,6 +3,12 @@ package io.akeyo.genie.qa;
 /** Single launcher. No incoming intent can choose a recipient or start audio. */
 public final class GenieChat extends Genie {
     volatile boolean restoring;
+    DevLiveReturn outgoingLive;
+    // OTA handoffs stay entirely in process and only survive this recreation.
+    @Override public Object onRetainNonConfigurationInstance(){
+        DevLiveReturn out=outgoingLive;outgoingLive=null;
+        return out!=null&&out.page?out:null;
+    }
     // Android may recreate the Activity and its WebView in the same process.
     // Preserve only the onboarding page, never a pending action or form data.
     private static final String SETUP_PAGE="genie.welcome.page";
@@ -102,13 +108,16 @@ public final class GenieChat extends Genie {
     @Override public void onCreate(android.os.Bundle state){
         // A completed developer install returns to a fresh launch. Do not
         // replay a saved setup page, a notification target or any extras.
-        if(UpdateReturn.inbox(getIntent())){
+        DevLiveReturn installed=DevLiveReturn.claim(getIntent());
+        if(installed!=null||UpdateReturn.inbox(getIntent())){
             setIntent(android.content.Intent.makeMainActivity(getComponentName()));
             state=null;
         }
         restoring=state!=null&&android.content.Intent.ACTION_MAIN.equals(getIntent().getAction());
         if(restoring)pendingSetup.set(validSetupPage(state.getInt(SETUP_PAGE,0)));
         super.onCreate(state);
+        Object previous=getLastNonConfigurationInstance();
+        surface.liveReturn=previous instanceof DevLiveReturn?(DevLiveReturn)previous:installed;
         if(state==null){
             if(android.content.Intent.ACTION_MAIN.equals(getIntent().getAction()))ChatNotifications.accept(getIntent());
             else route(getIntent());
@@ -122,6 +131,7 @@ public final class GenieChat extends Genie {
     }
     @Override protected void onNewIntent(android.content.Intent intent){
         super.onNewIntent(intent);
+        DevLiveReturn.cancel(surface,null);
         // If Android already restored us, leave the owner's current screen alone.
         if(UpdateReturn.inbox(intent))return;
         restoring=false;pendingSetup.set(0);setupPage=0;

@@ -193,6 +193,7 @@ final class DeviceDev {
         else{state(host.surface,"blocked");retry(host.surface);}
     }
     static void suspend(GenieSurface s){
+        DevLiveReturn.cancel(s,null);
         if(retryOwner==s)clearRetry();
         DeviceDev d=current;
         if(d!=null&&d.owner==s)d.finish(false);
@@ -224,6 +225,7 @@ final class DeviceDev {
             DeviceDev d=current;if(d==null||d.id!=id)return;
             if(!online||lease()!=id||!d.host.hasWindowFocus()||!DeviceDevChoice.unlocked(d.owner)||!ready(d.owner)||!d.pair.equals(DeviceDevReturn.pair(d.owner))){d.finish(true);return;}
             failures=0;d.linked=true;DeviceDevCapture.start(d.host,id);d.show();
+            DevLiveReturn.connected(d.owner,id);
         });
     }
     static boolean canUpdate(GenieSurface s){
@@ -235,11 +237,14 @@ final class DeviceDev {
         if(d==null||d.owner!=s||(!d.linked&&!d.persistent)||lease()!=d.id||!d.pair.equals(DeviceDevReturn.pair(s)))return;
         int mask=(d.preview?1:0)|(d.sound.enabled(0)?2:0)|(d.sound.enabled(1)?4:0)|(d.sound.enabled(2)?8:0);
         if(!d.persistent)DeviceDevReturn.arm(s,target,page,d.until,mask);
+        else d.host.outgoingLive=DevLiveReturn.capture(s,target,page);
         d.finish(false);
     }
     static void stop(GenieChat host){
         if(Looper.myLooper()!=Looper.getMainLooper()){main.post(()->stop(host));return;}
         clearRetry();DeviceDevChoice.stop(host);DeviceDevReturn.cancel(host);
+        host.outgoingLive=null;
+        if(host.surface!=null)DevLiveReturn.cancel(host.surface,null);
         DeviceDev d=current;
         if(d!=null&&d.host==host)d.finish(false);
         else{DeviceDevCapture.stop(host);if(host.surface!=null)state(host.surface,"off");}
@@ -250,6 +255,9 @@ final class DeviceDev {
     }
     private void finish(boolean failed){
         if(current!=this)return;
+        // A fresh install may need several attempts to reconnect initially.
+        // Once linked, even a brief interruption revokes the pending countdown.
+        if(linked||!failed)DevLiveReturn.cancel(owner,null);
         current=null;linked=false;main.removeCallbacks(check);talk.stop();sound.close();
         DeviceDevLive.end(owner,null);
         DeviceDevCapture.stop(host);DeviceDevStream.changed();

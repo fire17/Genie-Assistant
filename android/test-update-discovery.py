@@ -720,3 +720,5 @@ def test_discovery(root):
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp:
         test_discovery(Path(tmp))
+    import sys
+    subprocess.run([sys.executable, '-B', APP.parent / 'tests' / 'DevLiveReturnCheck.py'], check=True)

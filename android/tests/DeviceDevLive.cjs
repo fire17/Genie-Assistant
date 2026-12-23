@@ -336,6 +336,62 @@ async function check(browser,html,width,height,dir){
   const count=await p.evaluate(()=>fixture.starts.length);
   await el('Start').tap();assert.equal(await p.evaluate(()=>fixture.starts.length),count);
   await el('Disclosure').waitFor();await p.evaluate(()=>genieReleases.back());
+  // Older hosts never imply update consent. Only the newer, explicit Start
+  // exports the selected policy. A native return creates no JS start request.
+  await p.evaluate(()=>{
+   fixture.choice=0;fixture.caps=13;
+   GenieHost.deviceDevLiveUpdateChoice=()=>fixture.choice;
+   GenieHost.deviceDevLiveStartWithUpdates=(id,auto,updates)=>{
+    fixture.choice=Number(updates);
+    fixture.starts.push({id,auto,updates})
+   }
+  });
+  await open(13);
+  assert.equal(await el('Updates').getAttribute('aria-checked'),'false');
+  assert.match(await el('Updates').innerText(),/מיקרופון|mic/);
+  await el('Updates').evaluate(b=>b.click());
+  assert.equal(await el('Updates').getAttribute('aria-checked'),'false');
+  await el('Updates').tap();await el('Auto').tap();
+  await el('Start').tap();await event('listening');await el('Stop').tap();
+  assert(await p.evaluate(()=>fixture.starts.at(-1).auto&&fixture.starts.at(-1).updates));
+  await open(13);
+  assert.equal(await el('Updates').getAttribute('aria-checked'),'true');
+  assert.equal(await el('Auto').getAttribute('aria-checked'),'false');
+  await p.evaluate(()=>genieReleases.back());
+  const resume=(connect=false)=>p.evaluate(c=>genieDeviceDevLiveReturn('a'.repeat(32),c),connect);
+  const starts=await p.evaluate(()=>fixture.starts.length);
+  assert.equal(await resume(true),false);
+  assert.equal(await resume(),true);
+  assert.equal(await resume(true),false);
+  await fits(el('Cancel'));await fits(el('Return'));
+  await el('Cancel').tap();
+  assert.equal(await resume(true),false);assert.equal(await el('Return').count(),0);
+  assert.equal(await p.evaluate(()=>fixture.stops.at(-1)),'a'.repeat(32));
+  assert.equal(await resume(),true);
+  await p.evaluate(()=>dispatchEvent(new Event('blur')));
+  assert.equal(await el('Return').count(),0);
+  assert.equal(await resume(),true);
+  await p.evaluate(()=>genieDeviceDevState('waiting'));
+  assert.equal(await el('Return').count(),0);
+  assert.equal(await resume(),false);
+  await p.evaluate(()=>{genieDeviceDevState('active');fixture.choice=0});
+  assert.equal(await resume(),false);
+  await p.evaluate(()=>fixture.choice=1);
+  assert.equal(await resume(),true);
+  await p.evaluate(()=>genieDeviceDevLive('a'.repeat(32),'stopped','',0));
+  assert.equal(await el('Return').count(),0);
+  assert.equal(await resume(),true);
+  await p.evaluate(()=>{const clock=performance.now.bind(performance);performance.now=()=>clock()+5000});
+  assert.equal(await resume(true),true);
+  await p.evaluate(()=>delete performance.now);
+  assert.equal(await resume(true),false);
+  assert.equal(await p.evaluate(()=>fixture.starts.length),starts);
+  await p.evaluate(()=>genieDeviceDevLive('a'.repeat(32),'listening','Live 1.1',0));
+  assert.match(await el('Status').innerText(),/Live 1.1/);
+  assert.equal(await el('Relay').innerText(),'Live → Lab');
+  await el('Stop').tap();await open(13);await el('Updates').tap();await el('Start').tap();
+  assert.equal(await p.evaluate(()=>fixture.starts.at(-1).updates),false);
+  await event('listening');await el('Stop').tap();
   await p.evaluate(()=>delete GenieHost.deviceDevLiveStartWithCaptions);
   await open(13);assert.equal(await el('Disclosure').count(),0);assert.equal(await el('Auto').count(),0);
   await p.evaluate(()=>{

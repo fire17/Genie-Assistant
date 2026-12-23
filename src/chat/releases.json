@@ -1,5 +1,21 @@
 [
   {
+    "version": 313,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "אפשר לבחור חזרה ל־Live אחרי עדכון ג׳יני, עם חמש שניות לביטול לפני הפעלת המיקרופון"
+      ],
+      "en": [
+        "Choose to resume Live after a Genie update, with five seconds to cancel before the mic restarts"
+      ]
+    }
+  },
+  {
     "version": 312,
     "stage": "development",
     "title": {

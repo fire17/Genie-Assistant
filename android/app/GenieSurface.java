@@ -38,6 +38,8 @@ final class GenieSurface extends ContextWrapper {
     private final WhatsApp whatsapp;
     private final PhoneProviders providers;
     DeviceDevLive devLive;
+    DevLiveReturn liveReturn;
+    void resumeUpdatedLive(){DeviceDevLive.resumeUpdated(this,providers);}
     private final ChatSms sms;
     private final CallRec recordings;
     private final ChatScreenshots screenshots;
@@ -155,6 +157,7 @@ final class GenieSurface extends ContextWrapper {
     final DeviceDevPage devPage=new DeviceDevPage(this);
     void reloadDevPage(){
         if(destroyed)return;
+        DevLiveReturn.cancel(this,null);
         DeviceDevLive.end(this,null);
         viewport.stop();
         web.stopLoading();
@@ -903,6 +906,12 @@ final class GenieSurface extends ContextWrapper {
         }
         @JavascriptInterface public void deviceDevLiveStartWithCaptions(String session,boolean video,boolean lab){
             runOnUiThread(()->DeviceDevLive.start(GenieSurface.this,providers,session,video,lab,true));
+        }
+        @JavascriptInterface public int deviceDevLiveUpdateChoice(){
+            return DevLiveReturn.choice(GenieSurface.this);
+        }
+        @JavascriptInterface public void deviceDevLiveStartWithUpdates(String session,boolean auto,boolean updates){
+            runOnUiThread(()->DeviceDevLive.start(GenieSurface.this,providers,session,false,true,true,auto,updates));
         }
         @JavascriptInterface public void deviceDevLiveStop(String session){
             if(session!=null)runOnUiThread(()->DeviceDevLive.end(GenieSurface.this,session));

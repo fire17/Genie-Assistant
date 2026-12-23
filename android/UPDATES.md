@@ -9,6 +9,14 @@
 
 The update pill at the top of the welcome screen also opens Releases. **Check now** refreshes the public offer while automatic checks are enabled. It does not require pairing and never starts an installation. An offer found in the background survives a restart. If the network is down the screen distinguishes the remembered offer from a fresh check. Disabling checks removes the saved offer.
 
+### Returning to development Live
+
+During developer sharing, the Live start card offers **Resume Live after updates**. The choice starts off and is remembered for that pairing. Tap **Start Live** with the option checked to allow a fresh foreground voice session after each Genie update that interrupts active Live. A muted microphone or muted Live voice prevents return. The first APK with this option cannot restore a call from an earlier build.
+
+A signed UI update passes the request only to its recreated screen. For a signed APK, Android review and a matching package replacement must succeed on the same boot. If Android blocks automatic return, use the Genie update notification. An ordinary app launch cannot start Live. The return expires two minutes after handoff. The same paired computer must reconnect with developer sharing still enabled. Keep Genie visible and unlocked. Tap **Cancel** during the five-second countdown to leave Live off. **End Live** and **Stop developer sharing** remain independent.
+
+The new microphone session uses Codex and shares both caption streams with that Lab. Automatic task forwarding is off again. No prior captions, tasks or screen capture permissions transfer. Check the option before your next manual start to change the preference.
+
 ### Maintaining the history
 
 For simultaneous changes use [the worktree queue](../scripts/PARALLEL.md) with bilingual notes. It composes one entry for the batch. For a standalone manual release include reviewed, user-facing notes in `src/chat/releases.json` for each Android release before building the shared page. Use the Android build number, a brief title and concrete changes in both languages. Keep previous published versions in descending order. Remove skipped candidates. The notes ship inside the signed page, work offline and are displayed as plain text. The web demo labels its latest entry as a preview.

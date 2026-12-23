@@ -38,6 +38,7 @@ final class DeviceDevReturn {
             .remove("devFlags").remove("devAt").remove("devUntil").remove("devPage").commit();
     }
     static void cancel(Context s){
+        DevLiveReturn.revoke(s);
         SharedPreferences p=prefs(s);
         if(p.contains(TICKET))consume(p);
     }

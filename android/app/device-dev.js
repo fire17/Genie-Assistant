@@ -108,14 +108,28 @@
   // A consent-aware native entry point and a paired Lab capability are
   // both required. Older hosts continue to use the original voice gesture.
   const canRelay=caps=>(caps&12)===12&&typeof host.deviceDevLiveStartWithCaptions==='function';
-  let current=null;
+  const updateChoice=()=>{
+   try{
+    if(!continuous||typeof host.deviceDevLiveStartWithUpdates!=='function')return -1;
+    const choice=host.deviceDevLiveUpdateChoice();
+    return choice===0||choice===1?choice:-1
+   }catch{return -1}
+  };
+  let current=null,returning=null;
   const tap=event=>{try{host.deviceDevLiveTap?.(event)}catch{}};
   function blocked(code){tap('blocked');failed(code)}
   function permitted(){
    return state==='active'&&bar.isConnected&&!document.hidden&&document.hasFocus()&&devicePage==='ready'&&
     !stage.matches('[data-setup],[data-peer],[data-ringing],[data-call-strip],[data-wa-screen]')
   }
+  function cancelReturn(notify){
+   const ticket=returning;if(!ticket)return;
+   returning=null;clearInterval(ticket.clock);ticket.panel.remove();
+   delete bar.dataset.liveDock;
+   if(notify)try{host.deviceDevLiveStop(ticket.id)}catch{stopSharing()}
+  }
   function stopLive(notify=true){
+   cancelReturn(notify);
    const s=current;if(!s)return;
    current=null;cancelAnimationFrame(s.scroll);clearTimeout(s.connect);
    s.guard.disconnect();s.localText.textContent=s.answer.textContent=s.reply.textContent=s.caption.textContent='';s.proofs.replaceChildren();s.head.remove();s.proofs.remove();
@@ -161,6 +175,8 @@
     if(current.allowCaptions)info.append(t(' תמלול שני הצדדים משותף עם המפתח דרך Lab.',
      ' Both sides of the conversation are shared as text with the developer via Lab.'));
     if(current.auto)info.append(t(' בקשות מחוץ לכלים המקומיים מועברות אוטומטית למפתח.',' Requests beyond local tools go to the developer automatically.'));
+    if(current.updates)info.append(t(' אחרי עדכון ג׳יני תחזור ל־Live עם ספירה לאחור וביטול.',
+     ' After an update, Genie will count down before resuming Live. You can cancel.'));
     panel.append(endButton('deviceDevLiveEnd'));
     return panel
    }
@@ -171,10 +187,9 @@
    }
    info.textContent=t('הקול שלך יישלח ל־OpenAI דרך Codex. תמלול זמני יוצג כאן עד לסיום או יציאה מג׳יני.',
     'Your microphone goes to OpenAI via Codex. Live captions appear here until you stop or leave Genie.');
-   function option(id,text,change){
-    let checked=false;
+   function option(id,text,change,checked=false){
     const button=make('button',id,text);
-    button.setAttribute('role','checkbox');button.setAttribute('aria-checked','false');
+    button.setAttribute('role','checkbox');button.setAttribute('aria-checked',String(checked));
     button.onclick=e=>{
      if(!local(e)||current)return;
      checked=!checked;button.setAttribute('aria-checked',String(checked));change?.(checked)
@@ -200,6 +215,12 @@
    if(observes&&allowCaptions)info.append(make('span','deviceDevObservationInfo',t(
     'עדכוני קול מהמעבדה מאפשרים גם התראות קצרות על תקלות בממשק בזמן Live.',
     'Lab voice updates also allow brief interface alerts during Live.')));
+   // The remembered checkbox is a preference, never a Start command.
+   const choice=allowCaptions&&!(caps&2)?updateChoice():-1;
+   const updates=choice<0?null:option('deviceDevLiveUpdates',t(
+    'לחזור ל־Live אחרי עדכוני ג׳יני בזמן שיחה. המיקרופון יופעל בחזית אחרי 5 שניות והתמלול ישותף עם אותה מעבדה. אפשר לבטל. העברה אוטומטית של משימות תכבה.',
+    'Resume Live after updates during a call. In the foreground, the mic restarts after 5 seconds and captions return to this Lab. You can cancel. Auto-forwarding turns off.'
+   ),null,choice===1);
    const begin=make('button','deviceDevLiveStart',t('התחלת Live','Start Live'));
    begin.setAttribute('aria-describedby',info.id);
    begin.onclick=e=>{
@@ -217,7 +238,9 @@
       panel.replaceWith(card());return blocked('review')
      }
      if(allowVideo&&!canFrame())return blocked('video');
-     start(allowVideo,allowLab,allowCaptions,auto())
+     if(updates&&updateChoice()!==choice){panel.replaceWith(card());return blocked('review')}
+     cancelReturn(true);
+     start(allowVideo,allowLab,allowCaptions,auto(),updates?.())
     }catch{stopLive();blocked('live-start')}
    };
    panel.append(begin);
@@ -290,8 +313,8 @@
    }
   }
   function audioDenied(){notice(t('מצב השמע לא השתנה. נסו שוב.','Audio unchanged. Tap again.'))}
-  function start(video,lab,allowCaptions,auto){
-   const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+  function start(video,lab,allowCaptions,auto,updates,returnId){
+   const id=returnId||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
    const head=make('div','deviceDevLiveHead'),proofs=make('div','deviceDevLiveProofs');
    const move=make('button','deviceDevLiveDock'),status=make('bdi','deviceDevLiveStatus',t('מתחברים…','Connecting…'));
    const lines=make('div','deviceDevLiveCaptions'),caption=make('bdi','deviceDevLiveCaption','…'),reply=make('bdi','deviceDevLiveReply','…');
@@ -304,7 +327,7 @@
    localText.setAttribute('role','status');localText.setAttribute('aria-label',t('תוצאה מקומית של Codex','Local Codex result'));
    answer.setAttribute('role','status');answer.setAttribute('aria-label',t('תשובה מהמעבדה','Lab answer'));
    const relay=allowCaptions?make('bdi','deviceDevLiveRelay'):null;
-   const s=current={id,video,lab,allowCaptions,auto,relay,receipts:0,localProof,labProof,head,proofs,status,caption,reply,volume,handoff,answer,toolStatus,localText,count:0,sheet:by('releaseSheet')};
+   const s=current={id,video,lab,allowCaptions,auto,updates,relay,receipts:0,localProof,labProof,head,proofs,status,caption,reply,volume,handoff,answer,toolStatus,localText,count:0,sheet:by('releaseSheet')};
    if(typeof host.deviceDevLiveVolume==='function'){
     showRoute(s,'unknown');volume.setAttribute('aria-live','polite');
     volume.onclick=e=>{
@@ -337,10 +360,51 @@
    expanded=false;renderBar();bar.prepend(head);bar.append(proofs);
    by('deviceDevLiveCard')?.replaceWith(card());
    s.connect=setTimeout(()=>{if(current===s){tap('timeout');stopLive();failed('timeout')}},45000);
-   if(auto)host.deviceDevLiveStartAuto(id,video,lab);
+   if(returnId)return;
+   if(updates!==undefined)host.deviceDevLiveStartWithUpdates(id,auto,updates);
+   else if(auto)host.deviceDevLiveStartAuto(id,video,lab);
    else if(allowCaptions)host.deviceDevLiveStartWithCaptions(id,video,lab);
    else host.deviceDevLiveStart(id,video,lab)
   }
+  function returnSafe(){
+   return !current&&permitted()&&ready()&&chatInfo.hidden&&!document.querySelector('dialog[open],body[data-web-modal]')&&
+    !call&&!voiceNote&&!glass.inert&&window.geniePrivacy?.incognito?.()===false&&!window.waPlayback?.privateClip?.()
+  }
+  function canCancel(button){
+   const r=button.getBoundingClientRect();
+   return r.width>0&&r.height>0&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&
+    button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+  }
+  // Native owns the single-use handoff and minimum delay. Only acknowledge
+  // while the cancellation control is visible, focused and unobstructed.
+  window.genieDeviceDevLiveReturn=(id,connect)=>{
+   if(!/^[0-9a-f]{32}$/.test(id)||!returnSafe()||updateChoice()!==1||
+      (capability()&13)!==13||!canRelay(capability()))return false;
+   if(connect===true){
+    if(!returning||returning.id!==id||performance.now()-returning.at<4900||!canCancel(returning.cancel))return false;
+    cancelReturn(false);
+    start(false,true,true,false,true,id);
+    return current?.id===id
+   }
+   if(connect!==false||returning)return false;
+   const panel=make('div','deviceDevLiveReturn'),label=make('span'),cancel=make('button','deviceDevLiveCancel',t('ביטול','Cancel'));
+   label.setAttribute('role','status');
+   panel.append(label,cancel);
+   expanded=false;renderBar();bar.dataset.liveDock='bottom';bar.append(panel);
+   const ticket=returning={id,panel,cancel,at:performance.now()};
+   cancel.onclick=e=>{if(local(e)&&returning===ticket)cancelReturn(true)};
+   const tick=()=>{
+    if(returning!==ticket)return;
+    const elapsed=performance.now()-ticket.at;
+    if(!returnSafe()||!canCancel(cancel)||elapsed>8000)return cancelReturn(true);
+    const n=Math.max(1,Math.ceil((5000-elapsed)/1000));
+    if(n!==ticket.n)label.textContent=t('מיקרופון Live ושיתוף תמלול עם המעבדה יחזרו בעוד '+n+' שנ׳',
+      'Live mic and Lab captions resume in '+n+'s');
+    ticket.n=n
+   };
+   ticket.clock=setInterval(tick,200);tick();
+   return returning===ticket
+  };
   function captionLine(s,line,text){
    if(typeof text!=='string')return;
    const value=text.slice(-1200).replace(/^[\uDC00-\uDFFF]|[\u0000-\u001F\u202A-\u202E\u2066-\u2069]/g,' ').trim();
@@ -357,6 +421,7 @@
     /^[\u{1F300}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F900}-\u{1FAFF}\u2600-\u27BF]\uFE0F?$/u.test(text)
   }
   window.genieDeviceDevLive=(id,kind,text,ms)=>{
+   if(returning?.id===id&&kind==='stopped')return cancelReturn(false);
    const s=current;
    if(!s||s.id!==id)return;
    if(kind==='paused')return stopLive();

@@ -17,6 +17,10 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     private final DevLiveProof proof;
     private final DevMedia media;
     private final boolean lab,auto;
+    private boolean continueUpdates;
+    boolean allowsUpdateReturn(){
+        return continueUpdates&&listening&&!ending&&!audioMuted()&&pairedReplies()&&allowed();
+    }
     private final DevCaptions direct,spoken;
     private final Runnable purge=this::purgeCaptions;
     private void purgeCaptions(){
@@ -86,16 +90,37 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         start(s,provider,key,video,lab,captions,false);
     }
     static void start(GenieSurface s,PhoneProviders provider,String key,boolean video,boolean lab,boolean captions,boolean auto){
+        start(s,provider,key,video,lab,captions,auto,null);
+    }
+    static void start(GenieSurface s,PhoneProviders provider,String key,boolean video,boolean lab,boolean captions,boolean auto,Boolean updates){
         if(key==null||!key.matches("[0-9a-f]{32}"))return;
         long id=DeviceDev.lease();
         if(video||id==0||s.devLive!=null||(ready(s,provider)&1)==0||!s.releaseReady()||
+                updates!=null&&(!lab||!captions||DevLiveReturn.choice(s)<0)||
                 DeviceDev.surface(id)!=s||!s.devPage.base()||!DeviceDevChoice.unlocked(s)||
                 !((GenieChat)s.getBaseContext()).consumeSmsGesture()){
             DeviceDev.reportLive(id,"blocked","blocked");
             send(s,key,"failed","blocked",0);return;
         }
+        DevLiveReturn.cancel(s,null);
+        if(updates!=null)DevLiveReturn.remember(s,updates);
+        open(s,provider,key,id,lab,captions,auto,Boolean.TRUE.equals(updates));
+    }
+    // Native-only completion of the one-shot return. Always create a fresh
+    // Lab session with explicit-only delegation and empty caption queues.
+    static void resumeUpdated(GenieSurface s,PhoneProviders provider){
+        String key=DevLiveReturn.consume(s);
+        if(key==null)return;
+        long id=DeviceDev.lease();
+        if(DeviceDev.surface(id)!=s||s.devLive!=null||(ready(s,provider)&13)!=13||DevLiveReturn.choice(s)!=1){
+            send(s,key,"failed","blocked",0);return;
+        }
+        open(s,provider,key,id,true,true,false,true);
+    }
+    private static void open(GenieSurface s,PhoneProviders provider,String key,long id,boolean lab,boolean captions,boolean auto,boolean updates){
         DeviceDev.stopTalk(s);
         DeviceDevLive call=new DeviceDevLive(s,provider,key,id,lab,captions,auto);
+        call.continueUpdates=updates;
         s.devLive=call;
         DeviceDev.reportLive(id,"connecting","none");
         try{call.media.open();provider.devStart(key,call);}catch(RuntimeException e){call.stop("failed");}
@@ -133,6 +158,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         if(key.equals(session)&&allowed()&&((GenieChat)owner.getBaseContext()).consumeSmsGesture())media.volume();
     }
     static void end(GenieSurface s,String key){
+        if(key!=null)DevLiveReturn.cancel(s,key);
         DeviceDevLive current=s.devLive;
         if(current!=null&&(key==null||current.key.equals(key)))current.stop("stopped");
     }
@@ -149,7 +175,7 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         DeviceDev.reportLive(lease,failed?"failed":"ended",failed?safe:"none");
         try{provider.devStop(key);}finally{send(owner,key,reason,failed?safe:"",0);}
     }
-    private static void send(GenieSurface s,String key,String kind,String value,long elapsed){
+    static void send(GenieSurface s,String key,String kind,String value,long elapsed){
         if(!s.releaseReady())return;
         s.web.evaluateJavascript("window.genieDeviceDevLive?.("+JSONObject.quote(key)+","+
             JSONObject.quote(kind)+","+JSONObject.quote(value)+","+elapsed+")",null);
