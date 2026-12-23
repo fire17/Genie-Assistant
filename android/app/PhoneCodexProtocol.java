@@ -449,7 +449,11 @@ final class PhoneCodexProtocol {
             JSONObject args=p==null?null:p.optJSONObject("arguments");
             if(args==null&&(tools instanceof DevTools||tools instanceof MagicTools)){
                 String raw=string(p,"arguments").trim();
-                if(raw.length()<=(tools instanceof MagicTools?8192:4096)&&raw.startsWith("{")&&raw.endsWith("}")){
+                int bound=tools instanceof MagicTools?8192:4096;
+                // A serialized argument may escape each surrogate pair as twelve bytes.
+                if(tools instanceof DevTools&&"send_to_agent".equals(name)&&((DevTools)tools).messageLimit==LONG_HANDOFF)
+                    bound=12*LONG_HANDOFF+256;
+                if(raw.length()<=bound&&raw.startsWith("{")&&raw.endsWith("}")){
                     try{
                         JSONTokener parser=new JSONTokener(raw);
                         Object parsed=parser.nextValue();
@@ -729,9 +733,19 @@ final class PhoneCodexProtocol {
     // The v3 voice endpoint has no custom tools field. Its backing ephemeral
     // Codex thread can invoke dynamic tools through ordinary item/tool/call.
     // Speech and transcripts are never treated as calls.
-    static String delegation(String raw){return cleanText(raw,400);}
+    static final int SHORT_HANDOFF=400, LONG_HANDOFF=1600;
+    private static boolean oversized(String raw,int limit){
+        return raw.length()>2*LONG_HANDOFF||raw.codePointCount(0,raw.length())>limit;
+    }
+    // Count Unicode code points on both sides. Never execute an accepted prefix.
+    private static String handoffText(String raw,int limit){
+        return cleanText(raw,limit,2*LONG_HANDOFF);
+    }
     static String cleanText(String raw,int max){
-        if(raw==null||raw.length()>1600)return "";
+        return cleanText(raw,max,1600);
+    }
+    private static String cleanText(String raw,int max,int rawLimit){
+        if(raw==null||raw.length()>rawLimit)return "";
         StringBuilder out=new StringBuilder();
         boolean visible=false;
         for(int i=0;i<raw.length();){
@@ -752,6 +766,7 @@ final class PhoneCodexProtocol {
     interface DevEmoji {
         boolean show(String tool,String emoji)throws Exception;
         default boolean pairedReplies(){return false;}
+        default boolean longHandoff(){return false;}
         default boolean autoLab(){return false;}
     }
     // The phone's layout session shares the Dev WebRTC transport, never
@@ -853,7 +868,8 @@ final class PhoneCodexProtocol {
     private static final class DevTools implements PhoneAgentTools {
         private final DevEmoji host;
         private final boolean lab,fallback;
-        private boolean delegated,localAttempt,rechecking;
+        private boolean delegated,localAttempt,rechecking,tooLong;
+        private int messageLimit=SHORT_HANDOFF;
         DevTools(DevEmoji host,boolean lab,boolean fallback){this.host=host;this.lab=lab;this.fallback=fallback;}
         // These instructions go to different actors. The voice has one
         // handoff, while the thread receiving that handoff owns the tools.
@@ -887,7 +903,7 @@ final class PhoneCodexProtocol {
                 "properties",obj("emoji",obj("type","string","description","One simple emoji, e.g. 😊 or 🚀.")));
             JSONObject message=obj("type","object","additionalProperties",false,"required",new JSONArray().put("agent").put("message"),
                 "properties",obj("agent",obj("type","string","enum",new JSONArray().put("genie")),
-                    "message",obj("type","string","maxLength",400)));
+                    "message",obj("type","string","maxLength",messageLimit)));
             JSONArray actions=new JSONArray()
                 .put(obj("name","live_emoji","description","Show one emoji in the live phone view.","parameters",args))
                 .put(obj("name","display_text","description","Show requested text in the current Live panel.","parameters",
@@ -916,7 +932,9 @@ final class PhoneCodexProtocol {
                 return obj("success",ok,"text",ok?(end?"Ending Live.":"Text displayed."):"Unavailable.");
             }
             if("send_to_agent".equals(name)){
-                String message=delegation(string(args,"message"));
+                String raw=string(args,"message");
+                String message=handoffText(raw,messageLimit);
+                tooLong=message.isEmpty()&&oversized(raw,messageLimit);
                 boolean ok=args.length()==2&&"genie".equals(string(args,"agent"))&&!message.isEmpty()&&host.show(name,message);
                 return obj("success",ok,"text",ok?"Queued for the paired agent. Wait for a separate answer.":"Unavailable.");
             }
@@ -1083,10 +1101,17 @@ final class PhoneCodexProtocol {
         void fail()throws Exception{
             reset();sink.event("tool-status","unavailable");
         }
-        void start(String text)throws Exception{
+        void start(String raw)throws Exception{
             if(state.stopped())return;
             reset();
-            if(text.isEmpty()){sink.event("tool-status","invalid");return;}
+            // A new reader opts in by polling the extended operation on this
+            // same Live lease. Keep the legacy transport strict until then.
+            int limit=host.pairedReplies()&&host.longHandoff()?LONG_HANDOFF:SHORT_HANDOFF;
+            String text=captions==null?handoffText(raw,limit):cleanText(raw,1600);
+            if(text.isEmpty()){
+                sink.event("tool-status",captions==null&&oversized(raw,limit)?"too-long":"invalid");
+                return;
+            }
             boolean lab=captions==null&&host.pairedReplies()&&labIntent(text);
             if(lab&&directLab(text)){
                 sink.event("live-request",text);
@@ -1102,7 +1127,9 @@ final class PhoneCodexProtocol {
                 input=captions.context(text);
             }else{
                 boolean fallback=!lab&&host.pairedReplies()&&host.autoLab()&&fallbackAllowed(text);
-                tools=new DevTools(this::display,lab,fallback);
+                DevTools task=new DevTools(this::display,lab,fallback);
+                if(lab)task.messageLimit=limit;
+                tools=task;
             }
             workspace=new Workspace(tools,false);
             sink.event("handoff","start");
@@ -1144,7 +1171,11 @@ final class PhoneCodexProtocol {
                     send(obj("id",id,"error",obj("code",-32602,"message","No matching live action")));
                     if(own&&System.nanoTime()>=until)fail();
                     else if(own)sink.event("tool-status","unavailable");
-                }else if(!workspace.dispatch(frame,executor,turn))sink.event("tool-status","invalid");
+                }else if(!workspace.dispatch(frame,executor,turn)){
+                    DevTools task=workspace.tools instanceof DevTools?(DevTools)workspace.tools:null;
+                    sink.event("tool-status",task!=null&&task.tooLong?"too-long":"invalid");
+                    if(task!=null)task.tooLong=false;
+                }
                 return true;
             }
             if(!own)return false;
@@ -1252,7 +1283,7 @@ final class PhoneCodexProtocol {
                             if(!"handoff_request".equals(string(item,"type")))break;
                             String ref=string(item,"handoff_id");
                             if(ref.isEmpty()||ref.length()>128||requests.size()>=512||!requests.add(ref))break;
-                            actions.start(cleanText(string(item,"input_transcript"),dev instanceof Magic?1600:400));
+                            actions.start(string(item,"input_transcript"));
                         }
                         break;
                     case "thread/realtime/sdp":

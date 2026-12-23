@@ -1,5 +1,21 @@
 [
   {
+    "version": 316,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "תמיכה בבקשות ארוכות למעבדה בחיבור תואם, בלי לחתוך הוראות"
+      ],
+      "en": [
+        "Send longer Live requests to a compatible Lab without cutting off instructions"
+      ]
+    }
+  },
+  {
     "version": 315,
     "stage": "development",
     "title": {

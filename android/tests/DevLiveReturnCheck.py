@@ -96,7 +96,8 @@ STUBS = {
     'android.view.View': 'public static int LAYOUT_DIRECTION_RTL=1;',
     'org.json.JSONObject': '''
         public static String quote(String s){return s;}
-        public JSONObject put(String s,Object o){return this;}
+        public final java.util.Map<String,Object> fields=new java.util.HashMap<>();
+        public JSONObject put(String s,Object o){fields.put(s,o);return this;}
     '''
 }
 TEST = '''
@@ -165,7 +166,7 @@ class GenieSurface extends Context {
 }
 class NativeVoiceSession {void mute(boolean value){} void hush(boolean value){}}
 class PhoneProviders {
-    interface DevListener {boolean autoLab();boolean pairedReplies();}
+    interface DevListener {boolean autoLab();boolean pairedReplies();boolean longHandoff();}
     int starts;
     boolean devReady(){return true;}
     void devStart(String key,DevListener call){starts++;}
@@ -177,6 +178,7 @@ class PhoneProviders {
     void devLabReceipt(String key,boolean he){}
 }
 class PhoneCodexProtocol {
+    static final int SHORT_HANDOFF=400;
     static String cleanText(String s,int n){return s;}
     static boolean labIntent(String s){return false;}
     static boolean directLab(String s){return false;}
@@ -240,7 +242,28 @@ class Check {
         s.countdown.run();
         assert s.provider.starts==0&&s.liveReturn==null;
     }
-    public static void main(String[] args){
+    static void extended()throws Exception{
+        GenieSurface s=begin();
+        DeviceDevLive live=s.devLive;
+        assert !live.longHandoff();
+        live.command(DeviceDev.token,"handoff.poll");
+        live.command(DeviceDev.token+1,"handoff.extended");
+        assert !live.longHandoff();
+        live.command(DeviceDev.token,"handoff.extended");
+        assert live.longHandoff();
+        String text=String.join("",java.util.Collections.nCopies(800,"א"));
+        assert live.emoji("send_to_agent",text);
+        assert "unsupported".equals(live.command(DeviceDev.token,"handoff.poll").fields.get("error"));
+        assert "pending".equals(live.handoffPhase);
+        assert text.equals(live.command(DeviceDev.token,"handoff.extended").fields.get("input"));
+        assert "accepted".equals(live.handoffPhase);
+        SystemClock.now+=10001;
+        assert !live.longHandoff();
+        DeviceDevLive.end(s,null);
+        assert !begin().devLive.longHandoff();
+    }
+    public static void main(String[] args)throws Exception{
+        extended();
         for(boolean page:new boolean[]{true,false}){
             GenieSurface s=offer(page);
             DeviceDevLive.end(s,START); // stale Stop cannot address the new session

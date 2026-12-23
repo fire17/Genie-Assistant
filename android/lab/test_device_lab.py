@@ -126,6 +126,23 @@ class LabProjection(unittest.TestCase):
         for suffix in ('FF','ff','4A','4','41\n','20','4142.stop','edb080'):
             self.assertFalse(dev.is_bulletin('bulletin.'+suffix))
 
+    def test_extended_handoff_requires_the_negotiated_read(self):
+        raw=dict(ok=True,id=ID,input='בדיקה 😀 '*199+'complete',screen='inbox',phase='idle',longHandoff=True)
+        self.assertEqual(len(raw['input']),1600)
+        self.assertTrue(dev.scoped('handoff.extended'))
+        self.assertNotIn('longHandoff',dev.project('inspect',raw))
+        raw['handoff']=True
+        self.assertTrue(dev.project('inspect',raw)['longHandoff'])
+        self.assertNotIn('input',dev.project('inspect',raw))
+        with self.assertRaises(ValueError):dev.project('handoff.poll',raw)
+        self.assertEqual(dev.project('handoff.extended',raw),dict(ok=True,id=ID,input=raw['input']))
+        for bad in (raw['input']+'a','x\u200d','x\u202e','x\n',None):
+            with self.assertRaises(ValueError):dev.project('handoff.extended',dict(raw,input=bad))
+        a=dev.ArrivalTimes()
+        a.observe('handoff.extended',raw)
+        self.assertIn('lastTaskMs',a.at)
+        self.assertNotIn(raw['input'],str(vars(a)))
+
     def test_only_handoff_poll_sees_explicit_bounded_request(self):
         raw=dict(ok=True,id=ID,input='😀'*400,screen='inbox',phase='idle',handoff=True,other='secret')
         self.assertEqual(dev.project('handoff.poll',raw),dict(ok=True,id=ID,input=raw['input']))
@@ -167,11 +184,12 @@ class LocalChannel:
         if raw==b'ready':return
         seq,op=raw.decode().split(' ',1)
         self.calls.append(op)
-        if op=='inspect':reply=dict(screen='inbox',phase='idle',lab=self.capable,bulletin=self.capable,handoff=self.capable,captions=self.capable)
+        if op=='inspect':reply=dict(screen='inbox',phase='idle',lab=self.capable,bulletin=self.capable,handoff=self.capable,captions=self.capable,longHandoff=self.capable)
         elif op=='caption.poll':reply=self.caption
         elif op=='caption.ack.'+ID:reply=dict(ok=True)
         elif dev.is_bulletin(op):reply=dict(ok=True,text='untrusted')
         elif op=='handoff.poll':reply=dict(ok=True,id=ID,input='request')
+        elif op=='handoff.extended':reply=dict(ok=True,id=ID,input='א'*600)
         elif dev.handoff_reply(op):reply=dict(ok=True,text='private')
         elif op=='lab.poll':reply=self.offer
         elif op==OP:reply=dict(ok=True)
@@ -232,6 +250,8 @@ class LocalScope(unittest.IsolatedAsyncioTestCase):
                 op=dev.bulletin_op(notice)
                 self.assertEqual(await call(op),dict(ok=False))
                 self.assertEqual(await call('handoff.poll'),dict(error='unsupported'))
+                self.assertTrue(status['longHandoffRelay'])
+                self.assertEqual(await call('handoff.extended'),dict(error='unsupported'))
                 self.assertEqual(await call('caption.poll'),dict(error='unsupported'))
                 self.assertEqual(link.calls,['inspect'])
                 link.capable=True
@@ -257,11 +277,14 @@ class LocalScope(unittest.IsolatedAsyncioTestCase):
                 self.assertIn('error',await dev.request(root,'handoff.poll'))
                 self.assertIn('error',await call(answer))
                 self.assertEqual(await call('handoff.poll'),dict(ok=True,id=ID,input='request'))
+                self.assertIn('error',await dev.request(root,'handoff.extended'))
+                self.assertEqual(await call('handoff.extended'),dict(ok=True,id=ID,input='א'*600))
                 self.assertIn('error',await call(answer.replace(ID,'b'*16)))
                 self.assertIn('error',await dev.request(root,answer))
                 self.assertEqual(await call(answer),dict(ok=True))
                 self.assertIn('error',await call(answer))
                 self.assertEqual(await call('handoff.poll'),dict(ok=True))
+                self.assertEqual(await call('handoff.extended'),dict(ok=True))
                 self.assertEqual(link.calls.count(answer),1)
                 await call('inspect')
                 self.assertIn('error',await call(OP))

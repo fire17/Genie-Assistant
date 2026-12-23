@@ -576,6 +576,47 @@ public final class PhoneCodexTest {
         return event("item/tool/call",obj("threadId",EXEC,"turnId","dev-turn","tool",name,
             "callId","call-"+id,"arguments",obj("emoji",value))).put("id",id);
     }
+    private static void handoffLength()throws Exception {
+        String sdp="v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n";
+        String prefix="Ask the Lab בדיקה ",tail=" סיום";
+        for(boolean extended:new boolean[]{false,true}){
+            int limit=extended?1600:400;
+            String text=prefix+String.join("",Collections.nCopies(limit-prefix.length()-tail.length(),"🌟"))+tail;
+            List<String> seen=new ArrayList<>();
+            PhoneCodexProtocol.DevEmoji host=new PhoneCodexProtocol.DevEmoji(){
+                public boolean show(String tool,String value){seen.add(tool+value);return true;}
+                public boolean pairedReplies(){return true;}
+                public boolean longHandoff(){return extended;}
+            };
+            Wire direct=new Wire().prepare().recheck(limits()).result(obj())
+                .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+                .packet(handoff("too-long",text+"!")).packet(handoff("too-long",prefix+"short"))
+                .packet(handoff("beyond",String.join("",Collections.nCopies(3300,"x"))))
+                .packet(handoff("empty","  "))
+                .packet(handoff("direct",text)).packet(handoff("direct",text))
+                .packet(event("thread/realtime/closed",obj("threadId",THREAD)));
+            PhoneCodexProtocol.LiveSink sink=(k,v)->{if("tool-status".equals(k)||"live-request".equals(k))seen.add(v);};
+            direct.server().live(owner(),CWD,"gpt-live-1.1",sdp,null,new PhoneCodexProtocol.Live(),sink,host);
+            check(seen.equals(Arrays.asList("too-long","too-long","invalid",text))&&direct.nth("thread/start",2)==null);
+            seen.clear();
+            Wire tools=new Wire().prepare().recheck(limits()).result(obj())
+                .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+                .packet(handoff("mixed","show a leaf here and ask the Lab to review the story"))
+                .result(executor()).result(obj("turn",obj("id","dev-turn")));
+            for(String id:new String[]{"ok","oversize"}){
+                JSONObject args=obj("agent","genie","message","ok".equals(id)?text:text+"!");
+                Object payload=extended?args.toString().replace("🌟","\\ud83c\\udf1f"):args;
+                tools.packet(event("item/tool/call",obj("threadId",EXEC,"turnId","dev-turn","tool","send_to_agent",
+                    "callId","call-"+id,"arguments",payload)).put("id",id));
+            }
+            tools.packet(event("thread/realtime/closed",obj("threadId",THREAD)));
+            tools.server().live(owner(),CWD,"gpt-live-1.1",sdp,null,new PhoneCodexProtocol.Live(),sink,host);
+            check(seen.equals(Arrays.asList("send_to_agent"+text,"too-long")));
+            check(!tools.response("oversize").getJSONObject("result").getBoolean("success"));
+            check(tools.nth("thread/start",2).getJSONArray("dynamicTools").getJSONObject(4)
+                .getJSONObject("inputSchema").getJSONObject("properties").getJSONObject("message").getInt("maxLength")==limit);
+        }
+    }
     private static void development()throws Exception {
         String sdp="v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n";
         String live="live_emoji",lab="lab_emoji",model="gpt-live-1.1";
@@ -967,7 +1008,7 @@ public final class PhoneCodexTest {
         }
     }
     public static void main(String[] args) throws Exception {
-        billing(); jerry(); development(); magicLine(); login(); conversations(); models(); workspace(); media(); largeEcho(); transport();
+        billing(); jerry(); development(); handoffLength(); magicLine(); login(); conversations(); models(); workspace(); media(); largeEcho(); transport();
         System.out.println("Phone Codex checks passed for Magic Line, live cat voice, development voice, emoji tools, account, billing, login, session, workspace RPC, models, effort, images, audio, final message and transport");
     }
 }

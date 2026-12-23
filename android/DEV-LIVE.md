@@ -28,6 +28,8 @@ Development Live may yield to Android installation review or a safe inbox refres
 
 ## Action receipts
 
+A compatible paired reader can receive an explicit multi-part request of up to 1,600 Unicode code points. The reader checks the companion’s `longHandoffRelay` flag and the phone’s `longHandoff` flag before using `handoff.extended`. The phone enables the larger limit only while it has received such a poll within the past ten seconds of the same active Live session. Older readers keep using `handoff.poll` with its 400-character limit. Oversized requests are rejected whole and emit `too-long`. The camera, microphone, transcript and reply permissions stay unchanged. Both routes share the same one-use reply and expiry.
+
 Live hands action requests to the phone Codex thread. Its scoped tools can show a local symbol, display requested text, end the current Live session or send a Lab task or symbol request. A handoff event alone does not establish that a tool was called. Only a reply associated with the pending request on the same active link can complete a Lab result. The phone tells the original voice to introduce the Lab and read the quoted result once. A matching voice-service receipt records acceptance or rejection separately from playback. A model's verbal claim is never a receipt.
 
 The active companion compares monotonic arrivals for user previews, final captions, delegated tasks and emoji requests. Compare only events known to refer to the same request in the same attempt. An absent handoff has no latency measurement.

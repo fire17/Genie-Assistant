@@ -44,6 +44,8 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
     private final Runnable expiry=()->clearHandoff("expired");
     private long replyUntil;
     @Override public boolean pairedReplies(){return lab&&direct!=null;}
+    private volatile long extendedUntil;
+    @Override public boolean longHandoff(){return pairedReplies()&&now()<extendedUntil;}
     boolean canReadout(){
         return listening&&!closed&&lab&&direct!=null&&!ending&&replyUntil>now()&&
             pendingId.isEmpty()&&proof.request().isEmpty()&&DeviceDev.talkEnabled(owner);
@@ -345,12 +347,17 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
             }
             return result.put("ok",true);
         }
-        if(!listening)return "handoff.poll".equals(op)||"lab.poll".equals(op)?
+        boolean extended="handoff.extended".equals(op);
+        boolean handoff=extended||"handoff.poll".equals(op);
+        if(!listening)return handoff||"lab.poll".equals(op)?
             result.put("ok",true):result.put("error","stale");
         long at=now();
         if(!pendingId.isEmpty()&&at>=deadline)clearHandoff("expired");
-        if("handoff.poll".equals(op)){
+        if(handoff){
+            if(extended&&pairedReplies())extendedUntil=at+10000;
             if(lab&&!pendingId.isEmpty()){
+                if(!extended&&input.codePointCount(0,input.length())>PhoneCodexProtocol.SHORT_HANDOFF)
+                    return result.put("error","unsupported");
                 if("pending".equals(handoffPhase))phase("accepted");
                 result.put("id",pendingId).put("input",input);
             }

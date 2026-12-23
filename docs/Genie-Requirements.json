@@ -3912,11 +3912,11 @@
             },
             {
               "id": "R-DEV-LIVE-TOOL",
-              "request": "Prove a live model can invoke a local emoji display tool during speech, separately from delegated actions. Support explicit display of text and ending the current Live session. Indicate real tool execution separately from model claims. Distinguish a turn with no tool call from unavailable tools. Do not replay an attempted action.",
-              "progress": 88,
+              "request": "Prove a live model can invoke a local emoji display tool during speech, separately from delegated actions. Support explicit display of text and ending the current Live session. Indicate real tool execution separately from model claims. Distinguish a turn with no tool call from unavailable tools. Do not replay an attempted action. Preserve multi-part requests without acting on a truncated prefix. Distinguish input beyond the negotiated limit from an invalid action.",
+              "progress": 91,
               "quality": "test",
               "priority": 0,
-              "note": "Previously a confirmed local emoji and a paired reply worked, but later empty turns could show a misleading tool error. A single recheck stays within the original isolated task and deadline. No implicit escalation, hangup on retry or repeat of a tool attempt. Synthetic checks cover recovery, idle completions, failed turns, interruption, rejection and stale calls. Verify corrected routing and audible receipts on a physical phone."
+              "note": "Physical testing distinguished local effects from a paired reply. A single recheck stays inside an isolated task and never repeats an attempted action. New readers and phones negotiate up to 1,600 Unicode code points per explicit handoff. Older readers retain 400. Synthetic tests verify complete delivery, overflow rejection, stale leases, voice status and replay. Verify a long spoken request after both endpoints upgrade."
             },
             {
               "id": "R-DEV-LIVE-LAB",

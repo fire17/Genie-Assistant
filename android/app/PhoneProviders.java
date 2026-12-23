@@ -778,6 +778,7 @@ final class PhoneProviders {
         void event(String type,String value);
         boolean emoji(String tool,String emoji);
         boolean pairedReplies();
+        boolean longHandoff();
         default boolean autoLab(){return false;}
     }
     private final class DevCall extends CatCall {
@@ -801,6 +802,7 @@ final class PhoneProviders {
         @Override void open(String sdp)throws IOException {
             adapter.live(owner,model,sdp,null,state,this::receive,new PhoneCodexProtocol.DevEmoji(){
                 public boolean pairedReplies(){return listener.pairedReplies();}
+                public boolean longHandoff(){return listener.longHandoff();}
                 public boolean autoLab(){return listener.autoLab();}
                 public boolean show(String tool,String value)throws Exception{return DevCall.this.emoji(tool,value);}
             });

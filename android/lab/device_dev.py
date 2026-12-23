@@ -23,6 +23,8 @@ ERRORS=set('inactive unavailable denied blocked busy stale oversize timeout fail
 MAGIC=re.compile(r'magic[.](?:poll|ack[.][a-f0-9]{16}[.][a-f0-9]{16}|tune[.][a-f0-9]{16}[.](?:[1-9]|[1-5][0-9]|6[0-4])[.](?:[89]|[1-3][0-9]|4[0-8])[.][01])')
 LAB_POLL='lab.poll'
 HANDOFF_POLL='handoff.poll'
+LONG_HANDOFF='handoff.extended'
+HANDOFF_READS=(HANDOFF_POLL,LONG_HANDOFF)
 CAPTION_POLL='caption.poll'
 LIVE_POLL='caption.live'
 LIVE_ACK=re.compile(r'caption[.]live[.]ack[.]([0-9a-f]{16})')
@@ -83,7 +85,7 @@ def talk_upload(op):
 
 
 def scoped(op):
-    return (bool(MAGIC.fullmatch(op)) or op in (LAB_POLL,HANDOFF_POLL,CAPTION_POLL,LIVE_POLL) or bool(CAPTION_ACK.fullmatch(op) or LIVE_ACK.fullmatch(op))
+    return (bool(MAGIC.fullmatch(op)) or op in (LAB_POLL,*HANDOFF_READS,CAPTION_POLL,LIVE_POLL) or bool(CAPTION_ACK.fullmatch(op) or LIVE_ACK.fullmatch(op))
             or lab_reply(op) or handoff_reply(op) or is_bulletin(op) or is_readout(op)
             or op=='talk.stop' or bool(TALK_PLAY.fullmatch(op) or talk_upload(op)))
 
@@ -169,10 +171,10 @@ def project(op,value):
         else:require('role' not in value)
         return out
     if op.startswith('caption.'):require(CAPTION_ACK.fullmatch(op) or LIVE_ACK.fullmatch(op))
-    if op==HANDOFF_POLL:
+    if op in HANDOFF_READS:
         require(value.get('ok') is True)
         if 'id' not in value and 'input' not in value:return dict(ok=True)
-        require(type(value.get('id')) is str and LAB_ID.fullmatch(value['id']) and plain(value.get('input'),400))
+        require(type(value.get('id')) is str and LAB_ID.fullmatch(value['id']) and plain(value.get('input'),1600 if op==LONG_HANDOFF else 400))
         return dict(ok=True,id=value['id'],input=value['input'])
     if op.startswith('respond.'):require(handoff_reply(op))
     if op==LAB_POLL:
@@ -198,7 +200,9 @@ def project(op,value):
             if type(value.get('labTalk')) is bool:out['labTalk']=value['labTalk']
             if value.get('readout') is True:out['readout']=True
             if value.get('liveCaptions') is True:out['liveCaptions']=True
-            if value.get('handoff') is True:out['handoff']=True
+            if value.get('handoff') is True:
+                out['handoff']=True
+                if value.get('longHandoff') is True:out['longHandoff']=True
             if value.get('lab') is True:out['lab']=True
             if type(value.get('bulletin')) is bool:out['bulletin']=value['bulletin']
             for field in ('devAttempt','devStep','firstPreviewMs','lastFinalMs','lastTaskMs','lastEmojiMs'):
@@ -300,7 +304,7 @@ class ArrivalTimes:
                 self.at.pop('firstPreviewMs',None)
                 self.at.pop('lastFinalMs',None)
             key='lastFinalMs' if data['done'] else 'firstPreviewMs'
-        elif op==HANDOFF_POLL:key='lastTaskMs'
+        elif op in HANDOFF_READS:key='lastTaskMs'
         elif op==LAB_POLL:key='lastEmojiMs'
         else:return
         if self.ids.get(key)!=uid:
@@ -331,6 +335,7 @@ class Session:
         self.caption_expected=None
         self.caption_consumed=None
         self.handoff_capable=False
+        self.long_handoff_capable=False
         self.handoff_expected=None
         self.handoff_consumed=None
         self.lab_capable=False
@@ -393,7 +398,8 @@ class Session:
             if not self.caption_capable or not ack or ack[1]!=self.caption_expected:return dict(error='stale')
             self.caption_consumed=self.caption_expected
             self.caption_expected=None
-        if op==HANDOFF_POLL and not self.handoff_capable:return dict(error='unsupported')
+        if op in HANDOFF_READS and not self.handoff_capable:return dict(error='unsupported')
+        if op==LONG_HANDOFF and not self.long_handoff_capable:return dict(error='unsupported')
         if op.startswith('respond.'):
             if not self.handoff_capable or not handoff_reply(op) or op.split('.')[1]!=self.handoff_expected:
                 return dict(error='stale')
@@ -441,6 +447,7 @@ class Session:
                 if not self.live_capable:self.live_expected=None
                 if not self.caption_capable:self.caption_expected=None
                 self.handoff_capable=data.get('handoff') is True
+                self.long_handoff_capable=self.handoff_capable and data.get('longHandoff') is True
                 if not self.handoff_capable:self.handoff_expected=None
                 self.bulletin_capable=data.get('bulletin') is True
                 self.lab_capable=data.get('lab') is True
@@ -455,7 +462,7 @@ class Session:
                 # Do not retain input. A preview never authorizes an ACK or a tool.
                 if data['id']==self.caption_consumed:return dict(ok=True)
                 if data['done']:self.caption_expected=data['id']
-            elif op==HANDOFF_POLL:
+            elif op in HANDOFF_READS:
                 self.handoff_expected=data.get('id')
                 if self.handoff_expected and self.handoff_expected==self.handoff_consumed:
                     self.handoff_expected=None
@@ -494,7 +501,7 @@ async def watch_connection(conn,directory,owns,update=None):
             target=session
             require(owns())
             if op=='status':
-                result=dict(state='active',session=target.generation,magicRelay=True,readoutRelay=True,talkRelay=True,labRelay=True,handoffRelay=True,captionRelay=True,liveCaptionRelay=True) if target and target.open else dict(state='waiting')
+                result=dict(state='active',session=target.generation,magicRelay=True,readoutRelay=True,talkRelay=True,labRelay=True,handoffRelay=True,longHandoffRelay=True,captionRelay=True,liveCaptionRelay=True) if target and target.open else dict(state='waiting')
             elif op in UPDATES:
                 # Independent of the optional UI-sharing lease, no access to its stream.
                 require(scope is None and update)
@@ -572,7 +579,9 @@ async def request(root,op,body=None,*,scope=None):
                 if reply.get('readoutRelay') is True:status['readoutRelay']=True
                 if reply.get('captionRelay') is True:status['captionRelay']=True
                 if reply.get('liveCaptionRelay') is True:status['liveCaptionRelay']=True
-                if reply.get('handoffRelay') is True:status['handoffRelay']=True
+                if reply.get('handoffRelay') is True:
+                    status['handoffRelay']=True
+                    if reply.get('longHandoffRelay') is True:status['longHandoffRelay']=True
                 if reply.get('labRelay') is True:status['labRelay']=True
                 return status
             return dict(state=reply['state'])
@@ -798,6 +807,7 @@ async def main():
     result.pop('captionRelay',None)
     result.pop('liveCaptionRelay',None)
     result.pop('handoffRelay',None)
+    result.pop('longHandoffRelay',None)
     result.pop('labRelay',None)
     print(json.dumps(result,separators=(',',':')))
     return int('error' in result or result.get('ok') is False)
