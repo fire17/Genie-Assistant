@@ -4077,7 +4077,7 @@
               "progress": 90,
               "quality": "good",
               "priority": 0,
-              "note": "The paired foreground phone accepted a bounded bulletin during Live on build 291. Check visibility and dismissal across rotations."
+              "note": "Build 291 accepted a foreground Live bulletin. Packaged checks in both directions cover readable text during audio settings, dismissal, moving the dock and restoring controls after a dialog disappears. Verify these transitions on the paired phone."
             },
             {
               "id": "R-DEV-LAB-TALK",

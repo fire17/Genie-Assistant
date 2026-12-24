@@ -83,6 +83,13 @@
  function clearBulletin(){
   clearTimeout(bulletinTimer);delete bulletin.dataset.talk;bulletin.remove();update.textContent=''
  }
+ // Keep one notice on the same expiry clock, including when audio options
+ // are open. In that case it belongs in the tray's scrollable content.
+ function placeBulletin(){
+  if(expanded){
+   if(bulletin.parentNode!==tray){tray.prepend(bulletin);tray.scrollTop=0}
+  }else if(bulletin.parentNode!==bar)bar.append(bulletin)
+ }
  dismiss.onclick=e=>{if(local(e))clearBulletin()};
  window.genieDevBulletin=message=>{
   if(talking)return false;
@@ -93,7 +100,7 @@
   clearBulletin();
   dismiss.setAttribute('aria-label',t('סגירת עדכון פיתוח','Dismiss development update'));
   bulletin.replaceChildren(make('strong',null,t('עדכון פיתוח','Development update')),update,dismiss);
-  bar.append(bulletin);update.textContent=text;
+  placeBulletin();update.textContent=text;update.scrollTop=0;
   bulletinTimer=setTimeout(clearBulletin,10000);
   return true
  };
@@ -540,7 +547,12 @@
   if(dialogs.length)live?.stop();
   const top=dialogs[dialogs.length-1],header=top?.id==='jerryLive'&&top.querySelector('header');
   const parent=header||top||document.body;
-  if(bar.parentNode!==parent)parent.prepend(bar)
+  if(bar.parentNode!==parent){
+   parent.prepend(bar);
+   // Only watch removals while hosted by a modal. Inbox and transcript
+   // rendering can otherwise create thousands of unrelated child changes.
+   sessionWatch?.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open'],childList:!!top})
+  }
  }
  function renderBar(){
   if(!running())return place();
@@ -553,6 +565,7 @@
   toggle.setAttribute('aria-label',t('שמע משותף','Shared audio')+' · '+(selected.map(label).join(', ')||t('כבוי','Off')));
   toggle.textContent=state==='active'?(selected.length?t('שמע ','Audio ')+selected.length:t('שקט','Off')):'…';
   tray.hidden=!expanded;
+  const notice=bulletin.isConnected;
   if(expanded){
    tray.replaceChildren(make('strong',null,liveApp?t('חלון ג׳יני בשיתוף','Sharing the Genie window'):status()));
    if(canTalk&&state==='active'){
@@ -576,6 +589,7 @@
    }
    tray.append(make('small',null,selected.length?t('אפשר להפעיל מחדש רק בשיתוף חדש.','Start a new session to turn audio back on.'):t('אין שיתוף שמע','No audio shared')))
   }
+  if(notice)placeBulletin();
   place()
  }
  function stopSharing(){
@@ -619,8 +633,10 @@
   renderBar()
  };
  function observeSession(){
-  sessionWatch=new MutationObserver(place);
-  sessionWatch.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+  // Removing an open modal directly doesn't change its open attribute.
+  sessionWatch=new MutationObserver(changes=>{
+   if(!bar.isConnected||changes.some(c=>c.type==='attributes'))place()
+  });
   if(!continuous)timer=setTimeout(stopSharing,15*60000)
  }
  function startSharing(e,choices){

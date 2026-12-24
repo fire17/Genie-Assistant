@@ -1,5 +1,21 @@
 [
   {
+    "version": 321,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "עדכוני הפיתוח נשארים קריאים גם כשאפשרויות השמע פתוחות. סרגל השיתוף חוזר אחרי סגירת חלון."
+      ],
+      "en": [
+        "Development updates stay readable with audio settings open. Sharing controls return when a dialog closes."
+      ]
+    }
+  },
+  {
     "version": 320,
     "stage": "development",
     "title": {

@@ -98,6 +98,7 @@ async function check(browser,html,width,height,dir){
   await p.evaluate(()=>genieDevTalk('playing'));
   assert(!await p.evaluate(()=>genieDevBulletin('overlap')));
   await fits(bulletin);await fits(cut);
+  await audio.tap();await fits(cut);await audio.tap();await fits(cut);
   await cut.evaluate(b=>b.click());assert.equal(await cut.count(),1);
   await cut.tap();assert.equal(await bulletin.count(),0);
   await p.evaluate(()=>{genieDevTalk('playing');genieDevTalk('played')});
@@ -108,6 +109,29 @@ async function check(browser,html,width,height,dir){
   assert.equal(await bulletin.locator('b').count(),0);
   assert.equal(await bulletin.locator('bdi').innerText(),'<b>אישור</b>');
   await fits(bulletin);await p.locator('#deviceDevDismiss').tap();assert.equal(await bulletin.count(),0);
+  // Audio controls and progress share the same space. Keep both usable,
+  // including when a notice arrives after the tray was opened.
+  const foreground=()=>bulletin.locator('bdi').evaluate(b=>{
+   const r=b.getBoundingClientRect();
+   return r.height>0&&document.elementFromPoint(r.x+5,r.y+5)===b
+  });
+  await audio.tap();
+  assert(await p.evaluate(()=>genieDevBulletin('עדכון · '+('A'.repeat(148)))));
+  await fits(bulletin);assert(await foreground());
+  await audio.tap();assert(await foreground());
+  await audio.tap();assert(await foreground());
+  assert(await p.evaluate(()=>genieDevBulletin('Replacement')));
+  assert.equal(await bulletin.locator('bdi').innerText(),'Replacement');
+  await p.locator('#deviceDevDismiss').tap();assert.equal(await bulletin.count(),0);
+  await talk.tap();assert.equal(await talk.getAttribute('aria-checked'),'false');await talk.tap();await audio.tap();
+  await p.evaluate(()=>{
+   const dialog=document.createElement('dialog');dialog.id='fixtureModal';document.body.append(dialog);dialog.showModal()
+  });
+  await p.locator('#fixtureModal #deviceDevBar').waitFor();
+  await p.evaluate(()=>document.querySelector('#fixtureModal').remove());
+  await p.locator('body > #deviceDevBar').waitFor();
+  assert(await p.evaluate(()=>genieDevBulletin('Back')));
+  assert(await foreground());await p.locator('#deviceDevDismiss').tap();
   await el('Open').tap();await el('Card').waitFor();
   assert.equal(await p.evaluate(()=>fixture.starts.length),0);
   assert.equal(await el('Video').count(),0);assert.equal(await el('Lab').count(),0);
@@ -266,6 +290,7 @@ async function check(browser,html,width,height,dir){
   const bar=p.locator('#deviceDevBar');
   assert(await p.evaluate(()=>genieDevBulletin('בדיקה • '+('A'.repeat(150)))));
   await fits(bulletin);await fits(bar);await fits(el('Tool'));await fits(el('Agent'));await el('Dock').tap();await fits(bar);await fits(bulletin);
+  await audio.tap();assert(await foreground());await audio.tap();assert(await foreground());
   await p.evaluate(()=>genieDeviceDevState('waiting'));
   assert.equal(await bulletin.count(),0);assert(!await p.evaluate(()=>genieDevBulletin('hidden')));
   assert.equal(await el('Proofs').count(),0);assert.deepEqual(await p.evaluate(()=>fixture.stops),[first.id,second.id]);

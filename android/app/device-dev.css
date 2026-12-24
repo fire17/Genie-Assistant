@@ -144,10 +144,15 @@ dialog #deviceDevBar #deviceDevLiveOpen,#jerryLive #deviceDevBar #deviceDevLiveO
  padding:8px 10px;padding-inline-end:4px;border-radius:16px;text-align:start;
  color:#f4fbff;background:linear-gradient(120deg,#173748,#262741);
  box-shadow:inset 0 0 0 1px #9ffde755,0 4px 16px #04102159;
- font:500 13px/1.35 Heebo,system-ui,sans-serif;pointer-events:none
+ font:500 13px/1.35 Heebo,system-ui,sans-serif;pointer-events:auto
 }
+#deviceDevBar #deviceDevTray #deviceDevBulletin{
+ position:static;width:100%;min-width:0;box-shadow:inset 0 0 0 1px #9ffde755
+}
+#deviceDevBar #deviceDevTray #deviceDevBulletin button{justify-content:center;padding:0}
+#deviceDevTray:has(#deviceDevBulletin){grid-template-columns:minmax(0,1fr)}
 #deviceDevBulletin strong{color:#a7fff0;font-size:11px;letter-spacing:.02em}
-#deviceDevBulletin bdi{grid-column:1;overflow-wrap:anywhere;white-space:normal;unicode-bidi:isolate}
+#deviceDevBulletin bdi{grid-column:1;overflow-wrap:anywhere;white-space:normal;unicode-bidi:isolate;max-height:28dvh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 #deviceDevTalkNotice{display:block;color:#c6d5e8;font:400 12px/1.4 Heebo,system-ui,sans-serif}
 #deviceDevTray #deviceDevTalk[aria-checked=true] span{color:#a7fff0}
 #deviceDevBulletin[data-talk]{background:linear-gradient(120deg,#103e47,#292746)}
