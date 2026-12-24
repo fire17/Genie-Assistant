@@ -1,5 +1,21 @@
 [
   {
+    "version": 320,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "אפשר לבדוק ולצרף לדיווח בניעור פעולות ושגיאות מהדקה האחרונה"
+      ],
+      "en": [
+        "Review and optionally attach recent actions and errors to a shake report"
+      ]
+    }
+  },
+  {
     "version": 319,
     "stage": "development",
     "title": {

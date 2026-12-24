@@ -12,10 +12,10 @@ try{
  assert(!fs.readFileSync('docs/demo/index.html','utf8').includes('window.genieLab='))
 }finally{fs.rmSync(folder,{recursive:true,force:true})}
 function fixture(){
- window.armed=false;window.transfers=[];window.events=[];window.waiting=[];
+ window.armed=false;window.timing=true;window.transfers=[];window.events=[];window.waiting=[];
  const account='4'.repeat(64),peer='a'.repeat(64);
  window.GenieHost={pinChat(){},leaveChatTask(){},overlay:()=>false,selected:()=>false,paired:()=>false,
-  overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',
+  overlayAllowed:()=>false,lineMode:()=>'off',homeAccess:()=>false,sharingHealth:()=>false,linkState:()=>'offline',storyEnabled:()=>timing,story(){},
   linkHealth(){},shareHealth(){},send(){},listen(){},realtime(){},chatTask:()=>true,labMotion:()=>true,labArm(value){window.armed=value},
   friendRequest(id,q){queueMicrotask(()=>friendReply(id,'{}'))},
   labFrame(id){
@@ -95,6 +95,8 @@ function fixture(){
   await p.waitForFunction(()=>document.querySelector('.labPlayer video').currentTime>0);
   assert(await p.evaluate(()=>document.querySelector('.labPlayer canvas').width===180));
   assert.equal(await p.evaluate(()=>transfers.length),0);
+  const include=chat.getByRole('checkbox',{name:'Include recent activity'});
+  assert.equal(await include.isChecked(),false);
   await tap('Change');await chat.locator('textarea').fill('Example feedback');
   await tap('Send to Lab');await chat.getByText('Waiting to send').waitFor();
   assert.equal(await p.evaluate(()=>transfers.length),0);
@@ -104,6 +106,66 @@ function fixture(){
   await chat.getByText('Delivered to Lab').waitFor();
   const sent=await p.evaluate(()=>transfers);
   assert.equal(sent.length,1);assert(sent[0].size>100);assert.equal(sent[0].text,'Genie Lab v1 Change\nExample feedback');
+  async function shakeReview(){
+   await p.evaluate(()=>genieLab.shake());
+   await p.waitForFunction(()=>document.querySelector('.labDone:enabled'));
+   await tap('Finish and review');await chat.locator('.labPlayer canvas').waitFor()
+  }
+  await tap('Back');
+  await p.evaluate(()=>{
+   // The original error is too old for the report. None of its text can survive.
+   const past=performance.now()-61000;
+   performance.now=()=>past;genieLab.story('connection','event');delete performance.now
+  });
+  await p.tap('#inboxMore');await p.locator('#menu').waitFor();
+  await p.mouse.click(30,360);await p.locator('#menu').waitFor({state:'hidden'});
+  await p.evaluate(()=>{
+   const marker=document.createElement('span');
+   marker.setAttribute('data-private','');marker.textContent='private data';document.body.append(marker);
+   genieLab.story('timeout','event');marker.remove();
+   genieLab.story('unrecognized private ID','event');
+   genieLab.story('script_error','event');
+   genieLab.story('clipped','signal')
+  });
+  await shakeReview();
+  await chat.locator('summary').tap();
+  const preview=await chat.locator('.labContext p').innerText();
+  assert.match(preview,/Tapped menu/);assert.match(preview,/Interface error/);assert.match(preview,/Clipped control/);
+  assert.doesNotMatch(preview,/private|Request timed out|Connection error|Example|1234/);
+  assert.match(preview,/Actions/);
+  await include.check();
+  await chat.locator('textarea').fill('w'.repeat(2000));await tap('Send to Lab');
+  await chat.getByText(/Shorten your note/).waitFor();
+  assert.equal(await p.evaluate(()=>transfers.length),1);
+  await chat.locator('textarea').fill('See activity');await tap('Send to Lab');
+  await p.waitForFunction(()=>transfers.length===2);
+  assert.equal(await p.evaluate(()=>transfers[1].text),'Genie Lab v1 Bug\nSee activity\n\n'+preview);
+  await tap('Back');
+  await p.evaluate(()=>{
+   genieLab.story('timeout','event');
+   for(let i=0;i<12;i++)genieLab.story(i%2?'delay':'recovered','signal')
+  });
+  await shakeReview();await include.check();
+  const bounded=await chat.locator('.labContext p').innerText();
+  assert.equal(bounded.split('\n').length,9);assert.doesNotMatch(bounded,/Request timed out|Clipped control/);
+  await p.evaluate(()=>window.timing=false);await tap('Send to Lab');
+  await chat.getByText('Sharing is off. Activity removed.').waitFor();
+  assert.equal(await include.isChecked(),false);
+  await tap('Discard');await tap('Back');await shakeReview();
+  assert.equal(await chat.locator('.labContext').count(),0);
+  await tap('Discard');await tap('Back');
+  await p.evaluate(()=>{
+   window.timing=true;document.getElementById('stage').dir='rtl';
+   genieLab.story('script_error','event');genieLab.story('link_pause','event');genieLab.story('delay','signal')
+  });
+  await p.evaluate(()=>genieLab.shake());
+  await p.waitForFunction(()=>document.querySelector('.labDone:enabled'));
+  await p.locator('.labDone').tap();await chat.locator('summary').tap();
+  const rtl=await chat.locator('.labContext p').innerText();
+  assert.match(rtl,/הפעולה מתעכבת/);assert.doesNotMatch(rtl,/שגיאה בממשק/);
+  await p.evaluate(()=>document.getElementById('stage').dir='ltr');
+  await chat.locator('footer .labSecondary').tap();
+  assert.equal(await p.evaluate(()=>transfers.length),2);
   await gear();await chat.locator('select').last().selectOption('review');
   await p.getByRole('switch',{name:/Test Lab/}).tap();await tap('Back');
   const arrive=n=>p.evaluate(n=>{
@@ -135,7 +197,7 @@ function fixture(){
   await p.evaluate(()=>deviceEvent('resume',''));assert.equal(await p.evaluate(()=>armed),false);
   assert.equal(await p.locator('.labFace').count(),0);
   assert.deepEqual(errors,[]);
-  console.log('Lab gesture opt-in, screen + microphone, ink tools, review, offline queue, manual and temporary routing, revocation and reload passed')
+  console.log('Lab gesture opt-in, screen + microphone, ink tools, review, optional private-safe activity, offline queue, manual and temporary routing, revocation and reload passed')
  }catch(e){
   if(process.env.LAB_DEBUG)await p.screenshot({path:process.env.LAB_DEBUG});console.error((await chat.innerText()).slice(0,350));throw e
  }finally{await browser.close()}

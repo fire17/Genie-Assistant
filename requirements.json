@@ -3240,10 +3240,10 @@
             {
               "id": "R-LAB-CONTEXT",
               "request": "Include recent Genie screens, UI actions, app events, errors and monitoring signals from just before a shake in the Lab report. Let the user review and exclude this diagnostic context before sending. Respect private screens and opt-outs.",
-              "progress": 0,
-              "quality": "unrated",
+              "progress": 93,
+              "quality": "verified",
               "priority": 2,
-              "note": "Deferred until the device development loop is working reliably. Use a short, bounded local history and exclude message content, credentials and raw logs. Retain the existing recording and explicit Send step."
+              "note": "With shake and screen timing enabled, review up to eight fixed labels from the last minute. Android package tests cover private screen exclusion, expiry, timing revocation, English and Hebrew previews, optional inclusion, explicit submission and offline delivery. Verify real sensor timing and monitor events on a physical phone."
             },
             {
               "id": "R416",

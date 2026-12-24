@@ -32,6 +32,7 @@ if(devicePage==='welcome'){
 // contact IDs or event targets ever leave the renderer.
 function deviceStory(name,kind='event'){
  try{GenieHost.story?.(kind,name)}catch{}
+ try{window.genieLab?.story(name,kind)}catch{}
 }
 let inboxQuery=false,mailPickers=0;
 function storyRoute(){

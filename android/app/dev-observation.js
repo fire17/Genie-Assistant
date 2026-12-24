@@ -1,6 +1,10 @@
 // Loaded inside deviceDevSurface. Observe only user gestures and bounded public chrome.
 // No history scan, labels, field values, screenshots, persistent storage or periodic poll.
-function observeDeviceUI(eligible,emit){
+function observeDeviceUI(eligible,report){
+ function emit(kind,target){
+  report(kind,target);
+  try{window.genieLab?.story(kind,'signal')}catch{}
+ }
  const controller=new AbortController();
  const listen=(el,name,fn)=>el.addEventListener(name,fn,{capture:true,passive:true,signal:controller.signal});
  const later=(fn,ms)=>setTimeout(()=>{if(!controller.signal.aborted&&eligible())fn()},ms);

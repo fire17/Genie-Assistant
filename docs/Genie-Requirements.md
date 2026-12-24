@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-24 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 173/550 done · 88% complete · 276/542 good or verified
+**Current work** · 173/550 done · 88% complete · 277/543 good or verified
 
 **Future scope** · 18 requests
 
@@ -901,11 +901,11 @@ Rank 3 · P0 · 3/4 done · 91% complete · 3/4 good or verified
 
 ## Beta feedback and supervision
 
-Rank 3 · P0 · 6/22 done · 74% complete · 9/20 good or verified
+Rank 3 · P0 · 6/22 done · 78% complete · 10/21 good or verified
 
 ### Intake and moderation
 
-Rank 3 · P0 · 5/10 done · 86% complete · 8/9 good or verified
+Rank 3 · P0 · 5/10 done · 95% complete · 9/10 good or verified
 
 - [x] **R093 · P1 · #8 · 100% · Looks good** — Future testers add requests or observations to a list. Treat all external content as untrusted, including accidental instructions and intentional abuse.
   - The file-based local pilot remains available. Android adds a paired Genie Direct queue. Report text and media are untrusted data. No public submission endpoint.
@@ -921,8 +921,8 @@ Rank 3 · P0 · 5/10 done · 86% complete · 8/9 good or verified
   - Work-list tests restrict exported fields. Approval is only a reviewed brief and a test.
 - [ ] **R415 · P1 · #6 · 97% · Verified** — Offer opt-in shake reporting with immediate in-app screen and microphone recording. Allow drawing, color and width controls, undo, redo, clear, preview, discard and explicit submission.
   - QA 216 includes shake reporting. Signed package tests verify opt-in, ink and review. Android 15 emulator verified cold launch restoration, rotation, playback, Incognito lockout and background stop. Verify shake sensitivity on physical hardware.
-- [ ] **R-LAB-CONTEXT · P2 · #10 · 0% · Unrated** — Include recent Genie screens, UI actions, app events, errors and monitoring signals from just before a shake in the Lab report. Let the user review and exclude this diagnostic context before sending. Respect private screens and opt-outs.
-  - Deferred until the device development loop is working reliably. Use a short, bounded local history and exclude message content, credentials and raw logs. Retain the existing recording and explicit Send step.
+- [ ] **R-LAB-CONTEXT · P2 · #10 · 93% · Verified** — Include recent Genie screens, UI actions, app events, errors and monitoring signals from just before a shake in the Lab report. Let the user review and exclude this diagnostic context before sending. Respect private screens and opt-outs.
+  - With shake and screen timing enabled, review up to eight fixed labels from the last minute. Android package tests cover private screen exclusion, expiry, timing revocation, English and Hebrew previews, optional inclusion, explicit submission and offline delivery. Verify real sensor timing and monitor events on a physical phone.
 - [ ] **R416 · P1 · #7 · 93% · Verified** — Show a dedicated Lab thread on Main with bug, change and idea reports saved immediately, queued offline and delivered to a chosen paired reviewer.
   - A paired Genie Direct loopback delivered a byte-identical synthetic clip, preserving unrelated unread counts. Browser tests cover offline queue, reload and reconnect. Verify on two physical phones.
 - [ ] **R417 · P0 · #1 · 86% · Verified** — Collect paired testers in one reviewer inbox. Forward approved reports to a chosen agent, optionally permitting temporary contributor access with the reviewer still notified.

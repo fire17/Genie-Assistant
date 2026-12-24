@@ -14,7 +14,8 @@ window.genieLab=(()=>{
  });
  let view='',url,limit=30,editing,shown,expiry;
  const queue=labOutbox(changed,()=>warn(l('לא ניתן לשמור במכשיר','Couldn’t save on this device')));
- const capture=labCapture(host,l,(clip,seconds,poster)=>compose({clip,seconds,poster}),warn);
+ const capture=labCapture(host,l,(clip,seconds,poster,context)=>compose({clip,seconds,poster,context}),warn);
+ const history=labContext(host,l,capture.safe);
  const pref=()=>'genie.lab.shake.v1.'+queue.data.id;
  const enabled=()=>!queue.data.loading&&localRead(pref(),false)===true&&host.labMotion();
  let armed=false;
@@ -36,7 +37,7 @@ window.genieLab=(()=>{
  function changed(){
   window.genieBeta?.account(queue.data.id);
   const next=enabled();
-  if(next!==armed){host.labArm(next);armed=next}
+  if(next!==armed){host.labArm(next);armed=next;history.arm(next)}
   if(!active&&stage.classList.contains('in-chat')&&(!queue.data.loading||by('chatRows').querySelector('.labFace')))makeList();
   if(view==='chat')render()
  }
@@ -205,13 +206,30 @@ window.genieLab=(()=>{
   body.append(tabs,input,node('small','labHint',data.clip?
    l('בדקו שלא הוקלט מידע פרטי. הציורים אינם מסתירים פריימים קודמים.','Check for private details. Drawing over a frame won’t hide earlier frames.'):
    l('נא להשמיט סיסמאות ומידע פרטי.','Leave out passwords and private details.')));
+  const include=node('input');
+  if(data.context&&history.allowed()){
+   const box=node('div','labContext'),details=node('details'),label=node('label');
+   include.type='checkbox';include.onchange=()=>{if(include.checked)details.open=true};
+   label.append(include,l('צירוף הפעילות האחרונה','Include recent activity'));
+   details.append(node('summary','',l('מה יצורף לדיווח?','Preview activity')),node('p','',data.context));
+   box.append(label,details);body.append(box)
+  }
   const bar=node('footer'),recipient=destination(),config=s.config;
   const send=btn(recipient?l('שליחה למעבדה','Send to Lab'):l('שמירה מקומית','Save on phone'),'labPrimary',async()=>{
    if(editing!==data||s!==queue.data||send.disabled)return;
    if(s.loading||config!==s.config||recipient!==destination())return warn(l('היעד השתנה. בדקו את החיבור','Destination changed. Check your Lab settings.'));
+   let text=input.value.trim();
+   if(include.checked){
+    if(!enabled()||!history.allowed()){
+     include.checked=false;include.disabled=true;
+     return warn(l('השיתוף כבוי. הפעילות הוסרה.','Sharing is off. Activity removed.'))
+    }
+    text=[text,data.context].filter(Boolean).join('\n\n');
+    if(text.length>input.maxLength)return warn(l('קצרו את הדיווח או הסירו את הפעילות.','Shorten your note or uncheck recent activity.'))
+   }
    send.disabled=true;
    try{
-    await queue.submit(data.type,input.value,data.clip,data.seconds);
+    await queue.submit(data.type,text,data.clip,data.seconds);
     if(editing===data)open()
    }catch{warn(l('לא ניתן לשמור את הדיווח','Couldn’t save this report'));send.disabled=false}
   });
@@ -232,6 +250,7 @@ window.genieLab=(()=>{
    label.append(field);body.append(label)
   }
   line(l('ניעור לדיווח','Shake to report'),l('ניעור יפעיל מיד הקלטה של מסך ג׳יני והמיקרופון עד 90 שניות. יציאה מבטלת. רק אתם שולחים לאחר בדיקה.','Shaking starts recording Genie’s screen and microphone for up to 90 seconds. Leaving cancels capture. Review before you send.'));
+  body.append(node('p','labHint',l('כשתזמון מסכים פעיל, אפשר לבדוק ולצרף מסכים, פעולות ושגיאות מהדקה שלפני הניעור. בלי תוכן הודעות.','With screen timing on, you can review and attach screens, actions and errors from the last minute. Activity excludes message content.')));
   toggle(l('הפעלה בניעור','Record on shake'),enabled(),async on=>{
    if(on){
     try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(t=>t.stop())}
@@ -267,7 +286,7 @@ window.genieLab=(()=>{
   if(Number.isFinite(nextExpiry))expiry=setTimeout(()=>{if(view==='settings')settings()},nextExpiry+10)
  }
  function account(id){
-  if(queue.data&&queue.data.id!==(id||'local'))close();
+  if(queue.data&&queue.data.id!==(id||'local')){history.clear();close()}
   queue.account(id)
  }
  panel.oncancel=e=>{e.preventDefault();back()};
@@ -287,10 +306,10 @@ window.genieLab=(()=>{
    const s=queue.data;
    return !!peer&&!!account&&s?.id===account&&!s.loading&&Array.isArray(s.config.testers)&&s.config.testers.includes(peer)
   },
-  refresh:queue.refresh,pause:capture.cancel,frame:capture.frame,
+  refresh:queue.refresh,pause(){history.clear();capture.cancel()},frame:capture.frame,story:history.story,
   // Restoring preferences can beat Android’s page-ready check on cold launch.
   // Reapply the current account’s choice once the native host accepts calls.
-  resume(){armed=enabled();host.labArm(armed);queue.refresh()},
-  shake(){if(enabled()&&!panel.open&&!capture.active())capture.begin()}}
+  resume(){armed=enabled();history.arm(armed);host.labArm(armed);queue.refresh()},
+  shake(){if(enabled()&&!panel.open&&!capture.active())capture.begin(history.freeze)}}
 })();
 // End of phone Lab.

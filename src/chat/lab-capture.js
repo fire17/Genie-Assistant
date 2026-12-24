@@ -57,7 +57,7 @@ function labCapture(host,l,review,warn){
       if(session!==s)return;
       if(!s.stopped)stop(true);
       session=null;
-      if(!s.cancel&&!document.hidden&&s.bytes)review(new Blob(s.parts,{type:'video/webm'}),Math.max(1,Math.round((performance.now()-s.start)/1000)),s.poster);
+      if(!s.cancel&&!document.hidden&&s.bytes)review(new Blob(s.parts,{type:'video/webm'}),Math.max(1,Math.round((performance.now()-s.start)/1000)),s.poster,s.context);
       else if(!s.cancel)warn(l('לא נשמרה הקלטה','No recording captured'))
      };
      recorder.start(500);
@@ -139,10 +139,11 @@ function labCapture(host,l,review,warn){
   const observer=new ResizeObserver(resize);observer.observe(layer);
   s.release=()=>observer.disconnect()
  }
- async function begin(){
+ async function begin(beforeShake){
   if(session)return;
   if(!safe())return warn(l('ההקלטה מושבתת במסך פרטי או מוגן','Recording is unavailable on private or protected screens'));
   const s=session={canvas:node('canvas'),parts:[],bytes:0};
+  if(beforeShake)try{s.context=beforeShake()}catch{}
   editor(s);
   try{
    const mic=await navigator.mediaDevices.getUserMedia({audio:true});
@@ -156,5 +157,5 @@ function labCapture(host,l,review,warn){
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop(true)});
  window.addEventListener('pagehide',()=>stop(true));
- return {begin,frame,cancel:()=>stop(true),active:()=>!!session}
+ return {begin,frame,safe,cancel:()=>stop(true),active:()=>!!session}
 }
