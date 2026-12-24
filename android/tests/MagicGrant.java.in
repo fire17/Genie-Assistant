@@ -1,0 +1,96 @@
+// The check inserts PhoneProviders.MagicCall verbatim. Hold the UI queue
+// across opt-in, revocation and restart without a device or provider.
+package io.akeyo.genie.qa;
+import java.io.IOException;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.*;
+import org.json.JSONObject;
+
+final class MagicGrant {
+    static class android {static class os {static class SystemClock {static long elapsedRealtime(){return 1;}}}}
+    static class GenieSurface {
+        GenieSurface devPage=this;
+        Object devLive;
+        boolean base(){return true;}
+        boolean releaseReady(){return true;}
+        String getBaseContext(){return "activity";}
+    }
+    static class DeviceDev {static GenieSurface surface(long lease){return new GenieSurface();}}
+    static class DeviceDevChoice {static boolean unlocked(GenieSurface s){return true;}}
+    final String activity="activity", CODEX="codex";
+    final Map<String,String> running=Collections.singletonMap(CODEX,"turn");
+    final BooleanSupplier gesture=()->true;
+    final List<String> shown=new ArrayList<>();
+    final Queue<Runnable> tasks=new ArrayDeque<>();
+    final MagicGrant web=this,codex=this;
+    boolean permitted=true,rotate;
+    MagicCall call=new MagicCall("test");
+    String owner(){return "owner";}
+    boolean active(){return true;}
+    void magicEvent(String key,String type,String value){shown.add(type);}
+    boolean post(Runnable r){
+        if(call.pending!=null){r.run();return true;}
+        return tasks.offer(r);
+    }
+    void drain(){while(!tasks.isEmpty())tasks.remove().run();}
+    void evaluateJavascript(String code,Object ignored){
+        if(rotate){call.share(false);call.share(true);}
+        call.pending.complete("{\"finished\":true,\"result\":{\"applied\":true}}");
+    }
+    class CatCall {
+        final String key,owner=owner(),model="",turn="turn";
+        final long monitor=1;
+        final Object state=null;
+        final CatCall adapter=this,voice=this;
+        CatCall(String key,String model,boolean mode,String room){this.key=key;}
+        void live(String o,String m,String s,Object p,Object st,BiConsumer<String,String> sink,MagicCall h){}
+        void fromProvider(String t,String v){notifyUI(t,v);}
+        void receive(String t,String v){web.post(()->voice.fromProvider(t,v));}
+        boolean started(){return true;}
+        boolean valid(){return true;}
+        boolean allowed(){return permitted;}
+        boolean jerry(){return true;}
+        public boolean monitorMic(){return true;}
+        public void samples(boolean m,byte[] p,int r,int c){}
+        public void onset(){}
+        void open(String sdp)throws IOException{}
+        void notifyUI(String t,String v){}
+    }
+    /*MagicCall*/
+    JSONObject poll()throws Exception{return call.feedback.command("magic.poll",2,true);}
+    void test()throws Exception{
+        call.receive("userDone","before");
+        call.share(true);
+        drain();
+        assert shown.contains("userDone")&&!poll().has("input"):"pre-grant caption leaked";
+        call.receive("userDelta","pending");
+        call.receive("assistantDone","pending");
+        call.receive("tool-status","checking");
+        call.receive("handoff","start");
+        call.share(false);call.share(true);
+        drain();
+        assert shown.containsAll(Arrays.asList("userDelta","assistantDone","tool-status"));
+        assert !poll().has("input"):"callback crossed grants";
+        call.receive("userDone","blocked");permitted=false;drain();permitted=true;
+        assert !poll().has("input"):"foreground authorization lost";
+        rotate=true;
+        assert call.exchange("tool",null)!=null;
+        drain();
+        assert !poll().has("input"):"tool outcome crossed grants";
+        call.receive("outcome","applied");drain();
+        assert !poll().has("input"):"injected outcome";
+        for(String[] e:new String[][]{{"userDone","text"},{"assistantDone","answer"},{"tool-status","checking"},{"handoff","start"}}){
+            call.receive(e[0],e[1]);drain();
+            JSONObject p=poll();
+            assert e[1].equals(p.getString("input"));
+            assert call.feedback.command("magic.ack."+p.getString("session")+"."+p.getString("id"),2,true)!=null;
+        }
+        rotate=false;
+        assert call.exchange("tool",null)!=null;
+        drain();
+        assert "applied".equals(poll().getString("input"));
+        System.out.println("Magic feedback grant lifecycle passed");
+    }
+    public static void main(String[] args)throws Exception{new MagicGrant().test();}
+}

@@ -658,7 +658,9 @@ final class PhoneProviders {
     // A Magic Line session owns exactly one foreground display and its
     // ephemeral tool replies. Sharing text requires a separate local tap.
     private final class MagicCall extends CatCall implements PhoneCodexProtocol.Magic {
-        MagicRelay feedback;
+        // The provider worker snapshots the grant before posting. Only the
+        // foreground thread operates the relay or changes the grant.
+        volatile MagicRelay feedback;
         boolean canShare(){
             GenieSurface s=DeviceDev.surface(monitor);
             return s!=null&&s.getBaseContext()==activity&&s.releaseReady()&&s.devPage.base()&&
@@ -675,8 +677,8 @@ final class PhoneProviders {
             feedback=new MagicRelay();
             notifyUI("feedback","sharing");
         }
-        void report(String type,String value){
-            if(feedback!=null&&canShare())feedback.note(type,value,android.os.SystemClock.elapsedRealtime());
+        void report(MagicRelay source,String type,String value){
+            if(source!=null&&source==feedback&&canShare())source.note(type,value,android.os.SystemClock.elapsedRealtime());
         }
         volatile CompletableFuture<String> pending;
         int token;
@@ -694,18 +696,24 @@ final class PhoneProviders {
             if("end".equals(type)||allowed()){
                 magicEvent(key,type,value);
                 if("started".equals(type)&&canShare())magicEvent(key,"feedback","available");
-                if(type.endsWith("Done")||type.endsWith("Delta")||type.equals("tool-status"))report(type,value);
             }
         }
         @Override void receive(String type,String value){
-            if("handoff".equals(type)){web.post(()->{if(valid())report(type,value);});return;}
-            if(!"tool-status".equals(type)){super.receive(type,value);return;}
-            if(valid())web.post(()->{if(allowed())notifyUI(type,value);});
+            MagicRelay source=feedback;
+            if(!valid()||"pcm".equals(type))return;
+            web.post(()->{
+                if(!valid()||!active())return;
+                boolean handoff="handoff".equals(type),status="tool-status".equals(type);
+                if(status)notifyUI(type,value);
+                else if(!handoff)voice.fromProvider(type,value);
+                if(handoff||status||type.endsWith("Done")||type.endsWith("Delta"))report(source,type,value);
+            });
         }
         void revoke(){detach();CompletableFuture<String> wait=pending;if(wait!=null)wait.cancel(false);}
         // The tool RPC waits on the Codex worker only. Never block WebRTC,
         // the UI thread or the JavaScript interface while a local view settles.
         public JSONObject exchange(String grant,JSONObject command)throws Exception {
+            MagicRelay source=feedback;
             if(!valid()||!owner.equals(codex.owner())||running.get(CODEX)!=turn)return null;
             final int id=++token;
             long until=System.nanoTime()+2_000_000_000L;
@@ -728,7 +736,7 @@ final class PhoneProviders {
                         JSONObject result=packet.getJSONObject("result");
                         String effect=result.optBoolean("executed")?"executed":result.optBoolean("indicated")?"indicated":
                             result.optBoolean("applied")?"applied":"unchanged";
-                        web.post(()->{if(valid())report("outcome",effect);});
+                        web.post(()->{if(valid())report(source,"outcome",effect);});
                     }
                     return packet;
                 }

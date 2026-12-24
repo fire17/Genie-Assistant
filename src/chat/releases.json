@@ -1,5 +1,21 @@
 [
   {
+    "version": 325,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "שיתוף מחדש של Magic Line משאיר תמלולים ותוצאות כלים קודמים מחוץ לשיתוף החדש"
+      ],
+      "en": [
+        "Restarting Magic Line sharing keeps earlier captions and tool results out of the new session"
+      ]
+    }
+  },
+  {
     "version": 324,
     "stage": "development",
     "title": {

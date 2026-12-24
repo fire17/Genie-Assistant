@@ -4645,10 +4645,10 @@
             {
               "id": "R-UI-MAGIC-FEEDBACK",
               "request": "Route both sides of an opted-in Magic Line conversation and its tool outcomes to the selected development chat independently of Dev Live.",
-              "progress": 55,
+              "progress": 65,
               "quality": "test",
-              "priority": 1,
-              "note": "Android and the paired protocol test bounded per-call sharing, expiry and acknowledgement. Confirm the selected receiver, receipt and wake behavior on a paired phone."
+              "priority": 0,
+              "note": "Android and the paired protocol test bounded per-call sharing, expiry and acknowledgement. A queued callback replay verifies that captions and tool events stay with the original opt-in, including when sharing restarts. Local captions continue. Confirm the selected receiver, receipt and wake behavior on a paired phone."
             },
             {
               "id": "R-UI-MAGIC-TUNE",
