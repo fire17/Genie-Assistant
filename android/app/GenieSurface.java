@@ -45,6 +45,7 @@ final class GenieSurface extends ContextWrapper {
     private final ChatScreenshots screenshots;
     private final LabCapture feedback;
     private final ChatGallery gallery;
+    private final LinkedVideo videoLinks;
     private final ChatSaveCopy copies;
     private final ChatGmail gmail;
     private final ChatMeta meta;
@@ -161,6 +162,7 @@ final class GenieSurface extends ContextWrapper {
         DeviceDevLive.end(this,null);
         viewport.stop();
         web.stopLoading();
+        if(videoLinks!=null)videoLinks.reset();
         loadEpoch++;loaded=false;healthyPage=-1;updatesHeld=true;storyGesture=0;
         ((GenieChat)getBaseContext()).consumeSmsGesture();
         web.reload();
@@ -222,7 +224,11 @@ final class GenieSurface extends ContextWrapper {
         }catch(IOException|RuntimeException e){chosen(CHOOSE_MEDIA,Activity.RESULT_CANCELED,null);}
     }
     private PermissionRequest noteMic;
-    void chatFocused(){if(sms!=null)sms.focused();if(recordings!=null)recordings.focused();}
+    void chatFocused(){
+        if(sms!=null)sms.focused();
+        if(recordings!=null)recordings.focused();
+        if(videoLinks!=null)videoLinks.foreground();
+    }
     void smsContact(int result,android.content.Intent data){if(sms!=null)sms.contactResult(result,data);}
     private boolean chatOrigin(){
         return whatsapp!=null&&!destroyed&&loaded&&asset.equals(web.getUrl());
@@ -333,6 +339,7 @@ final class GenieSurface extends ContextWrapper {
                 ||"projects".equals(storyScreen)||"wishes".equals(storyScreen)||"calls".equals(storyScreen)));
         gallery=screenshots==null?null:new ChatGallery((GenieChat)context,web,
             ()->foreground&&chatOrigin()&&"thread".equals(storyScreen));
+        videoLinks=screenshots==null?null:new LinkedVideo(context);
         copies=screenshots==null?null:new ChatSaveCopy((GenieChat)context,web,
             ()->foreground&&chatOrigin()&&"thread".equals(storyScreen));
         recordings=screenshots==null?null:new CallRec((GenieChat)context,web,
@@ -357,6 +364,8 @@ final class GenieSurface extends ContextWrapper {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {return true;}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 String url = req.getUrl().toString();
+                if(videoLinks!=null&&!req.isForMainFrame()&&url.startsWith(VideoStream.PREFIX))
+                    return videoLinks.streams.intercept(req);
                 if(recordings!=null&&!req.isForMainFrame()&&url.startsWith(CallRecMedia.PREFIX))
                     return recordings.media.open(req);
                 if(gallery!=null&&!req.isForMainFrame()&&url.startsWith(ChatGallery.PREFIX))
@@ -673,6 +682,7 @@ final class GenieSurface extends ContextWrapper {
         if(recordings!=null)recordings.destroy();
         if(screenshots!=null)screenshots.destroy();
         if(gallery!=null)gallery.destroy();
+        if(videoLinks!=null)videoLinks.close();
         if(copies!=null)copies.destroy();
         if(gmail!=null)gmail.destroy();
         if(meta!=null)meta.destroy();
@@ -784,6 +794,24 @@ final class GenieSurface extends ContextWrapper {
     // Only the bundled Chat document has this interface, including during initial
     // script evaluation before onPageFinished. Never send a late reply to another URL.
     public final class ChatHost extends Host {
+        @JavascriptInterface public void linkedVideo(String id,String action,String value){
+            if(videoLinks==null||id==null||!id.matches("[a-f0-9]{32}")||action==null||action.length()>12||
+                    value==null||value.length()>2048)return;
+            runOnUiThread(()->{
+                if(destroyed)return;
+                if("cancel".equals(action)){videoLinks.request(id,action,"",ignored->{});return;}
+                if(!chatOrigin())return;
+                int epoch=loadEpoch;
+                if(!foreground&&!"status".equals(action)){
+                    web.evaluateJavascript("window.genieVideoResult?.('"+id+"',{state:'error',error:'cancelled'})",null);
+                    return;
+                }
+                videoLinks.request(id,action,value,data->runOnUiThread(()->{
+                    if(epoch==loadEpoch&&chatOrigin())
+                        web.evaluateJavascript("window.genieVideoResult?.('"+id+"',"+data+")",null);
+                }));
+            });
+        }
         // A layout conversation must be scoped before audio or captions
         // arrive, including when the first words precede a WebView callback.
         @JavascriptInterface public void magicLive(String key,int token,String value){

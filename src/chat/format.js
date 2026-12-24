@@ -5,6 +5,12 @@
 function formatLinkedPreview(element,text,mentions){
  return formatLinkedText(element,text,mentions,null,false,true)===true
 }
+function linkedPoster(preview){
+ const jpeg=preview?.jpeg;
+ if(typeof jpeg!=='string'||jpeg.length>88000||!/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(jpeg))return;
+ const img=node('img');img.alt='';img.loading='lazy';img.decoding='async';
+ img.onerror=()=>img.remove();img.src='data:image/jpeg;base64,'+jpeg;return img
+}
 function formatLinkedText(caption,text,mentions,preview,linksOnly=false,compact=false){
  if(!text||typeof text!=='string')return;
  if(!mentions&&!/[~*_`>]|^[ \t\u200e\u200f]*(?:-|[0-9]{1,9}\.)[ \t]/m.test(text)&&
@@ -64,7 +70,12 @@ function formatLinkedText(caption,text,mentions,preview,linksOnly=false,compact=
      link.dir='ltr';link.setAttribute('role','link');
      // The real link stays visible. Reuse its exact validation, approval and
      // long-press behavior. No remote image, preview service or redirect URL.
-     if(!card&&preview?.matched===original&&(preview.title||preview.description)){
+     const metadata=preview?.matched===original?preview:null;
+     if(!card&&typeof videoLinkCard==='function'){
+      // A disabled or unavailable player must never make the URL inert.
+      try{card=videoLinkCard(url,metadata,openURL)}catch{}
+     }
+     if(!card&&metadata&&(preview.title||preview.description)){
       card=btn('','waLinkCard',openURL);
       card.dir=stage.dir;card.setAttribute('role','link');
       const info=node('span','waLinkInfo');
@@ -72,10 +83,7 @@ function formatLinkedText(caption,text,mentions,preview,linksOnly=false,compact=
       for(const key of ['title','description'])if(preview[key]){
        const line=node('span',key,preview[key]);line.dir='auto';info.append(line)
       }
-      if(preview.jpeg&&preview.jpeg.length<=88000&&/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(preview.jpeg)){
-       const img=node('img');img.alt='';img.loading='lazy';img.decoding='async';
-       img.onerror=()=>img.remove();img.src='data:image/jpeg;base64,'+preview.jpeg;card.append(img)
-      }
+      const image=linkedPoster(preview);if(image)card.append(image);
       card.append(info)
      }
      current().append(link);formatted=true

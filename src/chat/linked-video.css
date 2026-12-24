@@ -1,0 +1,24 @@
+.vlPreferences {
+ color-scheme:dark;box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(380px,94vw);
+ max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;
+ padding:14px 18px 18px;background:linear-gradient(135deg,#193b4c,#1b243c 54%,#282442);
+ border:1px solid #d0e9fb40;border-radius:26px;color:#f5f9ff;box-shadow:0 22px 60px #0006;
+ font-size:15px;line-height:1.35;text-align:start
+}
+.vlPreferences::backdrop{background:#07112397;backdrop-filter:blur(9px)}
+.vlPreferences :is(header,label){display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px}
+.vlPreferences h2{margin:0;font-size:20px;color:inherit}
+.vlPreferences button{background:none;color:inherit;font-weight:600;font-size:14px;min-height:44px;min-width:44px;border:0;border-radius:24px}
+.vlPreferences header button{background:#ffffff0f;display:grid;place-items:center}
+.vlPreferences header svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7}
+.vlPreferences .vlChoice{display:grid;grid-template-columns:1fr 1fr;background:#060f2366;padding:4px;border-radius:26px;margin-block-start:14px}
+.vlPreferences .vlChoice [aria-pressed=true],.vlPreferences .vlCheck{color:#10263e;background:linear-gradient(105deg,#94f4e7,#cfddff)}
+.vlPreferences p{color:#c3cfe7;margin:12px 0 16px;font-size:14px}
+.vlPreferences label{border-top:1px solid #ffffff19}
+.vlPreferences input{accent-color:#91f6df;font-size:16px;color:inherit}
+.vlPreferences input[type=checkbox]{width:23px;height:23px}
+.vlPreferences input[type=number]{width:68px;height:40px;border:1px solid #ffffff39;border-radius:13px;text-align:center;background:#18283d}
+.vlPreferences input:disabled,.vlPreferences button:disabled{opacity:.55}
+.vlPreferences .vlInfo{color:#9aeadc;font-size:13px;min-height:18px}
+.vlPreferences .vlCheck{width:100%;font-size:16px}
+.vlPreferences :focus-visible{outline:2px solid white;outline-offset:2px}

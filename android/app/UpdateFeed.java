@@ -126,7 +126,7 @@ final class UpdateFeed {
     static <T,E extends Exception> T fetch(String file,int limit,BooleanSupplier active,Reader<T,E> reader)throws IOException,E{
         return fetchAt(BASE,file,limit,active,reader);
     }
-    private static <T,E extends Exception> T fetchAt(String base,String file,int limit,BooleanSupplier active,Reader<T,E> reader)throws IOException,E{
+    static <T,E extends Exception> T fetchAt(String base,String file,int limit,BooleanSupplier active,Reader<T,E> reader)throws IOException,E{
         // A CDN may cache a redirect to yesterday's manifest even with useCaches off.
         // Share a short public bucket across installations. Never put a device ID in a URL.
         boolean metadata=file.equals("update.txt")||file.startsWith("control-v1")||file.equals("offers.txt");

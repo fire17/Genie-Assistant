@@ -1,0 +1,42 @@
+name: Video engine · Verify stable releases
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['android/video/catalog.py', '.github/workflows/video-engine.yml']
+  schedule:
+    - cron: '37 */4 * * *'
+permissions:
+  contents: read
+concurrency: genie-video-engine
+jobs:
+  verify:
+    if: github.repository == 'fire17/Genie-Assistant' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -IB android/video/catalog.py video-v1.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-versions
+          path: video-v1.txt
+          retention-days: 1
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: video-versions
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view genie-video >/dev/null || gh release create genie-video --target "$GITHUB_SHA" --prerelease --title 'Video engine · Verified versions' --notes 'Stable yt-dlp release checksums verified against upstream signatures.'
+          if gh release download genie-video -p video-v1.txt -O previous && cmp -s previous video-v1.txt; then exit 0; fi
+          gh release upload genie-video video-v1.txt --clobber

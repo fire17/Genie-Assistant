@@ -92,6 +92,7 @@ prepare_native() {
   for aar in build/native/*.aar; do
    unzip -qo "$aar" 'jni/arm64-v8a/*' 'jni/armeabi-v7a/*' 'jni/x86_64/*' 'jni/x86/*' -d "$tmp"
   done
+  python3 -ISB android/app/video/stage.py native "$tmp/jni"
   bash android/core.sh "$tmp/jni"
 }
 
@@ -118,6 +119,7 @@ if [[ "$mode" != finish ]]; then
     wait "$ui_pid"
     ui_pid=''
   fi
+  python3 -ISB android/app/video/stage.py assets "$tmp/base.apk"
   if [[ "$mode" == prepare ]]; then
     finish_apk_join "$tmp"
     mark_stage abi-join

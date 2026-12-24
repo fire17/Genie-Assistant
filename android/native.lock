@@ -11,3 +11,8 @@ d0b3b08ecf8901c6610aa0e8efb29db3731bfbd96afd4f987cc817016b1e003e tooling/kotlin-
 3277ac102ae17aad10a55abec75ff5696c8d109790396434b496e75087854203 tooling/kotlin-reflect.jar org/jetbrains/kotlin/kotlin-reflect/1.6.10/kotlin-reflect-1.6.10.jar
 3597117800e60923bcadd0187fa5dbcaa66f82900829d6925d1ea41dd7e27a30 tooling/kotlin-daemon-embeddable.jar org/jetbrains/kotlin/kotlin-daemon-embeddable/2.3.10/kotlin-daemon-embeddable-2.3.10.jar
 a7fce0bd117e52e7dcf5f89a8a706ff4b7c03fb54f496fb404a03f87b215e343 native/webrtc.aar io/github/webrtc-sdk/android/150.7871.10/android-150.7871.10.aar
+399b58d04898f2c7d5f0044e141bdf3818552e538e5f36d06d7fe0bebc298582 native/py-arm64-v8a.zip com/chaquo/python/target/3.11.17-0/target-3.11.17-0-arm64-v8a.zip
+7516b90fcb8a5a2df70e5f9899aab7e63fa43efa0455c3ba7b846ae54d70ee2c native/py-armeabi-v7a.zip com/chaquo/python/target/3.11.17-0/target-3.11.17-0-armeabi-v7a.zip
+03cc81afd7b7b8063249c871d62c1a26b1776aee3783e7c1cd914ed3b4c1d67c native/py-x86.zip com/chaquo/python/target/3.11.17-0/target-3.11.17-0-x86.zip
+a479a9c74ca9e900f30b6089ffd23a10d74fe7a9f427d967bceddf8f3fe206f1 native/py-x86_64.zip com/chaquo/python/target/3.11.17-0/target-3.11.17-0-x86_64.zip
+860d5684cfb30cb4b7ff71dd3ba3f9b352e7a91a7329552e1be7ca87a4ae4cf5 native/py-stdlib.zip com/chaquo/python/target/3.11.17-0/target-3.11.17-0-stdlib.zip

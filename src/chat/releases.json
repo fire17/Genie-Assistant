@@ -1,5 +1,21 @@
 [
   {
+    "version": 326,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "ניגון קישורי וידאו נתמכים בתוך הצ׳אט, עם כפתור לפתיחת המקור ואפשרות לשמור עותק בטלפון"
+      ],
+      "en": [
+        "Play supported video links in chat, switch to the original source or save a copy on this phone"
+      ]
+    }
+  },
+  {
     "version": 325,
     "stage": "development",
     "title": {

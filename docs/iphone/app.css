@@ -4683,6 +4683,96 @@ audio.waMedia[hidden]{display:none!important}
 .waLinkInfo .title,.waLinkInfo .description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .waLinkInfo .title{font-size:14px;font-weight:700}
 .waLinkInfo .description{font-size:12px;opacity:.85}
+.vlPreferences {
+ color-scheme:dark;box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(380px,94vw);
+ max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;
+ padding:14px 18px 18px;background:linear-gradient(135deg,#193b4c,#1b243c 54%,#282442);
+ border:1px solid #d0e9fb40;border-radius:26px;color:#f5f9ff;box-shadow:0 22px 60px #0006;
+ font-size:15px;line-height:1.35;text-align:start
+}
+.vlPreferences::backdrop{background:#07112397;backdrop-filter:blur(9px)}
+.vlPreferences :is(header,label){display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px}
+.vlPreferences h2{margin:0;font-size:20px;color:inherit}
+.vlPreferences button{background:none;color:inherit;font-weight:600;font-size:14px;min-height:44px;min-width:44px;border:0;border-radius:24px}
+.vlPreferences header button{background:#ffffff0f;display:grid;place-items:center}
+.vlPreferences header svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7}
+.vlPreferences .vlChoice{display:grid;grid-template-columns:1fr 1fr;background:#060f2366;padding:4px;border-radius:26px;margin-block-start:14px}
+.vlPreferences .vlChoice [aria-pressed=true],.vlPreferences .vlCheck{color:#10263e;background:linear-gradient(105deg,#94f4e7,#cfddff)}
+.vlPreferences p{color:#c3cfe7;margin:12px 0 16px;font-size:14px}
+.vlPreferences label{border-top:1px solid #ffffff19}
+.vlPreferences input{accent-color:#91f6df;font-size:16px;color:inherit}
+.vlPreferences input[type=checkbox]{width:23px;height:23px}
+.vlPreferences input[type=number]{width:68px;height:40px;border:1px solid #ffffff39;border-radius:13px;text-align:center;background:#18283d}
+.vlPreferences input:disabled,.vlPreferences button:disabled{opacity:.55}
+.vlPreferences .vlInfo{color:#9aeadc;font-size:13px;min-height:18px}
+.vlPreferences .vlCheck{width:100%;font-size:16px}
+.vlPreferences :focus-visible{outline:2px solid white;outline-offset:2px}
+/* Source footage stays inside its bubble. Reserve the frame before decoding
+   the optional thumbnail supplied with the message. */
+#history .post:has(>.bubble>.videoLinkCard){width:385px}
+#history .videoLinkCard{
+ width:100%;max-width:100%;margin:0 0 7px;overflow:hidden;isolation:isolate;
+ border-radius:14px;background:#07173324;box-shadow:inset 0 0 0 1px #ddf9ff18;
+ color:inherit;cursor:default;line-height:1.32;font-size:14px;white-space:normal;text-align:start
+}
+#history .mine .videoLinkCard{background:#214c750f;box-shadow:inset 0 0 0 1px #15315d20}
+#history .vlFrame{
+ --tone:#e15073;position:relative;isolation:isolate;display:grid;place-items:center;
+ aspect-ratio:16/9;width:100%;background:
+ radial-gradient(100% 140% at 4% 0%,color-mix(in srgb,var(--tone) 74%,transparent),transparent 88%),
+ radial-gradient(85% 120% at 100% 120%,#6b6ae9,transparent),#0d1e35;color:white
+}
+#history [data-platform=Instagram] .vlFrame{--tone:#db70d0}
+#history [data-platform=TikTok] .vlFrame{--tone:#16baa9}
+#history .vlFrame.vlPortrait{aspect-ratio:4/5;max-height:max(155px,54dvh)}
+#history .vlFrame:is(:has(img),:has(video)){background:#0b1020}
+#history .vlFrame>img,#history .vlFrame>video{
+ position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+ border-radius:0;object-fit:cover;pointer-events:none
+}
+#history .vlFrame>video{object-fit:contain;background:#070911;pointer-events:auto;z-index:1}
+#history .vlFrame>img{mask-image:linear-gradient(#000b,#000 34%,#000 73%,#0009)}
+#history .vlBrand{position:absolute;inset-inline-start:12px;bottom:9px;pointer-events:none;font-size:12px;font-weight:650;text-shadow:0 1px 4px #020719ae}
+#history .videoLinkCard button{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;
+ min-width:44px;min-height:44px;font-size:13px;font-weight:600;line-height:1.15;color:inherit
+}
+#history .videoLinkCard :is(button svg,button>span:first-child){width:19px;height:19px;display:block;flex:none}
+#history .videoLinkCard .notePlay{fill:currentColor;stroke-width:1.2px}
+#history .videoLinkCard .vlPrimary{position:absolute;inset:0;width:100%;background:none}
+#history .videoLinkCard .vlPrimary>span:first-child{
+ display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#071125ab;
+ box-shadow:0 3px 15px #070d2059,inset 0 0 0 1px #fff7;backdrop-filter:blur(8px)
+}
+#history .videoLinkCard .vlPrimary svg{width:25px;height:25px}
+#history .videoLinkCard .vlPrimary .notePlay{translate:1px 0}
+#history .videoLinkCard .vlAlternate{
+ position:absolute;z-index:2;top:1px;inset-inline-end:6px;padding:0 10px;
+ font-size:12px;gap:4px;background:transparent;color:white
+}
+#history .vlAlternate:before{
+ content:"";position:absolute;z-index:-1;inset:6px 0;border-radius:20px;
+ background:#101b32ce;box-shadow:inset 0 0 0 1px #ffffff38;backdrop-filter:blur(8px)
+}
+#history .videoLinkCard :is(.vlAlternate svg,.vlAlternate>span:first-child){width:15px;height:15px}
+#history .vlActions{display:flex;align-items:center;gap:0;padding-inline:2px}
+#history .vlActions button{background:none;border-radius:12px}
+#history .vlActions .vlStorage,#history .vlActions .vlRepair{margin-inline-end:auto;flex-shrink:1;min-width:0;padding-inline:8px;text-align:start}
+#history .vlActions .vlSettings{opacity:.84}
+#history .vlProgress{display:block;font-size:13px;line-height:1.4;padding:8px 11px 0;font-variant-numeric:tabular-nums}
+#history .videoLinkCard .waLinkInfo{padding-bottom:4px}
+#history .vlSaved:not(.vlError) .vlProgress{font-weight:650}
+#history .videoLinkCard button:active{opacity:.76}
+#history .videoLinkCard [hidden]{display:none!important}
+#history .videoLinkCard button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+@media(prefers-reduced-motion:no-preference){
+ #history .vlPrimary>span{transition:transform .16s}
+ #history .vlPrimary:active>span{transform:scale(.92)}
+ #history .vlWaiting>span:before{
+  content:"";position:absolute;width:52px;height:52px;border-radius:50%;border:3px solid #fff2;
+  border-top-color:#a8fff3;animation:waSweep .85s linear infinite
+ }
+}
 .feedMark{flex:none;display:inline-grid;place-items:center;color:#a2d5ff}
 .feedMark[data-source=whatsapp]{color:#89efc6}
 .feedMark[data-source=genie]{color:#cdb4ff}
