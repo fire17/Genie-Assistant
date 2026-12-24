@@ -2288,6 +2288,7 @@ window.waChat=(()=>{
  return {start,back,refreshCallStrip:callSurface.refresh,reading:jid=>active?.wa&&active.jid===jid&&!active.historical&&glass.dataset.page==='chat'&&glass.classList.contains('thread')&&stage.classList.contains('in-chat'),trimImages,previewBytes,clearPreviewCache,refreshMediaRules,saveSelectedMedia,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,pendingText,holdSubmittedDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,fitMedia,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
   beginUpload,cancelInboxOpen,callHeader,activity:chatActivity,
   transferDraft,openPhone:(button,phone,t)=>selectContact(button,{phone},t),
+  get loadMoreContacts(){return live&&more&&!query&&!inboxQuery()?()=>refresh(true):null},
   get draftScope(){return live&&workStatus.account?draftScope:null},
   get archiveOwner(){return live?workStatus.account:null},
   async sharePlace(t,place){

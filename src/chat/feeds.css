@@ -41,6 +41,10 @@
 .feedItem bdi:first-child{font-size:17px;font-weight:580}
 .feedItem bdi+bdi,.feedPanel p{font-size:14px;color:var(--quiet);line-height:1.5}
 .feedPanel p{margin:16px 6px;overflow-wrap:anywhere;unicode-bidi:plaintext}
+#glass.thread #chatInfo:has(>.linkLookup){bottom:var(--keyboard,0px)}
+#chatInfo>.linkLookup{flex:none;margin:5px 19px 8px}
+#chatInfo>.linkLookup input{min-width:0;flex:1}
+#chatInfo>.linkLookup+.feedPanel .waLoad{display:block;margin:14px auto;color:var(--ice)}
 .feedPanel .feedReview{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 16px}
 #glass .feedConnect{font-weight:540}
 .feedConnect svg{width:24px;height:24px}

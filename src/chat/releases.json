@@ -1,5 +1,21 @@
 [
   {
+    "version": 319,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בקישור שיחה לאיש קשר אפשר לחפש לפי שם או מספר ולטעון שיחות קודמות בלי לאבד את החיפוש."
+      ],
+      "en": [
+        "Search by name or phone number when linking a chat, and keep your search while loading older conversations."
+      ]
+    }
+  },
+  {
     "version": 318,
     "stage": "development",
     "title": {

@@ -464,7 +464,7 @@ window.chatFeeds=(()=>{
    room.localCard=null;
    stream.querySelectorAll('[data-contact-number]').forEach(row=>delete row.dataset.contactNumber);
    stream.querySelectorAll('.contactLine').forEach(line=>line.remove());
-   if(room.picker?.isConnected)closeChatInfo();
+   if(room.picker?.isConnected||chatInfo.querySelector('.linkLookup'))closeChatInfo();
    if(room.cardPanel?.isConnected)closeChatInfo()
   }
   if(id==='gmail'&&chatInfo.querySelector('[data-gmail-search]'))closeChatInfo();
@@ -1605,13 +1605,30 @@ window.chatFeeds=(()=>{
   entry.classList.add('meshEntry');
   entry.prepend(iconEl('meshRadio'));
  }
+ // The session link is keyed by a full phone number. A name only filters
+ // the choices. Keep each distinct, verified line of a multi-number card.
+ function linkTargets(item){
+  const targets=new Map();
+  for(const group of groups(window.waChat.rows)){
+   if(group.some(t=>t.feed===item.feed))continue;
+   for(const person of group){
+    if(!person.wa&&person.feed!=='sms')continue;
+    const n=number(person);
+    if(n&&!targets.has(n))targets.set(n,{person,group})
+   }
+  }
+  return targets
+ }
  function changeLink(item,numberToLink){
   const owner=room;
   const body=panel(numberToLink?l('קישור לאיש קשר','Link to contact'):l('הפרדת שיחות','Separate chats'),choose);
   body.append(node('p','',labels[item.feed]+' · '+item.address),node('p','',numberToLink||number(item)),
    node('p','',l('השינוי חל עד לסיום ההפעלה. הודעות לא יועברו בין החשבונות.','This change lasts for this session. Messages stay in their original accounts.')));
   option(body,null,numberToLink?l('זה אותו אדם · קישור','Same person · Link'):l('הפרדה','Separate'),'',()=>{
-   if(room!==owner)return;
+   if(room!==owner||scope()!==owner.scope||!owner.members.includes(item))return;
+   // A provider may have disconnected or resolved a different identity
+   // between the search result and the explicit confirmation.
+   if(numberToLink&&!linkTargets(item).has(numberToLink)){chooseLink(item);return}
    choices.delete(owner.key);choices.delete(numberToLink);
    links.set(item.id,{account:item.account,phone:numberToLink||''});
    closeChatInfo();leaveRoom();forgetReviews(item.feed,item.id)
@@ -1619,9 +1636,42 @@ window.chatFeeds=(()=>{
  }
  function chooseLink(item){
   const body=panel(l('בחירת איש קשר','Choose a contact'),choose);
-  const contacts=groups(window.waChat.rows).filter(g=>number(g[0])&&g.some(t=>t.wa||t.feed==='sms')&&!g.some(t=>t.feed===item.feed));
-  for(const [t] of contacts)option(body,channel(t),t.name,number(t),()=>changeLink(item,number(t)));
-  if(!contacts.length)body.append(node('p','',l('אין שיחות טלפון מתאימות','No eligible phone chats')))
+  const field=node('label','lookup linkLookup'),input=node('input');
+  input.type='search';input.dir='auto';input.autocomplete='off';input.maxLength=96;
+  input.placeholder=l('חיפוש לפי שם או מספר טלפון','Search by name or phone number');
+  input.setAttribute('aria-label',input.placeholder);
+  field.append(iconEl('search'),input);body.before(field);
+  const fold=s=>String(s??'').trim().toLocaleLowerCase().replace(/[׳’']/g,'');
+  const owner=room,wa=window.waChat;
+  const current=()=>body.isConnected&&room===owner&&owner.scope===scope()&&owner.members.includes(item);
+  let contacts,loading=false;
+  function collect(){
+   contacts=Array.from(linkTargets(item),([phone,{person,group}])=>({person,phone,names:group.map(t=>fold(t.name))}))
+  }
+  function render(){
+   const q=fold(input.value),digits=smsDigitsOf(q).replace(/^\+/,'');
+   body.replaceChildren();
+   for(const {person,phone,names} of contacts){
+    if(q&&!names.some(name=>name.includes(q))&&!(digits&&phone.includes(digits)))continue;
+    option(body,channel(person),person.name,phone,()=>{if(current())changeLink(item,phone)})
+   }
+   if(!body.childElementCount)body.append(node('p','',q?l('לא נמצאו אנשי קשר','No matching contacts'):l('אין שיחות טלפון מתאימות','No eligible phone chats')));
+   if(wa.loadMoreContacts||providers.get('sms')?.before){
+    const more=btn(l('טעינת שיחות קודמות','Load older chats'),'waLoad',async()=>{
+     if(loading||!current())return;
+     loading=more.disabled=true;
+     try{
+      await Promise.all([wa.loadMoreContacts?.(),providers.get('sms')?.before&&changed('sms',true)])
+     }finally{
+      loading=false;
+      if(current()){collect();render()}
+     }
+    });
+    more.disabled=loading;body.append(more)
+   }
+  }
+  input.oninput=()=>{render();body.scrollTop=0};
+  collect();render()
  }
  function applyDestination(owner){
   if(owner!==room||owner.scope!==scope())return;

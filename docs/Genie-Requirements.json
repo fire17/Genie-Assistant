@@ -1393,11 +1393,11 @@
             },
             {
               "id": "R395",
-              "request": "Show a contact once with a chronological timeline and a source icon on each message across linked services. Recognize distinct verified numbers on a device contact and show when the source number changes. Keep unrelated people and groups separate.",
-              "progress": 96,
-              "quality": "good",
+              "request": "Show a contact once with a chronological timeline and a source icon on each message across linked services. Recognize distinct verified numbers on a device contact and show when the source number changes. Keep unrelated people and groups separate. When manually linking a service, search by name or number and retain the query while loading older phone chats.",
+              "progress": 97,
+              "quality": "verified",
               "priority": 0,
-              "note": "Android fixtures combine one WhatsApp history with several SMS numbers, including newly arriving threads and a hidden SMS source on Main. Each number change has a label. Distinct WhatsApp accounts keep their own histories. Exact international numbers and explicit session links remain available. No name matching. Verify Android contact aggregation, number changes and revocation on hardware."
+              "note": "Android fixtures combine one WhatsApp history with several SMS numbers, including newly arriving threads and a hidden SMS source on Main. Each number change has a label. Distinct WhatsApp accounts keep their own histories. Exact international numbers and explicit session links remain available. Names filter the picker locally. Only an exact eligible number can be confirmed. Synthetic Hebrew and English tests cover older WhatsApp and SMS results, Back during paging and revoked SMS access at confirmation. Verify Android contact aggregation, number changes and revocation on hardware."
             },
             {
               "id": "R396",

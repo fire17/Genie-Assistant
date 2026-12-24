@@ -17,7 +17,7 @@ const markup=require('../src/chat/build.cjs')();
     if(q.op==='send')outbox.push(q);
     const result={
      state:{linked:true,phase:'online',rev:1,account},
-     list:{chats:[
+     list:q.offset?{chats:[{jid:'15550100008@s.whatsapp.net',name:'Older WA',at,text:'Older'}]}:{more:true,chats:[
       {jid:'12345670001@lid',name,identityPhone,at:at+3000,text:'WA row'},
       {jid:'15550100002@s.whatsapp.net',name,at,text:'Another number'},
       {jid:'12345670002@lid',name,identityPhone:'+15550100002',at,text:'Ambiguous'},
@@ -31,9 +31,12 @@ const markup=require('../src/chat/build.cjs')();
     const q=JSON.parse(json);
     if(q.op==='send')outbox.push(q);
     const result={state:{enabled:true,contacts:true},send:{sent:true},
-     list:{chats:[{jid:'1@sms',name,phone:identityPhone,at,text:'SMS row',canSend:true}]},
+     list:q.before?{chats:[{jid:'2@sms',name:'Older number · ג׳וני',phone:'+15550100009',at,canSend:true}]}:
+      {before:'older',chats:[{jid:'1@sms',name,phone:identityPhone,at,text:'SMS row',canSend:true}]},
      thread:{messages:[{id:'1',text:'SMS',at:at+1000}]}}[q.op]||{};
-    queueMicrotask(()=>smsReply(id,JSON.stringify(result)))
+    const reply=()=>smsReply(id,JSON.stringify(result));
+    if(q.before&&window.deferMore){window.resumeMore=reply;return}
+    queueMicrotask(reply)
    }};
    window.genieProviders={telegram:{paired:()=>true,async request(op,q){
     if(op==='state')return {enabled:true,telegramMedia:true,account:'fixture'};
@@ -155,6 +158,65 @@ const markup=require('../src/chat/build.cjs')();
   await p.evaluate(()=>{reveal=false;return chatFeeds.changed('telegram')});
   await p.locator('#inboxMore').waitFor();
   assert.equal(await rows.count(),8);
+  // The account-link picker retains a search across pages. Searching
+  // never links accounts or changes the inbox's own search.
+  await rows.filter({hasText:'Hidden number'}).tap();
+  await tap('.feedRoute');
+  await tap('#chatInfo .feedItem:not([data-provider])');
+  const lookup=p.locator('#chatInfo .linkLookup input'),matches=p.locator('#chatInfo .feedItem');
+  await lookup.fill('eXaMpLe');
+  assert(await matches.count()>0);
+  await lookup.fill('+1 (555) 010-0001');
+  assert.equal(await matches.count(),1);
+  await lookup.fill('older number');
+  assert.equal(await matches.count(),0);
+  await tap('#chatInfo .waLoad');
+  await matches.waitFor();
+  assert.equal(await lookup.inputValue(),'older number');
+  assert.equal(await p.locator('#searchBox').inputValue(),'');
+  assert.match(await matches.innerText(),/15550100009/);
+  await lookup.fill('Older WA');
+  assert.equal(await matches.count(),1);
+  assert.match(await matches.innerText(),/15550100008/);
+  await lookup.fill('Older number');
+  await matches.tap();
+  await p.locator('#chatInfo .feedItem:not([data-provider])').waitFor();
+  assert.match(await p.locator('#chatInfo').innerText(),/15550100009/);
+  // Losing SMS access while the confirmation is open invalidates this result.
+  await p.evaluate(()=>chatFeeds.drop('sms'));
+  await matches.tap();
+  await lookup.waitFor();await lookup.fill('15550100009');
+  assert.equal(await matches.count(),0);
+  assert.deepEqual(await p.evaluate(()=>outbox),[]);
+  await enter('ltr');
+  await rows.filter({hasText:'Hidden number'}).tap();
+  await tap('.feedRoute');
+  await tap('#chatInfo .feedItem:not([data-provider])');
+  await lookup.fill('גוני');
+  await p.evaluate(()=>window.deferMore=true);
+  await tap('#chatInfo .waLoad');
+  await p.waitForFunction(()=>!!window.resumeMore);
+  await lookup.fill('older');
+  assert(await p.locator('#chatInfo .waLoad').isDisabled());
+  // Returning to the routes while the last page arrives must keep that
+  // screen in place. A fresh picker can use the now-loaded page.
+  await tap('#chatInfo .infoBar button');
+  await p.evaluate(()=>{resumeMore();return new Promise(r=>requestAnimationFrame(r))});
+  assert.equal(await lookup.count(),0);
+  await tap('#chatInfo .feedItem:not([data-provider])');
+  await lookup.fill('גוני');
+  await matches.waitFor();
+  assert.equal(await matches.count(),1);
+  assert.equal(await matches.locator('.deviceDigits').innerText(),'+15550100009');
+  assert.equal(await p.locator('#searchBox').inputValue(),'');
+  await matches.tap();
+  await p.locator('#chatInfo .feedItem:not([data-provider])').tap();
+  await p.locator('#inboxMore').waitFor();
+  await rows.filter({hasText:'Older number'}).tap();
+  await strip.waitFor();
+  assert(await strip.locator('[data-channel=sms]').isVisible());
+  assert(await strip.locator('[data-channel=telegram]').isVisible());
+  assert.deepEqual(await p.evaluate(()=>outbox),[]);
   assert.deepEqual(errors,[]);
   console.log('Unified inbox, identity boundaries, channel filters, receipts, routing, drafts and split mode passed')
  }finally{await browser.close()}
