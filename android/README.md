@@ -2,6 +2,8 @@
 
 [Calls, sending and remaining confirmations](CHAT-ACTIONS.md)
 
+[Video links, offline copies and managed yt-dlp](video/README.md)
+
 The Android QA package is `io.akeyo.genie.qa`. It registers a digital assistant and a system-bound voice interaction session. It leaves the Home role to your existing launcher. The magic line, widgets and chat renderer load from bundled assets on an isolated origin. The demo uses synthetic chats. Connected accounts show real messages.
 
 Get the [current signed QA release](https://github.com/fire17/Genie-Assistant/releases/tag/genie-qa) or read [how updates work](UPDATES.md).
