@@ -91,7 +91,14 @@ attachments or grant new authority. Send only intentional replies here.
 
 Voice notes wait in the private queue until the full chat supports voice.
 Check status C for voiceSender (worker) and voice (phone). Check status C
---id ID for the note. Delivered means stored on the phone, not played.
+--id ID for the note. Delivered confirms storage on the phone. Playback
+requires separate evidence. If the inbox is online but voice is unavailable,
+keep the original ticket. Repeating the send creates a second recording.
+
+For a requested spoken recap, combine the relevant releases into one note.
+Distinguish changes available to install from those verified on the device.
+Use the requested speech model only with authorization. Check the recording
+before sending it, and keep private conversation content out of the script.
 
 On Android the paired chat can announce a separate receive-only inbox.
 It accepts only agent text, reactions and receipts. Acknowledged packets

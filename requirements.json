@@ -2241,11 +2241,11 @@
             },
             {
               "id": "R384",
-              "request": "Deliver separate playable voice notes in an existing paired agent conversation and let the user reply to each by voice or text.",
+              "request": "Deliver separate playable voice notes in an existing paired agent conversation and let the user reply to each by voice or text. On request, combine recent releases into one spoken update using Realtime 2.1.",
               "progress": 96,
               "quality": "verified",
               "priority": 0,
-              "note": "Confirmed delivery acknowledgements for five distinct notes on a paired phone and receipt of a voice reply targeting one note. Synthetic tests cover playback, duplicate frames, text replies and cancellation while retaining a draft. The new gesture is tracked separately. Reopened for paired voice reliability. An actual browser encoder and a synthetic source exercised preview, explicit Send, replay and recovery with an isolated peer in both layout directions. Verify the latest flow on the phone."
+              "note": "Five notes and a targeted voice reply were acknowledged. Synthetic tests cover playback, duplicate frames, text replies and draft recovery in both directions. A Hebrew release summary used the requested model and passed a listening check. Background text delivery can precede voice delivery. Verify the latest recording in the full paired chat and check playback separately."
             },
             {
               "id": "R404",
