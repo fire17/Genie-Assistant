@@ -1,5 +1,21 @@
 [
   {
+    "version": 323,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "תיקון בדיבור עוצר השוואת עיצובים לרכיב הקודם"
+      ],
+      "en": [
+        "Voice corrections now stop design comparisons for the previous target"
+      ]
+    }
+  },
+  {
     "version": 322,
     "stage": "development",
     "title": {

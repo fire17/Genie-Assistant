@@ -72,7 +72,7 @@ module.exports=async function magicLive(browser,html){
   await p.locator('.rtFeedback').tap()
   await emit('feedback','sharing')
   await emit('profile',JSON.stringify({limit:8,version:1,repair:false}))
-  const directory=async(id,g,text)=>{
+  const directory=async(id,g,text,final=text)=>{
    await emit('onset')
    await emit('userDelta',text)
    const packet=await rpc(id,g,null)
@@ -80,7 +80,7 @@ module.exports=async function magicLive(browser,html){
    assert(hints.visible.length<=8)
    assert.equal(packet.repair,false)
    assert(!packet.instructions.includes('Sensitive label'))
-   await emit('userDone',text) // A late final must not interrupt its own tool.
+   await emit('userDone',final) // A matching final must not interrupt its own tool.
    return hints
   }
   const hit=async(id,g,hints,selector)=>{
@@ -103,8 +103,21 @@ module.exports=async function magicLive(browser,html){
   })
   const unknown=await directory(11,'e','point to the telescope')
   await hit(12,'e',unknown,'#probe')
+  // A corrected final vetoes the entire comparison even when only the
+  // second option references the old target. A fresh comparison still works.
+  const compare=name=>({op:'compare',variants:[{search:{radius:18}},{[name]:{style:{'border-radius':'5px'}}}]})
+  const corrected=await directory(13,'f','compare the telescope','actually I mean the cat')
+  assert(corrected.focus)
+  const stale=await rpc(14,'f',compare(corrected.focus))
+  assert.equal(stale.result.error,'target-lost')
+  assert.equal(await p.locator('#inbox .lookup').evaluate(el=>getComputedStyle(el).borderRadius),'12px')
+  const currentTarget=await directory(15,'g','compare the telescope')
+  assert(currentTarget.focus)
+  const fresh=await rpc(16,'g',compare(currentTarget.focus))
+  assert.equal(fresh.result.applied,true)
+  await p.waitForFunction(()=>getComputedStyle(document.querySelector('#inbox .lookup')).borderRadius==='18px')
   await p.evaluate(()=>document.querySelector('#probe').setAttribute('data-visual-lock','personal'))
-  const hidden=await directory(13,'f','point to the telescope')
+  const hidden=await directory(17,'h','point to the telescope')
   assert(!hidden.focus)
   assert(!hidden.visible.some(n=>n.name===unknown.focus))
   await emit('feedback','off')
@@ -112,7 +125,7 @@ module.exports=async function magicLive(browser,html){
   await emit('end')
   await emit('request',JSON.stringify({id:9,grant:'late',command:null}))
   const out=await p.evaluate(()=>events.map(e=>e.id??e))
-  assert.deepEqual(out,[0,1,2,3,4,5,6,7,8,-2,9,10,11,12,13,-1])
+  assert.deepEqual(out,[0,1,2,3,4,5,6,7,8,-2,9,10,11,12,13,14,15,16,17,-1])
   assert.deepEqual(errors,[])
   console.log('Magic Line: Codex-only tap, captions, edit, correction, highlight, unregistered nodes, local activation and close passed')
  }catch(e){console.error(errors,await p.evaluate(()=>events?.map(e=>e.id??e)));throw e}

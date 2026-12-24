@@ -407,10 +407,12 @@ function visualVoiceTurns({send, notify, present, allowed, finish, context, fail
       }catch{return lost}
     }
     if(q.op==='catalog'||q.op==='tree'||q.op==='inspect'||q.op==='no_edit')return q
-    // A late correction or remount cannot retarget a local hint.
-    if(turn.focus&&(q.name===turn.focus||Object.hasOwn(q.changes||{},turn.focus))&&
-       (typeof provisional!=='function'||provisional()!==turn.focus))return lost
     const edits=q.op==='compare'?q.variants:[q.changes]
+    // A late correction or remount vetoes the whole preview, including
+    // comparisons where the old target appears only in a later option.
+    if(turn.focus&&(q.name===turn.focus||
+       Array.isArray(edits)&&edits.some(patch=>patch&&Object.hasOwn(patch,turn.focus)))&&
+       (typeof provisional!=='function'||provisional()!==turn.focus))return lost
     if(Array.isArray(edits))for(const changes of edits){
       if(!changes||typeof changes!=='object'||Array.isArray(changes))continue
       for(const name of Object.keys(changes)){
