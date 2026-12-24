@@ -45,6 +45,8 @@ The join accepts only successful matrix jobs for this run and commit. It checks 
 
 Run `python3 -B android/test-abi-join.py` and `python3 -B android/test-build-timing.py` for offline checks.
 
+Pushes confined to the iPhone app, its web assets or the requirements tracker skip the seven Android Checks jobs. Pages preview still checks the tracker and both browser broadcast layouts. A shared, Android or unknown path in the same push starts all seven jobs. Pull requests and manual checks retain full coverage. Public QA and direct offers still require passing Android Checks on the exact main push. A skipped push cannot qualify a manual APK for a direct offer. Use a reviewed Android revision with passing checks. Run `python3 -B android/test-workflow-paths.py` when changing either workflow.
+
 ### Owner commands
 
 Start from a clean local `main` with the reviewed Android change committed. Use the full commit ID from the review. Run these commands from the repository root. The first command pushes exactly that commit to the public repository and starts the normal signed pipeline. It never signs on the phone or uploads arbitrary files.

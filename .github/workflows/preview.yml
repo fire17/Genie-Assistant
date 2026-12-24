@@ -10,7 +10,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify vision, ranks, checklist and dashboard
-        run: python3 scripts/requirements.py --check
+        run: |
+          python3 scripts/requirements.py --check
+          python3 -B android/test-workflow-paths.py
       - name: Rebuild static phone from public sources
         run: |
           node src/chat/build.cjs
@@ -52,6 +54,7 @@ jobs:
           node scripts/test-iphone-meta.cjs
           node scripts/test-iphone-telegram.cjs
           node scripts/test-iphone-chats.cjs
+          node android/test-broadcast.cjs --web-only
           node scripts/test-iphone-desktop.cjs
           node scripts/test-iphone-mobile.cjs
           python3 -m venv "$RUNNER_TEMP/iphone-venv"

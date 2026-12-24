@@ -18,7 +18,7 @@ Use a private terminal with the repository owner's existing GitHub CLI access, P
    gh release create genie-direct --repo fire17/Genie-Assistant --target main --prerelease --title 'Direct Android QA' --notes 'Public signed QA packages. Discovery is opt-in.'
    ~~~
 
-2. Dispatch the build manually from an approved main revision with passing Android Checks. The manual run produces a new build number that the automatic public publisher excludes. A **push to main** still triggers the ordinary release pipeline separately. Never assume this workflow isolates features already pushed there.
+2. Dispatch the build manually from an approved main revision with passing Android Checks for that exact push. iPhone-only and tracker-only pushes skip Android Checks. A manual check cannot qualify those revisions for a direct offer. The manual run produces a new build number that the automatic public publisher excludes. A **push to main** still triggers the ordinary release pipeline separately. Never assume this workflow isolates features already pushed there.
 
    ~~~sh
    gh workflow run android-build.yml --ref main

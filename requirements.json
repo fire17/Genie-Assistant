@@ -1,5 +1,5 @@
 {
-  "reviewed": "2026-12-23",
+  "reviewed": "2026-12-24",
   "areas": [
     {
       "id": "G01",
@@ -3802,17 +3802,17 @@
               "id": "R122",
               "request": "Build a signed Android APK in seconds independently of tests and checks.",
               "progress": 90,
-              "quality": "good",
+              "quality": "test",
               "priority": 1,
-              "note": "Build 37 ran independently of checks. Packaging and signing took 59 seconds. The full workflow including the parallel native builds took 106 seconds."
+              "note": "Builds 316 and 317 completed independently of Android Checks in 100 and 407 seconds. The last native job started after 3 and 336 seconds, respectively. Measure scheduling under concurrent submissions after narrowing Android check triggers. Both package signatures and the four native inputs remain required."
             },
             {
               "id": "R123",
               "request": "Run checks in parallel and use their findings to improve subsequent builds.",
               "progress": 99,
-              "quality": "test",
+              "quality": "verified",
               "priority": 0,
-              "note": "Automatic promotion now requires all six Android jobs for the exact push, rechecked by attempt before publishing. Thirty offline policy and publisher tests pass, including a retry during upload. The lab installs its helper before measuring onboarding. Confirm the new gate on a hosted release."
+              "note": "Android and mixed pushes still require all seven successful jobs on the exact revision for QA promotion. Pushes confined to iPhone, web app outputs and the tracker keep Pages checks, including the web broadcast cases. A replay of 100 revisions retained checks for all 78 APK triggers and excluded 12 unrelated pushes. Confirm the next hosted mobile-only change."
             },
             {
               "id": "R124",
@@ -3978,10 +3978,10 @@
               "id": "R-DEV-TIMING",
               "vision": 24,
               "request": "Make agent development a real-time, continuously improving loop on the actual target. Measure every iteration and the full path to a working feature, visualize overlapping work and delays, and reduce avoidable human steering without sacrificing quality or consent.",
-              "progress": 80,
+              "progress": 83,
               "quality": "test",
               "priority": 0,
-              "note": "The development timeline shows overlapping build, check and publication jobs, application signing and verification as distinct durations, and local measurements of phone actions. The first timing artifact had all 17 stages. Parallel compression reduced packaging in one measured comparison, while overall build duration stayed flat. Check equivalent end-to-end samples and retain the serial fallback. Verify an end-to-end early update and compare equivalent cohorts before claiming speedups. The new build prepares APK inputs alongside native clients and checks all client artifacts before signing. Hosted comparison pending."
+              "note": "The timeline compares elapsed build time, runner waits, library collection, packaging and signing without adding overlapping intervals. Build 317 spent 195 seconds waiting for and collecting native inputs, compared with 2 seconds for 316. Signing was under 5 seconds in both. Avoid starting the full Android suite on iPhone-only work. Compare equivalent batches through confirmed device receipt before claiming a speedup."
             },
             {
               "id": "R-DEV-STAGES",

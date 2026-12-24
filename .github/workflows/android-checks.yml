@@ -4,6 +4,24 @@ on:
   pull_request:
   push:
     branches: [main]
+    # A single Android, shared or unrecognized file still runs every job.
+    # Keep these exclusions disjoint from the signed APK inputs.
+    paths-ignore:
+      - 'ios/**'
+      - '.github/workflows/ios-*.yml'
+      - 'src/iphone/**'
+      - 'scripts/iphone*.cjs'
+      - 'scripts/iphone*.py'
+      - 'scripts/test-iphone*.cjs'
+      - 'scripts/test-iphone*.mjs'
+      - 'docs/iphone/**'
+      - 'docs/index.html'
+      - 'docs/sw.js'
+      - 'docs/web-release.json'
+      - 'requirements.json'
+      - 'docs/Genie-Requirements.html'
+      - 'docs/Genie-Requirements.json'
+      - 'docs/Genie-Requirements.md'
 permissions:
   contents: read
 jobs:

@@ -137,14 +137,18 @@ async function run(browser,html,dir,width=360){
  }finally{await p.close();assert.deepEqual(errors,[])}
 }
 (async()=>{
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'genie-broadcast-')),file=path.join(dir,'index.html');
+ const webOnly=process.argv.includes('--web-only')||process.env.GENIE_TEST_WEBKIT;
+ const dir=webOnly?null:fs.mkdtempSync(path.join(os.tmpdir(),'genie-broadcast-'));
  try{
-  execFileSync(process.execPath,['android/pack.cjs',file]);
-  const html=fs.readFileSync(file,'utf8'),browser=process.env.GENIE_TEST_WEBKIT?await webkit.launch():await chromium.launch({channel:'chrome'});
+  const browser=process.env.GENIE_TEST_WEBKIT?await webkit.launch():await chromium.launch({channel:'chrome'});
   try{
-   if(!process.env.GENIE_TEST_WEBKIT)await run(browser,html,'rtl',320);
+   if(dir){
+    const file=path.join(dir,'index.html');
+    execFileSync(process.execPath,['android/pack.cjs',file]);
+    await run(browser,fs.readFileSync(file,'utf8'),'rtl',320)
+   }
    await run(browser,null,'ltr',390);
    await run(browser,null,'rtl',1200)
   }finally{await browser.close()}
- }finally{fs.rmSync(dir,{recursive:true,force:true})}
+ }finally{if(dir)fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});
