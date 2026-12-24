@@ -1,5 +1,21 @@
 [
   {
+    "version": 318,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "משך ההקלטה נשאר בשורה אחת בזמן השליחה, גם במסך צר"
+      ],
+      "en": [
+        "Voice note durations stay on one line while sending, even on narrow screens"
+      ]
+    }
+  },
+  {
     "version": 317,
     "stage": "development",
     "title": {

@@ -3539,6 +3539,7 @@ audio.waMedia[hidden]{display:none!important}
 .waSendingFile>div{min-width:0}
 .waSendingFile bdi{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:600}
 .waSendingFile bdi+bdi,.waSendingVoice bdi{font-size:13px;font-weight:500;color:#385277;direction:ltr}
+.waSendingVoice bdi{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
 .waSendingFile>span,.waSendingVoice>span{display:grid;place-items:center;flex:none;border-radius:50%;background:#152f5215;width:36px;height:36px}
 #glass :is(.waSendingVoice,.waSendingFile)>span svg{width:21px;height:21px;color:#214d65}
 #glass .waSendingVoice>svg{min-width:0;width:140px;height:31px;stroke:#436d91;stroke-width:2.4px;stroke-linecap:round}

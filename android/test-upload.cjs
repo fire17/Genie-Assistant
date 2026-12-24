@@ -392,6 +392,29 @@ async function checkScreenshots(p,tray,close){
   assert((await events('uploadPart')).every(part=>!part.localAlbum),'Grouping applies only to confirmed uploads');
   assert.equal((await events('send')).length,0);
   await require('./test-media-quality.cjs')({p,tray,choose,send,events});
+  // During transfer, only the waveform should shrink to fit a narrow screen.
+  await p.locator('#draft').fill('');
+  await p.locator('#record').tap();await p.locator('#sendNote:enabled').waitFor();
+  await p.evaluate(()=>{window.jump+=3700000;window.ticks=0});
+  await p.waitForFunction(()=>window.ticks>=2);
+  await hold();await p.locator('#sendNote').tap();
+  const duration=uploading.locator('.waSendingVoice bdi');
+  await duration.waitFor();assert.match(await duration.textContent(),/^1:\d\d:\d\d$/);
+  const originalDir=await p.locator('#stage').getAttribute('dir');
+  for(const width of [320,375,390]){
+   await p.setViewportSize({width,height:900});
+   await p.evaluate(w=>deviceInsets(w,900,32,24,0),width);
+   for(const dir of ['ltr','rtl']){
+    assert(await duration.evaluate((time,dir)=>{
+     document.querySelector('#stage').dir=dir;
+     const row=time.parentElement,range=document.createRange();
+     range.selectNodeContents(time);
+     return range.getClientRects().length===1&&row.scrollWidth<=row.clientWidth&&row.querySelector(':scope>svg').clientWidth>0
+    },dir),`Voice duration wrapped or overflowed at ${width} in ${dir}`)
+   }
+  }
+  await p.evaluate(dir=>{document.querySelector('#stage').dir=dir},originalDir);
+  await approve();await tray.waitFor({state:'hidden'});
   await checkTaps();
   // Native gallery handoff may return no file when an asset was deleted
   // or its permission was withdrawn. Keep the review attached to its item.
