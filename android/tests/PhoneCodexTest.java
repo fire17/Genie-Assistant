@@ -741,7 +741,7 @@ public final class PhoneCodexTest {
             if(!PhoneCodexProtocol.labIntent(remote)||!PhoneCodexProtocol.directLab(remote))throw new AssertionError(remote);
         }
         String split="אתה יכול לב קש מהמע בדה שתבדוק את החיפוש?";
-        String greeting="שלום מעבדה, את שומעת אותנו?";
+        String greeting="היי, אה... מעבדה, את שם?";
         String update="שלום, אה… אפשר בבקשה לבקש מהמע בדה עדכון על ההתקנה?";
         String repair="לא! לא עשית את זה נכון. המע בדה צריכה לתקן את הטבלה.";
         for(String remote:new String[]{update,repair,"שהמעבדה תעדכן אותנו לגבי הגרף",
@@ -749,6 +749,8 @@ public final class PhoneCodexTest {
                 "שלום, אה... אשמח בבקשה לבקש מהמעבדה עדכון על ייבוא",
                 "אה... שהמעבדה תעדכן אותי","היי, בבקשה תבקשי מהמעבדה בדיקת חיבור",
                 "היי מעבדה, תעדכנו אותי לגבי החשבון","מעבדה, תעדכני אותנו על המיקום",
+                "שלום מעבדה, את שומעת אותנו?","אה… מעבדה, את שומעת אותי?",
+                "הלו, אממ, מעבדה תבדקי את הקישור",
                 "שלום... אה... תוכלי בבקשה לבקש מהמעבדה לבדוק את הגיבוי?",
                 "לא, המעבדה צריכה לבדוק את הייצוא",greeting,"היי מעבדה, אתם שומעים אותי עכשיו?","מעבדה את שם",
                 "מעבדה, שומעת אותנו?","הלו מעבדה שומעים אותי",
@@ -774,6 +776,9 @@ public final class PhoneCodexTest {
                 "מעבדה, אל תשלחי כלום","מעבדה תציגי עיגול בעצם לא","מעבדה, תבדקי את זה רק כאן",
                 "המעבדה אמרה לשאול את המעבדה מחר","המעבדה שאלה אם שמעת אותנו","מעבדה, את שומעת אותנו, שאלתי קודם",
                 "היי, מעבדה, ״תבדקי מחר״","מה אם מעבדה תציג ריבוע","תכתוב היי מעבדה את שם",
+                "היי אה מעבדה","היי, אה, מעבדה, אל תשלחי","היי, אה, מעבדה, תבדקי את זה רק כאן",
+                "היי, אה, ״מעבדה את שם״","היי, אם מעבדה תענה, מה יקרה?",
+                "אה, המעבדה אמרה לבדוק את הקישור","אה, תציגי לי אימוג׳י בעצמך",
                 "hi Lab","the Lab","the Lab said to ask the Lab","Lab, please check this, never mind",
                 "Lab, can you hear us, I asked yesterday","Lab, ‘can you hear me?’","hey Lab do not respond",
                 "את יכולה להציג לב","אתה יכול לבקש ממני עזרה במעבדה",
@@ -791,7 +796,8 @@ public final class PhoneCodexTest {
                 "תוכל לבקש מהמעבדה ריבוע ולהציג כאן עיגול"}){
             check(PhoneCodexProtocol.labIntent(mixed)&&!PhoneCodexProtocol.directLab(mixed));
         }
-        for(String mention:new String[]{"שלום מעבדה","המעבדה אמרה לבדוק את התפריט","the Lab","Hey lab, I asked for help"})
+        for(String mention:new String[]{"שלום מעבדה","המעבדה אמרה לבדוק את התפריט","the Lab","Hey lab, I asked for help",
+                "היי, אה… מעבדה","אממ, המעבדה אמרה לבדוק את התפריט"})
             check(!PhoneCodexProtocol.fallbackAllowed(mention));
         // Captions, even with a complete address, cannot start a task. Only the
         // unique typed handoff forwards the original request, never its context.

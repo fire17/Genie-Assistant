@@ -1,5 +1,21 @@
 [
   {
+    "version": 324,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "Live מזהה פנייה ישירה למעבדה גם אחרי היסוס קצר בעברית. אזכור בלבד נשאר בשיחה."
+      ],
+      "en": [
+        "Live recognizes direct Lab questions after a brief hesitation in Hebrew. A mention alone stays in the conversation."
+      ]
+    }
+  },
+  {
     "version": 323,
     "stage": "development",
     "title": {

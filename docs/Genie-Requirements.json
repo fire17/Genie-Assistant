@@ -3956,7 +3956,7 @@
               "progress": 94,
               "quality": "test",
               "priority": 0,
-              "note": "Some explicit Hebrew requests previously ran only locally. Synthetic Live handoffs cover polite requests, split words, corrections and questions addressed directly to the Lab in Hebrew and English. A simulated Android host verified the pending request text, receipt and reply. Greetings alone, reported speech, captions, replay, quotes and denials stayed out of the task queue. Verify delivery, spoken reply and reconnect on the paired phone."
+              "note": "Synthetic Live handoffs cover polite requests, split words, corrections and direct questions in Hebrew and English. A Hebrew hesitation before the Lab name preserves the original question and creates one request. Captions, a name alone, reported speech, quotes, replay and denials stay out of the task queue. A simulated Android host verified pending text, receipt and reply. Verify the spoken response and reconnect on the paired phone."
             },
             {
               "id": "R-DEV-LIVE-VISUAL",

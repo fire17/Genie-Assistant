@@ -966,11 +966,12 @@ final class PhoneCodexProtocol {
     private static final String LAB_GREETING="(?:היי|הי|שלום|הלו|hey|hi|hello) ";
     // Only a leading greeting and hesitation may precede an explicit request.
     // Never remove speech in the middle of the task or change its delivered text.
-    private static final String OPEN_HE="^(?:(?:היי|הי|שלום|הלו) )?(?:(?:אה+|אמ+|אהמ+) )?(?=[א-ת])";
+    private static final String PAUSE_HE="(?:(?:אה+|אמ+|אהמ+) )?";
+    private static final String OPEN_HE="^(?:(?:היי|הי|שלום|הלו) )?"+PAUSE_HE+"(?=[א-ת])";
     private static final String WISH_HE="(?:אני )?(?:אשמח|מבקש(?:ת)?|רוצה) (?:בבקשה )?";
     private static final String REQUEST_HE="(?:"+WISH_HE+"|בבקשה )?";
     private static final String UPDATE_HE=REQUEST_HE+"שהמע ?בדה תעדכן (?:אותי|אותנו)(?: .+)?";
-    private static final String LAB_ADDRESS="^(?:"+LAB_GREETING+")?(?:ה?מעבדה|lab|the lab)(?: |$)";
+    private static final String LAB_ADDRESS="^(?:"+LAB_GREETING+")?(?:"+PAUSE_HE+"ה?מעבדה|lab|the lab)(?: |$)";
     // A name or greeting alone has no authority. Accept a direct check-in
     // or instruction, never reported speech or a third-person observation.
     private static boolean labQuestionOrRequest(String input,String s,String body){
@@ -988,7 +989,7 @@ final class PhoneCodexProtocol {
             ||body.matches("(?:(?:could|can) you )?(?:please )?(?:check|fix|show|send|display|review) .+");
     }
     private static String normalizeAction(String text){
-        return text.toLowerCase(Locale.ROOT).replace('’','\'').replaceAll("[\\s,.:;!?־]+"," ").trim();
+        return text.toLowerCase(Locale.ROOT).replace('’','\'').replaceAll("[\\s,.:;!?־…]+"," ").trim();
     }
     private static boolean permitsLab(String s){
         if(s.matches(".*(?:(?:^| )[׳״'‘]|[׳״'’](?: |$)).*"))return false;
@@ -1001,7 +1002,7 @@ final class PhoneCodexProtocol {
     static boolean labIntent(String input){return labIntent(input,false);}
     static boolean directLab(String input){return labIntent(input,true);}
     private static boolean labIntent(String input,boolean directOnly){
-        String spoken=normalizeAction(input.replace('…',' '));
+        String spoken=normalizeAction(input);
         String s=spoken.replaceFirst(OPEN_HE,"");
         // Require both the pause and a positive assignment. A correction can
         // reject a previous attempt, never a veto of the Lab destination.
