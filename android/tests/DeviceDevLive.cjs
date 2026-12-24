@@ -386,6 +386,38 @@ async function check(browser,html,width,height,dir){
   await p.evaluate(()=>genieReleases.back());
   const resume=(connect=false)=>p.evaluate(c=>genieDeviceDevLiveReturn('a'.repeat(32),c),connect);
   const starts=await p.evaluate(()=>fixture.starts.length);
+  // A protected field can appear without stealing focus or covering Cancel.
+  // Check initial permission, cancellation during the countdown, and a field
+  // that first appears on the same task as native confirmation.
+  const stops=await p.evaluate(()=>fixture.stops.length);
+  await p.evaluate(()=>{
+   const field=document.createElement('input');
+   field.id='privateFixture';field.type='password';
+   field.style.cssText='position:fixed;top:0;left:0;width:30px;height:16px';
+   document.body.append(field)
+  });
+  const field=p.locator('#privateFixture');
+  assert.equal(await resume(),false,'visible password must veto Live return');
+  await field.evaluate(e=>{e.hidden=true;e.type='text';e.setAttribute('data-private','')});
+  assert.equal(await resume(),true,'a hidden control does not block return');
+  await field.evaluate(e=>e.hidden=false);
+  await el('Return').waitFor({state:'detached'});
+  assert.equal(await p.evaluate(()=>fixture.stops.length),stops+1);
+  assert.equal(await p.evaluate(()=>fixture.stops.at(-1)),'a'.repeat(32));
+  await field.evaluate(e=>{e.hidden=true;e.removeAttribute('data-private');e.autocomplete='one-time-code'});
+  assert.equal(await resume(true),false,'a cancelled return stays cancelled');
+  assert.equal(await resume(),true);
+  assert.equal(await field.evaluate(e=>{
+   const clock=performance.now.bind(performance);
+   try{
+    performance.now=()=>clock()+5000;e.hidden=false;
+    return genieDeviceDevLiveReturn('a'.repeat(32),true)
+   }finally{delete performance.now}
+  }),false,'new protected field must veto the last native check');
+  assert.equal(await el('Proofs').count(),0);
+  assert.equal(await p.evaluate(()=>fixture.starts.length),starts);
+  await el('Return').waitFor({state:'detached'});
+  await field.evaluate(e=>e.remove());
   assert.equal(await resume(true),false);
   assert.equal(await resume(),true);
   assert.equal(await resume(true),false);

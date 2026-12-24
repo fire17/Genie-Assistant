@@ -24,16 +24,16 @@
  /*device-observation*/
  const observes=typeof host.deviceDevObservation==='function'&&typeof observeDeviceUI==='function';
  let stopObserver,observationUntil=0;
- function observationSafe(){
-  if(!observes||state!=='active'||!bar.isConnected||document.hidden||!document.hasFocus()||
+ // The Live return and observations both require an unobstructed, non-private
+ // foreground. Resuming does not depend on the optional observation bridge.
+ function observationSafe(){return observes&&safeForeground()}
+ function safeForeground(){
+  if(state!=='active'||!bar.isConnected||document.hidden||!document.hasFocus()||
      devicePage!=='ready'||!stage.matches('.in-chat')||glass.inert||!chatInfo.hidden||
      stage.matches('[data-setup],[data-peer],[data-ringing],[data-call-strip],[data-wa-screen]')||
      window.geniePrivacy?.incognito?.()!==false||window.waPlayback?.privateClip?.()||
      call||voiceNote||!floatLayer.hidden||!by('gcLayer').hidden||document.querySelector('dialog[open],body[data-web-modal]'))return false;
-  for(const el of document.querySelectorAll('input[type=password],input[autocomplete=one-time-code],input[autocomplete=current-password],input[autocomplete=new-password],[data-sensitive],[data-private]')){
-   if(el.getClientRects().length)return false
-  }
-  return true
+  return clearOfSensitiveFields()
  }
  function stopObserving(){stopObserver?.();stopObserver=null;observationUntil=0}
  const running=()=>['authorizing','waiting','reconnecting','active'].includes(state);
@@ -375,8 +375,7 @@
    else host.deviceDevLiveStart(id,video,lab)
   }
   function returnSafe(){
-   return !current&&permitted()&&ready()&&chatInfo.hidden&&!document.querySelector('dialog[open],body[data-web-modal]')&&
-    !call&&!voiceNote&&!glass.inert&&window.geniePrivacy?.incognito?.()===false&&!window.waPlayback?.privateClip?.()
+   return !current&&ready()&&safeForeground()
   }
   function canCancel(button){
    const r=button.getBoundingClientRect();
@@ -874,6 +873,9 @@
   if(!chatInfo.hidden&&!chatInfo.querySelector('#releaseSheet'))return false;
   if(document.querySelector('#jerryLive[open]')&&!['preview','active','waiting'].includes(by('jerryLive').dataset.phase))return false;
   if(chatInfo.hidden&&glass.dataset.page!=='chat')return false;
+  return clearOfSensitiveFields()
+ }
+ function clearOfSensitiveFields(){
   for(const el of document.querySelectorAll('input[type=password],input[autocomplete=one-time-code],input[autocomplete=current-password],input[autocomplete=new-password],[data-sensitive],[data-private]')){
    if(el.getClientRects().length)return false
   }

@@ -1,5 +1,21 @@
 [
   {
+    "version": 322,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "החזרה ל־Live אחרי עדכון מתבטלת אם מסך פרטי מופיע בזמן הספירה לאחור"
+      ],
+      "en": [
+        "A private screen cancels the countdown to resume Live after an update"
+      ]
+    }
+  },
+  {
     "version": 321,
     "stage": "development",
     "title": {
