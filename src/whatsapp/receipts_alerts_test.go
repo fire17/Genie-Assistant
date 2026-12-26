@@ -256,3 +256,72 @@ func TestAlertHiddenCannotOpen(t *testing.T) {
 		}
 	}
 }
+
+func TestAndroidAlertBatch(t *testing.T) {
+	e, s := local(t)
+	s.handle(&events.PairSuccess{})
+	e.alertCommand("start")
+	stamp := time.Now().Unix()
+	first := types.NewJID("15551231001", types.DefaultUserServer)
+	room := types.NewJID("12345", types.GroupServer)
+	for _, j := range []types.JID{first, room} {
+		if err := s.upsert(j, "Example", 0, 0, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save := func(j types.JID, id, body, kind string, at int64) {
+		t.Helper()
+		if err := s.save(j.String(), id, at, false, "Sender", body, kind, nil, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save(first, "a", "hello", "text", stamp-20)
+	save(room, "b", "טיול", "photo", stamp)
+	save(room, "late", "older", "text", stamp-50)
+	e.alertCommand("refreshAndroid")
+	snapshot := e.alertCommand("watchAndroid")
+	rows := snapshot["alerts"].([]object)
+	if len(rows) != 2 || rows[0]["jid"] != room.String() || rows[0]["time"] != stamp*1000 {
+		t.Fatal("wrong catch-up order")
+	}
+	keys := []alertKey{}
+	for _, r := range rows {
+		keys = append(keys, alertKey{Ticket: r["ticket"].(string), Version: r["version"].(string)})
+		if r["text"] != nil || r["sender"] != nil || r["name"] != nil {
+			t.Fatal("content in private snapshot")
+		}
+	}
+	read := func(k []alertKey) object {
+		raw, _ := json.Marshal(notificationAction{Action: "previews", Keys: k})
+		return e.alertCommand(string(raw))
+	}
+	out := read(keys)
+	group := out[keys[0].Ticket].(object)
+	if len(out) != 2 || group["sender"] != "Sender" || group["group"] != true || group["text"] != "טיול" || group["kind"] != "photo" || group["portrait"] != nil {
+		t.Fatal("missing group details or fetched a photo")
+	}
+	if out[keys[1].Ticket].(object)["sender"] != "" || s.client.IsConnected() {
+		t.Fatal("unexpected sender or connection")
+	}
+	if len(read(append(append(keys, keys...), keys...))) != 0 {
+		t.Fatal("unbounded batch")
+	}
+	save(room, "c", "hidden", "once", stamp+1)
+	if got := read(keys); len(got) != 1 || got[keys[0].Ticket] != nil {
+		t.Fatal("stale revision returned")
+	}
+	updated := e.alertCommand("start")["alerts"].([]object)[0]
+	keys[0].Version = updated["version"].(string)
+	if read(keys)[keys[0].Ticket] != nil {
+		t.Fatal("restricted content")
+	}
+	save(first, "d", "GENIE-ASSISTANT invalid", "text", stamp+2)
+	keys[1].Version = e.alertCommand("start")["alerts"].([]object)[0]["version"].(string)
+	if read(keys)[keys[1].Ticket].(object)["text"] != "" {
+		t.Fatal("invitation in alert")
+	}
+	e.alertCommand("disable")
+	if len(read(keys)) != 0 {
+		t.Fatal("stopped delivery still exposes content")
+	}
+}

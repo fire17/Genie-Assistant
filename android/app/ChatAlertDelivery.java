@@ -6,6 +6,28 @@ final class ChatAlertDelivery {
     final String marker;
     final boolean changed, fresh;
 
+    // Bound both the notification shade and the size of a single preview read.
+    static final int MAX_CARDS=5;
+    static final class Burst {
+        private long lastSound=-1;
+        boolean alert(boolean fresh,long stamp,long now,long elapsed){
+            if(!fresh||stamp<=0||now-stamp>120000||lastSound>=0&&elapsed-lastSound<3000)return false;
+            lastSound=elapsed;
+            return true;
+        }
+    }
+    static String counts(int count,int chats,boolean en){
+        if(chats>1)return en?count+" messages in "+chats+" chats":count+" הודעות ב־"+chats+" שיחות";
+        return en?(count==1?"New WhatsApp message":count+" new WhatsApp messages"):
+            (count==1?"הודעה חדשה ב־WhatsApp":count+" הודעות חדשות ב־WhatsApp");
+    }
+    static String content(String kind,String body,boolean en,String fallback){
+        if("text".equals(kind))return body.isEmpty()?fallback:body;
+        if("audio".equals(kind)&&"🎙 Voice message".equals(body))return en?"🎙 Voice message":"🎙 הודעה קולית";
+        String what=attachment(kind,en,fallback);
+        if(body.isEmpty()||"audio".equals(kind))return what;
+        return what+" · "+body;
+    }
     // Restoring an unknown preview style must not opt anyone in to content.
     static int style(int saved){return saved>=1&&saved<=3?saved:0;}
     static String attachment(String kind,boolean en,String fallback){
@@ -29,6 +51,9 @@ final class ChatAlertDelivery {
         // refresh a visible row but must never replay an old sound.
         fresh=!previous.equals(version)&&!previous.startsWith(version+":")
                 &&!(event.length()==32&&previous.endsWith(":"+event));
+    }
+    boolean visible(boolean restyle,boolean showing,boolean folded){
+        return fresh||restyle||showing||folded;
     }
     boolean post(java.util.function.BooleanSupplier showing){
         return fresh||changed&&showing.getAsBoolean();

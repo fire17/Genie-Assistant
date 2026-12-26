@@ -2249,11 +2249,11 @@
             },
             {
               "id": "R340",
-              "request": "Support rich message notifications, style choices, custom sounds, buttons and inline replies.",
-              "progress": 82,
+              "request": "Support rich message notifications, style choices, custom sounds, buttons and inline replies. After reconnect, group recent Android conversations with real senders, useful previews and one quiet catch-up summary.",
+              "progress": 92,
               "quality": "test",
               "priority": 1,
-              "note": "Count-only, compact, conversation and expanded previews, contact, location and poll labels, channel settings, read and inline replies. JVM checks cover private defaults and stale actions. Verify system sounds and expand beyond WhatsApp. Tests distinguish an explicit tap on the open thread from a background alert and protect pending recording or selection state."
+              "note": "Android WhatsApp resolves recent contacts, group authors and captions in one bounded read. Five conversation cards can use cached portraits or initials and original times. Older arrivals, corrections and additional messages in a burst stay quiet. Existing count-only setups can enable previews from the combined alert. Channel sound settings, inline reply and read protections remain. Go and JVM checks cover order, stale or private content, edits and sound windows. Verify the system shade and replies on hardware and extend to other transports."
             },
             {
               "id": "R341",

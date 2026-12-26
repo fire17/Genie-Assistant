@@ -21,6 +21,21 @@ public final class ChatAlertDeliveryTest {
         check(!partial.fresh&&partial.post(()->true)&&!partial.post(()->false));
         ChatAlertDelivery arrival=new ChatAlertDelivery(partial.marker,"v3",2,next);
         check(arrival.fresh&&arrival.post(()->false));
+        check(receipt.visible(false,false,false));
+        check(!duplicate.visible(false,false,false)&&duplicate.visible(false,true,false));
+        check(!edit.visible(false,false,false)&&edit.visible(false,false,true)&&edit.visible(true,false,false));
+        check(ChatAlertDelivery.counts(218,5,true).equals("218 messages in 5 chats"));
+        check(ChatAlertDelivery.counts(1,1,false).equals("הודעה חדשה ב־WhatsApp"));
+        check(ChatAlertDelivery.content("audio","🎙 Voice message",false,"fallback").contains("הודעה קולית"));
+        check(ChatAlertDelivery.content("audio","voice-note.webm",true,"fallback").equals("Audio"));
+        check(ChatAlertDelivery.content("photo","Sunset",true,"fallback").equals("Photo · Sunset"));
+        check(ChatAlertDelivery.content("text","",true,"fallback").equals("fallback"));
+        long now=10000000;
+        ChatAlertDelivery.Burst burst=new ChatAlertDelivery.Burst();
+        check(!burst.alert(true,now-121000,now,0));
+        check(burst.alert(true,now-200,now,0));
+        for(int t=0;t<3000;t+=150)check(!burst.alert(true,now,now,t));
+        check(!burst.alert(false,now,now,4000)&&burst.alert(true,now,now,4100));
         for(String legacy:new String[]{"v1","v1:2"}){
             ChatAlertDelivery migrated=new ChatAlertDelivery(legacy,"v1",2,event);
             check(!migrated.fresh&&migrated.post(()->true)&&!migrated.post(()->false));

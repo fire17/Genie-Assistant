@@ -147,13 +147,25 @@ final class WhatsApp {
         if(prompting){error(id);return;}
         boolean on=!alertsEnabled();
         prompting=true;
-        GenieDialogs.builder(host).setTitle(on?"הפעלת התראות WhatsApp":"כיבוי התראות WhatsApp")
-            .setMessage(on?"החיבור של Genie Chat יישאר פעיל ברקע. נציג התראה קבועה בזמן החיבור. התראות על הודעות ושיחות יופיעו בלי שמות ותוכן.":"להפסיק את שירות ההתראות ברקע ולהסיר את ההתראות הקיימות?")
-            .setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
+        boolean en=ChatNotifications.english();
+        int style=ChatAlertOptions.initialStyle(host);
+        android.app.AlertDialog.Builder dialog=GenieDialogs.builder(host).setTitle(on?
+            (en?"Keep WhatsApp connected in the background?":"להשאיר את WhatsApp מחובר ברקע?"):
+            (en?"Turn off WhatsApp alerts?":"כיבוי התראות WhatsApp"));
+        if(on){
+            String[] choices=en?new String[]{"Show names and messages","Show counts only"}:
+                new String[]{"הצגת שמות והודעות","הצגת מספר ההודעות בלבד"};
+            dialog.setSingleChoiceItems(choices,style==0?1:0,null);
+        }else dialog.setMessage(en?"Stop the background service and remove its alerts?":"להפסיק את שירות ההתראות ברקע ולהסיר את ההתראות הקיימות?");
+        dialog.setNegativeButton(android.R.string.cancel,(d,w)->{prompting=false;error(id);})
             .setOnCancelListener(d->{prompting=false;error(id);})
-            .setPositiveButton(on?"הפעלה":"כיבוי",(d,w)->{
+            .setPositiveButton(on?(en?"Enable":"הפעלה"):(en?"Turn off":"כיבוי"),(d,w)->{
                 prompting=false;
                 if(!visible||destroyed){error(id);return;}
+                if(on){
+                    int choice=((android.app.AlertDialog)d).getListView().getCheckedItemPosition();
+                    ChatAlertOptions.choose(host,choice==0?(style==0?2:style):0);
+                }
                 if(on&&Build.VERSION.SDK_INT>=33&&!granted(Manifest.permission.POST_NOTIFICATIONS)){
                     pending=id;prompting=true;
                     host.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},ChatNotifications.PERMISSION);

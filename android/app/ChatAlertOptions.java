@@ -6,8 +6,20 @@ import android.provider.Settings;
 
 /** Android owns channel sound, vibration, badge, heads-up and lock-screen policy. */
 final class ChatAlertOptions {
+    private static SharedPreferences prefs(Context c){
+        return c.getSharedPreferences("chat.notifications",Context.MODE_PRIVATE);
+    }
+    // Existing installations were promised count-only notifications. They
+    // can upgrade directly on an unlocked alert. Never override a saved choice.
+    static boolean legacy(Context c){return !prefs(c).contains("style");}
+    static int initialStyle(Context c){return legacy(c)?2:style(c);}
+    static void choose(Context c,int style){
+        if(!legacy(c)&&style==style(c))return;
+        prefs(c).edit().putInt("style",ChatAlertDelivery.style(style)).apply();
+        if(ChatNotifications.enabled(c))ChatNotificationService.styleChanged(c);
+    }
     static int style(Context c){
-        return ChatAlertDelivery.style(c.getSharedPreferences("chat.notifications",Context.MODE_PRIVATE).getInt("style",0));
+        return ChatAlertDelivery.style(prefs(c).getInt("style",0));
     }
     static void show(Activity c,boolean en){
         ChatNotifications.channels(c);
@@ -20,9 +32,7 @@ final class ChatAlertOptions {
                 GenieDialogs.builder(c).setTitle(en?"Show previews to enable inline replies":"הצגת תוכן מאפשרת מענה ישיר")
                     .setSingleChoiceItems(styles,style(c),(d,choice)->{
                         d.dismiss();
-                        if(choice==style(c))return;
-                        c.getSharedPreferences("chat.notifications",Context.MODE_PRIVATE).edit().putInt("style",choice).apply();
-                        ChatNotificationService.clearMessages(c);
+                        choose(c,choice);
                     }).setNegativeButton(android.R.string.cancel,null).show();
                 return;
             }

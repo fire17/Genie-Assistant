@@ -85,7 +85,7 @@ Rank 2 · P1 · 1/2 done · 75% complete · 1/2 good or verified
 
 ## Chat, projects, wishes and calls
 
-Rank 10 · P0 · 70/288 done · 90% complete · 141/286 good or verified
+Rank 10 · P0 · 70/288 done · 91% complete · 141/286 good or verified
 
 ### Navigation and lists
 
@@ -609,8 +609,8 @@ Rank 1 · P0 · 20/162 done · 90% complete · 61/161 good or verified
   - Android shared log tested with 201 calls. Chrome and WebKit loaded the same log in the installed app from 101 synthetic WhatsApp records, including an older missed video call, pagination, detail and navigation to a chat after an offline restart. Only records supplied by the linked client can be shown. Verify on hardware.
 - [ ] **R338 · P1 · #112 · 90% · Needs testing** — Restore available WhatsApp updates and refresh their content after reconnecting.
   - Tested expiry and revocation across linked sender identities, restart, historical splits and stale replay. Verify coverage of live Status updates with the linked account.
-- [ ] **R340 · P1 · #113 · 82% · Needs testing** — Support rich message notifications, style choices, custom sounds, buttons and inline replies.
-  - Count-only, compact, conversation and expanded previews, contact, location and poll labels, channel settings, read and inline replies. JVM checks cover private defaults and stale actions. Verify system sounds and expand beyond WhatsApp. Tests distinguish an explicit tap on the open thread from a background alert and protect pending recording or selection state.
+- [ ] **R340 · P1 · #113 · 92% · Needs testing** — Support rich message notifications, style choices, custom sounds, buttons and inline replies. After reconnect, group recent Android conversations with real senders, useful previews and one quiet catch-up summary.
+  - Android WhatsApp resolves recent contacts, group authors and captions in one bounded read. Five conversation cards can use cached portraits or initials and original times. Older arrivals, corrections and additional messages in a burst stay quiet. Existing count-only setups can enable previews from the combined alert. Channel sound settings, inline reply and read protections remain. Go and JVM checks cover order, stale or private content, edits and sound windows. Verify the system shade and replies on hardware and extend to other transports.
 - [ ] **R341 · P1 · #114 · 88% · Needs testing** — Provide rich incoming and ongoing call notifications with call actions and custom sounds.
   - Incoming call style, Android 12+ ongoing CallStyle, timer, mute, unmute and hang up. Earlier hosts keep action buttons. One-use controls reject stale and repeated taps in JVM tests. Verify ringing and action behavior on handsets.
 - [ ] **R345 · P1 · #115 · 94% · Needs testing** — Restore pinned messages inside a conversation on initial sync, preserve their order and follow pin, unpin and expiry changes.

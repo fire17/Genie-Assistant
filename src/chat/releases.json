@@ -1,5 +1,21 @@
 [
   {
+    "version": 329,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "התראות WhatsApp מקובצות עם שמות, תמונות ותצוגות מקדימות לבחירה. הודעות ישנות מסתנכרנות בשקט."
+      ],
+      "en": [
+        "Grouped WhatsApp alerts with optional names, photos and message previews. Older messages catch up quietly."
+      ]
+    }
+  },
+  {
     "version": 328,
     "stage": "development",
     "title": {

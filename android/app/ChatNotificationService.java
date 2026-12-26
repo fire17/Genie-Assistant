@@ -21,12 +21,12 @@ public final class ChatNotificationService extends Service {
     private final java.util.concurrent.CountDownLatch restored=new java.util.concurrent.CountDownLatch(1);
     private String call="";
     private NotificationManager manager;
-    private boolean showing(String tag){
-        for(android.service.notification.StatusBarNotification n:manager.getActiveNotifications()){
-            if(n.getId()==CHAT_ID && tag.equals(n.getTag()))return true;
-        }
-        return false;
-    }
+    private static final int DIGEST_ID=48104;
+    private static final String DIGEST_MEMBERS="members";
+    private static final String GROUP="genie.whatsapp.messages";
+    private static final java.util.concurrent.atomic.AtomicLong styleRevision=new java.util.concurrent.atomic.AtomicLong();
+    private final ChatAlertDelivery.Burst sounds=new ChatAlertDelivery.Burst();
+    private long renderedStyle=styleRevision.get(), contacts=-1;
     @Override public IBinder onBind(Intent i){return null;}
     private PendingIntent open(String ticket){
         Intent i=new Intent(this,GenieChat.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -91,6 +91,11 @@ public final class ChatNotificationService extends Service {
     }
     private void act(Intent intent){
         String id=intent.getIdentifier();
+        if("enable-previews".equals(id)){
+            if(unlocked()&&ChatNotifications.enabled(this)&&ChatAlertOptions.legacy(this))
+                ChatAlertOptions.choose(this,2);
+            return;
+        }
         if(id==null||!id.matches("(read|reply)[.][0-9a-f]{32}[.][0-9a-f]{32}"))return;
         String[] parts=id.split("[.]");
         String action=parts[0],tag=parts[1],version=parts[2];
@@ -121,7 +126,12 @@ public final class ChatNotificationService extends Service {
                 boolean success=ok;
                 new Handler(Looper.getMainLooper()).post(()->{
                     if(!running||!delivered.equals(getSharedPreferences(PREFS,MODE_PRIVATE).getString(tag,"")))return;
-                    if(success)manager.cancel(tag,CHAT_ID);else failure(tag);
+                    if(success){
+                        manager.cancel(tag,CHAT_ID);
+                        if(ChatAlertOptions.style(this)==0&&getSharedPreferences(PREFS,MODE_PRIVATE)
+                                .getStringSet(DIGEST_MEMBERS,Collections.emptySet()).equals(Collections.singleton(tag)))
+                            manager.cancel(DIGEST_ID);
+                    }else failure(tag);
                 });
             },"Chat notification action").start();
         }catch(RuntimeException|JSONException ignored){failure(tag);}
@@ -132,30 +142,47 @@ public final class ChatNotificationService extends Service {
             label("Action unconfirmed. Check the conversation before retrying.","אין אישור לפעולה. בדקו את השיחה לפני ניסיון נוסף."),tag)
             .setOnlyAlertOnce(true).build());}catch(RuntimeException ignored){}
     }
-    private Notification message(String tag,String version,int count,boolean fresh,JSONObject entry){
-        String summary=english()?(count==1?"New WhatsApp message":count+" new WhatsApp messages"):
-            (count==1?"הודעה חדשה ב־WhatsApp":count+" הודעות חדשות ב־WhatsApp");
-        Notification.Builder b=base(ChatNotifications.CHANNEL,"Genie Chat",summary,tag)
-            .setOnlyAlertOnce(!fresh).setCategory(Notification.CATEGORY_MESSAGE).setNumber(count)
-            .setColor(0xff007c74).setAllowSystemGeneratedContextualActions(false);
-        int style=ChatAlertOptions.style(this);
-        JSONObject p=entry.optJSONObject("preview");
-        if(style!=0&&p!=null&&p.has("name")){
-            String name=p.optString("name"),body=p.optString("text");
-            String author=p.optBoolean("group")?p.optString("sender"):name;
-            if(author.isEmpty())author=name;
-            if(body.isEmpty())body=ChatAlertDelivery.attachment(p.optString("kind"),english(),summary);
-            long when=p.optLong("time",System.currentTimeMillis());
-            b.setContentTitle(name).setContentText(body).setWhen(when)
-                .setPublicVersion(base(ChatNotifications.CHANNEL,"Genie Chat",summary,tag).build());
-            if(style==2){
-                Notification.MessagingStyle thread=new Notification.MessagingStyle(new Person.Builder().setName(label("You","אני")).build());
-                if(p.optBoolean("group"))thread.setGroupConversation(true).setConversationTitle(name);
-                b.setStyle(thread.addMessage(body,when,new Person.Builder().setName(author).build()));
-            }else if(style==3)b.setStyle(new Notification.BigTextStyle().bigText(body).setSummaryText(summary));
-            b.addAction(messageButton(tag,version,true));
+    private Notification.Action previewButton(){
+        Intent action=new Intent(this,ChatNotificationService.class).setAction(ACTION).setIdentifier("enable-previews");
+        PendingIntent tap=PendingIntent.getForegroundService(this,0,action,PendingIntent.FLAG_IMMUTABLE);
+        Notification.Action.Builder button=new Notification.Action.Builder(android.R.drawable.ic_menu_view,
+            label("Show names & messages","הצגת שמות והודעות"),tap);
+        if(Build.VERSION.SDK_INT>=31)button.setAuthenticationRequired(true);
+        return button.build();
+    }
+    private Notification.Builder messageBase(String summary,String tag,int count,boolean sound,boolean grouped){
+        Notification.Builder builder=base(ChatNotifications.CHANNEL,"WhatsApp",summary,tag)
+            .setOnlyAlertOnce(!sound).setCategory(Notification.CATEGORY_MESSAGE).setNumber(count)
+            .setColor(0xff007c74).setAllowSystemGeneratedContextualActions(false)
+            .setPublicVersion(base(ChatNotifications.CHANNEL,"Genie Chat",summary,tag).setVisibility(Notification.VISIBILITY_PUBLIC).build());
+        // OnlyAlertOnce alone cannot silence the first post for a new chat.
+        if(grouped||!sound)builder.setGroup(grouped?GROUP:"genie.whatsapp.quiet")
+            .setGroupAlertBehavior(sound?Notification.GROUP_ALERT_CHILDREN:Notification.GROUP_ALERT_SUMMARY);
+        return builder;
+    }
+    private Notification message(Row row,int style,boolean sound,boolean grouped){
+        String summary=ChatAlertDelivery.counts(row.count,1,english());
+        Notification.Builder b=messageBase(summary,row.tag,row.count,sound,grouped).setWhen(row.time);
+        if(row.card!=null){
+            row.card.render(b,style,summary);
+            b.setSubText(row.count>1?"WhatsApp · "+row.count:"WhatsApp");
+            b.addAction(messageButton(row.tag,row.version,true));
         }
-        if(ChatNotifications.receiptMode(this)==0)b.addAction(messageButton(tag,version,false));
+        if(ChatNotifications.receiptMode(this)==0)b.addAction(messageButton(row.tag,row.version,false));
+        return b.build();
+    }
+    private Notification digest(List<Row> rows,int total,boolean rich,boolean sound){
+        String text=ChatAlertDelivery.counts(total,rows.size(),english());
+        Row first=rows.get(0);
+        Notification.Builder b=messageBase(text,rows.size()==1?first.tag:"",total,sound,rich).setWhen(first.time);
+        if(rich){
+            Notification.InboxStyle lines=new Notification.InboxStyle().setBigContentTitle(text);
+            for(Row row:rows)if(row.card!=null)lines.addLine(row.card.title+" · "+row.card.body);
+            b.setGroupSummary(true).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN).setStyle(lines);
+        }else{
+            if(ChatAlertOptions.legacy(this))b.addAction(previewButton());
+            if(rows.size()==1&&ChatNotifications.receiptMode(this)==0)b.addAction(messageButton(first.tag,first.version,false));
+        }
         return b.build();
     }
     private Notification incoming(){
@@ -168,10 +195,16 @@ public final class ChatNotificationService extends Service {
         else b.addAction(decline).addAction(answer);
         return b.build();
     }
+    static void styleChanged(Context c){
+        styleRevision.incrementAndGet();
+        Context app=c.getApplicationContext();
+        clearMessages(app);
+        new Thread(()->WhatsApp.alerts(app,"refreshAndroid"),"Chat preview preference").start();
+    }
     static void clearMessages(Context c){
         NotificationManager manager=c.getSystemService(NotificationManager.class);
         for(android.service.notification.StatusBarNotification n:manager.getActiveNotifications()){
-            if(n.getId()==CHAT_ID)manager.cancel(n.getTag(),CHAT_ID);
+            if(n.getId()==CHAT_ID||n.getId()==DIGEST_ID)manager.cancel(n.getTag(),n.getId());
         }
     }
     @Override public int onStartCommand(Intent intent,int flags,int id){
@@ -198,8 +231,18 @@ public final class ChatNotificationService extends Service {
         if(action)act(intent);
         return START_STICKY;
     }
-    private ChatAlertDelivery delivery(JSONObject row,String previous){
-        return new ChatAlertDelivery(previous,row.optString("version"),Math.max(1,row.optInt("count")),row.optString("event"));
+    private static final class Row {
+        final String tag,version,jid;
+        final int count;
+        final long time;
+        final ChatAlertDelivery change;
+        ChatAlertCard card;
+        Row(JSONObject entry,SharedPreferences delivered){
+            jid=entry.optString("jid");tag=entry.optString("ticket");version=entry.optString("version");
+            count=Math.max(1,entry.optInt("count"));
+            time=entry.optLong("time",0);
+            change=new ChatAlertDelivery(delivered.getString(tag,""),version,count,entry.optString("event"));
+        }
     }
     private void watch(){
         String op="start";
@@ -207,77 +250,136 @@ public final class ChatNotificationService extends Service {
         while(running&&ChatNotifications.enabled(this)){
             try{
                 JSONObject response=new JSONObject(WhatsApp.alerts(this,op));
-                if(!running)return;
+                if(!running){
+                    // A retiring JNI wait may have consumed the signal during
+                    // service replacement. Pass it on to the next watcher.
+                    WhatsApp.alerts(this,"refreshAndroid");
+                    return;
+                }
                 if(response.optBoolean("unlinked")||!ChatNotifications.allowed(this)){
                     main.post(()->{if(running)ChatNotifications.disable(this);});return;
                 }
-                if(response.has("alerts")){
+                JSONArray alerts=response.optJSONArray("alerts");
+                if(alerts!=null){
                     restored.countDown();
-                    JSONArray rows=response.optJSONArray("alerts");
-                    if(rows!=null&&ChatAlertOptions.style(this)!=0){
-                        SharedPreferences delivered=getSharedPreferences(PREFS,MODE_PRIVATE);
-                        for(int i=0;i<rows.length()&&running;i++){
-                            JSONObject e=rows.getJSONObject(i);
-                            String tag=e.getString("ticket"),version=e.getString("version");
-                            if(!delivery(e,delivered.getString(tag,"")).changed)continue;
-                            String request=new JSONObject().put("action","preview").put("ticket",tag).put("version",version).toString();
-                            e.put("preview",new JSONObject(WhatsApp.alerts(this,request)));
-                        }
-                    }
+                    String incoming=response.optString("incoming");
                     main.post(()->{
-                        if(!running||!ChatNotifications.enabled(this))return;
-                        try{apply(response);}catch(RuntimeException ignored){}
+                        if(!running||!ChatNotifications.enabled(this)||call.equals(incoming))return;
+                        try{
+                            ChatNotifications.callTap.show(incoming);
+                            if(incoming.isEmpty())manager.cancel(CALL_ID);
+                            else manager.notify(CALL_ID,incoming());
+                            call=incoming;
+                        }catch(RuntimeException ignored){}
                     });
-                    op="watch";continue;
+                    prepare(main,alerts,response.optLong("contacts"),op.equals("start"));
+                    op="watchAndroid";continue;
                 }
-            }catch(JSONException|RuntimeException ignored){}
+            }catch(InterruptedException stopped){return;}
+            catch(JSONException|RuntimeException ignored){}
             op="start";
             try{Thread.sleep(5000);}catch(InterruptedException stopped){return;}
         }
     }
-    private void apply(JSONObject packet){
-        String incoming=packet.optString("incoming");
-        if(!call.equals(incoming)){
-            ChatNotifications.callTap.show(incoming);
-            if(incoming.isEmpty())manager.cancel(CALL_ID);
-            else manager.notify(CALL_ID,incoming());
-            call=incoming;
-        }
-        JSONArray rows=packet.optJSONArray("alerts");
-        if(rows==null)return;
+    // Keep IPC, SQL, JSON and thumbnail decoding off the activity thread.
+    // A single in-flight snapshot also prevents an old revision overtaking a new one.
+    private void prepare(Handler main,JSONArray alerts,long names,boolean start)throws JSONException,InterruptedException{
+        long revision=styleRevision.get();
+        int style=ChatAlertOptions.style(this);
         SharedPreferences delivered=getSharedPreferences(PREFS,MODE_PRIVATE);
+        List<Row> rows=new ArrayList<>();
         Set<String> obsolete=new HashSet<>(delivered.getAll().keySet());
-        SharedPreferences.Editor changes=delivered.edit();
-        for(int i=0;i<rows.length();i++){
-            JSONObject entry=rows.optJSONObject(i);
-            if(entry==null)continue;
-            String tag=entry.optString("ticket"),version=entry.optString("version");
-            if(!tag.matches("[0-9a-f]{32}")||!version.matches("[0-9a-f]{32}"))continue;
-            obsolete.remove(tag);
-            int count=Math.max(1,entry.optInt("count"));
-            ChatAlertDelivery change=delivery(entry,delivered.getString(tag,""));
-            if(ChatNotifications.reading(entry.optString("jid"))){
-                manager.cancel(tag,CHAT_ID);
-            }else if(change.post(()->showing(tag))){
-                // Correct edited previews and partial read counts silently.
-                manager.notify(tag,CHAT_ID,message(tag,version,count,change.fresh,entry));
-            }
-            if(change.changed)changes.putString(tag,change.marker);
+        obsolete.remove(DIGEST_MEMBERS);
+        Set<String> folded=delivered.getStringSet(DIGEST_MEMBERS,Collections.emptySet());
+        boolean changed=start||names!=contacts||revision!=renderedStyle;
+        for(int i=0;i<alerts.length();i++){
+            Row row=new Row(alerts.getJSONObject(i),delivered);
+            if(!row.tag.matches("[0-9a-f]{32}")||!row.version.matches("[0-9a-f]{32}"))continue;
+            obsolete.remove(row.tag);changed|=row.change.changed;
+            rows.add(row);
         }
-        for(String tag:obsolete){manager.cancel(tag,CHAT_ID);changes.remove(tag);}
-        changes.apply();
+        if(!changed&&obsolete.isEmpty())return;
+        Set<String> showing=new HashSet<>();
+        boolean oldDigest=false;
+        for(android.service.notification.StatusBarNotification n:manager.getActiveNotifications()){
+            if(n.getId()==CHAT_ID&&n.getTag()!=null)showing.add(n.getTag());
+            if(n.getId()==DIGEST_ID)oldDigest=true;
+        }
+        // Only explicit style changes can repopulate existing unread cards.
+        // A startup, edit or late contact update never revives a dismissed chat.
+        boolean restyle=revision!=renderedStyle;
+        boolean visibleDigest=oldDigest;
+        List<Row> visible=new ArrayList<>();
+        JSONArray keys=new JSONArray();
+        for(Row row:rows){
+            if(ChatNotifications.reading(row.jid))continue;
+            if(!row.change.visible(restyle,showing.contains(row.tag),visibleDigest&&folded.contains(row.tag)))continue;
+            visible.add(row);
+            if(style!=0&&keys.length()<ChatAlertDelivery.MAX_CARDS)
+                keys.put(new JSONObject().put("ticket",row.tag).put("version",row.version));
+        }
+        if(keys.length()>0){
+            String request=new JSONObject().put("action","previews").put("keys",keys).toString();
+            JSONObject previews=new JSONObject(WhatsApp.alerts(this,request));
+            for(Row row:visible){
+                JSONObject preview=previews.optJSONObject(row.tag);
+                if(preview!=null)row.card=new ChatAlertCard(preview,ChatAlertDelivery.counts(row.count,1,english()));
+            }
+        }
+        java.util.concurrent.CountDownLatch applied=new java.util.concurrent.CountDownLatch(1);
+        main.post(()->{
+            try{
+                if(!running||!ChatNotifications.enabled(this)||!ChatNotifications.allowed(this)
+                        ||revision!=styleRevision.get()||style!=ChatAlertOptions.style(this))return;
+                visible.removeIf(row->ChatNotifications.reading(row.jid));
+                apply(visible,style,showing,visibleDigest,restyle||start||names!=contacts);
+                SharedPreferences.Editor changes=delivered.edit();
+                for(Row row:rows)if(row.change.changed)changes.putString(row.tag,row.change.marker);
+                for(String tag:obsolete)changes.remove(tag);
+                Set<String> members=new HashSet<>();
+                for(int i=style==0?0:ChatAlertDelivery.MAX_CARDS;i<visible.size();i++)members.add(visible.get(i).tag);
+                changes.putStringSet(DIGEST_MEMBERS,members);
+                changes.apply();
+                contacts=names;renderedStyle=revision;
+            }catch(RuntimeException ignored){}
+            finally{applied.countDown();}
+        });
+        applied.await();
+    }
+    private void apply(List<Row> rows,int style,Set<String> showing,boolean oldDigest,boolean refresh){
+        boolean rich=style!=0,grouped=rich&&rows.size()>1;
+        boolean showDigest=grouped||!rich&&!rows.isEmpty();
+        boolean sounded=false;
+        int total=0;
+        for(int i=0;i<rows.size();i++){
+            Row row=rows.get(i);
+            total+=row.count;
+            boolean audible=!sounded&&sounds.alert(row.change.fresh,row.time,System.currentTimeMillis(),SystemClock.elapsedRealtime());
+            sounded|=audible;
+            if(!rich||i>=ChatAlertDelivery.MAX_CARDS)continue;
+            boolean wasShowing=showing.remove(row.tag);
+            if(refresh||row.change.changed||!wasShowing||oldDigest!=grouped)
+                manager.notify(row.tag,CHAT_ID,message(row,style,audible,grouped));
+        }
+        for(String tag:showing)manager.cancel(tag,CHAT_ID);
+        if(showDigest)manager.notify(DIGEST_ID,digest(rows,total,rich,!rich&&sounded));
+        else if(oldDigest)manager.cancel(DIGEST_ID);
     }
     static void clear(Context c){
         NotificationManager manager=c.getSystemService(NotificationManager.class);
         for(android.service.notification.StatusBarNotification n:manager.getActiveNotifications()){
-            if(n.getId()==CALL_ID||n.getId()==CHAT_ID)manager.cancel(n.getTag(),n.getId());
+            if(n.getId()==CALL_ID||n.getId()==CHAT_ID||n.getId()==DIGEST_ID)manager.cancel(n.getTag(),n.getId());
         }
         c.getSharedPreferences(PREFS,MODE_PRIVATE).edit().clear().apply();
     }
     @Override public void onDestroy(){
         running=false;
         restored.countDown();
-        if(watcher!=null)watcher.interrupt();
+        if(watcher!=null){
+            watcher.interrupt();
+            Context app=getApplicationContext();
+            new Thread(()->WhatsApp.alerts(app,"refreshAndroid"),"Release chat alert wait").start();
+        }
         ChatNotifications.callTap.show("");
         if(manager!=null)manager.cancel(CALL_ID);
         ChatNotifications.stopped(this);
