@@ -121,8 +121,5 @@ module.exports=function webPairing(html){
  patch("const state=pairWatch?await ask('watchPair',watch):await ask('state',activity.params);",
   `let state=pairWatch?await ask('watchPair',watch):await ask('state',activity.params);
    if(id===attempt&&pairWatch&&!document.hidden&&state.error==='timeout')state=await ask('state');`);
- patch("document.addEventListener('visibilitychange',()=>{if(enabled)schedule(document.hidden?0:100)});",
-  `document.addEventListener('visibilitychange',()=>{if(enabled)schedule(document.hidden?0:100)});
- window.addEventListener('pageshow',e=>{if(e.persisted&&enabled)schedule(0)});`);
  return html.slice(0,begin)+source+html.slice(end)
 };

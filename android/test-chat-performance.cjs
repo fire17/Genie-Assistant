@@ -57,11 +57,15 @@ async function run(){
      v.blocked=r.checkIDs.filter(key=>key===window.revokedPhoto).map(id=>({id,kind:'deleted',text:'Message deleted'}))
     }else if(r.op==='thread'){
      measure.thread++;
-     const end=r.before?Number(r.before.slice(1))-1:window.tail;
+     const anchor=r.tail?Number(r.tail.slice(1)):0;
+     const follow=window.recovering&&r.phase==='sync'&&anchor&&tail-anchor>80;
+     const end=r.before?Number(r.before.slice(1))-1:follow?anchor+80:window.tail;
      const limit=r.phase==='recent'?24:r.phase==='page'?32:80;
      const size=Math.min(limit,end-(r.id?Number(r.id.slice(1))-1:0));
      v={messages:Array.from({length:size},(_,i)=>({id:'m'+(end-i),kind:'text',at:at+(end-i)*1000,text:'Message '+(end-i),mine:(end-i)%2===1})),more:end>size};
-     if(window.receiptStage)for(const item of v.messages)if(item.mine)item.receipt={status:receiptStage};
+     if(follow)v.follow=true;
+     if(window.failOneRead&&r.phase==='sync'){delete window.failOneRead;v={error:'busy'}}
+     if(window.receiptStage&&v.messages)for(const item of v.messages)if(item.mine)item.receipt={status:receiptStage};
      if(window.previewQueue)for(const item of v.messages.slice(0,5))Object.assign(item,{kind:'photo',text:'',width:400,height:220,thumbRev:'test'});
      if(r.phase==='recent'&&window.pendingOpens){
       pendingOpens.push(()=>waReply(id,JSON.stringify(v)));return
@@ -222,6 +226,27 @@ async function run(){
   });
   console.log('Foreground receipts during a blocked inbox read',JSON.stringify(delivery));
   assert.deepEqual(delivery,{visibleBeforeList:12,total:12,rebuilt:0});
+  const resumed=await p.evaluate(async()=>{
+   window.recovering=true;
+   const original=tail,field=document.querySelector('#draft'),draft=field.value;
+   const loaded=()=>[...document.querySelectorAll('#history [data-wa-id]')].map(el=>Number(el.dataset.waId.slice(1)));
+   const before=loaded(),start=stats.thread;
+   tail+=315;rev++;await tick();
+   const first=loaded().at(-1)-original;
+   await tick();
+   const all=loaded();
+   const count=stats.thread-start;
+   if(all.length!==before.length+315||all.some((id,i)=>id!==before[0]+i))throw Error('Disconnect left a history gap');
+   window.failOneRead=true;tail++;rev++;await tick();
+   await new Promise(done=>setTimeout(done,510));
+   await tick();
+   const recovered=loaded().at(-1)===tail;
+   delete window.recovering;
+   tail=original;
+   return {first,count,recovered,draft:field.value===draft}
+  });
+  console.log('315 arrivals, bounded continuation and an interrupted read',resumed);
+  assert.deepEqual(resumed,{first:240,count:4,recovered:true,draft:true});
   const reuse=await p.evaluate(async()=>{
    const t=waChat.rows[9],before=stats.thread;
    await Promise.all([waChat.open(t),waChat.open(t),waChat.open(t)]);

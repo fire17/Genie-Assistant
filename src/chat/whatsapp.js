@@ -631,7 +631,12 @@ window.waChat=(()=>{
     }
     observedRevision=state.rev;
     contactRev=state.contactRev??0;
-    if(version!==state.rev){
+    if(version===state.rev&&roomRetry?.ticket===opening&&
+       active?.wa&&!active.historical&&!document.hidden&&performance.now()>=roomRetry.next){
+     // A successful inbox query may have consumed the same revision.
+     // Continue only the open thread, without replaying any mutation.
+     await messages(active,'sync')
+    }else if(version!==state.rev){
      // A list refresh can page through hundreds of unrelated chats. Issue
      // the visible read first, after the privacy check, and let each paint
      // as soon as its own result arrives. Keep one poll in flight.
@@ -675,7 +680,15 @@ window.waChat=(()=>{
    if(busy===id){busy=null;schedule(lastCall?450:!linked?retry:glass.dataset.wa!=='online'&&Date.now()<reconnectUntil?300:chatActivity.interval())}
   }
  }
- document.addEventListener('visibilitychange',()=>{if(enabled)schedule(document.hidden?0:100)});
+ function resumePoll(){
+  if(!enabled)return;
+  // A resume can race a snapshot taken before the app went into the background.
+  // Keep one urgent follow-up in that case, without polling under the lock screen.
+  if(!document.hidden&&busy===attempt)chatActivity.wake();
+  schedule(0)
+ }
+ document.addEventListener('visibilitychange',resumePoll);
+ window.addEventListener('pageshow',e=>{if(e.persisted)resumePoll()});
  window.addEventListener('geniewaalert',()=>{if(enabled)schedule(0)});
  const inboxQuery=()=>inboxMain.searchesWhatsApp()?search.value.trim():'';
  async function refresh(append=false,restore=false){
@@ -686,9 +699,16 @@ window.waChat=(()=>{
    const q=inboxQuery();let offset=append?rows.length:0;
    const prev=new Map(rows.map(t=>[t.jid,t])),next=append?new Map(prev):new Map();
    const target=append?offset+1:q!==query?1:rows.length;
+   let nextPage;
    do{
-    const data=await ask('list',{offset,text:q,...(restore&&offset===0&&!q?{phase:'cached'}:{})});
+    const data=await(nextPage||ask('list',{offset,text:q,...(restore&&offset===0&&!q?{phase:'cached'}:{})}));
     if(!live||id!==attempt||revision!==mutation||q!==inboxQuery()||data.error||!Array.isArray(data.chats))return false;
+    // Overlap the next local read with decoding the current page. Only
+    // previously loaded pages qualify. Never speculate into unseen history.
+    const end=offset+data.chats.length;
+    if(data.more&&end===offset)return false;
+    if(data.more&&end<target&&document.hidden)return false;
+    nextPage=data.more&&end<target?ask('list',{offset:end,text:q}):null;
     if(restore&&!offset)hasAvatars=data.hasAvatars===true;
     const decoding=[];
     for(const c of data.chats){
@@ -726,8 +746,16 @@ window.waChat=(()=>{
      clearTimeout(timer);
      if(!live||id!==attempt||revision!==mutation||q!==inboxQuery())return false
     }
-    offset+=data.chats.length;more=!!data.more
-   }while(more&&offset<target);
+    if(!offset&&nextPage&&!restore&&!active&&!glass.classList.contains('thread')){
+     // Repaint the top page immediately. Keep the prior tail available to a
+     // scrolled reader until its fresh pages replace it in server order.
+     const partial=new Map(next);
+     for(const [jid,t] of prev)if(!partial.has(jid))partial.set(jid,t);
+     rows=[...partial.values()];
+     makeList()
+    }
+    offset=end;more=!!data.more
+   }while(nextPage);
    rows=[...next.values()];query=q;
    window.chatFeeds?.checkIdentity();
    window.genieFriends?.check(rows);
@@ -886,7 +914,7 @@ window.waChat=(()=>{
  }
  // A repeated tap while local history is in flight shares that read.
  // A new room, account or mutation always gets a separate generation.
- let openingRoom;
+ let openingRoom,roomRetry;
  function cancelInboxOpen(){
   const pending=openingRoom;
   if(!pending?.inbox||pending.generation!==opening||active)return false;
@@ -968,12 +996,13 @@ window.waChat=(()=>{
       bubble.lastElementChild.classList.contains('stamp'))observer.observe(row)
   }
  }
- async function messages(t,kind,loaded=null){
+ async function messages(t,kind,loaded=null,pages=0){
   const revision=mutation,ticket=kind==='open'?++opening:opening,before=kind==='older'?t.posts[0]?.id:'';
   const returning=kind==='open'&&t===active&&t.historical;
   const phase=kind==='open'?'recent':kind==='older'?'page':'sync';
   const floor=kind==='sync'&&t.more?t.posts[0]:null;
-  const params={jid:t.jid,before,phase,flag:false,...(floor?{id:floor.id}:{})};
+  const tail=kind==='sync'?t.posts.at(-1)?.id||'':null;
+  const params={jid:t.jid,before,phase,flag:false,...(floor?{id:floor.id}:{}),...(tail!==null?{tail}:{})};
   let observed=observedRevision,result=loaded||await readWindow('thread',params);
   // An inbox poll can consume a new revision while the room has no
   // mounted history yet. Refresh the small first window once before
@@ -988,6 +1017,14 @@ window.waChat=(()=>{
   if(returning&&(active!==t||!t.historical||glass.dataset.picking||!chatInfo.hidden||document.hidden))return;
   if(kind==='sync'&&(revision!==mutation||t.historical||observed!==observedRevision))return;
   if(kind==='older'&&before!==t.posts[0]?.id)return;
+  if(kind==='sync'){
+   if(result.error||!Array.isArray(result.messages)){
+    const failures=roomRetry?.ticket===ticket?roomRetry.failures+1:1;
+    const delay=Math.min(30000,500*2**Math.min(failures-1,6));
+    roomRetry={ticket,failures,next:performance.now()+delay};
+    if(failures!==2)return // Silent first retry. Show one warning on a persistent failure.
+   }else roomRetry=null
+  }
   if(result.error||!Array.isArray(result.messages)){notice(inboxLabel('לא ניתן לטעון את השיחה','Couldn’t load the chat. Try again.'));return}
   // Older hosts may return a full tail even after a small initial window.
   // Never append unseen history as if it were a new arrival.
@@ -1118,7 +1155,19 @@ window.waChat=(()=>{
    }
    else if(pinned)stream.scrollTop=stream.scrollHeight
   }
-  if(kind==='older')return batch.length
+  if(kind==='older')return batch.length;
+  if(kind==='sync'&&result.follow===true){
+   // The native response is contiguous from our mounted tail. Yield
+   // between pages and recheck navigation before each local read. Limit
+   // one turn to three windows so call and privacy snapshots stay current.
+   roomRetry={ticket,failures:0,next:0};
+   if(tail===t.posts.at(-1)?.id||document.hidden)return;
+   if(pages>=2){chatActivity.wake();return}
+   await new Promise(done=>setTimeout(done,0));
+   if(!live||t!==active||ticket!==opening||t.historical||revision!==mutation||observed!==observedRevision)return;
+   if(document.hidden)return;
+   return messages(t,'sync',null,pages+1)
+  }
  }
  // A scroll may request a local page only. The separate primary-phone
  // control below always requires an explicit trusted tap and approval.

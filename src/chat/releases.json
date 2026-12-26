@@ -1,5 +1,21 @@
 [
   {
+    "version": 327,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "השיחה הפתוחה מתעדכנת ראשונה והודעות שהצטברו בזמן ניתוק נטענות ברצף"
+      ],
+      "en": [
+        "The open chat refreshes first and WhatsApp messages catch up without gaps after a long disconnect"
+      ]
+    }
+  },
+  {
     "version": 326,
     "stage": "development",
     "title": {

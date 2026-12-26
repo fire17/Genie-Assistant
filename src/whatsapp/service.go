@@ -58,6 +58,7 @@ const clearChatData = `
  DELETE FROM reactions; DELETE FROM changes; DELETE FROM messages; DELETE FROM conversations;`
 
 type request struct {
+	Tail         *string // Newest mounted message for sync. Empty means an open, empty room.
 	ActivityJIDs []string
 	Account      string
 	Tags         []mentionMark

@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -143,7 +144,7 @@ func (s *session) history(h *events.HistorySync) {
 			s.statusMessage(m)
 		}
 	}
-	for _, c := range h.Data.GetConversations() {
+	for _, c := range s.historyPriority(h.Data.GetConversations(), time.Now()) {
 		if s.ctx.Err() != nil {
 			return
 		}
@@ -183,6 +184,7 @@ func (s *session) history(h *events.HistorySync) {
 		}
 		s.reconcileHistoryReads(j.String())
 		s.rev.Add(1)
+		s.wakeVisible(j)
 	}
 	s.restoreLinkedHistory()
 }
@@ -230,6 +232,7 @@ func (s *session) incoming(m *events.Message) {
 		}
 		s.notifyAlerts()
 		s.rev.Add(1)
+		s.wakeVisible(j)
 	}
 }
 func (s *session) insert(j types.JID, m *events.Message, live bool) {
@@ -630,6 +633,9 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 	// Keep search, quotes and earlier clients on their existing window.
 	// Bound the SQL read itself, before decoding any media envelopes.
 	limit := 80
+	forward := false
+	read := s.db.QueryContext
+	var conn *sql.Conn
 	if onlyID == "" && r.Op == "thread" {
 		switch r.Phase {
 		case "recent":
@@ -637,7 +643,36 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		case "page":
 			limit = 32
 		case "sync":
-			if r.ID != "" && r.Before == "" {
+			// The usual tight window also updates recent edits and receipts.
+			// After a lengthy disconnect, never jump straight over a gap.
+			// Probe just the indexed keys, then decode one contiguous page.
+			if r.Tail != nil && r.Before == "" && *r.Tail == "" {
+				forward = true
+			} else if r.Tail != nil && r.Before == "" {
+				// Keep the single connection across both reads. Otherwise
+				// an arrival between them could push the first new row out.
+				var err error
+				conn, err = s.db.Conn(s.ctx)
+				if err != nil {
+					return nil, err
+				}
+				defer conn.Close()
+				read = conn.QueryContext
+				var found int
+				err = conn.QueryRowContext(s.ctx, `SELECT 1 FROM messages m
+                    LEFT JOIN post_flags p ON p.jid=m.jid AND p.id=m.id
+                    WHERE m.jid=? AND (m.ts,m.id)>(SELECT ts,id FROM messages WHERE jid=? AND id=?)
+                    AND coalesce(p.hidden,0)=0 ORDER BY m.ts ASC,m.id ASC LIMIT 1 OFFSET ?`,
+					r.JID, r.JID, *r.Tail, limit).Scan(&found)
+				if err != nil && err != sql.ErrNoRows {
+					return nil, err
+				}
+				forward = err == nil
+			}
+			if forward && *r.Tail != "" {
+				query += " AND (m.ts,m.id)>(SELECT ts,id FROM messages WHERE jid=? AND id=?)"
+				args = append(args, r.JID, *r.Tail)
+			} else if r.ID != "" && r.Before == "" {
 				// Start at the oldest loaded row, not the beginning of the
 				// database. A removed cursor falls back to the latest window.
 				query += " AND (m.ts,m.id)>=(SELECT ts,id FROM messages WHERE jid=? AND id=? UNION ALL SELECT 0,'' LIMIT 1)"
@@ -646,13 +681,18 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		}
 	}
 	args = append(args, limit+1)
-	rows, e := s.db.QueryContext(s.ctx, query+" ORDER BY m.ts DESC,m.id DESC LIMIT ?", args...)
+	order := " ORDER BY m.ts DESC,m.id DESC LIMIT ?"
+	if forward {
+		order = " ORDER BY m.ts ASC,m.id ASC LIMIT ?"
+	}
+	rows, e := read(s.ctx, query+order, args...)
 	if e != nil {
 		return nil, e
 	}
 	defer rows.Close()
 	out := []object{}
 	var edge object
+	var more bool
 	var lastTS, lastRow int64
 	for rows.Next() {
 		var id, sender, text, kind string
@@ -666,10 +706,8 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 			return nil, e
 		}
 		if len(out) == limit {
-			rows.Close()
-			s.resolveMentions(out)
-			s.pollResults(r.JID, out)
-			return object{"messages": out, "more": true}, nil
+			more = true
+			break
 		}
 		row := object{"id": id, "at": ts * 1000, "text": text, "sender": sender, "mine": mine, "kind": kind}
 		// Keep pagination stable, but break same-second read ties by arrival,
@@ -782,9 +820,23 @@ func (s *session) readThread(r request, onlyID string) (object, error) {
 		out = append(out, row)
 	}
 	rows.Close()
+	// Mention and poll resolution perform independent database reads.
+	if conn != nil {
+		conn.Close()
+	}
 	s.resolveMentions(out)
 	s.pollResults(r.JID, out)
-	return object{"messages": out}, rows.Err()
+	if forward {
+		slices.Reverse(out)
+	}
+	result := object{"messages": out}
+	if more {
+		result["more"] = true
+		if forward {
+			result["follow"] = true
+		}
+	}
+	return result, rows.Err()
 }
 func (s *session) media(ctx context.Context, r request) (object, error) {
 	m, err := s.storedMedia(ctx, r)

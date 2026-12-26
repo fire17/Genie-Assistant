@@ -36,6 +36,14 @@ final class WhatsApp {
     private static final ExecutorService portraits=Executors.newFixedThreadPool(3);
     private static final ExecutorService thumbnails=Executors.newFixedThreadPool(2);
     private static final ExecutorService tasks=Executors.newFixedThreadPool(3);
+    // Local foreground reads must make progress even with slow uploads,
+    // media and contact requests in every general worker. Keep a separate
+    // inbox lane so a long scroll never queues the open room behind it.
+    private static ExecutorService readLane(){
+        return new ThreadPoolExecutor(0,1,15,TimeUnit.SECONDS,new ArrayBlockingQueue<Runnable>(8),
+            (job,pool)->tasks.execute(job));
+    }
+    private static final ExecutorService roomReads=readLane(),inboxReads=readLane();
     // Keep chat state ordered and independent of long uploads. Bound the
     // queue and release the sole worker when the user stops typing.
     private static final ExecutorService presence=new ThreadPoolExecutor(
@@ -958,7 +966,8 @@ final class WhatsApp {
         // Cache-only reads never fetch, even if all three download workers
         // are occupied. The renderer submits at most one such read at once.
         boolean fetchPortrait="avatar".equals(op)&&!"cached".equals(r.optString("phase"));
-        ExecutorService executor=fetchPortrait?portraits:"preview".equals(op)?thumbnails:tasks;
+        ExecutorService executor=fetchPortrait?portraits:"preview".equals(op)?thumbnails:
+            "list".equals(op)?inboxReads:"thread".equals(op)||"state".equals(op)?roomReads:tasks;
         executor.execute(()->{
             String rawResult="preview".equals(op)?preview(r):invoke(r.toString());
             if("state".equals(op)||"logout".equals(op)){
@@ -969,7 +978,8 @@ final class WhatsApp {
                 }catch(org.json.JSONException ignored){}
             }
             String result="state".equals(op)?ChatNotifications.decorate(host,rawResult):rawResult;
-            if(executor!=tasks||"media".equals(op)||"list".equals(op)||"avatar".equals(op)){
+            // State still follows the normal call/consent checks on the UI thread.
+            if("preview".equals(op)||"thread".equals(op)||"media".equals(op)||"list".equals(op)||"avatar".equals(op)){
                 String callback="window.waReply?.("+id+","+JSONObject.quote(result)+")";
                 host.runOnUiThread(()->{if(!destroyed)web.evaluateJavascript(callback,null);});
                 return;
