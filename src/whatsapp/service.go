@@ -111,6 +111,7 @@ type session struct {
 	privacyRev            atomic.Uint64
 	pictures              avatarCache
 	alerts                alertState
+	recovery              *mobileRecovery
 	voice
 	stateSend sync.Mutex
 	reads     readDispatcher
@@ -121,6 +122,7 @@ type Engine struct {
 	mu             sync.Mutex
 	current        atomic.Pointer[session]
 	recoverBrowser func(*session)
+	paused         atomic.Bool
 }
 
 func Open(dir string) *Engine { return &Engine{dir: dir} }
@@ -169,6 +171,9 @@ func (e *Engine) start() (*session, error) {
 	// Hypermeow cannot reconnect before registration. Otherwise it converts
 	// a failed initial dial into a disconnect that looks like QR expiry.
 	s.client.InitialAutoReconnect = device.ID != nil
+	if runtime.GOOS == "android" {
+		s.manageRecovery(e)
+	}
 	s.client.EmitAppStateEventsOnFullSync = true
 	s.nextMuteCheck(1)
 	s.calls = mc.NewClient(s.client, mc.WithOfferGate(s.acceptOffer))
@@ -215,9 +220,20 @@ func (s *session) version() {
 		}
 	})
 }
-func (s *session) connect() {
+func (s *session) openTransport() error {
 	s.version()
-	if s.client.ConnectContext(s.ctx) != nil {
+	return s.client.ConnectContext(s.ctx)
+}
+
+func (s *session) connect() {
+	if s.recovery != nil {
+		s.mu.Lock()
+		s.recovery.blocked = false
+		s.scheduleLocked(0)
+		s.mu.Unlock()
+		return
+	}
+	if s.openTransport() != nil {
 		s.set("offline", "")
 	}
 }
@@ -298,6 +314,7 @@ func (s *session) handle(event any) {
 		s.mu.Unlock()
 	case *events.Connected:
 		s.mu.Lock()
+		s.stopRetryLocked(false)
 		s.transitionLocked("online", "", true)
 		s.mu.Unlock()
 		go s.groups()
@@ -369,9 +386,12 @@ func (s *session) handle(event any) {
 		s.playing.stop("")
 		s.documents.stop("")
 		s.db.Exec(clearChatData)
-	case *events.Disconnected, *events.StreamReplaced, *events.ConnectFailure, *events.TemporaryBan:
+	case *events.Disconnected, *events.StreamReplaced, *events.ConnectFailure, *events.TemporaryBan, *events.ClientOutdated:
 		s.receiptGroups.invalidate(types.EmptyJID)
 		s.mu.Lock()
+		if _, transient := v.(*events.Disconnected); !transient {
+			s.stopRetryLocked(true)
+		}
 		if s.linked {
 			s.transitionLocked("offline", "", true)
 		}

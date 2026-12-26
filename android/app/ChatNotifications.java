@@ -5,11 +5,12 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.SystemClock;
 import java.util.Locale;
 import org.json.JSONObject;
 
-/** Only the installed Chat task offers background delivery. Android previews
- * require a separate choice. They never go through the companion. */
+/** Only the installed Chat task offers background delivery. The local service
+ * respects the saved preview choice and never needs the companion. */
 final class ChatNotifications {
     static final int PERMISSION=137;
     static final String CHANNEL="genie.chats", CALLS="genie.incoming", SYNC="genie.connected";
@@ -19,6 +20,14 @@ final class ChatNotifications {
     private static final String PREFS="chat.notifications";
     private static volatile String ticket="", current="";
     private static volatile boolean visible, started;
+    private static long retryAfter;
+    // Receiver, Activity and Service lifecycle methods all run on the main thread.
+    public static final class Restore extends BroadcastReceiver {
+        @Override public void onReceive(Context c,Intent intent){
+            String action=intent.getAction();
+            if(Intent.ACTION_BOOT_COMPLETED.equals(action)||Intent.ACTION_MY_PACKAGE_REPLACED.equals(action))start(c);
+        }
+    }
 
     private static SharedPreferences options(Context c){return c.getSharedPreferences(PREFS,Context.MODE_PRIVATE);}
     static boolean english(){
@@ -52,7 +61,14 @@ final class ChatNotifications {
     }
     static boolean reading(String jid){return visible && !jid.isEmpty() && jid.equals(current);}
     static void focus(String jid){current=jid==null?"":jid;}
-    static void visible(boolean state){visible=state;}
+    static void visible(Context c,boolean state){
+        visible=state;
+        if(state){
+            retryAfter=0;
+            start(c);
+        }
+        ChatConnectivity.observe(c,state||started,state);
+    }
     static void accept(Intent intent){
         if(intent==null)return;
         try{
@@ -72,11 +88,22 @@ final class ChatNotifications {
         m.createNotificationChannel(new NotificationChannel(CALLS,label("Incoming calls · Genie Chat","שיחות · Genie Chat"),NotificationManager.IMPORTANCE_HIGH));
         m.createNotificationChannel(new NotificationChannel(SYNC,label("Background connection · Genie Chat","חיבור ברקע · Genie Chat"),NotificationManager.IMPORTANCE_LOW));
     }
-    static void stopped(){started=false;}
+    static void running(Context c){
+        started=true;
+        ChatConnectivity.observe(c,true,false);
+    }
+    static void stopped(Context c){
+        started=false;
+        ChatConnectivity.observe(c,visible,false);
+    }
+    static void deferred(Context c){
+        retryAfter=SystemClock.elapsedRealtime()+60000;
+        stopped(c);
+    }
     static void disable(Context c){
-        current=ticket="";started=false;
+        current=ticket="";stopped(c);
         callTap.show("");
-        options(c).edit().clear().apply();
+        options(c).edit().remove("enabled").apply();
         c.stopService(new Intent(c,ChatNotificationService.class));
         ChatNotificationService.clear(c);
         Context app=c.getApplicationContext();
@@ -85,16 +112,18 @@ final class ChatNotifications {
     static boolean start(Context c){
         if(!enabled(c)||!allowed(c))return false;
         if(started)return true;
+        if(SystemClock.elapsedRealtime()<retryAfter)return false;
         try{
             channels(c);
             c.startForegroundService(new Intent(c,ChatNotificationService.class));
             started=true;
             return true;
-        }catch(RuntimeException denied){return false;}
+        }catch(RuntimeException denied){deferred(c);return false;}
     }
     static void setEnabled(Context c,boolean on){
         if(!on||!allowed(c)){disable(c);return;}
         options(c).edit().putBoolean("enabled",true).apply();
+        retryAfter=0;
         if(!start(c))disable(c);
     }
     // A tap can only resolve a still-unread item owned by the active link.

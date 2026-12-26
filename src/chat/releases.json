@@ -1,5 +1,21 @@
 [
   {
+    "version": 328,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "חיבור WhatsApp מתחדש בפתיחת ג׳יני או בחזרת הרשת, וממתין ללא ניסיונות חוזרים כשאין קליטה"
+      ],
+      "en": [
+        "WhatsApp retries pause offline and resume when the network returns or Genie opens"
+      ]
+    }
+  },
+  {
     "version": 327,
     "stage": "development",
     "title": {

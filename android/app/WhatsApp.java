@@ -114,6 +114,14 @@ final class WhatsApp {
             return status.optBoolean("linked")&&"online".equals(status.optString("phase"));
         }catch(LinkageError|RuntimeException|org.json.JSONException unavailable){return false;}
     }
+    // A platform reachability hint only. No page action or account is exposed.
+    static void connection(android.content.Context app,boolean usable){
+        try{
+            System.loadLibrary("geniewa");
+            String path=new File(app.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
+            exchange(path,15,new byte[]{(byte)(usable?1:0)});
+        }catch(LinkageError|RuntimeException unavailable){}
+    }
     static String alerts(android.content.Context c,String op){
         try{
             System.loadLibrary("geniewa");
@@ -1087,7 +1095,7 @@ final class WhatsApp {
     }
     void resume(){
         PairingService.resumed(host);
-        permissionHold=null;visible=true;video.resume();ChatNotifications.visible(true);
+        permissionHold=null;visible=true;video.resume();ChatNotifications.visible(host,true);
         // Open the existing private store concurrently with the bundled page.
         // The page still reads current account state and owns all UI decisions.
         if(!started){
@@ -1120,7 +1128,7 @@ final class WhatsApp {
         });
     }
     void pause(){
-        clearActions();visible=false;video.pause();ChatNotifications.visible(false);
+        clearActions();visible=false;video.pause();ChatNotifications.visible(host,false);
         if(!destroyed)web.evaluateJavascript("window.dispatchEvent(new Event('waHideInvitation'))",null);
         if(sound!=null&&video.awaitingPermission(connected)){
             String token=permissionHold=connected;

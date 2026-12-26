@@ -1442,10 +1442,18 @@
             {
               "id": "R219",
               "request": "Offer opt-in background notifications that respect muted chats and privacy.",
-              "progress": 87,
+              "progress": 91,
               "quality": "test",
               "priority": 1,
-              "note": "Optional background delivery with one-time destinations. Count-only is the private default. Sender and text require a chosen preview style. Check device sleep and battery restrictions. A deliberate notification tap now catches up the open chat while preserving the draft. Ordinary updates leave the reader in place."
+              "note": "Optional background delivery with one-time destinations. Existing count-only users keep that setting until choosing previews. Rich previews are a setup option. Turning notifications off and back on preserves the chosen privacy style. Check device sleep and battery restrictions. A deliberate notification tap now catches up the open chat while preserving the draft. Ordinary updates leave the reader in place."
+            },
+            {
+              "id": "R-ANDROID-CHAT-RECOVERY",
+              "request": "Keep opted-in WhatsApp delivery available on Android after sleep, restart and updates. Reduce battery use offline and restore normal activity as soon as the app opens or the network returns.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 0,
+              "note": "Android resumes the opted-in foreground service after boot or replacement, respecting notification permissions and saved privacy settings. One passive network listener pauses retries offline. Native tests cover an hour without a scheduled retry, immediate foreground recovery, interrupted attempts, bounded backoff and avoiding duplicate connections or rejected accounts. JVM checks cover network handover and stale callbacks. Verify delivery, battery use and resume timing on hardware, including system background restrictions."
             },
             {
               "id": "R220",

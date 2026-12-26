@@ -189,8 +189,9 @@ public final class ChatNotificationService extends Service {
             if(Build.VERSION.SDK_INT>=34)startForeground(SYNC_ID,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING);
             else startForeground(SYNC_ID,n);
         }catch(RuntimeException denied){
-            ChatNotifications.disable(this);stopSelf();return START_NOT_STICKY;
+            ChatNotifications.deferred(this);stopSelf();return START_NOT_STICKY;
         }
+        ChatNotifications.running(this);
         running=true;
         watcher=new Thread(this::watch,"Genie incoming alerts");
         watcher.start();
@@ -279,7 +280,7 @@ public final class ChatNotificationService extends Service {
         if(watcher!=null)watcher.interrupt();
         ChatNotifications.callTap.show("");
         if(manager!=null)manager.cancel(CALL_ID);
-        ChatNotifications.stopped();
+        ChatNotifications.stopped(this);
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();
     }
