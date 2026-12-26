@@ -48,7 +48,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
     setTimeout(()=>waReply(id,JSON.stringify(v)),10)
    }}
   });
-  await p.goto('https://appassets.androidplatform.net/index.html');
+  // Loading a whole bundled page on a busy runner is separate from the
+  // interaction deadlines. Keep the 3900 ms budget on every gesture.
+  await p.goto('https://appassets.androidplatform.net/index.html',{timeout:15000});
   await p.evaluate(()=>deviceInsets(390,900,32,24,0));
   const shot=async name=>{if(process.env.SHOTS){await p.waitForTimeout(250);await p.screenshot({path:path.join(process.env.SHOTS,name+'.png')})}};
   const action=id=>p.locator(':is(#pickBar,#chatActions) [data-act="'+id+'"]:visible');
@@ -336,7 +338,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const local=await browser.newPage({viewport:{width:390,height:900},isMobile:true,hasTouch:true});
   local.on('pageerror',e=>errors.push(e.message));local.setDefaultTimeout(3900);
   await local.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:require('../src/chat/build.cjs')()}):r.abort());
-  await local.goto('https://fixture.invalid/?messages=maya');
+  await local.goto('https://fixture.invalid/?messages=maya',{timeout:15000});
   const timeline=local.locator('#history > :is(.post,.callEvent,.day)');
   const messages=local.locator('#history .post .bubble');
   await messages.last().waitFor();await local.waitForTimeout(450);

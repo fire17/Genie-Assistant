@@ -414,6 +414,9 @@ async function checkInboxScroll(page,native){
   await page.evaluate(flag=>syncArchive(flag),!archived);
   await page.locator('#archiveEntry').waitFor({state:archived?'hidden':'visible'});
   assert.equal((await page.locator('#chatRows .contact').first().boundingBox()).y,before.row);
+  // syncArchive publishes the DOM before the replacement native scroll
+  // layer. Check the anchor immediately above, then address the new layer.
+  if(native)await page.waitForFunction(()=>layer('contacts')?.id!=null);
   await at(0)
  }
 }
