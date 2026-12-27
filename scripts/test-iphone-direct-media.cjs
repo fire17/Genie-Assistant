@@ -209,11 +209,34 @@ async function run(browser){
  fault=false;legacy=true;await resume();
  assert(await a.locator('.gdAttach').isDisabled());
  await a.locator('.gdMine small[title="Queued"]').waitFor();
- await a.fill('.gdCompose textarea','Legacy text');await send(a);await delivered(a,4);
+ await a.fill('.gdCompose textarea','Legacy text www.example.org/watch');await send(a);await delivered(a,4);
  assert.equal((await get(b)).files.length,4);
  legacy=false;await resume();await delivered(a,5);
  assert.equal((await get(b)).files.length,5);
  assert.equal((await get(b)).posts.filter(p=>p.media?.name==='interrupted.bin').length,1);
+ await a.evaluate(()=>{
+  Object.defineProperty(navigator,'share',{value:async d=>{
+   if(d.url)window.sharedURL=d.url;
+   else window.exported=Array.from(new Uint8Array(await d.files[0].arrayBuffer()))
+  }});
+  Object.defineProperty(navigator,'canShare',{value:()=>true})
+ });
+ const link=a.locator('.gdMine').filter({hasText:'Legacy text'}).locator('.gdShareKey');
+ await link.tap();
+ await a.locator('.gdShareActions button').filter({hasText:'Share link'}).tap();
+ await a.locator('.gdShareMenu').waitFor({state:'detached'});
+ assert.equal(await a.evaluate(()=>window.sharedURL),'https://www.example.org/watch');
+ const shortcut=a.locator('.gdMine .gdShareKey').first();
+ await shortcut.tap();await a.locator('.gdShareActions button').filter({hasText:'Share'}).tap();
+ await a.waitForFunction(()=>window.exported);
+ assert.deepEqual(Buffer.from(await a.evaluate(()=>window.exported)),png);
+ await a.locator('.gdShareMenu').waitFor({state:'detached'});
+ await shortcut.tap();await a.locator('.gdShareActions button').first().tap();
+ await a.locator('.gdShareActions input').waitFor();
+ await a.locator('.gdShareActions button').first().tap();
+ assert.equal((await get(b)).files.length,5);
+ await a.locator('.gdShareActions button').first().tap();await delivered(a,6);
+ assert.equal((await get(b)).files.length,6);
  await a.locator('.gdMine .gdOpenMedia').first().tap();
  await a.waitForFunction(()=>document.querySelector('.gdPlayer img')?.naturalWidth>0);
  await a.locator('.gdMore').tap();await a.locator('.gdOptions .gdSecondary').tap();

@@ -240,6 +240,33 @@
   return {jid:result.jid,name:result.name,group:!!result.group}
  };
  host.mediaBlob=(token,size,current)=>readLease(token,size,current,false);
+ // Share only a freshly resolved original. A read lease belongs to this
+ // worker and message revision, and is never a playback receipt.
+ host.shareAttachment=async(p,current,budget)=>{
+  const owner=worker,file=p.kind==='file',live=()=>owner&&worker===owner&&!document.hidden&&current();
+  if(!live()||!p.wa||!p.thumbRev||!p.jid||!p.id||p.once||p.viewOnce||p.ephemeral||
+     !(file?p.canSave:['photo','video','audio','sticker'].includes(p.kind)))throw Error('unavailable');
+  const op=file?'document':p.kind==='audio'?'openAudio':'openVisual';
+  const {token}=await post({op,jid:p.jid,id:p.id,before:p.thumbRev});
+  if(!/^[A-Z2-7]{26,64}$/.test(token))throw Error('unavailable');
+  try{
+   while(live()){
+    const meta=await post({op:file?'pollDocument':'pollAudio',id:token});
+    if(!live())break;
+    if(meta.status==='ready'){
+     if(!Number.isSafeInteger(meta.size)||meta.size<1||p.size&&p.size!==meta.size)throw Error('changed');
+     if(meta.size>budget)throw Error('large');
+     const blob=await readLease(token,meta.size,live,file);
+     return {blob,name:file?meta.filename:''}
+    }
+    if(meta.status!=='loading')throw Error(meta.status==='expired'?'expired':'unavailable');
+    await new Promise(resolve=>setTimeout(resolve,300))
+   }
+   throw Error('cancelled')
+  }finally{
+   if(worker===owner)post({op:file?'closeDocument':'closeAudio',id:token})
+  }
+ };
  host.saveVisual=async(filename,token,size,current)=>{
   const blob=await readLease(token,size,current,true);
   if(!current()||document.hidden)return false;

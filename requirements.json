@@ -3712,6 +3712,14 @@
               "note": "Web 23. Local appearance choice in the inbox menu. WebKit and Chrome checked both directions, tab alignment and cancellation, last-row clearance, rotation, reduced motion and Classic restoration. Both installed paths upgraded from Web 22 in WebKit with a single change notice. Check visual fidelity and touch response on physical iPhones. The PWA uses web compositing."
             },
             {
+              "id": "R-IOS-SHARE",
+              "request": "Forward link and media messages from a nearby arrow in the installed iPhone app, share the original with another app, copy individual links and select several messages with a long press.",
+              "progress": 94,
+              "quality": "test",
+              "priority": 1,
+              "note": "Web 24. WhatsApp and Direct use their own recipients and require confirmation. WebKit and Chrome fixtures cover link selection, original bytes, cancellation, Direct delivery, WhatsApp multi-select, and stale media rejection. The external share batch has a 64 MiB limit. Direct shares one message at a time. Verify the native share sheet and receiving apps on a physical iPhone."
+            },
+            {
               "id": "R450",
               "request": "Show a branded link preview with a clear image, title and short description when sharing the Genie web app on WhatsApp.",
               "progress": 95,

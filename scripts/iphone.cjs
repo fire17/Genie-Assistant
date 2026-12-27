@@ -65,6 +65,9 @@ ${meta}
   if(app.split(from).length!==2)throw Error('Expected one iPhone hook: '+from.slice(0,80));
   app=app.replace(from,()=>to)
  }
+ // Only the web build adds the system share sheet to the shared selection
+ // controller. Reuse its live selection checks, recipient review and grants.
+ require('./iphone-share.cjs')(patch,src);
  // Bind the shared release UI to the installed web app. Its versions and
  // availability are independent of Android APK or Composer releases.
  patch(app.match(/^const releaseNotes=.*;$/m)?.[0]||'missing notes','const releaseNotes='+JSON.stringify(webNotes)+';');
@@ -96,6 +99,7 @@ ${meta}
  patch('<meta name="theme-color" content="#0d0d17">','<meta name="theme-color" content="#15233a">');
  app=app.replace(/<title>.*?<\/title>/,()=>meta).replace('<link rel="icon" href="data:,">','');
  patch('</style>',[src('chats.css'),src('people.css'),src('permissions.css'),src('wa-push.css'),src('workspace/workspace.css'),src('google/access.css'),src('direct.css'),src('mobile.css'),src('updates.css'),src('desktop.css'),src('welcome.css'),src('install.css'),src('liquid.css'),'</style>'].join('\n'));
+ patch('</style>',src('message-share.css')+'\n</style>');
  // Keep the complete head well inside WhatsApp's first 300 KB, even
  // after the shared interface and embedded fonts grow.
  const sheet=app.match(/<style>([\s\S]*?)<\/style>/);

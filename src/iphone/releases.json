@@ -1,5 +1,13 @@
 [
   {
+    "version": 24,
+    "title": {"he":"העברה ושיתוף מתוך השיחה","en":"Forward and share from a chat"},
+    "changes": {
+      "he":["חץ ליד קישור או מדיה פותח אפשרויות להעברה, לשיתוף באפליקציות אחרות ולהעתקת קישורים. לחיצה ארוכה מאפשרת לבחור כמה הודעות יחד."],
+      "en":["Tap the arrow beside a link or attachment to forward it, share to other apps or copy a link. Hold a message to select several at once."]
+    }
+  },
+  {
     "version": 23,
     "title": {"he":"Liquid Glass באייפון","en":"Liquid Glass on iPhone"},
     "changes": {

@@ -358,7 +358,12 @@ window.genieIphone=(()=>{
   const el=node('span');
   return formatLinkedPreview(el,text)?el.textContent:text
  }
- return {start,decorate,calls,saveDesk,saveNotes,draftChanged,openAlert,plainPreview,formatLinkedPreview,
+ function messageLinks(text){
+  const probe=node('span');
+  formatLinkedText(probe,text,null,null,true);
+  return [...new Set([...probe.querySelectorAll('.waTextLink')].map(link=>link.textContent))]
+ }
+ return {start,decorate,calls,saveDesk,saveNotes,draftChanged,openAlert,plainPreview,formatLinkedPreview,messageLinks,
   readyToUpdate:()=>!stage.hasAttribute('data-line-surface')&&!draftTimer&&!pending.size&&!writes&&window.GenieWhatsApp?.readyToUpdate?.()!==false,
   keepFile,pickPhoto:(url,file)=>{photo=file?{url,file}:null},
   keepPhoto(id,url){if(photo?.url===url)keepFile(id,photo.file);photo=null}

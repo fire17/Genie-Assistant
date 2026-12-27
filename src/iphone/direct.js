@@ -997,6 +997,7 @@
      if(post.text&&window.genieIphone?.formatLinkedPreview(text,post.text))text.classList.remove('waFormatPreview');
      if(post.failed)recovery(line,post);
      else stamp(line,post,saving.has(post.id));
+     shareKey(c,line,post);
      if(post===change&&!post.failed)line.classList.add('gdEntering');
      bubbles.set(post,line)
     }
@@ -1009,6 +1010,89 @@
   };
   syncLayout();renderChat();resize();clearUnread(c);resume();
   if(desktop())input.focus({preventScroll:true})
+ }
+ // Direct runs in its own top-layer dialog. Only committed records are
+ // eligible. A forward is a new outgoing message, never a reused receipt.
+ function shareKey(c,line,post){
+  if(post.failed||!post.media&&!/(?:https?:\/\/|www\.)/i.test(post.text))return;
+  const links=window.genieIphone?.messageLinks(post.text)||[];
+  if(!post.media&&!links.length)return;
+  const label=l('Forward and share','העברה ושיתוף');
+  const arrow='M14 5l7 7-7 7v-5q-7-1-11 5 1-11 11-10z';
+  iconButton(line,label,arrow,e=>{
+   const valid=()=>active===c&&contacts.get(c.key)===c&&line.isConnected&&c.posts.includes(post);
+   if(!e.isTrusted||!valid()||dialog.querySelector('.gdShareMenu'))return;
+   const pane=add(dialog,'dialog',null,'gdShareMenu');
+   pane.setAttribute('aria-label',label);
+   pane.addEventListener('keydown',e=>e.stopPropagation());
+   pane.addEventListener('cancel',e=>e.stopPropagation());
+   pane.addEventListener('close',()=>pane.remove(),{once:true});
+   pane.onclick=ev=>{if(ev.target===pane&&ev.clientY<pane.getBoundingClientRect().top)pane.close()};
+   const done=button(pane,l('Close','סגירה'),()=>pane.close(),'gdShareClose');
+   const title=add(pane,'strong',label),detail=add(pane,'bdi',post.media?mediaTitle(post.media):post.text);
+   const actions=add(pane,'div',null,'gdShareActions');
+   const fail=()=>{detail.textContent=l('Couldn’t complete this action. Try again.','הפעולה נכשלה. נסו שוב.')};
+   const addAction=(name,fn)=>{
+    const control=button(actions,name,async event=>{
+     if(!event.isTrusted||control.disabled||!pane.open)return;
+     if(!valid())return pane.close();
+     control.disabled=true;
+     try{await fn()}catch(err){if(err?.name!=='AbortError')fail()}
+     finally{control.disabled=false}
+    },'gdSecondary');
+    return control
+   };
+   const attachment=post.media?mediaBytes(c,post).catch(()=>null):null;
+   const allowed=target=>contacts.get(target.key)===target&&!full(target)&&
+    (!post.media||(sessions.get(target)?.media??target.media));
+   addAction(l('Forward','העברה'),()=>{
+    title.textContent=l('Send to','העברה אל');actions.replaceChildren();
+    const query=add(actions,'input',null);query.type='search';query.dir='auto';
+    query.placeholder=l('Search chats','חיפוש שיחה');query.setAttribute('aria-label',query.placeholder);
+    for(const target of contacts.values()){
+     const choice=addAction(target.name,()=>{
+      actions.replaceChildren();title.textContent=l('Forward to ','העברה אל ')+target.name;
+      addAction(l('Forward','העברה'),async()=>{
+       const bytes=await attachment;
+       if(!pane.open||!valid()||!allowed(target)||post.media&&bytes?.byteLength!==post.media.size)return fail();
+       const message=outgoing(post.text);
+       if(post.media)message.media={...post.media};
+       await enqueue(target,post.text,message,bytes||undefined);
+       flush(target);pane.close()
+      })
+     });
+     choice.disabled=!allowed(target)
+    }
+    query.oninput=()=>{for(const item of actions.querySelectorAll('button'))
+     item.hidden=!item.textContent.toLowerCase().includes(query.value.trim().toLowerCase())}
+   });
+   const urlData=value=>({url:/^www\./i.test(value)?'https://'+value:value});
+   const urlOnly=!attachment&&links.find(url=>url===post.text.trim());
+   if(navigator.share){
+    const payload=urlOnly?urlData(urlOnly):post.text?{text:post.text}:{};
+    const share=addAction(l('Share…','שיתוף…'),async()=>{await navigator.share(payload);pane.close()});
+    if(attachment){
+     share.disabled=true;
+     attachment.then(bytes=>{
+      if(!pane.open||!share.isConnected||!valid())return;
+      if(bytes?.byteLength!==post.media.size)return fail();
+      payload.files=[new File([bytes],post.media.name,{type:post.media.mime})];
+      share.disabled=!!navigator.canShare&&!navigator.canShare(payload);
+      if(share.disabled)share.textContent=l('File sharing unavailable','שיתוף הקובץ לא זמין')
+     }).catch(fail)
+    }
+   }
+   for(const url of links){
+    const suffix=links.length>1?' · '+url:'';
+    if(!urlOnly&&navigator.share)addAction(l('Share link','שיתוף קישור')+suffix,async()=>{
+     await navigator.share(urlData(url));pane.close()
+    });
+    addAction(l('Copy link','העתקת קישור')+suffix,async()=>{
+     await navigator.clipboard.writeText(url);pane.close()
+    })
+   }
+   pane.showModal();done.focus({preventScroll:true})
+  },'gdShareKey',true)
  }
  let dispose;
  async function open(id){
