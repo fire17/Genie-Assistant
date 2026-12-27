@@ -50,6 +50,9 @@ import SwiftUI
                     do { try await Task.sleep(for:.milliseconds(230)) } catch { return }
                     await g.list()
                 }
+                .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in
+                    Task {await g.pollPhone()}
+                }
                 .onReceive(NotificationCenter.default.publisher(for:NSApplication.willResignActiveNotification)) { _ in g.saveDraft() }
                 .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in g.saveDraft() }
         }.windowStyle(.hiddenTitleBar).defaultSize(width:1080,height:712)

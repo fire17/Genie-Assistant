@@ -1,10 +1,28 @@
 import SwiftUI
 
 extension Genie {
+    // A search or page boundary can remove the corresponding local row.
+    // Match existing overrides only within the authenticated account.
+    func indexPhoneDecisions() {
+        phoneDecisions.removeAll(keepingCapacity:true)
+        guard let profile=device.genieProfile,let owner=whatsappOwner,owner.utf8.count==64 else{return}
+        for key in profile.fields.keys {
+            let parts=key.split(separator:":",maxSplits:4)
+            guard parts.count==5,parts[0]=="row",parts[1]=="main" || parts[1]=="archive",
+                  parts[2]=="wa",parts[3]==owner else {continue}
+            let jid=String(parts[4])
+            guard jid.utf8.count<=64,jid.hasSuffix("@s.whatsapp.net") || jid.hasSuffix("@lid") || jid.hasSuffix("@g.us") else {continue}
+            phoneDecisions[Self.phoneRoute(owner:owner,jid:jid)]="wa:"+owner+":"+jid
+        }
+    }
     // Provider archive flags remain untouched. Only the exact account and
     // conversation can inherit an override, even for a merged contact.
     func organizationID(_ chat:Chat) -> String? {
         guard device.genieProfile != nil else {return nil}
+        if chat.provider=="phone" {
+            if let local=localThreads[chat.id],local.provider==nil {return organizationID(local)}
+            return linked ? phoneDecisions[chat.id]:nil
+        }
         if chat.provider == nil,let owner=whatsappOwner,
            owner.utf8.count==64, chat.jid.utf8.count<=64,
            chat.jid.hasSuffix("@s.whatsapp.net") || chat.jid.hasSuffix("@lid") || chat.jid.hasSuffix("@g.us") {

@@ -12,6 +12,7 @@ res="$app/Contents/Resources"
 mkdir -p "$bin" "$res" "$tmp/Genie.iconset"
 cp macos/Genie/Info.plist "$app/Contents"
 node macos/Genie/tests/bundle.cjs "$res/Telegram.js"
+node macos/Genie/channels.cjs "$res"
 cp docs/iphone/icon-512.png "$res/Brand.png"
 for side in 16 32 128 256 512; do
  for scale in 1 2; do

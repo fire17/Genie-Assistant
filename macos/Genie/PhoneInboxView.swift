@@ -69,7 +69,7 @@ struct ChatSyncCard: View {
                         .accessibilityLabel(g.l("Manage chat sync","ניהול סנכרון שיחות"))
                 }
             }
-            if enabled && manage && g.device.archiveComplete != true {HistoryProgress(g:g)}
+            if enabled && manage && g.device.awaitingArchive {HistoryProgress(g:g)}
             }.disabled(g.preparingLink).padding(15)
             .background(accent.opacity(0.08),in:RoundedRectangle(cornerRadius:16))
             .overlay(RoundedRectangle(cornerRadius:16).stroke(accent.opacity(0.24)))

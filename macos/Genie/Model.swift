@@ -10,7 +10,7 @@ struct OpenImage: Identifiable {
     var fromPhone = false
 }
 struct FilePick: Identifiable { let id = UUID(); let data: Data }
-enum Filter: CaseIterable { case all, unread, favorites }
+enum Filter: CaseIterable { case all, unread, favorites, groups }
 
 @MainActor final class Genie: ObservableObject {
     @Published var hebrew = UserDefaults.standard.object(forKey:"he") as? Bool ?? (Locale.preferredLanguages.first?.hasPrefix("he") == true) {
@@ -48,7 +48,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
         didSet { if incoming == nil { arrival.dismiss() } }
     }
     @Published var phase = "idle"
-    var whatsappOwner:String? {didSet {if oldValue != whatsappOwner {indexLocalThreads()}}}
+    var whatsappOwner:String? {didSet {if oldValue != whatsappOwner {indexLocalThreads();indexPhoneDecisions()}}}
     @Published var linked = false
     @Published var selfCheck: SelfCheck = .idle
     var stateRetry = StateReadRetry()
@@ -84,7 +84,14 @@ enum Filter: CaseIterable { case all, unread, favorites }
             _ = await wa.ask(Command("cancel"))
         }
     }
-    @Published var device = Reply()
+    @Published var device = Reply() {
+        didSet {
+            if oldValue.genieProfile?.id != device.genieProfile?.id || oldValue.genieProfile?.revision != device.genieProfile?.revision {
+                indexPhoneDecisions()
+            }
+        }
+    }
+    var phoneDecisions = [String:String]()
     @Published var restartingPair=UserDefaults.standard.bool(forKey:"mac-restarting-phone") {
         didSet {if oldValue != restartingPair {UserDefaults.standard.set(restartingPair,forKey:"mac-restarting-phone")}}
     }
@@ -158,8 +165,37 @@ enum Filter: CaseIterable { case all, unread, favorites }
     var lastDraftText = ""
     var title: String { tab == .saved ? l("Saved on this Mac","שמורים במק") : selected?.name ?? "" }
     var activeSources:[String] {
-        let order=device.genieProfile?.order ?? Sources.ids
-        return ["main"]+order.filter{ $0 == "whatsapp" && linked || $0 == "telegram" && telegramPhase=="ready" || $0=="gmail" && mailPhase=="ready" } + (phoneInbox.rows.isEmpty && (device.archiveCount ?? 0)==0 ? [] : ["phone"])
+        ["main"] + channelOrder.filter(hasInbox)
+    }
+    var hasPhoneInbox:Bool { !phoneInbox.rows.isEmpty || (device.archiveCount ?? 0)>0 }
+    var channelOrder:[String] {
+        var seen = Set<String>()
+        return ((device.genieProfile?.order ?? [])+Sources.ids).filter{Sources.ids.contains($0) && seen.insert($0).inserted}
+    }
+    func hasInbox(_ id:String)->Bool {
+        switch id {
+        case "whatsapp":return linked || hasPhoneInbox
+        case "telegram":return telegramPhase=="ready"
+        case "gmail":return mailPhase=="ready"
+        default:return false
+        }
+    }
+    var channelStrip:[String] {
+        let reported=Set(linkedDevices.flatMap{ ($0.services ?? []).map(\.id) })
+        let order=channelOrder
+        return order.filter { hasInbox($0) || reported.contains($0) } +
+            order.filter{ !hasInbox($0) && !reported.contains($0) && ["whatsapp","telegram","gmail"].contains($0) }
+    }
+    var currentChannel:String {source=="phone" ? "whatsapp":source}
+    func selectChannel(_ id:String) {
+        guard id=="main" || hasInbox(id) else {
+            if macServices.contains(where:{$0.id==id}) {openLocalProvider(id)}
+            else {panel = .devices}
+            return
+        }
+        guard id != source || tab == .saved else {return}
+        setTab(tab == .saved ? .chats:tab)
+        source=id
     }
     func allowedOnMain(_ sourceID:String)->Bool {
         device.genieProfile?.flag("main."+sourceID) ?? (sourceID != "telegram")
@@ -167,22 +203,39 @@ enum Filter: CaseIterable { case all, unread, favorites }
     var inbox:[Chat] { rows + telegramRows + mailRows + phoneInbox.rows }
     func showDot(_ id:String)->Bool {
         guard device.genieProfile?.flag("dot."+id)==true else{return false}
-        return inbox.contains {row in
-            let p=row.provider ?? "whatsapp"
+        return preferredInbox(for:id).contains {row in
+            let p=row.provider=="phone" ? "whatsapp":row.channel
             return row.unread>0 && (id=="main" ? onMain(row):p==id)
         }
     }
     var canSend:Bool { selected?.writable != false }
+    func preferredInbox(for scope:String)->[Chat] {
+        // Collapse exact same-account routes only. Never let an older Mac
+        // copy suppress a fresher phone preview. Keep both routes selectable.
+        var hidden=Set<String>()
+        if scope=="main" || scope=="whatsapp" {
+            for copy in phoneInbox.rows {
+                guard let local=localThreads[copy.id] else {continue}
+                hidden.insert(copy.at>local.at ? local.id:copy.id)
+            }
+        }
+        return organized(inbox.filter{!hidden.contains($0.id)})
+    }
     var visible:[Chat] {
-        aggregation.combine(organized(inbox)).filter { row in
+        let preferred=preferredInbox(for:source)
+        return aggregation(for:preferred).combine(preferred).filter { row in
             let channel = row.provider ?? "whatsapp"
-            let scope = source=="main" ? (onMain(row) && localThreads[row.id] == nil):channel==source
+            let scope = source=="main" ? onMain(row) : (channel==source || source=="whatsapp" && channel=="phone")
             let matches = query.isEmpty || channel=="whatsapp"
                 || (channel=="phone" && history.listQuery==query && history.list.posts[row.id] != nil) || row.name.localizedCaseInsensitiveContains(query)
                 || row.text.localizedCaseInsensitiveContains(query)
                 || (channel=="phone" && phoneInbox.posts[row.id]?.contains(where:{$0.text.localizedCaseInsensitiveContains(query)}) == true)
-            return scope && matches && row.archived == (tab == .archive) && (filter == .all || (filter == .favorites ? row.fav : row.unread > 0))
-        }.sorted { a,b in a.pinned != b.pinned ? a.pinned : a.at != b.at ? a.at > b.at : a.id < b.id }
+            return scope && matches && row.archived == (tab == .archive) && filter.includes(row)
+        }.sorted { a,b in
+            if a.pinned != b.pinned {return a.pinned}
+            if a.pinned,(a.pinRank ?? 0) != (b.pinRank ?? 0) {return (a.pinRank ?? 0) > (b.pinRank ?? 0)}
+            return a.at != b.at ? a.at > b.at : a.id < b.id
+        }
     }
     var posts: [Post] {
         if tab == .saved { return local.posts }
@@ -366,7 +419,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
         selfCheck = .idle
         pendingDraftClear=nil
         readJob=UUID()
-        if source=="whatsapp" {source="main"}
+        if source=="whatsapp" && !hasPhoneInbox {source="main"}
         if tab != .saved && selected?.provider == nil {
             draft = ""; lastDraftText = ""; selected = nil; recent = []; picked = nil
             loading = false

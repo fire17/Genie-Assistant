@@ -11,10 +11,15 @@ struct PhoneInbox {
             let id, source, name: String
             let at: Int64, unread: Int, pinned, archived, fav: Bool
             let messages: [Message]
+            let group:Bool?, preview:Preview?, pinRank:Int64?
+        }
+        struct Preview: Decodable {
+            let kind:String, at:Int64, mine:Bool
         }
         struct Message: Decodable {
             let id, text: String, sender: String?
             let at: Int64, mine: Bool
+            let order:Int?
         }
     }
     var rows = [Chat]()
@@ -36,16 +41,27 @@ struct PhoneInbox {
                   (0...253402300799999).contains(thread.at), (0...2147483647).contains(thread.unread),
                   thread.messages.count <= 100 else {throw invalid}
             var ids = Set<String>()
-            let posts = try thread.messages.map { m -> Post in
+            let ordered = thread.messages.sorted {a,b in
+                a.at != b.at ? a.at < b.at : (a.order ?? 0) < (b.order ?? 0)
+            }
+            let posts = try ordered.map { m -> Post in
                 guard (1...160).contains(m.id.utf8.count), ids.insert(m.id).inserted,
                       (0...253402300799999).contains(m.at), (1...16384).contains(m.text.utf8.count),
                       (m.sender?.utf8.count ?? 0) <= 1024 else {throw invalid}
                 return Post(id:m.id,mine:m.mine,text:m.text,kind:"text",at:Double(m.at),sender:m.sender)
-            }.sorted {$0.at < $1.at}
+            }
+            // Only explicit, non-content metadata can advance a media preview.
+            // It is never converted into a synthetic chat bubble or text receipt.
+            var kind="text", stamp=max(Double(thread.at),posts.last?.at ?? 0)
+            if let marker=thread.preview, ["photo","other"].contains(marker.kind),
+               (0...253402300799999).contains(marker.at), Double(marker.at)>=stamp {
+                stamp=Double(marker.at)
+                kind=marker.kind
+            }
             result.posts[jid] = posts
-            result.rows.append(Chat(jid:jid,name:thread.name,at:Double(thread.at),unread:thread.unread,
-                text:posts.last?.text ?? "",kind:"text",fav:thread.fav,pinned:thread.pinned,
-                archived:thread.archived,provider:"phone",writable:false))
+            result.rows.append(Chat(jid:jid,name:thread.name,at:stamp,unread:thread.unread,
+                text:kind=="text" ? (posts.last?.text ?? ""):"",kind:kind,fav:thread.fav,pinned:thread.pinned,
+                archived:thread.archived,pinRank:thread.pinRank,provider:"phone",writable:false,group:thread.group))
         }
         return result
     }
@@ -110,7 +126,7 @@ extension Genie {
                 if !preserveThread {recent = copy.posts[row.id] ?? []}
             } else if !preserveThread {setTab(tab)}
         }
-        if copy.rows.isEmpty && source == "phone" && (!preserveThread || (device.archiveCount ?? 0)==0) {source = "main"}
+        if copy.rows.isEmpty && (source == "phone" || source == "whatsapp" && !linked) && (!preserveThread || (device.archiveCount ?? 0)==0) {source = "main"}
     }
 
     // Reconcile only successful authoritative link replies. A provider

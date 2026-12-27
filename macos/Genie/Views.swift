@@ -181,48 +181,20 @@ struct ContactIcon:View {
 struct Sidebar:View {
     @ObservedObject var g:Genie
     var body:some View {
-        VStack(spacing:14) {
-            HStack(spacing:10) {
-                Mark(size:29)
-                Text("Genie").font(.system(size:23,weight:.bold,design:.rounded))
-                Spacer()
-                Button {g.panel = .devices} label: {
-                    Image(systemName:"laptopcomputer.and.iphone").font(.system(size:18)).foregroundStyle(g.device.online == true ? mint:.white)
-                }.help(g.l("My connections","החיבורים שלי")).keyboardShortcut(",",modifiers:.command)
-            }.padding(.horizontal,18)
+        VStack(spacing:11) {
+            InboxHeader(g:g)
+            if g.tab != .saved {ChannelStrip(g:g)}
             HStack {
                 Image(systemName:"magnifyingglass")
                 TextField(g.l("Search chats","חיפוש בשיחות"),text:$g.query).textFieldStyle(.plain)
                 if !g.query.isEmpty { Button {g.query=""} label:{Image(systemName:"xmark.circle.fill")} }
             }.font(.system(size:14)).padding(11).background(.black.opacity(0.23),in:Capsule()).padding(.horizontal,14).disabled(g.activeSources.count==1)
             if g.tab != .saved {
-                if g.activeSources.count > 1 {
-                    ScrollView(.horizontal,showsIndicators:false){HStack {
-                        ForEach(g.activeSources,id:\.self){id in
-                            Button {g.setTab(g.tab);g.source=id} label:{
-                                HStack(spacing:5){
-                                    Text(id=="main" ? g.l("Main","ראשי"):id=="phone" ? g.l("From phone","מהטלפון"):Sources.name(id)).lineLimit(1)
-                                    if g.showDot(id){Circle().fill(mint).frame(width:6,height:6)}
-                                }.foregroundStyle(g.source==id ? mint:Color.secondary)
-                            }.buttonStyle(.plain)
-                        }
-                        Spacer()
-                    }.padding(.horizontal,18)}.frame(height:20)
-                }
-                HStack {
-                    ForEach(Filter.allCases,id:\.self) { filter in
-                        Button {
-                            g.filter = filter
-                        } label:{
-                            Text(filter == .all ? g.l("All","הכול") : filter == .favorites ? g.l("Favorites","מועדפים") : g.l("Unread","לא נקראו"))
-                                .font(.system(size:12,weight:.medium)).padding(.horizontal,12).padding(.vertical,6)
-                                .background(g.filter == filter ? mint.opacity(0.17):.white.opacity(0.05),in:Capsule()).foregroundStyle(g.filter == filter ? mint:Color.secondary)
-                        }
-                    }
-                    Spacer(minLength:0)
-                }.padding(.horizontal,15)
-                if g.device.hasPhone && g.device.snapshotGrant != nil && !g.restartingPair && g.device.archiveComplete != true {
+                InboxFilters(g:g)
+                if g.device.hasPhone && g.device.snapshotGrant != nil && !g.restartingPair && g.device.awaitingArchive {
                     HistoryProgress(g:g,compact:true).padding(.horizontal,16)
+                } else if g.device.hasPhone && g.device.archiveComplete==true && g.device.snapshotGrant != nil && !g.restartingPair && (g.currentChannel=="whatsapp" || g.source=="main") {
+                    CopyStatus(g:g)
                 }
             }
             ScrollView {
@@ -244,16 +216,16 @@ struct Sidebar:View {
                                     ContactIcon(row:row)
                                     VStack(alignment:.leading,spacing:5) {
                                         HStack {Text(row.name).font(.system(size:15,weight:.semibold)).lineLimit(1);Spacer()
-                                            Text(Date(timeIntervalSince1970:row.at/1000),style:.time).font(.caption).foregroundStyle(row.unread>0 ? mint:Color.secondary)
+                                            InboxDate(at:row.at,hebrew:g.hebrew).font(.caption).foregroundStyle(row.unread>0 ? mint:Color.secondary)
                                         }
                                         HStack {
-                                            Image(systemName:row.provider=="phone" ? "iphone":Sources.icon(row.channel)).font(.caption2).help(row.provider=="phone" ? g.l("From phone","מהטלפון"):Sources.name(row.channel))
+                                            Image(systemName:row.provider=="phone" ? "phone.bubble":Sources.icon(row.channel)).font(.caption2).foregroundStyle(row.provider=="phone" ? mint:Color.secondary).help(row.provider=="phone" ? g.l("From phone","מהטלפון"):Sources.name(row.channel))
                                             if row.combined==true {Image(systemName:"link").font(.caption2)}
                                             if row.pinned { Image(systemName:"pin.fill").font(.caption2) }
                                             if let d = row.draftPreview,!d.isEmpty {
                                                 Text(g.l("Draft · ","טיוטה · ")+d).foregroundStyle(mint).lineLimit(1)
                                             } else {
-                                                Text(row.kind=="audio" ? g.l("Voice message","הודעה קולית") : row.kind=="photo" ? g.l("Photo","תמונה") : row.text).lineLimit(1)
+                                                Text(row.kind=="audio" ? g.l("Voice message","הודעה קולית") : row.kind=="photo" ? g.l("Photo","תמונה") : row.kind=="other" && row.provider=="phone" ? g.l("Attachment","קובץ מצורף") : row.text).lineLimit(1)
                                             }
                                             Spacer(minLength:1)
                                             if row.unread>0 { Text("\(row.unread)").font(.caption.bold()).foregroundStyle(ink).padding(.horizontal,6).padding(.vertical,2).background(mint,in:Capsule()) }
@@ -265,7 +237,7 @@ struct Sidebar:View {
                                     if let timestamp {g.importTiming.renderedOutgoing(timestamp)}
                                 }
                         }
-                        if let offset=g.history.more, g.source=="phone" || g.source=="main" && g.allowedOnMain("whatsapp") {
+                        if let offset=g.history.more, g.currentChannel=="whatsapp" || g.source=="main" && g.allowedOnMain("whatsapp") {
                             Button(g.l("More conversations","שיחות נוספות")) {Task {await g.refreshHistory(append:true)}}
                                 .foregroundStyle(mint).padding(10).disabled(g.history.fetching)
                                 .task(id:offset) {await g.refreshHistory(append:true)}
@@ -274,7 +246,7 @@ struct Sidebar:View {
                         if g.moreTelegram && (g.source=="telegram" || g.source=="main" && g.allowedOnMain("telegram")) {Button(g.l("More Telegram chats","עוד שיחות מטלגרם")){Task{_=await g.listTelegram(append:true)}}.foregroundStyle(mint).padding(10)}
                         if g.hasRows && (g.source=="whatsapp" || g.source=="main" && g.allowedOnMain("whatsapp")) { Button(g.l("Load more","עוד שיחות")) {Task{await g.list(append:true)}}.foregroundStyle(mint).padding(10) }
                         if g.visible.isEmpty {
-                            if g.device.snapshotGrant != nil && g.device.archiveComplete != true && g.phoneInbox.rows.isEmpty && g.query.isEmpty && (g.source=="main" || g.source=="phone") {
+                            if g.device.snapshotGrant != nil && g.device.awaitingArchive && g.phoneInbox.rows.isEmpty && g.query.isEmpty && (g.source=="main" || g.currentChannel=="whatsapp") {
                                 Label(g.device.online==true ? g.l("Loading recent chats…","טוענים שיחות אחרונות…"):g.l("Waiting for phone","ממתינים לטלפון"),systemImage:"arrow.triangle.2.circlepath").foregroundStyle(.secondary).padding()
                             } else {Text(g.l("No chats here yet","אין כאן שיחות עדיין")).foregroundStyle(.secondary).padding()}
                         }
@@ -345,6 +317,9 @@ struct Bubble:View {
 struct ThreadView:View {
     @ObservedObject var g: Genie
     @FocusState var composing:Bool
+    @State private var atTail=true
+    @State private var unseenTail=false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body:some View {
         let alternate=g.otherRoute
         let both=g.together && alternate != nil && g.otherLoaded == alternate?.id
@@ -418,8 +393,38 @@ struct ThreadView:View {
                                     }else{Bubble(g:g,post:entry.post)}
                                 }.environment(\.layoutDirection,.leftToRight).id(entry.id)
                             }
+                            if let row=g.selected,row.provider=="phone",["other","photo"].contains(row.kind),
+                               row.at >= (sequence.last?.post.at ?? 0) {
+                                HStack(spacing:5) {
+                                    Image(systemName:row.kind=="photo" ? "photo":"paperclip")
+                                    Text(row.kind=="photo" ? g.l("Photo on phone","תמונה בטלפון"):g.l("Attachment on phone","קובץ מצורף בטלפון"))
+                                    InboxDate(at:row.at,hebrew:g.hebrew)
+                                }.font(.caption).foregroundStyle(.secondary).padding(.vertical,8)
+                            }
+                            Color.clear.frame(height:1).id("inbox-tail").accessibilityHidden(true)
+                                .onAppear {atTail=true;unseenTail=false}
+                                .onDisappear {atTail=false}
                         }.padding(20)
                     }.defaultScrollAnchor(.bottom)
+                    .onChange(of:g.selected?.id) {_,_ in
+                        atTail=true;unseenTail=false;scroll.scrollTo("inbox-tail",anchor:.bottom)
+                    }
+                    .onChange(of:sequence.last?.id) {old,new in
+                        guard new != nil,g.selected?.provider=="phone" else {return}
+                        if atTail || old==nil {
+                            scroll.scrollTo("inbox-tail",anchor:.bottom)
+                        } else {unseenTail=true}
+                    }
+                    .overlay(alignment:.bottom) {
+                        if unseenTail && g.selected?.provider=="phone" {
+                            Button {
+                                withAnimation(reduceMotion ? nil:.easeOut(duration:0.16)){scroll.scrollTo("inbox-tail",anchor:.bottom)}
+                            } label:{
+                                Label(g.l("Latest messages","להודעות האחרונות"),systemImage:"arrow.down")
+                                    .padding(.horizontal,12).padding(.vertical,7).foregroundStyle(ink).background(mint,in:Capsule())
+                            }.buttonStyle(.plain).padding(.bottom,12)
+                        }
+                    }
                     .onChange(of:g.lastSent) { _,_ in
                         if let id = sequence.last?.id {withAnimation(.easeOut(duration:0.17)){ scroll.scrollTo(id,anchor:.bottom) }}
                     }

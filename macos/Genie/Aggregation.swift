@@ -51,12 +51,13 @@ struct DisplayPost: Identifiable {
     var id:String {channel+"/"+post.id}
 }
 extension Genie {
-    var aggregation:Aggregation {
+    var aggregation:Aggregation {aggregation(for:preferredInbox(for:source))}
+    func aggregation(for preferred:[Chat])->Aggregation {
         let ready=source=="main" && query.isEmpty && !hasRows && !moreTelegram && linked &&
           telegramPhase=="ready" &&
           device.genieProfile?.flag("unified")==true
         guard ready else{return Aggregation(rows:[],enabled:false)}
-        let all=organized(rows+telegramRows)
+        let all=preferred.filter{$0.provider==nil || $0.provider=="telegram"}
         var merged=Aggregation(rows:all,enabled:true)
         for c in all where !onMain(c) {
             if let peer=merged.peers.removeValue(forKey:c.id){merged.peers.removeValue(forKey:peer.id)}

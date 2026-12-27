@@ -171,6 +171,28 @@ import CryptoKit
         ]}
         """.utf8)
         let copy=try! PhoneInbox.decode(body,grant:grant,at:current)
+        let tail=Data("""
+        {"v":1,"grant":"\(grant)","chats":[
+            {"id":"tail","source":"whatsapp","name":"Group","at":100,"group":true,"unread":3,"pinned":false,"archived":false,"fav":false,
+             "preview":{"kind":"other","at":202,"mine":true},
+             "messages":[{"id":"z","text":"First","at":200,"mine":false,"order":1},{"id":"a","text":"Last","at":200,"mine":true,"order":2}]},
+            {"id":"old","source":"whatsapp","name":"Old","at":100,"unread":0,"pinned":false,"archived":false,"fav":false,
+             "preview":{"kind":"photo","at":101,"mine":true},
+             "messages":[{"id":"y","text":"Newer","at":201,"mine":true}]}
+        ]}
+        """.utf8)
+        let media=try! PhoneInbox.decode(tail,grant:grant,at:current)
+        let sidebar=Genie()
+        sidebar.applyInbox(media)
+        sidebar.selectChannel("whatsapp")
+        precondition(sidebar.source=="whatsapp" && sidebar.activeSources==["main","whatsapp"])
+        precondition(sidebar.visible.map(\.at)==[202,201] && sidebar.visible.map(\.kind)==["other","text"])
+        precondition(sidebar.visible.last?.text=="Newer" && sidebar.visible[0].text.isEmpty)
+        precondition(media.posts[media.rows[0].id]?.map(\.id)==["z","a"])
+        sidebar.filter = .groups
+        precondition(sidebar.visible.map(\.id)==["phone.whatsapp.tail"])
+        sidebar.selectChannel("main")
+        precondition(sidebar.filter == .all && sidebar.visible.count==2 && !sidebar.showDot("whatsapp"))
         let otherGrant=String(repeating:"e",count:32)
         precondition((try? PhoneInbox.decode(body,grant:otherGrant,at:current))==nil)
         let duplicate=String(decoding:body,as:UTF8.self).replacingOccurrences(of:"next",with:opaque)
@@ -358,6 +380,13 @@ import CryptoKit
         g.show(copy.rows[0])
         precondition(!g.canSend && g.recent.map(\.id)==["a","b"] && !g.loading)
         g.draft="no send";g.send();precondition(!g.sending && g.queued.isEmpty);g.draft=""
+        let beforeStatus=g.device
+        g.device.archiveComplete=true;g.device.online=true;g.device.archiveAt=current.timeIntervalSince1970*1000
+        g.device.devices=[full]
+        g.source="main"
+        render("channels-en");g.hebrew=true;render("channels-he");g.hebrew=false
+        g.source="phone"
+        g.device=beforeStatus
         render("inbox-en")
         g.hebrew=true
         render("inbox-he")
@@ -403,7 +432,33 @@ import CryptoKit
         g.whatsappOwner=owner
         precondition(g.visible.count==2 && g.localThreads[id]?.jid==native.jid)
         precondition(g.localRoute(for:copy.rows[0])?.jid==native.jid)
+        precondition(g.visible.contains(where:{$0.id==id}))
+        g.source="whatsapp";precondition(g.visible.count==2)
+        g.rows[0].at=38000000
+        precondition(g.visible.count==2 && g.visible.contains(where:{$0.id==native.id}))
+        g.rows=[native]
         g.source="phone";precondition(g.visible.count==2)
+        let scoped=Genie()
+        scoped.device.genieProfile=Profile(id:"scope",revision:1,fields:["unified":"1","main.telegram":"1","dot.whatsapp":"1","row:main:wa:"+owner+":"+native.jid:"0","row:archive:wa:"+owner+":"+native.jid:"1"])
+        scoped.linked=true;scoped.whatsappOwner=owner
+        scoped.telegramPhase="ready"
+        var local=native;local.identityPhone="+15105550002";local.unread=4
+        scoped.rows=[local];scoped.telegramRows=[Chat(jid:"tg.1.2",name:"Test",provider:"telegram",identityPhone:local.identityPhone)]
+        var one=copy;one.rows=[copy.rows[0]];one.rows[0].unread=0
+        scoped.applyInbox(one)
+        precondition(scoped.visible.map(\.id)==["tg.1.2"] && scoped.aggregation.peers.isEmpty)
+        precondition(!scoped.showDot("whatsapp"))
+        scoped.rows=[]
+        precondition(scoped.visible.map(\.id)==["tg.1.2"])
+        scoped.whatsappOwner=String(repeating:"1",count:64)
+        precondition(scoped.visible.count==2)
+        scoped.whatsappOwner=owner
+        scoped.source="whatsapp";scoped.tab = .archive
+        precondition(scoped.visible.map(\.id)==[id])
+        precondition(!Reply().awaitingArchive && Reply(archiveComplete:false).awaitingArchive)
+        one.rows=copy.rows;one.rows[1].pinned=true;one.rows[0].pinRank=200;one.rows[1].pinRank=150
+        sidebar.applyInbox(one)
+        precondition(sidebar.visible.map(\.id)==[id,"phone.whatsapp.next"])
         let direct=Genie()
         direct.device=Reply(snapshotGrant:grant,archiveEpoch:"first",archiveComplete:true)
         direct.history.epoch="first";direct.inboxGrant=grant

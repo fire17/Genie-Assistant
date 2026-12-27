@@ -151,7 +151,12 @@ extension Genie {
             let pagePosts=try ChatHistory.thread(page,id:id,before:cursor,existing:recent)
             let joined=ChatHistory.reconcile(current:recent,incoming:pagePosts,
                 atHead:cursor==nil && page.more,previous:history.cursor,next:page.next)
-            if cursor==nil {history.threadRevision=answer.archiveRev}
+            if cursor==nil {
+                history.threadRevision=answer.archiveRev
+                // A selected row may no longer be in the visible search window.
+                // Page zero carries the same fresh header as the inbox.
+                selected=page.rows.first
+            }
             recent=joined.posts
             history.cursor=joined.cursor
             hasHistory=joined.cursor != nil

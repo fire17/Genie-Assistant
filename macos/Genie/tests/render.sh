@@ -4,6 +4,7 @@ cd "$(dirname "$0")/../../.."
 d="${1:?pass a temporary directory}"
 mkdir -p "$d"
 node macos/Genie/tests/bundle.cjs "$d/Telegram.js"
+node macos/Genie/channels.cjs "$d"
 cp docs/iphone/icon-512.png "$d/Brand.png"
 bash macos/Genie/transport.sh "$d"
 files=()

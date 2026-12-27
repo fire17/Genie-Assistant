@@ -27,7 +27,7 @@ struct Chat: Codable, Identifiable {
     let jid: String, name: String
     var at: Double = 0, unread: Int = 0, text: String = "", kind: String = ""
     var fav: Bool = false, pinned: Bool = false, archived: Bool = false
-    var draftPreview: String?, avatar: Picture?
+    var draftPreview: String?, avatar: Picture?, pinRank:Int64?
     var provider:String?, writable:Bool?, group:Bool?, identityPhone:String?, combined:Bool?
     var id: String { jid }
 }

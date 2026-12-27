@@ -41,6 +41,7 @@ struct ImportTiming {
 }
 extension Reply {
     // A presence heartbeat or photo pull does not mean we received any history.
+    var awaitingArchive:Bool { archiveComplete==false || archiveError==true }
     func receivingHistory(at now:Date=Date())->Bool {
         guard online==true,archiveComplete != true,archiveError != true,
               let at=archiveAt,archiveRev != nil else {return false}
@@ -50,7 +51,7 @@ extension Reply {
 }
 extension Genie {
     func sentPreviewTime(_ row:Chat)->Double? {
-        guard row.provider=="phone",row.draftPreview?.isEmpty != false,
+        guard row.provider=="phone",row.kind=="text",row.draftPreview?.isEmpty != false,
               let newest=phoneInbox.posts[row.id]?.last,newest.mine,
               newest.text==row.text else{return nil}
         return newest.at
@@ -64,7 +65,7 @@ extension Genie {
         if restartingPair || device.resetPending==true {return device.online==true ? 500:2000}
         if panel == .scanPhone {return 750}
         if foreground && replyBox.busy {return 450}
-        if foreground && device.hasPhone && device.online==true && device.snapshotGrant != nil && device.archiveComplete != true {
+        if foreground && device.hasPhone && device.online==true && device.snapshotGrant != nil && device.archiveComplete==false {
             return phoneInbox.rows.isEmpty ? 400:950
         }
         return foreground ? 2000:4000

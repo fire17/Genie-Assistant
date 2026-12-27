@@ -5170,18 +5170,18 @@
             {
               "id": "R-MAC-AGGREGATE",
               "request": "Present one independently usable inbox with source filters, merged timelines where identity is unambiguous and a visible, stable send route.",
-              "progress": 54,
+              "progress": 66,
               "quality": "test",
               "priority": 0,
-              "note": "The direct WhatsApp conversation can show older text from the same account and thread while sending stays on its original route. Swift checks cover changes of account, revoked grants, equal timestamps and replacement generations. Full cross-provider identity and physical-device verification remain."
+              "note": "Matching account and thread use the newer phone or native preview. Native tests cover cross-account isolation, Telegram peers, filtering, pinned groups and visibility overrides even outside the loaded native window. The explicit phone view remains available. More cross-provider and live testing remains."
             },
             {
               "id": "R-MAC-PARITY",
               "request": "Bring the complete Android connector and capability set to Mac, with clear device requirements and no accidental delivery through other services.",
-              "progress": 14,
+              "progress": 32,
               "quality": "test",
-              "priority": 1,
-              "note": "Pending independent Genie Direct, agent, GitHub private message, Messenger and Instagram adapters, authorized SMS delegation, richer media, calls, notifications, offline history and capability qualification per service."
+              "priority": 0,
+              "note": "The Mac has a Main capsule, shared channel art, a grid, settings, Jerry and All, Unread, Favorites and Groups filters. A copied WhatsApp inbox needs no extra sign-in to read. Verified real Mac controls and synthetic RTL/LTR. Unavailable services open setup or connections. More adapters, calls, rich media, SMS and notification parity remain."
             }
           ]
         },
@@ -5192,10 +5192,10 @@
             {
               "id": "R-MAC-PAIR",
               "request": "Compare digits and confirm on the mobile device only for new Android, iPhone and web pairings. Keep the Mac free of approval buttons. Support reconnection and revocation.",
-              "progress": 97,
+              "progress": 98,
               "quality": "test",
               "priority": 0,
-              "note": "The earlier two-sided flow is superseded. New private invitations show time remaining at scan and digit comparison. Observed the countdown on a signed Mac. Native tests and a local iPhone-protocol client consumed a QR without desktop approval. Verify physical confirmation on mobile and reconnection."
+              "note": "The Mac shows time remaining for the QR and the comparison. Confirm only on mobile. Observed phone-only approval on physical Android, saved link recovery on Mac, and an independent QR protocol client. Verify real iPhone confirmation and network handover."
             },
             {
               "id": "R-MAC-PROFILE",
@@ -5364,10 +5364,10 @@
             {
               "id": "R-MAC-JERRY",
               "request": "Open the installed Jerry for Mac from the cat in the Genie inbox. Keep voice activation inside Jerry and explain missing or invalid installations.",
-              "progress": 83,
+              "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "The native button opens only the expected user Applications bundle after a click. Tests cover a local ad-hoc signature, wrong identity, unsafe permissions, symlinks and tampering. The integrity check does not establish publisher identity. Verify the button in the integrated sidebar and app handoff."
+              "note": "The integrated native inbox exposes Open Jerry for Mac. The installed app passed an integrity-only probe. Synthetic bundles exercise signature validity, symlinks, ownership, identifier and tampering. Ad-hoc signing cannot prove publisher identity. An actual launch remains user initiated."
             },
             {
               "id": "R-PWA-MAC-PAIR",
@@ -5380,10 +5380,10 @@
             {
               "id": "R-MAC-LIVE-TAIL",
               "request": "Keep the Mac inbox current with the paired phone after initial WhatsApp history, including new messages in either direction, same-second order, explicit pin order and the latest activity in a shared conversation.",
-              "progress": 89,
-              "quality": "test",
+              "progress": 90,
+              "quality": "issue",
               "priority": 0,
-              "note": "Native checks cover canceled first updates, reused database rows, pinned group metadata, restored message order and filtered latest activity. A generic marker in eligible text chats carries no media or caption. Photo identification requires a separate grant. Media-only chats remain outside text sharing. Verify consent changes, background arrivals, pin order and fresh previews on paired hardware."
+              "note": "Initial text import succeeded, but newer activity differed while the paired link was offline. Native checks cover resumed deltas, group flags, pin rank, same-second order, generic attachment hints and newer text. Media-only chats are outside this text grant. Repeat the live arrival check after both endpoints support the new metadata."
             },
             {
               "id": "R-MAC-QUICK-RECEIVER",
@@ -5460,18 +5460,18 @@
             {
               "id": "R-MAC-SYNC-JOURNEY",
               "request": "Explain the sync flow visually. Show committed message counts, progress and remaining eligible texts during history transfer, time to first list, outgoing previews and completion.",
-              "progress": 94,
+              "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "The sidebar keeps progress visible with a chat open. It uses exact totals when supported, handles new arrivals, pauses and unknown counts, and waits for the completion signal. Native English and Hebrew checks passed. Hardware observation covered the first list and partial transfer only. Verify a fresh full import and outgoing preview timing."
+              "note": "Observed initial text import, a visible outgoing preview and retained counts after signed Mac upgrades. The inbox now shows phone presence separately from the time of the last committed change. Successful initial transfer alone does not establish ongoing freshness. Check resumed deltas on the paired phone."
             },
             {
               "id": "R-MAC-LAZY-INBOX",
               "request": "Show recently active chats quickly, prioritize the open conversation, page older messages on demand and continue catch-up without holding new arrivals behind history.",
-              "progress": 82,
+              "progress": 86,
               "quality": "test",
               "priority": 0,
-              "note": "The reader separates list and thread revisions, refreshes the selected thread first and rebases once when rows move during paging. Successful local Swift tests and encrypted receiver tests. Validate deep scroll, message latency and background transitions on paired hardware."
+              "note": "The Mac refreshes upon activation, updates selected headers independently, follows the tail or offers a jump for older readers, and avoids fast polling on legacy recent-only grants. Native tests cover same-second order, stale media and paging. Recheck active readers and reconnect after long gaps."
             },
             {
               "id": "R-MAC-DEFER-MEDIA",
