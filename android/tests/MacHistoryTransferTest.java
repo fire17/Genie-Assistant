@@ -16,7 +16,8 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     private long now=1000;
     private int probeFailure,featureProbes,plainProbes;
     private boolean oldMac,cancelNegotiation,delta,reset;
-    private int archiveReads;
+    private int archiveReads,tailProbes;
+    private boolean tail,photos,lockedDuringConnect;
     private final String latest="c".repeat(32);
 
     private MacHistoryTransferTest()throws Exception{
@@ -31,13 +32,22 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         if(!op.startsWith("archive/")){reads++;return bytes("{}");}
         if(changeDuringRead)revision++;
         if(stopDuringRead)active=false;
-        check(!recentOnly&&op.equals("archive/"+owner+"/"+wire.snapshotScope+"/"+grant+"/"+cursor+(oldMac?"":"/total")));
+        check(!recentOnly&&op.equals("archive/"+owner+"/"+wire.snapshotScope+"/"+grant+"/"+cursor+(oldMac?"":tail?"/total/tail"+(photos?"/photos":""):"/total")));
         archiveReads++;
         if(pages==3&&delta)return bytes(latest+" 1 1\n"+(reset?"{\"reset\":true,\"page\":0}":"{\"append\":true,\"page\":0}"));
         if(pages>=3)return bytes("current");
         return bytes(generation+" "+(pages+1)+(pages==2?" 1":" 0")+"\n{}");
     }
     public void stop(){throw new AssertionError();}
+    public byte[] exchange(String path,byte[] body,java.util.function.BooleanSupplier allowed)throws IOException{
+        if(lockedDuringConnect){
+            check(allowed!=null);
+            active=false;
+            check(!allowed.getAsBoolean());
+            return bytes("412\n");
+        }
+        return MacWire.Channel.super.exchange(path,body,allowed);
+    }
     public byte[] exchange(String path,byte[] body)throws IOException{
         check(active);
         if(path.equals("snapshot")){snapshots++;return bytes(body.length==0?"200\n"+grant:"204\n");}
@@ -46,6 +56,10 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
             return bytes(pages==0?"204\n":"200\n"+cursor);
         }
         check(path.equals("archive"));
+        if(new String(body,StandardCharsets.UTF_8).equals("{\"v\":1,\"feature\":\"tail\"}")){
+            tailProbes++;
+            return bytes(tail?"200\n"+grant:"400\n");
+        }
         boolean feature=new String(body,StandardCharsets.UTF_8).equals("{\"v\":1,\"feature\":\"total\"}");
         if(feature||body.length==0){
             if(feature){
@@ -77,12 +91,24 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     private MacInboxTransfer.Status background(MacInboxConsent consent)throws IOException{
         return sender.continueHistory(wire,consent,this,()->active,60000);
     }
+    private MacInboxTransfer.Status wifi(MacInboxConsent consent)throws IOException{
+        return sender.wifiUpdate(wire,consent,this,()->active,900000,true);
+    }
     public static void main(String[] args)throws Exception{
         MacHistoryTransferTest f=new MacHistoryTransferTest();
+        f.tail=true;
+        check(f.advance()==PROGRESS&&f.tailProbes==1&&f.featureProbes==0&&f.plainProbes==0);
+        f=new MacHistoryTransferTest();
+        f.tail=true;f.photos=true;f.sender=new MacInboxTransfer(true,f.grant);
+        check(f.advance()==PROGRESS);
+        f=new MacHistoryTransferTest();
+        f.tail=true;f.sender=new MacInboxTransfer(true,"9".repeat(32));
+        check(f.advance()==PROGRESS&&!f.photos);
+        f=new MacHistoryTransferTest();
         f.oldMac=true;
-        check(f.advance()==PROGRESS&&f.featureProbes==1&&f.plainProbes==1);
+        check(f.advance()==PROGRESS&&f.featureProbes==1&&f.plainProbes==1&&f.tailProbes==1);
         f.now=30000;
-        check(f.advance()==PROGRESS&&f.featureProbes==1&&f.plainProbes==2);
+        check(f.advance()==PROGRESS&&f.featureProbes==1&&f.plainProbes==2&&f.tailProbes==1);
         f.now=90000;
         f.oldMac=false;
         check(f.advance()==READY&&f.featureProbes==2&&f.plainProbes==2);
@@ -146,6 +172,27 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         f.revoked=true;
         check(f.background(approved)==WAITING&&f.pages==1);
         check(f.background(approved)==CANCELLED&&f.probes==1&&f.snapshots==0);
+        f=new MacHistoryTransferTest();
+        MacInboxConsent wifi=foreground.with(MacInboxConsent.Access.WIFI,f.grant);
+        check(f.wifi(wifi)==CANCELLED&&f.probes==0);
+        check(f.advance()==PROGRESS&&f.wifi(wifi)==CANCELLED&&f.pages==1);
+        check(f.advance()==PROGRESS&&f.advance()==READY);
+        check(f.wifi(wifi)==IDLE&&f.wifi(approved)==CANCELLED);
+        f.delta=true;f.revision++;
+        check(f.wifi(foreground.with(MacInboxConsent.Access.WIFI,"9".repeat(32)))==CANCELLED&&f.pages==3);
+        f.active=false;
+        check(f.wifi(wifi)==CANCELLED&&f.pages==3);
+        f.active=true;
+        check(f.wifi(wifi)==READY&&f.pages==4&&f.probes==1&&f.snapshots==0);
+        check(f.wifi(wifi)==IDLE&&f.pages==4);
+        f=new MacHistoryTransferTest();
+        check(f.advance()==PROGRESS&&f.advance()==PROGRESS&&f.advance()==READY);
+        f.revision++;f.delta=true;f.lockedDuringConnect=true;
+        check(f.wifi(wifi)==CANCELLED&&f.pages==3);
+        f.lockedDuringConnect=false;f.active=true;
+        check(f.wifi(wifi)==CANCELLED&&f.pages==3&&f.probes==1);
+        f.sender.reconnect();
+        check(f.advance()==READY&&f.pages==4&&f.probes==2);
         f=new MacHistoryTransferTest();
         f.changeDuringRead=true;
         check(f.advance()==CANCELLED&&f.pages==0);

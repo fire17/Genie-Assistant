@@ -5306,12 +5306,20 @@
               "note": "The approved Android sender counts eligible texts in bounded slices after the first page. The Mac persists exact totals with each page. Unknown totals stay absent, and only the final page signals completion. Legacy pairs keep their previous wire format. An isolated transfer of 76,801 messages over 98 pages covered interruption and live arrivals. Checks included hidden and restricted content, incremental updates, reset, restart, replay and consent withdrawal. Verify physical display and timing on a large account."
             },
             {
+              "id": "R-ANDROID-MAC-WIFI-CHANGE",
+              "request": "After initial history sync, optionally keep new WhatsApp messages current on my paired Mac when Android Genie is in the background on unmetered Wi-Fi.",
+              "progress": 83,
+              "quality": "test",
+              "priority": 1,
+              "note": "The separate Wi-Fi switch is off by default. New activity in the existing notification service can append to the completed archive while unlocked, outside incognito and with adequate power. No new service, poll or login. Existing foreground and 90-second choices stay separate. Tests cover grant migration, stale credentials, interrupted connection, no duplicate pages and legacy support. Confirm on devices, including battery use and recovery after sleep."
+            },
+            {
               "id": "R-ANDROID-MAC-REFRESH",
               "request": "Keep incoming and outgoing WhatsApp texts current on the paired Mac after initial history finishes, while Android Genie is open or within an explicitly enabled background window.",
               "progress": 84,
               "quality": "test",
               "priority": 0,
-              "note": "Native notification changes and outgoing sends wake an approved foreground transfer. Reopening Genie rechecks the last page and a restored network wakes a sleeping retry. Within the optional 90-second window, a completed archive can append new messages without another grant. Synthetic Android tests cover idle after catch-up, new activity, interruption, revocation, stale scope and restart. Confirm live updates on a physical pair."
+              "note": "Native notification changes and outgoing sends wake an approved foreground transfer. Reopening Genie rechecks the last page and a restored network wakes a sleeping retry. Within the optional 90-second window, a completed archive can append new messages without another grant. Synthetic Android tests cover idle after catch-up, new activity, interruption, revocation, stale scope and restart. A compatible Mac can now request recent activity markers and original message ordering. A photo label needs the same separately approved photo grant. Android tests cover agreement and fallback to both previous formats. Confirm live updates on a physical pair."
             },
             {
               "id": "R-ANDROID-BACKFILL",

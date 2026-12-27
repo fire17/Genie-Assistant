@@ -23,12 +23,15 @@ final class MacInboxTransfer {
     }
     private final boolean archive;
     MacInboxTransfer(){this(false);}
-    MacInboxTransfer(boolean archive){this.archive=archive;}
+    private final String photoGrant;
+    MacInboxTransfer(boolean archive){this(archive,"");}
+    MacInboxTransfer(boolean archive,String photoGrant){this.archive=archive;this.photoGrant=photoGrant;}
     interface Source {byte[] read(byte[] input);}
     private static final byte[] EMPTY=new byte[0];
     private static final byte[] TOTALS="{\"v\":1,\"feature\":\"total\"}".getBytes(StandardCharsets.US_ASCII);
-    private boolean totals;
-    private long legacyUntil;
+    private static final byte[] TAIL="{\"v\":1,\"feature\":\"tail\"}".getBytes(StandardCharsets.US_ASCII);
+    private boolean totals,tail;
+    private long legacyUntil,totalsOnlyUntil;
     private String acknowledged="",lastGrant="";
     private long recheck,archiveCheck,scanAt;
     private String settled="";
@@ -88,7 +91,19 @@ final class MacInboxTransfer {
     // A continuation can resume only the current archive. Never request
     // an enable, downgrade to a snapshot, or initiate new sync in background.
     Status continueHistory(MacWire target,MacInboxConsent choice,Source source,BooleanSupplier active,long now)throws IOException{
-        if(!archive||!choice.background||archiveGrant==null||progress==null
+        if(!choice.background)return Status.CANCELLED;
+        return follow(target,choice,source,active,now);
+    }
+
+    // An event from the running service can append after completed history.
+    // No initial archive, cursor repair, approval, or media from this path.
+    Status wifiUpdate(MacWire target,MacInboxConsent choice,Source source,BooleanSupplier active,long now,boolean first)throws IOException{
+        if(choice.wifiGrant.isEmpty()||!choice.wifiGrant.equals(archiveGrant)
+            ||first&&(progress==null||!progress.endsWith(" 1")))return Status.CANCELLED;
+        return follow(target,choice,source,active,now);
+    }
+    private Status follow(MacWire target,MacInboxConsent choice,Source source,BooleanSupplier active,long now)throws IOException{
+        if(!archive||archiveGrant==null||progress==null
             ||!target.snapshotScope.equals(archiveScope)||!choice.owner.equals(archiveOwner)
             ||progress.equals(FIRST)||!active.getAsBoolean())return Status.CANCELLED;
         if(progress.endsWith(" 1")){
@@ -110,10 +125,17 @@ final class MacInboxTransfer {
             begin(Stage.GRANT);
             MacWire.Reply probe;
             boolean legacy=now<legacyUntil;
+            boolean latest=!legacy&&now>=totalsOnlyUntil;
             try{
                 // New Macs answer with the existing grant. Older versions
                 // reject this probe and must receive the original payload.
-                probe=target.send("archive",legacy?EMPTY:TOTALS,null);
+                probe=target.send("archive",latest?TAIL:legacy?EMPTY:TOTALS,null);
+                if(latest&&probe.status==400){
+                    if(!active.getAsBoolean())return Status.CANCELLED;
+                    latest=false;
+                    totalsOnlyUntil=now+60000;
+                    probe=target.send("archive",TOTALS,null);
+                }
                 if(!legacy&&probe.status==400){
                     if(!active.getAsBoolean())return Status.CANCELLED;
                     legacy=true;
@@ -144,7 +166,7 @@ final class MacInboxTransfer {
             if(saved.status==204)position(FIRST);
             else if(saved.status==200&&saved.text().matches(CURSOR))position(saved.text());
             else return Status.RETRY;
-            totals=!legacy;
+            totals=!legacy;tail=latest;
             archiveGrant=grant;
             archiveScope=target.snapshotScope;
             archiveOwner=owner;
@@ -154,7 +176,9 @@ final class MacInboxTransfer {
         String before=stamp(source);
         if(before.isEmpty())return Status.RETRY;
         if(!before.startsWith(owner+":"))return Status.CHANGED;
-        String request="archive/"+owner+"/"+target.snapshotScope+"/"+archiveGrant+"/"+progress+(totals?"/total":"");
+        // Authorize photo labels only under the exact grant the owner chose.
+        String opts=tail?"/total/tail"+(archiveGrant.equals(photoGrant)?"/photos":""):totals?"/total":"";
+        String request="archive/"+owner+"/"+target.snapshotScope+"/"+archiveGrant+"/"+progress+opts;
         byte[] packet=source.read(request.getBytes(StandardCharsets.US_ASCII));
         if(!active.getAsBoolean()||!before.equals(stamp(source)))return Status.CANCELLED;
         if(packet==null||packet.length==0)return Status.RETRY;

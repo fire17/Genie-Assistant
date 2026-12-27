@@ -1,5 +1,21 @@
 [
   {
+    "version": 358,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בחיבורים שלי אפשר לבחור בעדכוני הודעות למק ברקע ב־Wi-Fi ללא הגבלת נתונים, כשהטלפון לא נעול. נוסף חיווי לפעילות האחרונה במק תואם."
+      ],
+      "en": [
+        "Opt in to background Mac message updates on unmetered Wi-Fi while your phone is unlocked. Compatible Macs show recent chat activity."
+      ]
+    }
+  },
+  {
     "version": 357,
     "stage": "development",
     "title": {

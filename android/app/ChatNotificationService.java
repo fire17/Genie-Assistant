@@ -118,6 +118,7 @@ public final class ChatNotificationService extends Service {
                     ok=new JSONObject(WhatsApp.alerts(this,request.toString())).optBoolean("ok");
                 }}catch(InterruptedException interrupted){Thread.currentThread().interrupt();}
                 catch(JSONException|RuntimeException ignored){}
+                if(ok)MacInbox.notification(getApplicationContext(),()->running);
                 boolean success=ok;
                 new Handler(Looper.getMainLooper()).post(()->{
                     if(!running||!delivered.equals(getSharedPreferences(PREFS,MODE_PRIVATE).getString(tag,"")))return;
@@ -249,7 +250,7 @@ public final class ChatNotificationService extends Service {
                 if(alerts!=null){
                     // The same committed-change signal reaches an approved Mac
                     // sync without waiting for the inbox page to request state.
-                    MacInbox.changed(-1);
+                    MacInbox.notification(getApplicationContext(),()->running);
                     restored.countDown();
                     String incoming=response.optString("incoming");
                     main.post(()->{

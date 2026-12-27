@@ -50,6 +50,19 @@ public final class MacConsentTest implements MacWire.Channel {
             MacInboxConsent no=new MacInboxConsent(mode,who);
             try{no.withBackground(true);throw new AssertionError();}catch(IllegalArgumentException expected){}
         }
+        String proof=owner.substring(0,32);
+        MacInboxConsent all=extra.withPhotos(proof).withReplies(proof);
+        for(MacInboxConsent old:new MacInboxConsent[]{recent,foreground,extra,all,all.withPhotos("")})
+            check(restore(scope,old.encode(scope)).wifiGrant.isEmpty());
+        MacInboxConsent wifi=all.with(Access.WIFI,proof);
+        String persisted=wifi.encode(scope);
+        MacInboxConsent read=restore(scope,persisted);
+        check(read.wifiGrant.equals(proof)&&read.background&&read.replyGrant.equals(proof)&&read.photoGrant.equals(proof));
+        check(read.withBackground(false).withPhotos("").withReplies("").wifiGrant.equals(proof));
+        check(restore(scope,read.with(Access.WIFI,"").encode(scope)).wifiGrant.isEmpty());
+        check(restore(scope,persisted+"extra").mode==OFF&&restore(MacWire.newKey(),persisted).mode==OFF);
+        check(restore(scope,persisted.substring(0,persisted.length()-32)+MacWire.newKey().substring(0,32)).mode==OFF);
+        try{recent.with(Access.WIFI,proof);throw new AssertionError();}catch(IllegalArgumentException expected){}
         Backfill window=new Backfill(1000,200000);
         check(window.allows(90999,23,true,false,false,20));
         check(!window.allows(91000,23,true,false,false,20));
