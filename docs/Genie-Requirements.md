@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-27 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 175/616 done · 88% complete · 281/609 good or verified
+**Current work** · 175/617 done · 88% complete · 281/610 good or verified
 
 **Future scope** · 18 requests
 
@@ -1483,7 +1483,7 @@ Rank 6 · P2 · 0/2 done · 0% complete · Unrated
 
 ## Native Genie for Mac and paired devices
 
-Rank 14 · P0 · 2/46 done · 80% complete · 3/46 good or verified
+Rank 14 · P0 · 2/47 done · 80% complete · 3/47 good or verified
 
 ### Independent Mac experience
 
@@ -1526,7 +1526,7 @@ Rank 4 · P1 · 0/2 done · 34% complete · 0/2 good or verified
 
 ### My connections and independent devices
 
-Rank 3 · P0 · 2/34 done · 89% complete · 3/34 good or verified
+Rank 3 · P0 · 2/35 done · 89% complete · 3/35 good or verified
 
 - [ ] **R-CONNECTION-ROSTER · P1 · #23 · 68% · Needs testing** — Show the same My connections dashboard from Android, iPhone and Mac. Support multiple phones of each kind and multiple Macs. Distinguish a linked device from a usable service and identify the current device and account.
   - The Mac hosts a bounded device list with explicit approval and per-device removal. Android and web clients can display several Mac rosters, grouped by device or service. Offline entries keep report time and available account aliases. A shared multi-Mac account registry, detailed account selection and full provider coverage are pending.
@@ -1566,17 +1566,19 @@ Rank 3 · P0 · 2/34 done · 89% complete · 3/34 good or verified
   - The Mac verifies one-time proof against the same phone, transport and digits. New browser and additional-device invitations are directory-only. Primary Android supports internet and local network pairing. Existing legacy links remain compatible. Checks covered Android to Mac over loopback TLS, multiple devices, browser restrictions, proof replay, clock expiry, cancellation and restart. Verify physical scanning and user-visible countdown across devices.
 - [ ] **R-MAC-PERSONAL-APPROVAL · P1 · #30 · 91% · Needs testing** — Allow profile and layout sync at personal pairing without extra setup taps when an Android phone has a profile and the Mac is empty. Respect opt-outs and existing accounts. Keep WhatsApp history and per-chat organization separate.
   - The native Mac worker permits the new primary phone to submit a profile after explicit pairing approval. Synthetic checks covered eligibility probes, first settings exchange, approval retries, cancellation, absent keys, restart, expired windows, identity conflicts, paused accounts, browsers and additional devices. Confirm both native clients and Keychain interaction on paired hardware.
-- [ ] **R-MAC-CLIP-PARTS · P1 · #31 · 88% · Needs testing** — Play larger WhatsApp audio, voice and video clips from a linked phone on Mac up to the same 16 MiB limit as independent Mac playback. Show progress and support cancelling a single clip.
+- [ ] **R-MAC-LOCAL-COPY-MEDIA · P1 · #31 · 85% · Needs testing** — Browse WhatsApp photos, voice notes and videos already available to the independently linked Mac in an exact matching copied conversation while Android is offline. Keep read-only conversations read-only.
+  - An independent same-account match supplies the latest 80 local message references and earlier media on demand. The phone copy grant and archive generation remain in force. A native read path is distinct from the send destination. Synthetic checks exercise read-only access, older pages, duplicates, stale references and grant changes. Confirm with linked hardware. Originals may require a network connection or no longer be available from WhatsApp.
+- [ ] **R-MAC-CLIP-PARTS · P1 · #32 · 88% · Needs testing** — Play larger WhatsApp audio, voice and video clips from a linked phone on Mac up to the same 16 MiB limit as independent Mac playback. Show progress and support cancelling a single clip.
   - Compatible peers transfer 1 MiB parts under a larger media grant. Older peers and narrower approvals keep their original limits. Synthetic Android and Mac checks cover the exact limit, oversized rejection, interrupted and mismatched transfers, identity changes, hidden content, expiry, progress and cancellation. Verify playback, progress and cancellation on a paired phone and Mac. Larger files remain unavailable.
-- [ ] **R-MAC-WA-CLIP-WIRE · P1 · #32 · 82% · Needs testing** — Open WhatsApp voice notes, audio and video from the active conversation on Mac. Keep existing phone photo access separate from broader media permission and support independent Mac playback.
+- [ ] **R-MAC-WA-CLIP-WIRE · P1 · #33 · 82% · Needs testing** — Open WhatsApp voice notes, audio and video from the active conversation on Mac. Keep existing phone photo access separate from broader media permission and support independent Mac playback.
   - The native bridge lists up to 30 recent eligible items and requests one selected clip, up to 2 MiB with legacy media access or 16 MiB with negotiated large clip support. It checks identity, media type and size, omits hidden, view-once and disappearing items and rechecks access before delivery. Independent Mac reads use a bounded stream. Synthetic checks exercise phone filtering, revocation, wrong media types and photo-only access. Verify playback on linked devices. Larger clips are tracked in R-MAC-CLIP-PARTS.
 - [ ] **R-MAC-WA-PHOTO-READ · P0 · #12 · 83% · Needs testing** — After initial text history sync, load a selected WhatsApp image from the open copied conversation on demand. Require phone permission, avoid bulk downloads and exclude private or disappearing media.
   - Visible images in an approved conversation use a single serialized lookup and temporary in-memory previews. Source changes, losing foreground or a stale phone heartbeat clear previews. Legacy photo access stays photo-only. Verify with an authorized device.
-- [x] **R-MAC-CHANNEL-ART · P1 · #34 · 100% · Verified** — Use the same original WhatsApp mark in the Mac channel bar and in the sidebar of both direct and phone-synced chats.
+- [x] **R-MAC-CHANNEL-ART · P1 · #35 · 100% · Verified** — Use the same original WhatsApp mark in the Mac channel bar and in the sidebar of both direct and phone-synced chats.
   - The sidebar and channel bar render the same bundled graphic. English and Hebrew native renders cover a paired chat and its direct Mac route.
 - [ ] **R-MAC-INLINE-MEDIA · P0 · #13 · 84% · Needs testing** — Display WhatsApp photos, voice messages and video inside the open Mac conversation in chronological order. Keep previews lazy and distinguish text history from usable media.
   - Visible photos load on demand. The Mac accepts verified voice and video up to 16 MiB on a capable connection and distinguishes older 2 MiB grants. Transfer progress, per-item cancel, stale grant rejection and same-epoch refresh are checked with synthetic data. Photo previews are separate. Physical playback, larger files, media-only conversations and deep history remain open.
-- [ ] **R-MAC-WA-PHOTO-EXPORT · P1 · #33 · 88% · Needs testing** — Offer the paired Mac up to 30 recent photo previews in an open WhatsApp conversation after text import. Keep provider credentials on Android, fetch only a selected image and exclude private media.
+- [ ] **R-MAC-WA-PHOTO-EXPORT · P1 · #34 · 88% · Needs testing** — Offer the paired Mac up to 30 recent photo previews in an open WhatsApp conversation after text import. Keep provider credentials on Android, fetch only a selected image and exclude private media.
   - The Android engine checks the current account, completed archive and selected image again after loading. It re-encodes JPEG previews without source metadata. Synthetic checks cover hidden, archived, view-once, expired, replaced and revoked content, including changes during a fetch. The Mac worker, Java transport and Go exporter passed an isolated metadata-to-selection test. Verify the native bridge, device consent and a real provider preview on paired hardware.
 - [ ] **R-MAC-WA-TEXT-RELAY · P0 · #14 · 91% · Needs testing** — Use the paired Android phone’s authorized WhatsApp connection to reply to known conversations without another scan or linked device. Keep the phone account on the phone and avoid repeat sends after a disconnect.
   - The composer can use the existing authorized Android connection without another scan or linked device. It remains available for drafting during interruptions. A new send checks the selected route, conversation, current permission and history generation. No automatic replay. Tests cover reconnect, failed acknowledgement and direct-to-phone route selection. Verify a live reply with the owner.

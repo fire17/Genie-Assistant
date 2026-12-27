@@ -161,7 +161,7 @@ extension Genie {
             }
             recent=joined.posts
             history.cursor=joined.cursor
-            hasHistory=joined.cursor != nil
+            hasHistory=joined.cursor != nil || macTail.hasOlder(for:selected.flatMap(localReadTarget))
             history.failed=false
         } catch {
             history.failed=true
@@ -170,18 +170,22 @@ extension Genie {
 
     // Only the private Mac worker may resolve a saved opaque chat ID.
     // Loading a copy never requests a send, marks a read or changes the draft.
-    func findLocalThread(_ copy:Chat) async {
+    func findLocalThread(_ copy:Chat,older:Bool=false,reader:(any MediaReader)?=nil) async {
         guard linked,let owner=whatsappOwner,owner.utf8.count==64,let grant=inboxGrant,
               copy.phoneRoom != nil,selected?.id==copy.id,!sending else{return}
-        let token=UUID(), epoch=device.archiveEpoch
+        let reader=reader ?? wa
+        let token=UUID(), epoch=device.archiveEpoch, selection=selectionID
+        let cursor=older ? macTail.cursor:nil
+        if older && !macTail.hasOlder(for:localReadTarget(copy)) {return}
         lookupJob=token
         func current()->Bool {
-            !Task.isCancelled && token==lookupJob && linked && whatsappOwner==owner &&
+            !Task.isCancelled && token==lookupJob && selection==selectionID && linked && whatsappOwner==owner &&
             grant==inboxGrant && device.snapshotGrant==grant && device.archiveEpoch==epoch &&
             selected?.id==copy.id && device.resetPending != true
         }
-        if localThreads[copy.id]==nil {
-            let response=await wa.ask(Command("resolveCopy",copy.id,id:owner))
+        guard current() else{return}
+        if localThreads[copy.id]==nil && !older {
+            let response=await reader.ask(Command("resolveCopy",copy.id,id:owner))
             guard current(),!sending else{return}
             guard response.error==nil,response.account==owner,response.chats?.count==1,
                   let match=response.chats?.first,match.provider==nil,
@@ -192,10 +196,22 @@ extension Genie {
             }
             matchedThread=match
         }
-        guard current(),let key=destination(copy) else{return}
-        let page=await wa.ask(Command("thread",key.jid,phase:"recent"))
-        guard current(),key==destination(copy),let messages=page.messages else{return}
-        macTail.accept(Array(messages.reversed()),for:key)
+        guard current(),let key=localReadTarget(copy) else{return}
+        // Sync reads the native window without a draft. Page only on a
+        // user request for older history, regardless of Android presence.
+        let page=await reader.ask(Command("thread",key.jid,phase:older ? "page":"sync",before:cursor))
+        guard current(),key==localReadTarget(copy) else{return}
+        guard page.error==nil,let messages=page.messages else{
+            if !older {macTail=MacTextTail();hasHistory=history.cursor != nil}
+            return
+        }
+        let posts=Array(messages.reversed())
+        if let cursor {
+            macTail.prependMedia(posts,before:cursor,more:page.more==true,for:key)
+        } else {
+            macTail.accept(posts,for:key,more:page.more==true)
+        }
+        hasHistory=history.cursor != nil || macTail.hasOlder(for:key)
     }
     func localRoute(for row:Chat) -> Chat? {
         guard linked, let owner=whatsappOwner, row.provider=="phone", inboxGrant != nil else {return nil}

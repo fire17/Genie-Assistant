@@ -45,6 +45,31 @@ private actor MediaFixture:MediaReader {
     }
 }
 
+// Only local history queries are allowed, never a provider send or phone request.
+private actor LocalMediaFixture:MediaReader {
+    private var reads=0
+    func ask(_ command:Command) async ->Reply {
+        precondition(command.op=="thread" && command.jid=="77@lid")
+        reads+=1
+        if reads==1 {
+            precondition(command.phase=="sync" && command.before==nil)
+            let batch=(0..<80).map{i in
+                Post(id:"local.\(i)",mine:false,text:"",kind:i==1 ? "photo":"notice",at:Double(10+i),thumbRev:i==1 ? "rev":nil)
+            }
+            return Reply(messages:Array(batch.reversed()),more:true)
+        }
+        if reads==2 {
+            precondition(command.phase=="page" && command.before=="local.0")
+            let note=Post(id:"note",mine:false,text:"",kind:"audio",at:9,thumbRev:"note-r")
+            let hidden=Post(id:"removed",mine:false,text:"",kind:"deleted",at:7)
+            let clip=Post(id:"film",mine:false,text:"",kind:"video",at:6,thumbRev:"vid-r")
+            return Reply(messages:[note,note,hidden,clip],more:false)
+        }
+        precondition(reads==3 && command.phase=="sync")
+        return Reply(messages:[],more:false)
+    }
+}
+
 @main struct Smoke {
     @MainActor static func main() {
         let app = NSApplication.shared
@@ -622,6 +647,48 @@ private actor MediaFixture:MediaReader {
         g.whatsappOwner=owner
         precondition(g.visible.count==2 && g.localThreads[id]?.jid==native.jid)
         precondition(g.localRoute(for:copy.rows[0])?.jid==native.jid)
+        do {
+            let fixture=Genie(), reader=LocalMediaFixture()
+            var restricted=native
+            restricted.writable=false
+            fixture.panel=nil;fixture.phase="online";fixture.linked=true
+            fixture.whatsappOwner=owner;fixture.inboxGrant=grant;fixture.device=beforeReply
+            fixture.device.online=false;fixture.device.photoReady=false
+            fixture.history.epoch=fixture.device.archiveEpoch
+            fixture.applyInbox(copy);fixture.rows=[restricted]
+            let row=copy.rows[0]
+            fixture.selected=row
+            var done=false
+            Task { @MainActor in
+                defer {done=true}
+                guard let local=fixture.localReadTarget(row) else {fatalError("missing read-only route")}
+                precondition(fixture.destination(row)==nil && fixture.route(for:row) == .draft && fixture.openMedia==nil)
+                fixture.replyBox.update(fixture.device)
+                fixture.replyBox.edit("Draft",room:opaque,grant:grant)
+                fixture.sendOnMac(row,to:local)
+                precondition(!fixture.sending && fixture.replyBox.drafts[opaque]=="Draft")
+                await fixture.findLocalThread(row,reader:reader)
+                precondition(fixture.hasHistory && fixture.posts.map(\.kind)==["photo"])
+                await fixture.findLocalThread(row,older:true,reader:reader)
+                let posts=fixture.posts
+                precondition(!fixture.hasHistory && posts.map(\.kind)==["video","audio","photo"])
+                precondition(posts.allSatisfy{fixture.nativeMediaTarget($0)?.0==native.jid})
+                var stale=posts[0];stale.thumbRev="old";precondition(fixture.nativeMediaTarget(stale)==nil)
+                fixture.device.resetPending=true;precondition(fixture.posts.isEmpty && fixture.nativeMediaTarget(posts[0])==nil)
+                fixture.device.resetPending=false;fixture.device.snapshotGrant=otherGrant
+                precondition(fixture.posts.isEmpty && fixture.nativeMediaTarget(posts[0])==nil)
+                fixture.device.snapshotGrant=grant;fixture.device.archiveEpoch="changed"
+                precondition(fixture.nativeMediaTarget(posts[0])==nil)
+                fixture.device.archiveEpoch=fixture.history.epoch
+                await fixture.findLocalThread(row,reader:reader)
+                precondition(fixture.posts.isEmpty && fixture.nativeMediaTarget(posts[0])==nil)
+                fixture.whatsappOwner=String(repeating:"c",count:64)
+                precondition(fixture.localReadTarget(row)==nil && fixture.destination(row)==nil)
+            }
+            let end=Date().addingTimeInterval(3)
+            while !done && Date()<end {RunLoop.current.run(until:.init(timeIntervalSinceNow:0.025))}
+            precondition(done)
+        }
         // The phone is offline, no relay permission, and the matching
         // Mac provider is online. The copy itself stays read-only.
         do {

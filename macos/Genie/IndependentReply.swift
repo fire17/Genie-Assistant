@@ -23,18 +23,35 @@ struct CopyDestination: Equatable {
 struct MacTextTail {
     var target:CopyDestination?
     var items=[Post]()
-    mutating func accept(_ batch:[Post], for key:CopyDestination) {
+    var cursor:String?
+    mutating func accept(_ batch:[Post], for key:CopyDestination, more:Bool=false) {
         target=key
+        cursor=more ? batch.first?.id:nil
         var seen=Set<String>()
         // Replace the authoritative recent window, including an empty one.
         // A deleted, hidden or reclassified post must not survive a refresh.
         items=batch.suffix(100).filter{(($0.kind=="text" && !$0.text.isEmpty) ||
             (["photo","video","audio"].contains($0.kind) && $0.thumbRev != nil)) && seen.insert($0.id).inserted}.map(key.message)
     }
+    // The cursor is a native ID, never an Android message ID. The text
+    // window remains owned by the local archive. Only add native media
+    // references, without reading the media payload or extending a grant.
+    mutating func prependMedia(_ batch:[Post],before:String,more:Bool,for key:CopyDestination) {
+        guard target==key,cursor==before else{return}
+        let next=batch.first?.id
+        cursor=more && next != before ? next:nil
+        var seen=Set(items.map(\.id))
+        let media=batch.filter{ ["photo","video","audio"].contains($0.kind) && $0.thumbRev != nil }
+            .map(key.message).filter{seen.insert($0.id).inserted}
+        items.insert(contentsOf:media,at:0)
+    }
     mutating func acknowledge(_ post:Post, for key:CopyDestination) {
         if target != key {self=Self(target:key)}
         let item=key.message(post)
         if !items.contains(where:{$0.id==item.id}) {items.append(item)}
+    }
+    func hasOlder(for key:CopyDestination?) -> Bool {
+        key != nil && target==key && cursor != nil
     }
     func joined(_ posts:[Post], for key:CopyDestination?) -> [Post] {
         guard let key,target==key,!items.isEmpty else{return posts}
@@ -45,14 +62,19 @@ struct MacTextTail {
 }
 
 extension Genie {
-    func destination(_ row:Chat)->CopyDestination? {
+    // Exact same-account history is readable even if sending to the native
+    // chat is prohibited. No phone relay or device availability is inferred.
+    private func localCopy(_ row:Chat,forSend:Bool)->CopyDestination? {
         guard let room=row.phoneRoom,let owner=whatsappOwner,owner.utf8.count==64,
               let grant=inboxGrant,device.snapshotGrant==grant,device.hasPhone,
               !restartingPair,!preparingLink,device.resetPending != true,device.archiveError != true,
-              history.epoch==device.archiveEpoch,let match=localRoute(for:row),match.writable != false,
+              history.epoch==device.archiveEpoch,let match=localRoute(for:row),match.provider==nil,
+              !forSend || match.writable != false,
               Self.phoneRoute(owner:owner,jid:match.id)==row.id else{return nil}
         return CopyDestination(owner:owner,room:room,grant:grant,jid:match.id,epoch:device.archiveEpoch)
     }
+    func localReadTarget(_ row:Chat)->CopyDestination? {localCopy(row,forSend:false)}
+    func destination(_ row:Chat)->CopyDestination? {localCopy(row,forSend:true)}
     func activeDestination(_ row:Chat)->CopyDestination? {
         guard panel==nil,selected?.id==row.id,tab != .saved,phase=="online",!loading,
               !replyBox.busy,!inboxFailure,!history.failed else{return nil}

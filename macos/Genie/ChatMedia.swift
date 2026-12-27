@@ -7,7 +7,9 @@ extension Genie {
     func nativeMediaTarget(_ post:Post)->(String,String)? {
         guard linked,tab != .saved,let row=selected,post.thumbRev != nil else{return nil}
         if row.provider==nil {return (row.id,post.id)}
-        guard let key=destination(row),key==macTail.target,let id=post.originalID else{return nil}
+        guard let key=localReadTarget(row),key==macTail.target,let id=post.originalID,
+              macTail.items.contains(where:{$0.id==post.id && $0.originalID==id &&
+                 $0.kind==post.kind && $0.thumbRev==post.thumbRev}) else{return nil}
         return (key.jid,id)
     }
     func embeddedPhoto(_ post:Post) async ->Data? {
@@ -238,7 +240,10 @@ struct MediaHint:View {
         HStack(spacing:10) {
             if media.reading {ProgressView().controlSize(.small)}
             else {Image(systemName:row.kind=="photo" ? "photo":"paperclip")}
-            if media.failed {
+            if g.posts.isEmpty,g.macTail.hasOlder(for:g.localReadTarget(row)) {
+                Button(g.l("Earlier messages","הודעות קודמות")){Task{await g.loadChat(row.id,older:true)}}
+                    .disabled(g.history.threadBusy)
+            } else if media.failed {
                 Button(g.l("Retry media","טעינת מדיה מחדש")){Task{await media.load(g,source:g.openMedia)}}
             } else if media.reading {Text(g.l("Loading media…","טוענים מדיה…"))}
             else if row.archived {Text(g.l("Media stays on Android for archived chats.","מדיה משיחות בארכיון נשארת באנדרואיד."))}

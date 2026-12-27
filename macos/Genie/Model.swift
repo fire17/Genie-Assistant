@@ -251,7 +251,7 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
     }
     var posts: [Post] {
         if tab == .saved { return local.posts }
-        if let row=selected,row.provider=="phone" {return macTail.joined(recent,for:destination(row))}
+        if let row=selected,row.provider=="phone" {return macTail.joined(recent,for:localReadTarget(row))}
         var view = recent
         if let p = queued[selected?.id ?? ""], !view.contains(where: { $0.id == p.id }) { view.append(p) }
         return view
@@ -337,7 +337,13 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
             _ = await refreshWhatsAppThread(jid,first:first,older:older)
             return
         }
-        if selected?.provider=="phone" {await loadHistoryThread(jid,older:older);return}
+        if let copy=selected,copy.id==jid,copy.provider=="phone" {
+            await loadHistoryThread(jid,older:older)
+            if older,selected?.id==jid,macTail.hasOlder(for:localReadTarget(copy)) {
+                await findLocalThread(copy,older:true)
+            }
+            return
+        }
         if let row=selected,row.id==jid,row.provider=="gmail" {await loadMail(row);return}
         if let row=selected,row.id==jid,row.provider=="telegram" {await loadTelegram(row,first:first,older:older);return}
     }
