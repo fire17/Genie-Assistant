@@ -2,9 +2,9 @@
 // The UI and Keychain stay native. Only these typed inputs reach the SDK.
 function genieTelegram(sdk) {
  let client,controller,read,session,identity,state='idle',qr='',epoch=0,change=0;
- let addresses=new Map(),cursor;
+ let addresses=new Map(),cursor,expires=0,deadline=0;
  const active=token=>token===epoch;
- const fail=()=>{state='error';qr='';session=null};
+ const fail=()=>{epoch++;controller?.abort();state='error';qr='';addresses.clear();session=config=read=null};
  function attach(user,token){
   if(!active(token)||!user?.id||user.isBot)throw Error();
   identity=String(user.id);
@@ -18,7 +18,7 @@ function genieTelegram(sdk) {
   if(!active(token)||!user?.id||user.isBot)throw Error();
   const data=await c.exportSession();
   if(!active(token))return;
-  session={...config,account:user.id,session:data};
+  session={apiId:config.apiId,apiHash:config.apiHash,account:user.id,session:data};
   attach(user,token)
  }
  let config;
@@ -31,12 +31,20 @@ function genieTelegram(sdk) {
     await c.importSession(q.session);
     const me=await c.getMe();
     if(me?.isBot||me?.id!==q.account)throw Error();
+    if(!active(token))return;
     await c.notifyLoggedIn(me.raw);
+    if(!active(token))return;
+    // A successful restore can migrate only this Mac's app registration.
+    session={apiId:q.apiId,apiHash:q.apiHash,account:me.id,session:q.session};
     attach(me,token);
     return
    }
-   const me=await c.signInQr({abortSignal:controller.signal,onUrlUpdated:url=>{
+   const me=await c.signInQr({abortSignal:controller.signal,onQrScanned:()=>{
+    if(active(token)){qr='';state='connecting';deadline=Date.now()+30000}
+   },onUrlUpdated:(url,expiry)=>{
     if(!active(token))return;
+    if(typeof url!=='string'||!/^tg:\/\/login\?token=[a-zA-Z0-9_-]{8,512}={0,2}$/.test(url))throw Error();
+    expires=Number(expiry)||Date.now()+30000;deadline=expires+30000;
     const canvas=document.createElement('canvas');sdk.draw(canvas,url);
     qr=canvas.toDataURL('image/png').split(',')[1];state='qr'
    }});
@@ -44,7 +52,7 @@ function genieTelegram(sdk) {
   }catch(e){
    if(!active(token))return;
    qr='';
-   if(e.text==='SESSION_PASSWORD_NEEDED')state='password';
+   if(e?.text==='SESSION_PASSWORD_NEEDED')state='password';
    else fail()
   }
  }
@@ -59,29 +67,40 @@ function genieTelegram(sdk) {
    return {state}
   }
   if(op==='open'){
-   if(state!=='idle'||!Number.isSafeInteger(q.apiId)||q.apiId<=0||!/^[0-9a-f]{32}$/i.test(q.apiHash))throw Error();
-   controller=new AbortController();state='connecting';config=q;
+   if(state!=='idle'||!Number.isSafeInteger(q.apiId)||q.apiId<=0||q.apiId>2147483647||
+      typeof q.apiHash!=='string'||!/^[0-9a-f]{32}$/i.test(q.apiHash))throw Error();
+   if(('session'in q||'account'in q)&&(!Number.isSafeInteger(q.account)||q.account<=0||
+      typeof q.session!=='string'||!q.session||q.session.length>1048576))throw Error();
+   controller=new AbortController();state='connecting';deadline=Date.now()+30000;config=q;
    login(q,++epoch);
    return {state}
   }
   const token=epoch;
   if(op==='password'&&state==='password'){
-   state='connecting';
+   state='connecting';deadline=Date.now()+30000;
    try{
     const user=await client.checkPassword({password:q.password,abortSignal:controller.signal});
     await complete(client,config,user,token)
    }catch(e){
-    if(active(token))state=e.text==='PASSWORD_HASH_INVALID'?'password':'error'
+    if(active(token)){
+     if(e?.text==='PASSWORD_HASH_INVALID')state='password';
+     else fail()
+    }
    }
    return {state}
   }
   if(op==='stored'){session=null;config=null;return {state}}
-  if(op==='status')return {state,qr:qr||null,change,session:session?JSON.stringify(session):null};
+  if(op==='status'){
+   if(state==='qr'&&Date.now()>=expires){state='connecting';qr=''}
+   if(state==='connecting'&&Date.now()>=deadline)fail();
+   return {state,qr:qr||null,change,session:session?JSON.stringify(session):null}
+  }
   if(state!=='ready'||!read)throw Error();
   if(op==='list'){
    if(q.more&&!cursor)throw Error();
    const v=await read('list',{before:q.more?cursor:undefined,keepJid:q.keep});
    if(!active(token)||!Array.isArray(v.chats))throw Error();
+   if(!q.more)addresses.clear();
    const chats=v.chats.map(r=>{
     addresses.set(r.jid,r.address);
     return {jid:r.jid,name:text(r.name,256),text:text(r.text),kind:r.kind==='audio'?'audio':'text',at:r.at,

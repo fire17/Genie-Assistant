@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-27 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 173/583 done · 87% complete · 280/576 good or verified
+**Current work** · 173/584 done · 87% complete · 280/577 good or verified
 
 **Future scope** · 18 requests
 
@@ -1467,19 +1467,21 @@ Rank 6 · P2 · 0/2 done · 0% complete · Unrated
 
 ## Native Genie for Mac and paired devices
 
-Rank 14 · P0 · 0/21 done · 65% complete · 0/21 good or verified
+Rank 14 · P0 · 0/22 done · 66% complete · 0/22 good or verified
 
 ### Independent Mac experience
 
-Rank 1 · P0 · 0/4 done · 47% complete · 0/4 good or verified
+Rank 1 · P0 · 0/5 done · 55% complete · 0/5 good or verified
 
 - [ ] **R-MAC-NATIVE · P0 · #1 · 78% · Needs testing** — Make Genie a native Mac app with an independent first run, branded two-pane inbox, keyboard controls and local use without a phone.
   - Signed native Mac client retained pairing and immediately showed a populated two-pane inbox after a normal quit and reopen, with the same saved totals and no manual sync step. Hebrew and English UI passed. Independent live messaging and wider platform qualification remain.
 - [ ] **R-MAC-SOURCES · P0 · #2 · 43% · Needs testing** — Connect supported providers independently on Mac and restore their available history, with production onboarding and parity across clients.
   - Saved Mac connectors restore in parallel. The dashboard opens active inboxes and distinguishes direct WhatsApp and Telegram, read-only Gmail and local Codex sign-in. Phone reports guide setup even when stale. Independent provider authorization and coverage of remaining connectors are incomplete.
+- [ ] **R-MAC-TELEGRAM-QR · P1 · #4 · 88% · Needs testing** — Connect Telegram on Mac with an ordinary QR scan when application details are available. Remember them separately after a successful Mac login, restore the independent session on launch and support direct reading and sending.
+  - Opening Telegram uses a local or provisioned application registration and otherwise offers manual setup. The phone session is never imported. QR refresh, two-step sign-in, session restoration, isolated registration reuse, visible-window sending and read-only access passed synthetic checks. The packaged SDK loaded in WebKit. Verify login and delivery with a real Telegram account and a provisioned Mac.
 - [ ] **R-MAC-AGGREGATE · P0 · #3 · 54% · Needs testing** — Present one independently usable inbox with source filters, merged timelines where identity is unambiguous and a visible, stable send route.
   - The direct WhatsApp conversation can show older text from the same account and thread while sending stays on its original route. Swift checks cover changes of account, revoked grants, equal timestamps and replacement generations. Full cross-provider identity and physical-device verification remain.
-- [ ] **R-MAC-PARITY · P1 · #4 · 14% · Needs testing** — Bring the complete Android connector and capability set to Mac, with clear device requirements and no accidental delivery through other services.
+- [ ] **R-MAC-PARITY · P1 · #5 · 14% · Needs testing** — Bring the complete Android connector and capability set to Mac, with clear device requirements and no accidental delivery through other services.
   - Pending independent Genie Direct, agent, GitHub private message, Messenger and Instagram adapters, authorized SMS delegation, richer media, calls, notifications, offline history and capability qualification per service.
 
 ### Device trust and sync

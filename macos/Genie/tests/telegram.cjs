@@ -1,5 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const load=vm.runInNewContext(fs.readFileSync('macos/Genie/telegram.js','utf8')+';genieTelegram',{AbortController});
+const document={hidden:true,createElement:()=>({toDataURL:()=> 'data:image/png;base64,UVJV'})};
+const load=vm.runInNewContext(fs.readFileSync('macos/Genie/telegram.js','utf8')+';genieTelegram',{AbortController,document});
 (async()=>{
  const sent=[];
  let imported=false,closed=0;
@@ -44,5 +45,67 @@ const load=vm.runInNewContext(fs.readFileSync('macos/Genie/telegram.js','utf8')+
  await run('logout');assert.equal(closed,2);
  await run('open',{...saved,account:2});await new Promise(setImmediate);
  assert.equal((await run('status')).state,'error');
- console.log('Telegram adapter passed');
+ await run('close');
+ for(const invalid of [{apiId:2147483648},{session:'unit'},{session:'',account:1},{session:'unit',account:-1}]){
+  assert.ok((await run('open',{...config,...invalid})).error);
+ }
+ const {feed}=await import('../../../docs/iphone/telegram.js');
+ globalThis.document=document;
+ const peer={type:'user',id:2,inputPeer:{userId:2},displayName:'Test account'};
+ const message={id:7,text:'hello',date:new Date(1)};
+ const dialog={peer,lastMessage:message,unreadCount:1};
+ let resolveLogin,update,scanned,drawn=0,seen=0,posted=0;
+ const adapter=load({
+  feed,
+  draw(canvas,url){assert.ok(url.startsWith('tg://login?token='));drawn++},
+  async create(){
+   return {
+    signInQr({onUrlUpdated,onQrScanned}){
+     update=onUrlUpdated;scanned=onQrScanned;
+     update('tg://login?token=synthetic',new Date(Date.now()+30000));
+     return new Promise(resolve=>{resolveLogin=resolve})
+    },
+    async exportSession(){return 'unit'},
+    async *iterDialogs(){yield dialog},
+    async getPeerDialogs(){return [dialog]},
+    async getHistory(input,args){assert.equal(args.offset.date,0);return [message]},
+    async sendText(input,text){posted++;assert.equal(text,'synthetic');return {id:44}},
+    async readHistory(){seen++},async destroy(){}
+   }
+  }
+ });
+ const call=async(op,args)=>JSON.parse(await adapter(op,args));
+ const next=()=>new Promise(setImmediate);
+ await call('open',config);await next();
+ assert.equal((await call('status')).state,'qr');
+ update('tg://login?token=expired_1',new Date(Date.now()-5));
+ assert.equal((await call('status')).qr,null);
+ update('tg://login?token=renewed_1',new Date(Date.now()+30000));
+ assert.equal((await call('status')).qr,'UVJV');
+ assert.equal(drawn,3);
+ scanned();assert.equal((await call('status')).qr,null);
+ resolveLogin({id:1});await next();
+ const ok=await call('status');
+ assert.equal(ok.state,'ready');
+ assert.deepEqual(Object.keys(JSON.parse(ok.session)).sort(),['account','apiHash','apiId','session']);
+ await call('stored');
+ assert.equal((await call('list')).chats[0].jid,q.jid);
+ assert.equal((await call('thread',q)).messages[0].text,'hello');
+ assert.equal(seen,0);
+ assert.ok((await call('send',{...q,confirmed:true})).error);
+ document.hidden=false;
+ assert.ok((await call('send',q)).error);
+ assert.equal(posted,0);
+ assert.equal((await call('send',{...q,confirmed:true})).id,'44');
+ assert.equal(posted,1);
+ await call('close');
+ await call('open',config);await next();
+ const old=resolveLogin;
+ await call('close');
+ await call('open',config);await next();
+ old({id:3});await next();
+ assert.equal((await call('status')).state,'qr');
+ await call('close');
+ delete globalThis.document;
+ console.log('Telegram QR renewal, two-step, restore, live feed visibility, direct reads and explicit send passed');
 })().catch(e=>{console.error(e);process.exitCode=1});

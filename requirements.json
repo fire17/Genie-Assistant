@@ -5104,6 +5104,14 @@
               "note": "Saved Mac connectors restore in parallel. The dashboard opens active inboxes and distinguishes direct WhatsApp and Telegram, read-only Gmail and local Codex sign-in. Phone reports guide setup even when stale. Independent provider authorization and coverage of remaining connectors are incomplete."
             },
             {
+              "id": "R-MAC-TELEGRAM-QR",
+              "request": "Connect Telegram on Mac with an ordinary QR scan when application details are available. Remember them separately after a successful Mac login, restore the independent session on launch and support direct reading and sending.",
+              "progress": 88,
+              "quality": "test",
+              "priority": 1,
+              "note": "Opening Telegram uses a local or provisioned application registration and otherwise offers manual setup. The phone session is never imported. QR refresh, two-step sign-in, session restoration, isolated registration reuse, visible-window sending and read-only access passed synthetic checks. The packaged SDK loaded in WebKit. Verify login and delivery with a real Telegram account and a provisioned Mac."
+            },
+            {
               "id": "R-MAC-AGGREGATE",
               "request": "Present one independently usable inbox with source filters, merged timelines where identity is unambiguous and a visible, stable send route.",
               "progress": 54,
