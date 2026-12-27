@@ -89,7 +89,7 @@ final class MacWire {
         return send(path,data,id,null);
     }
     Reply send(String path,byte[] data,String id,BooleanSupplier allowed)throws IOException {
-        if(!path.matches("request|confirm|confirm-v3|pull|ack|push|unlink|reset-ack|sync|options|inbox|offer|personal|directory|snapshot|snapshot-stop|snapshot-enable|archive|archive-progress|relay-pull|relay-result|relay-stop|photo-pull|photo-result|photo-stop")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
+        if(!path.matches("request|confirm|confirm-v3|pull|ack|push|unlink|reset-ack|sync|options|inbox|offer|personal|directory|snapshot|snapshot-stop|snapshot-enable|archive|archive-progress|relay-pull|relay-result|relay-stop|photo-pull|photo-result|photo-stop|media-pull|media-result|media-stop")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
         if(path.equals("confirm-v3")&&(id!=null||data.length<75||data.length>240))throw new IOException();
         boolean reset=path.equals("reset-ack");
         if(reset!=retired||reset&&(id!=null||data.length!=32||!new String(data,StandardCharsets.US_ASCII).matches("[0-9a-f]{32}")))throw new IOException();
@@ -103,15 +103,15 @@ final class MacWire {
             if(path.equals("relay-stop")?data.length!=0:
                 !body.matches(scope+(path.equals("relay-pull")?"":"\n[0-9a-f]{32}\n(sent|failed|unknown)")))throw new IOException();
         }
-        boolean photo=path.startsWith("photo-");
+        boolean photo=path.startsWith("photo-")||path.startsWith("media-");
         if(photo){
-            if(id!=null||data.length>2*1024*1024+137||path.equals("photo-result")&&allowed==null)throw new IOException();
-            // Inspect the fixed ASCII proof only. Never turn photo bytes into a String.
+            if(id!=null||data.length>2*1024*1024+137||path.endsWith("-result")&&allowed==null)throw new IOException();
+            // Inspect the fixed ASCII proof only. Never turn media bytes into a String.
             int prefix=Math.min(131,data.length);
             String proof=new String(data,0,prefix,StandardCharsets.US_ASCII);
             String scope="[0-9a-f]{32}\n[0-9a-f]{64}";
-            if(path.equals("photo-stop")?data.length!=0:
-                path.equals("photo-pull")?!proof.matches(scope):
+            if(path.endsWith("-stop")?data.length!=0:
+                path.endsWith("-pull")?!proof.matches(scope):
                 !proof.matches(scope+"\n[0-9a-f]{32}\n")||data.length<138)throw new IOException();
         }
         boolean snapshot=path.startsWith("snapshot")||path.startsWith("archive");
@@ -126,7 +126,7 @@ final class MacWire {
             boolean picture=path.equals("pull")&&header.startsWith("200");
             if(!header.matches(picture?"200 [0-9a-f]{32}":"200|204|400|403|409|412|503"))throw new IOException();
             int status=Integer.parseInt(header.substring(0,3));
-            int limit=picture?MAX:(path.equals("sync")||path.equals("inbox")||path.equals("directory"))?524288:path.equals("relay-pull")?32768:path.equals("photo-pull")?1024:160;
+            int limit=picture?MAX:(path.equals("sync")||path.equals("inbox")||path.equals("directory"))?524288:path.equals("relay-pull")?32768:photo&&path.endsWith("-pull")?1024:160;
             if(packet.length-n-1>limit || status!=200&&packet.length!=n+1)throw new IOException();
             if(status==403)close();
             if(status==412&&path.equals("confirm"))throw new IOException();
@@ -153,7 +153,7 @@ final class MacWire {
             if(status!=200)return new Reply(status,new byte[0],null);
             String receipt=c.getHeaderField("X-Genie-Photo");
             if(path.equals("pull")&&(receipt==null||!receipt.matches("[0-9a-f]{32}")))throw new IOException();
-            int limit=path.equals("pull")?MAX:(path.equals("sync")||path.equals("inbox")||path.equals("directory"))?524288:path.equals("relay-pull")?32768:path.equals("photo-pull")?1024:160;
+            int limit=path.equals("pull")?MAX:(path.equals("sync")||path.equals("inbox")||path.equals("directory"))?524288:path.equals("relay-pull")?32768:photo&&path.endsWith("-pull")?1024:160;
             try(InputStream in=c.getInputStream()){
                 ByteArrayOutputStream output=new ByteArrayOutputStream();
                 byte[] b=new byte[16384];int n;

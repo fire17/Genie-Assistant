@@ -137,6 +137,13 @@ final class WhatsApp {
             return exchange(path,17,request);
         }catch(LinkageError|RuntimeException unavailable){return null;}
     }
+    // Only the separate media grant may request audio or video.
+    static byte[] macMedia(android.content.Context c,byte[] request){
+        try{
+            String path=new File(c.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
+            return exchange(path,19,request);
+        }catch(LinkageError|RuntimeException unavailable){return null;}
+    }
     // Private native route for a foreground, approved single photo request.
     static byte[] macPhoto(android.content.Context c,byte[] request){
         try{

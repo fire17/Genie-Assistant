@@ -37,7 +37,7 @@ public final class MacConsentTest implements MacWire.Channel {
             check(reopened.sending()==(mode==FULL||mode==RECENT));
             check(restore(MacWire.newKey(),encoded).mode==OFF);
         }
-        PairReplies replies=new PairReplies();
+        PairChoice replies=new PairChoice();
         String other=MacWire.newKey();
         check(!replies.confirmed(true,true,true,owner));
         check(!replies.offer(false,owner)&&!replies.offer(true,"")&&!replies.offer(true,"invalid"));

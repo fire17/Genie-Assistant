@@ -28,12 +28,13 @@ public class MacPairActivity extends Activity {
     private boolean extra,hadPrimary;
     private ProgressBar progress;
     private TextView phoneLabel;
-    private CheckBox copy,profile,replies,photos;
+    private CheckBox copy,profile,replies,media;
     private TextView scope,profileScope;
-    private boolean include,choiceOffered,profileOffered,includeProfile,includeReplies,includePhotos;
+    private boolean include,choiceOffered,profileOffered,includeProfile,includeReplies,includeMedia;
     private MacPersonal personal;
     private String phoneOwner="";
-    private final MacInboxConsent.PairReplies replyChoice=new MacInboxConsent.PairReplies();
+    private final MacInboxConsent.PairChoice replyChoice=new MacInboxConsent.PairChoice();
+    private final MacInboxConsent.PairChoice mediaChoice=new MacInboxConsent.PairChoice();
     private MacPairApproval approval;
     private MacPairApproval.Invitation invitation;
     private boolean waiting,automatic,resumed;
@@ -174,7 +175,8 @@ public class MacPairActivity extends Activity {
             scope=explanation(panel);
             replies=option(panel,MacInbox.replyScope());
             replies.setOnClickListener(v->replyChoice.choose(phoneOwner,replies.isChecked()));
-            photos=option(panel,MacInbox.photoScope());
+            media=option(panel,MacInbox.mediaScope());
+            media.setOnClickListener(v->mediaChoice.choose(phoneOwner,media.isChecked()));
         }
         name.setHint("Android");
         name.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
@@ -182,7 +184,7 @@ public class MacPairActivity extends Activity {
         name.setGravity(Gravity.CENTER);
         name.setContentDescription(phoneLabel.getText());
         label(panel,candidate.remote()?l("Only link your own Mac. A relay may see network addresses.","קשרו רק מק ששייך לכם. שרת ממסר עשוי לראות כתובות רשת."):l("Only link your own Mac on this network.","קשרו רק מק שלכם ברשת הזו."),14,0xffd3d8ed);
-        if(extra)label(panel,l("Device status only. No messages, photos or profile sync. Other links stay unchanged.","מצב המכשירים בלבד. ללא הודעות, תמונות או סנכרון פרופיל. חיבורים אחרים יישמרו."),15,0xffd3d8ed);
+        if(extra)label(panel,l("Device status only. No messages, media or profile sync. Other links stay unchanged.","מצב המכשירים בלבד. ללא הודעות, מדיה או סנכרון פרופיל. חיבורים אחרים יישמרו."),15,0xffd3d8ed);
         action.setOnClickListener(v->step());
         // Exported LAN URLs always need a tap. Internet links have no host or port.
         automatic=MacPairApproval.Probe.automatic(candidate,this instanceof Settings,state==null,fromHistory())
@@ -222,7 +224,7 @@ public class MacPairActivity extends Activity {
             remove.setOnClickListener(v->{MacDirectory.forgetExtra(this,entry.getKey());finish();});
         }
         if(!MacPhotos.saved(this))return;
-        label(parent,l("Scan another Mac’s QR to add it. The first Mac handles photos and profile preferences.","כדי להוסיף מק סרקו את הקוד שלו. תמונות והעדפות פרופיל נשארות מול המק הראשון."),14,0xffd3d8ed);
+        label(parent,l("Scan another Mac’s QR to add it. The first Mac handles media and profile preferences.","כדי להוסיף מק סרקו את הקוד שלו. מדיה והעדפות פרופיל נשארות מול המק הראשון."),14,0xffd3d8ed);
         MacWire target=MacPhotos.connection();
         if(target==null||MacDirectory.active(target))return;
         label(parent,l("Share this device label and service availability with your linked devices. Messages and sign-in details stay private.","שיתוף שם המכשיר וזמינות השירותים עם המכשירים המקושרים. פרטי כניסה והודעות נשארים פרטיים."),14,0xffd3d8ed);
@@ -354,7 +356,7 @@ public class MacPairActivity extends Activity {
             boolean open=!active&&MacInbox.unlocked(this);
             copy.setEnabled(open);profile.setEnabled(open&&personal!=null);
             replies.setEnabled(open&&copy.isChecked()&&!phoneOwner.isEmpty());
-            photos.setEnabled(replies.isEnabled());
+            media.setEnabled(replies.isEnabled());
         }
         action.setAlpha(active?.78f:1f);
     }
@@ -391,7 +393,7 @@ public class MacPairActivity extends Activity {
         boolean unlocked=MacInbox.unlocked(this);
         include=unlocked&&selected(copy);
         includeReplies=replyChoice.confirmed(!extra,include,selected(replies),phoneOwner);
-        includePhotos=include&&!phoneOwner.isEmpty()&&selected(photos);
+        includeMedia=mediaChoice.confirmed(!extra,include,selected(media),phoneOwner);
         includeProfile=unlocked&&personal!=null&&selected(profile);
         try{approval=new MacPairApproval(candidate,code.getText().toString(),name.getText().toString(),SystemClock::elapsedRealtime,invitation,includeProfile,extra);}
         catch(IllegalArgumentException e){
@@ -427,7 +429,7 @@ public class MacPairActivity extends Activity {
             personal=null;
             copy.setVisibility(View.GONE);scope.setVisibility(View.GONE);
             replies.setVisibility(View.GONE);
-            photos.setChecked(false);photos.setVisibility(View.GONE);
+            media.setVisibility(View.GONE);
             profile.setVisibility(View.GONE);profileScope.setVisibility(View.GONE);
         }
         if(invitation!=null){
@@ -447,11 +449,13 @@ public class MacPairActivity extends Activity {
             boolean available=selected(copy)&&!phoneOwner.isEmpty();
             replies.setEnabled(available);
             replies.setVisibility(available?View.VISIBLE:View.GONE);
-            photos.setEnabled(available);
-            photos.setVisibility(replies.getVisibility());
-            if(!copy.isChecked())photos.setChecked(false);
+            media.setEnabled(available);
+            media.setVisibility(replies.getVisibility());
         }
-        action.setText(selected(copy)&&selected(replies)?l("Digits match · Sync and allow replies","הספרות תואמות · סנכרון ואישור שליחה"):
+        action.setText(selected(copy)&&selected(media)&&selected(replies)?
+            l("Digits match · Allow sync, replies and media previews","הספרות תואמות · אישור סנכרון, שליחה ותצוגת מדיה"):
+            selected(copy)&&selected(media)?l("Digits match · Sync and preview media","הספרות תואמות · סנכרון ותצוגת מדיה"):
+            selected(copy)&&selected(replies)?l("Digits match · Sync and allow replies","הספרות תואמות · סנכרון ואישור שליחה"):
             selected(copy)||selected(profile)?l("Digits match · Link and sync","הספרות תואמות · צימוד וסנכרון"):
             l("Digits match · Link","הספרות תואמות · צימוד"));
     }
@@ -479,10 +483,10 @@ public class MacPairActivity extends Activity {
             choiceOffered=true;
             copy.setVisibility(View.VISIBLE);
             replies.setChecked(replyChoice.offer(!extra&&open,phoneOwner));
-            photos.setChecked(false);
+            media.setChecked(mediaChoice.offer(!extra&&open,phoneOwner));
             String detail=MacInbox.scope();
-            if(phoneOwner.isEmpty())detail+=" "+l("WhatsApp hasn’t loaded yet. This link is read-only until you allow replies in My connections.",
-                "WhatsApp עדיין לא נטען. הקישור יאפשר קריאה בלבד עד לאישור שליחה ב״חיבורים שלי״.");
+            if(phoneOwner.isEmpty())detail+=" "+l("WhatsApp hasn’t loaded yet. Replies and media previews are off. You can allow them in My connections.",
+                "WhatsApp עדיין לא נטען. שליחה ותצוגת מדיה כבויות. ניתן לאשר אותן ב״חיבורים שלי״.");
             scope.setText(open?detail:l("Leave incognito mode and unlock to enable sync later.","לסנכרון בהמשך, צאו ממצב גלישה בסתר ופתחו את הנעילה."));
             scope.setVisibility(View.VISIBLE);
         }
@@ -512,7 +516,7 @@ public class MacPairActivity extends Activity {
                 MacDirectory.allow(this,candidate,tap.label,extra?address:"",extra?token:"");
                 if(!extra){
                     android.content.Context app=getApplicationContext();
-                    MacInbox.paired(app,candidate,include,phoneOwner,includeReplies,includePhotos);
+                    MacInbox.paired(app,candidate,include,phoneOwner,includeReplies,includeMedia);
                     MacPersonal consent=personal;
                     if(consent!=null&&includeProfile&&tap.active()){
                         MacWire target=candidate;

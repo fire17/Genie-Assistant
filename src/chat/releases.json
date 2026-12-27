@@ -1,5 +1,21 @@
 [
   {
+    "version": 366,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בצימוד למק אפשר לאשר תצוגה של תמונות, הודעות קוליות, שמע וסרטונים קצרים מ־WhatsApp לפי דרישה"
+      ],
+      "en": [
+        "Allow on-demand WhatsApp photo, voice, audio and short video previews when linking a new Mac"
+      ]
+    }
+  },
+  {
     "version": 365,
     "stage": "development",
     "title": {

@@ -4659,11 +4659,19 @@
             },
             {
               "id": "R-ANDROID-MAC-ONDEMAND-PHOTOS",
-              "request": "Let my personal Mac request recent WhatsApp photos from a synced chat and open a single preview on demand, with separate Android permission.",
-              "progress": 85,
+              "request": "Let my personal Mac request recent WhatsApp photos from a synced chat and open a single preview on demand, with revocable Android permission. Include on-demand previews in new personal pairing and preserve photo-only access for existing links.",
+              "progress": 89,
               "quality": "test",
               "priority": 1,
-              "note": "Photos are off until selected separately on the primary phone, during pairing or later in My connections. Only available after history sync while the correct account is online and Genie is unlocked in the foreground outside incognito. Android and Mac synthetic checks cover selection, revoked access, lock during connection, expiry and a single JPEG without a disk cache. Verify a real photo on both devices. No archived, hidden, disappearing or view-once photos."
+              "note": "New personal links offer previews at the matching digits step for an active account. Existing permissions remain unchanged. My connections retains a photos-only choice. Only available after history sync while the correct account is online and Genie is unlocked in the foreground outside incognito. Android and Mac synthetic checks cover selection, revoked access, lock during connection, expiry and a single JPEG without a disk cache. Verify a real photo on both devices. No archived, hidden, disappearing or view-once photos."
+            },
+            {
+              "id": "R-ANDROID-MAC-MEDIA-PREVIEWS",
+              "request": "At new personal Mac pairing, include on-demand previews of recent WhatsApp photos, voice notes, audio and videos alongside text sync. Let me opt out before linking or revoke later. Keep earlier permissions unchanged.",
+              "progress": 81,
+              "quality": "test",
+              "priority": 0,
+              "note": "Primary phone only, matched account, unlocked foreground and completed history required. Photo-only links keep the original endpoint. A separate media grant uses a negotiated endpoint for one item at a time, up to 2 MiB per clip. Synthetic Android tests cover consent storage, opt-out, wrong account and grant, legacy fallback, cancellation, size and cleanup. Check real inline playback and permission removal on the physical pair. Larger clips still need support."
             },
             {
               "id": "R-ANDROID-MAC-REPLIES",

@@ -8,9 +8,9 @@ final class MacInboxConsent {
     enum Mode {OFFER, OFFER_RECENT, RECENT, FULL, RETRY, STOP, OFF}
     final Mode mode;
     final String owner;
-    final boolean background;
+    final boolean background, media;
     final String replyGrant,photoGrant,wifiGrant;
-    enum Access {REPLIES, PHOTOS, WIFI}
+    enum Access {REPLIES, PHOTOS, MEDIA, WIFI}
 
     MacInboxConsent(Mode mode,String owner){this(mode,owner,false);}
     private MacInboxConsent(Mode mode,String owner,boolean background){
@@ -20,7 +20,11 @@ final class MacInboxConsent {
         this(mode,owner,background,replyGrant,photoGrant,"");
     }
     private MacInboxConsent(Mode mode,String owner,boolean background,String replyGrant,String photoGrant,String wifiGrant){
-        if(background&&mode!=Mode.FULL)throw new IllegalArgumentException();
+        this(mode,owner,background,replyGrant,photoGrant,wifiGrant,false);
+    }
+    private MacInboxConsent(Mode mode,String owner,boolean background,String replyGrant,String photoGrant,String wifiGrant,boolean media){
+        if(background&&mode!=Mode.FULL||media&&photoGrant.isEmpty())throw new IllegalArgumentException();
+        this.media=media;
         String accepted="";
         for(String grant:new String[]{replyGrant,photoGrant,wifiGrant}){
             if(grant.isEmpty())continue;
@@ -44,7 +48,7 @@ final class MacInboxConsent {
         return new MacInboxConsent(mode==Mode.OFFER_RECENT?Mode.RECENT:Mode.OFF,owner);
     }
     MacInboxConsent withBackground(boolean on){
-        return new MacInboxConsent(mode,owner,on,replyGrant,photoGrant,wifiGrant);
+        return new MacInboxConsent(mode,owner,on,replyGrant,photoGrant,wifiGrant,media);
     }
     MacInboxConsent withReplies(String grant){
         return with(Access.REPLIES,grant);
@@ -52,12 +56,22 @@ final class MacInboxConsent {
     MacInboxConsent withPhotos(String grant){
         return with(Access.PHOTOS,grant);
     }
-    String grant(Access kind){return kind==Access.REPLIES?replyGrant:kind==Access.PHOTOS?photoGrant:wifiGrant;}
+    // A grant is either photos only or all permitted previews. An upgrade
+    // is always explicit. Revoking it never leaves a hidden photo grant.
+    String grant(Access kind){
+        if(kind==Access.REPLIES)return replyGrant;
+        if(kind==Access.WIFI)return wifiGrant;
+        return kind==(media?Access.MEDIA:Access.PHOTOS)?photoGrant:"";
+    }
     MacInboxConsent with(Access kind,String grant){
+        boolean preview=kind==Access.MEDIA||kind==Access.PHOTOS;
+        if(preview&&!grant.isEmpty()&&!photoGrant.isEmpty()&&!photoGrant.equals(grant))throw new IllegalArgumentException();
         return new MacInboxConsent(mode,owner,background,
-            kind==Access.REPLIES?grant:replyGrant,kind==Access.PHOTOS?grant:photoGrant,kind==Access.WIFI?grant:wifiGrant);
+            kind==Access.REPLIES?grant:replyGrant,preview?grant:photoGrant,kind==Access.WIFI?grant:wifiGrant,
+            preview?kind==Access.MEDIA&&!grant.isEmpty():media);
     }
     String encode(String scope){
+        if(media)return "snapshot/7/"+scope+"/"+(background?"1":"0")+"/"+owner+"/"+replyGrant+"/"+photoGrant+"/"+wifiGrant;
         if(!wifiGrant.isEmpty())return "snapshot/6/"+scope+"/"+(background?"1":"0")+"/"+owner+"/"+replyGrant+"/"+photoGrant+"/"+wifiGrant;
         if(!photoGrant.isEmpty())return "snapshot/5/"+scope+"/"+(background?"1":"0")+"/"+owner+"/"+replyGrant+"/"+photoGrant;
         if(!replyGrant.isEmpty())return "snapshot/4/"+scope+"/"+(background?"1":"0")+"/"+owner+"/"+replyGrant;
@@ -66,6 +80,14 @@ final class MacInboxConsent {
     }
     static MacInboxConsent restore(String scope,String saved){
         if(saved==null)return new MacInboxConsent(Mode.OFFER,"");
+        String media="snapshot/7/"+scope+"/";
+        if(saved.startsWith(media)){
+            String[] fields=saved.substring(media.length()).split("/",-1);
+            if(fields.length==5&&fields[0].matches("[01]"))try{
+                return new MacInboxConsent(Mode.FULL,fields[1],fields[0].equals("1"),fields[2],fields[3],fields[4],true);
+            }catch(IllegalArgumentException ignored){}
+            return new MacInboxConsent(Mode.OFF,"");
+        }
         String wifi="snapshot/6/"+scope+"/";
         if(saved.startsWith(wifi)){
             String[] fields=saved.substring(wifi.length()).split("/",-1);
@@ -125,7 +147,7 @@ final class MacInboxConsent {
     // Only the matching-digits screen of a new personal link offers this
     // default. Keep a deliberate opt-out across retries and sync toggles.
     // A different account never inherits the initial choice.
-    static final class PairReplies {
+    static final class PairChoice {
         private String owner="";
         private boolean chosen;
         boolean offer(boolean primary,String account){

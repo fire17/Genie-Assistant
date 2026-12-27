@@ -39,6 +39,7 @@ final class MacInbox {
         final MacWire target;
         final MacInboxConsent choice;
         final MacInboxTransfer transfer;
+        final MacPhotoQuery.Preview preview=new MacPhotoQuery.Preview();
         private long lastRevision=Long.MIN_VALUE;
         private volatile long changes;
         private volatile boolean historyReady;
@@ -95,19 +96,22 @@ final class MacInbox {
         AtomicFile store=file(app);
         // Fail closed on opt-out even if saving the replacement fails.
         boolean revoke=expected!=null&&!expected.choice.replyGrant.isEmpty()&&!expected.choice.replyGrant.equals(choice.replyGrant);
-        boolean revokePhotos=expected!=null&&!expected.choice.photoGrant.isEmpty()&&!expected.choice.photoGrant.equals(choice.photoGrant);
+        boolean hadPreview=expected!=null&&!expected.choice.photoGrant.isEmpty();
+        boolean revokePhotos=hadPreview&&(!expected.choice.photoGrant.equals(choice.photoGrant)||expected.choice.media&&!choice.media);
+        boolean upgradePhotos=hadPreview&&!expected.choice.media&&choice.media;
         boolean revokeWifi=expected!=null&&!expected.choice.wifiGrant.isEmpty()&&!expected.choice.wifiGrant.equals(choice.wifiGrant);
         if(choice.mode==STOP||choice.mode==OFF||revoke||revokePhotos||revokeWifi||expected!=null&&expected.choice.background&&!choice.background){
             approved=next;
             store.delete();
-            if(revoke)replyWorker.execute(()->stopLease(target,false));
-            if(revokePhotos)photoWorker.execute(()->stopLease(target,true));
+            if(revoke)replyWorker.execute(()->stopReplies(target));
+            if(revokePhotos)photoWorker.execute(()->stopPreview(expected));
         }
         try{
             byte[] bytes=MacPhotos.seal(choice.encode(target.snapshotScope).getBytes(StandardCharsets.UTF_8));
             FileOutputStream out=store.startWrite();
             try{out.write(bytes);store.finishWrite(out);}
             catch(Exception e){store.failWrite(out);throw e;}
+            if(upgradePhotos)photoWorker.execute(()->stopPreview(expected));
             approved=next;
             return next;
         }catch(Exception e){return null;}
@@ -128,21 +132,25 @@ final class MacInbox {
         return l("Let this Mac send WhatsApp texts in synced chats through this phone while Genie is open and the phone is unlocked. Turn off anytime in My connections.",
             "לאפשר למק הזה לשלוח הודעות WhatsApp בשיחות שסונכרנו דרך הטלפון, רק כשג׳יני פתוחה והטלפון לא נעול. אפשר לכבות בכל עת ב״חיבורים שלי״.");
     }
-    static String photoScope(){
-        return l("Label photos in synced chats. Let this Mac list and preview recent photos while Genie is open and the phone is unlocked. Excludes archived chats, disappearing and view-once photos.",
-            "לסמן תמונות בשיחות שסונכרנו. כשהטלפון לא נעול וג׳יני פתוחה, אפשר להציג במק תמונות אחרונות לפי בחירה. ללא שיחות בארכיון, תמונות נעלמות או לצפייה חד־פעמית.");
+    static String mediaScope(){
+        return l("WhatsApp media previews · Let this Mac show recent photos and play voice notes, audio and video up to 2 MiB on demand. Genie must be open on the unlocked phone. No archived, hidden, disappearing or view-once content.",
+            "תצוגת מדיה מ־WhatsApp · לאפשר למק להציג תמונות אחרונות ולהפעיל הודעות קוליות, שמע וסרטונים עד 2 MiB לפי דרישה. רק כשג׳יני פתוחה בטלפון לא נעול. ללא תוכן בארכיון, מוסתר, נעלם או חד־פעמי.");
+    }
+    private static String photoScope(){
+        return l("Photos only · Preview recent WhatsApp photos while Genie is open on the unlocked phone. The same exclusions apply.",
+            "תמונות בלבד · תצוגת תמונות אחרונות מ־WhatsApp כשג׳יני פתוחה בטלפון לא נעול. אותן הגבלות חלות גם כאן.");
     }
     private static String wifiScope(){
         return l("Keep new WhatsApp texts synced in the background on unmetered Wi-Fi, even after 90 seconds. Requires an unlocked phone and active Genie message notifications. No media or sending.",
             "עדכון הודעות WhatsApp חדשות ברקע ברשת Wi-Fi ללא הגבלת נתונים, גם אחרי 90 שניות. נדרשים טלפון לא נעול והתראות פעילות של ג׳יני. ללא מדיה או שליחה מהמק.");
     }
     // Called once after confirmation, never on launch or restore.
-    static void paired(Context app,MacWire target,boolean include,String expectedOwner,boolean replies,boolean photos){
+    static void paired(Context app,MacWire target,boolean include,String expectedOwner,boolean replies,boolean media){
         Grant off=replace(app,null,target,new MacInboxConsent(OFF,""));
         if(off==null||!include||!unlocked(app))return;
         String current=owner(app);
         if(!expectedOwner.isEmpty()&&!current.equals(expectedOwner))return;
-        if(!current.isEmpty()){enable(app,off,current,replies&&current.equals(expectedOwner),photos&&current.equals(expectedOwner));return;}
+        if(!current.isEmpty()){enable(app,off,current,replies&&current.equals(expectedOwner),media&&current.equals(expectedOwner));return;}
         synchronized(MacInbox.class){
             if(approved==off){cold=off;firstAccount=new MacInboxConsent.FirstAccount(SystemClock.elapsedRealtime());}
         }
@@ -173,7 +181,7 @@ final class MacInbox {
     private static void enable(Context app,Grant before,String account){
         enable(app,before,account,false,false);
     }
-    private static void enable(Context app,Grant before,String account,boolean allowReplies,boolean allowPhotos){
+    private static void enable(Context app,Grant before,String account,boolean allowReplies,boolean allowMedia){
         if(before==null||before!=approved||before==enabling||account.isEmpty()||!unlocked(app)
             ||!account.equals(owner(app))||MacDirectory.secondaryPhone(before.target))return;
         MacWire target=before.target;
@@ -193,7 +201,7 @@ final class MacInbox {
             if(approved!=pending)return;
             MacInboxConsent full=new MacInboxConsent(FULL,account);
             if(ok&&allowReplies)full=full.withReplies(gesture.grant);
-            if(ok&&allowPhotos)full=full.withPhotos(gesture.grant);
+            if(ok&&allowMedia)full=full.with(Access.MEDIA,gesture.grant);
             if(ok&&replace(app,pending,target,full)!=null){
                 refresh(l("Syncing WhatsApp…","מסנכרנים את WhatsApp…"));
             }else{
@@ -242,6 +250,7 @@ final class MacInbox {
         });
         access.put(Access.WIFI,accessControl(a,panel,target,Access.WIFI,wifiScope()));
         access.put(Access.REPLIES,accessControl(a,panel,target,Access.REPLIES,replyScope()));
+        access.put(Access.MEDIA,accessControl(a,panel,target,Access.MEDIA,mediaScope()));
         access.put(Access.PHOTOS,accessControl(a,panel,target,Access.PHOTOS,photoScope()));
         Button button=control(a,panel),stop=control(a,panel);
         TextView state=new TextView(a);
@@ -288,7 +297,7 @@ final class MacInbox {
         for(Access kind:access.keySet()){
             Switch option=access.get(kind).get();
             if(option==null)continue;
-            option.setVisibility(mode==FULL&&g!=enabling?View.VISIBLE:View.GONE);
+            option.setVisibility(mode==FULL&&g!=enabling&&!(kind==Access.PHOTOS&&g.choice.media)?View.VISIBLE:View.GONE);
             option.setChecked(g!=null&&!g.choice.grant(kind).isEmpty());
         }
         Switch background=backfill.get();
@@ -316,6 +325,7 @@ final class MacInbox {
         if(!send.isChecked()){
             replace(app,g,target,g.choice.with(kind,""));
             refresh(kind==Access.WIFI?l("Wi-Fi updates off","עדכונים ברקע ב־Wi-Fi כבויים"):
+                kind==Access.MEDIA?l("Mac media previews off","תצוגת המדיה במק כבויה"):
                 kind==Access.PHOTOS?l("Mac photo access off","הגישה לתמונות מהמק כבויה"):l("Mac replies off","שליחה מהמק כבויה"));return;
         }
         if(!canAccess(app,g)){render(l("Unlock and connect your primary phone first.","פתחו את הנעילה וחברו את הטלפון הראשי."));return;}
@@ -349,12 +359,17 @@ final class MacInbox {
                 if(next==null||!canAccess(app,g)||replace(app,g,target,next)==null)
                     render(l("Check Mac sync and try again.","בדקו את הסנכרון עם המק ונסו שוב."));
                 else refresh(kind==Access.WIFI?l("Wi-Fi updates allowed","עדכוני Wi-Fi ברקע הופעלו"):
+                    kind==Access.MEDIA?l("Mac media previews allowed","תצוגת המדיה במק מותרת"):
                     kind==Access.PHOTOS?l("Mac photo access allowed","הגישה לתמונות מהמק מותרת"):l("Mac replies allowed","שליחה מהמק מותרת"));
             });
         });
     }
-    private static void stopLease(MacWire target,boolean photo){
-        try{if(MacPhotos.current(target))target.send(photo?"photo-stop":"relay-stop",MacPhotos.EMPTY,null);}
+    private static void stopPreview(Grant g){
+        try{if(MacPhotos.current(g.target))g.preview.stop(g.target);}
+        catch(Exception ignored){} // The remote heartbeat also expires on its own.
+    }
+    private static void stopReplies(MacWire target){
+        try{if(MacPhotos.current(target))target.send("relay-stop",MacPhotos.EMPTY,null);}
         catch(Exception ignored){} // The remote heartbeat also expires on its own.
     }
     private static void pollReplies(Context app,Grant g,long run){
@@ -371,12 +386,12 @@ final class MacInbox {
     }
     private static void pollPhotos(Context app,Grant g,long run){
         try{
-            MacPhotoQuery.Status state=MacPhotoQuery.poll(g.target,g.choice,
+            MacPhotoQuery.Status state=g.preview.poll(g.target,g.choice,
                 ()->run==replyEpoch&&g.historyReady&&canAccess(app,g),SystemClock::elapsedRealtime,
-                input->WhatsApp.macPhoto(app,input));
+                input->WhatsApp.macPhoto(app,input),input->WhatsApp.macMedia(app,input));
             if(state==MacPhotoQuery.Status.STOPPED&&run==replyEpoch&&approved==g){
                 replace(app,g,g.target,g.choice.withPhotos(""));
-                refresh(l("Mac photo access stopped. Check the connection.","הגישה לתמונות מהמק הופסקה. בדקו את החיבור."));
+                refresh(l("Mac previews stopped. Check the connection.","תצוגת המדיה במק נעצרה. בדקו את החיבור."));
             }
         }catch(Exception ignored){} // A new request always needs an explicit Mac action.
     }
@@ -451,8 +466,8 @@ final class MacInbox {
         if(replyTimer!=null)replyTimer.cancel(false);
         if(photoTimer!=null)photoTimer.cancel(false);
         Grant previous=approved;
-        if(previous!=null&&!previous.choice.replyGrant.isEmpty())replyWorker.execute(()->stopLease(previous.target,false));
-        if(previous!=null&&!previous.choice.photoGrant.isEmpty())photoWorker.execute(()->stopLease(previous.target,true));
+        if(previous!=null&&!previous.choice.replyGrant.isEmpty())replyWorker.execute(()->stopReplies(previous.target));
+        if(previous!=null&&!previous.choice.photoGrant.isEmpty())photoWorker.execute(()->stopPreview(previous));
         if(a instanceof GenieChat)synchronized(MacInbox.class){cold=null;}
         if(timer!=null)timer.cancel(false);
         AlertDialog current=dialog.get();
