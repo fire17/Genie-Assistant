@@ -219,8 +219,11 @@ struct MediaHint:View {
             else if g.device.online != true {Text(g.l("Media unavailable · Phone offline","המדיה לא זמינה · הטלפון לא מחובר"))}
             else if g.device.archiveComplete != true {Text(g.l("Media follows text sync","המדיה תיטען אחרי סנכרון הטקסט"))}
             else if g.device.mediaReady != true {
-                Text(g.l("For previews, allow WhatsApp media on Android in My connections → Manage Mac.",
-                         "לתצוגה מקדימה, אפשרו מדיה מ־WhatsApp באנדרואיד דרך החיבורים שלי ← צימוד וניהול מק."))
+                Text(g.device.photoReady==true
+                     ? g.l("Photos only. For voice and video, allow WhatsApp media previews on Android in My connections → Link or manage a Mac.",
+                           "תמונות בלבד. לקול ולווידאו, אפשרו תצוגת מדיה מ־WhatsApp באנדרואיד דרך החיבורים שלי ← צימוד וניהול מק.")
+                     : g.l("Open Genie on your unlocked Android. If needed, turn on WhatsApp media previews in My connections → Link or manage a Mac.",
+                           "פתחו את ג׳יני בטלפון לא נעול. אם צריך, הפעילו תצוגת מדיה מ־WhatsApp דרך החיבורים שלי ← צימוד וניהול מק."))
                     .fixedSize(horizontal:false,vertical:true)
             } else {Text(g.l("No preview for this attachment","אין תצוגה מקדימה לקובץ הזה"))}
             InboxDate(at:row.at,hebrew:g.hebrew)

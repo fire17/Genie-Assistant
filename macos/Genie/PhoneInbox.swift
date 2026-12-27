@@ -126,7 +126,39 @@ extension Genie {
                 if !preserveThread {recent = copy.posts[row.id] ?? []}
             } else if !preserveThread {setTab(tab)}
         }
-        if copy.rows.isEmpty && (source == "phone" || source == "whatsapp" && !linked) && (!preserveThread || (device.archiveCount ?? 0)==0) {source = "main"}
+        if preserveThread,let id=history.resumeRoom {
+            // Never revive the old row, its media, or its route. Wait for a
+            // freshly authorized visible row. Navigation always takes priority.
+            if selected != nil || panel != nil || device.archiveError==true || device.resetPending==true ||
+                device.snapshotGrant==nil || device.snapshotGrant != inboxGrant || device.archiveEpoch != history.epoch {
+                history.resumeRoom=nil
+            } else if let fresh=visible.first(where:{$0.provider=="phone" && $0.id==id}) {
+                show(fresh)
+            } else if device.archiveComplete==true {history.resumeRoom=nil}
+        }
+        if history.resumeRoom==nil && copy.rows.isEmpty && (source == "phone" || source == "whatsapp" && !linked) && (!preserveThread || (device.archiveCount ?? 0)==0) {source = "main"}
+    }
+
+    func beginHistory(_ epoch:String,empty:Bool) {
+        let replacing=history.epoch != nil
+        let keep=settledRoomForRefresh()
+        let oldSource=source, oldQuery=query, oldFilter=filter
+        earlier=EarlierTexts()
+        history=ChatHistory(epoch:epoch)
+        inboxFailure=false
+        if replacing || empty {applyInbox(PhoneInbox())}
+        if let keep,replacing {
+            source=oldSource
+            if oldQuery != query {query=oldQuery}
+            filter=oldFilter
+            history.resumeRoom=keep
+        }
+    }
+    private func settledRoomForRefresh()->String? {
+        guard history.epoch != nil, panel==nil, !restartingPair, !preparingLink,
+              device.resetPending != true, device.archiveError != true, let grant=inboxGrant,
+              device.snapshotGrant==grant,let row=selected,row.provider=="phone" else{return nil}
+        return row.id
     }
 
     // Reconcile only successful authoritative link replies. A provider
@@ -165,11 +197,7 @@ extension Genie {
         }
         if let epoch=reply.archiveEpoch, reply.archiveRev != nil {
             if history.epoch != epoch {
-                let replacing = history.epoch != nil
-                earlier=EarlierTexts()
-                history = ChatHistory(epoch:epoch)
-                inboxFailure = false
-                if replacing || reply.archiveCount==0 {applyInbox(PhoneInbox())}
+                beginHistory(epoch,empty:reply.archiveCount==0)
             }
             if !history.previewRemoved {
                 do {try await inboxStore.remove()}

@@ -5391,7 +5391,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "A paired Android phone and Mac received fresh text in existing conversations, with the latest preview matching the open conversation and no duplicate keys. Native tests cover arrivals during acknowledgement, one-time recent text repair on upgrade, and paged catch-up below a stable storage watermark. Recheck older gaps and interrupted delivery across devices."
+              "note": "A paired Android phone and Mac received fresh text in existing conversations, with the latest preview matching the open conversation and no duplicate keys. Native tests cover arrivals during acknowledgement, one-time recent text repair on upgrade, and paged catch-up below a stable storage watermark. For a same-grant rebuild, reopen a matching visible chat from fresh rows only. A new selection, search, changed grant or revoked access cancels recovery. Recheck older gaps and interrupted delivery across devices."
             },
             {
               "id": "R-MAC-PIN-ORDER",
@@ -5447,7 +5447,7 @@
               "progress": 77,
               "quality": "test",
               "priority": 0,
-              "note": "Individual visible photos load inline. User-initiated clip playback uses a private in-memory video source and local Opus remuxing. Tests cover equal timestamps, authorization expiry, two media routes, synthetic audio decoding and a decoded video frame. The live phone route lists 30 recent items and accepts clips up to 2 MiB. Direct playback reads up to 16 MiB. Larger files, media-only conversations, full history and physical-device playback remain open."
+              "note": "An open chat on a linked Mac showed the need for a live media route. The UI distinguishes offline, pending text import and a photos-only connection, and explains how to check Android access. Individual visible photos load inline. User-initiated clip playback uses a private in-memory video source and local Opus remuxing. Tests cover equal timestamps, authorization expiry, two media routes, synthetic audio decoding and a decoded video frame. The live phone route lists 30 recent items and accepts clips up to 2 MiB. Direct playback reads up to 16 MiB. Larger files, media-only conversations, full history and physical-device playback remain open."
             },
             {
               "id": "R-MAC-WA-PHOTO-EXPORT",

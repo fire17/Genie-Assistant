@@ -19,8 +19,12 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
     func l(_ en:String,_ he:String) -> String { hebrew ? he : en }
     @Published var panel: Panel? = .start
     @Published var tab: Tab = .chats
-    @Published var filter = Filter.all
-    @Published var query = ""
+    @Published var filter = Filter.all {
+        didSet { if filter != oldValue, history.resumeRoom != nil {history.resumeRoom=nil} }
+    }
+    @Published var query = "" {
+        didSet { if query != oldValue, history.resumeRoom != nil {history.resumeRoom=nil} }
+    }
     @Published var error = ""
     @Published var rows = [Chat]() {didSet { indexLocalThreads() }}
     @Published var hasRows = false
@@ -266,6 +270,7 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
         panel = nil
     }
     func setTab(_ value:Tab) {
+        history.resumeRoom=nil
         saveDraft()
         earlier=EarlierTexts()
         history.threadJob=UUID();history.threadBusy=false;history.cursor=nil;history.threadRevision=nil
@@ -304,6 +309,7 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
         }
     }
     func show(_ row:Chat) {
+        history.resumeRoom=nil
         if row.provider == "phone" && phoneInbox.posts[row.id] == nil {return}
         guard row.id != selected?.id || tab == .saved else {return}
         saveDraft()

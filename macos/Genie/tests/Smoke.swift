@@ -187,6 +187,7 @@ private actor MediaFixture:MediaReader {
         render("setup-he")
         g.hebrew=false;render("setup-en")
         let grant=String(repeating:"f",count:32)
+        let otherGrant=String(repeating:"e",count:32)
         let owner=String(repeating:"0",count:64)
         let native=Chat(jid:"77@lid",name:"Maya")
         let id=Genie.phoneRoute(owner:owner,jid:native.id)
@@ -211,6 +212,38 @@ private actor MediaFixture:MediaReader {
         ]}
         """.utf8)
         let media=try! PhoneInbox.decode(tail,grant:grant,at:current)
+        do {
+            let client=Genie()
+            client.panel=nil;client.device.snapshotGrant=grant;client.inboxGrant=grant
+            client.history.epoch="before";client.device.archiveEpoch="after"
+            client.applyInbox(media);client.selectChannel("whatsapp");client.filter = .groups
+            client.show(media.rows[0])
+            client.beginHistory("after",empty:true)
+            precondition(client.selected==nil && client.recent.isEmpty && client.phoneInbox.rows.isEmpty)
+            precondition(client.source=="whatsapp" && client.filter == .groups)
+            client.applyInbox(copy,preserveThread:true)
+            precondition(client.selected==nil)
+            var fresh=media
+            fresh.posts[fresh.rows[0].id]=[Post(id:"fresh",mine:false,text:"New",kind:"text",at:205)]
+            client.applyInbox(fresh,preserveThread:true)
+            precondition(client.selected?.id==fresh.rows[0].id && client.posts.map(\.id)==["fresh"])
+            client.device.archiveEpoch="again"
+            client.beginHistory("again",empty:true)
+            client.setTab(.saved)
+            client.applyInbox(media,preserveThread:true)
+            precondition(client.selected==nil && client.tab == .saved)
+            client.setTab(.chats);client.show(media.rows[0])
+            client.device.archiveEpoch="search"
+            client.beginHistory("search",empty:false)
+            client.query="Group"
+            client.applyInbox(media,preserveThread:true)
+            precondition(client.selected==nil && client.history.resumeRoom==nil)
+            client.query="";client.show(media.rows[0])
+            client.beginHistory("different",empty:false)
+            client.device.archiveEpoch="different";client.device.snapshotGrant=otherGrant
+            client.applyInbox(media,preserveThread:true)
+            precondition(client.selected==nil && client.history.resumeRoom==nil)
+        }
         let sidebar=Genie()
         sidebar.applyInbox(media)
         sidebar.selectChannel("whatsapp")
@@ -222,7 +255,6 @@ private actor MediaFixture:MediaReader {
         precondition(sidebar.visible.map(\.id)==["phone.whatsapp.tail"])
         sidebar.selectChannel("main")
         precondition(sidebar.filter == .all && sidebar.visible.count==2 && !sidebar.showDot("whatsapp"))
-        let otherGrant=String(repeating:"e",count:32)
         precondition((try? PhoneInbox.decode(body,grant:otherGrant,at:current))==nil)
         let duplicate=String(decoding:body,as:UTF8.self).replacingOccurrences(of:"next",with:opaque)
         precondition((try? PhoneInbox.decode(Data(duplicate.utf8),grant:grant,at:current))==nil)

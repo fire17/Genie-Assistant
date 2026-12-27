@@ -16,6 +16,8 @@ struct ChatHistory {
     var fetching = false
     var threadBusy = false
     var threadRevision:String?
+    // Only this opaque key may survive a same-grant archive rebuild.
+    var resumeRoom:String?
     var failed = false
     var listQuery = ""
 
