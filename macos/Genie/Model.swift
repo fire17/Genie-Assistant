@@ -92,9 +92,11 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
             _ = await wa.ask(Command("cancel"))
         }
     }
+    let portraits=ContactPortraits()
     var mediaHeartbeat=Date.distantPast
     @Published var device = Reply() {
         didSet {
+            portraits.heartbeat(device)
             if device.photoReady==true {mediaHeartbeat=Date()}
             if oldValue.genieProfile?.id != device.genieProfile?.id || oldValue.genieProfile?.revision != device.genieProfile?.revision {
                 indexPhoneDecisions()

@@ -177,16 +177,34 @@ struct Devices: View {
     }
 }
 struct ContactIcon:View {
-    var row: Chat?
+    let row:Chat?
+    let g:Genie
+    let priority:Bool
+    @ObservedObject private var portraits:ContactPortraits
+    @Environment(\.scenePhase) private var scene
+    @State private var slot=UUID()
+    init(row:Chat?,g:Genie,priority:Bool=false) {
+        self.row=row;self.g=g;self.priority=priority;portraits=g.portraits
+    }
+    private var key:ContactPortraits.Key? {
+        guard scene == .active,g.panel==nil,!g.restartingPair,!g.preparingLink,!g.inboxFailure,!g.history.failed,
+              let row,!row.archived,let room=row.phoneRoom,let scope=PortraitScope(g.device),
+              g.inboxGrant==scope.grant,g.history.epoch==scope.epoch else{return nil}
+        return .init(scope:scope,room:room,priority:priority)
+    }
     var body:some View {
+        let image=portraits.picture(key) ?? row?.avatar?.bytes.flatMap{NSImage(data:$0)}
         ZStack {
             Circle().fill(LinearGradient(colors:[mint.opacity(0.4),lilac.opacity(0.45)],startPoint:.topLeading,endPoint:.bottomTrailing))
-            if let data = row?.avatar?.bytes,let pic = NSImage(data:data) {
+            if let pic=image {
                 Image(nsImage:pic).resizable().scaledToFill()
             } else if let row {
                 Text(String(row.name.prefix(1))).font(.system(size:17,weight:.bold))
             } else { Image(systemName:"bookmark.fill") }
         }.frame(width:42,height:42).clipShape(Circle())
+            .accessibilityIdentifier(image==nil ? "genie.portrait.initials" : row?.group==true ? "genie.portrait.group" : "genie.portrait.person")
+            .onChange(of:key,initial:true){_,value in portraits.display(slot,value,g.phone)}
+            .onDisappear{portraits.display(slot,nil,g.phone)}
     }
 }
 struct Sidebar:View {
@@ -212,7 +230,7 @@ struct Sidebar:View {
                 LazyVStack(spacing:3) {
                     if g.tab == .saved {
                         HStack {
-                            ContactIcon(row:nil)
+                            ContactIcon(row:nil,g:g)
                             VStack(alignment:.leading,spacing:4) {Text(g.title).font(.headline);Text(g.l("Private notes and photos","פתקים ותמונות פרטיים")).foregroundStyle(.secondary)}
                             Spacer()
                         }.padding(12).background(.white.opacity(0.08),in:tile)
@@ -224,7 +242,7 @@ struct Sidebar:View {
                         ForEach(g.visible) { row in
                             Button {g.together=true;g.show(row)} label:{
                                 HStack(spacing:11) {
-                                    ContactIcon(row:row)
+                                    ContactIcon(row:row,g:g)
                                     VStack(alignment:.leading,spacing:5) {
                                         HStack {
                                             Text(row.name).font(.system(size:15,weight:.semibold)).lineLimit(1)
@@ -337,7 +355,7 @@ struct ThreadView:View {
         let sequence=media.timeline(g.timeline,current:current)
         return VStack(spacing:0) {
             HStack(spacing:12) {
-                ContactIcon(row:g.selected)
+                ContactIcon(row:g.selected,g:g,priority:true)
                 VStack(alignment:.leading,spacing:3){
                     HStack {
                         Text(g.title).font(.title3.bold()).lineLimit(1)

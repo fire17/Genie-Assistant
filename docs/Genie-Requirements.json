@@ -5490,6 +5490,14 @@
               "note": "Visible photos load on demand. A missed index gets one retry. A failed photo checks the current list before retrying the same item. Chats ending in text explain missing Android media access. Synthetic checks cover late grants, empty lists, revocation and 16 MiB clips on capable connections. Verify real previews and playback on paired hardware. Larger files, media-only conversations and deep history remain open."
             },
             {
+              "id": "R-MAC-LINKED-PORTRAITS",
+              "request": "Show WhatsApp contact and group profile pictures in the paired Mac sidebar and chat header without another sign-in.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 0,
+              "note": "The expanded media connection loads up to ten thumbnails for visible rooms at a time. Selected media has priority. The Mac drops pictures from memory on loss of visibility or live authorization. Older peers, private pictures and missing photos retain initials. Protocol and native view checks passed. Confirm contact and group photos and playback on a physical pair after the Android update."
+            },
+            {
               "id": "R-MAC-WA-PHOTO-EXPORT",
               "request": "Offer the paired Mac up to 30 recent photo previews in an open WhatsApp conversation after text import. Keep provider credentials on Android, fetch only a selected image and exclude private media.",
               "progress": 88,

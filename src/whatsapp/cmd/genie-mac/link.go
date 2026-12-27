@@ -296,6 +296,8 @@ func (m *mailbox) workerCommand(in input) dict {
 	now := time.Now()
 	var conflicts []string
 	switch op {
+	case "phone.portraitQuery", "phone.portraitRead":
+		return m.portraitCommand(in, now)
 	case "phone.photoQuery", "phone.photoRead", "phone.photoCancel":
 		return m.photoCommand(in)
 	case "phone.requestReplies":

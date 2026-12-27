@@ -15,6 +15,7 @@ import (
 const archiveTotalsProbe = `{"v":1,"feature":"total"}`
 
 const archiveClipProbe = `{"v":1,"feature":"clip16"}`
+const archivePortraitProbe = `{"v":1,"feature":"portraits"}`
 const archiveMediaProbe = `{"v":1,"feature":"media"}`
 const archiveSelfProbe = `{"v":1,"feature":"self"}`
 const archiveTailProbe = `{"v":1,"feature":"tail"}`
@@ -142,7 +143,7 @@ func (m *mailbox) syncArchive(w http.ResponseWriter, r *http.Request, digest str
 		w.WriteHeader(412)
 	case e != nil || int64(len(raw)) != r.ContentLength:
 		w.WriteHeader(400)
-	case string(raw) == archiveSelfProbe || string(raw) == archiveTotalsProbe || string(raw) == archiveTailProbe || string(raw) == archiveMediaProbe || string(raw) == archiveClipProbe:
+	case string(raw) == archivePortraitProbe || string(raw) == archiveSelfProbe || string(raw) == archiveTotalsProbe || string(raw) == archiveTailProbe || string(raw) == archiveMediaProbe || string(raw) == archiveClipProbe:
 		io.WriteString(w, m.state.SnapshotGrant)
 	case !ok:
 		w.WriteHeader(400)

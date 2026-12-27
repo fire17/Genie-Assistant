@@ -2,6 +2,26 @@ import SwiftUI
 import AppKit
 import CryptoKit
 
+private actor PortraitFixture:MediaReader {
+    var batches=[[String]]()
+    let jpg:Data
+    init(_ jpg:Data){self.jpg=jpg}
+    func ask(_ command:Command) async ->Reply {
+        var r=Reply()
+        if command.op=="phone.portraitQuery" {
+            let rows=command.text!.components(separatedBy:",")
+            precondition(!rows.isEmpty && rows.count<=10 && Set(rows).count==rows.count)
+            batches.append(rows)
+            r.portraitState="queued"
+        }else {
+            precondition(command.op=="phone.portraitRead")
+            r.portraitState="ready";r.portraitID=command.transfer
+            r.portraits=batches.last!.map{PhonePortrait(chat:$0,bytes:jpg)}
+        }
+        return r
+    }
+}
+
 private actor MediaFixture:MediaReader {
     let key:PhotoSource
     let body:Data
@@ -535,6 +555,35 @@ private actor LocalMediaFixture:MediaReader {
         photoStatus.archiveEpoch="one";photoStatus.archiveComplete=false;photoStatus.photoReady=true
         precondition(PhotoSource(copy.rows[0],device:photoStatus)==nil)
         photoStatus.archiveComplete=true
+        do {
+            var status=photoStatus
+            status.mediaReady=true
+            precondition(PortraitScope(status)==nil)
+            status.portraitsReady=true
+            let scope=PortraitScope(status)!
+            let store=ContactPortraits()
+            let bitmap=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:3,pixelsHigh:3,bitsPerSample:8,samplesPerPixel:3,hasAlpha:false,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
+            let reader=PortraitFixture(bitmap.representation(using:.jpeg,properties:[:])!)
+            let slot=UUID(),second=UUID()
+            let key=ContactPortraits.Key(scope:scope,room:opaque,priority:true)
+            store.heartbeat(status)
+            store.display(slot,key,reader);store.display(second,key,reader)
+            func spin(_ ok:()->Bool){
+                let end=Date().addingTimeInterval(3)
+                while !ok() && Date()<end {RunLoop.current.run(until:.init(timeIntervalSinceNow:0.025))}
+                precondition(ok())
+            }
+            spin{store.picture(key) != nil}
+            store.display(second,nil,reader)
+            precondition(store.picture(key) != nil)
+            let next=ContactPortraits.Key(scope:scope,room:String(repeating:"8",count:64),priority:false)
+            store.display(second,next,reader)
+            spin{store.picture(next) != nil}
+            store.display(slot,nil,reader)
+            precondition(store.picture(key)==nil && store.picture(next) != nil)
+            status.mediaReady=false;store.heartbeat(status)
+            precondition(store.picture(next)==nil && PortraitScope(status)==nil)
+        }
         let pictures=PhotoSource(copy.rows[0],device:photoStatus)!
         precondition(pictures.command("Query",grant).id==opaque)
         let item=#"{"id":"\#(opaque)","at":123,"mine":true}"#

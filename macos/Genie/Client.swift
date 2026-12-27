@@ -40,6 +40,7 @@ struct Post: Codable, Identifiable {
 struct ProposedIdentity:Decodable {let id:String,name:String,ticket:String}
 struct Reply: Decodable {
     var quickActive:Bool?, pairElapsedMs:Int?, quickRemainingMs:Int?
+    var portraitsReady:Bool?,portraitState:String?,portraitID:String?,portraits:[PhonePortrait]?
     var mediaReady:Bool?, mime:String?
     var mediaMaxBytes:Int?, photoReceived:Int?
     var photoReady:Bool?, photoRequest:String?, photoState:String?, photoChat:String?

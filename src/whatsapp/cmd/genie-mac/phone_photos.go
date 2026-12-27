@@ -26,20 +26,22 @@ type previewMeta struct {
 	size int64
 }
 type phonePhotos struct {
-	media, chunks          bool
-	mime                   string
-	owner, epoch           string
-	lastPull               time.Time
-	serial                 uint64
-	decoding               bool
-	id, chat, photo, state string
-	start                  time.Time
-	ids                    map[string]previewMeta
-	data                   []byte
-	timer                  *time.Timer
+	media, chunks, portraits bool
+	batch                    *portraitBatch
+	mime                     string
+	owner, epoch             string
+	lastPull                 time.Time
+	serial                   uint64
+	decoding                 bool
+	id, chat, photo, state   string
+	start                    time.Time
+	ids                      map[string]previewMeta
+	data                     []byte
+	timer                    *time.Timer
 }
 
 func (p *phonePhotos) clear() {
+	p.dropPortraits()
 	clear(p.data)
 	if p.timer != nil {
 		p.timer.Stop()
@@ -102,6 +104,10 @@ func (m *mailbox) photoAccess(now time.Time) bool {
 func (m *mailbox) photoStatus(out dict) {
 	out["photoReady"] = m.photoAccess(time.Now())
 	out["mediaReady"] = out["photoReady"] == true && m.photos.media
+	out["portraitsReady"] = out["mediaReady"] == true && m.photos.portraits
+	if out["portraitsReady"] != true {
+		m.photos.dropPortraits()
+	}
 	p := &m.photos
 	if p.media && out["mediaReady"] == true {
 		out["mediaMaxBytes"] = p.mediaLimit()
@@ -129,7 +135,12 @@ func (m *mailbox) photoCommand(in input) dict {
 		// Closing the thread (no Before) always drops it, as do stop and revoke.
 		keep := in.Before != "" && p.media && p.state != "" && p.ids[in.Before].kind != "photo" && m.photoAccess(time.Now()) && m.archive.hasPhoneChat(in.ID, false)
 		ids, chat := p.ids, p.chat
+		// Closing a thread leaves the sidebar's in-flight request intact.
+		// A stop, grant change or owner change still cancels both.
+		batch, portraits := p.batch, p.portraits
+		p.batch = nil
 		p.cancel()
+		p.batch, p.portraits = batch, portraits
 		if keep {
 			p.ids, p.chat = ids, chat
 		}
@@ -285,8 +296,14 @@ func (m *mailbox) photoRequest(w http.ResponseWriter, req *http.Request, digest 
 		w.WriteHeader(400)
 		return
 	}
-	chunks := req.URL.Path == "/media-pull" && len(raw) == photoScopeSize+2 && bytes.HasSuffix(raw, []byte("\n2"))
-	if chunks {
+	chunks, portraits := false, false
+	if req.URL.Path == "/media-pull" && len(raw) == photoScopeSize+2 {
+		flags := raw[photoScopeSize+1]
+		if raw[photoScopeSize] != 10 || flags < '1' || flags > '3' {
+			w.WriteHeader(400)
+			return
+		}
+		chunks, portraits = flags == '2' || flags == '3', flags == '1' || flags == '3'
 		raw = raw[:photoScopeSize]
 	}
 	fields := bytes.SplitN(raw, []byte{'\n'}, 5)
@@ -297,6 +314,10 @@ func (m *mailbox) photoRequest(w http.ResponseWriter, req *http.Request, digest 
 	owner := string(fields[1])
 	if m.state.DeviceHash != digest || grant != m.state.SnapshotGrant || grant != string(fields[0]) || !m.hasArchive() {
 		w.WriteHeader(412)
+		return
+	}
+	if !pull && media && p.batch != nil && p.batch.id == string(fields[2]) && p.owner == owner {
+		m.portraitResult(w, string(fields[3]), fields[4])
 		return
 	}
 	if p.serial != serial {
@@ -335,7 +356,14 @@ func (m *mailbox) photoRequest(w http.ResponseWriter, req *http.Request, digest 
 			p.clear()
 			p.media, p.chunks = media, chunks
 		}
+		if p.portraits != portraits {
+			p.dropPortraits()
+			p.portraits = portraits
+		}
 		p.owner, p.epoch, p.lastPull = owner, a.state.Epoch, now
+		if m.pullPortraits(w, now) {
+			return
+		}
 		if p.state != "queued" {
 			w.WriteHeader(204)
 			return
