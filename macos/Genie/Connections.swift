@@ -209,7 +209,7 @@ struct Connections: View {
                 }
             } else {
                 Button(g.l("Local Wi-Fi only","רשת מקומית בלבד")){Task{await g.checkPhone("start")}}
-                Button(g.l("Android or iPhone","אנדרואיד או אייפון")){Task{await g.checkPhone("internet")}}.buttonStyle(.borderedProminent)
+                Button(g.l("Link Android","צימוד אנדרואיד")){Task{await g.checkPhone("internetQuick")}}.buttonStyle(.borderedProminent)
             }
         }.controlSize(.large)
     }

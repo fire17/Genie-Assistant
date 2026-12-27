@@ -262,6 +262,9 @@ import CryptoKit
         sample.archiveComplete=true
         trace.observe(previous:sample,current:sample,at:0)
         precondition(trace.points.isEmpty)
+        var quickTrace=TransferTrace()
+        quickTrace.observe(previous:sample,current:sample,pairedAt:1,at:2)
+        precondition(quickTrace.finished && quickTrace.span==1 && quickTrace.added==10901)
         sample.archiveComplete=false
         for t in 1...250 {
             trace.observe(previous:sample,current:sample,at:Double(t))
@@ -293,16 +296,36 @@ import CryptoKit
         next.resetPending=true
         trace.observe(previous:next,current:next,at:309)
         precondition(trace.points.isEmpty)
+        var preview=copy.rows[0]
+        preview.text=copy.posts[preview.id]!.last!.text
+        let originalPosts=g.phoneInbox.posts[preview.id]!
+        g.phoneInbox.posts[preview.id]=[Post(id:"test",mine:true,text:preview.text,kind:"text",at:7100)]
+        precondition(g.sentPreviewTime(preview)==7100)
+        preview.draftPreview="draft"
+        precondition(g.sentPreviewTime(preview)==nil)
+        g.phoneInbox.posts[preview.id]=originalPosts
         var times=ImportTiming()
         times.observe(ready:true,done:true,at:1)
         precondition(times.first==nil)
         times.begin(at:3)
+        times.renderedOutgoing(50,at:4)
+        times.renderedOutgoing(25,at:6)
+        precondition(times.sentPreview==1)
+        times.renderedOutgoing(75,at:7)
+        precondition(times.sentPreview==4)
+        times.renderedOutgoing(Date().timeIntervalSince1970*1000+60000,at:9)
+        precondition(times.sentPreview==4)
         times.observe(ready:true,done:false,at:4)
         times.observe(ready:true,done:true,at:16)
         times.observe(ready:true,done:true,at:30)
         precondition(times.first==1 && times.complete==13)
         times.begin(at:32)
-        precondition(times.first==nil && times.complete==nil)
+        precondition(times.first==nil && times.complete==nil && times.sentPreview==nil)
+        var awake=Reply(archiveRev:"page",archiveAt:12000,online:true)
+        precondition(awake.receivingHistory(at:Date(timeIntervalSince1970:13)))
+        precondition(!awake.receivingHistory(at:Date(timeIntervalSince1970:27)))
+        awake.archiveComplete=true
+        precondition(!awake.receivingHistory(at:Date(timeIntervalSince1970:13)))
         let reported=g.device
         g.device.resetSupported=true;g.device.resetLease="one"
         g.device.archiveListRev="preview"
@@ -422,6 +445,18 @@ import CryptoKit
         g.qr = Mark.brand.tiffRepresentation
         g.scanInternet=true
         render("scan-test")
+        precondition(g.canCopyRoutingLink)
+        g.phoneOnly=true
+        precondition(!g.canCopyRoutingLink)
+        g.hebrew=true
+        render("quick-qr-he")
+        g.device.code="000000"
+        render("quick-match-he")
+        g.hebrew=false
+        render("quick-match-en")
+        g.qr=nil;g.device.code=nil;render("quick-expired")
+        g.phoneOnly=false
+        g.hebrew=true
         g.scanInternet=false
         g.qr=nil
         g.device = Reply(code:"000000",paired:false,active:true)

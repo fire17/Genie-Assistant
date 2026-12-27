@@ -10,7 +10,7 @@ struct TransferTrace {
     private(set) var points:[Point]=[]
     private(set) var finished=false
 
-    mutating func observe(previous:Reply, current:Reply, at now:TimeInterval=ProcessInfo.processInfo.systemUptime) {
+    mutating func observe(previous:Reply, current:Reply, pairedAt:TimeInterval?=nil, at now:TimeInterval=ProcessInfo.processInfo.systemUptime) {
         guard current.hasPhone, current.snapshotGrant != nil, current.resetPending != true,
               current.archiveError != true else {self=Self();return}
         if previous.snapshotGrant != current.snapshotGrant ||
@@ -19,6 +19,9 @@ struct TransferTrace {
         }
         guard let count=current.archiveMessages, count>=0 else {return}
         let done=current.archiveComplete==true
+        if points.isEmpty,let start=pairedAt,start<now,count>0 {
+            points=[Point(time:start,count:0)]
+        }
         if done && (points.isEmpty || finished) {return}
         if finished || count < (points.last?.count ?? 0) {self=Self()}
         if let last=points.last {

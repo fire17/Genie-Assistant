@@ -1492,10 +1492,10 @@ Rank 1 · P0 · 0/5 done · 57% complete · 0/5 good or verified
 
 ### Device trust and sync
 
-Rank 2 · P0 · 0/5 done · 52% complete · 0/5 good or verified
+Rank 2 · P0 · 0/5 done · 53% complete · 0/5 good or verified
 
-- [ ] **R-MAC-PAIR · P0 · #1 · 87% · Needs testing** — Pair a phone and Mac through a scan and confirmation on both screens. Support reconnection and revocation.
-  - Android handles both QR formats. The Mac explains first-link paste fallback and retries the saved LAN listener. Swift, Kotlin and Go tests passed with local TLS, two-sided approval, reconnect, identity rejection, revocation and a busy LAN address. Confirm physical scanning and cross-network recovery.
+- [ ] **R-MAC-PAIR · P0 · #1 · 94% · Needs testing** — Scan to show matching digits immediately and approve a new Android link on the phone only. Keep both-screen approval for older flows, reconnection and revocation.
+  - A short-lived private Mac invitation opens the digit comparison on Android. One approval on Android finishes pairing. Compatible two-screen flows remain separate. Six Java to Go integration cases cover scope, cancellation, replay, expiry and restart. Signed Mac UI smoke checks passed in English and Hebrew. Verify a fresh physical single-approval scan and recovery across networks.
 - [ ] **R-MAC-PROFILE · P0 · #2 · 65% · Needs testing** — Load the owner’s profile and synchronize authorized data across independently usable devices.
   - New, empty personal Mac and primary Android can opt into Genie ID, name and preference sync during digit comparison. The existing account, per-chat choices and text history grants stay separate. Transport checks cover pause, restart and stale approvals. Real enrollment, interrupted setup and multi-device convergence need validation.
 - [ ] **R-MAC-ACCOUNT · P0 · #3 · 36% · Needs testing** — Provide an owner-controlled Genie account with durable identity, device permissions and recovery independent of each connected platform.
@@ -1550,7 +1550,7 @@ Rank 3 · P0 · 0/18 done · 87% complete · 2/18 good or verified
   - Committed interleaved WhatsApp pages update visible indexes. Stable list revisions preserve paging during older-only updates. Deep chats use a bounded encrypted index of recent positions, with authenticated history fallback. Tests cover migration, restart, damaged index, timestamp ties, update overlap, full paging and reset. Local benchmarks exercise 1,200 chats and opening a 20,000-message room. End-to-end device timings and live catch-up remain to verify.
 - [ ] **R-MAC-START-OVER · P0 · #11 · 96% · Looks good** — Start setup again from My connections, clear the old synced copy and return to pairing without duplicate local chat history or loss of independent data.
   - A signed Mac on hardware and an updated primary Android phone completed the reset. The Mac removed the copied inbox, waited for the phone, returned to Welcome with zero members and displayed a fresh pairing QR. The next scan and convergence after a new grant still require owner approval.
-- [ ] **R-MAC-SYNC-JOURNEY · P0 · #8 · 88% · Needs testing** — Explain sync visually, including the user flow, work in parallel, protocol, local availability and pending provider steps.
-  - How sync works separates local reading, pending history and provider authorization. A bounded graph shows saved text counts over elapsed time, including pauses, from existing reports. It stores no content and resets with the grant. Native Hebrew and English render checks, reset, compaction, first-list timing and reconnect tests passed. Verify rates and timing during a fresh hardware pairing.
+- [ ] **R-MAC-SYNC-JOURNEY · P0 · #8 · 92% · Needs testing** — Explain sync visually, including the user flow, work in parallel, protocol, local availability, the first visible list, outgoing text previews, completion time and pending provider steps.
+  - Native sync view separates an online phone from recent archive writes, charts saved text and reports timing from durable pairing to the list, rendered outgoing preview and completion during this run. Tests cover resets, stalls and timing. Observed physical first list and partial transfer, awaiting a full timed transfer and rendered outgoing comparison.
 - [ ] **R-MAC-LAZY-INBOX · P0 · #9 · 82% · Needs testing** — Show recently active chats quickly, prioritize the open conversation, page older messages on demand and continue catch-up without holding new arrivals behind history.
   - The reader separates list and thread revisions, refreshes the selected thread first and rebases once when rows move during paging. Successful local Swift tests and encrypted receiver tests. Validate deep scroll, message latency and background transitions on paired hardware.

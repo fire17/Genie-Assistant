@@ -95,7 +95,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
     @Published var phoneInbox = PhoneInbox() {didSet {indexLocalThreads()}}
     var localThreads = [String:Chat]()
     @Published var inboxFailure = false
-    var importTiming=ImportTiming()
+    @Published var importTiming=ImportTiming()
     var transferTrace=TransferTrace()
     @Published var history = ChatHistory()
     @Published var earlier = EarlierTexts()
@@ -144,6 +144,15 @@ enum Filter: CaseIterable { case all, unread, favorites }
     private var version = "", attempt = UUID()
     lazy var remote = AccountNetwork(phone)
     @Published var scanInternet=false
+    @Published var phoneOnly=false
+    var acceptsNewProfile:Bool {
+        !profileLocked && !accountBusy && device.genieProfile==nil &&
+        !FileManager.default.fileExists(atPath:LocalJournal.folder.appendingPathComponent("account.v1").path)
+    }
+    // Display just the scoped code. Never copy or expose a quick QR via a public link.
+    var canCopyRoutingLink:Bool {
+        panel == .scanPhone && scanInternet && !phoneOnly && qr != nil && (device.code ?? "").isEmpty
+    }
     @Published var preparingLink=false
     var phoneChange = UUID()
     private var waiting = false, deviceBusy = false
@@ -466,10 +475,10 @@ enum Filter: CaseIterable { case all, unread, favorites }
         let profileApproval=action=="approvePersonal"
         if action=="approve" || profileApproval {
             // A stale click must never approve a different QR challenge.
-            guard panel == .scanPhone, let member, device.code==member, !member.isEmpty,
+            guard !phoneOnly, panel == .scanPhone, let member, device.code==member, !member.isEmpty,
                   device.approved != true, !profileApproval || canEnrollProfile else {return}
         }
-        let changing=["resetLink","approvePersonal","approve","snapshotOff","internet","start","retry","add","revoke","primary"].contains(action)
+        let changing=["resetLink","approvePersonal","approve","snapshotOff","internet","internetQuick","start","retry","add","revoke","primary"].contains(action)
         if changing && !automatic {preparingLink=true}
         defer {if changing && !automatic {preparingLink=false}}
         if action != "status" { phoneChange = UUID() }
@@ -498,7 +507,9 @@ enum Filter: CaseIterable { case all, unread, favorites }
             }
         }
         var guarded:Reply?
-        let starting=action=="start" || action=="internet"
+        let quick=action=="internetQuick"
+        let internet=action=="internet" || quick
+        let starting=action=="start" || internet
         if starting || action=="guard" || (action=="retry" && device.internet==true) {
             do {
                 let key=try await Task.detached {
@@ -533,7 +544,22 @@ enum Filter: CaseIterable { case all, unread, favorites }
         else if action=="resetLink",let reset {
             v=await phone.ask(Command("phone.resetLink",id:reset.id,bytes:Data(reset.lease.utf8)))
         }
-        else if action=="internet" {v=await internetPair()}
+        else if internet {
+            var profile=false
+            if quick && acceptsNewProfile {
+                // The phone makes the final choice. A declined or unavailable
+                // Keychain must never cause an existing account to be replaced.
+                if let key=try? await Task.detached(operation:{try Secrets.accountKey(create:true)}).value {
+                    guard stamp==phoneChange else{return}
+                    if acceptsNewProfile {
+                        let unlocked=await phone.ask(Command("phone.unlock",bytes:key))
+                        profile=unlocked.error==nil && acceptsNewProfile
+                    }
+                }
+            }
+            guard stamp==phoneChange else{return}
+            v=await internetPair(quick:quick,profile:profile)
+        }
         else if action=="status" && device.paired == true && directoryApproved {
             v=await phone.ask(directoryCommand())
         }
@@ -554,18 +580,22 @@ enum Filter: CaseIterable { case all, unread, favorites }
                 error=l("Couldn’t change chat sync. Check the primary phone and try again.","לא ניתן לשנות את הסנכרון. בדקו את הטלפון הראשי ונסו שוב.")
                 return
             }
-            if action=="internet" || action=="retry" && device.internet==true { error=l("Couldn’t reach the network. Check your connection and try again.","החיבור לאינטרנט לא הצליח. בדקו את הרשת ונסו שוב.") }
+            if internet || action=="retry" && device.internet==true { error=l("Couldn’t reach the network. Check your connection and try again.","החיבור לאינטרנט לא הצליח. בדקו את הרשת ונסו שוב.") }
             else if action != "status" { error = l("Check your local network and try again.","בדקו את החיבור לרשת המקומית ונסו שוב.") }
             return
         }
         if action=="add" || (starting && v.paired != true) {
             guard let image=v.qr else {error=l("Couldn’t create a code.","לא ניתן ליצור קוד.");return}
             previousMembers=Set(linkedDevices.map(\.id))
-            scanInternet=action=="internet" || (action=="add" && device.internet == true)
+            phoneOnly=quick
+            scanInternet=internet || (action=="add" && device.internet == true)
             device.active = true; device.code = nil; device.approved = false
             qr = image; panel = .scanPhone; return
         }
-        if v.internet==true { v.active=await remote.isActive() }
+        if panel == .scanPhone && phoneOnly && v.paired != true && v.quickActive != true {
+            qr=nil;v.code=nil;v.active=false
+            await remote.stop()
+        } else if v.internet==true { v.active=await remote.isActive() }
         else if action=="unlink" || device.internet==true || scanInternet && panel == .scanPhone {await remote.stop()}
         guard stamp==phoneChange else{return}
         if panel == .scanPhone && v.adding != true {
@@ -575,7 +605,12 @@ enum Filter: CaseIterable { case all, unread, favorites }
             if v.paired == true && (before.isEmpty || (v.devices ?? []).contains(where:{
                 $0.id != directoryID && !before.contains($0.id)
             })) {
-                if before.isEmpty && device.paired != true {join.arm();importTiming.begin()}
+                if before.isEmpty && device.paired != true {
+                    join.arm()
+                    let elapsed=Double(max(0,v.pairElapsedMs ?? 0))/1000
+                    importTiming.begin(at:ProcessInfo.processInfo.systemUptime-elapsed)
+                }
+                phoneOnly=false
                 directoryApproved=true
                 previousMembers=nil;qr=nil;proceed()
                 resumeSavedServices()
@@ -599,7 +634,8 @@ enum Filter: CaseIterable { case all, unread, favorites }
         let old=device.genieProfile
         let resetting=action=="resetLink" || device.resetPending==true || v.resetPending==true || restartingPair
         if resetting {restartingPair=true}
-        transferTrace.observe(previous:device,current:v)
+        if device.snapshotGrant != nil && v.snapshotGrant != device.snapshotGrant {importTiming=ImportTiming()}
+        transferTrace.observe(previous:device,current:v,pairedAt:importTiming.start)
         device = v
         linkRestore = .idle
         if resetting || !v.hasPhone || !directoryApproved {stopQuickLink()}

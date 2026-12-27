@@ -21,7 +21,8 @@ struct ChatSyncCard: View {
         if g.device.archiveRev != nil, let total = g.device.archiveCount, let messages = g.device.archiveMessages {
             let stats = g.l("\(total.formatted()) chats · \(messages.formatted()) texts","\(total.formatted()) שיחות · \(messages.formatted()) הודעות")
             if g.device.archiveComplete==true {return stats + g.l(" · Saved on Mac"," · נשמרו במק")}
-            return stats + (g.device.online==true ? g.l(" · Syncing"," · בסנכרון") : g.l(" · Waiting for phone"," · ממתינים לטלפון"))
+            if g.device.receivingHistory() {return stats + g.l(" · Syncing"," · בסנכרון")}
+            return stats + g.l(" · Waiting for history. Open Genie on Android."," · ממתינים להיסטוריה. פתחו את ג׳יני באנדרואיד.")
         }
         if let time=g.phoneInbox.received {
             return g.l("Recent texts · ","הודעות אחרונות · ")+time.formatted(date:.abbreviated,time:.shortened)

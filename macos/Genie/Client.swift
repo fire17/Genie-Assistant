@@ -37,6 +37,7 @@ struct Post: Codable, Identifiable {
 }
 struct ProposedIdentity:Decodable {let id:String,name:String,ticket:String}
 struct Reply: Decodable {
+    var quickActive:Bool?, pairElapsedMs:Int?
     var personalReady: Bool?, personalPending: Bool?
     var snapshotGrant: String?, snapshotRev: String?, snapshotBlocked: Bool?
     var resetSupported:Bool?, resetPending:Bool?, resetLease:String?

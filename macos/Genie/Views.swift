@@ -107,8 +107,8 @@ struct Welcome: View {
                 Spacer()
                 Text(g.l("Welcome to Genie","ברוכים הבאים לג׳יני")).font(.system(size:33,weight:.bold,design:.rounded))
                 Text(g.l("Start here, or bring your phone along.","אפשר להתחיל כאן או לקשר את הטלפון.")).font(.system(size:16)).foregroundStyle(.secondary).padding(.bottom,12)
-                ActionRow(symbol:"iphone.and.arrow.forward",title:g.l("Link my phone","צימוד הטלפון שלי"),detail:g.l("Scan a QR code to bring your chats here","סריקת קוד QR לסנכרון השיחות למק"),primary:true){
-                    Task{await g.checkPhone("internet")}
+                ActionRow(symbol:"iphone.and.arrow.forward",title:g.l("Link my phone","צימוד הטלפון שלי"),detail:g.l("Scan and approve on your phone to sync chats and profile","סריקה ואישור בטלפון לסנכרון שיחות ופרופיל"),primary:true){
+                    Task{await g.checkPhone("internetQuick")}
                 }
                 ActionRow(symbol:"person.crop.circle",title:g.l("Genie account","חשבון Genie"),detail:g.l("Profile and other connection options","פרופיל ואפשרויות חיבור נוספות")){g.panel = .devices}
                 if !g.linked {
@@ -134,7 +134,7 @@ struct Devices: View {
         let current = g.phoneChange
         Task { @MainActor in
             guard let value=await g.remote.publicLink(),g.phoneChange==current,
-                  g.panel == .scanPhone,g.scanInternet,g.qr != nil,(g.device.code ?? "").isEmpty else{return}
+                  g.canCopyRoutingLink else{return}
             let board=NSPasteboard.general
             let item=NSPasteboardItem()
             item.setString(value,forType:.string)
@@ -167,7 +167,9 @@ struct Devices: View {
                 Connections(g:g)
             } else {
                 Text(wa ? g.l("Connect WhatsApp","חיבור WhatsApp") : g.scanInternet ? g.l("Link your phone","צימוד טלפון") : g.l("Link your Android phone","צימוד טלפון אנדרואיד")).font(.system(size:24,weight:.semibold))
-                if wa && g.byNumber {
+                if !wa && g.phoneOnly {
+                    PhoneOnlyCode(g:g)
+                } else if wa && g.byNumber {
                     WhatsAppNumberPane(g:g)
                 } else if !wa, let code = g.device.code, !code.isEmpty {
                     Text(g.l("Confirm matching digits. Linked devices share service status. This Mac will save the primary Android phone’s available WhatsApp text history if enabled during pairing.", "אשרו רק אם הספרות תואמות. המכשירים ישתפו את מצב השירותים. אם האפשרות נבחרה בצימוד, המק ישמור את היסטוריית הטקסט הזמינה של WhatsApp מהטלפון הראשי."))
@@ -205,7 +207,7 @@ struct Devices: View {
                         Button(g.l("Link with a phone number","קישור באמצעות מספר טלפון")){g.selectPhoneNumber()}
                             .buttonStyle(.borderless).foregroundStyle(mint)
                     }
-                    if !wa && g.scanInternet && g.qr != nil {
+                    if !wa && g.canCopyRoutingLink {
                         Button {copyEndpoint()} label:{
                             Label(copied ? g.l("Copied","הועתק") : g.l("Copy phone link","העתקת קישור לטלפון"),systemImage:copied ? "checkmark":"doc.on.doc")
                         }.buttonStyle(.borderless).foregroundStyle(mint).disabled(copied)
@@ -309,6 +311,9 @@ struct Sidebar:View {
                                     }
                                 }.padding(11).background(g.selected?.id == row.id ? .white.opacity(0.12):.clear,in:tile).contentShape(tile)
                             }.contextMenu{ChatDecisions(g:g,row:row)}
+                                .onChange(of:g.panel==nil ? g.sentPreviewTime(row):nil,initial:true){_,timestamp in
+                                    if let timestamp {g.importTiming.renderedOutgoing(timestamp)}
+                                }
                         }
                         if let offset=g.history.more, g.source=="phone" || g.source=="main" && g.allowedOnMain("whatsapp") {
                             Button(g.l("More conversations","שיחות נוספות")) {Task {await g.refreshHistory(append:true)}}

@@ -122,6 +122,7 @@ actor AccountNetwork {
                     let data=try await stream.recv().readToEnd(sizeLimit:4*1024*1024+48)
                     guard token==epoch,let end=data.prefix(42).firstIndex(of:10),
                           let header=String(data:data[..<end],encoding:.ascii) else{return}
+                    if header=="confirm-v3" && data.count-end-1>240 {return}
                     let result=await worker.ask(Command("phone.frame",peer,text:header,id:id,bytes:Data(data.dropFirst(end+1))))
                     guard epoch==token,let bytes=result.bytes else{return}
                     let send=stream.send()
@@ -170,12 +171,13 @@ enum BrowserWire {
 }
 
 extension Genie {
-    func internetPair() async ->Reply {
+    func internetPair(quick:Bool=false,profile:Bool=false) async ->Reply {
         let secret=SecretKey.generate()
         do {
             let key=secret.toBytes()
             let id=try await remote.listen(key:key)
-            let result=await phone.ask(Command("phone.internet",id:id,bytes:key))
+            let result=await phone.ask(Command(quick ? "phone.internetQuick":"phone.internet",
+                                               text:quick && profile ? "personal":nil,id:id,bytes:key))
             if result.error != nil {await remote.stop()}
             return result
         }catch{return Reply(error:"unavailable")}

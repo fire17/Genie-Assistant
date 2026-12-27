@@ -5159,11 +5159,11 @@
           "items": [
             {
               "id": "R-MAC-PAIR",
-              "request": "Pair a phone and Mac through a scan and confirmation on both screens. Support reconnection and revocation.",
-              "progress": 87,
+              "request": "Scan to show matching digits immediately and approve a new Android link on the phone only. Keep both-screen approval for older flows, reconnection and revocation.",
+              "progress": 94,
               "quality": "test",
               "priority": 0,
-              "note": "Android handles both QR formats. The Mac explains first-link paste fallback and retries the saved LAN listener. Swift, Kotlin and Go tests passed with local TLS, two-sided approval, reconnect, identity rejection, revocation and a busy LAN address. Confirm physical scanning and cross-network recovery."
+              "note": "A short-lived private Mac invitation opens the digit comparison on Android. One approval on Android finishes pairing. Compatible two-screen flows remain separate. Six Java to Go integration cases cover scope, cancellation, replay, expiry and restart. Signed Mac UI smoke checks passed in English and Hebrew. Verify a fresh physical single-approval scan and recovery across networks."
             },
             {
               "id": "R-MAC-PROFILE",
@@ -5355,11 +5355,11 @@
             },
             {
               "id": "R-MAC-SYNC-JOURNEY",
-              "request": "Explain sync visually, including the user flow, work in parallel, protocol, local availability and pending provider steps.",
-              "progress": 88,
+              "request": "Explain sync visually, including the user flow, work in parallel, protocol, local availability, the first visible list, outgoing text previews, completion time and pending provider steps.",
+              "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "How sync works separates local reading, pending history and provider authorization. A bounded graph shows saved text counts over elapsed time, including pauses, from existing reports. It stores no content and resets with the grant. Native Hebrew and English render checks, reset, compaction, first-list timing and reconnect tests passed. Verify rates and timing during a fresh hardware pairing."
+              "note": "Native sync view separates an online phone from recent archive writes, charts saved text and reports timing from durable pairing to the list, rendered outgoing preview and completion during this run. Tests cover resets, stalls and timing. Observed physical first list and partial transfer, awaiting a full timed transfer and rendered outgoing comparison."
             },
             {
               "id": "R-MAC-LAZY-INBOX",

@@ -18,11 +18,20 @@ extension Reply {
 // Monotonic observations only for this foreground enrollment. No IDs,
 // content or cross-launch timing estimates are collected.
 struct ImportTiming {
-    private var start:TimeInterval?
+    private(set) var start:TimeInterval?
+    private var pairedWallMs:Double=0
     private(set) var first:TimeInterval?
     private(set) var complete:TimeInterval?
+    private(set) var sentPreview:TimeInterval?
+    private var newestSent:Double?
+    mutating func renderedOutgoing(_ timestamp:Double,at time:TimeInterval=ProcessInfo.processInfo.systemUptime) {
+        guard let start,time>=start,timestamp<=pairedWallMs,
+              timestamp>(newestSent ?? -1) else{return}
+        newestSent=timestamp;sentPreview=time-start
+    }
     mutating func begin(at time:TimeInterval=ProcessInfo.processInfo.systemUptime) {
         self=Self();start=time
+        pairedWallMs=(Date().timeIntervalSince1970-max(0,ProcessInfo.processInfo.systemUptime-time))*1000
     }
     mutating func observe(ready:Bool,done:Bool,at time:TimeInterval=ProcessInfo.processInfo.systemUptime) {
         guard let start, time>=start else {return}
@@ -30,7 +39,22 @@ struct ImportTiming {
         if done && complete==nil {complete=time-start}
     }
 }
+extension Reply {
+    // A presence heartbeat or photo pull does not mean we received any history.
+    func receivingHistory(at now:Date=Date())->Bool {
+        guard online==true,archiveComplete != true,archiveError != true,
+              let at=archiveAt,archiveRev != nil else {return false}
+        let age=now.timeIntervalSince1970-at/1000
+        return age>=0 && age<10
+    }
+}
 extension Genie {
+    func sentPreviewTime(_ row:Chat)->Double? {
+        guard row.provider=="phone",row.draftPreview?.isEmpty != false,
+              let newest=phoneInbox.posts[row.id]?.last,newest.mine,
+              newest.text==row.text else{return nil}
+        return newest.at
+    }
     var canRestartPairing:Bool {
         panel == .devices && linkRestore == .idle && device.resetTarget != nil &&
         !restartingPair && !preparingLink && !accountBusy && !sending && !quickLink &&
@@ -118,10 +142,13 @@ struct SyncJourney:View {
                     let busy=g.history.failed || g.inboxFailure
                     stage("iphone",g.l("Phone link","קישור לטלפון"),online ? g.l("Online","מחובר"):g.l("Offline","לא מקוון"),online,.mint)
                     stage("tray.full",g.l("Inbox","תיבת השיחות"),ready ? g.l("Available now","זמינה עכשיו"):done ? g.l("Empty","ריקה"):g.l("Waiting","בהמתנה"),ready,.mint)
-                    stage("clock.arrow.circlepath",g.l("History","היסטוריה"),busy ? g.l("Check sync","נדרשת בדיקה"):done ? g.l("Saved","נשמרה"):online ? g.l("In the background","ברקע"):g.l("Paused","מושהית"),busy || done || online,busy ? .orange:done ? .mint:.cyan)
+                    stage("clock.arrow.circlepath",g.l("History","היסטוריה"),busy ? g.l("Check sync","נדרשת בדיקה"):done ? g.l("Saved","נשמרה"):g.device.receivingHistory() ? g.l("Receiving","בטעינה"):online ? g.l("Waiting for history","בהמתנה להיסטוריה"):g.l("Paused","מושהית"),busy || done || g.device.receivingHistory(),busy ? .orange:done ? .mint:.cyan)
                     TransferPlot(trace:g.transferTrace,hebrew:g.hebrew)
                     if let first=g.importTiming.first {
                         stage("timer",g.l("Pair to first list","מצימוד עד לתיבה"),String(format:"%.1f s",first),true,.mint)
+                    }
+                    if let sent=g.importTiming.sentPreview {
+                        stage("arrow.up.message",g.l("Latest sent preview shown","תצוגה של ההודעה האחרונה ששלחת"),String(format:"%.1f s",sent),true,.mint)
                     }
                     if let elapsed=g.importTiming.complete {
                         stage("stopwatch",g.l("Initial sync","סנכרון ראשון"),String(format:"%.1f s",elapsed),true,.mint)

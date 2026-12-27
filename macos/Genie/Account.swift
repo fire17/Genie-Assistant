@@ -180,7 +180,7 @@ struct AccountPane:View {
                         } else if g.device.paired == true {
                             Button(g.l("Choose a primary phone","בחירת טלפון ראשי")){g.panel = .devices}
                         } else {
-                            Button(g.l("Link across networks","צימוד בין רשתות")){Task{await g.checkPhone("internet")}}.controlSize(.large)
+                            Button(g.l("Link across networks","צימוד בין רשתות")){Task{await g.checkPhone("internetQuick")}}.controlSize(.large)
                             Text(g.l("Both devices must be online. Encrypted traffic can use a relay that sees network addresses.","שני המכשירים צריכים להיות מחוברים. התעבורה המוצפנת עשויה לעבור דרך שרת ממסר שרואה כתובות רשת.")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                             Button(g.l("Local Wi-Fi only","רשת מקומית בלבד")){Task{await g.checkPhone("start")}}
                         }
@@ -200,7 +200,7 @@ struct AccountPane:View {
                 } else if g.device.hasPhone {
                     Text(g.l("In Genie on Android, open Channels and connections → Genie · Mac and choose Use on an empty Mac.","בג׳יני באנדרואיד, פתחו ערוצים וחיבורים ← Genie · Mac ובחרו העברה למק ללא פרופיל.")).foregroundStyle(accent).fixedSize(horizontal:false,vertical:true)
                 } else {
-                    Button(g.l("Bring my profile from Android","העברת הפרופיל מאנדרואיד")){Task{await g.checkPhone("internet")}}.controlSize(.large).buttonStyle(.borderedProminent)
+                    Button(g.l("Bring my profile from Android","העברת הפרופיל מאנדרואיד")){Task{await g.checkPhone("internetQuick")}}.controlSize(.large).buttonStyle(.borderedProminent)
                     Text(g.l("Both devices must be online. A relay may see network addresses.","שני המכשירים צריכים להיות מחוברים לאינטרנט. שרת ממסר עשוי לראות כתובות רשת.")).font(.caption).foregroundStyle(.secondary)
                 }
                 Divider()
