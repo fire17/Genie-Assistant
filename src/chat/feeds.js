@@ -1565,6 +1565,8 @@ window.chatFeeds=(()=>{
   option(body,'genie',l('ג׳יני ישיר','Genie Direct'),driver('genie')?
    l('חיבור דרך התפריט בשיחת WhatsApp פרטית','Connect from a private WhatsApp chat menu'):missing);
 
+  if(typeof window.GenieHost?.manageMac==='function')option(body,null,'Genie · Mac',
+   window.GenieHost.hasMacViewer()?l('ניהול הקישור למק','Manage linked Mac'):l('מזהה Genie וצימוד מק','Genie ID and Mac pairing'),()=>window.GenieHost.manageMac());
   const button=option(body,'sms','SMS',missing,sms&&(()=>{
    if(smsProblem&&sourcePanel.status.enabled)changed('sms');
    else ask('sms','settings')
@@ -2009,5 +2011,5 @@ window.chatFeeds=(()=>{
  }
  function mediaRooms(){return room&&room.t===active?room.members:active?.wa?[active]:[]}
  function mediaItems(t){return room?.pages.get(t)?.items||[]}
- return {alertRow,deviceCard,canDeviceCard,mediaPanel:panel,mediaRooms,mediaItems,autoTelegram,meta:meta?.entry,get unified(){return unified},setUnified,checkIdentity,shows,revealWhatsApp(){if(!shows('whatsapp'))changeFilter('whatsapp')},get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,invalidateTelegram,drop,icon,sources,refreshSources,choose,bind,sync,mixed,external,controls,typingRoute,attachmentRoute,telegramLibrary,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
+ return {alertRow,deviceCard,canDeviceCard,mediaPanel:panel,mediaRooms,mediaItems,autoTelegram,meta:meta?.entry,get telegramOwner(){const t=providers.get('telegram');return t?.loaded?t.rows[0]?.account:undefined},get unified(){return unified},setUnified,checkIdentity,shows,revealWhatsApp(){if(!shows('whatsapp'))changeFilter('whatsapp')},get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,invalidateTelegram,drop,icon,sources,refreshSources,choose,bind,sync,mixed,external,controls,typingRoute,attachmentRoute,telegramLibrary,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
 })();

@@ -1,5 +1,21 @@
 [
   {
+    "version": 333,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "סריקת קוד הצימוד מהמק במצלמת אנדרואיד פותחת את ג׳יני ומאפשרת להשוות את הספרות לפני החיבור."
+      ],
+      "en": [
+        "Scan the Mac pairing code with the Android camera and compare the digits before linking."
+      ]
+    }
+  },
+  {
     "version": 332,
     "stage": "development",
     "title": {

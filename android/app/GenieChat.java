@@ -103,8 +103,8 @@ public final class GenieChat extends Genie {
             setContentView(surface.panels);
         }
     }
-    @Override protected void onResume(){super.onResume();AppUpdates.resume(this);if(surface!=null)DeviceDev.resume(surface);}
-    @Override public void onPause(){released=0;AppUpdates.pause(this);super.onPause();}
+    @Override protected void onResume(){super.onResume();AppUpdates.resume(this);MacPhotos.resumed(this);if(surface!=null)DeviceDev.resume(surface);}
+    @Override public void onPause(){released=0;MacPhotos.paused(this);AppUpdates.pause(this);super.onPause();}
     @Override protected void onStop(){AppUpdates.stopped(this);super.onStop();}
     @Override public void onCreate(android.os.Bundle state){
         // A completed developer install returns to a fresh launch. Do not

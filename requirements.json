@@ -4600,6 +4600,14 @@
               "quality": "good",
               "priority": 0,
               "note": "The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 lab 50341109627 opened the Chat welcome with no white band in 10 cold-start samples. Sampling can miss one frame. Confirm on the affected handset. Build 170 also passed 11 cold startup samples without a white band. The revised lab separates helper installation from launch. Build 183 showed no white band in 12 cold launch samples in lab 50575198282. The first two cold launches in Android 14 lab 50581577517 showed no white band across 15 and 14 samples. Both runs were later interrupted by emulator failures. The third run completed with all 12 new launch samples clear. These samples cannot rule out a single missed frame."
+            },
+            {
+              "id": "R-ANDROID-MAC-QR",
+              "request": "Open a Genie for Mac pairing QR from the Android camera, compare six digits and link only after approval on both devices.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 1,
+              "note": "Android handles local and internet links, with paste in Channels and connections as a fallback. Scans cannot manage an existing link. Name sharing requires confirmation. Account settings and per-chat choices have separate opt-ins. API 35 compilation, manifest checks, synthetic URI parsing and inbox imports passed. Verify a fresh camera scan, approval and reconnect on physical devices. Provider sign-in and message history stay separate."
             }
           ]
         },

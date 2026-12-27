@@ -103,6 +103,13 @@ final class GenieSurface extends ContextWrapper {
         }
     }
     private ToolWindow tools;
+    static void macSettings(String op,String argument,android.webkit.ValueCallback<String> done){
+        GenieSurface chat=chatVisible;
+        if(chat==null||!chat.foreground||chat.destroyed||!chat.chatOrigin()||!(chat.getBaseContext() instanceof GenieChat)
+           ||!MacAccount.enabled()||!("request".equals(op)||"apply".equals(op))){done.onReceiveValue(null);return;}
+        chat.web.evaluateJavascript("window.genieMacSettings?."+op+"("+argument+")",v->done.onReceiveValue(
+           chat==chatVisible&&chat.foreground&&!chat.destroyed&&chat.chatOrigin()&&MacAccount.enabled()?v:null));
+    }
     static void chatCovered(boolean covered){
         if(chatVisible!=null){
             chatVisible.panels.lineCovered=covered;
@@ -867,6 +874,20 @@ final class GenieSurface extends ContextWrapper {
                 if(ticket<=0) { ProjectOrbit.hide(); return; }
                 String json=ProjectOrbit.view(open,known);
                 web.evaluateJavascript("window.genieOrbitReceive?.("+ticket+","+JSONObject.quote(json)+")",null);
+            });
+        }
+        @JavascriptInterface public boolean hasMacViewer(){return MacPhotos.paired();}
+        @JavascriptInterface public void openMacPhoto(String jpeg){
+            if(jpeg==null||jpeg.length()>5600000)return;
+            runOnUiThread(()->{
+                if(foreground&&!destroyed&&chatOrigin()&&getBaseContext() instanceof GenieChat&&
+                    ((GenieChat)getBaseContext()).consumeSmsGesture())MacPhotos.send(getBaseContext(),jpeg);
+            });
+        }
+        @JavascriptInterface public void manageMac(){
+            runOnUiThread(()->{
+                if(foreground&&!destroyed&&chatOrigin()&&getBaseContext() instanceof GenieChat&&
+                    ((GenieChat)getBaseContext()).consumeSmsGesture())startActivity(new Intent(getBaseContext(),MacPairActivity.Settings.class));
             });
         }
         // Older APKs understand only the single-call option, even with a newer UI.

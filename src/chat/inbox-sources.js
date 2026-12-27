@@ -158,7 +158,14 @@ const inboxMain=window.inboxSources=(()=>{
   if(!active)makeList();
   window.chatFeeds?.refreshSources?.()
  });
- return {get ids(){return settings.order},moveSource,key,source,enabled,indicator,setIndicator,override,visible,setRows,setDefault,select,standalone,lens,syncFilters,matches,reset,
+ function applyMac(data){
+  const next=read();
+  for(const id of ids)next.defaults[id]=data['main.'+id]==='1';
+  next.indicators=['main',...ids].filter(id=>data['dot.'+id]==='1');
+  next.order=Object.freeze(data.order.split(','));
+  return save(next)
+ }
+ return {applyMac,get ids(){return settings.order},moveSource,key,source,enabled,indicator,setIndicator,override,visible,setRows,setDefault,select,standalone,lens,syncFilters,matches,reset,
   get active(){return current},get anyArchived(){return hasArchive},counts:()=>totals,
   get composeSource(){return composeSource()},
   searchesWhatsApp:()=>allows('whatsapp'),allows,

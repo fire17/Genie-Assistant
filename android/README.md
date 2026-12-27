@@ -8,6 +8,12 @@ The Android QA package is `io.akeyo.genie.qa`. It registers a digital assistant 
 
 Get the [current signed QA release](https://github.com/fire17/Genie-Assistant/releases/tag/genie-qa) or read [how updates work](UPDATES.md).
 
+## Link Genie for Mac
+
+In **Devices & accounts** on the Mac, display a fresh Android pairing code. Scan it with the Android camera and open Genie. If your camera only offers text, paste it in **Channels and connections → Genie · Mac**. Use **Get a new code** if two minutes have passed.
+
+Choose **Compare codes**, verify the six digits on both screens, approve on the Mac, then confirm the display name on Android. The internet option may use a relay that sees network addresses. The local option uses the same Wi-Fi network. A scan alone never approves a connection. Photos are shared individually. Profile preferences and chat organization require separate opt-ins on both devices. Sign in to messaging providers separately.
+
 ## Set up your phone
 
 1. Install the signed APK and open **Genie Chat**. Continue with WhatsApp, choose another message source or explore the demo. The gear on the welcome screen and **⋮ → Settings** in the inbox open the same settings page. You can set up the assistant before connecting an account.

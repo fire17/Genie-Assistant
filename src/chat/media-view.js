@@ -26,6 +26,21 @@
    finally{save.disabled=false;save.removeAttribute('aria-busy')}
   },'waViewKey waViewerSave');
   save.append(iconEl('waSaveVisual'));nav.append(save);
+  // Export the current ordinary still only, without file metadata, paths or chat IDs.
+  const mac=button('',event=>{
+   event.stopPropagation();
+   if(!event.isTrusted||mac.hidden||!source||!current||viewer.hidden||still.hidden||viewerKey!==source.id||
+      !still.complete||!still.naturalWidth||!still.naturalHeight||!window.GenieHost?.hasMacViewer?.())return;
+   const canvas=document.createElement('canvas'),factor=Math.min(1,2048/Math.max(still.naturalWidth,still.naturalHeight));
+   canvas.width=Math.max(1,Math.round(still.naturalWidth*factor));
+   canvas.height=Math.max(1,Math.round(still.naturalHeight*factor));
+   try{
+    canvas.getContext('2d').drawImage(still,0,0,canvas.width,canvas.height);
+    const url=canvas.toDataURL('image/jpeg',0.84);
+    if(url.startsWith('data:image/jpeg;base64,'))window.GenieHost.openMacPhoto(url.split(',')[1])
+   }finally{canvas.width=canvas.height=0}
+  },'waViewKey');
+  mac.textContent='Mac';mac.style.fontSize='13px';mac.hidden=true;nav.append(mac);
   const zoom=key('+',()=>toggle(0,0));
   nav.setAttribute('role','group');counter.setAttribute('aria-live','polite');
   viewer.append(nav);nav.hidden=true;
@@ -154,6 +169,8 @@
   return {
    open(button,video,params){
     source=params;save.hidden=!source;
+    mac.hidden=!!(video||!params||!params.id||button?.closest('[data-spoiler],[data-view-once]')||!window.GenieHost?.hasMacViewer?.());
+    mac.title=en()?'View on Mac':'הצגה במק';mac.setAttribute('aria-label',mac.title);
     save.title=en()?(video?'Save video':'Save photo'):(video?'שמירת סרטון':'שמירת תמונה');
     save.setAttribute('aria-label',save.title);
     current=button;viewer.classList.add('waViewing');

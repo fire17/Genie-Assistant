@@ -1,0 +1,123 @@
+package io.akeyo.genie.qa;
+
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.security.*;
+import java.security.cert.CertificateException;
+import java.security.cert.X509Certificate;
+import java.util.regex.*;
+import javax.net.ssl.*;
+
+/** No dependency on Android, to exercise the actual phone protocol in the local TLS test. */
+final class MacWire {
+    private static final Pattern QR=Pattern.compile("genie-mac://connect/v1/([0-9.]{7,15})/([1-9][0-9]{3,4})/([0-9a-f]{64})");
+    static final int MAX=4*1024*1024;
+    interface Channel {
+        byte[] exchange(String header,byte[] data)throws IOException;
+        void stop();
+    }
+    private Channel transport;
+    boolean remote(){return host.isEmpty();}
+    void use(Channel channel){if(!remote()||transport!=null)throw new IllegalStateException();transport=channel;}
+    void close(){if(transport!=null)transport.stop();}
+    final String host,pin;
+    final int port;
+    private final String key;
+    private final SSLSocketFactory factory;
+    static String hex(byte[] bytes){
+        StringBuilder out=new StringBuilder();
+        for(byte b:bytes)out.append("0123456789abcdef".charAt((b>>4)&15)).append("0123456789abcdef".charAt(b&15));
+        return out.toString();
+    }
+    static String newKey(){
+        byte[] b=new byte[32];
+        new SecureRandom().nextBytes(b);
+        return hex(b);
+    }
+    MacWire(String address,String secret) throws Exception {
+        if(address.matches("genie-mac://connect/v2/[0-9a-f]{64}")&&secret.matches("[0-9a-f]{64}")){
+            host="";port=0;pin=address.substring(address.lastIndexOf('/')+1);factory=null;key=null;return;
+        }
+        Matcher m=QR.matcher(address);
+        if(!m.matches()||!secret.matches("[0-9a-f]{64}"))throw new IOException();
+        host=m.group(1);port=Integer.parseInt(m.group(2));pin=m.group(3);
+        String[] ip=host.split("[.]",-1);
+        if(ip.length!=4||port>65535||port<1024)throw new IOException();
+        byte[] raw=new byte[4];
+        for(int i=0;i<ip.length;i++){
+            int n=Integer.parseInt(ip[i]);
+            if(n>255||!Integer.toString(n).equals(ip[i]))throw new IOException();
+            raw[i]=(byte)n;
+        }
+        if(!InetAddress.getByAddress(raw).isSiteLocalAddress())throw new IOException();
+        key=secret;
+        SSLContext ctx=SSLContext.getInstance("TLSv1.3");
+        ctx.init(null,new TrustManager[]{new X509TrustManager(){
+            public X509Certificate[] getAcceptedIssuers(){return new X509Certificate[0];}
+            public void checkClientTrusted(X509Certificate[] c,String a)throws CertificateException{throw new CertificateException();}
+            public void checkServerTrusted(X509Certificate[] c,String a)throws CertificateException{
+                if(c==null||c.length!=1)throw new CertificateException();
+                c[0].checkValidity();
+                try{
+                    if(!hex(MessageDigest.getInstance("SHA-256").digest(c[0].getEncoded())).equals(pin))throw new CertificateException();
+                }catch(GeneralSecurityException e){throw new CertificateException(e);}
+            }
+        }},null);
+        factory=ctx.getSocketFactory();
+    }
+    static final class Reply {
+        final int status;
+        final byte[] bytes;
+        final String id;
+        Reply(int s,byte[] b,String i){status=s;bytes=b;id=i;}
+        String text(){return new String(bytes,StandardCharsets.UTF_8);}
+    }
+    Reply send(String path,byte[] data,String id)throws IOException {
+        if(!path.matches("request|confirm|pull|ack|push|unlink|sync|options|inbox|offer")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
+        if(remote()){
+            if(transport==null)throw new IOException();
+            byte[] packet=transport.exchange(path+(id==null?"":" "+id),data);
+            int n=0;
+            while(n<packet.length && n<37 && packet[n]!=10)n++;
+            if(n==packet.length || packet[n]!=10)throw new IOException();
+            String header=new String(packet,0,n,StandardCharsets.US_ASCII);
+            boolean picture=path.equals("pull")&&header.startsWith("200");
+            if(!header.matches(picture?"200 [0-9a-f]{32}":"200|204|400|403|409|412|503"))throw new IOException();
+            int status=Integer.parseInt(header.substring(0,3));
+            int limit=picture?MAX:(path.equals("sync")||path.equals("inbox"))?524288:160;
+            if(packet.length-n-1>limit || status!=200&&packet.length!=n+1)throw new IOException();
+            if(status==403)close();
+            return new Reply(status==412?403:status,java.util.Arrays.copyOfRange(packet,n+1,packet.length),picture?header.substring(4):null);
+        }
+        HttpsURLConnection c=(HttpsURLConnection)new URL("https",host,port,"/"+path).openConnection(Proxy.NO_PROXY);
+        c.setSSLSocketFactory(factory);
+        c.setInstanceFollowRedirects(false);
+        c.setRequestMethod("POST");
+        c.setUseCaches(false);
+        c.setConnectTimeout(4000);
+        c.setReadTimeout(12000);
+        c.setDoOutput(true);
+        c.setFixedLengthStreamingMode(data.length);
+        c.setRequestProperty("Authorization","Bearer "+key);
+        c.setRequestProperty("Content-Type","application/octet-stream");
+        if(id!=null)c.setRequestProperty("X-Genie-Photo",id);
+        try {
+            try(OutputStream out=c.getOutputStream()){out.write(data);}
+            int status=c.getResponseCode();
+            if(status!=200)return new Reply(status,new byte[0],null);
+            String receipt=c.getHeaderField("X-Genie-Photo");
+            if(path.equals("pull")&&(receipt==null||!receipt.matches("[0-9a-f]{32}")))throw new IOException();
+            int limit=path.equals("pull")?MAX:(path.equals("sync")||path.equals("inbox"))?524288:160;
+            try(InputStream in=c.getInputStream()){
+                ByteArrayOutputStream output=new ByteArrayOutputStream();
+                byte[] b=new byte[16384];int n;
+                while((n=in.read(b))!=-1){
+                    if(output.size()+n>limit)throw new IOException();
+                    output.write(b,0,n);
+                }
+                return new Reply(status,output.toByteArray(),receipt);
+            }
+        } finally {c.disconnect();}
+    }
+}

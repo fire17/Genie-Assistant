@@ -86,6 +86,18 @@
     <data android:mimeType="audio/mp4"/>
    </intent-filter>
   </activity>
+  <activity android:name=".MacPairActivity$Settings" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar"/>
+  <activity android:name=".MacPairActivity" android:exported="true"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" android:excludeFromRecents="true" android:theme="@android:style/Theme.Material.NoActionBar">
+   <intent-filter>
+    <action android:name="android.intent.action.VIEW"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+    <category android:name="android.intent.category.BROWSABLE"/>
+    <data android:scheme="genie-mac" android:host="connect" android:pathPrefix="/v1/"/>
+    <data android:scheme="genie-mac" android:host="connect" android:pathPrefix="/v2/"/>
+   </intent-filter>
+  </activity>
+  <activity android:name=".MacPhotoViewer" android:exported="false" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|smallestScreenSize" android:theme="@android:style/Theme.Material.NoActionBar"/>
   <activity android:name=".GenieChat" android:label="Genie Chat" android:icon="@drawable/opal_chat" android:theme="@style/GenieChatTheme"
       android:exported="true" android:launchMode="singleTask" android:taskAffinity="io.akeyo.genie.qa.chat"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
