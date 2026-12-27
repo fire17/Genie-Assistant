@@ -24,6 +24,12 @@ final class MacInboxTransfer {
     private final boolean archive;
     MacInboxTransfer(){this(false);}
     private final String photoGrant;
+    // The preview worker can revoke its lease during a cursor probe. Only a
+    // newer foreground check of the same receiver grant can resume it.
+    private volatile long denied,checked;
+    private volatile boolean previewBase;
+    boolean previewsReady(){return previewBase&&checked==denied;}
+    void suspendPreviews(){denied++;previewBase=false;} // serial preview worker only
     MacInboxTransfer(boolean archive){this(archive,"");}
     MacInboxTransfer(boolean archive,String photoGrant){this.archive=archive;this.photoGrant=photoGrant;}
     interface Source {byte[] read(byte[] input);}
@@ -53,13 +59,13 @@ final class MacInboxTransfer {
         begin(Stage.ACCOUNT);
         String revision=stamp(source);
         if(revision.isEmpty())return Status.RETRY;
-        if(!revision.startsWith(owner+":"))return Status.CHANGED;
+        if(!revision.startsWith(owner+":")){previewBase=false;return Status.CHANGED;}
         // A full receiver reads the paged archive exclusively. Sending a
         // separate recent snapshot first delays the first visible messages.
         if(archive){
             // Cheap native revision check while idle. Keep the periodic database
             // and receiver reconciliation for missed events and app restarts.
-            if(revision.equals(settled)&&now<scanAt&&now<archiveCheck
+            if(revision.equals(settled)&&now<scanAt&&now<archiveCheck&&checked==denied
                 &&target.snapshotScope.equals(archiveScope)&&owner.equals(archiveOwner))return Status.READY;
             settled="";
             Status result=advance(target,owner,source,active,now,false);
@@ -122,7 +128,8 @@ final class MacInboxTransfer {
     // while keeping previous senders and Macs on their recent-only path.
     private Status advance(MacWire target,String owner,Source source,BooleanSupplier active,long now,boolean continuation)throws IOException{
         if(!active.getAsBoolean())return Status.CANCELLED;
-        if(!continuation&&(progress==null||now>=archiveCheck)){
+        long ticket=denied;
+        if(!continuation&&(progress==null||now>=archiveCheck||checked!=ticket)){
             begin(Stage.GRANT);
             MacWire.Reply probe;
             boolean legacy=now<legacyUntil;
@@ -160,16 +167,20 @@ final class MacInboxTransfer {
             if(!active.getAsBoolean())return Status.CANCELLED;
             if(probe.status!=200){
                 reply=probe.status;
+                if(reply==403||reply==412)previewBase=false;
                 if(archiveGrant==null&&reply<500)return Status.RECENT_ONLY;
                 return reply==412?Status.WAITING:Status.RETRY;
             }
             String grant=probe.text();
+            if(ticket!=checked||!grant.equals(photoGrant)||!target.snapshotScope.equals(archiveScope)||!owner.equals(archiveOwner))
+                previewBase=false;
             if(!grant.matches("[0-9a-f]{32}"))return Status.RETRY;
             if(!active.getAsBoolean())return Status.CANCELLED;
             begin(Stage.POSITION);
             MacWire.Reply saved=target.send("archive-progress",EMPTY,null);
             reply=saved.status;
             if(!active.getAsBoolean())return Status.CANCELLED;
+            if(reply==403||reply==412||reply==204)previewBase=false;
             if(saved.status==412)return Status.WAITING;
             if(saved.status==204)position(FIRST);
             else if(saved.status==200&&saved.text().matches(CURSOR))position(saved.text());
@@ -179,11 +190,12 @@ final class MacInboxTransfer {
             archiveScope=target.snapshotScope;
             archiveOwner=owner;
             archiveCheck=now+20000;
+            checked=ticket;
         }
         begin(Stage.PREPARE);
         String before=stamp(source);
         if(before.isEmpty())return Status.RETRY;
-        if(!before.startsWith(owner+":"))return Status.CHANGED;
+        if(!before.startsWith(owner+":")){previewBase=false;return Status.CHANGED;}
         // Authorize photo labels only under the exact grant the owner chose.
         String opts=tail?"/total/tail"+(archiveGrant.equals(photoGrant)?"/photos":"")+(self?"/self":""):totals?"/total":"";
         String request="archive/"+owner+"/"+target.snapshotScope+"/"+archiveGrant+"/"+progress+opts;
@@ -191,6 +203,7 @@ final class MacInboxTransfer {
         if(!active.getAsBoolean()||!before.equals(stamp(source)))return Status.CANCELLED;
         if(packet==null||packet.length==0)return Status.RETRY;
         if(packet.length==7&&new String(packet,StandardCharsets.US_ASCII).equals("current")){
+            previewBase=progress.endsWith(" 1")&&photoGrant.equals(archiveGrant);
             settled=before;scanAt=now+4000;
             return continuation?Status.IDLE:Status.READY;
         }
@@ -199,13 +212,19 @@ final class MacInboxTransfer {
         if(n>=64||n+1>=packet.length||packet.length-n-1>524288)return Status.RETRY;
         String cursor=new String(packet,0,n,StandardCharsets.US_ASCII);
         if(!cursor.matches(CURSOR)||!active.getAsBoolean())return Status.CANCELLED;
+        // Only a same-grant append can use the last completed history as a
+        // base. The native exporter also validates the exact cursor binding
+        // and privacy flags before releasing each item.
+        boolean append=packet.length-n-1>=15&&new String(packet,n+1,15,StandardCharsets.US_ASCII)
+            .equals("{\"append\":true,");
+        if(progress.endsWith(" 1"))previewBase=append&&photoGrant.equals(archiveGrant);
+        else if(!cursor.regionMatches(0,progress,0,32))previewBase=false;
         // A completed grant can append new texts while opted in. Only the
         // foreground may initiate a replacement following a privacy reset.
         if(continuation){
             if(progress.endsWith(" 1")){
                 // The native encoder puts "append" first in a new delta.
-                if(packet.length-n-1<15||!new String(packet,n+1,15,StandardCharsets.US_ASCII)
-                    .equals("{\"append\":true,"))return Status.CANCELLED;
+                if(!append)return Status.CANCELLED;
             }else if(!cursor.regionMatches(0,progress,0,32))return Status.CANCELLED;
         }
         // If the write failed after arrival the receiver cursor is authoritative.
@@ -217,11 +236,13 @@ final class MacInboxTransfer {
             reply=target.send("archive",payload,null,()->active.getAsBoolean()&&before.equals(stamp(source))).status;
         }finally{Arrays.fill(payload,(byte)0);}
         if(!active.getAsBoolean()&&reply!=204)return Status.CANCELLED;
+        if(reply==403||reply==412)previewBase=false;
         if(reply==412)return Status.WAITING;
         // A 409 may be an in-flight write, not a missing copy. A fresh
         // probe decides the resume position, even if the old ACK was lost.
         if(reply!=204)return Status.RETRY;
         position(cursor);
+        if(cursor.endsWith(" 1"))previewBase=photoGrant.equals(archiveGrant);
         // The Mac acknowledged this page, not the current phone revision.
         // A replayed final page may predate even the stamp we read above.
         // Re-enter once from the acknowledged cursor, under the same limits.

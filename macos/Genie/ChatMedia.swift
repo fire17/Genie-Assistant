@@ -190,14 +190,19 @@ struct PhotoCell:View {
     @State private var full:Data?
     @State private var loading=true
     @State private var retry=0
-    private var identity:String {post.id+"/"+(post.thumbRev ?? "")+"/"+String(retry)}
+    private struct Load:Equatable {
+        let post:String, revision:String?, item:PhonePhoto?, source:PhotoSource?, retry:Int
+    }
+    @State private var loaded:Load?
     var body:some View {
-        Button {
-            if let full,item != nil,g.openMedia==media.source {media.expanded=full}
+        let identity=Load(post:post.id,revision:post.thumbRev,item:item,source:item==nil ? nil:g.openMedia,retry:retry)
+        let ready=identity==loaded && (item==nil || (identity.source != nil && identity.source==media.source))
+        return Button {
+            if let full,item != nil,ready {media.expanded=full}
             else if item != nil {retry+=1}
             else {Task{await g.photo(post)}}
         } label:{
-            if let image {
+            if let image,ready {
                 Image(nsImage:image).resizable().scaledToFit().frame(maxWidth:292,maxHeight:220)
                     .clipShape(RoundedRectangle(cornerRadius:12))
             } else if loading || g.opening==post.id {
@@ -206,15 +211,15 @@ struct PhotoCell:View {
                 Label(item==nil ? g.l("View photo","הצגת תמונה"):g.l("Retry photo","טעינת תמונה מחדש"),systemImage:"photo").padding(10)
             }
         }.buttonStyle(.plain)
-            .accessibilityLabel(image != nil ? g.l("View photo","הצגת תמונה") :
+            .accessibilityLabel(ready && image != nil ? g.l("View photo","הצגת תמונה") :
                 loading ? g.l("Loading photo","טוענים תמונה") : g.l("Retry photo","טעינת תמונה מחדש"))
-            .accessibilityIdentifier(image != nil ? "genie.photo.loaded" : "genie.photo.pending")
+            .accessibilityIdentifier(ready && image != nil ? "genie.photo.loaded" : "genie.photo.pending")
             .task(id:identity) {
-                loading=true;image=nil;full=nil
+                loading=true;image=nil;full=nil;loaded=nil
+                defer {if !Task.isCancelled {loading=false}}
                 let raw:Data?
-                if let item,let key=g.openMedia {
-                    let result=await media.read(item,g,source:key)
-                    raw=result?.mime=="image/jpeg" ? result?.bytes:nil
+                if let item,let key=identity.source {
+                    raw=await media.photo(item,g,source:key)
                 } else if item != nil {raw=nil}
                 else if let local=post.localPhoto {raw=local}
                 else if g.tab == .saved {raw=LocalJournal.photo(post.id)}
@@ -227,11 +232,11 @@ struct PhotoCell:View {
                                   kCGImageSourceThumbnailMaxPixelSize:640] as CFDictionary
                     return CGImageSourceCreateThumbnailAtIndex(src,0,settings)
                 }.value
-                guard !Task.isCancelled,item==nil || (media.source != nil && media.source==g.openMedia) else{return}
+                guard !Task.isCancelled,item==nil || (identity.source != nil && media.source==identity.source && media.source==g.openMedia) else{return}
+                loaded=identity
                 image=thumb.map{NSImage(cgImage:$0,size:.zero)}
                 if item != nil,thumb != nil {full=raw}
-                loading=false
-            }.onDisappear {image=nil;full=nil}
+            }.onDisappear {image=nil;full=nil;loaded=nil}
     }
 }
 
@@ -239,6 +244,7 @@ struct MediaHint:View {
     @ObservedObject var g:Genie
     @ObservedObject var media:ConversationMedia
     let row:Chat
+    var statusOnly=false
     var body:some View {
         HStack(spacing:10) {
             if media.reading {ProgressView().controlSize(.small)}
@@ -246,21 +252,23 @@ struct MediaHint:View {
             if g.posts.isEmpty,g.macTail.hasOlder(for:g.localReadTarget(row)) {
                 Button(g.l("Earlier messages","הודעות קודמות")){Task{await g.loadChat(row.id,older:true)}}
                     .disabled(g.history.threadBusy)
-            } else if media.failed {
-                Button(g.l("Retry media","טעינת מדיה מחדש")){Task{await media.load(g,source:g.openMedia)}}
+            } else if media.failed,let key=g.openMedia,key==media.source {
+                Button(g.l("Retry media","טעינת מדיה מחדש")){Task{await media.refresh(g,source:key)}}
+                    .disabled(media.reading)
             } else if media.reading {Text(g.l("Loading media…","טוענים מדיה…"))}
             else if row.archived {Text(g.l("Media stays on Android for archived chats.","מדיה משיחות בארכיון נשארת באנדרואיד."))}
-            else if g.device.online != true {Text(g.l("Media unavailable · Phone offline","המדיה לא זמינה · הטלפון לא מחובר"))}
-            else if g.device.archiveComplete != true {Text(g.l("Media follows text sync","המדיה תיטען אחרי סנכרון הטקסט"))}
-            else if g.device.mediaReady != true {
-                Text(g.device.photoReady==true
+            else if g.device.online != true,g.openMedia==nil {Text(g.l("Android media offline · Open Genie on your phone","מדיה מאנדרואיד לא זמינה · פתחו את ג׳יני בטלפון"))}
+            else if g.device.archiveComplete != true,g.device.archiveAppend != true {Text(g.l("Media follows text sync","המדיה תיטען אחרי סנכרון הטקסט"))}
+            else if g.openMedia?.clips != true {
+                Text(g.openMedia != nil
                      ? g.l("Photos only. For voice and video, allow WhatsApp media previews on Android in My connections → Link or manage a Mac.",
                            "תמונות בלבד. לקול ולווידאו, אפשרו תצוגת מדיה מ־WhatsApp באנדרואיד דרך החיבורים שלי ← צימוד וניהול מק.")
-                     : g.l("Open Genie on your unlocked Android. Media loads as soon as it’s available.",
-                           "פתחו את ג׳יני בטלפון לא נעול. המדיה תיטען ברגע שתהיה זמינה."))
+                     : g.l("Open Genie on Android. If media stays unavailable, check WhatsApp media previews in My connections → Link or manage a Mac.",
+                           "פתחו את ג׳יני באנדרואיד. אם המדיה עדיין חסרה, בדקו את תצוגת המדיה מ־WhatsApp בחיבורים שלי ← צימוד וניהול מק."))
                     .fixedSize(horizontal:false,vertical:true)
             } else {Text(g.l("No preview for this attachment","אין תצוגה מקדימה לקובץ הזה"))}
-            InboxDate(at:row.at,hebrew:g.hebrew)
+            if !statusOnly {InboxDate(at:row.at,hebrew:g.hebrew)}
         }.font(.caption).foregroundStyle(.secondary).padding(.vertical,8)
+            .accessibilityIdentifier("genie.media.status")
     }
 }

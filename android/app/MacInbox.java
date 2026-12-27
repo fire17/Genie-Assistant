@@ -40,7 +40,8 @@ final class MacInbox {
         final MacWire target;
         final MacInboxConsent choice;
         final MacInboxTransfer transfer;
-        final MacPhotoQuery.Preview preview=new MacPhotoQuery.Preview();
+        MacPhotoQuery.Preview preview=new MacPhotoQuery.Preview(); // serial preview worker only
+        volatile MacPhotoQuery.Status previewStatus;
         private long lastRevision=Long.MIN_VALUE;
         private volatile long changes;
         private volatile boolean historyReady;
@@ -334,7 +335,19 @@ final class MacInbox {
             mode==FULL||g!=null&&g==enabling?stopLabel:mode==RETRY?l("Retry sync with my Mac","ניסיון סנכרון נוסף עם המק שלי"):title());
         stop.setText(stopLabel);
         stop.setVisibility(g!=null&&g.choice.sending()&&mode!=FULL&&g!=enabling?View.VISIBLE:View.GONE);
+        if(mode==FULL&&!g.choice.photoGrant.isEmpty())status+="\n"+previewLabel(g);
         state.setText(status);
+    }
+    private static String previewLabel(Grant g){
+        if(g.previewStatus==MacPhotoQuery.Status.STOPPED)
+            return l("Media paused · Checking Mac access","תצוגת המדיה מושהית · בודקים גישה למק");
+        if(!g.transfer.previewsReady()||g.previewStatus==null)
+            return l("Media · Checking synced history","מדיה · בודקים את ההיסטוריה שסונכרנה");
+        if(g.previewStatus==MacPhotoQuery.Status.PAUSED)
+            return l("Media · Unlock and connect WhatsApp","מדיה · פתחו את הנעילה וחברו את WhatsApp");
+        if(g.previewStatus==MacPhotoQuery.Status.FAILED)
+            return l("Media unavailable · Retrying connection","מדיה לא זמינה · מנסים להתחבר שוב");
+        return l("Media · Last Mac check passed","מדיה · בדיקת החיבור האחרונה למק הצליחה");
     }
     private static boolean canAccess(Context app,Grant g){
         return approved==g&&g!=enabling&&g.choice.mode==FULL&&MacPhotos.current(g.target)
@@ -414,16 +427,28 @@ final class MacInbox {
             }
         }catch(Exception ignored){} // A lost response is never a reason to send twice.
     }
-    private static void pollPhotos(Context app,Grant g,long run){
+    private static void pollPhotos(Context app,Grant g,long run,boolean followUp){
+        if(run!=consentEpoch||approved!=g||!g.transfer.previewsReady())return;
         try{
             MacPhotoQuery.Status state=g.preview.poll(g.target,g.choice,
-                ()->run==replyEpoch&&g.historyReady&&canAccess(app,g),SystemClock::elapsedRealtime,
+                ()->run==consentEpoch&&g.transfer.previewsReady()&&canAccess(app,g),SystemClock::elapsedRealtime,
                 input->WhatsApp.macPhoto(app,input),input->WhatsApp.macMedia(app,input));
-            if(state==MacPhotoQuery.Status.STOPPED&&run==replyEpoch&&approved==g){
-                replace(app,g,g.target,g.choice.withPhotos(""));
-                refresh(l("Mac previews stopped. Check the connection.","תצוגת המדיה במק נעצרה. בדקו את החיבור."));
+            if(run!=consentEpoch||approved!=g)return;
+            g.previewStatus=state;
+            if(state==MacPhotoQuery.Status.STOPPED){
+                // A rejected heartbeat stops access immediately. It is not
+                // a settings change. Recheck the original grant and archive
+                // before renegotiating, without creating a new grant.
+                g.transfer.suspendPreviews();
+                g.preview=new MacPhotoQuery.Preview();
+            }else if(state==MacPhotoQuery.Status.SENT&&!followUp){
+                // The Mac often selects the first visible item just after
+                // reading the index. Keep the normal idle polling interval.
+                photoWorker.schedule(()->pollPhotos(app,g,run,true),420,TimeUnit.MILLISECONDS);
             }
-        }catch(Exception ignored){} // A new request always needs an explicit Mac action.
+        }catch(Exception ignored){
+            if(run==consentEpoch&&approved==g)g.previewStatus=MacPhotoQuery.Status.FAILED;
+        }
     }
     static void directoryReady(MacWire target){
         Activity a=foreground.get();
@@ -632,7 +657,7 @@ final class MacInbox {
         foreground=new WeakReference<>(a);
         long relayRun=++replyEpoch;
         if(replyTimer!=null)replyTimer.cancel(false);
-        if(photoTimer!=null)photoTimer.cancel(false);
+        if(photoTimer!=null){photoTimer.cancel(false);photoTimer=null;}
         if(timer!=null)timer.cancel(false);
         long run=++epoch;
         Grant g=approved;
@@ -643,8 +668,6 @@ final class MacInbox {
         Context app=a.getApplicationContext();
         if(!g.choice.replyGrant.isEmpty())
             replyTimer=replyWorker.scheduleWithFixedDelay(()->pollReplies(app,g,relayRun),0,1500,TimeUnit.MILLISECONDS);
-        if(!g.choice.photoGrant.isEmpty())
-            photoTimer=photoWorker.scheduleWithFixedDelay(()->pollPhotos(app,g,relayRun),0,2000,TimeUnit.MILLISECONDS);
         if(g.choice.mode==FULL)render(l("Checking sync progress…","בודקים את התקדמות הסנכרון…"));
         timer=worker.schedule(()->{
             if(!current(g,run))return;
@@ -874,6 +897,12 @@ final class MacInbox {
             if(detail.get()!=null)render(g.choice.mode==FULL&&!unlocked(app)
                 ?l("Sync paused · Unlock or leave incognito mode","הסנכרון מושהה · פתחו את הנעילה או צאו מגלישה בסתר"):status);
             g.historyReady=sleep;
+            if(photoTimer==null&&g.transfer!=null&&g.transfer.previewsReady()){
+                // Start immediately on the first verified baseline. A new
+                // text and a directory refresh do not end this foreground.
+                long session=consentEpoch;
+                photoTimer=photoWorker.scheduleWithFixedDelay(()->pollPhotos(app,g,session,false),0,2000,TimeUnit.MILLISECONDS);
+            }
             if(sleep&&g.choice.needsMediaNotice())checkPreviewDefault(foreground.get(),g,null);
             else if(sleep&&g.choice.canOfferReplies())checkReplyRequest(foreground.get(),g);
             idleEpoch=sleep?run:-1;

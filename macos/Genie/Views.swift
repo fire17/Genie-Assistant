@@ -414,6 +414,8 @@ struct ThreadView:View {
                                row.at >= (sequence.last?.post.at ?? 0),
                                !sequence.contains(where:{$0.post.kind != "text" && $0.post.at==row.at}) {
                                 MediaHint(g:g,media:media,row:row)
+                            } else if let row=g.selected,scene == .active,media.needsStatus(row,current:current) {
+                                MediaHint(g:g,media:media,row:row,statusOnly:true)
                             }
                             Color.clear.frame(height:1).id("inbox-tail").accessibilityHidden(true)
                                 .onAppear {atTail=true;unseenTail=false}

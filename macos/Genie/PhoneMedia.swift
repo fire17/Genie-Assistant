@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct PhonePhoto:Decodable,Identifiable {
+struct PhonePhoto:Decodable,Identifiable,Equatable {
     let id:String, at:Int64, mine:Bool
     var kind:String?, size:Int?, seconds:Int?, post:String?
     var type:String {kind ?? "photo"}
@@ -80,6 +80,7 @@ extension Worker:MediaReader {}
     @Published private(set) var failed=false
     @Published var expanded:Data?
     private var generation=UUID()
+    private var indexRevision=UUID()
     private var reloadPending=false
     @Published private(set) var progress:(id:String,fraction:Double)?
     private var busy: String?
@@ -108,17 +109,55 @@ extension Worker:MediaReader {}
         defer {if stamp==generation {reading=false}}
         repeat {
             reloadPending=false
-            let data=await read(nil,g,source:key)
+            var data=await read(nil,g,source:key)
+            // A transient miss can occur while the prior room is releasing
+            // its pull. Never retry a valid empty list or malformed bytes.
+            if data==nil,stamp==generation,g.openMedia==key,!Task.isCancelled {
+                do {try await Task.sleep(for:.milliseconds(450))} catch{return}
+                guard stamp==generation,g.openMedia==key else{return}
+                data=await read(nil,g,source:key)
+            }
             guard stamp==generation,g.openMedia==key,!Task.isCancelled else{return}
             guard let data,let list=PhonePhoto.read(data.bytes),key.clips || list.allSatisfy({$0.type=="photo"}) else {
                 items=[];expanded=nil;failed=true;return
             }
             failed=false
-            if list.map(\.id) != items.map(\.id) {
+            indexRevision=UUID()
+            if list != items {
                 expanded=nil
                 items=list
             }
         } while reloadPending
+    }
+    // A cancelled photo can retire the worker's authorized index. Renew
+    // that index once per failure wave, then retry the exact same visible
+    // photo only. A grant, room, attachment or lifetime change ends the read.
+    func photo(_ item:PhonePhoto,_ g:Genie,source key:PhotoSource) async ->Data? {
+        let stamp=generation, index=indexRevision
+        func valid()->Bool {
+            !Task.isCancelled && stamp==generation && source==key && g.openMedia==key
+                && item.type=="photo" && items.contains(item)
+        }
+        guard valid() else{return nil}
+        if let result=await read(item,g,source:key) {
+            return valid() && result.mime=="image/jpeg" ? result.bytes:nil
+        }
+        guard valid() else{return nil}
+        do {
+            try await Task.sleep(for:.milliseconds(450))
+            while valid() && reading {try await Task.sleep(for:.milliseconds(80))}
+        } catch {return nil}
+        guard valid() else{return nil}
+        if indexRevision==index {await refresh(g,source:key)}
+        guard valid(),indexRevision != index,let result=await read(item,g,source:key),
+              valid(),result.mime=="image/jpeg" else{return nil}
+        return result.bytes
+    }
+    // A text preview does not imply there are no attachments. When a source
+    // is unavailable, expose the status even without a media placeholder.
+    func needsStatus(_ row:Chat,current:PhotoSource?) -> Bool {
+        guard row.provider=="phone",!row.archived,row.kind=="text" else{return false}
+        return current==nil || failed || current?.clips==false
     }
     // One phone request at a time. Only visible photo cells enqueue a read.
     // Voice and video always require the user's explicit Play gesture.

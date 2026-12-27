@@ -7,6 +7,12 @@ private actor MediaFixture:MediaReader {
     let body:Data
     private var last:Command?
     private(set) var reads=0
+    private var missingIndexes=0, missingPhotos=0
+    private var nextIndex:Data?
+    private(set) var queries=[String]()
+    func interrupt(indexes:Int=0,photos:Int=0,next:Data?=nil) {
+        missingIndexes=indexes;missingPhotos=photos;nextIndex=next
+    }
     private var deliveredPiece=false
     private(set) var cancelledID:String?
     private var hold=false
@@ -16,6 +22,9 @@ private actor MediaFixture:MediaReader {
         var reply=Reply()
         if command.op=="phone.photoQuery" {
             precondition(command.id==key.room && command.phase==key.grant)
+            queries.append(command.before ?? "index")
+            if command.before==nil,missingIndexes>0 {missingIndexes-=1;return reply}
+            if command.before != nil,missingPhotos>0 {missingPhotos-=1;return reply}
             last=command
             deliveredPiece=false
         }
@@ -39,7 +48,7 @@ private actor MediaFixture:MediaReader {
             reads+=1
             if key.maxClip==PhotoSource.full,command.before != nil {
                 reply.bytes=Data(repeating:9,count:3900000);reply.mime="video/mp4"
-            } else {reply.bytes=command.before==nil ? body:Data([1,2,3])}
+            } else {reply.bytes=command.before==nil ? (nextIndex ?? body):Data([1,2,3])}
         }
         return reply
     }
@@ -533,6 +542,60 @@ private actor LocalMediaFixture:MediaReader {
         precondition(PhonePhoto.read(Data("[\(item),\(item)]".utf8))==nil)
         photoStatus.photoRequest=grant;photoStatus.photoChat=opaque;photoStatus.bytes=body
         precondition(pictures.bytes(photoStatus,grant)==body && pictures.bytes(photoStatus,otherGrant)==nil)
+        do {
+            var access=photoStatus
+            access.mediaReady=true
+            let fixture=Genie(),media=ConversationMedia()
+            let row=copy.rows[0]
+            fixture.inboxGrant=grant;fixture.panel=nil;fixture.device=access;fixture.selected=row
+            let key=fixture.openMedia!
+            fixture.device.photoReady=false
+            precondition(fixture.openMedia==nil && media.needsStatus(row,current:nil))
+            fixture.device=access
+            let wire=Data("[\(item)]".utf8)
+            let reader=MediaFixture(key,wire)
+            var done=false
+            Task { @MainActor in
+                defer{done=true}
+                await reader.interrupt(indexes:1)
+                await media.load(fixture,source:key,reader:reader)
+                precondition(!media.failed && media.items.count==1 && !media.needsStatus(row,current:key))
+                let photo=media.items[0]
+                await reader.interrupt(photos:1)
+                let bytes=await media.photo(photo,fixture,source:key)
+                let attempts=await reader.queries
+                precondition(bytes==Data([1,2,3]) && attempts==["index","index",opaque,"index",opaque])
+                // The original item is no longer visible on a second query.
+                await reader.interrupt(photos:1,next:Data("[]".utf8))
+                let removed=await media.photo(photo,fixture,source:key)
+                let afterRemoval=await reader.queries
+                precondition(removed==nil && media.items.isEmpty && !media.failed && afterRemoval==attempts+[opaque,"index"])
+                let unavailable=MediaFixture(key,wire)
+                await unavailable.interrupt(indexes:3)
+                await media.load(fixture,source:key,reader:unavailable)
+                let missed=await unavailable.queries
+                precondition(missed==["index","index"] && media.needsStatus(row,current:key) && media.failed)
+                let empty=MediaFixture(key,Data("[]".utf8))
+                await media.load(fixture,source:key,reader:empty)
+                let successful=await empty.queries
+                precondition(successful==["index"] && !media.failed && !media.needsStatus(row,current:key))
+                let revoked=MediaFixture(key,wire)
+                await media.load(fixture,source:key,reader:revoked)
+                await revoked.interrupt(photos:1)
+                let recheck=Task {await media.photo(photo,fixture,source:key)}
+                for _ in 0..<30 {
+                    if await revoked.queries.count==2 {break}
+                    try? await Task.sleep(for:.milliseconds(5))
+                }
+                fixture.device.snapshotGrant=otherGrant
+                let stale=await recheck.value
+                let stopped=await revoked.queries
+                precondition(stale==nil && stopped==["index",opaque])
+            }
+            let end=Date().addingTimeInterval(6)
+            while !done && Date()<end {RunLoop.current.run(until:.init(timeIntervalSinceNow:0.025))}
+            precondition(done)
+        }
         do {
             var permission=photoStatus
             permission.mediaReady=true

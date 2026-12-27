@@ -4667,11 +4667,11 @@
             },
             {
               "id": "R-ANDROID-MAC-MEDIA-PREVIEWS",
-              "request": "Include on-demand WhatsApp photo, voice note, audio and video previews by default for new and existing personal Macs with full text sync. Show the one-time disclosure automatically when the primary inbox is ready, even after a slow reconnect without a touch. Keep recorded opt-outs and narrower permissions. Let me disable previews at pairing or later.",
-              "progress": 90,
-              "quality": "test",
+              "request": "Include on-demand WhatsApp photo, voice note, audio and video previews by default for new and existing personal Macs with full text sync. Show the one-time disclosure automatically when the primary inbox is ready, even after a slow reconnect without a touch. Keep recorded opt-outs and narrower permissions. Let me disable previews at pairing or later. Keep approved previews available through ordinary incoming texts and recover automatically after transient link failures.",
+              "progress": 88,
+              "quality": "issue",
               "priority": 0,
-              "note": "An unmarked full link receives a visible disclosure in the foreground without tapping or scrolling. Back and Keep off persist the choice. The 15-second minimum resets on loss of focus. A roster refresh no longer invalidates the foreground check. Revalidate the primary, account and grant before activation. Older records did not distinguish disabled and untouched. Preserve recorded opt-outs, photo-only and prior 2 MiB scope. Java tests cover a late reconnect, interrupted disclosure, opt-out, scope, lock and clip transfers. Verify on a physical older pairing."
+              "note": "An unmarked full link receives a visible disclosure in the foreground without tapping or scrolling. Back and Keep off persist the choice. The 15-second minimum resets on loss of focus. A roster refresh no longer invalidates the foreground check. Revalidate the primary, account and grant before activation. Older records did not distinguish disabled and untouched. Preserve recorded opt-outs, photo-only and prior 2 MiB scope. Java tests cover a late reconnect, interrupted disclosure, opt-out, scope, lock and clip transfers. A completed text copy has not always produced in-chat previews. Start previews on a verified full transfer, retain them during same-grant appends and report the last check in settings. A rejected request suspends the lease and requires an exact new check without overwriting settings. Tests cover an overlapping denial, changed grants and history reset. Prior stored off records remain off because their cause is unknown. Verify physical in-chat playback and recovery."
             },
             {
               "id": "R-ANDROID-MAC-REPLIES",
@@ -5468,10 +5468,10 @@
             {
               "id": "R-MAC-INLINE-MEDIA",
               "request": "Display WhatsApp photos, voice messages and video inside the open Mac conversation in chronological order. Keep previews lazy and distinguish text history from usable media.",
-              "progress": 85,
+              "progress": 88,
               "quality": "test",
               "priority": 0,
-              "note": "Visible photos load on demand. The Mac accepts verified voice and video up to 16 MiB on a capable connection and distinguishes older 2 MiB grants. Transfer progress, per-item cancel, stale grant rejection and same-epoch refresh are checked with synthetic data. Accessibility distinguishes a decoded photo from loading and retry controls. Verify a real photo through the active Android link. Physical playback, larger files, media-only conversations and deep history remain open."
+              "note": "Visible photos load on demand. A missed index gets one retry. A failed photo checks the current list before retrying the same item. Chats ending in text explain missing Android media access. Synthetic checks cover late grants, empty lists, revocation and 16 MiB clips on capable connections. Verify real previews and playback on paired hardware. Larger files, media-only conversations and deep history remain open."
             },
             {
               "id": "R-MAC-WA-PHOTO-EXPORT",

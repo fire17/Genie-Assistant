@@ -10,11 +10,11 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     private final MacWire wire;
     private MacInboxTransfer sender=new MacInboxTransfer(true);
     private String cursor="- 0 0";
-    private boolean recentOnly,missed,active=true;
+    private boolean recentOnly,missed,active=true,denyDuringProbe;
     private int pages,probes,snapshots,reads,revision=1;
     private boolean changeDuringRead,stopDuringRead,revoked,conflict;
     private long now=1000;
-    private int probeFailure,featureProbes,plainProbes;
+    private int probeFailure,featureProbes,plainProbes,closed;
     private boolean oldMac,cancelNegotiation,delta,reset;
     private int archiveReads,tailProbes;
     private boolean self,tail,photos,lockedDuringConnect,arriveDuringAck,late;
@@ -39,7 +39,7 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         if(pages>=3)return bytes("current");
         return bytes(generation+" "+(pages+1)+(pages==2?" 1":" 0")+"\n{}");
     }
-    public void stop(){throw new AssertionError();}
+    public void stop(){check(probeFailure==403);closed++;}
     public byte[] exchange(String path,byte[] body,java.util.function.BooleanSupplier allowed)throws IOException{
         if(lockedDuringConnect){
             check(allowed!=null);
@@ -54,6 +54,7 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         if(path.equals("snapshot")){snapshots++;return bytes(body.length==0?"200\n"+grant:"204\n");}
         if(path.equals("archive-progress")){
             probes++;
+            if(denyDuringProbe)sender.suspendPreviews();
             return bytes(pages==0?"204\n":"200\n"+cursor);
         }
         check(path.equals("archive"));
@@ -99,7 +100,43 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     private MacInboxTransfer.Status wifi(MacInboxConsent consent)throws IOException{
         return sender.wifiUpdate(wire,consent,this,()->active,900000,true);
     }
+    private static void previews()throws Exception{
+        MacHistoryTransferTest f=new MacHistoryTransferTest();
+        f.sender=new MacInboxTransfer(true,f.grant);
+        check(!f.sender.previewsReady());
+        check(f.advance()==PROGRESS&&f.advance()==PROGRESS&&!f.sender.previewsReady());
+        check(f.advance()==VERIFY&&f.sender.previewsReady()&&f.advance()==READY);
+        // A rejected pull cannot reuse an old cursor, nor can a probe
+        // already in flight restore the lease after a denial.
+        f.sender.suspendPreviews();
+        check(!f.sender.previewsReady());
+        f.probeFailure=412;
+        check(f.advance()==WAITING&&!f.sender.previewsReady());
+        f.probeFailure=0;f.denyDuringProbe=true;
+        check(f.advance()==READY&&!f.sender.previewsReady());
+        f.denyDuringProbe=false;
+        check(f.advance()==READY&&f.sender.previewsReady()&&f.probes==3);
+        f.revision++;f.delta=true;f.changeDuringRead=true;
+        check(f.advance()==CANCELLED&&f.sender.previewsReady());
+        f.changeDuringRead=false;f.conflict=true;
+        check(f.advance()==RETRY&&f.sender.previewsReady());
+        f.reset=true;
+        check(f.advance()==RETRY&&!f.sender.previewsReady());
+        // Restart with a completed cursor. A validated append can proceed
+        // independently, even if the next text page needs another try.
+        f.reset=false;f.sender=new MacInboxTransfer(true,f.grant);
+        check(f.advance()==RETRY&&f.sender.previewsReady());
+        f.probeFailure=403;
+        check(f.advance()==RETRY&&!f.sender.previewsReady()&&f.closed==1);
+        f=new MacHistoryTransferTest();
+        f.sender=new MacInboxTransfer(true,"e".repeat(32));
+        check(f.advance()==PROGRESS&&f.advance()==PROGRESS&&f.advance()==VERIFY&&f.advance()==READY);
+        check(!f.sender.previewsReady());
+        f.sender=new MacInboxTransfer(true);
+        check(f.advance()==READY&&!f.sender.previewsReady());
+    }
     public static void main(String[] args)throws Exception{
+        previews();
         MacHistoryTransferTest f=new MacHistoryTransferTest();
         f.self=true;f.tail=true;f.photos=true;f.sender=new MacInboxTransfer(true,f.grant);
         check(f.advance()==PROGRESS&&f.tailProbes==0&&f.featureProbes==0&&f.plainProbes==0);

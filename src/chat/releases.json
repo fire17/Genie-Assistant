@@ -1,5 +1,21 @@
 [
   {
+    "version": 376,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "תצוגת המדיה שאושרה במק מתחילה מיד כשההיסטוריה זמינה ונשמרת בזמן עדכון הודעות טקסט"
+      ],
+      "en": [
+        "Start approved Mac media previews as soon as history is ready and keep them active while new texts arrive"
+      ]
+    }
+  },
+  {
     "version": 375,
     "stage": "development",
     "title": {
