@@ -109,7 +109,10 @@ func (p *pairing) migrate() bool {
 			return false
 		}
 	}
-	if p.SnapshotGrant != "" && (!deviceID.MatchString(p.SnapshotGrant) || p.androidID() == "") {
+	if len(p.ArchiveKey) != 0 && (len(p.ArchiveKey) != 32 || p.SnapshotGrant == "") {
+		return false
+	}
+	if p.SnapshotGrant != "" && (!deviceID.MatchString(p.SnapshotGrant) || p.androidID() == "" || p.SnapshotBlocked) {
 		return false
 	}
 	if p.DeviceHash == "" {
@@ -261,7 +264,7 @@ func (m *mailbox) changeMember(id string, promote bool) bool {
 		}
 	}
 	if primary || promote {
-		p.SnapshotGrant = ""
+		p.resetSnapshot()
 	}
 	if m.save(p) != nil {
 		return false

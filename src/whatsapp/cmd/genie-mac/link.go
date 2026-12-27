@@ -45,6 +45,8 @@ var unavailable = dict{"error": "unavailable"}
 type pairing struct {
 	Members                            []member
 	SnapshotGrant                      string `json:",omitempty"`
+	SnapshotBlocked                    bool   `json:",omitempty"`
+	ArchiveKey                         []byte `json:",omitempty"`
 	Organize                           bool
 	Cert, Private                      []byte
 	Address, Name, DeviceHash, Account string
@@ -133,7 +135,7 @@ func (m *mailbox) guardLink(raw []byte) bool {
 	migrate := len(p.Members) == 0
 	if migrate {
 		// A legacy record cannot authorize inbox replication.
-		p.SnapshotGrant = ""
+		p.resetSnapshot()
 	}
 	if !p.migrate() {
 		return false
@@ -280,11 +282,11 @@ func (m *mailbox) command(op, id string, data []byte) dict {
 	var conflicts []string
 	switch op {
 	case "phone.snapshotOn":
-		if id == "" || id != m.state.androidID() || !m.allowSnapshot(true) {
+		if id == "" || id != m.state.androidID() || !m.allowSnapshot(true, false) {
 			return unavailable
 		}
 	case "phone.snapshotOff":
-		if (id != "" && id != m.state.androidID()) || !m.allowSnapshot(false) {
+		if (id != "" && id != m.state.androidID()) || !m.allowSnapshot(false, false) {
 			return unavailable
 		}
 	case "phone.snapshotRead":
@@ -404,6 +406,7 @@ func (m *mailbox) command(op, id string, data []byte) dict {
 		m.incoming = photo{}
 	}
 	response := dict{"organize": m.shared() && m.state.Organize, "internet": m.state.Internet, "genieProfile": m.user, "conflicts": conflicts, "sharing": m.shared(), "lastSync": m.lastSync, "paired": m.state.linked(), "hasPrimary": m.state.DeviceHash != "", "adding": m.state.linked() && now.Before(m.until), "devices": m.roster(true), "profile": m.state.Name, "active": m.server != nil || m.state.Internet, "online": now.Sub(m.lastSeen) < 25*time.Second, "code": m.code, "approved": m.approved, "incoming": m.incoming.id, "queued": m.outgoing.id != ""}
+	response["snapshotBlocked"] = m.state.SnapshotBlocked
 	if m.state.SnapshotGrant != "" && m.state.androidID() != "" {
 		response["snapshotGrant"] = m.state.SnapshotGrant
 		if m.snapshot.rev != "" {
@@ -564,7 +567,7 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 		switch r.URL.Path {
 		case "/pull":
 			w.WriteHeader(204)
-		case "/snapshot", "/snapshot-stop":
+		case "/snapshot", "/snapshot-stop", "/snapshot-enable":
 			w.WriteHeader(http.StatusPreconditionFailed)
 		default:
 			deny()
@@ -572,7 +575,7 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 		return
 	}
 	switch r.URL.Path {
-	case "/snapshot", "/snapshot-stop":
+	case "/snapshot", "/snapshot-stop", "/snapshot-enable":
 		m.syncSnapshot(w, r, digest)
 	case "/offer":
 		m.propose(w, r, digest)

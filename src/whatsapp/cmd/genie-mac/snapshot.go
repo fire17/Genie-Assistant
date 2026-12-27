@@ -34,21 +34,43 @@ func (p pairing) androidID() string {
 	return p.Members[i].Summary.ID
 }
 
-// Caller holds m.mu. Never acknowledge a change that did not reach storage.
-func (m *mailbox) allowSnapshot(allow bool) bool {
+func (p *pairing) resetSnapshot() {
+	p.SnapshotGrant, p.ArchiveKey, p.SnapshotBlocked = "", nil, false
+}
+
+// Caller holds m.mu. Existing recent-only approvals never acquire history
+// permission by probing, restarting or migrating from an older release.
+func (m *mailbox) allowSnapshot(allow, history bool) bool {
 	p := m.state
-	if allow == (p.SnapshotGrant != "") {
-		return true
-	}
-	p.SnapshotGrant = ""
 	if allow {
-		p.SnapshotGrant = snapshotID()
+		if p.androidID() == "" || p.SnapshotBlocked && !history {
+			return false
+		}
+		if p.SnapshotGrant != "" && (!history || len(p.ArchiveKey) == 32) {
+			return true
+		}
+		if p.SnapshotGrant == "" {
+			p.SnapshotGrant = snapshotID()
+		}
+		p.SnapshotBlocked = false
+		if history {
+			p.ArchiveKey = make([]byte, 32)
+			rand.Read(p.ArchiveKey)
+		}
+	} else {
+		if p.SnapshotBlocked || p.androidID() == "" {
+			return true
+		}
+		p.resetSnapshot()
+		p.SnapshotBlocked = true
 	}
 	if m.save(p) != nil {
 		return false
 	}
+	if m.state.SnapshotGrant != p.SnapshotGrant {
+		m.snapshot = inboxSnapshot{}
+	}
 	m.state = p
-	m.snapshot = inboxSnapshot{}
 	return true
 }
 
@@ -57,11 +79,16 @@ func (m *mailbox) syncSnapshot(w http.ResponseWriter, r *http.Request, digest st
 		w.WriteHeader(http.StatusPreconditionFailed)
 		return
 	}
-	if r.URL.Path == "/snapshot-stop" {
+	// Only the paired native phone sends /snapshot-enable, once per fresh
+	// approval during pairing or a deliberate re-enable on that phone.
+	enable := r.URL.Path == "/snapshot-enable"
+	if enable || r.URL.Path == "/snapshot-stop" {
 		if r.ContentLength != 0 {
 			w.WriteHeader(http.StatusBadRequest)
-		} else if !m.allowSnapshot(false) {
+		} else if !m.allowSnapshot(enable, enable) {
 			w.WriteHeader(http.StatusServiceUnavailable)
+		} else if enable {
+			io.WriteString(w, m.state.SnapshotGrant)
 		} else {
 			w.WriteHeader(http.StatusNoContent)
 		}

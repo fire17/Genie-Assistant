@@ -5219,11 +5219,11 @@
             },
             {
               "id": "R-MAC-SNAPSHOT-WIRE",
-              "request": "Receive a read-only phone inbox on the Mac over a trusted local or internet link. Bind access to the approved primary Android device and stop sharing on request or removal.",
-              "progress": 89,
+              "request": "Receive a read-only primary Android inbox on the personal Mac after approval on the phone without a second sync step on Mac. Support trusted local and internet links. Stop access on request or removal.",
+              "progress": 92,
               "quality": "test",
               "priority": 1,
-              "note": "The Mac worker accepts recent WhatsApp text from the primary phone after a separate grant. Synthetic checks covered both transports, restart, strict replacement limits, secondary devices, expired permissions and revocation during upload. Only the grant persists in the worker. Confirm encrypted offline viewing and synchronization on paired hardware. Other sources and full history remain open."
+              "note": "The Mac worker accepts explicit primary phone approval during pairing or on an older link. Ordinary probes cannot grant access. Approval for recent text alone cannot silently expand to history. Synthetic checks cover restart, stale probes, secondary and browser denial, reapproval and stop during upload. Confirm the approval flow and offline viewing on paired hardware."
             }
           ]
         }

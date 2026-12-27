@@ -110,6 +110,8 @@ func TestSnapshotInternetScope(t *testing.T) {
 	frame(host, "snapshot", "", "403")
 	frame(browser, "snapshot", "", "403")
 	frame(second, "snapshot", "", "412")
+	frame(second, "snapshot-enable", "", "412")
+	frame(browser, "snapshot-enable", "", "403")
 	roster := m.command("phone.directory", "", profile(host, "mac"))["devices"].([]directoryRow)
 	for _, id := range []string{"", host[:32], roster[2].ID, roster[3].ID} {
 		if m.command("phone.snapshotOn", id, nil)["error"] == nil {
@@ -191,7 +193,10 @@ func TestSnapshotInternetScope(t *testing.T) {
 	if m.command("phone.status", "", nil)["snapshotGrant"] != nil || m.snapshot.raw != nil {
 		t.Fatal("stop retained data")
 	}
-	next := m.command("phone.snapshotOn", phone[:32], nil)["snapshotGrant"].(string)
+	if m.command("phone.snapshotOn", phone[:32], nil)["error"] == nil {
+		t.Fatal("stale Mac activation after explicit stop")
+	}
+	next := frame(phone, "snapshot-enable", "", "200")
 	if grant == next {
 		t.Fatal("grant reused")
 	}
@@ -202,6 +207,7 @@ func TestSnapshotInternetScope(t *testing.T) {
 		t.Fatal("promotion")
 	}
 	frame(second, "snapshot", "", "412")
+	frame(browser, "snapshot-enable", "", "403")
 	frame(phone, "snapshot", "", "403")
 	if m.command("phone.snapshotRead", next, nil)["error"] == nil {
 		t.Fatal("old grant after promotion")
@@ -250,7 +256,14 @@ func TestSnapshotLANRevocation(t *testing.T) {
 		t.Fatal("out-of-order upload")
 	}
 	m.command("phone.snapshotOff", "", nil)
-	next := start()
+	r := httptest.NewRequest("POST", "https://127.0.0.1:1234/snapshot-enable", nil)
+	r.Header.Set("Authorization", "Bearer "+hex.EncodeToString(token))
+	w := httptest.NewRecorder()
+	m.ServeHTTP(w, r)
+	next := w.Body.String()
+	if w.Code != 200 || next == g || !deviceID.MatchString(next) {
+		t.Fatal("reapproval")
+	}
 	fresh := testSnapshot(next)
 	if post(strings.NewReader(fresh), len(fresh)).Code != 204 {
 		t.Fatal("new grant blocked")
@@ -263,5 +276,50 @@ func TestSnapshotLANRevocation(t *testing.T) {
 	m.command("phone.unlink", "", nil)
 	if m.snapshot.raw != nil || m.state.SnapshotGrant != "" || m.command("phone.snapshotRead", next, nil)["error"] == nil {
 		t.Fatal("unlink")
+	}
+}
+
+func TestSnapshotEnableBeforeDirectory(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "phone.json")
+	m := &mailbox{file: file}
+	defer func() { m.stop() }()
+	key := make([]byte, 32)
+	host, phone := strings.Repeat("e", 64), strings.Repeat("1", 64)
+	request := func(path, body, want string) string {
+		t.Helper()
+		raw := m.remote(input{Op: "phone.frame", ID: host, JID: phone, Text: path, Bytes: []byte(body)})["bytes"].([]byte)
+		code, data, ok := strings.Cut(string(raw), "\n")
+		if !ok || code != want {
+			t.Fatalf("%s: got %q, want %q", path, code, want)
+		}
+		return data
+	}
+	restart := func() dict { m.stop(); m = &mailbox{file: file}; return m.command("phone.guard", "", key) }
+	if !m.guardLink(key) || m.command("phone.internet", host, key)["qr"] == nil {
+		t.Fatal("setup")
+	}
+	request("snapshot-enable", "", "403")
+	m.command("phone.approve", request("request", "", "200"), nil)
+	request("confirm", "Fixture", "200")
+	request("snapshot", "", "412")
+	g := request("snapshot-enable", "", "200")
+	if !deviceID.MatchString(g) || request("snapshot", "", "200") != g || len(m.state.ArchiveKey) != 32 {
+		t.Fatal("approval")
+	}
+	key1 := m.state.ArchiveKey
+	if state := restart(); state["snapshotGrant"] != g || state["snapshotBlocked"] != false || request("snapshot-enable", "", "200") != g || !bytes.Equal(key1, m.state.ArchiveKey) {
+		t.Fatal("idempotency")
+	}
+	m.command("phone.snapshotOff", m.state.androidID(), nil)
+	if state := restart(); state["snapshotBlocked"] != true || state["snapshotGrant"] != nil || len(m.state.ArchiveKey) != 0 {
+		t.Fatal("stop")
+	}
+	request("snapshot", "", "412")
+	if request("snapshot-enable", "", "200") == g || bytes.Equal(m.state.ArchiveKey, key1) {
+		t.Fatal("stale grant")
+	}
+	request("snapshot-stop", "", "204")
+	if state := restart(); state["snapshotBlocked"] != true || state["snapshotGrant"] != nil || len(m.state.ArchiveKey) != 0 {
+		t.Fatal("phone stop")
 	}
 }

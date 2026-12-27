@@ -1502,7 +1502,7 @@ Rank 4 · P1 · 0/2 done · 34% complete · 0/2 good or verified
 
 ### My connections and independent devices
 
-Rank 2 · P0 · 0/7 done · 73% complete · 0/7 good or verified
+Rank 2 · P0 · 0/7 done · 74% complete · 0/7 good or verified
 
 - [ ] **R-CONNECTION-ROSTER · P1 · #2 · 68% · Needs testing** — Show the same My connections dashboard from Android, iPhone and Mac. Support multiple phones of each kind and multiple Macs. Distinguish a linked device from a usable service and identify the current device and account.
   - The Mac hosts a bounded device list with explicit approval and per-device removal. Android and web clients can display several Mac rosters, grouped by device or service. Offline entries keep report time and available account aliases. A shared multi-Mac account registry, detailed account selection and full provider coverage are pending.
@@ -1516,5 +1516,5 @@ Rank 2 · P0 · 0/7 done · 73% complete · 0/7 good or verified
   - Saved Mac links survive relaunch. Encrypted recent WhatsApp texts reopen without a reachable phone under the same grant. Separate local provider sessions remain responsible for live use. Native restart and connection retry tests passed. Longer disconnects, reconciliation of edits, broader history, SIM dependencies and physical phone-off testing remain.
 - [ ] **R-CONNECTION-NETWORK · P0 · #1 · 91% · Needs testing** — Pair across networks without a Wi-Fi password. Keep any future Wi-Fi sharing separate and off by default.
   - LAN and relayed protocols use their own device keys. Wi-Fi credentials are neither collected nor exchanged. Browser scope is restricted to service status. Local transport checks passed. Confirm over separate physical networks.
-- [ ] **R-MAC-SNAPSHOT-WIRE · P1 · #7 · 89% · Needs testing** — Receive a read-only phone inbox on the Mac over a trusted local or internet link. Bind access to the approved primary Android device and stop sharing on request or removal.
-  - The Mac worker accepts recent WhatsApp text from the primary phone after a separate grant. Synthetic checks covered both transports, restart, strict replacement limits, secondary devices, expired permissions and revocation during upload. Only the grant persists in the worker. Confirm encrypted offline viewing and synchronization on paired hardware. Other sources and full history remain open.
+- [ ] **R-MAC-SNAPSHOT-WIRE · P1 · #7 · 92% · Needs testing** — Receive a read-only primary Android inbox on the personal Mac after approval on the phone without a second sync step on Mac. Support trusted local and internet links. Stop access on request or removal.
+  - The Mac worker accepts explicit primary phone approval during pairing or on an older link. Ordinary probes cannot grant access. Approval for recent text alone cannot silently expand to history. Synthetic checks cover restart, stale probes, secondary and browser denial, reapproval and stop during upload. Confirm the approval flow and offline viewing on paired hardware.
