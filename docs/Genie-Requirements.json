@@ -5346,6 +5346,14 @@
               "note": "A prior phone transfer and Mac restart retained totals. Encrypted pages now update the ordered indexes after commit. Tests pass for interrupted transfer, interleaved arrivals, overlap, older pages, stale replay, newest previews, write rollback and privacy reset. Physical checks remain for revocation while offline and interrupted writes."
             },
             {
+              "id": "R-MAC-JERRY",
+              "request": "Open the installed Jerry for Mac from the cat in the Genie inbox. Keep voice activation inside Jerry and explain missing or invalid installations.",
+              "progress": 83,
+              "quality": "test",
+              "priority": 0,
+              "note": "The native button opens only the expected user Applications bundle after a click. Tests cover a local ad-hoc signature, wrong identity, unsafe permissions, symlinks and tampering. The integrity check does not establish publisher identity. Verify the button in the integrated sidebar and app handoff."
+            },
+            {
               "id": "R-PWA-MAC-PAIR",
               "request": "Scan the dedicated iPhone or browser QR inside Genie, compare the six digits and approve once on the phone. Link only the device and service directory. Keep saved links usable.",
               "progress": 94,
