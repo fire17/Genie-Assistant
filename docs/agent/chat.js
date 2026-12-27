@@ -1,6 +1,6 @@
 import {setup} from './compose.js'
 import {restore,remember,forget,persist,suspend} from './remember.js'
-import {invitation,channel} from './transport.js?contact=1'
+import {invitation,channel} from './transport.js?contact=2'
 
 const contactAddress=()=>location.pathname==='/agent/index.html'&&/^#chat=([a-f0-9]{64})\.([0-9]{13})$/.exec(location.hash)
 const address=contactAddress()
@@ -180,6 +180,7 @@ function mark(key,text){
 }
 const ui={
   status,end:reset,commit,
+  stage(text){$('access').textContent=text},
   async ready(media,identity){
     const session=active
     if(keep){
@@ -274,6 +275,7 @@ $('reply').onkeydown=e=>{
   }
 }
 addEventListener('online',()=>active?.start())
+document.addEventListener('visibilitychange',()=>active?.resume())
 addEventListener('pagehide',()=>reset('Session ended.',true))
 async function boot(){
   reset(permitted?'':'Open the original Genie browser page directly in a secure browser with WebAssembly and WebSockets.')

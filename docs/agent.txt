@@ -51,10 +51,13 @@ Browser steps
    form at https://assistant.akeyo.io/agent/index.html supports automatic
    entry of the supplied line where permitted. Respect host restrictions.
    Keep the same tab open.
-   For both routes wait for “Connected to phone”. Finding the phone
-   is not a submitted request. If Retry appears, retry once in this tab.
-   If still waiting, report the exact status without the invitation. An
-   existing pending attempt in this tab already retries automatically.
+   For both routes wait for “Connected to phone”. If the page is still
+   waiting after 15 seconds, report the exact delivery stage and status
+   shown below the Genie Chat heading. Omit the address and invitation.
+   Keep the same tab open during automatic retries. If Retry appears,
+   retry once in this tab. A pending request is not a confirmed chat.
+   If the browser reports a network restriction, describe it accurately.
+   Do not ask the user to re-enter an invitation to fix network access.
    If the user sent a replacement and the previous request was never sent,
    cancel the old attempt before entering the replacement.
 3. Tell the user when connected. Keep this tab open. While the task is

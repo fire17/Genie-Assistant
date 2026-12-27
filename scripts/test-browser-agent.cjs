@@ -13,7 +13,7 @@ const remember=expiry||process.argv.includes('--remember')
 const relay=published||process.argv.includes('--relay')
 if(expiry&&relay)throw Error('Use --expiry with the offline fixture only')
 const apple=process.argv.includes('--webkit')
-const files=['agent/index.html','agent/chat.js','agent/style.css','agent/transport.js','agent/media.js','agent/remember.js','agent/compose.js','device/irohman_web.js','device/irohman_web_bg.wasm']
+const files=['agent/index.html','agent/chat.js','agent/style.css','agent/transport.js','agent/media.js','agent/remember.js','agent/compose.js','device/irohman_web.js','iphone/irohman_web.js','device/irohman_web_bg.wasm']
 const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
 const server=http.createServer((req,res)=>{
   const pathname=req.url.split('?')[0]
@@ -29,7 +29,7 @@ const server=http.createServer((req,res)=>{
   }
   if(!files.includes(file)){res.statusCode=404;return res.end()}
   res.setHeader('Content-Type',({html:'text/html',js:'text/javascript',css:'text/css',wasm:'application/wasm'})[file.split('.').pop()])
-  if(!relay&&file==='device/irohman_web.js')return res.end(mock)
+  if(!relay&&file.endsWith('/irohman_web.js'))return res.end(mock)
   res.end(fs.readFileSync(path.join(root,'docs',file)))
 })
 
@@ -112,6 +112,23 @@ async function test(){
     await guest.setViewportSize({width:375,height:720})
     guest.setDefaultTimeout(relay?95000:10000)
     guest.on('pageerror',()=>errors++)
+    // Some browser stacks reject absolute DNS names for TLS. Test the
+    // guest independently of the phone's relay implementation.
+    if(relay)await guest.addInitScript(()=>{
+      const Socket=window.WebSocket
+      window.guestSockets={standard:0,dotted:0}
+      window.WebSocket=class extends Socket{
+        constructor(url,...args){
+          const dest=new URL(url)
+          if(dest.hostname.endsWith('.')){
+            window.guestSockets.dotted++
+            throw new Error('Trailing dot not supported')
+          }
+          if(dest.protocol==='wss:'&&dest.hostname.endsWith('.relay.n0.iroh.link'))window.guestSockets.standard++
+          super(url,...args)
+        }
+      }
+    })
     // No local host service or downloadable helper is available to this page.
     await guest.route('**/*',route=>{
       const url=new URL(route.request().url())
@@ -210,11 +227,17 @@ async function test(){
     const connected=()=>guest.getByText('Connected to phone',{exact:true}).waitFor()
     if(!relay){
       await guest.getByText('Phone not reached yet · retrying in 4s',{exact:true}).waitFor()
+      assert.equal(await guest.innerText('#access'),'No request sent to the phone yet')
       assert.equal(await phone.evaluate(()=>link.peers.size),0)
+      if(contact){
+        await guest.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
+        await guest.locator('#chat').waitFor({timeout:3000})
+      }
     }
     await connected()
     assert.equal(await phone.evaluate(()=>peer().name),contact?'Browser agent':'Nova')
     if(relay){
+      assert.ok(await guest.evaluate(()=>guestSockets.standard>0&&guestSockets.dotted===0))
       phase='independent browser cannot replay a used invitation'
       const other=await browser.newPage()
       try{
@@ -333,7 +356,7 @@ async function test(){
       phase='synthetic voice'
       await click('mic')
       await guest.locator('#capture').waitFor()
-      await guest.waitForFunction(()=>document.querySelector('#elapsed').textContent.includes(':01'))
+      await guest.waitForFunction(()=>/● (?!0:00)\d+:\d{2}/.test(document.querySelector('#elapsed').textContent))
       await click('finishRecord')
       await guest.locator('#preview audio').waitFor()
       await click('share')

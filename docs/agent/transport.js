@@ -40,13 +40,25 @@ async function write(io,message){
 
 let transport
 async function load(){
-  const mod=await import('../device/irohman_web.js')
+  // Use the shared browser binding. It canonicalizes the relay's
+  // absolute DNS name for HTTPS and WebSocket certificate matching.
+  // Both bindings use the same Iroh WASM, TLS and endpoint checks.
+  const mod=await import('../iphone/irohman_web.js')
   await mod.default()
   return mod
 }
 
 export function channel(ticket,name,ui,resume=null){
   const hello=id(),seen=new Set(),pending=new Map()
+  // Keep the furthest confirmed stage across retries. A later failed lookup
+  // must not turn a possibly delivered request into "never sent".
+  let writing=false,written=false,waitingForRoute=false
+  function stage(){
+    if(paired)return
+    ui.stage(written?'Request sent · waiting for the phone to confirm':
+      writing?'Phone reached · request delivery unknown':
+      'No request sent to the phone yet')
+  }
   let secret=resume?.secret,ep,current,reconnect,expires,closed=false,paired=!!resume,failures=0
   for(const key of resume?.seen||[])if(valid(key))seen.add(key)
   function disconnect(c){
@@ -82,6 +94,8 @@ export function channel(ticket,name,ui,resume=null){
     // claim. Never replay a rejected hello or start a competing session.
     if(c.dialing&&ep){ep.close();ep=null}
     const beforeHello=!paired&&!c.sent
+    waitingForRoute=beforeHello&&!writing&&failures<6
+    stage()
     if((paired&&failures<8)||(beforeHello&&failures<6)||(!paired&&c.unconfirmed&&failures<2)){
       const delay=paired?Math.min(120000,1500*2**failures):Math.min(10000,1000*2**failures)
       failures++
@@ -191,6 +205,8 @@ export function channel(ticket,name,ui,resume=null){
   async function start(){
     if(closed||current)return
     clearTimeout(reconnect)
+    waitingForRoute=false
+    stage()
     const c=current={tail:Promise.resolve(),ready:false}
     const attempt=failures?' · attempt '+(failures+1):''
     ui.status(paired?'Reconnecting…':'Loading the chat engine…'+attempt)
@@ -206,17 +222,21 @@ export function channel(ticket,name,ui,resume=null){
         ep=bound
       }
       c.dialing=true
-      if(!paired)ui.status('Finding the phone · request not sent yet'+attempt)
+      if(!paired)ui.status((writing?'Reconnecting to confirm delivery':'Finding the phone')+attempt)
       const io=await bounded(ep.connect(ticket.node,protocol),paired?20000:12000,true)
       if(current!==c){io.close();return}
       c.dialing=false
       c.io=io
       if(io.remoteId()!==ticket.node||io.alpn()!==protocol)throw Error('peer')
+      writing=true
       c.sent=true
+      stage()
       await send(c,{kind:'hello',v:1,media:1,stream:media.pack?1:undefined,id:hello,claim:ticket.claim,contact:ticket.contact,
         greeting:'Connected in a browser tab. I can reply here while my session is active.',
         profile:{name,scope:'agent',via:'monitor',harness:'Browser',device:'Browser tab',about:'Browser chat while this session is active.'}})
       if(current!==c)return
+      written=true
+      stage()
       if(!paired)ui.status('Phone reached · waiting for confirmation…')
       const first=await bounded(read(io),12000,false,()=>{c.unconfirmed=true})
       if(current!==c)return
@@ -243,7 +263,11 @@ export function channel(ticket,name,ui,resume=null){
     close()
     ui.end('Pairing timed out. Check your phone before creating another invitation.')
   },300000)
-  return {start,close,attach,reply(text){
+  return {start,close,attach,resume(){
+    // A sleeping browser can throttle timers. Expedite only a pending
+    // lookup, never a denied request or an established conversation.
+    if(waitingForRoute&&!document.hidden)start()
+  },reply(text){
     const c=current
     if(!c?.ready||!text.trim()||text.length>65536||pending.size>=16)return false
     const key=id()
