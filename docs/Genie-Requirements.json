@@ -3713,11 +3713,11 @@
             },
             {
               "id": "R-IOS-LIQUID",
-              "request": "Use clear Liquid Glass by default on iPhone. Match the dark reference with a floating dock that refracts actual photos and letters as they scroll slowly under its curved edges, drag selection, a collapsing title and consistent conversation and menu styling. Keep the previous Frosted appearance and Classic as persistent choices.",
-              "progress": 95,
+              "request": "Use clear Liquid Glass by default on iPhone. Match the dark reference with a floating dock that refracts actual photos and letters as they scroll slowly under its curved edges, a moving optical lens and highlights that follow the finger during tab drags, a collapsing title and consistent conversation and menu styling. Keep the previous Frosted appearance and Classic as persistent choices.",
+              "progress": 96,
               "quality": "test",
               "priority": 1,
-              "note": "Web 26. Refraction uses the scrolling layer with a geometry map, without copying chat data. WebKit and Chrome checked painted edges after a late safe inset, rotation, RTL and LTR, drag cancellation, reduced motion, last-row clearance and all three saved choices. Both installed paths upgraded from Web 25 in WebKit with one change notice. Physical iPhone motion and touch fidelity remain to be checked. This is a web material."
+              "note": "Web 27. WebKit initially left the drag effect unpainted when its filter graph changed mid-gesture. A fixed graph now shifts a second precomputed lens. Pixel checks with tab artwork hidden passed in WebKit and Chrome at two drag positions and on cancellation. Both engines also passed edge refraction, reduced motion, rotation, RTL and LTR, last-row clearance and appearance persistence. Compare slow scrolling and drag feel with the reference on a physical iPhone before considering fidelity verified."
             },
             {
               "id": "R-IOS-SHARE",

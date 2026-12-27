@@ -80,6 +80,8 @@ async function run(b,rtl){
  await p.mouse.move(...to,{steps:7});
  assert.equal(await tab('chat').getAttribute('aria-current'),'page');
  assert(await tab('calls').evaluate(e=>e.hasAttribute('data-hovered')));
+ await tick();
+ assert.equal(await lens.locator('[result=lift]').evaluate(el=>el.scale.baseVal>0),!rtl,'respect reduced motion');
  await p.mouse.up();await at('calls');
  await p.mouse.move(...to);await p.mouse.down();await p.mouse.move(...from,{steps:6});
  await p.mouse.move(from[0],from[1]-90);await p.mouse.up();await at('calls');
@@ -114,6 +116,49 @@ async function run(b,rtl){
  assert.deepEqual(errors,[]);
  await p.close()
 }
+// Keep the tab controls interactive but hide their paint. The only change
+// in these frames should be a second, moving refraction of the real stripes.
+async function movingLens(p,tick,shot){
+ const tabs=p.locator('#appDock');
+ const key=await tabs.locator('[data-dock=chat]').boundingBox();
+ const y=key.y+key.height/2;
+ const hidden=await p.addStyleTag({content:'#appDock{opacity:0!important}'});
+ await tick();
+ const rest=await shot(),offset=p.locator('filter feOffset[result="track"]');
+ await p.mouse.move(key.x+key.width/2,y);
+ await p.mouse.down();
+ async function dragTo(x){
+  await p.mouse.move(x,y,{steps:3});await tick();
+  await offset.waitFor({state:'attached'});
+  const width=await offset.evaluate(el=>Number(el.previousElementSibling.getAttribute('width')));
+  const dx=await offset.evaluate(el=>Number(el.getAttribute('dx'))+Number(el.getAttribute('x')));
+  assert(Math.abs(dx+width/2-x)<2,'the optical centre tracks the pointer');
+  return shot()
+ }
+ const left=await dragTo(145),right=await dragTo(255);
+ await p.mouse.move(255,y-110);await p.mouse.up();await tick();
+ assert.equal(await p.locator('filter [result=lift]').evaluate(el=>el.scale.baseVal),0);
+ const release=await shot();
+ const deltas=await p.evaluate(async frames=>{
+  const [base,...moved]=await Promise.all(frames.map(async data=>{
+   const img=new Image();img.src='data:image/png;base64,'+data;await img.decode();
+   const canvas=document.createElement('canvas');canvas.width=390;canvas.height=100;
+   const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,390,100);
+   return ctx.getImageData(0,0,390,100).data
+  }));
+  function delta(data,cx){
+   let sum=0;
+   for(let i=0;i<100;i++)for(let x=cx-28;x<cx+28;x++){
+    const j=4*(i*390+x)+2;sum+=Math.abs(base[j]-data[j])
+   }
+   return sum/5600
+  }
+  return moved.flatMap(m=>[delta(m,145),delta(m,255)])
+ },[rest,left,right,release]);
+ const [l1,r1,l2,r2,l3,r3]=deltas;
+ assert(l1>3&&r2>3&&r1<1&&l2<1&&l3<1&&r3<1,'moving refraction and cancellation '+deltas);
+ await hidden.evaluate(e=>e.remove())
+}
 // A late safe-area change once left the old SVG region in WebKit's
 // compositor even though the DOM reported the right bounds. Compare
 // the painted edges against the same dock with displacement disabled.
@@ -129,6 +174,7 @@ async function paintedLens(p,tick){
  });
  await tick();await p.waitForTimeout(300);
  const shot=async()=>(await p.screenshot({clip:{x:0,y:744,width:390,height:100}})).toString('base64');
+ await movingLens(p,tick,shot);
  const bent=await shot();
  await p.locator('#inbox').evaluate(el=>el.style.filter='none');
  await tick();

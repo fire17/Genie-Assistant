@@ -44,9 +44,20 @@ const iphoneAppearance=(()=>{
   const current=tabs.querySelector('button[aria-current=page]');
   if(current?.offsetWidth)highlight(current)
  }
+ // Update the moving map once per frame. The light moves across the
+ // curved rim with the finger, in physical coordinates in both directions.
+ let paint=0;
+ function track(d){
+  paint=0;
+  if(drag!==d||!d.sliding||look!=='liquid'||reduce.matches)return;
+  optics.move(d.center);
+  tabs.style.setProperty('--glint-x',d.light+'%')
+ }
  function clear(){
   const d=drag;if(!d)return;
   drag=null;
+  if(paint){cancelAnimationFrame(paint);paint=0}
+  optics.move(null);tabs.style.removeProperty('--glint-x');
   delete tabs.dataset.sliding;
   for(const el of d.keys)el.removeAttribute('data-hovered');
   if(d.key.hasPointerCapture(d.id))d.key.releasePointerCapture(d.id);
@@ -72,7 +83,12 @@ const iphoneAppearance=(()=>{
   const closest=d.slots.reduce((best,v,i)=>Math.abs(v-x)<Math.abs(d.slots[best]-x)?i:best,0);
   d.over=d.keys[closest];
   d.keys.forEach(el=>el.toggleAttribute('data-hovered',el===d.over));
-  highlight(d.over,reduce.matches?d.over.offsetLeft:x-d.over.offsetWidth/2)
+  highlight(d.over,reduce.matches?d.over.offsetLeft:x-d.over.offsetWidth/2);
+  if(look==='liquid'&&!reduce.matches){
+   d.center=x;
+   d.light=Math.round(18+64*(1-x/d.rect.width*d.scale));
+   if(!paint)paint=requestAnimationFrame(()=>track(d))
+  }
  });
  tabs.addEventListener('pointerup',e=>{
   const d=drag;if(!d||d.id!==e.pointerId)return;

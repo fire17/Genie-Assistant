@@ -1,5 +1,13 @@
 [
   {
+    "version": 27,
+    "title": {"he":"זכוכית בתנועה באייפון","en":"Liquid Glass in motion on iPhone"},
+    "changes": {
+      "he":["נסו לגלול לאט ולגרור אצבע בין הלשוניות. שולי הזכוכית מעקלים את התוכן והעדשה נעה עם האצבע. הרימו אותה כדי לעבור ללשונית או החליקו למעלה לביטול."],
+      "en":["Scroll slowly to see the curved glass edges. Drag across the tabs to move the lens, then lift to switch tabs or slide up to cancel."]
+    }
+  },
+  {
     "version": 26,
     "title": {"he":"דוק שקוף באייפון","en":"Clear glass on iPhone"},
     "changes": {

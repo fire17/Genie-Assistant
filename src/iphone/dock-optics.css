@@ -13,7 +13,7 @@
  left:calc(var(--device-left) + var(--glass-side) * var(--ratio));
  right:calc(var(--device-right) + var(--glass-side) * var(--ratio));
  background:linear-gradient(180deg,#ffffff0b,transparent 33%,#0001 76%,#ffffff06),
-   linear-gradient(to right,#3434374f,#27272ab3 19%,#29292bc6 54%,#262628b3 82%,#3434374f);
+   linear-gradient(to right,#29292d45,#1c1c2085 19%,#22222699 54%,#1c1c2085 82%,#29292d45);
  box-shadow:inset 0 1px .7px #fff3,inset 0 -.8px 1px #fff2,inset .8px 0 .8px #fff2,inset -.8px 0 .8px #fff2,0 3px 10px #0003;
  -webkit-backdrop-filter:blur(1px) saturate(120%);backdrop-filter:blur(1px) saturate(120%)
 }
@@ -22,7 +22,10 @@
  box-shadow:inset 0 .7px 1px #fff1,0 1px 2px #0001
 }
 #stage[data-liquid=liquid] #glass #appDock .dockTabs[data-sliding]:after{
- background:linear-gradient(160deg,#ffffff44,#ffffff08 55%,#ffffff26),#08080c42;
+ background:
+   radial-gradient(ellipse 52% 34% at var(--glint-x,35%) -5%,#ffffff96,transparent),
+   radial-gradient(ellipse 48% 31% at calc(100% - var(--glint-x,35%)) 106%,#b9edff7a,transparent),
+   linear-gradient(155deg,#ffffff28,#ffffff06 48%,#ffffff18),#08080c36;
  box-shadow:var(--lg-edge),inset 0 .6px .8px #fff8,0 4px 12px #0005
 }
 #stage[data-liquid=liquid] #glass #appDock button{color:#f7f7fa;text-shadow:0 .6px 2px #000c}

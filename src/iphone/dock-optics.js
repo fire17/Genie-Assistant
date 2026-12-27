@@ -12,19 +12,20 @@ function makeDockOptics(schedule){
   for(const [key,value] of Object.entries(attrs))el.setAttribute(key,value);
   return el
  };
- let active=null,geometry='',atlas=null,effect=null,failed=false;
- let sequence=0;
+ let active=null,geometry='',effect=null,failed=false;
+ const atlas=new Map();
+ let sequence=0,follow=null;
  solid.addEventListener('change',schedule);
  function reset(){
   active?.removeAttribute('data-dock-optics');
   active?.style.removeProperty('--dock-optics');
-  active=null;geometry='';effect?.remove();effect=null
+  follow=null;active=null;geometry='';effect?.remove();effect=null
  }
  // This tiny texture contains capsule geometry only. Its two channels are
- // lookup offsets along the normal. Near the rim the rate of change tends
- // to one, stretching the background. The centre has unit magnification.
+ // lookup offsets along the normal. The centre has unit magnification.
  function texture(w,h){
-  if(atlas?.w===w&&atlas.h===h)return atlas.url;
+  const size=w+'x'+h;
+  if(atlas.has(size))return atlas.get(size);
   const canvas=document.createElement('canvas'),q=2;
   canvas.width=w*q;canvas.height=h*q;
   const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(canvas.width,canvas.height);
@@ -35,7 +36,9 @@ function makeDockOptics(schedule){
     const u=(x+.5)/q,dx=u-Math.max(r,Math.min(w-r,u));
     const distance=Math.sqrt(dx*dx+dy*dy);
     if(distance>=r)continue;
-    const k=.46*255*distance/(r*r);
+    const t=distance/r;
+    // A shallow core and a steep rounded rim. Avoid a singularity at the centre.
+    const k=.45*255*t/(r*(1+Math.sqrt(1-t*t)));
     data[i]=127.5-dx*k;
     data[i+1]=127.5-dy*k;
     data[i+3]=255*Math.min(1,(r-distance)*q)
@@ -45,9 +48,10 @@ function makeDockOptics(schedule){
   const url=canvas.toDataURL();
   canvas.width=canvas.height=1;
   if(!url.startsWith('data:image/png'))throw Error('No lens texture');
-  atlas={w,h,url};return url
+  if(atlas.size>=4)atlas.delete(atlas.keys().next().value);
+  atlas.set(size,url);return url
  }
- function mount(surface,bounds){
+ function mount(surface,bounds,slot,origin){
   // WebKit can reuse a filter's old bounds when a safe inset arrives
   // late. Give each new geometry its own reference, even within a frame.
   const id='genie-dock-refraction-'+(++sequence);
@@ -66,6 +70,30 @@ function makeDockOptics(schedule){
     xChannelSelector:'R',yChannelSelector:'G',result:'bent'}),
    make('feGaussianBlur',{...bounds,in:'bent',stdDeviation:.49,edgeMode:'duplicate',result:'soft'}),
    make('feComposite',{...bounds,in:'soft',in2:'lens',operator:'in',result:'glass'}),merge);
+  // Translate a precomputed mask over the already refracted scene. Only
+  // the offset changes per drag frame. Never capture or clone inbox pixels.
+  const h=height-4,w=Math.min(width,Math.max(h,slot+4));
+  const thumb=make('feImage',{x:bounds.x,y:bounds.y+2,width:w,height:h,
+   preserveAspectRatio:'none',result:'thumb'});
+  thumb.setAttributeNS('http://www.w3.org/1999/xlink','href',texture(w,h));
+  const shift=make('feOffset',{...bounds,in:'thumb',dx:0,dy:0,result:'track'});
+  // WebKit caches the filter graph. Inserting a primitive mid-gesture
+  // can leave the lens invisible. Keep its geometry resident but neutral
+  // at rest. Moving the image wholly outside the filter can blank the page.
+  const lift=make('feDisplacementMap',{...bounds,in:'soft',in2:'track',scale:0,
+   xChannelSelector:'R',yChannelSelector:'G',result:'lift'});
+  merge.before(thumb,shift,lift,
+   make('feComposite',{...bounds,in:'lift',in2:'track',operator:'in',result:'floating'}));
+  merge.append(make('feMergeNode',{in:'floating'}));
+  let moving=false;
+  follow=center=>{
+   if(center==null){
+    if(moving){lift.setAttribute('scale',0);shift.setAttribute('dx',0);moving=false}
+    return
+   }
+   shift.setAttribute('dx',Math.max(0,Math.min(width-w,center+origin-w/2)).toFixed(1));
+   if(!moving){lift.setAttribute('scale',h*.38);moving=true}
+  };
   svg.append(filter);document.body.append(svg);effect=svg;
   active=surface;surface.setAttribute('data-dock-optics','');
   surface.style.setProperty('--dock-optics','url(#'+id+')')
@@ -85,11 +113,14 @@ function makeDockOptics(schedule){
   const width=Math.round(parseFloat(css.width)/scale),height=Math.round(parseFloat(css.height)/scale);
   if(!(x>=0&&y>=0&&width>=height&&width<=1200&&height>=32&&height<=88&&
    x+width<=surface.clientWidth+1&&y+height<=surface.clientHeight+1))return reset();
-  const key=[x,y,width,height].join('/');
+  const tabs=dock.querySelector('.dockTabs'),slot=tabs.querySelector('button[aria-current=page]')?.offsetWidth;
+  if(!slot)return reset();
+  const origin=(tabs.getBoundingClientRect().left-s.left)/scale-x;
+  const key=[x,y,width,height,slot,origin].join('/');
   if(active===surface&&geometry===key)return;
   reset();
-  try{mount(surface,{x,y,width,height});geometry=key}
+  try{mount(surface,{x,y,width,height},slot,origin);geometry=key}
   catch{failed=true;reset()}
  }
- return {sync,reset}
+ return {sync,reset,move:center=>follow?.(center)}
 }
