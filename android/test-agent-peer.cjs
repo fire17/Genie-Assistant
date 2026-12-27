@@ -100,7 +100,7 @@ async function voiceRoundTrip(p){
  await p.waitForFunction(()=>document.querySelector('.gcMine.gcVoice audio')?.currentTime>0)
 }
 
-async function run(browser,dir,recording=false){
+async function run(browser,dir,recording=false,photo=false){
  const rtl=dir==='rtl',label=(he,en)=>rtl?he:en;
  const p=await browser.newPage({viewport:{width:rtl?360:410,height:rtl?740:920},isMobile:true,hasTouch:true});
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(4200);
@@ -151,6 +151,23 @@ async function run(browser,dir,recording=false){
  await connect();await ready();await tap('.gcPrimary');
  assert(await p.evaluate(()=>window.copied!==window.previous));
  await p.evaluate(()=>window.greet());await checkPanel('chat');
+ if(photo){
+  assert.equal(await q('.gcReact svg').count(),0);
+  await p.evaluate(()=>window.audioChunks=[]);
+  await q('.gcEdit input').setInputFiles({name:'photo.jpg',mimeType:'image/jpeg',
+   buffer:require('node:fs').readFileSync(require.resolve('../docs/iphone/genie-chat-v1.jpg'))});
+  await p.waitForFunction(()=>document.querySelector('.gcFile img')?.naturalWidth>0);
+  assert.ok((await q('.gcFile img').boundingBox()).width>220);
+  await tap('.gcFile .gcSend:enabled');
+  await q('.gcMine .gcReceipt[data-status=delivered]').waitFor();
+  await p.waitForFunction(()=>document.querySelector('.gcMine .waPreview img')?.naturalWidth>0);
+  assert.equal(await q('.gcMine .genieMedia a').isVisible(),false);
+  assert.equal(await q('.gcTransfer').count(),0);
+  await tap('.gcMine .waPreview');await q('.geniePicture[open] img').waitFor();
+  await tap('.geniePicture button');await q('.geniePicture').waitFor({state:'detached'});
+  assert.equal(await p.evaluate(()=>window.writes.filter(x=>x==='begin').length),1);
+  assert.deepEqual(errors,[]);await p.context().close();return
+ }
  assert.equal(await text('.gcWho strong'),'Sample agent');
  assert.equal(await text('.gcWho .gcHealth'),label('מחובר','Connected'));
  assert.equal(await text('.gcWho small'),'Codex · Test Mac · Draft · Tester');
@@ -224,7 +241,18 @@ async function run(browser,dir,recording=false){
  assert.equal(await draft.inputValue(),'  Pending reply  ');
  assert.equal(await text('.gcQuotedNote bdi'),'↪ Sample greeting');
  await tap('.gcUnquote');
- const react=async()=>{await q('.gcBubble:not(.gcMine) .gcReact').first().tap();await q('.gcReactions button').first().tap()};
+ const react=async()=>{
+  const bubble=q('.gcBubble:not(.gcMine)').first();
+  await bubble.scrollIntoViewIfNeeded();
+  const badge=bubble.locator('.gcReact[data-reacted]');
+  if(await badge.count())await badge.tap();
+  else{
+   const box=await bubble.boundingBox();
+   await p.mouse.move(box.x+box.width/2,box.y+box.height/2);await p.mouse.down();
+   await q('.gcReactions .reactionRail').waitFor();await p.mouse.up()
+  }
+  await q('.gcReactions button').first().tap()
+ };
  const message='.gcMessageReceipt',reaction='.gcReactionReceipt';
  const confirm=async(kind,status,expected)=>{
   const sel=kind==='text'?message:reaction;
@@ -343,6 +371,7 @@ async function run(browser,dir,recording=false){
  const browser=await chromium.launch({channel:'chrome'});
  try{
   for(const dir of ['ltr','rtl']){await run(browser,dir,true);await run(browser,dir)}
-  console.log('Agent pairing, profiles, text and reaction receipts, offline sends, revocation and private provider codes passed in both directions')
+  for(const dir of ['ltr','rtl'])await run(browser,dir,false,true);
+  console.log('Agent photo preview, full screen, pairing, profiles, text and reaction receipts, offline sends, revocation and private provider codes passed in both directions')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -97,8 +97,9 @@ export function channel(ticket,name,ui,resume=null){
   async function upload(c,job){
     clearTimeout(job.timer)
     for(let offset=0;offset<job.file.size;offset+=media.chunk){
-      const bytes=new Uint8Array(await job.file.slice(offset,offset+media.chunk).arrayBuffer())
+      const bytes=new Uint8Array(await bounded(job.file.slice(offset,offset+media.chunk).arrayBuffer(),15000))
       if(c.upload!==job||current!==c)return
+      if(bytes.length!==Math.min(media.chunk,job.file.size-offset))throw Error('incomplete')
       await send(c,{kind:'part',id:job.id,data:media.encode(bytes)})
       ui.progress(job.id,Math.floor(100*(offset+bytes.length)/job.file.size))
     }

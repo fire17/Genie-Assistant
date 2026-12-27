@@ -11,7 +11,7 @@ window.agentPeer=(()=>{
  const link=createChatLink({changed,design:(p,m)=>realtime.receive(p,m),reading:p=>!window.geniePrivacy?.incognito()&&view==='chat'&&person===p&&pane.querySelector('.gcStream')?.latest?.following(),expired:()=>fail(true),failed:()=>fail(false)});
  const realtime=createRealtime(link,p=>open(row(p)),()=>pane.querySelector('.gcStream')?.latest?.refresh());
  window.genieRealtime={open:realtime.open,back:realtime.back,syncPage:realtime.syncPage,fieldOptions:realtime.fieldOptions,leaveField:realtime.leaveField,attachField:realtime.attachField};
- let person=null,view='',scope,epoch=0,line='',recording,track,url;
+ let person=null,view='',scope,epoch=0,line='',recording,track;
  const draftTimes=new WeakMap(),drafts=new Map(),pendingRefresh=new Map(),voiceDrafts=new WeakMap();
  function forgetVoice(p){
   clearTimeout(voiceDrafts.get(p)?.timer);voiceDrafts.delete(p)
@@ -99,6 +99,9 @@ window.agentPeer=(()=>{
  }
  function back(){
   if(pane.hidden)return false;
+  const viewer=pane.querySelector('.geniePicture[open]');
+  if(viewer){viewer.close();return true}
+  if(dismissReactions())return true;
   const attachments=pane.querySelector('.chatAttachMask');
   if(attachments){attachments.dismiss();return true}
   if(pane.querySelector('#emojis')&&window.genieEmoji.back())return true;
@@ -142,6 +145,13 @@ window.agentPeer=(()=>{
  });
  function changed(p,event,target){
   if(p&&['online','removed','offline'].includes(event))realtime.status(p,event);
+  if(event==='transfer'){
+   if(person===p&&view==='chat'){
+    const entry=timelineRows.get(pane.querySelector('.gcStream'))?.get(target.id);
+    if(entry?.post===target)updatePost(entry,link.online(p))
+   }
+   return
+  }
   if(event==='subagents'){
    trees.update(p,target);
    if(view==='profile'&&person===p&&!document.hidden){
@@ -154,7 +164,7 @@ window.agentPeer=(()=>{
   if(event==='removed')trees.remove(p);
   if(p?.scope==='agent'){
    window.genieLab?.refresh();
-   if(['text','voice','removed'].includes(event))window.genieSourceAlerts?.agent(p,event,
+   if(['text','voice','media','removed'].includes(event))window.genieSourceAlerts?.agent(p,event,
     !document.hidden&&person===p&&view==='chat'&&!pane.hidden)
   }
   if(event==='removed')forgetVoice(p);
@@ -346,15 +356,15 @@ window.agentPeer=(()=>{
   mark.setAttribute('aria-hidden','true');
   detail.firstChild.setAttribute('aria-label',caption);
   detail.firstChild.replaceChildren(node('span','gcReceiptLabel',caption),mark);
-  detail.lastChild.textContent=explanation;
-  if(['unknown','no-space'].includes(status)&&message?.voice&&message.audio instanceof Blob&&link.canQueueVoice()){
+  detail.lastChild.replaceChildren(document.createTextNode(explanation));
+  if(['unknown','no-space'].includes(status)&&(message?.audio instanceof Blob||message?.attachment instanceof Blob)&&link.canQueueVoice()){
    const p=person,retry=btn(t('ניסיון נוסף','Retry'),'gcRetryVoice',async()=>{
     if(person!==p||view!=='chat'||document.hidden||retry.disabled||!b.isConnected)return;
     retry.disabled=true;
     try{await link.retryVoice(p,message)}
     catch{
      retry.disabled=false;
-     if(person===p)warn(toast,t('לא ניתן לשמור את ההקלטה לשליחה','Could not save the recording for delivery.'))
+     if(person===p)warn(toast,t('לא ניתן לשמור את הקובץ לשליחה','Could not save the file for delivery.'))
     }
    });
    detail.lastChild.append(retry)
@@ -409,6 +419,7 @@ window.agentPeer=(()=>{
    if(person===p&&view==='chat'&&!recording&&!track&&!find)preview(file,true,data.seconds);
    else{parkVoice(p);refreshInbox()}
   }
+  if(file&&!data.voice&&person===p&&view==='chat'&&!recording&&!track&&!find)preview(file);
   if(value){
    drafts.set(p.key,value);draftTimes.set(p,Date.now());refreshInbox();
    if(person===p&&view==='chat'){
@@ -435,6 +446,62 @@ window.agentPeer=(()=>{
   b.append(btn(voice?t('תגובה להקלטה','Reply to voice note'):t('תגובה להודעה','Reply to message'),'gcReplyNote',reply))
  }
  const timelineRows=new WeakMap();
+ function dismissReactions(){
+  const pop=pane.querySelector('.gcReactions');
+  if(!pop)return false;
+  pop.remove();return true
+ }
+ pane.addEventListener('pointerdown',e=>{
+  if(!e.target.closest('.gcReactions,.gcReact'))dismissReactions()
+ },true);
+ function reactionControl(b,to,m,stream){
+  let hold,touch,shown=false;
+  const button=btn('','gcReact',open);
+  button.setAttribute('aria-label',t('תגובה','React'));
+  function open(){
+   if(!b.isConnected||person!==to||!to.posts.includes(m))return;
+   const same=pane.querySelector('.gcReactions')?.owner===b;
+   dismissReactions();if(same)return;
+   const tray=node('div','reactionFloat gcReactions'),rail=node('div','reactionRail');
+   const picker=window.genieEmoji;
+   tray.owner=b;
+   for(const char of new Set([...picker.quick(),...picker.frequent(),...'💪💜✨🔥😍😇🤩🥳🤗😻😅😘🤔😎'])){
+    if(rail.childElementCount===14)break;
+    const item=btn(char,'',async()=>{
+     tray.remove();
+     if(!b.isConnected||person!==to||!to.posts.includes(m))return;
+     const next=picker.canonical(m.mineReaction||'')===char?'':char;
+     if(await send(to,{kind:'reaction',target:m.id,emoji:next})&&next)picker.recordReaction(next)
+    });
+    item.setAttribute('aria-pressed',String(picker.canonical(m.mineReaction||'')===char));
+    rail.append(item)
+   }
+   const box=b.getBoundingClientRect(),parent=pane.getBoundingClientRect(),clip=stream.getBoundingClientRect();
+   const scale=parent.width/pane.offsetWidth||1;
+   const y=box.top-59*scale>=clip.top?box.top-59*scale:Math.min(clip.bottom-58*scale,box.bottom+5*scale);
+   tray.style.top=Math.max(0,(y-parent.top)/scale)+'px';
+   tray.append(rail);pane.append(tray)
+  }
+  function stopHold(){clearTimeout(hold);touch=null}
+  b.addEventListener('pointerdown',e=>{
+   stopHold();shown=false;
+   if(!e.isPrimary||e.button!==0||e.target.closest('a,summary,audio,video,.gcReact,.waPlayer,.gcReplyNote'))return;
+   touch={x:e.clientX,y:e.clientY};
+   hold=setTimeout(()=>{shown=true;open()},460)
+  });
+  b.addEventListener('pointermove',e=>{
+   if(touch&&Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>8)stopHold()
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,stopHold);
+  b.addEventListener('contextmenu',e=>{
+   if(e.target.closest('a,audio,video,.waPlayer'))return;
+   e.preventDefault();stopHold();if(!shown)open();shown=true
+  });
+  b.addEventListener('click',e=>{
+   if(shown&&e.detail){shown=false;e.preventDefault();e.stopImmediatePropagation()}
+  },true);
+  return button
+ }
  function updatePost(entry,online){
   const {post:m,b,emoji}=entry;
   if(m.mine&&(m.status!==entry.status||m.status==='sending'&&online!==entry.online)){
@@ -443,12 +510,22 @@ window.agentPeer=(()=>{
   if(m.mineReactionStatus!==entry.reactionStatus||m.mineReactionStatus==='sending'&&online!==entry.online){
    receipt(b,m.mineReactionStatus,true);entry.reactionStatus=m.mineReactionStatus
   }
+  if(m.mine&&m.attachment){
+   let label=b.querySelector('.gcTransfer');
+   if(m.status!=='sending')label?.remove();
+   else{
+    if(!label){label=node('span','gcTransfer');entry.stamp.prepend(label)}
+    const percent=link.transfer(m);
+    label.textContent=!online?t('ממתין לחיבור','Waiting for connection'):percent===100?
+     t('ממתין לאישור','Confirming…'):percent>0?percent+'%':t('בשליחה…','Sending…')
+   }
+  }
   entry.online=online;
   if(entry.iconReady&&entry.received===m.reaction&&entry.sent===m.mineReaction)return;
   entry.iconReady=true;entry.received=m.reaction;entry.sent=m.mineReaction;
   const reactions=[m.reaction,m.mineReaction].filter(Boolean).join(' ');
   emoji.toggleAttribute('data-reacted',!!reactions);
-  if(reactions)emoji.textContent=reactions;else emoji.replaceChildren(iconEl('smile'))
+  emoji.textContent=reactions||t('תגובה','React')
  }
  const fold=s=>s.toLocaleLowerCase().replace(/[׳’']/g,'');
  function highlight(body,needle){
@@ -655,21 +732,13 @@ window.agentPeer=(()=>{
     const text=node('div','gcText',m.text);text.dir='auto';
     const stamp=node('div','gcStamp');
     stamp.append(node('time','',displayTime(m.at)));
-    const emoji=btn('','gcReact',()=>{
-     if(!to.posts.includes(m))return;
-     const prev=stream.querySelector('.gcReactions'),same=prev?.parentElement===b;
-     prev?.remove();if(same)return;
-     const tray=node('div','gcReactions');
-     for(const symbol of ['👍','❤️','✨','😂','🙏','👎'])tray.append(btn(symbol,'',()=>{
-      tray.remove();send(to,{kind:'reaction',target:m.id,emoji:symbol})
-     }));
-     b.append(tray);b.scrollIntoView({block:'nearest'})
-    });
-    emoji.setAttribute('aria-label',t('תגובה','React'));
+    const emoji=reactionControl(b,to,m,stream);
     const quote=m.replyTitle&&quotation(m,stream);
     if(quote)b.append(quote);
     if(m.attachment instanceof Blob){
-     players.set(b,globalThis.GenieAgentFiles.render(b,m.attachment,m.text))
+     const files=globalThis.GenieAgentFiles;
+     if(/^(image|video)\//.test(files.describe(m.text,m.attachment.type).type))b.classList.add('waVisual');
+     players.set(b,files.render(b,m.attachment,m.text,t))
     }else if(m.audio instanceof Blob){
      if(!m.mine&&window.peerBubble.voiceCaption(m.text)){
       if(formatLinkedPreview(text,m.text))text.classList.remove('waFormatPreview');
@@ -747,7 +816,7 @@ window.agentPeer=(()=>{
   if(track&&voiceDrafts.get(person)?.file===track)parkVoice(person);
   previewPlayer?.dispose();previewPlayer=null;
   recording?.();recording=null;
-  if(url)URL.revokeObjectURL(url);url=null;track=null;
+  track=null;
   pane.querySelector('.gcFile')?.remove();
   const edit=pane.querySelector('.gcEdit');if(edit)edit.hidden=false
  }
@@ -771,9 +840,11 @@ window.agentPeer=(()=>{
   if(voice){
    previewPlayer=window.peerBubble.voice(strip,{audio:file,mine:true,seconds},{avatar:glyph})
   }else{
-   if(/^(image|video)\//.test(file.type)){
-    const preview=node(file.type.startsWith('video/')?'video':'img','');
-    preview.src=url=URL.createObjectURL(file);preview.controls=true;strip.append(preview)
+   const files=globalThis.GenieAgentFiles;
+   if(/^(image|video)\//.test(files.describe(file.name,file.type).type)){
+    strip.classList.add('gcVisualDraft');
+    previewPlayer=files.render(strip,file,file.name,t);
+    label.textContent=t('תצוגה מקדימה','Preview')
    }
    strip.append(label)
   }
@@ -819,6 +890,7 @@ window.agentPeer=(()=>{
   window.genieSourceAlerts?.clear('agents',p.key);
   const head=show('chat',p),who=btn('','gcWho',()=>{if(recording)return recording.back();stop();profile(p)});
   const stream=node('div','gcStream');stream.setAttribute('role','log');
+  stream.addEventListener('scroll',dismissReactions,{passive:true});
   head.append(who,...chatControls.agentCalls(),findButton(stream,()=>person===p&&!recording&&!track));
   const ui=createMessageBar({pane,t,voice:record,submit:sendText,files:([file])=>{
    if(person===p&&view==='chat'&&!recording&&!track)preview(file)

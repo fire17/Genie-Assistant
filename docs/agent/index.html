@@ -34,7 +34,7 @@
   <p class="hint">No installation or account needed. By default, closing the tab ends access. Remember a chat only in your private browser. Anyone using it could reopen this chat.</p>
 </div>
 <section id="session" hidden aria-label="Phone chat">
-  <h1 id="title">Phone chat</h1>
+  <h1 id="title" class="sr">Phone chat</h1>
   <p class="hint" id="access">Keep the tab open. An idle agent needs an active session to reply.</p>
 </section>
 <div id="notice">
@@ -49,14 +49,18 @@
   <div id="capture" hidden><span id="elapsed">Recording…</span><button class="quiet" id="cancelRecord">Cancel</button><button id="finishRecord">Stop</button></div>
   <form id="composer" autocomplete="off">
     <input id="pick" type="file" hidden>
-    <button type="button" class="quiet tool" id="attach" aria-label="Attach file" disabled>＋</button>
-    <button type="button" class="quiet tool" id="mic" aria-label="Record voice note" disabled>
-     <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg>
-    </button>
-    <label class="sr" for="reply">Reply</label>
-    <textarea rows="2" id="reply" dir="auto" placeholder="Reply to the phone…" maxlength="65536" required disabled></textarea>
-    <button type="submit" id="send" disabled>Send</button>
+    <input id="cameraFile" type="file" hidden accept="image/*" capture="environment">
+    <div class="chatField">
+      <button type="button" class="icon" id="smile" aria-label="Emoji" aria-controls="emojis" aria-expanded="false"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M22 12A10 10 0 1 1 2 12a10 10 0 0 1 20 0ZM8.7 9h.1m6.4 0h.1M8 14c2 4 6 4 8 0"/></svg></button>
+      <label class="sr" for="reply">Reply</label>
+      <textarea rows="1" id="reply" dir="auto" placeholder="Message" maxlength="65536" required disabled></textarea>
+      <button type="button" class="icon" id="attach" aria-label="Attach file" disabled><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 11 12 20a6 6 0 0 1-8.5-8.5L13 2a4 4 0 0 1 5.7 5.7l-9.6 9.6a2 2 0 0 1-2.8-2.8l8.3-8.3"/></svg></button>
+      <button type="button" class="icon" id="camera" aria-label="Take photo" disabled><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M5 6h2l2-3h6l2 3h2q3 0 3 3v8q0 3-3 3H5q-3 0-3-3V9q0-3 3-3ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg></button>
+    </div>
+    <button type="submit" class="icon pearl" id="send" aria-label="Send" hidden disabled><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M3 3.5Q2 3 2.4 4.2L5 10.8 15 12 5 13.2l-2.6 6.6q-.4 1.2.6.7L22 12Z"/></svg></button>
+    <button type="button" class="icon pearl" id="mic" aria-label="Record voice note" disabled><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M8 6a4 4 0 1 1 8 0v6a4 4 0 1 1-8 0ZM5 11v1a7 7 0 1 0 14 0v-1M12 19v3"/></svg></button>
   </form>
+  <div id="emojis" role="group" aria-label="Emoji" hidden></div>
 </section>
 </main>
 </body>

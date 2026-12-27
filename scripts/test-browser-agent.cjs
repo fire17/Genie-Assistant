@@ -212,6 +212,10 @@ async function test(){
       await link.send(peer(),{kind:'file'},new File([Uint8Array.from(data)],'תמונה.png',{type:'image/png'}))
     },Array.from(png))
     await guest.waitForFunction(()=>document.querySelector('article:not(.mine) img')?.naturalWidth===1)
+    await guest.locator('article:not(.mine) .waPreview').first().click()
+    await guest.locator('dialog[open] img').waitFor()
+    await guest.locator('dialog button').click()
+    await guest.locator('dialog').waitFor({state:'detached'})
     await phone.waitForFunction(()=>peer().posts.at(-1).status==='monitor')
     phase='video'
     if(!apple){

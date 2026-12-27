@@ -1,5 +1,21 @@
 [
   {
+    "version": 364,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "תצוגה מקדימה לתמונות בשיחות סוכן, מעקב אחר השליחה ותגובות בלחיצה ארוכה"
+      ],
+      "en": [
+        "Preview agent chat photos, track uploads and hold a message to react"
+      ]
+    }
+  },
+  {
     "version": 363,
     "stage": "development",
     "title": {

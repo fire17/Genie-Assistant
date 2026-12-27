@@ -4,12 +4,48 @@ import {invitation,channel} from './transport.js'
 
 const $=id=>document.getElementById(id)
 const rows=new Map()
+const messages=$('messages')
+let following=true
+messages.addEventListener('scroll',()=>{
+  following=messages.scrollHeight-messages.clientHeight-messages.scrollTop<48
+},{passive:true})
+// A photo's dimensions can arrive after the next message. Keep the bottom
+// anchored only while the user is following it.
+const sizes=new ResizeObserver(()=>{
+  if(following)messages.scrollTop=messages.scrollHeight
+})
 let active,keep=false
 function note(text){
   $('fileNote').textContent=text
   $('fileNote').hidden=!text
 }
 const composer=setup($,()=>active,note)
+function editor(){
+  const field=$('reply'),typing=!!field.value.trim()
+  $('mic').hidden=typing
+  $('send').hidden=!typing
+  field.style.height='auto'
+  field.style.height=Math.min(116,Math.max(40,field.scrollHeight))+'px'
+}
+function emojis(open){
+  $('emojis').hidden=!open
+  $('smile').setAttribute('aria-expanded',String(open))
+}
+$('reply').oninput=editor
+$('reply').onfocus=()=>emojis(false)
+$('smile').onclick=()=>emojis($('emojis').hidden)
+for(const icon of ['👍','❤️','😂','🙏','🥰','😊','✨','🔥','💜','🤔','🎉','👋']){
+  const button=document.createElement('button')
+  button.type='button'
+  button.textContent=icon
+  button.onclick=()=>{
+    const f=$('reply')
+    f.setRangeText(icon,f.selectionStart,f.selectionEnd,'end')
+    editor()
+    f.focus()
+  }
+  $('emojis').append(button)
+}
 function commit(){
   if(!keep)return
   const data=[...rows.values()].map(r=>r.data)
@@ -37,8 +73,10 @@ function reset(text,leaving=false){
   active?.close()
   active=null
   rows.clear()
+  sizes.disconnect();following=true
   $('messages').replaceChildren()
   $('invite').value=$('name').value=$('reply').value=''
+  editor()
   $('connect').disabled=$('invite').disabled=!permitted
   $('chat').hidden=$('session').hidden=$('leave').hidden=true
   $('join').hidden=false
@@ -52,8 +90,9 @@ function previous(saved){
   label.textContent='Earlier messages in this browser'
   list.append(label)
   $('messages').append(list)
-  for(const r of saved)add(r.key,r.text,r.mine,r.blob,r.saved||'Previous delivery unconfirmed',list)
+  for(const r of saved)add(r.key,r.text,r.mine,r.blob,r.saved||'Previous delivery unconfirmed',list,r.at)
   list.ontoggle=()=>{
+    following=!list.open
     for(const entry of rows.values()){
       if(!entry.data.blob||entry.row.parentNode!==list)continue
       if(list.open)entry.preview??=globalThis.GenieAgentFiles.render(entry.row,entry.data.blob,entry.data.text)
@@ -65,7 +104,7 @@ function previous(saved){
     }
   }
 }
-function add(key,text,mine,blob,saved,earlier){
+function add(key,text,mine,blob,saved,earlier,savedAt){
   if(rows.has(key))return
   const log=$('messages')
   const stick=mine||log.scrollHeight-log.clientHeight-log.scrollTop<48
@@ -74,7 +113,11 @@ function add(key,text,mine,blob,saved,earlier){
   label.textContent=mine?'You · Sending…':'Phone'
   body.dir='auto'
   body.textContent=text
-  row.append(label,body)
+  const time=document.createElement('time')
+  const at=savedAt||Date.now()
+  time.dateTime=new Date(at).toISOString()
+  time.textContent=new Date(at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false})
+  row.append(body)
   let preview
   if(saved&&mine)label.textContent='You · '+saved
   if(blob){
@@ -101,14 +144,19 @@ function add(key,text,mine,blob,saved,earlier){
     }
     row.prepend(copy)
   }
+  row.append(time,label)
+  row.classList.toggle('visual',!!row.querySelector('img,video'))
+  if(mine&&saved==='Received by phone')row.dataset.received=''
   const target=earlier||log
   target.append(row)
-  rows.set(key,{row,label,preview,data:{key,text,mine,blob,saved}})
+  if(blob&&!earlier)sizes.observe(row)
+  rows.set(key,{row,label,preview,data:{key,text,mine,blob,saved,at}})
   let bytes=[...rows.values()].reduce((sum,entry)=>sum+(entry.data.blob?.size||0),0)
   while(rows.size>150||bytes>128*1024*1024){
     const oldest=rows.keys().next().value
     bytes-=rows.get(oldest).data.blob?.size||0
     rows.get(oldest).preview?.dispose()
+    sizes.unobserve(rows.get(oldest).row)
     const row=rows.get(oldest).row,group=row.parentNode
     row.remove()
     if(group?.tagName==='DETAILS'&&group.childElementCount===1)group.remove()
@@ -121,6 +169,7 @@ function mark(key,text){
   if(!entry)return
   entry.label.textContent='You · '+text
   entry.data.saved=text
+  entry.row.toggleAttribute('data-received',text==='Received by phone')
   commit()
 }
 const ui={
@@ -141,13 +190,14 @@ const ui={
     status('Connected to phone')
     composer.toggle(media)
     $('chat').hidden=$('reply').disabled=$('send').disabled=false
-    $('reply').focus()
+    editor()
+    $('reply').focus({preventScroll:true})
   },
   text:(key,text,blob)=>add(key,text,false,blob),
   outgoing:(key,text,blob)=>{add(key,text,true,blob);commit()},
   progress(key,value){
     const entry=rows.get(key)
-    if(entry)entry.label.textContent='You · '+value+'%'
+    if(entry)entry.label.textContent=value===100?'Confirming…':value+'%'
   },
   declined:key=>mark(key,'File declined by phone'),
   reaction(key,emoji){
@@ -191,6 +241,7 @@ $('composer').onsubmit=e=>{
   e.preventDefault()
   if(active?.reply($('reply').value)){
     $('reply').value=''
+    editor()
     $('reply').focus()
   }
 }

@@ -1,7 +1,7 @@
 // Offline browser-side protocol checks. All identities, frames and storage live in memory.
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),{webcrypto}=require('node:crypto');
-const source=fs.readFileSync(require.resolve('../src/chat/peer-link.js'),'utf8')
+const source=fs.readFileSync(require.resolve('../docs/agent/media.js'),'utf8')+'\n'+fs.readFileSync(require.resolve('../src/chat/peer-link.js'),'utf8')
  .replace(/\bimport\(/g, 'mockImport(');
 assert.match(source,/\bmockImport\(/,'The offline transport stub must intercept the module loader');
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
@@ -800,4 +800,24 @@ test('a large offline recording stays queued and a second cannot evict it or blo
  await app.link.send(peer,{kind:'text',text:'next'});
  assert.equal(peer.outbox.length,2);assert.equal(peer.outbox[0].id,first.id);
  assert.equal(peer.posts.at(-2),first)
+});
+
+test('plain helper photo keeps a preview and bounded retries do not block later text',async()=>{
+ const app=phone(),{peer,io}=await app.pair(agent,'agent');
+ const file=new Blob(['image body'],{type:'image/jpeg'});file.name='picture.jpg';
+ io.onWrite=frame=>{if(frame.kind==='begin')io.receive({kind:'ready',id:frame.id})};
+ await app.link.send(peer,{},file);await turn();
+ const photo=peer.posts.at(-1);
+ assert.equal(await app.records.get('p:'+agent).posts.at(-1).attachment.text(),'image body');
+ assert.equal(app.link.transfer(photo),100);
+ await app.link.send(peer,{kind:'text',text:'Next message'});
+ app.fire(30000);await turn();app.fire(30000);await turn();
+ assert.equal(photo.status,'unknown');
+ assert.equal(io.frames.at(-1).text,'Next message');
+ io.receive({kind:'receipt',id:peer.posts.at(-1).id,status:'delivered'});await turn();
+ await app.link.retryVoice(peer,photo);await turn();
+ const starts=io.frames.filter(f=>f.kind==='begin');
+ assert.deepEqual(starts.map(f=>f.id),[photo.id,photo.id,photo.id]);
+ io.receive({kind:'receipt',id:photo.id,status:'delivered'});await turn();
+ assert.equal(photo.status,'delivered');assert.equal(peer.outbox.length,0)
 });

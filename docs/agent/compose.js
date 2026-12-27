@@ -4,7 +4,7 @@ export function setup($,getChannel,note){
   const stop=stream=>stream?.getTracks().forEach(t=>t.stop())
   function toggle(canSend){
     enabled=canSend
-    $('attach').disabled=$('share').disabled=!enabled
+    $('camera').disabled=$('attach').disabled=$('share').disabled=!enabled
     $('mic').disabled=!enabled||!navigator.mediaDevices?.getUserMedia||!globalThis.MediaRecorder
   }
   function clear(){
@@ -18,7 +18,9 @@ export function setup($,getChannel,note){
     }
     preview?.dispose()
     preview=file=null
-    $('pick').value=''
+    $('pick').value=$('cameraFile').value=''
+    $('emojis').hidden=true
+    $('smile').setAttribute('aria-expanded','false')
     $('draft').replaceChildren()
     $('preview').hidden=$('capture').hidden=true
     $('composer').hidden=false
@@ -35,7 +37,14 @@ export function setup($,getChannel,note){
     note('')
   }
   $('attach').onclick=()=>$('pick').click()
-  $('pick').onchange=()=>{if($('pick').files.length)review($('pick').files[0])}
+  $('camera').onclick=()=>$('cameraFile').click()
+  for(const id of ['pick','cameraFile'])$(id).onchange=()=>{
+    if(enabled&&$(id).files.length)review($(id).files[0])
+  }
+  $('reply').addEventListener('paste',e=>{
+    const item=e.clipboardData?.files?.[0]
+    if(enabled&&item){e.preventDefault();review(item)}
+  })
   $('discard').onclick=$('cancelRecord').onclick=clear
   $('share').onclick=()=>{
     if(file&&getChannel()?.attach(file,voice)){clear();note('')}

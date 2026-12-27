@@ -65,8 +65,11 @@ if(window.GenieHost?.sourceAlert)window.genieSourceAlerts=(()=>{
  function agent(p,event,visible){
   if(event==='removed'||!p.unread||visible||inboxArchive.archived({peer:true,key:p.key})){clear('agents',p.key);return}
   const m=p.posts.at(-1);
-  if((event==='voice'||event==='text')&&m&&!m.mine)
-   post('agents','Genie',p.key,null,m.id,m.at,{name:p.name,kind:m.voice?'audio':'text',text:m.text})
+  if((event==='voice'||event==='text'||event==='media')&&m&&!m.mine){
+   const type=m.attachment?.type?.split('/')[0];
+   const kind=m.voice?'audio':event==='media'?(['image','video'].includes(type)?type:'file'):'text';
+   post('agents','Genie',p.key,null,m.id,m.at,{name:p.name,kind,text:m.text})
+  }
  }
  function open(token){
   const entry=cards.get(token);

@@ -61,11 +61,13 @@ module.exports=async(browser,file)=>{
   a.notify('telegram','tg.1.2','45',()=>true,()=>null,Date.now(),1);
   a.notify('telegram','tg.1.2','46',()=>true,()=>({text:'Fresh',name:'Group',sender:'Jo',group:true}),Date.now(),1);
   a.agent({name:'QA',key:'agent-1',unread:1,posts:[{id:'x',at:Date.now(),voice:true}]},'voice',false);
+  a.agent({name:'QA',key:'agent-1',unread:1,posts:[{id:'p',at:Date.now(),text:'photo.jpg',attachment:new Blob(['photo'],{type:'image/jpeg'})}]},'media',false);
   a.agent({name:'QA',key:'agent-1',unread:1,posts:[{id:'y',at:Date.now(),mine:true}]},'text',false)
  });
  const others=await p.evaluate(()=>cards.filter(r=>!r.clear&&r.source!=='SMS'));
- assert.equal(others.length,3);assert(!others[0].detail);assert.equal(others[1].detail.sender,'Jo');
+ assert.equal(others.length,4);assert(!others[0].detail);assert.equal(others[1].detail.sender,'Jo');
  assert.equal(others[2].detail.text,'🎙 Voice message');
+ assert.equal(others[3].detail.kind,'image');
  assert.deepEqual(errors,[]);await p.close();
  console.log('Packaged source alerts: first snapshot, private/disabled, inbound only, tap, foreground, protection, group and voice passed')
 }

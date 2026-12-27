@@ -384,7 +384,7 @@ function createChatLink(events){
    else row.attachment=blob;
    await publish(peer,row)
   });
-  events.changed(peer,'media');
+  events.changed(peer,file.voice?'voice':'media');
   await conn.write({kind:'received',id:m.id})
  }
  const prMonitor=(p,m)=>p.scope==='agent'&&p.via==='monitor'&&m.presence===true;
@@ -567,7 +567,7 @@ function createChatLink(events){
   finally{conn.calls--}
  }
  // Serialize local edits only. A stalled network must not block the next draft.
- const edits=new WeakMap();
+ const edits=new WeakMap(),transfers=new WeakMap();
  function edit(p,change){
   const task=(edits.get(p)||Promise.resolve()).then(()=>{
    if(peers.get(p.key)!==p)throw Error('revoked');
@@ -600,22 +600,30 @@ function createChatLink(events){
   const row=p.posts.find(x=>x.id===(m.target||m.id));
   if(!row)return;
   c.inflight=m.id;
+  if(m.kind==='media'){
+   m.attempts=(m.attempts||0)+1;
+   transfers.set(row,0);events.changed(p,'transfer',row)
+  }
   const message=m.kind==='reaction'?m:{...m,text:row.text};
   // Older peers resolve voice IDs but do not retain an index of sent text.
   if(m.kind==='text'&&row.replyTitle&&row.replyVoice===false)message.text='↪ '+row.replyTitle+'\n'+row.text;
   if(m.kind==='text'&&c.live?.events.has(m.id)&&foreground())message.design=c.live.sid;
   const sending=m.kind==='voice'||m.kind==='media'?
-   upload(c,()=>streamFile(c,row,m.kind==='voice'?row.audio:row.attachment,true)):c.write(message);
+   upload(c,()=>streamFile(c,row,m.kind==='voice'?row.audio:row.attachment,true,null,p)):c.write(message);
   sending.then(()=>{
    if(sessions.get(p.key)!==c||c.inflight!==m.id)return;
    c.resend=setTimeout(()=>{
     if(sessions.get(p.key)!==c||c.inflight!==m.id)return;
+    // A missing final ACK must not starve later messages indefinitely.
+    if(m.kind==='media'&&m.attempts>=2){
+     edit(p,()=>receipt(p,{id:m.id,status:'unknown'})).catch(()=>c.io.close());return
+    }
     c.inflight=null;flush(p)
    },30000)
   }).catch(error=>{
    // Reconnecting cannot recover a missing local Blob. Keep the event ID
    // available for a manual retry but do not block later messages forever.
-   if(error?.localRead&&sessions.get(p.key)===c&&c.inflight===m.id)
+   if((error?.localRead||m.kind==='media'&&m.attempts>=2)&&sessions.get(p.key)===c&&c.inflight===m.id)
     edit(p,()=>receipt(p,{id:m.id,status:'unknown'})).catch(()=>{});
    c.io.close();release(p,c)
   })
@@ -660,14 +668,19 @@ function createChatLink(events){
  }
  // A manual retry is also an idempotent offer, even if the previous
  // session stored the recording and only its receipt went missing.
+ function checkFileQueue(peer,file){
+  const waiting=new Set(peer.outbox?.filter(x=>x.kind==='media').map(x=>x.id));
+  if(peer.posts.reduce((sum,m)=>sum+(waiting.has(m.id)?m.attachment?.size||0:0),file.size)>128*1024*1024)throw Error('media-full')
+ }
  async function retryVoice(peer,row){
   await edit(peer,async()=>{
-   if(peer.scope!=='agent'||!peer.posts.includes(row)||!row.mine||!row.voice||
-    !canQueueVoice()||!(row.audio instanceof Blob)||!row.audio.size)throw Error('voice');
+   const file=row.voice?row.audio:row.attachment;
+   if(peer.scope!=='agent'||!peer.posts.includes(row)||!row.mine||
+    !canQueueVoice()||!(file instanceof Blob)||!file.size)throw Error('attachment');
    if(!['unknown','no-space'].includes(row.status))return;
-   checkVoiceQueue(peer,row.audio);
+   if(row.voice)checkVoiceQueue(peer,file);else checkFileQueue(peer,file);
    const before=row.status,queue=peer.outbox??=[];
-   row.status='sending';queue.push({kind:'voice',id:row.id});
+   row.status='sending';queue.push({kind:row.voice?'voice':'media',id:row.id});
    try{await save(peer)}catch(e){queue.pop();row.status=before;throw e}
   });
   events.changed(peer,'receipt',row);flush(peer)
@@ -691,15 +704,19 @@ function createChatLink(events){
    row={id:mid,mine:true,at:Date.now(),text:file?field(file.name,180):text,status:'sending',...quote}
   }
   if(file){
-   if(!data.voice&&peer.media&&canQueueVoice()&&file instanceof Blob){
+   // media:1 grants browser -> phone transfers. All existing helpers
+   // already accept phone -> agent files with the same begin/ready IDs.
+   // One-shot work exports retain their own consent check at each chunk.
+   const media=globalThis.GenieAgentFiles;
+   if(!data.voice&&!data.current&&media&&canQueueVoice()&&file instanceof Blob&&
+    (peer.media||sessions.get(peer.key)?.ready&&file.size<=media.limit)){
     if(!file.size||file.size>globalThis.GenieAgentFiles.limit)throw Error('media-size');
     row.attachment=file.slice(0,file.size,file.type);
     preview?.(row);
     await edit(peer,async()=>{
      recheck(data.current);
      const queue=peer.outbox??=[];
-     const waiting=new Set(queue.filter(x=>x.kind==='media').map(x=>x.id));
-     if(peer.posts.reduce((sum,m)=>sum+(waiting.has(m.id)?m.attachment?.size||0:0),file.size)>128*1024*1024)throw Error('media-full');
+     checkFileQueue(peer,file);
      queue.push({kind:'media',id:mid});
      try{await publish(peer,row)}catch(e){queue.pop();throw e}
     });
@@ -765,7 +782,7 @@ function createChatLink(events){
  function recheck(current){
   if(current&&!current())throw Error('review-revoked')
  }
- async function streamFile(conn,row,file,queued=false,current){
+ async function streamFile(conn,row,file,queued=false,current,peer){
   recheck(current);
   const id=row.id;
   if(queued&&conn.inflight!==id)return;
@@ -777,11 +794,15 @@ function createChatLink(events){
   for(let n=0;n<file.size;n+=49152){
    let bytes;
    try{
-    bytes=new Uint8Array(await file.slice(n,n+49152).arrayBuffer());
+    bytes=new Uint8Array(await deadline(file.slice(n,n+49152).arrayBuffer(),15000));
     if(bytes.length!==Math.min(49152,file.size-n))throw Error('incomplete')
    }catch{throw Object.assign(Error('file unavailable'),{localRead:true})}
    recheck(current);
-   await conn.write({kind:'part',id,data:base64(bytes)})
+   await conn.write({kind:'part',id,data:base64(bytes)});
+   if(peer&&row.attachment&&sessions.get(peer.key)===conn&&conn.inflight===id){
+    const percent=Math.floor((n+bytes.length)*100/file.size);
+    if(percent!==transfers.get(row)){transfers.set(row,percent);events.changed(peer,'transfer',row)}
+   }
   }
   recheck(current);
   await conn.write({kind:'finish',id})
@@ -895,5 +916,5 @@ function createChatLink(events){
    c.write({kind:'designSession',sid,stop:true}).catch(()=>{})
   }}
  }
- return {viewReady,designReady,designStart,create,cancel,canQueueVoice,retryVoice,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,supportsTree:p=>!!sessions.get(p.key)?.tree,seen}
+ return {transfer:row=>transfers.get(row),viewReady,designReady,designStart,create,cancel,canQueueVoice,retryVoice,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,supportsTree:p=>!!sessions.get(p.key)?.tree,seen}
 }
