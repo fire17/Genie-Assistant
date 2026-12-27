@@ -3720,6 +3720,14 @@
               "note": "Web 24. WhatsApp and Direct use their own recipients and require confirmation. WebKit and Chrome fixtures cover link selection, original bytes, cancellation, Direct delivery, WhatsApp multi-select, and stale media rejection. The external share batch has a 64 MiB limit. Direct shares one message at a time. Verify the native share sheet and receiving apps on a physical iPhone."
             },
             {
+              "id": "R-IOS-GESTURES",
+              "request": "Match the iPhone message workflow in Liquid Glass. Lift a held bubble, slide to choose a reaction or action, swipe to quote, select several posts, forward to several chats with a note, and confirm or undo a local deletion.",
+              "progress": 93,
+              "quality": "test",
+              "priority": 1,
+              "note": "Web 25. WebKit and Chrome fixtures exercise both directions, explicit recipient approval, failed reviews and undo. Pin and quick replies keep local references. Up to five WhatsApp destinations receive individual forwards with optional text after media. Status uses the system share sheet. Native business lists and direct status publishing remain separate. Verify touch, motion, keyboard and share targets on physical iPhones."
+            },
+            {
               "id": "R450",
               "request": "Show a branded link preview with a clear image, title and short description when sharing the Genie web app on WhatsApp.",
               "progress": 95,

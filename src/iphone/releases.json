@@ -1,5 +1,13 @@
 [
   {
+    "version": 25,
+    "title": {"he":"פעולות על הודעות באייפון","en":"Message gestures on iPhone"},
+    "changes": {
+      "he":["במראה Liquid Glass, לחיצה ארוכה מרימה את ההודעה עם תגובות ופעולות. החליקו לתשובה או בחרו כמה הודעות להעברה או למחיקה.","אפשר להעביר לכמה שיחות WhatsApp, להוסיף טקסט ולבטל הסרה מקומית."],
+      "en":["In Liquid Glass, hold a message for reactions and actions. Swipe to reply or select several messages to forward or delete.","Choose several WhatsApp chats, add a note and undo a local removal."]
+    }
+  },
+  {
     "version": 24,
     "title": {"he":"העברה ושיתוף מתוך השיחה","en":"Forward and share from a chat"},
     "changes": {

@@ -12,6 +12,13 @@ module.exports=function waClient(){
  const end=host.indexOf("   if(r.op==='answer'||r.op==='reject'){",start);
  if(start<0||end<=start)throw Error('Check desktop WhatsApp authorization hooks');
  let policy=host.slice(start,end);
+ // The handset can review several destinations in a single trusted tap.
+ // Reuse the same ticket protocol, one destination at a time.
+ policy=patch(policy,"  const {name,...query}=r;",`  const current=forwardStep?.current||(()=>true);
+  const {name,...query}=r;`);
+ policy=patch(policy,'if(document.hidden||epoch!==start||!control.isConnected){',
+  'if(document.hidden||epoch!==start||!control.isConnected||!current()){');
+ policy=patch(policy,' function take(r){',read('iphone/forward-grant.js')+'\n function take(r){\n  if(forwardStep)return forwardStep.take(r);');
  policy=patch(policy,'let started;const requestEpoch=epoch;','');
  policy=patch(policy,"let r=JSON.parse(raw);",`let r=JSON.parse(raw);
    if(unsupported.has(r?.op))return reply({error:'unsupported'});`);

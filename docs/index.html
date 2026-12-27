@@ -3081,7 +3081,42 @@ window.genieWaPush=(()=>{
    }
   })
  };
+// Keep the normal waChat.action path for review, privacy and cache updates.
+// Only the one-shot private binder can capture a reviewed, ordered batch.
+let forwardStep;
+bindIntent.forward=(event,commands,valid)=>{
+ const control=event.currentTarget,start=epoch,owner=worker;
+ if(!event.isTrusted||event.type!=='click'||!event.eventPhase||control?.dataset.act!=='submit'||
+    control.disabled||!control.isConnected||control.closest('[inert],[hidden]')||
+    document.hidden||!document.hasFocus()||!owner||!valid()||!commands.length||commands.length>10)return;
+ const until=Date.now()+120000,queue=JSON.parse(JSON.stringify(commands));
+ const current=()=>control.isConnected&&control.disabled&&!control.closest('[inert],[hidden]')&&
+  worker===owner&&start===epoch&&!document.hidden&&document.hasFocus()&&Date.now()<until&&valid();
+ let busy=false;
+ return async dispatch=>{
+  if(!queue.length||forwardStep||busy||!current())return {error:'cancelled'};
+  const expected=queue.shift();
+  if(!['forwardMedia','send'].includes(expected.op)||!expected.jid)return {error:'invalid'};
+  let used=false;
+  forwardStep={current,take(r){
+   if(used||!current()||!Object.entries(expected).every(([k,v])=>JSON.stringify(v)===JSON.stringify(r[k]))||
+    Object.keys(r).some(k=>k!=='name'&&!Object.hasOwn(expected,k)))return;
+   used=true;return control
+  }};
+  busy=true;
+  try{
+   let result;
+   // Only the exact synchronous dispatch may claim this step.
+   try{result=dispatch()}finally{forwardStep=null}
+   const outcome=await result;
+   if(!used||outcome?.error)queue.length=0;
+   return used?outcome:{error:'cancelled'}
+  }finally{busy=false}
+ }
+};
+
  function take(r){
+  if(forwardStep)return forwardStep.take(r);
   const tap=gesture;gesture=null;
   if(!tap?.event.eventPhase||document.hidden||!document.hasFocus()||!tap.control.isConnected&&r.op!=='react')return;
   const expected=tap.action;
@@ -3105,13 +3140,14 @@ window.genieWaPush=(()=>{
  async function submitReview(r){
   const control=take(r),start=epoch;
   if(!control)return {error:'cancelled'};
+  const current=forwardStep?.current||(()=>true);
   const {name,...query}=r;
   const review=await post({...query,op:reviews[r.op]});
   if(!review.id||review.jid!==r.jid||r.forwardItems&&review.items?.length!==r.forwardItems.length||
     r.op==='sendMention'&&(!review.text||!review.members?.length)||r.op==='sendPlace'&&!review.coordinates||
     r.op==='sendContact'&&(review.name!==r.text||review.phone!=='+'+r.id.split('@')[0]))
    return {error:review.error||'changed',failed:review.failed,sent:review.sent};
-  if(document.hidden||epoch!==start||!control.isConnected){
+  if(document.hidden||epoch!==start||!control.isConnected||!current()){
    const cancel={sendMention:'cancelMention',sendPlace:'cancelPlace'}[r.op];
    if(cancel)await post({op:cancel,id:review.id}).catch(()=>{});
    return {error:'cancelled'}
@@ -9512,6 +9548,7 @@ function setReply(text='',target=null){
  label.classList.remove('waFormatted','waFormatPreview');
  label.textContent=[previewURL?'צורפה תמונה':'',quote].filter(Boolean).join(' · ');
  if(target?.wa)formatLinkedPreview(label,label.textContent,target.mentions);
+ window.chatSelection?.iosQuote(target,label);
  updateDraft()
 }
 function clearAttachment(){window.genieIphone?.pickPhoto();
@@ -10234,7 +10271,7 @@ function openRoom(t,match=null,loaded=false){
  who.replaceChildren(avatar(t));const name=node('div');
  const subtitle=t.direct?inboxLabel('מג׳יני לג׳יני','Genie to Genie'):t.personal?inboxLabel('רק במכשיר הזה','Only on this device'):t.feed?t.feedLabels:t.wa?t.group||'WhatsApp':t.agent?agentProfiles[t.id].role+' · הדגמה':t.group||(t.online?t.id==='daniel'?'מחובר כעת':'מחוברת כעת':'הודעה פרטית');
  name.append(node('strong','',t.name),node('small','',subtitle));who.append(name);updateFav();
- const scrollTo=replaceRoomTimeline(t,match);
+ const scrollTo=replaceRoomTimeline(t,match);window.chatSelection?.iosRoom(t);
  if(mode==='new')setMode('inbox');
  by('inbox').inert=!window.genieWide?.enabled();by('room').inert=false;glass.classList.add('thread');window.genieWide?.refresh();
  syncThread();
@@ -10250,7 +10287,7 @@ function openRoom(t,match=null,loaded=false){
 function leaveRoom(){
  window.genieRealtime?.leaveField();
  inboxFindReturn=null;
- window.chatSelection?.close();dismissChatExtras();
+ window.chatSelection?.iosRoom(null);window.chatSelection?.close();dismissChatExtras();
  if(!by("dictationBar").hidden)endDictation();
  if(!active)return;
  storeDraft(true);
@@ -12805,6 +12842,7 @@ window.chatSelection=(()=>{
   if(inboxLayout.back())return true;
   if(quickReactions.editing)return window.genieEmoji.back();
   if(inboxSwipe.clear())return true;
+  if(!shade.hidden&&shade.querySelector('.ipDelete')&&returnStep){returnStep();return true}
   if(!bar.hidden){if(section&&!preparing){section='';drawBatch();focusBar()}else cancelBatch();return true}
   if(shade.hidden)return false;
   if(returnStep)returnStep();else if(page&&valid(selected))main(selected);else close();
@@ -13116,7 +13154,7 @@ const webShares=(()=>{
    fn(e)
   }));
   if(canForward(items))add('forward',l('העברה','Forward'),'selForward',()=>{
-   forward(s);returnStep=()=>options(s)
+   forward(s);if(!iosMenu.enabled()||!s.chat.wa)returnStep=()=>options(s)
   });
   add('share',isFile(p)?l('שיתוף הקובץ…','Share attachment…'):l('שיתוף…','Share…'),'webExport',e=>share(items,e));
   const urls=links(s.element);
@@ -13169,7 +13207,7 @@ const webShares=(()=>{
   let press;
   head.onpointerdown=e=>{
    if(e.isPrimary&&e.button===0&&!e.target.closest('button')){
-    press={id:e.pointerId,y:e.clientY};head.setPointerCapture(press.id)
+    press={id:e.pointerId,y:e.clientY,start:e.timeStamp};head.setPointerCapture(press.id)
    }
   };
   head.onpointermove=e=>{
@@ -13178,9 +13216,13 @@ const webShares=(()=>{
   };
   head.onpointerup=head.onpointercancel=head.onlostpointercapture=e=>{
    if(e.pointerId!==press?.id)return;
-   const dismiss=e.type==='pointerup'&&e.clientY-press.y>60;
+   const y=Math.max(0,e.clientY-press.y);
+   const dismiss=e.type==='pointerup'&&(y>60||y>26&&y/Math.max(1,e.timeStamp-press.start)>.6);
    press=null;pane.style.transform='';
-   if(dismiss)close()
+   if(dismiss){
+    if(pane.matches('.ipPicker,.ipDelete')&&returnStep)returnStep();else close()
+   }else if(y&&!matchMedia('(prefers-reduced-motion:reduce)').matches)
+    pane.animate([{transform:'translateY('+y+'px)'},{transform:'none'}],{duration:240,easing:'cubic-bezier(.16,.9,.25,1.1)'})
   }
  }
  function addNote(review,original,change){
@@ -13190,8 +13232,488 @@ const webShares=(()=>{
   input.addEventListener('input',()=>change(original+(input.value.trim()?'\n\n'+input.value.trim():'')));
   review.append(input)
  }
- return {decorate,tray,reset,selection,canForward,guard,addNote,sheet}
+ return {decorate,tray,reset,selection,canForward,guard,addNote,sheet,eligible,restricted,share,stale,detail}
 })();
+
+// Inside chatSelection. Keep one source of selection, receipts and mutations.
+const iosMenu=(()=>{
+ const enabled=()=>stage.hasAttribute('data-liquid');
+ const motion=()=>!matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const {guard,canForward,eligible:shareable,restricted,tray,stale}=webShares;
+ let mode='',finger=null,resize=null,roomState=null;
+ const dock=node('div','ipShelf');
+ dock.hidden=true;by('history').before(dock);
+ const titleOf=p=>p.mine?l('אני','You'):p.sender||active?.name||'';
+ function thumb(s){
+  const img=s?.element?.querySelector('.waPreview .waThumb,.picture img,.waPreview img');
+  if(!img||!img.complete||!img.naturalWidth||! /^(blob:|data:image\/)/.test(img.src))return;
+  const pic=new Image();pic.alt='';pic.src=img.src;pic.className='ipThumb';return pic
+ }
+ function quote(target,label){
+  const box=label.parentNode;
+  box.querySelector('.ipThumb')?.remove();delete box.dataset.ipAuthor;
+  if(!enabled()||!target||restricted(target))return;
+  box.dataset.ipAuthor=titleOf(target);
+  if(['photo','video','sticker'].includes(target.kind)){
+   const row=[...stream.querySelectorAll('.post')].find(r=>r.chatPost===target);
+   const pic=thumb({element:row});if(pic)box.append(pic);
+   label.textContent=(target.kind==='video'?'▶  ':'')+(target.caption||mediaLabel(target)||label.textContent)
+  }
+ }
+ function spring(d,commit){
+  if(!enabled()||!motion()||!d.offset)return;
+  d.element.animate([{transform:'translateX('+d.offset+'px)'},{transform:'translateX(0)'}],
+   {duration:commit?310:210,easing:'cubic-bezier(.18,.88,.2,1.13)'})
+ }
+ function reset(){
+  mode='';finger=null;delete glass.dataset.ipPick;
+  stream.style.removeProperty('--ip-history-width');
+  resize?.disconnect();resize=null
+ }
+ function start(items,kind){
+  close();if(!items.every(valid))return;
+  mode=kind;
+  for(const s of items){chosen.set(keyOf(s),s);mark(s,true)}
+  drawBatch();focusBar()
+ }
+ function accept(s){
+  if(!mode||chosen.has(keyOf(s)))return true;
+  if(mode==='delete')return !s.post.feed;
+  if(!shareable(s.post)){
+   notice(l('לא ניתן לשתף את ההודעה הזאת','This message can’t be shared'));return false
+  }
+  return true
+ }
+ function batch(items,cancel){
+  if(!mode)return false;
+  const del=mode==='delete',s=items[0],n=items.length,check=guard(items);
+  glass.dataset.ipPick=mode;
+  if(!resize){
+   const align=()=>{
+    const css=getComputedStyle(stream);
+    stream.style.setProperty('--ip-history-width',stream.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)+'px')
+   };
+   resize=new ResizeObserver(align);resize.observe(stream);align()
+  }
+  const name=node('bdi','',s.chat.name);
+  bar.replaceChildren(avatar(s.chat),name,cancel);
+  const label=node('strong','',l('נבחרו '+n,n+' selected'));label.setAttribute('aria-live','polite');
+  const control=(op,title,icon,fn)=>action(op,title,icon,e=>{
+   if(!e.isTrusted)return;
+   if(!ensure(items)||!check())return stale();
+   fn(e)
+  },'selClose');
+  const first=del?control('delete',l('מחיקה','Delete'),'selDelete',()=>confirmDelete(items)):
+   control('forward',l('העברה','Forward'),'selForward',()=>{
+    if(!canForward(items))return;
+    resetBatch();selected=s;dialogItems=items;
+    forward(s,items.map(x=>content(x.post)).join('\n'),items)
+   });
+  first.disabled=!del&&!canForward(items);
+  const last=del?node('i'):control('share',l('שיתוף','Share'),'webExport',e=>webShares.share(items,e));
+  tray.replaceChildren(first,label,last);tray.hidden=false;
+  return true
+ }
+ function confirmDelete(items){
+  const s=items[0],n=items.length,check=guard(items);
+  selected=s;dialogItems=items;
+  const heading=n===1?l('למחוק את ההודעה?','Delete message?'):l('למחוק '+n+' הודעות?','Delete '+n+' messages?');
+  const {list,pane,header}=frame(s,heading,'');
+  pane.classList.add('ipDelete');webShares.sheet(list);
+  const back=returnStep=()=>start(items,'delete');
+  header.lastChild.onclick=back;
+  list.append(action('confirmHide',l('מחיקה אצלי בג׳יני','Delete for me in Genie'),'selDelete',e=>{
+   if(!e.isTrusted)return;
+   if(!check())return stale();
+   close();processBatch(items,'hide',true)
+  },'selDanger'));
+  if(n===1&&s.post.wa&&s.post.mine&&!restricted(s.post)){
+   list.append(action('revoke',l('מחיקה אצל כולם','Delete for everyone'),'selDelete',e=>{
+   if(!e.isTrusted||!check())return;
+    // Use the provider's separate explicit confirmation and invalidation.
+    resetBatch();remove(s);returnStep=back
+   },'selDanger'))
+  }
+ }
+ // Source-scoped shortcuts. Persist only message references, never a
+ // second copy of text or attachments. A revoked item cannot be reused.
+ function room(t){
+  dock.hidden=true;dock.replaceChildren();roomState=null;
+  if(!enabled()||!t?.wa||!t.jid||!window.waChat?.archiveOwner)return;
+  const state=roomState={t,account:window.waChat.archiveOwner,pin:null,quick:[]};
+  const key=state.account+'|'+t.jid;
+  state.ready=crypto.subtle.digest('SHA-256',new TextEncoder().encode(key)).then(hash=>{
+   if(roomState!==state)return;
+   state.key='genie.iphone.shortcuts.'+Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+   try{
+    const stored=JSON.parse(localStorage.getItem(state.key));
+    if(typeof stored?.pin==='string')state.pin=stored.pin;
+    if(Array.isArray(stored?.quick))state.quick=stored.quick.filter(id=>typeof id==='string').slice(0,20)
+   }catch{}
+   paintShelf()
+  }).catch(()=>{})
+ }
+ function saveShelf(state){
+  try{
+   if(state.pin||state.quick.length)localStorage.setItem(state.key,JSON.stringify({pin:state.pin,quick:state.quick}));
+   else localStorage.removeItem(state.key)
+  }catch{notice(l('לא ניתן לשמור במכשיר הזה','Couldn’t save on this device'))}
+  paintShelf()
+ }
+ function lookup(id){
+  const state=roomState;
+  if(!state||active!==state.t||state.account!==window.waChat.archiveOwner)return;
+  const row=[...stream.querySelectorAll('.post')].find(r=>r.chatPost?.wa&&r.chatPost.id===id);
+  if(!row||restricted(row.chatPost)||active.hiddenHere?.has(id))return;
+  const s={chat:active,post:row.chatPost,element:row.querySelector('.bubble')};
+  if(valid(s))return s
+ }
+ function paintShelf(){
+  const state=roomState;
+  dock.replaceChildren();dock.hidden=true;
+  if(!state||active!==state.t||state.account!==window.waChat.archiveOwner)return;
+  const {pin,quick}=state;
+  if(pin){
+   const s=lookup(pin);
+   const jump=action('pinHere',l('מוצמד אצלי','Pinned for me'),'selPin',()=>{
+    const current=lookup(pin);
+    if(current){
+     const row=current.element.closest('.post');window.revealAlbumItem(row,true);
+     row.scrollIntoView({block:'center',behavior:motion()?'smooth':'instant'});
+     if(motion())row.animate([{opacity:.42},{opacity:1}],{duration:520})
+    }else if(roomState===state&&state.pin===pin&&window.waChat.archiveOwner===state.account)
+     window.waChat.quotes.jumpPin(window.waChat.dates.origin(),jump,pin,()=>state===roomState&&state.pin===pin)
+   });
+   if(s)jump.append(node('bdi','',summary(s.post)));
+   dock.append(jump,action('unpinHere',l('ביטול הצמדה','Unpin'),'x',()=>{state.pin=null;saveShelf(state)},'selClose'))
+  }
+  if(quick.length)dock.append(action('savedReplies',l('תשובות מהירות','Quick replies'),'selReply',()=>{
+   if(state!==roomState)return;
+   const {list}=frame({chat:state.t},l('תשובות מהירות','Quick replies'),l('בשיחה הזו · במכשיר הזה','In this conversation · on this device'));
+   for(const id of quick){
+    const s=lookup(id),row=node('div','ipQuickRow');
+    const use=action('useQuick',s?summary(s.post):l('הודעה לא זמינה','Message unavailable'),null,()=>{
+     const fresh=lookup(id);if(!fresh)return stale();
+     close();
+     if(fresh.post.kind==='text'){
+      const str=content(fresh.post);
+      if(draft.value.length+str.length>draft.maxLength&&draft.maxLength>0)return notice(l('אין מספיק מקום בטיוטה','Not enough space in this draft'));
+      draft.setRangeText(str,draft.selectionEnd,draft.selectionEnd,'end');updateDraft();draft.focus({preventScroll:true})
+     }else{selected=fresh;dialogItems=[fresh];forward(fresh)}
+    });
+    use.disabled=!s;
+    row.append(use,action('forgetQuick',l('הסרה','Remove'),'x',()=>{
+     state.quick=state.quick.filter(x=>x!==id);saveShelf(state);close()
+    },'selClose'));list.append(row)
+   }
+  }));
+  dock.hidden=!dock.childElementCount
+ }
+ new MutationObserver(()=>{if(roomState?.pin||roomState?.quick.length)paintShelf()}).observe(stream,{childList:true});
+ async function shortcut(s,pin){
+  const state=roomState;if(!state)return;
+  await state.ready;
+  if(!state.key||state!==roomState||!valid(s)||!lookup(s.post.id))return stale();
+  const id=s.post.id;
+  if(pin)state.pin=state.pin===id?null:id;
+  else if(state.quick.includes(id))state.quick=state.quick.filter(x=>x!==id);
+  else if(state.quick.length<20)state.quick.push(id);
+  else return notice(l('ניתן לשמור עד 20 תשובות','Save up to 20 quick replies'));
+  close();saveShelf(state)
+ }
+ // The lifted bubble is a non-interactive snapshot. Leave the real row
+ // in its original scroll position, with its player and event handlers.
+ function lifted(s){
+  const bubble=s.element.cloneNode(true);
+  bubble.removeAttribute('id');bubble.inert=true;
+  for(const el of bubble.querySelectorAll('audio,video,iframe,source,input,.waPlayBar,canvas'))el.remove();
+  for(const el of bubble.querySelectorAll('[id]'))el.removeAttribute('id');
+  for(const img of bubble.querySelectorAll('img'))if(!/^(data:image\/|blob:)/.test(img.src))img.remove();
+  const clone=node('div','ipLift post '+(s.post.mine?'mine':'received'));
+  clone.setAttribute('aria-hidden','true');clone.append(bubble);return clone
+ }
+ function show(s,press){
+  if(!enabled()||voiceNote||s.post.direct||!s.element.isConnected)return false;
+  const {post:p,element}=s,check=guard([s]),anchor=element.getBoundingClientRect();
+  const react=!restricted(p)&&!p.readOnly&&p.hasPeer!==false;
+  stopPress();finishDrag(false);hideMenu();hideEmojis();
+  document.activeElement?.blur();selected=s;dialogItems=[s];returnStep=null;page=0;
+  const wrap=node('div','ipFocus'),rail=node('div','ipReactions'),menu=node('div','ipActions');
+  const clone=lifted(s),side=p.mine?'end':'start';
+  wrap.style.alignItems=side;
+  wrap.append(rail,clone,menu);
+  shade.replaceChildren(wrap);shade.hidden=false;
+  shade.setAttribute('aria-label',l('פעולות על הודעה','Message actions'));
+  const run=(fn,e)=>{
+   if(!e.isTrusted||!wrap.isConnected)return;
+   if(!check())return stale();
+   fn(e)
+  };
+  const add=(id,title,icon,fn)=>{
+   const b=action(id,title,icon,e=>run(fn,e));
+   b.pressAction=e=>run(fn,e);menu.append(b);return b
+  };
+  rail.hidden=!react;
+  if(react){
+   const picker=window.genieEmoji,mine=picker.canonical(p.ownReaction);
+   bindWhatsAppTap?.(rail,dragReaction,'pointerup');
+   for(const char of new Set([...picker.quick(),'👍','❤️','😂','😮','😢','🙏','🎉'])){
+    if(rail.childElementCount>=7)break;
+    const b=btn(char,'',e=>run(()=>reaction(s,char),e));
+    b.dataset.emoji=char;b.setAttribute('aria-pressed',mine===char);
+    b.pressAction=e=>run(()=>reaction(s,char),e);
+    bindWhatsAppTap?.(b,()=>check()&&reactionIntent(s,char));
+    rail.append(b)
+   }
+   const plus=action('allEmoji',l('כל האימוג׳ים','All emoji'),'plus',e=>run(()=>quickReactions.choose(s),e),'selClose');
+   plus.pressAction=plus.onclick;rail.append(plus);
+   add('reply',l('תשובה','Reply'),'selReply',()=>{close();replyTo(s)})
+  }
+  const forwardable=canForward([s]);
+  if(forwardable||shareable(p))add('forward',forwardable?l('העברה','Forward'):l('שיתוף','Share'),'selForward',()=>start([s],'forward'));
+  if(!restricted(p)&&content(p).trim()&&(!p.kind||p.kind==='text'||p.caption))
+   add('copy',l('העתקה','Copy'),'selCopy',()=>copy(s));
+  if(!p.feed){
+   add('info',l('פרטים','Info'),'selInfo',()=>{info(s);returnStep=()=>{close();if(valid(s))show(s)}});
+   if(react){
+    add('star',p.star?l('הסרת כוכב','Unstar'):l('סימון בכוכב','Star'),'star',()=>{close();processBatch([s],'star',!p.star)});
+    if(p.wa&&p.id&&roomState?.t===s.chat){
+     const pinned=roomState.pin===p.id;
+     add('pinHere',pinned?l('ביטול הצמדה אצלי','Unpin for me'):l('הצמדה אצלי','Pin for me'),'selPin',()=>shortcut(s,true));
+     if(forwardable)add('quickReply',roomState.quick.includes(p.id)?l('הסרת תשובה מהירה','Remove quick reply'):l('הוספת תשובה מהירה','Add quick reply'),'quickPlus',()=>shortcut(s,false))
+    }
+    if(p.mine&&content(p)&&(!p.wa||p.kind==='text'&&Date.now()-p.at<900000))
+     add('edit',l('עריכה','Edit'),'write',()=>edit(s))
+   }
+   add('delete',l('מחיקה','Delete'),'selDelete',()=>start([s],'delete'))
+  }
+  if(!menu.children.length){close();return true}
+  function layout(){
+   const area=shade.getBoundingClientRect(),scale=area.width/shade.offsetWidth||1;
+   const h=shade.clientHeight-parseFloat(getComputedStyle(shade).paddingTop)-parseFloat(getComputedStyle(shade).paddingBottom);
+   const width=anchor.width/scale,height=anchor.height/scale;
+   const wide=matchMedia('(max-height:480px) and (min-width:540px)').matches;
+   const room=Math.max(72,h-(rail.hidden?0:61)-(wide?0:Math.min(h*.52,menu.scrollHeight))-14);
+   const space=wide?wrap.clientWidth-267:wrap.clientWidth;
+   const ratio=Math.min(1,room/Math.max(height,1),space/Math.max(width,1));
+   const fit=ratio<1&&!!element.querySelector('.waPreview,.picture')&&(wide||height>220);
+   const preview=clone.firstChild;
+   clone.style.width=Math.min(space,fit?Math.max(105,width*ratio):width)+'px';
+   clone.style.height=Math.min(room,fit?height*ratio:height)+'px';
+   if(fit){
+    const zoom=Math.min(room/height,clone.clientWidth/width);
+    preview.style.width=width+'px';preview.style.transform='scale('+zoom+')';
+    preview.style.transformOrigin='top '+((stage.dir==='ltr')===!!p.mine?'right':'left')
+   }else preview.style.cssText='width:100%';
+   const start=(anchor.top-area.top)/scale-parseFloat(getComputedStyle(shade).paddingTop)-(rail.hidden?0:61);
+   wrap.style.marginTop=(wide?0:Math.max(0,Math.min(start,h-wrap.offsetHeight)))+'px'
+  }
+  layout();
+  resize=new ResizeObserver(layout);resize.observe(shade);
+  if(motion()){
+   const dest=clone.getBoundingClientRect(),scale=dest.width/clone.offsetWidth||1;
+   const x=(anchor.left+anchor.width/2-dest.left-dest.width/2)/scale;
+   const y=(anchor.top+anchor.height/2-dest.top-dest.height/2)/scale;
+   clone.animate([{transform:'translate('+x+'px,'+y+'px) scale('+Math.min(2.3,anchor.width/dest.width)+')'},{transform:'none'}],
+    {duration:290,easing:'cubic-bezier(.2,.84,.23,1.08)'})
+  }
+  if(press)finger={id:press.id,x:press.x,y:press.y,s,wrap};
+  menu.firstChild.focus({preventScroll:true});
+  return true
+ }
+ lineArt.quickPlus='M20 14a4 4 0 0 1-4 4H9l-5 3v-5a4 4 0 0 1-2-4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z M11 7v7M7.5 10.5h7';
+ function hover(e){
+  const h=finger;
+  if(!h||h.id!==e.pointerId||!h.wrap.isConnected)return;
+  if(Math.hypot(e.clientX-h.x,e.clientY-h.y)<12&&!h.moved)return;
+  h.moved=true;
+  const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('button');
+  const b=h.wrap.contains(el)&&el?.pressAction?el:null;
+  if(h.over!==b){h.over?.classList.remove('ipOver');h.over=b;b?.classList.add('ipOver')}
+  return b
+ }
+ // A release over a reaction is an explicit gesture. Never synthesize a
+ // click for an approval. The same binder checks both the press and tap.
+ function dragReaction(e){
+  if(!finger)return;
+  const char=hover(e)?.dataset.emoji;
+  if(char)return reactionIntent(finger.s,char)
+ }
+ bindWhatsAppTap?.(stream,dragReaction,'pointerup');
+ document.addEventListener('pointermove',hover,true);
+ document.addEventListener('pointerup',e=>{
+  if(!finger||finger.id!==e.pointerId)return;
+  const b=hover(e);finger=null;
+  if(b&&e.isTrusted){e.preventDefault();b.pressAction(e)}
+ });
+ document.addEventListener('pointercancel',()=>{finger?.over?.classList.remove('ipOver');finger=null},true);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&shade.querySelector('.ipFocus'))close()});
+ stream.addEventListener('touchmove',e=>{
+  if(finger&&e.touches.length===1&&e.cancelable)e.preventDefault()
+ },{passive:false,capture:true});
+ shade.addEventListener('click',e=>{
+  if(e.target.closest('.ipFocus')&&!e.target.closest('button'))close()
+ });
+ return {enabled,quote,show,room,thumb,reset,accept,batch,spring,start}
+})();
+
+// Only the picker can mint a forward grant. Choosing a row, returning from
+// the group creator or typing a caption never sends anything.
+const ipFrequency=new WeakMap();
+function sendTo(items){
+ const s=items[0],values=items.map(x=>x.post),wa=window.waChat,owner=wa.archiveOwner;
+ const source=s.chat.jid,check=webShares.guard(items);
+ if(!owner||!check()||!webShares.canForward(items))return webShares.stale();
+ const media=values.some(p=>mediaLabel(p)),mixed=values.length>1&&media;
+ const text=values.map(content).join('\n');
+ const original=mixed?{before:source,forwardItems:values.map(p=>({id:p.id,revision:p.textRev||p.thumbRev}))}:
+  media?{before:source,id:s.post.id,revision:s.post.thumbRev}:null;
+ const recipients=new Map(),added=new Map();
+ let busy=false,broadcast=false,limit=45;
+ const {pane,list,header}=frame(s,l('העברה אל','Send to'),'');
+ pane.classList.add('ipPicker');webShares.sheet(list);
+ const exit=()=>{if(!busy)iosMenu.start(items,'forward')};
+ const done=action('cancel',l('ביטול','Cancel'),'x',exit,'selClose');
+ const group=action('newGroup',l('קבוצה חדשה','New group'),null,e=>{
+  if(!e.isTrusted||!current())return;
+  wa.openGroupCreator(data=>{
+   if(!current()||!data?.created||!data.cached||!data.jid||!data.name)return;
+   const t={wa:true,archiveOwner:owner,jid:data.jid,name:data.name,group:true,posts:[]};
+   added.set(t.jid,t);query.value='';toggle(t);render()
+  })
+ });
+ const heading=node('strong','',l('העברה אל','Send to'));
+ header.replaceChildren(done,heading,group);
+ const query=node('input','selQuery');query.type='search';query.dir='auto';
+ query.placeholder=l('חיפוש','Search');query.setAttribute('aria-label',query.placeholder);
+ const options=node('div','ipTargets');
+ const pick=node('div','selChoices');
+ const foot=node('div','ipFoot'),compose=node('div','ipCaption'),dest=node('div','ipDest');
+ const note=node('textarea','webForwardNote');note.rows=2;note.dir='auto';note.maxLength=2000;
+ note.placeholder=l('הוספת הודעה','Add a message');note.setAttribute('aria-label',note.placeholder);
+ const cover=action('preview',webShares.detail(items),null,()=>{excerpt.hidden=!excerpt.hidden});
+ const pic=iosMenu.thumb(s);
+ cover.replaceChildren(pic||iconEl(media?'previewVideo':'selForward'));
+ if(items.length>1)cover.append(node('i','',items.length));
+ const excerpt=node('div','ipExcerpt');excerpt.dir='auto';excerpt.hidden=true;
+ excerpt.textContent=values.map(p=>p.kind==='text'?content(p):[mediaLabel(p),p.filename,p.caption].filter(Boolean).join(' · ')).join('\n');
+ const names=node('div','ipNames');names.setAttribute('aria-live','polite');
+ const send=action('submit',l('העברה','Forward'),null,submit,'selPrimary');
+ const status=node('div','ipStatus');status.setAttribute('role','status');
+ compose.append(cover,note);dest.append(names,send);foot.append(excerpt,compose,status,dest);
+ list.replaceChildren(options,pick);list.before(query);pane.append(foot);
+ const more=btn(l('הצגת עוד','Show more'),'ipMore',async()=>{
+  if(!current())return;
+  const y=list.scrollTop;
+  if(limit>=wa.rows.length&&wa.loadMoreContacts){more.disabled=true;await wa.loadMoreContacts();more.disabled=false}
+  if(!current())return;
+  limit+=60;render();list.scrollTop=y
+ });
+ const contacts=()=>[...new Map([...added.values(),...wa.rows].filter(t=>t.wa&&t.jid&&t.archiveOwner===owner).map(t=>[t.jid,t])).values()];
+ const current=()=>!busy&&pane.isConnected&&selected===s&&wa.archiveOwner===owner&&check();
+ function toggle(t){
+  if(!current())return webShares.stale();
+  if(recipients.has(t.jid)){
+   recipients.delete(t.jid);
+   if(!recipients.size)note.value=''
+  }
+  else if(recipients.size>=5){status.textContent=l('עד חמש שיחות בכל פעם','Choose up to five chats');return}
+  else recipients.set(t.jid,{jid:t.jid,name:t.name,group:!!t.group,t});
+  status.textContent='';sync()
+ }
+ function sync(){
+  for(const b of pick.querySelectorAll('button[data-pick]'))b.setAttribute('aria-pressed',recipients.has(b.recipient.jid));
+  names.replaceChildren();
+  for(const {name,t} of recipients.values()){
+   const b=btn(name,'',()=>toggle(t));b.dir='auto';b.setAttribute('aria-label',l('הסרה של ','Remove ')+name);
+   names.append(b)
+  }
+  dest.hidden=!recipients.size;send.disabled=!recipients.size;options.hidden=!!query.value.trim();
+  for(const b of options.children)b.disabled=!!recipients.size;
+  group.disabled=recipients.size>=5||broadcast
+ }
+ function section(title,rows){
+  if(!rows.length)return;
+  const group=node('div','ipPeople');pick.append(node('h3','',title),group);
+  for(const t of rows){
+   const b=btn('','selPerson',()=>toggle(t));b.recipient=t;b.dataset.pick='';
+   const label=node('span');label.append(node('bdi','',t.name));
+   const preview=t.group?l('קבוצה','Group'):t.identityPhone;
+   if(preview)label.append(node('small','',preview));
+   b.append(avatar(t,true),label);group.append(b)
+  }
+ }
+ function render(){
+  const term=query.value.trim().toLocaleLowerCase();
+  const visible=contacts().filter(t=>(!broadcast||!t.group)&&(!term||t.name.toLocaleLowerCase().includes(term)||t.identityPhone?.includes(term)));
+  const recent=visible.slice().sort((a,b)=>(b.inboxPreview?.at||0)-(a.inboxPreview?.at||0));
+  const score=t=>(ipFrequency.get(t)||0)*5+(t.posts||[]).filter(p=>p.mine).length+(t.fav?1:0);
+  const frequent=term?[]:visible.filter(score).sort((a,b)=>score(b)-score(a)).slice(0,5);
+  pick.replaceChildren();
+  section(l('אנשי קשר תכופים','Frequently contacted'),frequent);
+  section(term?l('תוצאות','Search results'):l('שיחות אחרונות','Recent chats'),recent.filter(t=>!frequent.includes(t)).slice(0,limit));
+  if(visible.length>limit+frequent.length||wa.loadMoreContacts)pick.append(more);
+  if(!visible.length)pick.prepend(node('p','',l('לא נמצאה שיחה','No chats found')));
+  sync()
+ }
+ if(navigator.share&&items.every(x=>webShares.eligible(x.post))){
+  options.append(action('otherApps',l('שיתוף לסטטוס דרך WhatsApp…','Share to status via WhatsApp…'),'webExport',
+   e=>{if(current())webShares.share(items,e)}))
+ }
+ const cast=action('broadcast',l('תפוצה אישית חדשה','New private broadcast'),'people',()=>{
+  if(!current()||recipients.size)return;
+  broadcast=!broadcast;cast.setAttribute('aria-pressed',broadcast);
+  heading.textContent=broadcast?l('תפוצה','Broadcast'):l('העברה אל','Send to');
+  cast.lastChild.textContent=broadcast?l('חזרה לכל השיחות','Show all chats'):l('תפוצה אישית חדשה','New private broadcast');
+  render()
+ });
+ options.append(cast);
+ query.oninput=()=>{limit=45;render();list.scrollTop=0};
+ note.oninput=()=>{status.textContent=media&&note.value.trim()?l('הטקסט יישלח אחרי המדיה','The message will follow the media'):''};
+ render();returnStep=exit;done.focus({preventScroll:true});
+ async function submit(e){
+  if(!e.isTrusted||busy||!recipients.size||send.disabled)return;
+  if(!current())return webShares.stale();
+  const chosen=[...recipients.values()],extra=note.value.trim(),steps=[];
+  function validReview(){
+   if(!pane.isConnected||selected!==s||wa.archiveOwner!==owner||!check()||!webShares.canForward(items)||
+      note.value.trim()!==extra||chosen.length!==recipients.size)return false;
+   const all=contacts();
+   return chosen.every(({t,jid,name,group})=>recipients.get(jid)?.t===t&&t.jid===jid&&
+    all.some(r=>r.jid===jid&&r.name===name&&!!r.group===group))
+  }
+  if(!validReview())return webShares.stale();
+  for(const {t,jid} of chosen){
+   if(media)steps.push({t,op:'forwardMedia',params:original});
+   if(!media||extra)steps.push({t,op:'send',params:media?{text:extra}:{text:text+(extra?'\n\n'+extra:''),flag:true}})
+  }
+  const grant=bindWhatsAppTap?.forward?.(e,steps.map(({t,op,params})=>({op,jid:t.jid,...params})),validReview);
+  if(!grant)return webShares.stale();
+  busy=true;send.disabled=done.disabled=group.disabled=true;
+  note.readOnly=query.readOnly=true;list.inert=names.inert=true;returnStep=()=>{};
+  let sent=0;
+  for(const [i,{op,params,t}] of steps.entries()){
+   if(!validReview())break;
+   status.textContent=l('בהעברה · ','Forwarding · ')+(i+1)+' / '+steps.length;
+   const result=await grant(()=>wa.action(t,op,params)).catch(()=>({error:'connection'}));
+   if(result?.error||!result){
+    if(!pane.isConnected)return;
+    if(chosen.length===1&&mixed&&i===0&&result?.failed)
+     return forwardResult(s,values.map(p=>mediaLabel(p)||l('טקסט','Text')),result);
+    const {list:report}=frame(s,l('ההעברה נעצרה','Forwarding stopped'),l('יש לבדוק לפני ניסיון נוסף','Check before retrying'));
+    steps.forEach(({t,op},index)=>{
+     const outcome=index<sent?l('נשלח','Sent'):index>sent?l('דולג','Skipped'):l('יש לבדוק את השיחה','Check the conversation');
+     report.append(node('div','selText',t.name+' · '+(op==='send'?l('טקסט','Text'):l('מדיה','Media'))+' · '+outcome))
+    });
+    report.append(action('done',l('סיום','Done'),'x',close));return
+   }
+   sent++;if(!media||op==='forwardMedia')ipFrequency.set(t,(ipFrequency.get(t)||0)+1)
+  }
+  if(!pane.isConnected)return;
+  close();
+  notice(sent===steps.length?l('הועבר בהצלחה','Forwarded'):l('הבחירה השתנתה. יש לבדוק את השיחות','Selection changed. Check the chats.'))
+ }
+}
 
  function mediaLabel(p){
   if(!p.wa||!p.thumbRev||protectedPost(p))return '';
@@ -13222,6 +13744,7 @@ const webShares=(()=>{
   list.append(action('done',l('סיום','Done'),'x',close,'selPrimary'))
  }
  function forward(s,text=content(s.post),items=[s],resume){
+  if(iosMenu.enabled()&&s.chat.wa)return sendTo(items);
   const initialText=text,unchanged=webShares.guard(items);
   const values=items.map(x=>x.post),mixed=mixedItems(values);
   const labels=values.map(p=>mediaLabel(p)||l('טקסט','Text'));
@@ -13509,7 +14032,7 @@ async function reactionDetails(bubble){
   notice(inboxLabel('לא ניתן לפתוח את הבחירה. יש לבדוק שההודעות והקבצים זמינים.','Couldn’t open the selection. Check that the messages and files are available.'))
  }
  function resetBatch(){
-  webShares.reset()
+  iosMenu.reset();webShares.reset()
   stopWork();
   quickReactions.stop();
   for(const s of chosen.values())mark(s,false);
@@ -13695,7 +14218,7 @@ const quickReactions=(()=>{
   }
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
- return {draw,stop,float,rebind,contains:el=>pop.contains(el),containsSelection:s=>owner===s,
+ return {choose,draw,stop,float,rebind,contains:el=>pop.contains(el),containsSelection:s=>owner===s,
   get editing(){return !!editor||!!owner&&by('emojis').hasAttribute('data-reaction-drawer')}}
 })();
 
@@ -13727,6 +14250,7 @@ const quickReactions=(()=>{
   const cancel=action('cancel',l('ביטול בחירה','Cancel selection'),'x',cancelBatch,'selClose');
   afterSwipeTap(cancel,cancelBatch);
   bar.replaceChildren(cancel,count);
+  if(p&&iosMenu.batch(items,cancel))return;
   webShares.selection(items,!!p&&!section&&!preparing)
   if(preparing){
    quickReactions.stop();
@@ -13931,6 +14455,7 @@ const quickReactions=(()=>{
   quickReactions.stop();
   section='';
   const key=keyOf(s);
+  if(!iosMenu.accept(s))return;
   if(chosen.has(key))chosen.delete(key);else chosen.set(key,s);
   mark(s,chosen.has(key));drawBatch()
  }
@@ -14074,7 +14599,7 @@ const quickReactions=(()=>{
   // Track the finger exactly up to the trigger, then increase resistance.
   const x=d.distance=Math.abs(dx),progress=Math.min(1,x/48);
   const shift=x<=48?x:48+26*(1-Math.exp((48-x)/26));
-  d.element.style.translate=Math.sign(dx)*shift+'px 0';
+  d.offset=Math.sign(dx)*shift;d.element.style.translate=d.offset+'px 0';
   d.cue.style.left=dx>=0?'8px':'calc(100% - 40px)';
   d.cue.style.opacity=progress;d.cue.style.scale=.55+.45*progress;
   d.cue.classList.toggle('ready',x>=48)
@@ -14126,7 +14651,7 @@ const quickReactions=(()=>{
   const d=drag;drag=null;if(!d?.locked)return;
   d.cue.remove();
   d.element.style.removeProperty('translate');d.element.classList.remove('dragQuote');
-  if(commit&&d.distance>=48)replyTo(d)
+  iosMenu.spring(d,commit);if(commit&&d.distance>=48)replyTo(d)
  }
  stream.addEventListener('pointerdown',e=>{
   finishDrag(false);
@@ -14342,6 +14867,7 @@ const quickReactions=(()=>{
  })();
 
  function show(s){
+  if(s.post&&bar.hidden&&shade.hidden&&valid(s)&&iosMenu.show(s,press))return;
   inboxSwipe.clear();
   if(!valid(s)||!shade.hidden)return;
   if(!s.post)window.waChat?.cancelInboxOpen?.();
@@ -14383,7 +14909,7 @@ const quickReactions=(()=>{
  },true);
  glass.addEventListener('pointerdown',e=>{
   stopPress();suppress=null;
-  if(!bar.hidden&&!webShares.tray.contains(e.target)&&!quickReactions.contains(e.target)&&!bar.contains(e.target)&&!stream.contains(e.target)&&!chatRows.contains(e.target)&&
+  if(!bar.hidden&&shade.hidden&&!webShares.tray.contains(e.target)&&!quickReactions.contains(e.target)&&!bar.contains(e.target)&&!stream.contains(e.target)&&!chatRows.contains(e.target)&&
     !(quickReactions.editing&&(by('emojis').contains(e.target)||by('happy').contains(e.target))))resetBatch();
   const s=hit(e);if(!s||e.button!==0||!e.isPrimary)return;
   press={...s,x:e.clientX,y:e.clientY,id:e.pointerId,timer:setTimeout(()=>{
@@ -14404,7 +14930,10 @@ const quickReactions=(()=>{
    e.preventDefault();e.stopImmediatePropagation();suppress=null
   }
  },true);
- shade.onclick=e=>{if(e.target===shade)close()};
+ shade.onclick=e=>{
+  if(e.target!==shade)return;
+  if(returnStep&&shade.querySelector('.ipDelete,.ipPicker'))returnStep();else close()
+ };
  document.addEventListener('keydown',e=>{
   if(e.defaultPrevented)return;
   if(e.key==='Escape'&&!bar.hidden){e.preventDefault();back();e.stopImmediatePropagation();return}
@@ -14422,7 +14951,7 @@ const quickReactions=(()=>{
   }
  },true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPress();finishDrag(false);if(preparing)resetBatch()}});
- return {decorateShare:webShares.decorate,bindReplySwipe,invalidate,nativeHold,workAllowed,isWorkSelection,canSwipe:el=>eligible(find(el)),revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
+ return {decorateShare:webShares.decorate,iosQuote:iosMenu.quote,iosRoom:iosMenu.room,bindReplySwipe,invalidate,nativeHold,workAllowed,isWorkSelection,canSwipe:el=>eligible(find(el)),revealChat:inboxSwipe.reveal,resetSwipe:inboxSwipe.reset,close(){inboxSwipe.reset();close();roomGeneration++;clearUndo()},back,swipe,reactionDetails}
 })();
 
 
@@ -17651,7 +18180,7 @@ if(request.has('messages'))requestAnimationFrame(()=>requestAnimationFrame(()=>{
  openMessages();const id=request.get('messages');if(id)jumpChat(id)
 }));
 
-const releaseNotes=[{"version":24,"title":{"he":"העברה ושיתוף מתוך השיחה","en":"Forward and share from a chat"},"changes":{"he":["חץ ליד קישור או מדיה פותח אפשרויות להעברה, לשיתוף באפליקציות אחרות ולהעתקת קישורים. לחיצה ארוכה מאפשרת לבחור כמה הודעות יחד."],"en":["Tap the arrow beside a link or attachment to forward it, share to other apps or copy a link. Hold a message to select several at once."]}},{"version":23,"title":{"he":"Liquid Glass באייפון","en":"Liquid Glass on iPhone"},"changes":{"he":["סרגל צף, כותרת שמתכווצת בגלילה ומעבר בין לשוניות בגרירה. בתפריט שלוש הנקודות אפשר לחזור למראה הקלאסי."],"en":["A floating tab bar, a collapsing header and a swipeable selection. Choose Classic in the three-dot menu to switch back."]}},{"version":22,"title":{"he":"תצוגה מלאה כבר בפתיחה","en":"Full height from launch"},"changes":{"he":["ג׳יני בודקת את גובה המסך בפתיחה מהאייקון באייפון כדי להצמיד את הלשוניות לתחתית גם בלי לסובב את המכשיר."],"en":["Genie checks the screen height when opened from the iPhone Home Screen so the tabs sit at the bottom without rotating your phone."]}},{"version":21,"title":{"he":"מחליקים בין הערוצים","en":"Swipe through your channels"},"changes":{"he":["הגדלנו את הרווחים בין האייקונים. החליקו את השורה ימינה או שמאלה כדי להגיע לערוצים נוספים. ראשי וכפתור כל המקורות נשארים במקום."],"en":["Channel icons have more space. Swipe the row left or right to see more channels. Main and the grid stay in place."]}},{"version":20,"title":{"he":"עוד מקום לשיחות באייפון","en":"More room for chats on iPhone"},"changes":{"he":["צמצמנו את השוליים מתחת ללשוניות כשהאייפון עומד. מרווח המקלדת ושורת הכתיבה נשמרו."],"en":["The tabs sit lower in portrait. The keyboard and message bar keep their usual spacing."]}},{"version":19,"title":{"he":"הלשוניות בתחתית המסך","en":"Tabs at the bottom of the screen"},"changes":{"he":["פס הניווט באייפון יורד עד לאזור המחוות ומשאיר יותר מקום לשיחות, גם כשחוזרים לג׳יני."],"en":["The iPhone tab bar sits just above the home gesture area, leaving more space for chats when you return to Genie."]}},{"version":18,"title":{"he":"עדכונים אוטומטיים ושיפור התצוגה באייפון","en":"Automatic updates and a better iPhone layout"},"changes":{"he":["העדכונים מותקנים כשהתיבה פנויה. שורת הכתיבה נצמדת למקלדת והלשוניות נשארות נגישות.","בתפריט נוספו בורר שיחות, מדיה ואחסון ועיצוב בזמן אמת."],"en":["Updates install when the inbox is idle. The composer stays above the keyboard and tabs stay within reach.","Find Chat selector, Media & storage and Realtime in the menu."]}},{"version":17,"title":{"he":"ניסוי Codex במכשיר","en":"On-device Codex preview"},"changes":{"he":["במכשירים תומכים אפשר להריץ את Codex ב־Linux דרך הדפדפן. הניסוי דורש מקור קבצים ושרת רשת מהימנים.","אפשר לשמור כמה חיבורים ולבחור ביניהם. השיחה והכניסה זמניות."],"en":["On compatible devices, try Codex in browser Linux with a trusted asset source and network relay.","Save several routes and choose one per session. Sign-in and chats are temporary."]}},{"version":16,"title":{"he":"אנשי הקשר שלך בג׳יני","en":"Your contacts in Genie"},"changes":{"he":["ייבוא כרטיסי קשר עם תצוגה מקדימה ובחירת מספר לכל פעולה.","באייפון אפשר לפתוח את Messages ולאשר שם את השליחה. תיבת ההודעות נשארת ב־Messages."],"en":["Review and save selected vCards, search by name or number and pick a line.","On iPhone, open Messages to confirm a text. Your inbox stays in Messages."]}},{"version":15,"title":{"he":"ממשיכים להקליד אחרי שליחה","en":"Keep typing after Send"},"changes":{"he":["אחרי שליחה אפשר להמשיך להקליד מיד. אישור מאוחר לא מזיז את הסמן בטיוטה הבאה.","גופן ההקלדה תואם לגופן ההודעות בשיחות עם אנשים ועם סוכנים, בעברית ובאנגלית."],"en":["Start the next message immediately. A late delivery update keeps the cursor in place in your new draft.","Typed text matches the messages in personal, group and agent chats in both Hebrew and English."]}},{"version":14,"title":{"he":"כותרת נקייה יותר","en":"A simpler header"},"changes":{"he":["כפתור הקסם הוסתר מראש המסך הראשי. פס הקסם ממשיך לפעול כרגיל."],"en":["The Magic button is hidden at the top of Main. The Magic Line still works as before."]}},{"version":13,"title":{"he":"בחירת חיווי לכל מקור","en":"Choose unread indicators by source"},"changes":{"he":["SuperLists עברו לתפריט שלוש הנקודות במסך הראשי. אפשר גם לצבוט את רשימת השיחות.","חיווי הודעות שלא נקראו בפס המקורות כבוי כברירת מחדל. בהגדרות ערוצים וחיבורים אפשר להפעיל אותו לראשי ולכל מקור בנפרד. המונים ליד השיחות וההתראות נשארים כפי שהיו."],"en":["Open SuperLists from the three-dot menu on Main, or pinch the chat list.","Unread badges in the source bar and grid are off by default. Choose Main or individual sources in Channels and connections. Chat counts and notifications stay the same."]}},{"version":12,"title":{"he":"הקלטות וקבצים בשיחות ישירות","en":"Voice and files in Direct"},"changes":{"he":["שני הצדדים יכולים להקליט, להאזין לפני השליחה ולשתף תמונות, סרטונים או קבצים עם כיתוב עד 16 מ״ב לקובץ. אפשר לחפש בשיחה לפי הודעה, כיתוב או שם קובץ.","יש לפתוח את גרסת הווב העדכנית בשני המכשירים. בשיחה נשמרות עד 100 הודעות ועד 64 מ״ב של קבצים."],"en":["Record, review and send voice messages, photos, videos and files with optional captions. Search your chat by message, caption or filename. The limit is 16 MB per file.","Open the updated web app on both devices to connect. Each chat keeps up to 100 messages and 64 MB of attachments."]}},{"version":11,"previewSetting":true,"title":{"he":"חזרה מהירה לשיחה ושמירה על טיוטות","en":"Faster return to chats and safer drafts"},"changes":{"he":["ג׳יני בודקת אם WhatsApp כבר פתוחה לפני טעינת מנוע ההתראות ומתקנת רק קבצים חסרים או פגומים.","בחזרה לאפליקציה, רשימת השיחות והשיחה הפתוחה מתאוששות בנפרד מסנכרון שנתקע.","הטיוטה בפתקים אישיים נשמרת גם במעבר מהיר לרקע ובזמן הוספת תמונה.","אם שמירת הודעה מג׳יני לג׳יני נכשלה בזמן שכתבתם הודעה נוספת, אפשר לנסות שוב בלי לאבד את הטיוטה החדשה."],"en":["Genie checks whether WhatsApp is already running before loading the notification engine and repairs only missing or damaged files.","When you return, your chat list and open conversation recover independently from stalled reads.","Personal notes save your draft when you leave the app, even while a photo is loading.","If a Genie to Genie message fails to save as you type the next one, you can retry without losing the new draft."]}},{"version":10,"previewSetting":true,"title":{"he":"התראות WhatsApp בהגדרה אחת","en":"One setup for WhatsApp alerts"},"changes":{"he":["אחרי אישור ההתראות, ג׳יני מגדירה אוטומטית גם קבלה כשהיא סגורה. שם ותוכן מוצגים כברירת מחדל בכפוף להגדרות מסך הנעילה. בחירות קודמות לכיבוי נשמרות.","ג׳יני מנסה שוב אם החיבור נקטע. אפשר לשנות כל בחירה בהרשאות והתראות.","עדכונים נבדקים שוב לפני ההתקנה. חלונות שנפתחים יחד משתפים הורדה של אותם קובצי אפליקציה."],"en":["Allow notifications once. Genie sets up WhatsApp alerts when closed, with name and message previews by default where your Lock Screen allows them. Previous opt-outs stay off.","Genie retries interrupted setup. Change your choices in Permissions and notifications.","Updates are checked again before installation. Windows that open together share app downloads."]}},{"version":9,"previewSetting":true,"title":{"he":"מי כתב גם כשג׳יני סגורה","en":"WhatsApp previews while Genie is closed"},"changes":{"he":["כשתצוגות מקדימות פעילות, האייפון יכול להתחבר ישירות ל־WhatsApp לזמן קצר כדי להציג מי כתב ומה נשלח. אין צורך במחשב.","אם הסנכרון לא מסתיים בזמן, תתקבל התראה כללית. אפשר לבדוק מה קרה בהרשאות והתראות."],"en":["With previews on, your iPhone can briefly sync directly with WhatsApp to show who wrote and what they sent. No computer needed.","If sync can’t finish in time, the alert stays generic. Check Permissions and notifications for the last result."]}},{"version":8,"title":{"he":"יומן שיחות וצ׳אט ישיר","en":"Call history and Direct chats"},"changes":{"he":["בלשונית השיחות אפשר לדפדף ביומן שסונכרן מ־WhatsApp, לסנן שיחות שלא נענו ולעבור לצ׳אט. חיוג אינו זמין בדפדפן.","שיחות ישירות בין משתמשי ג׳יני נפתחות במסך מלא בטלפון. אפשר לראות עיצוב טקסט, שעה וסימוני מסירה."],"en":["Browse synced WhatsApp calls, filter missed calls and open the related chat. Calling remains unavailable in the browser.","Direct conversations now fill the phone screen, with formatted text, inline timestamps and delivery indicators."]}},{"version":7,"previewSetting":true,"title":{"he":"מי כתב ומה נשלח","en":"See who messaged you"},"changes":{"he":["אפשר להציג שם ותוכן בהתראות WhatsApp, כולל שם השולח בקבוצה. אפשר לשנות את הבחירה גם בהרשאות והתראות.","כשהאייפון מקבל רק איתות בלי פרטי הודעה, ההתראה נשארת כללית."],"en":["Show WhatsApp names, messages and group senders in alerts. You can change this in Permissions and notifications.","If the iPhone receives only a wake signal without message details, the alert stays private."]}},{"version":6,"title":{"he":"הקלדה נוחה יותר באייפון","en":"Typing on iPhone"},"changes":{"he":["תיקנו קפיצה של השיחה בזמן פתיחת המקלדת. שדה ההודעה, הכיתוב לתמונה וכפתור השליחה נשארים מעל המקלדת."],"en":["Fixed a jump when the keyboard opens. The message field, photo caption and Send button stay above the keyboard."]}},{"version":5,"title":{"he":"עדכונים בלי להתחבר מחדש","en":"Update without signing in again"},"changes":{"he":["בפתיחה ובחזרה לג׳יני, האפליקציה בודקת אם יש עדכון ומציגה כפתור להתקנה כשהוא מוכן.","במסך גרסאות ועדכונים אפשר לתקן את קובצי האפליקציה ולפתוח אותה מחדש. השיחות והחיבורים נשמרים."],"en":["Genie checks for updates when you open or return to the app. Tap the banner when an update is ready.","In Releases, repair and reopen the app without removing chats or disconnecting accounts."]}},{"version":4,"title":{"he":"בדיקת התראות ברקע","en":"Check background delivery"},"changes":{"he":["במסך הרשאות והתראות אפשר לראות אם המכשיר קיבל התראת WhatsApp כשג׳יני הייתה ברקע. הבדיקה המקומית נפרדת.","ג׳יני שומרת במכשיר רק אם התקבלה התראה, בלי לשמור את התוכן, השעה או פרטי השולח."],"en":["Permissions and notifications shows whether this device has received WhatsApp push in the background. Local tests are separate.","Only a yes or no is saved on this device. It contains no message, timestamp or sender."]}},{"version":3,"title":{"he":"חוזרים לשיחות גם בלי קליטה","en":"Reopen chats offline"},"changes":{"he":["בעדכון הבא ג׳יני תשמור במכשיר את רכיבי WhatsApp וטלגרם שכבר הורדתם.","כשהעדכון מוכן, אפשר להתקין אותו מרשימת השיחות או לבדוק ידנית במסך הזה.","בהרשאות והתראות אפשר להפעיל התראות מטלגרם ומשיחות ג׳יני כל עוד האפליקציה פעילה."],"en":["Updates now keep previously downloaded WhatsApp and Telegram components available on this device.","Install a ready update from the inbox or check for one here.","Turn on Telegram and Genie Direct alerts in Permissions and notifications while Genie is running."]}},{"version":2,"title":{"he":"אנשי קשר והתראות","en":"Contacts and alerts"},"changes":{"he":["שמות מאנשי הקשר מתעדכנים גם אחרי שהשיחה נטענה.","אפשר להפעיל ולבדוק התראות WhatsApp דרך הרשאות והתראות."],"en":["Saved WhatsApp names refresh after a chat has loaded.","Turn on and test WhatsApp alerts in Permissions and notifications."]}},{"version":1,"title":{"he":"ג׳יני במסך הבית","en":"Genie on your Home Screen"},"changes":{"he":["הוסיפו את ג׳יני למסך הבית דרך תפריט השיתוף של Safari.","אפשר לחבר WhatsApp במכשיר הזה ולשמור הודעות לעצמכם."],"en":["Add Genie to your Home Screen from Safari’s Share menu.","Connect WhatsApp on this device and save private notes."]}}];
+const releaseNotes=[{"version":25,"title":{"he":"פעולות על הודעות באייפון","en":"Message gestures on iPhone"},"changes":{"he":["במראה Liquid Glass, לחיצה ארוכה מרימה את ההודעה עם תגובות ופעולות. החליקו לתשובה או בחרו כמה הודעות להעברה או למחיקה.","אפשר להעביר לכמה שיחות WhatsApp, להוסיף טקסט ולבטל הסרה מקומית."],"en":["In Liquid Glass, hold a message for reactions and actions. Swipe to reply or select several messages to forward or delete.","Choose several WhatsApp chats, add a note and undo a local removal."]}},{"version":24,"title":{"he":"העברה ושיתוף מתוך השיחה","en":"Forward and share from a chat"},"changes":{"he":["חץ ליד קישור או מדיה פותח אפשרויות להעברה, לשיתוף באפליקציות אחרות ולהעתקת קישורים. לחיצה ארוכה מאפשרת לבחור כמה הודעות יחד."],"en":["Tap the arrow beside a link or attachment to forward it, share to other apps or copy a link. Hold a message to select several at once."]}},{"version":23,"title":{"he":"Liquid Glass באייפון","en":"Liquid Glass on iPhone"},"changes":{"he":["סרגל צף, כותרת שמתכווצת בגלילה ומעבר בין לשוניות בגרירה. בתפריט שלוש הנקודות אפשר לחזור למראה הקלאסי."],"en":["A floating tab bar, a collapsing header and a swipeable selection. Choose Classic in the three-dot menu to switch back."]}},{"version":22,"title":{"he":"תצוגה מלאה כבר בפתיחה","en":"Full height from launch"},"changes":{"he":["ג׳יני בודקת את גובה המסך בפתיחה מהאייקון באייפון כדי להצמיד את הלשוניות לתחתית גם בלי לסובב את המכשיר."],"en":["Genie checks the screen height when opened from the iPhone Home Screen so the tabs sit at the bottom without rotating your phone."]}},{"version":21,"title":{"he":"מחליקים בין הערוצים","en":"Swipe through your channels"},"changes":{"he":["הגדלנו את הרווחים בין האייקונים. החליקו את השורה ימינה או שמאלה כדי להגיע לערוצים נוספים. ראשי וכפתור כל המקורות נשארים במקום."],"en":["Channel icons have more space. Swipe the row left or right to see more channels. Main and the grid stay in place."]}},{"version":20,"title":{"he":"עוד מקום לשיחות באייפון","en":"More room for chats on iPhone"},"changes":{"he":["צמצמנו את השוליים מתחת ללשוניות כשהאייפון עומד. מרווח המקלדת ושורת הכתיבה נשמרו."],"en":["The tabs sit lower in portrait. The keyboard and message bar keep their usual spacing."]}},{"version":19,"title":{"he":"הלשוניות בתחתית המסך","en":"Tabs at the bottom of the screen"},"changes":{"he":["פס הניווט באייפון יורד עד לאזור המחוות ומשאיר יותר מקום לשיחות, גם כשחוזרים לג׳יני."],"en":["The iPhone tab bar sits just above the home gesture area, leaving more space for chats when you return to Genie."]}},{"version":18,"title":{"he":"עדכונים אוטומטיים ושיפור התצוגה באייפון","en":"Automatic updates and a better iPhone layout"},"changes":{"he":["העדכונים מותקנים כשהתיבה פנויה. שורת הכתיבה נצמדת למקלדת והלשוניות נשארות נגישות.","בתפריט נוספו בורר שיחות, מדיה ואחסון ועיצוב בזמן אמת."],"en":["Updates install when the inbox is idle. The composer stays above the keyboard and tabs stay within reach.","Find Chat selector, Media & storage and Realtime in the menu."]}},{"version":17,"title":{"he":"ניסוי Codex במכשיר","en":"On-device Codex preview"},"changes":{"he":["במכשירים תומכים אפשר להריץ את Codex ב־Linux דרך הדפדפן. הניסוי דורש מקור קבצים ושרת רשת מהימנים.","אפשר לשמור כמה חיבורים ולבחור ביניהם. השיחה והכניסה זמניות."],"en":["On compatible devices, try Codex in browser Linux with a trusted asset source and network relay.","Save several routes and choose one per session. Sign-in and chats are temporary."]}},{"version":16,"title":{"he":"אנשי הקשר שלך בג׳יני","en":"Your contacts in Genie"},"changes":{"he":["ייבוא כרטיסי קשר עם תצוגה מקדימה ובחירת מספר לכל פעולה.","באייפון אפשר לפתוח את Messages ולאשר שם את השליחה. תיבת ההודעות נשארת ב־Messages."],"en":["Review and save selected vCards, search by name or number and pick a line.","On iPhone, open Messages to confirm a text. Your inbox stays in Messages."]}},{"version":15,"title":{"he":"ממשיכים להקליד אחרי שליחה","en":"Keep typing after Send"},"changes":{"he":["אחרי שליחה אפשר להמשיך להקליד מיד. אישור מאוחר לא מזיז את הסמן בטיוטה הבאה.","גופן ההקלדה תואם לגופן ההודעות בשיחות עם אנשים ועם סוכנים, בעברית ובאנגלית."],"en":["Start the next message immediately. A late delivery update keeps the cursor in place in your new draft.","Typed text matches the messages in personal, group and agent chats in both Hebrew and English."]}},{"version":14,"title":{"he":"כותרת נקייה יותר","en":"A simpler header"},"changes":{"he":["כפתור הקסם הוסתר מראש המסך הראשי. פס הקסם ממשיך לפעול כרגיל."],"en":["The Magic button is hidden at the top of Main. The Magic Line still works as before."]}},{"version":13,"title":{"he":"בחירת חיווי לכל מקור","en":"Choose unread indicators by source"},"changes":{"he":["SuperLists עברו לתפריט שלוש הנקודות במסך הראשי. אפשר גם לצבוט את רשימת השיחות.","חיווי הודעות שלא נקראו בפס המקורות כבוי כברירת מחדל. בהגדרות ערוצים וחיבורים אפשר להפעיל אותו לראשי ולכל מקור בנפרד. המונים ליד השיחות וההתראות נשארים כפי שהיו."],"en":["Open SuperLists from the three-dot menu on Main, or pinch the chat list.","Unread badges in the source bar and grid are off by default. Choose Main or individual sources in Channels and connections. Chat counts and notifications stay the same."]}},{"version":12,"title":{"he":"הקלטות וקבצים בשיחות ישירות","en":"Voice and files in Direct"},"changes":{"he":["שני הצדדים יכולים להקליט, להאזין לפני השליחה ולשתף תמונות, סרטונים או קבצים עם כיתוב עד 16 מ״ב לקובץ. אפשר לחפש בשיחה לפי הודעה, כיתוב או שם קובץ.","יש לפתוח את גרסת הווב העדכנית בשני המכשירים. בשיחה נשמרות עד 100 הודעות ועד 64 מ״ב של קבצים."],"en":["Record, review and send voice messages, photos, videos and files with optional captions. Search your chat by message, caption or filename. The limit is 16 MB per file.","Open the updated web app on both devices to connect. Each chat keeps up to 100 messages and 64 MB of attachments."]}},{"version":11,"previewSetting":true,"title":{"he":"חזרה מהירה לשיחה ושמירה על טיוטות","en":"Faster return to chats and safer drafts"},"changes":{"he":["ג׳יני בודקת אם WhatsApp כבר פתוחה לפני טעינת מנוע ההתראות ומתקנת רק קבצים חסרים או פגומים.","בחזרה לאפליקציה, רשימת השיחות והשיחה הפתוחה מתאוששות בנפרד מסנכרון שנתקע.","הטיוטה בפתקים אישיים נשמרת גם במעבר מהיר לרקע ובזמן הוספת תמונה.","אם שמירת הודעה מג׳יני לג׳יני נכשלה בזמן שכתבתם הודעה נוספת, אפשר לנסות שוב בלי לאבד את הטיוטה החדשה."],"en":["Genie checks whether WhatsApp is already running before loading the notification engine and repairs only missing or damaged files.","When you return, your chat list and open conversation recover independently from stalled reads.","Personal notes save your draft when you leave the app, even while a photo is loading.","If a Genie to Genie message fails to save as you type the next one, you can retry without losing the new draft."]}},{"version":10,"previewSetting":true,"title":{"he":"התראות WhatsApp בהגדרה אחת","en":"One setup for WhatsApp alerts"},"changes":{"he":["אחרי אישור ההתראות, ג׳יני מגדירה אוטומטית גם קבלה כשהיא סגורה. שם ותוכן מוצגים כברירת מחדל בכפוף להגדרות מסך הנעילה. בחירות קודמות לכיבוי נשמרות.","ג׳יני מנסה שוב אם החיבור נקטע. אפשר לשנות כל בחירה בהרשאות והתראות.","עדכונים נבדקים שוב לפני ההתקנה. חלונות שנפתחים יחד משתפים הורדה של אותם קובצי אפליקציה."],"en":["Allow notifications once. Genie sets up WhatsApp alerts when closed, with name and message previews by default where your Lock Screen allows them. Previous opt-outs stay off.","Genie retries interrupted setup. Change your choices in Permissions and notifications.","Updates are checked again before installation. Windows that open together share app downloads."]}},{"version":9,"previewSetting":true,"title":{"he":"מי כתב גם כשג׳יני סגורה","en":"WhatsApp previews while Genie is closed"},"changes":{"he":["כשתצוגות מקדימות פעילות, האייפון יכול להתחבר ישירות ל־WhatsApp לזמן קצר כדי להציג מי כתב ומה נשלח. אין צורך במחשב.","אם הסנכרון לא מסתיים בזמן, תתקבל התראה כללית. אפשר לבדוק מה קרה בהרשאות והתראות."],"en":["With previews on, your iPhone can briefly sync directly with WhatsApp to show who wrote and what they sent. No computer needed.","If sync can’t finish in time, the alert stays generic. Check Permissions and notifications for the last result."]}},{"version":8,"title":{"he":"יומן שיחות וצ׳אט ישיר","en":"Call history and Direct chats"},"changes":{"he":["בלשונית השיחות אפשר לדפדף ביומן שסונכרן מ־WhatsApp, לסנן שיחות שלא נענו ולעבור לצ׳אט. חיוג אינו זמין בדפדפן.","שיחות ישירות בין משתמשי ג׳יני נפתחות במסך מלא בטלפון. אפשר לראות עיצוב טקסט, שעה וסימוני מסירה."],"en":["Browse synced WhatsApp calls, filter missed calls and open the related chat. Calling remains unavailable in the browser.","Direct conversations now fill the phone screen, with formatted text, inline timestamps and delivery indicators."]}},{"version":7,"previewSetting":true,"title":{"he":"מי כתב ומה נשלח","en":"See who messaged you"},"changes":{"he":["אפשר להציג שם ותוכן בהתראות WhatsApp, כולל שם השולח בקבוצה. אפשר לשנות את הבחירה גם בהרשאות והתראות.","כשהאייפון מקבל רק איתות בלי פרטי הודעה, ההתראה נשארת כללית."],"en":["Show WhatsApp names, messages and group senders in alerts. You can change this in Permissions and notifications.","If the iPhone receives only a wake signal without message details, the alert stays private."]}},{"version":6,"title":{"he":"הקלדה נוחה יותר באייפון","en":"Typing on iPhone"},"changes":{"he":["תיקנו קפיצה של השיחה בזמן פתיחת המקלדת. שדה ההודעה, הכיתוב לתמונה וכפתור השליחה נשארים מעל המקלדת."],"en":["Fixed a jump when the keyboard opens. The message field, photo caption and Send button stay above the keyboard."]}},{"version":5,"title":{"he":"עדכונים בלי להתחבר מחדש","en":"Update without signing in again"},"changes":{"he":["בפתיחה ובחזרה לג׳יני, האפליקציה בודקת אם יש עדכון ומציגה כפתור להתקנה כשהוא מוכן.","במסך גרסאות ועדכונים אפשר לתקן את קובצי האפליקציה ולפתוח אותה מחדש. השיחות והחיבורים נשמרים."],"en":["Genie checks for updates when you open or return to the app. Tap the banner when an update is ready.","In Releases, repair and reopen the app without removing chats or disconnecting accounts."]}},{"version":4,"title":{"he":"בדיקת התראות ברקע","en":"Check background delivery"},"changes":{"he":["במסך הרשאות והתראות אפשר לראות אם המכשיר קיבל התראת WhatsApp כשג׳יני הייתה ברקע. הבדיקה המקומית נפרדת.","ג׳יני שומרת במכשיר רק אם התקבלה התראה, בלי לשמור את התוכן, השעה או פרטי השולח."],"en":["Permissions and notifications shows whether this device has received WhatsApp push in the background. Local tests are separate.","Only a yes or no is saved on this device. It contains no message, timestamp or sender."]}},{"version":3,"title":{"he":"חוזרים לשיחות גם בלי קליטה","en":"Reopen chats offline"},"changes":{"he":["בעדכון הבא ג׳יני תשמור במכשיר את רכיבי WhatsApp וטלגרם שכבר הורדתם.","כשהעדכון מוכן, אפשר להתקין אותו מרשימת השיחות או לבדוק ידנית במסך הזה.","בהרשאות והתראות אפשר להפעיל התראות מטלגרם ומשיחות ג׳יני כל עוד האפליקציה פעילה."],"en":["Updates now keep previously downloaded WhatsApp and Telegram components available on this device.","Install a ready update from the inbox or check for one here.","Turn on Telegram and Genie Direct alerts in Permissions and notifications while Genie is running."]}},{"version":2,"title":{"he":"אנשי קשר והתראות","en":"Contacts and alerts"},"changes":{"he":["שמות מאנשי הקשר מתעדכנים גם אחרי שהשיחה נטענה.","אפשר להפעיל ולבדוק התראות WhatsApp דרך הרשאות והתראות."],"en":["Saved WhatsApp names refresh after a chat has loaded.","Turn on and test WhatsApp alerts in Permissions and notifications."]}},{"version":1,"title":{"he":"ג׳יני במסך הבית","en":"Genie on your Home Screen"},"changes":{"he":["הוסיפו את ג׳יני למסך הבית דרך תפריט השיתוף של Safari.","אפשר לחבר WhatsApp במכשיר הזה ולשמור הודעות לעצמכם."],"en":["Add Genie to your Home Screen from Safari’s Share menu.","Connect WhatsApp on this device and save private notes."]}}];
 // The notes and the installed version always belong to the host. Films are
 // optional, independently published, display-only assets. Never load scripts.
 function createReleaseFilms(l){
@@ -45153,21 +45682,21 @@ const tagging=(()=>{
  // Linked-account screen. Only the host may confirm a reviewed creation.
 // Incoming calls and account changes retire the review and pending callbacks.
 let creator=null;
-function openGroupCreator(){
+function openGroupCreator(onReady){
  if(!live||lastCall||screen)return;
  show('newGroup');
  const selected=new Map(),choices=new Map();
- const panel=node('section','ngPanel');panel.dir='rtl';panel.lang='he';page.append(panel);
- const header=node('div','ngBar'),heading=node('h1','','קבוצה חדשה'),cancel=btn('ביטול','ngText',leave);
+ const panel=node('section','ngPanel');panel.dir=stage.dir;panel.lang=inboxLabel('he','en');page.append(panel);
+ const header=node('div','ngBar'),heading=node('h1','',inboxLabel('קבוצה חדשה',"New group")),cancel=btn(inboxLabel('ביטול',"Cancel"),'ngText',leave);
  header.append(iconEl('people'),heading,cancel);
- const form=node('div','ngEdit'),subject=input('שם הקבוצה'),find=input('חיפוש לפי שם או מספר');
+ const form=node('div','ngEdit'),subject=input(inboxLabel('שם הקבוצה',"Group name")),find=input(inboxLabel('חיפוש לפי שם או מספר',"Search by name or number"));
  subject.autocomplete=find.autocomplete='off';subject.enterKeyHint='next';find.type='search';
  const names=node('div','ngNames'),people=node('div','ngPeople'),picked=node('div','ngPicked');
  const badge=node('span','ngCount','0 / 25');badge.dir='ltr';names.append(subject,badge);
  const findBox=node('div','ngSearch');findBox.append(iconEl('search'),find);
- const choicesTitle=node('div','ngLabel','משתתפים מהשיחות שלך');
+ const choicesTitle=node('div','ngLabel',inboxLabel('משתתפים מהשיחות שלך',"People from your chats"));
  form.append(names,picked,choicesTitle,findBox,people);
- const review=node('div','ngReview'),hint=node('p','ngHint'),next=btn('לבדיקה','waAction',proceed),edit=btn('עריכה','ngText',restore);
+ const review=node('div','ngReview'),hint=node('p','ngHint'),next=btn(inboxLabel('לבדיקה',"Review"),'waAction',proceed),edit=btn(inboxLabel('עריכה',"Edit"),'ngText',restore);
  const foot=node('div','ngFoot');hint.setAttribute('role','status');foot.append(edit,next);
  panel.append(header,form,review,hint,foot);
  let serial=0,timer,step='select',ticket=null,busy=false,result=null;
@@ -45184,10 +45713,10 @@ function openGroupCreator(){
  function render(){
   const selecting=step==='select',reviewing=step==='review';
   form.hidden=!selecting;review.hidden=selecting;edit.hidden=!reviewing;edit.disabled=busy;
-  cancel.disabled=step==='sending';cancel.textContent=result?'סגירה':'ביטול';
-  heading.textContent=result?(result.created?'הקבוצה נוצרה':'טרם התקבל אישור'):selecting?'קבוצה חדשה':'אישור הקבוצה';
-  next.textContent=result?(result.created&&result.cached?'פתיחת הקבוצה':'חזרה לשיחות'):
-   busy?(step==='sending'?'יוצרים קבוצה…':'בבדיקה…'):reviewing?'יצירת הקבוצה ב־WhatsApp':'לבדיקה · '+selected.size;
+  cancel.disabled=step==='sending';cancel.textContent=result?inboxLabel('סגירה',"Close"):inboxLabel('ביטול',"Cancel");
+  heading.textContent=result?(result.created?inboxLabel('הקבוצה נוצרה',"Group created"):inboxLabel('טרם התקבל אישור',"Awaiting confirmation")):selecting?inboxLabel('קבוצה חדשה',"New group"):inboxLabel('אישור הקבוצה',"Review group");
+  next.textContent=result?(result.created&&result.cached?(typeof onReady==='function'?inboxLabel('בחירת הקבוצה','Select group'):inboxLabel('פתיחת הקבוצה',"Open group")):inboxLabel('חזרה לשיחות',"Back to chats")):
+   busy?(step==='sending'?inboxLabel('יוצרים קבוצה…',"Creating group…"):inboxLabel('בבדיקה…',"Reviewing…")):reviewing?inboxLabel('יצירת הקבוצה ב־WhatsApp',"Create group in WhatsApp"):inboxLabel('לבדיקה · ',"Review · ")+selected.size;
   next.disabled=busy||selecting&&(!selected.size||!subject.value.trim()||Array.from(subject.value.trim()).length>25);
   hint.hidden=!hint.textContent
  }
@@ -45215,7 +45744,7 @@ function openGroupCreator(){
   picked.replaceChildren();
   for(const p of selected.values()){
    const chip=btn('','ngChip',()=>toggle(p));
-   chip.setAttribute('aria-label','הסרת '+p.name);chip.append(node('bdi','',p.name),node('span','','×'));picked.append(chip)
+   chip.setAttribute('aria-label',inboxLabel('הסרת ',"Remove ")+p.name);chip.append(node('bdi','',p.name),node('span','','×'));picked.append(chip)
   }
   picked.lastElementChild?.scrollIntoView({inline:'nearest',block:'nearest'});
   say('')
@@ -45223,15 +45752,15 @@ function openGroupCreator(){
  async function load(offset=0){
   const n=++serial;
   if(!offset){people.replaceChildren();choices.clear()}
-  const pending=node('span','ngWait','טוען אנשי קשר…');people.append(pending);
+  const pending=node('span','ngWait',inboxLabel('טוען אנשי קשר…',"Loading contacts…"));people.append(pending);
   const r=await ask('pickGroupPeople',{offset,text:find.value.trim()});
   if(!current()||n!==serial)return;
   pending.remove();
   const more=(text,offset)=>{const b=btn(text,'ngText',()=>{b.remove();load(offset)});people.append(b)};
-  if(r.error||!Array.isArray(r.members)){more('טעינה חוזרת',offset);return}
+  if(r.error||!Array.isArray(r.members)){more(inboxLabel('טעינה חוזרת',"Try again"),offset);return}
   for(const c of r.members)if(!choices.has(c.jid))people.append(person(c,true));
-  if(r.next>offset)more('עוד אנשי קשר',r.next);
-  else if(!choices.size)people.append(node('span','ngWait','לא נמצאו שיחות אישיות'))
+  if(r.next>offset)more(inboxLabel('עוד אנשי קשר',"More contacts"),r.next);
+  else if(!choices.size)people.append(node('span','ngWait',inboxLabel('לא נמצאו שיחות אישיות',"No individual chats found")))
  }
  function summary(title,members,note){
   const label=node('strong','ngSubject',title);label.dir='auto';
@@ -45242,7 +45771,8 @@ function openGroupCreator(){
   if(!current()||busy||next.disabled)return;
   if(result){
    const data=result;dismiss();
-   if(data.created&&data.cached)messages({id:'wa-'+data.jid,wa:true,jid:data.jid,name:data.name,group:'WhatsApp · קבוצה',posts:[]},'open');
+   if(typeof onReady==='function'&&data.created&&data.cached){onReady(data);return}
+   if(data.created&&data.cached)messages({id:'wa-'+data.jid,wa:true,jid:data.jid,name:data.name,group:inboxLabel('WhatsApp · קבוצה',"WhatsApp · Group"),posts:[]},'open');
    return
   }
   busy=true;
@@ -45272,11 +45802,11 @@ function openGroupCreator(){
     if(id)ask('cancelGroup',{id});
     form.inert=false;
     if(r.error==='changed'){selected.clear();picked.replaceChildren();load()}
-    say(r.error==='offline'?'נדרש חיבור ל־WhatsApp':'יש לבדוק את השם ולבחור את המשתתפים מחדש');return
+    say(r.error==='offline'?inboxLabel('נדרש חיבור ל־WhatsApp',"Connect to WhatsApp to continue."):inboxLabel('יש לבדוק את השם ולבחור את המשתתפים מחדש',"Check the name and choose the participants again."));return
    }
    ticket=r;step='review';
-   summary(text,members,'משתתפים להוספה · '+members.length);
-   say('לאחר האישור ניצור קבוצה ב־WhatsApp. פרטי המשתתפים עשויים להיות גלויים לשאר הקבוצה.');return
+   summary(text,members,inboxLabel('משתתפים להוספה · ',"Participants to add · ")+members.length);
+   say(inboxLabel('לאחר האישור ניצור קבוצה ב־WhatsApp. פרטי המשתתפים עשויים להיות גלויים לשאר הקבוצה.',"Confirm to create a WhatsApp group. Participants may see each other’s details."));return
   }
   if(step!=='review'||!ticket){busy=false;return}
   step='sending';say('');
@@ -45284,20 +45814,20 @@ function openGroupCreator(){
   if(r.created){version=-1;schedule(100)}
   busy=false;
   if(!current())return;
-  if(r.error==='cancelled'){step='review';say('הקבוצה לא נוצרה. אפשר לערוך או לבטל.');return}
+  if(r.error==='cancelled'){step='review';say(inboxLabel('הקבוצה לא נוצרה. אפשר לערוך או לבטל.',"Group creation cancelled. You can edit or go back."));return}
   if(['changed','offline','busy'].includes(r.error)){
-   restore();say(r.error==='offline'?'נדרש חיבור ל־WhatsApp':'יש לבדוק את פרטי הקבוצה מחדש');return
+   restore();say(r.error==='offline'?inboxLabel('נדרש חיבור ל־WhatsApp',"Connect to WhatsApp to continue."):inboxLabel('יש לבדוק את פרטי הקבוצה מחדש',"Check the group details again."));return
   }
   ticket=null;result=r;step='result';
   if(!r.created){
-   summary(subject.value.trim(),[],'כדי למנוע כפילות, יש לבדוק אם הקבוצה מופיעה ב־WhatsApp לפני ניסיון נוסף.');
+   summary(subject.value.trim(),[],inboxLabel('כדי למנוע כפילות, יש לבדוק אם הקבוצה מופיעה ב־WhatsApp לפני ניסיון נוסף.',"Check WhatsApp for the group before retrying to avoid creating it twice."));
    say('');return
   }
   const missing=r.unconfirmed||[];
-  summary(r.name,missing,missing.length?'צירוף המשתתפים הבאים לא אושר':'כל המשתתפים צורפו');
-  say(!r.cached?'הקבוצה נוצרה ב־WhatsApp ותופיע לאחר הסנכרון':missing.length?'לא נשלחו הזמנות פרטיות.':'')
+  summary(r.name,missing,missing.length?inboxLabel('צירוף המשתתפים הבאים לא אושר',"Could not confirm that these participants joined"):inboxLabel('כל המשתתפים צורפו',"Everyone was added"));
+  say(!r.cached?inboxLabel('הקבוצה נוצרה ב־WhatsApp ותופיע לאחר הסנכרון',"The group was created in WhatsApp and will appear after sync."):missing.length?inboxLabel('לא נשלחו הזמנות פרטיות.',"No private invitations were sent."):'')
  }
- subject.oninput=()=>{const n=Array.from(subject.value.trim()).length;badge.textContent=n+' / 25';say(n>25?'שם הקבוצה יכול לכלול עד 25 תווים':'')};
+ subject.oninput=()=>{const n=Array.from(subject.value.trim()).length;badge.textContent=n+' / 25';say(n>25?inboxLabel('שם הקבוצה יכול לכלול עד 25 תווים',"Use up to 25 characters for the group name."):'')};
  subject.onkeydown=e=>{if(e.key==='Enter')find.focus()};
  find.oninput=()=>{clearTimeout(timer);serial++;choices.clear();people.replaceChildren();timer=setTimeout(()=>load(),150)};
  restore();load()
@@ -45359,7 +45889,7 @@ function openGroupCreator(){
   finally{if(token)ask('closeAudio',{id:token});copying=false}
  }
  return {welcome(){enabled=true;intro()},start,back,refreshCallStrip:callSurface.refresh,reading:jid=>active?.wa&&active.jid===jid&&!active.historical&&glass.dataset.page==='chat'&&glass.classList.contains('thread')&&stage.classList.contains('in-chat'),trimImages,previewBytes,clearPreviewCache,refreshMediaRules,saveSelectedMedia,quotes,dates,createPoll,renderPoll,renderQuickReplies,directPolls,stickers,rememberDraft,pendingText,holdSubmittedDraft,callsPanel,findLibrary,groupProfile,get live(){return live},get visualOnce(){return live&&visualOnce},get rows(){return rows},get query(){return query},menuItems,decorate,contactNames,bind,send,media,fitMedia,portrait,dial,open:openLinked,workOn,workBadge:workStatus.decorate,
-  beginUpload,cancelInboxOpen,callHeader,activity:chatActivity,
+  beginUpload,cancelInboxOpen,callHeader,activity:chatActivity,openGroupCreator,
   transferDraft,openPhone:(button,phone,t)=>selectContact(button,{phone},t),
   get loadMoreContacts(){return live&&more&&!query&&!inboxQuery()?()=>refresh(true):null},
   get draftScope(){return live&&workStatus.account?draftScope:null},
@@ -50578,7 +51108,7 @@ function telegramAlerts(client,account,valid,local){
 // The public index is only a hint. Only the scoped worker can offer a verified
 // build. Activate at a quiet inbox and check again before replacing a page.
 ;(()=>{
- const current=releaseNotes[0].version,page='d648e318ae043b0e3f83',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='6f64681ec9e0675dff9a',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

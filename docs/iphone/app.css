@@ -9058,3 +9058,223 @@ body:has(#stage[data-liquid]) #genieDirect :is(.gdHead .gdRound,.gdCompose texta
  #glass #chatActions .webShareSheet,#stage[data-liquid] #glass #chatActions .webShareSheet{background:#242427}
  #stage #glass .webQuickShare>span{background:#505055}
 }
+
+/* Installed iPhone conversation controls. The host already resolves both
+   keyboard and bottom inset into --keyboard. Apply this distance once. */
+#glass #chatActions:has(.ipFocus,.ipPicker,.ipDelete){
+ --ip-film:linear-gradient(140deg,#333335ec,#202023f2);
+ --ip-border:inset 0 .6px 1px #fff3,inset 0 -.6px 1px #fff1,0 9px 40px #0003;
+ --ip-curve:cubic-bezier(.2,.85,.23,1.08);
+ --ip-muted:#aaaab1;
+ font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+ background:#0006;bottom:0;
+ padding:var(--content-top,10px) 13px max(10px,var(--keyboard,0px));align-items:start;
+ -webkit-backdrop-filter:none;backdrop-filter:none
+}
+#glass:has(#chatActions .ipFocus) #room{filter:blur(11px) saturate(120%)}
+#glass #chatActions .ipFocus{
+ display:flex;flex-direction:column;gap:8px;max-width:100%;max-height:100%;width:min(100%,520px);min-height:0;user-select:none;-webkit-user-select:none
+}
+#glass #chatActions .ipFocus button{touch-action:manipulation;-webkit-touch-callout:none;color:white;border:0;transition:background .1s,transform .16s var(--ip-curve)}
+#glass #chatActions .ipFocus button:focus-visible{outline:2px solid white;outline-offset:-3px}
+#glass .ipFocus .ipLift{margin:0;max-width:100%;min-height:48px;flex:0 1 auto;overflow:hidden;pointer-events:none}
+#glass .ipFocus .ipLift>.bubble{min-width:0;max-width:none;flex-shrink:0;margin:0;box-shadow:none}
+#glass .ipFocus .ipLift .waPreview{max-width:100%}
+#glass .ipFocus .ipLift.mine>.bubble{background:#123b30;color:#fafafa}
+#glass .ipFocus .ipLift.received>.bubble{background:#272729;color:white}
+#glass .ipFocus .ipLift .stamp{color:#dbe4e0ba}
+#glass .ipFocus .ipLift.mine .waTextLink{color:#a4e9ff}
+#glass .ipReactions,#glass .ipActions{
+ background:var(--ip-film);box-shadow:var(--ip-border);
+ -webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px)
+}
+#glass .ipReactions:not([hidden]){
+ flex:none;display:flex;align-items:center;padding:3px 6px;height:54px;
+ border-radius:29px;width:min(100%,354px);direction:ltr;animation:ipRise .23s var(--ip-curve)
+}
+#glass .ipReactions button{
+ display:grid;place-items:center;flex:1;min-width:0;height:44px;padding:0;
+ border-radius:50%;font:clamp(23px,7vw,31px)/1 "Apple Color Emoji",system-ui;background:none;
+ animation:ipPop .27s var(--ip-curve) backwards
+}
+#glass .ipReactions button:nth-child(2n){animation-delay:25ms}
+#glass .ipReactions button:nth-child(n+4){animation-delay:48ms}
+#glass .ipReactions button:nth-child(n+6){animation-delay:71ms}
+#glass .ipReactions button[aria-pressed=true]{background:#fff3}
+#glass .ipReactions button.selClose{background:#ffffff20;width:35px;height:35px;flex:none}
+#glass .ipReactions svg{width:22px;height:22px;color:#b7b7bd;stroke-width:2.4}
+#glass .ipReactions button:is(:active,.ipOver){transform:translateY(-7px) scale(1.3);background:#ffffff22}
+#glass .ipActions{
+ flex:0 1 auto;min-height:73px;display:block;overflow:auto;overscroll-behavior:contain;
+ border-radius:26px;padding:7px 9px;width:min(100%,251px);scrollbar-width:none;
+ transform-origin:top center;animation:ipRise .25s var(--ip-curve) both
+}
+#glass .ipActions button{
+ display:flex;justify-content:start;align-items:center;width:100%;min-height:40px;
+ padding:7px 14px;gap:14px;background:none;border-radius:22px;
+ font:400 16.5px/1.25 -apple-system,system-ui;letter-spacing:-.2px;text-align:start
+}
+#glass .ipActions button[data-act=delete]{color:#ff686e!important}
+#glass .ipActions button:is(:active,.ipOver){background:#ffffff25}
+#glass .ipActions svg{display:block;width:21px;height:21px;color:inherit;stroke-width:1.65}
+#stage[dir=ltr] #glass :is(.ipActions,.ipFoot,[data-ip-pick] .webShareTray) :is(.selReply,.selForward),#stage[data-liquid][dir=ltr] #glass #history .quoteCue{transform:none}
+#stage[dir=rtl] #glass :is(.ipActions,.ipFoot,[data-ip-pick] .webShareTray) :is(.selReply,.selForward),#stage[data-liquid][dir=rtl] #glass #history .quoteCue{transform:scaleX(-1)}
+#stage[data-liquid][data-wa-screen=newGroup] :is(#waGate,.waShell){background:#151517}
+#stage[data-liquid][data-wa-screen=newGroup] .waShell{box-shadow:0 64px #151517}
+#stage[data-liquid] #waGate .ngPanel{font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+#stage[data-liquid] #waGate .ngBar h1{font:600 22px/1.25 -apple-system,system-ui}
+#stage[data-liquid] #waGate :is(.ngNames,.ngSearch){background:#262628;border:1px solid transparent;border-radius:18px}
+#stage[data-liquid] #waGate :is(.ngNames,.ngSearch):focus-within{border-color:#a1fff1}
+#stage[data-liquid] #waGate .ngPanel .ngText{background:#28282a;color:white;border-radius:24px}
+#stage[data-liquid] #waGate .ngPanel input{background:none;color:white;font:400 16px/1.35 -apple-system,system-ui}
+#stage[data-liquid] #waGate .ngPanel .ngFoot .waAction{background:#f4f4f5;color:#151517;border-radius:24px}
+#waGate .ngPanel[dir=ltr] input:placeholder-shown{direction:ltr}
+#waGate .ngPanel[dir=ltr] .ngPerson small{text-align:left}
+#glass[data-ip-pick] #room .roomHead{padding:0}
+#glass[data-ip-pick] #room .roomHead #pickBar{display:flex;gap:12px;padding-inline:5px;align-items:center}
+#glass[data-ip-pick] #pickBar .face{width:39px;height:39px;flex:none}
+#glass[data-ip-pick] #pickBar bdi{font-size:17px;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#glass[data-ip-pick] #pickBar button{background:#ffffff20;flex:none;width:43px;height:43px}
+#glass[data-ip-pick] #history>.post:has(>.bubble[aria-haspopup]){
+ max-width:min(83%,calc(100% - 42px));padding:0
+}
+#glass[data-ip-pick] #history>.post.received{margin-inline-start:40px}
+#glass[data-ip-pick] #history>.post.received:has(>.bubble[aria-haspopup]):after{
+ inset-inline-start:-36px
+}
+#glass[data-ip-pick] #history>.post.mine:has(>.bubble[aria-haspopup]):after{
+ inset-inline-end:calc(var(--ip-history-width) - 27px)
+}
+#glass[data-ip-pick] #history>.post.picked:has(>.bubble[aria-haspopup]):after{
+ background:#24bb55;color:white;animation:ipPop .2s ease-out
+}
+#glass[data-ip-pick] #history>.post.picked:before{display:none}
+#glass[data-ip-pick] .webShareTray:not([hidden]){
+ margin:4px 13px;background:#303032bf;border-radius:28px;min-height:49px;
+ box-shadow:inset 0 1px 1px #ffffff35,inset 0 -1px 1px #ffffff22;
+ -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);
+ animation:ipRise .2s ease-out
+}
+#glass[data-ip-pick] .webShareTray strong{font:500 16px system-ui}
+#glass .webShareTray button:disabled{opacity:.35}
+#glass[data-ip-pick=delete] .webShareTray strong{grid-column:2/-1;text-align:end;padding-inline-end:20px}
+#glass[data-ip-pick=delete] .webShareTray i,#glass[data-ip-pick] :is(#quoteBox,.ipShelf){display:none!important}
+#glass #chatActions:has(.ipPicker,.ipDelete){
+ padding-inline:0;padding-bottom:var(--keyboard,0px);align-items:end;
+ background:#0008;-webkit-backdrop-filter:none;backdrop-filter:none
+}
+#stage[data-liquid] #glass #chatActions :is(.ipPicker,.ipDelete){
+ align-self:end;padding:0;max-width:560px;min-height:0;
+ background:#151517;border-radius:30px 30px 0 0;color:#fff;
+ box-shadow:0 60px #151517;animation:ipSheet .29s cubic-bezier(.21,.8,.26,1)
+}
+#stage[data-liquid] #glass #chatActions .ipPicker{height:calc(100% - 4px)}
+#glass #chatActions :is(.ipPicker,.ipDelete) .selHead{
+ flex:none;border:0;min-height:63px;padding:11px 14px 8px;position:relative;gap:5px;
+ display:flex;align-items:center;justify-content:space-between;touch-action:none
+}
+#glass #chatActions .ipPicker .selHead strong{
+ position:absolute;left:50%;transform:translateX(-50%);max-width:38%;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis;font-size:17px;font-weight:600
+}
+#glass #chatActions :is(.ipPicker,.ipDelete) .selHead button{
+ display:grid;place-items:center;width:auto;min-height:42px;margin:0;padding:0 14px;
+ border-radius:22px;background:#ffffff17;box-shadow:inset 0 1px 1px #fff2;font:500 15px system-ui
+}
+#glass #chatActions :is(.ipPicker,.ipDelete) .selHead .selClose{width:42px;padding:0}
+#glass #chatActions .ipPicker .selQuery{
+ flex:none;margin:0 15px 10px;padding:11px 16px;border-radius:23px;width:calc(100% - 30px);
+ min-width:0;color:white;background:#ffffff27;font:400 16px system-ui
+}
+#glass .ipPicker .selQuery::placeholder{color:#c1c1c5}
+#glass #chatActions .ipPicker .selList{flex:1;min-height:0;padding:0 16px 14px;overflow:auto}
+#glass .ipPicker :is(.ipPeople,.ipTargets){background:#212123;overflow:hidden;border-radius:21px}
+#glass #chatActions .ipPicker .selChoices{display:block;max-height:none;overflow:visible;padding:0}
+#glass #chatActions .ipPicker .selChoices h3{margin:24px 0 9px;color:var(--ip-muted);font-size:16px;font-weight:550}
+#glass #chatActions .ipPicker .selList button{
+ display:flex;align-items:center;justify-content:flex-start;
+ min-height:53px;border-radius:0;gap:12px;text-align:start;padding:7px 14px;background:transparent;font-size:16px;font-weight:450
+}
+#glass #chatActions .ipPicker .selList button:active{background:#fff1}
+#glass #chatActions .ipPicker .selList button+button{border-top:1px solid #ffffff12}
+#glass #chatActions .ipPicker .selPerson .face{width:39px;height:39px}
+#glass #chatActions .ipPicker .selPerson>span{display:grid;min-width:0;gap:2px;flex:1}
+#glass .ipPicker .selPerson :is(bdi,small){white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#glass .ipPicker .selPerson small{color:var(--ip-muted);font-size:13px}
+#glass #chatActions .ipPicker .selPerson:after{
+ width:20px;height:20px;display:grid;place-items:center;border-radius:50%;
+ border:1px solid #ffffff4a;box-sizing:border-box;font:bold 14px/1 system-ui
+}
+#glass #chatActions .ipPicker .selPerson[aria-pressed=true]:after{content:'✓';background:white;color:#111;animation:ipPop .12s}
+#glass .ipFoot{flex:none;background:#202022;border-top:1px solid #fff1;padding:7px 14px 6px}
+#glass .ipFoot .ipCaption{display:flex;align-items:stretch;gap:8px}
+#glass #chatActions .ipFoot .webForwardNote{
+ flex:1;min-width:0;width:auto;min-height:56px;line-height:21px;padding:10px 13px;
+ color:#fff;background:#131315;margin:0;border-radius:17px
+}
+#glass #chatActions .ipCaption button{
+ width:61px;height:64px;padding:0;position:relative;background:#111;border-radius:12px;overflow:hidden;
+ display:grid;place-items:center;justify-content:center
+}
+#glass .ipThumb{width:100%;height:100%;object-fit:cover}
+#glass .ipCaption i{position:absolute;bottom:4px;right:4px;background:#000b;font:600 14px system-ui;border-radius:12px;padding:2px 7px}
+#glass .ipExcerpt{max-height:14vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin-block:0 8px;color:#eaeaee;line-height:1.45}
+#glass .ipDest:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}
+#glass .ipFoot .ipNames{display:flex;gap:7px;min-width:0;overflow:auto;scrollbar-width:none}
+#glass #chatActions .ipNames button{flex:none;width:auto;padding:3px 4px;font:400 15px system-ui;min-height:39px}
+#stage[data-liquid] #glass #chatActions .ipDest button.selPrimary{
+ width:auto;flex:none;padding:8px 3px;min-height:44px;background:none;color:white;font:650 17px system-ui
+}
+#glass .ipStatus:not(:empty){font-size:13px;color:#c9c9cf;padding-block:4px}
+#glass .ipDelete .selHead .face,#glass .ipDelete .selHead small{display:none}
+#glass .ipDelete .selDescription{flex:1;text-align:center;padding-inline-start:43px}
+#glass #chatActions .ipDelete .selDescription strong{text-align:center}
+#glass #chatActions .ipDelete .selList button{border:0;border-radius:22px;background:#242426;color:#ff535b;font-size:16px}
+#glass .ipDelete .selList{padding:3px 14px 16px}
+#glass .ipDelete .selList button+button{margin-top:8px}
+#stage[data-liquid] #glass #localHideUndo:not([hidden]){
+ background:#232325fa;border-radius:26px;inset-inline:14px;min-height:51px;padding:5px 10px 5px 17px;
+ -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:inset 0 1px 1px #fff2;animation:ipRise .22s ease-out
+}
+#stage[data-liquid] #glass #localHideUndo [data-act=undoHide]{color:#46dc75;background:#ffffff0c;border-radius:24px}
+#glass #quoteBox[data-ip-author]:not([hidden]){
+ display:grid;grid-template-columns:4px minmax(0,1fr) auto auto;grid-template-rows:auto auto;
+ gap:3px 10px;align-items:center;min-height:58px;padding:5px 10px;background:#171719;
+ border-radius:14px;animation:ipRise .22s ease-out
+}
+#glass #quoteBox[data-ip-author]:before{grid-column:1;grid-row:1/3;margin:0;width:4px;background:#50d5bc}
+#glass #quoteBox[data-ip-author]:after{content:attr(data-ip-author);grid-column:2;grid-row:1;color:#50d5bc;font-weight:600;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;text-align:start}
+#glass #quoteBox[data-ip-author]>span{grid-column:2;grid-row:2;color:#bebec3;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
+#glass #quoteBox .ipThumb{grid-column:3;grid-row:1/3;width:49px;height:49px;border-radius:7px}
+#glass #quoteBox[data-ip-author]>button{grid-column:4;grid-row:1/3}
+#stage[data-liquid] #glass #history .quoteCue{background:#414145;color:#d2d2d6}
+#stage[data-liquid] #glass #history .quoteCue.ready{background:#646469;color:#fff}
+#stage[data-liquid] #glass #history .bubble:not(.dragQuote){transition:filter .12s}
+#glass .ipShelf:not([hidden]){display:flex;align-items:center;gap:6px;padding:3px 12px;background:#222225;flex:none}
+#glass .ipShelf button{display:flex;align-items:center;gap:7px;background:none;color:white;min-height:39px;min-width:0;font-size:14px}
+#glass .ipShelf button:first-child{flex:1}
+#glass .ipShelf button span{flex:none}
+#glass .ipShelf bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#bebec3}
+#glass .ipShelf svg{width:17px;height:17px}
+#glass .ipQuickRow{display:flex;align-items:center}
+#glass .ipQuickRow .selClose{flex:none}
+@keyframes ipRise{from{transform:translateY(8px) scale(.94);opacity:0}}
+@keyframes ipPop{from{transform:scale(.72);opacity:0}}
+@keyframes ipSheet{from{transform:translateY(92%);opacity:.76}}
+@media(max-height:480px) and (min-width:540px){
+ #glass #chatActions .ipFocus{
+  display:grid;width:min(100%,620px);height:100%;grid-template-columns:minmax(0,1fr) 251px;
+  grid-template-rows:auto minmax(0,1fr);column-gap:16px;justify-items:center
+ }
+ #glass #chatActions .ipFocus .ipLift{grid-area:2/1;align-self:start}
+ #glass #chatActions .ipFocus .ipReactions{width:100%;height:47px}
+ #glass #chatActions .ipFocus .ipReactions button{font-size:clamp(22px,4vw,28px)}
+ #glass #chatActions .ipFocus .ipActions{grid-area:1/2/3;max-height:100%;align-self:center}
+}
+@media(prefers-reduced-motion:reduce){
+ #glass #chatActions :is(.ipActions,.ipFocus,.ipPicker,.ipDelete,.ipReactions,.ipReactions button,.selPerson:after),#glass[data-ip-pick] .webShareTray,#glass #quoteBox[data-ip-author],#glass #localHideUndo{animation:none!important;transition:none!important}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #glass #chatActions:has(.ipFocus,.ipPicker,.ipDelete){--ip-film:#242426;background:#060609f5;backdrop-filter:none}
+ #glass:has(#chatActions .ipFocus) #room{filter:none}
+}

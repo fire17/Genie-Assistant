@@ -178,7 +178,7 @@ const webShares=(()=>{
    fn(e)
   }));
   if(canForward(items))add('forward',l('העברה','Forward'),'selForward',()=>{
-   forward(s);returnStep=()=>options(s)
+   forward(s);if(!iosMenu.enabled()||!s.chat.wa)returnStep=()=>options(s)
   });
   add('share',isFile(p)?l('שיתוף הקובץ…','Share attachment…'):l('שיתוף…','Share…'),'webExport',e=>share(items,e));
   const urls=links(s.element);
@@ -231,7 +231,7 @@ const webShares=(()=>{
   let press;
   head.onpointerdown=e=>{
    if(e.isPrimary&&e.button===0&&!e.target.closest('button')){
-    press={id:e.pointerId,y:e.clientY};head.setPointerCapture(press.id)
+    press={id:e.pointerId,y:e.clientY,start:e.timeStamp};head.setPointerCapture(press.id)
    }
   };
   head.onpointermove=e=>{
@@ -240,9 +240,13 @@ const webShares=(()=>{
   };
   head.onpointerup=head.onpointercancel=head.onlostpointercapture=e=>{
    if(e.pointerId!==press?.id)return;
-   const dismiss=e.type==='pointerup'&&e.clientY-press.y>60;
+   const y=Math.max(0,e.clientY-press.y);
+   const dismiss=e.type==='pointerup'&&(y>60||y>26&&y/Math.max(1,e.timeStamp-press.start)>.6);
    press=null;pane.style.transform='';
-   if(dismiss)close()
+   if(dismiss){
+    if(pane.matches('.ipPicker,.ipDelete')&&returnStep)returnStep();else close()
+   }else if(y&&!matchMedia('(prefers-reduced-motion:reduce)').matches)
+    pane.animate([{transform:'translateY('+y+'px)'},{transform:'none'}],{duration:240,easing:'cubic-bezier(.16,.9,.25,1.1)'})
   }
  }
  function addNote(review,original,change){
@@ -252,5 +256,5 @@ const webShares=(()=>{
   input.addEventListener('input',()=>change(original+(input.value.trim()?'\n\n'+input.value.trim():'')));
   review.append(input)
  }
- return {decorate,tray,reset,selection,canForward,guard,addNote,sheet}
+ return {decorate,tray,reset,selection,canForward,guard,addNote,sheet,eligible,restricted,share,stale,detail}
 })();

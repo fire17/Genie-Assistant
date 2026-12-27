@@ -99,7 +99,7 @@ ${meta}
  patch('<meta name="theme-color" content="#0d0d17">','<meta name="theme-color" content="#15233a">');
  app=app.replace(/<title>.*?<\/title>/,()=>meta).replace('<link rel="icon" href="data:,">','');
  patch('</style>',[src('chats.css'),src('people.css'),src('permissions.css'),src('wa-push.css'),src('workspace/workspace.css'),src('google/access.css'),src('direct.css'),src('mobile.css'),src('updates.css'),src('desktop.css'),src('welcome.css'),src('install.css'),src('liquid.css'),'</style>'].join('\n'));
- patch('</style>',src('message-share.css')+'\n</style>');
+ patch('</style>',src('message-share.css')+'\n'+src('press-menu.css')+'\n</style>');
  // Keep the complete head well inside WhatsApp's first 300 KB, even
  // after the shared interface and embedded fonts grow.
  const sheet=app.match(/<style>([\s\S]*?)<\/style>/);
