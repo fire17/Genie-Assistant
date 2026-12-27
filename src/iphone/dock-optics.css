@@ -4,6 +4,7 @@
 #stage[data-liquid] #glass #menu:has(.iphoneLook){background-color:#202023f7}
 #stage #glass #menu .iphoneLook{grid-template-columns:1.34fr 1fr .92fr;margin-inline:2px;gap:1px}
 #stage #glass #menu .iphoneLook button{font-size:13px;min-height:44px;white-space:normal;padding:3px}
+#stage #glass #menu .iphoneLookHint{margin:0 12px 9px;color:#d6d6dc;font:400 13px/1.35 var(--lg-system)}
 #stage[data-liquid=liquid] #glass #appDock{--glass-side:18px}
 #stage[data-liquid=liquid] #glass #appDock .dockTabs{--lg-side:var(--glass-side)}
 /* With no bottom inset in landscape the host only reserves 60px. */
@@ -12,25 +13,43 @@
 #stage[data-liquid=liquid] #glass #appDock:before{
  left:calc(var(--device-left) + var(--glass-side) * var(--ratio));
  right:calc(var(--device-right) + var(--glass-side) * var(--ratio));
- background:linear-gradient(180deg,#ffffff0b,transparent 33%,#0001 76%,#ffffff06),
-   linear-gradient(to right,#29292d45,#1c1c2085 19%,#22222699 54%,#1c1c2085 82%,#29292d45);
- box-shadow:inset 0 1px .7px #fff3,inset 0 -.8px 1px #fff2,inset .8px 0 .8px #fff2,inset -.8px 0 .8px #fff2,0 3px 10px #0003;
- -webkit-backdrop-filter:blur(1px) saturate(120%);backdrop-filter:blur(1px) saturate(120%)
-}
-#stage[data-liquid=liquid] #glass #appDock .dockTabs:after{
- background:linear-gradient(155deg,#ffffff08,transparent 55%),rgba(4,4,6,.49);
- box-shadow:inset 0 .7px 1px #fff1,0 1px 2px #0001
-}
-#stage[data-liquid=liquid] #glass #appDock .dockTabs[data-sliding]:after{
  background:
-   radial-gradient(ellipse 52% 34% at var(--glint-x,35%) -5%,#ffffff96,transparent),
-   radial-gradient(ellipse 48% 31% at calc(100% - var(--glint-x,35%)) 106%,#b9edff7a,transparent),
-   linear-gradient(155deg,#ffffff28,#ffffff06 48%,#ffffff18),#08080c36;
- box-shadow:var(--lg-edge),inset 0 .6px .8px #fff8,0 4px 12px #0005
+   radial-gradient(ellipse 26% 25% at var(--rim-light,13%) -4%,#efffff9e,transparent),
+   radial-gradient(ellipse 24% 24% at calc(100% - var(--rim-light,13%)) 104%,#c4ddff87,transparent),
+   linear-gradient(180deg,#ffffff20,transparent 25%,#12121b24 75%,#e9f6ff14),
+   linear-gradient(110deg,#464b544d,#24252a91 20%,#303139a6 55%,#22242a91 84%,#41455052);
+ box-shadow:inset 0 1px .7px #ffffff70,inset 0 -1px .8px #e8f3ff52,inset 1px 0 1px #ffffff42,inset -1px 0 1px #ffffff36,0 5px 18px #0006;
+ -webkit-backdrop-filter:blur(2px) saturate(155%);backdrop-filter:blur(2px) saturate(155%)
+}
+/* Keep a visible selection on a plain background, including when WebKit
+   has no SVG displacement support. Let the moving list supply its colour. */
+#stage[data-liquid=liquid] #glass #appDock .dockTabs:after{
+ translate:var(--lens-x,0px) 0;transform:none;
+ background:linear-gradient(155deg,#f4fbff36,#e2efff18 55%,#ffffff28),#424b5480;
+ box-shadow:inset 0 1px 1px #ffffff57,inset 0 -1px 1px #d8efff38,0 2px 6px #0003;
+ transition:translate .36s var(--lg-spring),scale .32s var(--lg-spring),box-shadow .22s
+}
+#stage[data-liquid=liquid] #glass #appDock .dockTabs[data-pressed]:after{
+ transform:none;
+ scale:1.11 1.23;
+ background:
+   radial-gradient(ellipse 54% 41% at var(--glint-x,35%) -6%,#ffffffd6,transparent),
+   radial-gradient(ellipse 54% 32% at calc(100% - var(--glint-x,35%)) 104%,#a7efffd9,transparent),
+   linear-gradient(145deg,#c5eeff50,#ffffff0e 47%,#95d7ff39),#1a293757;
+ box-shadow:inset 0 1px 1px #fffd,inset 0 -1px 1px #cefaffae,inset 1px 0 1px #fff6,inset -1px 0 1px #fff6,0 6px 16px #0007;
+ transition:scale .18s var(--lg-spring),box-shadow .14s
 }
 #stage[data-liquid=liquid] #glass #appDock button{color:#f7f7fa;text-shadow:0 .6px 2px #000c}
 #stage[data-liquid=liquid] #glass #appDock button svg{filter:drop-shadow(0 .7px 1px #0007)}
-#stage[data-liquid=liquid] #glass #appDock button:is([aria-current=page],[data-hovered]){color:white}
+#stage[data-liquid=liquid] #glass #appDock .dockTabs:not([data-pressed]) button[aria-current=page],
+#stage[data-liquid=liquid] #glass #appDock button[data-hovered]{color:#91ffe6}
+#stage[data-liquid=liquid] #glass #appDock button[data-hovered]{transform:scale(1.14)}
+@media(prefers-reduced-motion:reduce){
+ #stage[data-liquid=liquid] #glass #appDock{--rim-light:13%!important}
+ #stage[data-liquid=liquid] #glass #appDock button[data-hovered]{transform:none}
+ #stage[data-liquid=liquid] #glass #appDock .dockTabs:after,
+ #stage[data-liquid=liquid] #glass #appDock .dockTabs[data-pressed]:after{scale:none;transition:none}
+}
 #stage[data-liquid=liquid] #glass :is(#inbox,#dockPage)[data-dock-optics]{
  background-color:#0c0c0e;filter:var(--dock-optics,none)
 }
@@ -51,5 +70,5 @@
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
  #stage[data-liquid=liquid] #glass #appDock:before{background:#303033;-webkit-backdrop-filter:none;backdrop-filter:none}
  #stage[data-liquid=liquid] #glass #appDock .dockTabs:after,
- #stage[data-liquid=liquid] #glass #appDock .dockTabs[data-sliding]:after{background:#111114}
+ #stage[data-liquid=liquid] #glass #appDock .dockTabs[data-pressed]:after{background:#111114}
 }

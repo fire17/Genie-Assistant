@@ -122,5 +122,5 @@ function makeDockOptics(schedule){
   try{mount(surface,{x,y,width,height},slot,origin);geometry=key}
   catch{failed=true;reset()}
  }
- return {sync,reset,move:center=>follow?.(center)}
+ return {sync,reset,move:center=>follow?.(center),get solid(){return solid.matches}}
 }

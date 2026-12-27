@@ -63,6 +63,11 @@ async function run(b,rtl){
  await list.evaluate(e=>e.scrollTop=225);
  await p.locator('#inbox[data-folded]').waitFor();
  assert.equal(await lens.getAttribute('id'),ref,'scroll keeps the same lens');
+ const rim=()=>p.locator('#appDock').evaluate(e=>getComputedStyle(e,'::before').backgroundImage);
+ const folded=await rim();
+ await list.evaluate(e=>e.scrollTop+=180);await tick();
+ assert.equal((await rim())!==folded,!rtl,'reflection follows scrolling after header collapse unless motion is reduced');
+ assert.equal(await tab('chat').evaluate(e=>getComputedStyle(e).color),'rgb(145, 255, 230)','visible selection at rest');
  const small=await title.boundingBox(),full=await list.boundingBox();
  assert(small.height<large.height*.6&&Math.abs(small.x+small.width/2-width/2)<3,'collapse into center');
  assert(Math.abs(full.y+full.height-height)<2,'scroll behind floating bar');
@@ -76,16 +81,35 @@ async function run(b,rtl){
  // Inspect intermediate, released and cancelled states, in physical coordinates for RTL too.
  const point=async id=>{const r=await tab(id).boundingBox();return [r.x+r.width/2,r.y+r.height/2]};
  const from=await point('chat'),to=await point('calls');
+ const pressed=p.locator('.dockTabs[data-pressed]');
  await p.mouse.move(...from);await p.mouse.down();
+ await tick();
+ assert.equal(await pressed.count(),1,'stationary contact lifts the selected tab');
+ assert.equal(await lens.locator('[result=lift]').evaluate(el=>el.scale.baseVal>0),!rtl,'no need to drag for refraction');
+ assert.equal(await pressed.evaluate(e=>getComputedStyle(e,'::after').scale!=='none'),!rtl);
  await p.mouse.move(...to,{steps:7});
  assert.equal(await tab('chat').getAttribute('aria-current'),'page');
  assert(await tab('calls').evaluate(e=>e.hasAttribute('data-hovered')));
  await tick();
  assert.equal(await lens.locator('[result=lift]').evaluate(el=>el.scale.baseVal>0),!rtl,'respect reduced motion');
  await p.mouse.up();await at('calls');
+ assert.equal(await pressed.count(),0);
  await p.mouse.move(...to);await p.mouse.down();await p.mouse.move(...from,{steps:6});
  await p.mouse.move(from[0],from[1]-90);await p.mouse.up();await at('calls');
  await tab('chat').tap();await at('chat');
+ if(!rtl&&b.browserType().name()==='chromium'){
+  const client=await p.context().newCDPSession(p);
+  const touch=(type,pt)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:pt?[{x:pt[0],y:pt[1]}]:[]});
+  await touch('touchStart',from);await tick();
+  assert.equal(await pressed.count(),1);
+  await touch('touchMove',to);await tick();
+  assert(await tab('calls').evaluate(e=>e.hasAttribute('data-hovered')));
+  await touch('touchCancel');await at('chat');
+  assert.equal(await pressed.count(),0);
+  await touch('touchStart',from);await touch('touchMove',to);await touch('touchEnd');
+  await at('calls');await tab('chat').tap();await at('chat');
+  await client.detach()
+ }
  await open();
  assert.equal(await p.locator('[data-look=liquid]').getAttribute('aria-pressed'),'true');
  await pick('frosted');

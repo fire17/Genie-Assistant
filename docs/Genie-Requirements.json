@@ -3713,11 +3713,11 @@
             },
             {
               "id": "R-IOS-LIQUID",
-              "request": "Use clear Liquid Glass by default on iPhone. Match the dark reference with a floating dock that refracts actual photos and letters as they scroll slowly under its curved edges, a moving optical lens and highlights that follow the finger during tab drags, a collapsing title and consistent conversation and menu styling. Keep the previous Frosted appearance and Classic as persistent choices.",
-              "progress": 96,
+              "request": "Use clear Liquid Glass by default on iPhone. Match the dark reference with a floating dock that refracts actual photos and letters as they scroll slowly under its curved edges, a visible selection at rest, a lens that lifts on contact and highlights that follow the finger during tab drags, a collapsing title and consistent conversation and menu styling. Keep the previous Frosted appearance and Classic as persistent choices.",
+              "progress": 94,
               "quality": "test",
               "priority": 1,
-              "note": "Web 27. WebKit initially left the drag effect unpainted when its filter graph changed mid-gesture. A fixed graph now shifts a second precomputed lens. Pixel checks with tab artwork hidden passed in WebKit and Chrome at two drag positions and on cancellation. Both engines also passed edge refraction, reduced motion, rotation, RTL and LTR, last-row clearance and appearance persistence. Compare slow scrolling and drag feel with the reference on a physical iPhone before considering fidelity verified."
+              "note": "The Web 27 change was hard to distinguish at rest. Web 28 adds a mint selection, immediate press feedback and a scroll reflection beyond the folded header. WebKit and Chrome checked refraction pixels, press, drag, cancellation, reduced motion, both directions, safe insets and retained preferences. WebKit upgraded both entry points from 27 and reopened offline. Physical iPhone visibility and motion fidelity remain open."
             },
             {
               "id": "R-IOS-SHARE",

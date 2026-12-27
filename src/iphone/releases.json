@@ -1,5 +1,13 @@
 [
   {
+    "version": 28,
+    "title": {"he":"עדשה שמגיבה למגע","en":"Glass that responds to touch"},
+    "changes": {
+      "he":["במראה Liquid Glass הלשונית הנבחרת מסומנת בצבע מנטה. נגיעה מרימה את העדשה, גרירה מזיזה אותה וגלילה מעבירה אור לאורך השוליים. לבחירת המראה פתחו את תפריט ⋯ ברשימת השיחות."],
+      "en":["In Liquid Glass the selected tab is mint. Touch to lift the lens, slide to move it, or scroll to see light travel along the rim. Choose the look from the inbox ⋯ menu."]
+    }
+  },
+  {
     "version": 27,
     "title": {"he":"זכוכית בתנועה באייפון","en":"Liquid Glass in motion on iPhone"},
     "changes": {

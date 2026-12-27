@@ -30,6 +30,11 @@ const iphoneAppearance=(()=>{
    button.setAttribute('aria-pressed',look===id);
    group.append(button)
   }
+  if(look==='liquid'&&optics.solid){
+   const hint=node('div','iphoneLookHint');
+   hint.textContent=inboxLabel('הגדרות הנגישות באייפון מגבילות את השקיפות.','Your iPhone accessibility settings limit transparency.');
+   return [group,hint]
+  }
   return [group]
  }
  // The tab under the lens changes visually during a drag. Commit only on
@@ -49,16 +54,22 @@ const iphoneAppearance=(()=>{
  let paint=0;
  function track(d){
   paint=0;
-  if(drag!==d||!d.sliding||look!=='liquid'||reduce.matches)return;
+  if(drag!==d||look!=='liquid'||reduce.matches)return;
   optics.move(d.center);
   tabs.style.setProperty('--glint-x',d.light+'%')
+ }
+ function lift(d,x){
+  if(look!=='liquid'||reduce.matches)return;
+  d.center=x;
+  d.light=Math.round(18+64*(1-x/d.rect.width*d.scale));
+  if(!paint)paint=requestAnimationFrame(()=>track(d))
  }
  function clear(){
   const d=drag;if(!d)return;
   drag=null;
   if(paint){cancelAnimationFrame(paint);paint=0}
   optics.move(null);tabs.style.removeProperty('--glint-x');
-  delete tabs.dataset.sliding;
+  delete tabs.dataset.sliding;delete tabs.dataset.pressed;
   for(const el of d.keys)el.removeAttribute('data-hovered');
   if(d.key.hasPointerCapture(d.id))d.key.releasePointerCapture(d.id);
   snap()
@@ -70,7 +81,15 @@ const iphoneAppearance=(()=>{
   const keys=items(),rect=tabs.getBoundingClientRect(),scale=rect.width/tabs.offsetWidth;
   const slots=keys.map(b=>b.offsetLeft+b.offsetWidth/2);
   drag={keys,key,slots,rect,scale,x:e.clientX,y:e.clientY,id:e.pointerId,over:key,sliding:false};
-  key.setPointerCapture(e.pointerId)
+  key.setPointerCapture(e.pointerId);
+  // Give a stationary press the same lens as a drag, without navigating
+  // or consuming the native click. Keep the movement threshold for intent.
+  if(look==='liquid'){
+   tabs.dataset.pressed='';
+   key.toggleAttribute('data-hovered',true);
+   highlight(key);
+   lift(drag,slots[keys.indexOf(key)])
+  }
  });
  tabs.addEventListener('pointermove',e=>{
   const d=drag;if(!d||d.id!==e.pointerId)return;
@@ -84,11 +103,7 @@ const iphoneAppearance=(()=>{
   d.over=d.keys[closest];
   d.keys.forEach(el=>el.toggleAttribute('data-hovered',el===d.over));
   highlight(d.over,reduce.matches?d.over.offsetLeft:x-d.over.offsetWidth/2);
-  if(look==='liquid'&&!reduce.matches){
-   d.center=x;
-   d.light=Math.round(18+64*(1-x/d.rect.width*d.scale));
-   if(!paint)paint=requestAnimationFrame(()=>track(d))
-  }
+  lift(d,x)
  });
  tabs.addEventListener('pointerup',e=>{
   const d=drag;if(!d||d.id!==e.pointerId)return;
@@ -105,8 +120,17 @@ const iphoneAppearance=(()=>{
  },true);
  // Read geometry outside the scroll path. Hand off at zero opacity so the
  // heading never travels through the conversation selector while shrinking.
- let depth=0,lastY=-1;
+ let depth=0,lastY=-1,rim=-1;
+ // The highlight follows content travel even after the title has folded.
+ // No timers or layout reads. Limit repaint to the dock, in 1% steps.
+ function reflect(list){
+  if(look!=='liquid'||reduce.matches||optics.solid||document.hidden)return;
+  const next=Math.round(50-37*Math.cos(list.scrollTop/130));
+  if(next===rim)return;
+  rim=next;by('appDock').style.setProperty('--rim-light',next+'%')
+ }
  function scroll(){
+  reflect(box);
   if(!enabled||!inbox.hasAttribute('data-flow'))return;
   const y=Math.max(0,Math.min(box.scrollTop,depth));
   if(lastY===y)return;
@@ -128,6 +152,8 @@ const iphoneAppearance=(()=>{
    !glass.hasAttribute('data-picking')&&stage.deviceLayout?.height>=640;
   inbox.toggleAttribute('data-flow',flow);
   optics.sync();
+  const list=by('dockPage').hidden?box:by('dockPage').querySelector(':scope > .pageList');
+  if(list)reflect(list);
   if(!flow||!inbox.offsetWidth)return;
   const top=shelf.offsetTop+shelf.offsetHeight;
   depth=Math.max(1,top-inbox.querySelector('.titlebar').offsetTop-55);
@@ -161,6 +187,10 @@ const iphoneAppearance=(()=>{
  change.observe(by('dockPage'),{childList:true,attributes:true,attributeFilter:['hidden']});
  change.observe(tabs,{subtree:true,attributes:true,attributeFilter:['aria-current','hidden']});
  box.addEventListener('scroll',scroll,{passive:true});
+ by('dockPage').addEventListener('scroll',e=>{
+  if(e.target.matches('.pageList'))reflect(e.target)
+ },{passive:true,capture:true});
+ reduce.addEventListener('change',()=>{clear();schedule()});
  stage.addEventListener('deviceviewport',()=>{clear();schedule()});
  document.addEventListener('visibilitychange',()=>{clear();schedule()});
  document.fonts?.ready.then(schedule);
