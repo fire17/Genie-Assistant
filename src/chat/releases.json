@@ -1,5 +1,21 @@
 [
   {
+    "version": 368,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בשיחה עם סוכן בדפדפן רואים תצוגה מקדימה ואחוזי קבלה עוד לפני שהתמונה המלאה מגיעה"
+      ],
+      "en": [
+        "See incoming agent photos sooner with previews, transfer progress and faster file delivery"
+      ]
+    }
+  },
+  {
     "version": 367,
     "stage": "development",
     "title": {

@@ -129,3 +129,8 @@ article.visual .genieMedia:not([data-unavailable]) a:before{content:'↓';font-s
 #share{grid-column:3}
 #fileNote{margin-inline:12px}
 @media(max-height:500px){#access{display:none}#notice{margin:0 14px}#composer{padding-top:6px}#messages{margin-bottom:4px}#draft .genieMedia :is(img,video,.waPreview){max-height:27dvh}}
+
+.gcIncomingFile{display:flex;align-items:center;flex:none;gap:10px;padding:7px 11px;margin:0 12px 8px;background:#192941ed;border:1px solid #a1fff534;border-radius:18px;color:#eef6ff;font-size:13px;line-height:19px}
+.gcIncomingFile canvas{flex:none;width:42px;height:42px;border-radius:11px}
+.gcIncomingFile bdi{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gcIncomingFile span{color:#a1fff5;font-variant-numeric:tabular-nums}

@@ -49,7 +49,11 @@ function stream(port,remote,alpn){
   return {remoteId:()=>remote,alpn:()=>alpn,
     async write(bytes){
       if(ended)throw Error()
-      const m=JSON.parse(new TextDecoder().decode(bytes.slice(4)))
+      const m=bytes[4]===0?{kind:'part'}:JSON.parse(new TextDecoder().decode(bytes.slice(4)))
+      if(bytes[4]===0){
+        window.binaryCount=(window.binaryCount||0)+1
+        if(window.delayPart)await new Promise(resolve=>{window.delayPart=false;window.resumePart=resolve})
+      }
       if(m.kind==='received'&&window.dropAck){this.close();return}
       port.postMessage(bytes)
       if(m.kind==='text'&&window.replay)port.postMessage(bytes)
@@ -221,6 +225,30 @@ async function test(){
     await guest.locator('dialog button').click()
     await guest.locator('dialog').waitFor({state:'detached'})
     await phone.waitForFunction(()=>peer().posts.at(-1).status==='monitor')
+    if(!relay&&!apple){
+      phase='bounded preview before original'
+      assert.ok(await guest.evaluate(()=>window.binaryCount>=4))
+      await phone.evaluate(async()=>{
+        window.delayPart=true
+        const canvas=document.createElement('canvas')
+        canvas.width=canvas.height=320
+        const ctx=canvas.getContext('2d'),data=ctx.createImageData(320,320)
+        for(let i=0;i<data.data.length;i+=16384)crypto.getRandomValues(data.data.subarray(i,i+16384))
+        ctx.putImageData(data,0,0)
+        const image=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
+        await link.send(peer(),{kind:'file'},new File([image],'large.png',{type:'image/png'}))
+      })
+      await guest.locator('.gcIncomingFile canvas').waitFor()
+      await guest.getByText('Receiving 0%',{exact:true}).waitFor()
+      assert.equal(await guest.locator('a[download="large.png"]').count(),0)
+      await phone.waitForFunction(()=>!!window.resumePart)
+      await phone.evaluate(()=>window.resumePart())
+      await guest.locator('a[download="large.png"]').waitFor()
+      await guest.locator('.gcIncomingFile').waitFor({state:'detached'})
+      await phone.waitForFunction(()=>peer().posts.at(-1).status==='monitor')
+      assert.ok(await phone.evaluate(()=>window.binaryCount>4))
+      await fits()
+    }
     phase='video'
     if(!apple){
       // Capture only generated pixels, never the screen, camera or microphone.

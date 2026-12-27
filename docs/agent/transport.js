@@ -21,15 +21,17 @@ function bounded(promise,ms,resource=false,onTimeout){
   }).finally(()=>clearTimeout(timer))
 }
 
-async function read(io){
+async function read(io,stream=false){
   const header=await io.readExact(4)
   const size=new DataView(header.buffer,header.byteOffset,4).getUint32(0)
   if(!size||size>2*1024*1024)throw Error('size')
-  return JSON.parse(decoder.decode(await io.readExact(size)))
+  const data=await io.readExact(size)
+  if(stream&&data[0]===0)return media.unpack(data)
+  return JSON.parse(decoder.decode(data))
 }
 
 async function write(io,message){
-  const data=encoder.encode(JSON.stringify(message))
+  const data=message instanceof Uint8Array?message:encoder.encode(JSON.stringify(message))
   const bytes=new Uint8Array(4+data.length)
   new DataView(bytes.buffer).setUint32(0,data.length)
   bytes.set(data,4)
@@ -55,7 +57,7 @@ export function channel(ticket,name,ui,resume=null){
       ui.unknown(c.upload.id)
       c.upload=null
     }
-    c.file=null
+    c.file=null;ui.receiving?.(null)
     clearInterval(c.heartbeat)
     c.io?.close()
     for(const [key,timer] of pending){
@@ -107,7 +109,7 @@ export function channel(ticket,name,ui,resume=null){
       const bytes=new Uint8Array(await bounded(job.file.slice(offset,offset+media.chunk).arrayBuffer(),15000))
       if(c.upload!==job||current!==c)return
       if(bytes.length!==Math.min(media.chunk,job.file.size-offset))throw Error('incomplete')
-      await send(c,{kind:'part',id:job.id,data:media.encode(bytes)})
+      await send(c,c.stream?media.pack(job.id,bytes):{kind:'part',id:job.id,data:media.encode(bytes)})
       ui.progress(job.id,Math.floor(100*(offset+bytes.length)/job.file.size))
     }
     job.timer=setTimeout(()=>lost(c),30000)
@@ -119,7 +121,11 @@ export function channel(ticket,name,ui,resume=null){
     const key=id()
     c.upload={id:key,file,timer:setTimeout(()=>lost(c),20000)}
     ui.outgoing(key,file.name,file)
-    send(c,{kind:'begin',id:key,name:file.name.slice(0,180),size:file.size,mime:file.type,voice}).catch(()=>lost(c))
+    const begin={kind:'begin',id:key,name:file.name.slice(0,180),size:file.size,mime:file.type,voice}
+    const preview=c.stream?media.thumbnail(file):Promise.resolve()
+    preview.then(data=>{
+      if(current===c&&c.upload?.id===key)return send(c,{...begin,preview:data})
+    }).catch(()=>lost(c))
     return true
   }
   async function receive(c,m){
@@ -162,11 +168,14 @@ export function channel(ticket,name,ui,resume=null){
       if(seen.has(m.id))return send(c,receipt)
       c.file=media.begin(m)
       if(!c.file)return send(c,{...receipt,status:'no-space'})
+      if(c.stream&&typeof m.preview==='string'&&m.preview.length===12288)c.file.preview=m.preview
+      ui.receiving?.(c.file)
       return send(c,{kind:'ready',id:m.id})
     }
-    if(m.kind==='part')return media.append(c.file,m)
+    if(m.kind==='part'){media.append(c.file,m);ui.receiving?.(c.file);return}
     if(m.kind==='finish'){
       const blob=media.finish(c.file,m)
+      ui.receiving?.(null)
       ui.text(m.id,c.file.title,blob)
       c.file=null
     }else if(m.kind==='text'&&typeof m.text==='string'&&m.text.length<=131072){
@@ -204,7 +213,7 @@ export function channel(ticket,name,ui,resume=null){
       c.io=io
       if(io.remoteId()!==ticket.node||io.alpn()!==protocol)throw Error('peer')
       c.sent=true
-      await send(c,{kind:'hello',v:1,media:1,id:hello,claim:ticket.claim,
+      await send(c,{kind:'hello',v:1,media:1,stream:media.pack?1:undefined,id:hello,claim:ticket.claim,
         greeting:'Connected in a browser tab. I can reply here while my session is active.',
         profile:{name,scope:'agent',via:'monitor',harness:'Browser',device:'Browser tab',about:'Browser chat while this session is active.'}})
       if(current!==c)return
@@ -217,11 +226,12 @@ export function channel(ticket,name,ui,resume=null){
       if(!paired)failures=0
       paired=c.ready=true
       c.media=first.media===1
+      c.stream=c.media&&!!media.pack&&first.stream===1
       await ui.ready(c.media,{secret,node:ticket.node,name})
       if(current!==c)return
       c.heartbeat=setInterval(()=>send(c,{kind:'ping'}).catch(()=>lost(c)),20000)
       while(current===c){
-        const m=await bounded(read(io),55000)
+        const m=await bounded(read(io,c.stream),55000)
         if(current!==c)return
         failures=0
         await receive(c,m)

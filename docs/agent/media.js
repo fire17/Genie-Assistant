@@ -20,12 +20,31 @@
   if(!Number.isSafeInteger(m.size)||m.size<1||m.size>limit)return null
   return {...describe(m.name,m.mime,m.voice),id:m.id,size:m.size,parts:[],bytes:0}
  }
+ // Only after both endpoints advertise stream:1. The zero prefix cannot
+ // be JSON. Bind each raw part to the existing 32-byte ASCII event ID.
+ function pack(id,bytes){
+  if(!/^[a-f0-9]{32}$/.test(id)||!bytes.length||bytes.length>chunk)throw Error('bad part')
+  const payload=new Uint8Array(33+bytes.length)
+  payload.set(new TextEncoder().encode(id),1)
+  payload.set(bytes,33)
+  return payload
+ }
+ function unpack(payload){
+  if(payload.length<=33||payload.length>chunk+33||payload[0]!==0)throw Error('bad part')
+  const id=String.fromCharCode(...payload.subarray(1,33))
+  if(!/^[a-f0-9]{32}$/.test(id))throw Error('bad event')
+  return {kind:'part',id,bytes:payload.subarray(33)}
+ }
  function append(file,m){
-  if(!file||m.id!==file.id||typeof m.data!=='string'||m.data.length>65536)throw Error('unexpected part')
-  const s=atob(m.data)
-  if(s.length!==Math.min(chunk,file.size-file.bytes)||!s.length)throw Error('bad part')
-  const part=new Uint8Array(s.length)
-  for(let i=0;i<s.length;i++)part[i]=s.charCodeAt(i)
+  if(!file||m.id!==file.id)throw Error('unexpected part')
+  let part=m.bytes
+  if(!(part instanceof Uint8Array)){
+   if(typeof m.data!=='string'||m.data.length>65536)throw Error('unexpected part')
+   const s=atob(m.data)
+   part=new Uint8Array(s.length)
+   for(let i=0;i<s.length;i++)part[i]=s.charCodeAt(i)
+  }
+  if(!part.length||part.length!==Math.min(chunk,file.size-file.bytes))throw Error('bad part')
   file.bytes+=part.length
   file.parts.push(part)
   if(file.parts.length===64)file.parts=[new Blob(file.parts)]
@@ -38,6 +57,59 @@
   let s=''
   for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192))
   return btoa(s)
+ }
+ // An ephemeral 48px square. Only fixed-size pixels go to the recipient,
+ // never a remote URL, metadata or a separately decodable attachment.
+ async function thumbnail(file){
+  if(file.size<131072||!/^image\/(jpeg|png|webp|avif|heic|heif)$/.test(file.type)||
+   typeof createImageBitmap!=='function')return
+  let timer,expired=false
+  try{
+   const bitmap=await Promise.race([
+    createImageBitmap(file).then(b=>{if(expired){b.close();return}return b}),
+    new Promise(resolve=>{timer=setTimeout(resolve,700)})
+   ])
+   if(!bitmap)return
+   try{
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=48
+    const context=canvas.getContext('2d'),side=Math.min(bitmap.width,bitmap.height)
+    context.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,48,48)
+    return encode(context.getImageData(0,0,48,48).data)
+   }finally{bitmap.close()}
+  }catch{}finally{expired=true;clearTimeout(timer)}
+ }
+ function receiving(before,file,t=(he,en)=>en){
+  const root=before.parentElement
+  if(!root)return
+  let box=root.querySelector(':scope > .gcIncomingFile')
+  if(!file){box?.remove();return}
+  if(!box||box.eventID!==file.id){
+   box?.remove()
+   box=document.createElement('div')
+   box.className='gcIncomingFile'
+   box.eventID=file.id
+   if(file.type.startsWith('image/')&&typeof file.preview==='string'&&file.preview.length===12288){
+    try{
+     const pixels=atob(file.preview)
+     if(pixels.length===9216){
+      const canvas=document.createElement('canvas')
+      canvas.width=canvas.height=48
+      const ctx=canvas.getContext('2d'),data=ctx.createImageData(48,48)
+      for(let i=0;i<pixels.length;i++)data.data[i]=pixels.charCodeAt(i)
+      ctx.putImageData(data,0,0);box.append(canvas)
+     }
+    }catch{}
+   }
+   const caption=document.createElement('bdi')
+   caption.dir='auto';caption.textContent=file.title
+   box.append(caption,document.createElement('span'))
+   before.before(box)
+  }
+  const value=Math.floor(file.bytes*100/file.size)
+  if(box.percent===value)return
+  box.percent=value
+  box.lastChild.textContent=value===100?t('בשמירה…','Saving…'):t('בקבלה','Receiving')+' '+value+'%'
  }
  function render(parent,blob,name,t=(he,en)=>en){
   const {title,type}=describe(name,blob.type,false)
@@ -106,5 +178,5 @@
    URL.revokeObjectURL(url)
   }}
  }
- globalThis.GenieAgentFiles=Object.freeze({begin,append,finish,encode,render,chunk,limit,describe})
+ globalThis.GenieAgentFiles=Object.freeze({begin,append,finish,encode,render,chunk,limit,describe,pack,unpack,thumbnail,receiving})
 })();

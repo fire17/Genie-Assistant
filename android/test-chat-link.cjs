@@ -843,3 +843,19 @@ test('plain helper photo keeps a preview and bounded retries do not block later 
  io.receive({kind:'receipt',id:photo.id,status:'delivered'});await turn();
  assert.equal(photo.status,'delivered');assert.equal(peer.outbox.length,0)
 });
+
+test('binary media frames are bounded and tied to the matching message',async()=>{
+ const api=vm.runInNewContext(source+'\nGenieAgentFiles',{TextEncoder,TextDecoder,Uint8Array,btoa,atob,Blob})
+ const id='a'.repeat(32),part=Uint8Array.of(0,9,255)
+ const file=api.begin({name:'test.bin',size:3,id})
+ const frame=api.pack(id,part)
+ assert.equal(frame.length,part.length+33)
+ assert.throws(()=>api.unpack(frame.subarray(0,33)))
+ assert.throws(()=>api.unpack(new Uint8Array(api.chunk+34)))
+ assert.throws(()=>api.unpack(new Uint8Array(34)))
+ assert.throws(()=>api.append(file,api.unpack(api.pack('b'.repeat(32),part))))
+ assert.throws(()=>api.append(file,api.unpack(api.pack(id,part.slice(1)))))
+ api.append(file,api.unpack(frame))
+ assert.throws(()=>api.append(file,api.unpack(frame)))
+ assert.deepEqual(new Uint8Array(await api.finish(file,{id}).arrayBuffer()),part)
+})

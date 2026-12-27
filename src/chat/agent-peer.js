@@ -137,6 +137,7 @@ window.agentPeer=(()=>{
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden){clearToast();return}
   if(view==='chat'){
+   if(person)changed(person,'incomingFile');
    if(pendingIdentity)header();
    if(pendingTimeline)timeline()
   }else if(view==='profile'&&pendingIdentity&&person?.scope==='agent')profile(person);
@@ -145,6 +146,13 @@ window.agentPeer=(()=>{
  });
  function changed(p,event,target){
   if(p&&['online','removed','offline'].includes(event))realtime.status(p,event);
+  if(event==='incomingFile'){
+   if(person===p&&view==='chat'&&!document.hidden){
+    const rule=pane.querySelector('.gcRule');
+    if(rule)window.GenieAgentFiles.receiving(rule,link.incomingFile(p),t)
+   }
+   return
+  }
   if(event==='transfer'){
    if(person===p&&view==='chat'){
     const entry=timelineRows.get(pane.querySelector('.gcStream'))?.get(target.id);
@@ -926,6 +934,7 @@ window.agentPeer=(()=>{
   if(saved){clearTimeout(saved.timer);preview(saved.file,true,saved.seconds)}
   detachJump=latest.dispose;
   header();update();timeline(true,hit);
+  window.GenieAgentFiles.receiving(rule,link.incomingFile(p),t);
   if(p.via==='codex')realtime.bind(p,head)
  }
  new MutationObserver(()=>{if(view&&!stage.classList.contains('in-chat'))close()}).observe(stage,{attributes:true,attributeFilter:['class']});

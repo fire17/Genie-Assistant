@@ -28,7 +28,7 @@ function createChatLink(events){
  const field=(s,n)=>typeof s==='string'?s.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,n):'';
  const proof=(scope)=>[...peers.values()].find(p=>p.scope===scope);
  const packet=async(io,m)=>{
-  const data=enc.encode(JSON.stringify(m));
+  const data=m instanceof Uint8Array?m:enc.encode(JSON.stringify(m));
   if(data.length>MAX)throw Error('size');
   const b=new Uint8Array(4+data.length);new DataView(b.buffer).setUint32(0,data.length);b.set(data,4);
   await io.write(b)
@@ -46,11 +46,13 @@ function createChatLink(events){
    promise.then(late=>late.close()).catch(()=>{});throw e
   }
  }
- async function read(io){
+ async function read(io,stream=false){
   const b=await io.readExact(4);
   const n=new DataView(b.buffer,b.byteOffset,4).getUint32(0);
   if(!n||n>MAX)throw Error('frame');
-  const m=JSON.parse(dec.decode(await io.readExact(n)));
+  const data=await io.readExact(n);
+  if(stream&&data[0]===0)return globalThis.GenieAgentFiles.unpack(data);
+  const m=JSON.parse(dec.decode(data));
   if(!m||typeof m.kind!=='string')throw Error('format');
   return m
  }
@@ -188,6 +190,7 @@ function createChatLink(events){
    if(row?.status==='sending'){row.status='unknown';dirty=true}
   }
   conn.pending.clear();
+  if(conn.file){conn.file=null;events.changed(peer,'incomingFile')}
   if(dirty)edit(peer,()=>save(peer)).catch(()=>{});
   for(const [key,r] of requests)if(r.conn===conn){requests.delete(key);r.reject(Error('offline'))}
   events.changed(peer,'offline');reconnect(peer,2000)
@@ -370,12 +373,14 @@ function createChatLink(events){
    if(peer.posts.some(row=>row.id===m.id))return conn.write({kind:'received',id:m.id});
    const file=api.begin(m);
    if(!file)return conn.write({kind:'declined',id:m.id});
-   conn.file=file;
+   if(conn.stream&&typeof m.preview==='string'&&m.preview.length===12288)file.preview=m.preview;
+   conn.file=file;events.changed(peer,'incomingFile');
    return conn.write({kind:'ready',id:m.id})
   }
-  if(m.kind==='part')return api.append(conn.file,m);
+  if(m.kind==='part'){
+   api.append(conn.file,m);events.changed(peer,'incomingFile');return
+  }
   const file=conn.file,blob=api.finish(file,m);
-  conn.file=null;
   await edit(peer,async()=>{
    if(sessions.get(peer.key)!==conn)throw Error('offline');
    if(peer.posts.some(row=>row.id===m.id))return;
@@ -384,6 +389,7 @@ function createChatLink(events){
    else row.attachment=blob;
    await publish(peer,row)
   });
+  conn.file=null;events.changed(peer,'incomingFile');
   events.changed(peer,file.voice?'voice':'media');
   await conn.write({kind:'received',id:m.id})
  }
@@ -419,7 +425,8 @@ function createChatLink(events){
   const address=inbox&&inboxes.get(peer).address;
   const tree=peer.scope==='agent'&&greeting.subagents===true;
   const design=peer.scope==='agent'&&peer.via==='codex'&&greeting.design===1;
-  const conn={io,media,inbox,address,tree,design,views:design&&greeting.views===1,listening:presence?greeting.listening===true:null,watch:tree||peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
+  const stream=media&&greeting.stream===1;
+  const conn={io,media,stream,inbox,address,tree,design,views:design&&greeting.views===1,listening:presence?greeting.listening===true:null,watch:tree||peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
    return this.tail=this.tail.then(()=>{
     if(sessions.get(key)!==this&&m.kind!=='unlink')throw Error('offline');
     // A prior write may have stalled. Never send a late provider action
@@ -436,7 +443,7 @@ function createChatLink(events){
   cancelDial(peer);
   sessions.set(key,conn);
   try{
-   await conn.write({kind:'welcome',v:1,...(media?{media:1}:{}),...(design?{design:1}:{}),...(tree?{subagents:true}:{}),...(voice?{voice:true}:{}),...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{}),...(address?{inbox:address}:{})});
+   await conn.write({kind:'welcome',v:1,...(stream?{stream:1}:{}),...(media?{media:1}:{}),...(design?{design:1}:{}),...(tree?{subagents:true}:{}),...(voice?{voice:true}:{}),...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{}),...(address?{inbox:address}:{})});
    if(sessions.get(key)!==conn)return;
    conn.last=Date.now();conn.ready=true;
    if(inbox&&inboxes.get(peer)?.address!==address)allow(peer);
@@ -449,7 +456,7 @@ function createChatLink(events){
    }
    events.changed(peer,first?'paired':'online');
    while(sessions.get(key)===conn){
-    const m=await deadline(read(io),60000);
+    const m=await deadline(read(io,stream),60000);
     if(sessions.get(key)!==conn)break;
     conn.last=Date.now();clearTimeout(conn.probe);conn.probe=null;
     if(m.kind==='pong')continue;
@@ -788,6 +795,11 @@ function createChatLink(events){
   if(queued&&conn.inflight!==id)return;
   const msg={kind:'begin',id,name:row.text,size:file.size,voice:!!row.voice};
   if(conn.media)msg.mime=file.type;
+  const binary=conn.stream&&queued&&!!row.attachment;
+  if(binary){
+   msg.preview=await globalThis.GenieAgentFiles.thumbnail(file);
+   if(conn.inflight!==id)return
+  }
   if(row.replyTo)msg.replyTo=row.replyTo;
   if(conn.live?.events.has(id)&&foreground())msg.design=conn.live.sid;
   if((await ask(conn,msg,'ready',20000)).kind==='receipt')return;
@@ -798,7 +810,7 @@ function createChatLink(events){
     if(bytes.length!==Math.min(49152,file.size-n))throw Error('incomplete')
    }catch{throw Object.assign(Error('file unavailable'),{localRead:true})}
    recheck(current);
-   await conn.write({kind:'part',id,data:base64(bytes)});
+   await conn.write(binary?globalThis.GenieAgentFiles.pack(id,bytes):{kind:'part',id,data:base64(bytes)});
    if(peer&&row.attachment&&sessions.get(peer.key)===conn&&conn.inflight===id){
     const percent=Math.floor((n+bytes.length)*100/file.size);
     if(percent!==transfers.get(row)){transfers.set(row,percent);events.changed(peer,'transfer',row)}
@@ -930,5 +942,5 @@ function createChatLink(events){
    c.write({kind:'designSession',sid,stop:true}).catch(()=>{})
   }}
  }
- return {transfer:row=>transfers.get(row),viewReady,designReady,designStart,create,cancel,canQueueVoice,retryVoice,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,supportsTree:p=>!!sessions.get(p.key)?.tree,seen}
+ return {incomingFile:p=>sessions.get(p.key)?.file,transfer:row=>transfers.get(row),viewReady,designReady,designStart,create,cancel,canQueueVoice,retryVoice,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,supportsTree:p=>!!sessions.get(p.key)?.tree,seen}
 }

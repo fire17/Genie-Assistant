@@ -196,6 +196,7 @@ const ui={
   },
   text:(key,text,blob)=>add(key,text,false,blob),
   outgoing:(key,text,blob)=>{add(key,text,true,blob);commit()},
+  receiving:file=>globalThis.GenieAgentFiles.receiving?.($('fileNote'),file),
   progress(key,value){
     const entry=rows.get(key)
     if(entry)entry.label.textContent=value===100?'Confirming…':value+'%'

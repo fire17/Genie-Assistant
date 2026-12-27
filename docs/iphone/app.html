@@ -29229,12 +29229,31 @@ window.telegramPortrait=(()=>{
   if(!Number.isSafeInteger(m.size)||m.size<1||m.size>limit)return null
   return {...describe(m.name,m.mime,m.voice),id:m.id,size:m.size,parts:[],bytes:0}
  }
+ // Only after both endpoints advertise stream:1. The zero prefix cannot
+ // be JSON. Bind each raw part to the existing 32-byte ASCII event ID.
+ function pack(id,bytes){
+  if(!/^[a-f0-9]{32}$/.test(id)||!bytes.length||bytes.length>chunk)throw Error('bad part')
+  const payload=new Uint8Array(33+bytes.length)
+  payload.set(new TextEncoder().encode(id),1)
+  payload.set(bytes,33)
+  return payload
+ }
+ function unpack(payload){
+  if(payload.length<=33||payload.length>chunk+33||payload[0]!==0)throw Error('bad part')
+  const id=String.fromCharCode(...payload.subarray(1,33))
+  if(!/^[a-f0-9]{32}$/.test(id))throw Error('bad event')
+  return {kind:'part',id,bytes:payload.subarray(33)}
+ }
  function append(file,m){
-  if(!file||m.id!==file.id||typeof m.data!=='string'||m.data.length>65536)throw Error('unexpected part')
-  const s=atob(m.data)
-  if(s.length!==Math.min(chunk,file.size-file.bytes)||!s.length)throw Error('bad part')
-  const part=new Uint8Array(s.length)
-  for(let i=0;i<s.length;i++)part[i]=s.charCodeAt(i)
+  if(!file||m.id!==file.id)throw Error('unexpected part')
+  let part=m.bytes
+  if(!(part instanceof Uint8Array)){
+   if(typeof m.data!=='string'||m.data.length>65536)throw Error('unexpected part')
+   const s=atob(m.data)
+   part=new Uint8Array(s.length)
+   for(let i=0;i<s.length;i++)part[i]=s.charCodeAt(i)
+  }
+  if(!part.length||part.length!==Math.min(chunk,file.size-file.bytes))throw Error('bad part')
   file.bytes+=part.length
   file.parts.push(part)
   if(file.parts.length===64)file.parts=[new Blob(file.parts)]
@@ -29247,6 +29266,59 @@ window.telegramPortrait=(()=>{
   let s=''
   for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192))
   return btoa(s)
+ }
+ // An ephemeral 48px square. Only fixed-size pixels go to the recipient,
+ // never a remote URL, metadata or a separately decodable attachment.
+ async function thumbnail(file){
+  if(file.size<131072||!/^image\/(jpeg|png|webp|avif|heic|heif)$/.test(file.type)||
+   typeof createImageBitmap!=='function')return
+  let timer,expired=false
+  try{
+   const bitmap=await Promise.race([
+    createImageBitmap(file).then(b=>{if(expired){b.close();return}return b}),
+    new Promise(resolve=>{timer=setTimeout(resolve,700)})
+   ])
+   if(!bitmap)return
+   try{
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=48
+    const context=canvas.getContext('2d'),side=Math.min(bitmap.width,bitmap.height)
+    context.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,48,48)
+    return encode(context.getImageData(0,0,48,48).data)
+   }finally{bitmap.close()}
+  }catch{}finally{expired=true;clearTimeout(timer)}
+ }
+ function receiving(before,file,t=(he,en)=>en){
+  const root=before.parentElement
+  if(!root)return
+  let box=root.querySelector(':scope > .gcIncomingFile')
+  if(!file){box?.remove();return}
+  if(!box||box.eventID!==file.id){
+   box?.remove()
+   box=document.createElement('div')
+   box.className='gcIncomingFile'
+   box.eventID=file.id
+   if(file.type.startsWith('image/')&&typeof file.preview==='string'&&file.preview.length===12288){
+    try{
+     const pixels=atob(file.preview)
+     if(pixels.length===9216){
+      const canvas=document.createElement('canvas')
+      canvas.width=canvas.height=48
+      const ctx=canvas.getContext('2d'),data=ctx.createImageData(48,48)
+      for(let i=0;i<pixels.length;i++)data.data[i]=pixels.charCodeAt(i)
+      ctx.putImageData(data,0,0);box.append(canvas)
+     }
+    }catch{}
+   }
+   const caption=document.createElement('bdi')
+   caption.dir='auto';caption.textContent=file.title
+   box.append(caption,document.createElement('span'))
+   before.before(box)
+  }
+  const value=Math.floor(file.bytes*100/file.size)
+  if(box.percent===value)return
+  box.percent=value
+  box.lastChild.textContent=value===100?t('בשמירה…','Saving…'):t('בקבלה','Receiving')+' '+value+'%'
  }
  function render(parent,blob,name,t=(he,en)=>en){
   const {title,type}=describe(name,blob.type,false)
@@ -29315,7 +29387,7 @@ window.telegramPortrait=(()=>{
    URL.revokeObjectURL(url)
   }}
  }
- globalThis.GenieAgentFiles=Object.freeze({begin,append,finish,encode,render,chunk,limit,describe})
+ globalThis.GenieAgentFiles=Object.freeze({begin,append,finish,encode,render,chunk,limit,describe,pack,unpack,thumbnail,receiving})
 })();
 
 // Chat transport has no access to Genie Link credentials, device controls or
@@ -29348,7 +29420,7 @@ function createChatLink(events){
  const field=(s,n)=>typeof s==='string'?s.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,n):'';
  const proof=(scope)=>[...peers.values()].find(p=>p.scope===scope);
  const packet=async(io,m)=>{
-  const data=enc.encode(JSON.stringify(m));
+  const data=m instanceof Uint8Array?m:enc.encode(JSON.stringify(m));
   if(data.length>MAX)throw Error('size');
   const b=new Uint8Array(4+data.length);new DataView(b.buffer).setUint32(0,data.length);b.set(data,4);
   await io.write(b)
@@ -29366,11 +29438,13 @@ function createChatLink(events){
    promise.then(late=>late.close()).catch(()=>{});throw e
   }
  }
- async function read(io){
+ async function read(io,stream=false){
   const b=await io.readExact(4);
   const n=new DataView(b.buffer,b.byteOffset,4).getUint32(0);
   if(!n||n>MAX)throw Error('frame');
-  const m=JSON.parse(dec.decode(await io.readExact(n)));
+  const data=await io.readExact(n);
+  if(stream&&data[0]===0)return globalThis.GenieAgentFiles.unpack(data);
+  const m=JSON.parse(dec.decode(data));
   if(!m||typeof m.kind!=='string')throw Error('format');
   return m
  }
@@ -29567,6 +29641,7 @@ function item(key,value){
    if(row?.status==='sending'){row.status='unknown';dirty=true}
   }
   conn.pending.clear();
+  if(conn.file){conn.file=null;events.changed(peer,'incomingFile')}
   if(dirty)edit(peer,()=>save(peer)).catch(()=>{});
   for(const [key,r] of requests)if(r.conn===conn){requests.delete(key);r.reject(Error('offline'))}
   events.changed(peer,'offline');reconnect(peer,2000)
@@ -29750,12 +29825,14 @@ function item(key,value){
    if(peer.posts.some(row=>row.id===m.id))return conn.write({kind:'received',id:m.id});
    const file=api.begin(m);
    if(!file)return conn.write({kind:'declined',id:m.id});
-   conn.file=file;
+   if(conn.stream&&typeof m.preview==='string'&&m.preview.length===12288)file.preview=m.preview;
+   conn.file=file;events.changed(peer,'incomingFile');
    return conn.write({kind:'ready',id:m.id})
   }
-  if(m.kind==='part')return api.append(conn.file,m);
+  if(m.kind==='part'){
+   api.append(conn.file,m);events.changed(peer,'incomingFile');return
+  }
   const file=conn.file,blob=api.finish(file,m);
-  conn.file=null;
   await edit(peer,async()=>{
    if(sessions.get(peer.key)!==conn)throw Error('offline');
    if(peer.posts.some(row=>row.id===m.id))return;
@@ -29764,6 +29841,7 @@ function item(key,value){
    else row.attachment=blob;
    await publish(peer,row)
   });
+  conn.file=null;events.changed(peer,'incomingFile');
   events.changed(peer,file.voice?'voice':'media');
   await conn.write({kind:'received',id:m.id})
  }
@@ -29799,7 +29877,8 @@ function item(key,value){
   const address=inbox&&inboxes.get(peer).address;
   const tree=peer.scope==='agent'&&greeting.subagents===true;
   const design=peer.scope==='agent'&&peer.via==='codex'&&greeting.design===1;
-  const conn={io,media,inbox,address,tree,design,views:design&&greeting.views===1,listening:presence?greeting.listening===true:null,watch:tree||peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
+  const stream=media&&greeting.stream===1;
+  const conn={io,media,stream,inbox,address,tree,design,views:design&&greeting.views===1,listening:presence?greeting.listening===true:null,watch:tree||peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
    return this.tail=this.tail.then(()=>{
     if(sessions.get(key)!==this&&m.kind!=='unlink')throw Error('offline');
     // A prior write may have stalled. Never send a late provider action
@@ -29816,7 +29895,7 @@ function item(key,value){
   cancelDial(peer);
   sessions.set(key,conn);
   try{
-   await conn.write({kind:'welcome',v:1,...(peer.scope==='agent'&&greeting.webPush===true&&window.geniePush.supported()?{webPush:true}:{}),...(media?{media:1}:{}),...(design?{design:1}:{}),...(tree?{subagents:true}:{}),...(voice?{voice:true}:{}),...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{}),...(address?{inbox:address}:{})});
+   await conn.write({kind:'welcome',v:1,...(peer.scope==='agent'&&greeting.webPush===true&&window.geniePush.supported()?{webPush:true}:{}),...(stream?{stream:1}:{}),...(media?{media:1}:{}),...(design?{design:1}:{}),...(tree?{subagents:true}:{}),...(voice?{voice:true}:{}),...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{}),...(address?{inbox:address}:{})});
    if(sessions.get(key)!==conn)return;
    conn.last=Date.now();conn.ready=true;
    if(inbox&&inboxes.get(peer)?.address!==address)allow(peer);
@@ -29829,7 +29908,7 @@ function item(key,value){
    }
    events.changed(peer,first?'paired':'online');
    while(sessions.get(key)===conn){
-    const m=await deadline(read(io),60000);
+    const m=await deadline(read(io,stream),60000);
     if(sessions.get(key)!==conn)break;
     conn.last=Date.now();clearTimeout(conn.probe);conn.probe=null;
     if(window.geniePush.frame(peer,conn,m))continue;
@@ -30169,6 +30248,11 @@ function item(key,value){
   if(queued&&conn.inflight!==id)return;
   const msg={kind:'begin',id,name:row.text,size:file.size,voice:!!row.voice};
   if(conn.media)msg.mime=file.type;
+  const binary=conn.stream&&queued&&!!row.attachment;
+  if(binary){
+   msg.preview=await globalThis.GenieAgentFiles.thumbnail(file);
+   if(conn.inflight!==id)return
+  }
   if(row.replyTo)msg.replyTo=row.replyTo;
   if(conn.live?.events.has(id)&&foreground())msg.design=conn.live.sid;
   if((await ask(conn,msg,'ready',20000)).kind==='receipt')return;
@@ -30179,7 +30263,7 @@ function item(key,value){
     if(bytes.length!==Math.min(49152,file.size-n))throw Error('incomplete')
    }catch{throw Object.assign(Error('file unavailable'),{localRead:true})}
    recheck(current);
-   await conn.write({kind:'part',id,data:base64(bytes)});
+   await conn.write(binary?globalThis.GenieAgentFiles.pack(id,bytes):{kind:'part',id,data:base64(bytes)});
    if(peer&&row.attachment&&sessions.get(peer.key)===conn&&conn.inflight===id){
     const percent=Math.floor((n+bytes.length)*100/file.size);
     if(percent!==transfers.get(row)){transfers.set(row,percent);events.changed(peer,'transfer',row)}
@@ -30311,7 +30395,7 @@ function item(key,value){
    c.write({kind:'designSession',sid,stop:true}).catch(()=>{})
   }}
  }
- return {transfer:row=>transfers.get(row),viewReady,designReady,designStart,create,cancel,canQueueVoice,retryVoice,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,supportsTree:p=>!!sessions.get(p.key)?.tree,seen}
+ return {incomingFile:p=>sessions.get(p.key)?.file,transfer:row=>transfers.get(row),viewReady,designReady,designStart,create,cancel,canQueueVoice,retryVoice,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,supportsTree:p=>!!sessions.get(p.key)?.tree,seen}
 }
 
 // Peer branding is display-only. Never infer identity from a nickname or a model.
@@ -37723,6 +37807,7 @@ window.agentPeer=(()=>{
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden){clearToast();return}
   if(view==='chat'){
+   if(person)changed(person,'incomingFile');
    if(pendingIdentity)header();
    if(pendingTimeline)timeline()
   }else if(view==='profile'&&pendingIdentity&&person?.scope==='agent')profile(person);
@@ -37731,6 +37816,13 @@ window.agentPeer=(()=>{
  });
  function changed(p,event,target){
   if(p&&['online','removed','offline'].includes(event))realtime.status(p,event);
+  if(event==='incomingFile'){
+   if(person===p&&view==='chat'&&!document.hidden){
+    const rule=pane.querySelector('.gcRule');
+    if(rule)window.GenieAgentFiles.receiving(rule,link.incomingFile(p),t)
+   }
+   return
+  }
   if(event==='transfer'){
    if(person===p&&view==='chat'){
     const entry=timelineRows.get(pane.querySelector('.gcStream'))?.get(target.id);
@@ -38512,6 +38604,7 @@ window.agentPeer=(()=>{
   if(saved){clearTimeout(saved.timer);preview(saved.file,true,saved.seconds)}
   detachJump=latest.dispose;
   header();update();timeline(true,hit);
+  window.GenieAgentFiles.receiving(rule,link.incomingFile(p),t);
   if(p.via==='codex')realtime.bind(p,head)
  }
  new MutationObserver(()=>{if(view&&!stage.classList.contains('in-chat'))close()}).observe(stage,{attributes:true,attributeFilter:['class']});
@@ -51438,7 +51531,7 @@ function telegramAlerts(client,account,valid,local){
 // The public index is only a hint. Only the scoped worker can offer a verified
 // build. Activate at a quiet inbox and check again before replacing a page.
 ;(()=>{
- const current=releaseNotes[0].version,page='0c0a43a2bd308edcfbd9',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='b0a9f0586ba4d6f8ee37',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;
