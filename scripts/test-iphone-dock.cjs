@@ -17,14 +17,15 @@ async function run(browser,locale){
  await p.goto('https://test.invalid/iphone/app.html');
  await p.locator('.iphoneWelcome').waitFor();
  const settle=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
- async function check({h=844,top=47,bottom=34,banner=false,visible=h,event='pageshow'}={}){
+ async function check({h=844,top=47,bottom=34,banner=false,layout=h,visible=layout,event='pageshow'}={}){
   await p.setViewportSize({width:390,height:h});
-  await p.evaluate(({top,bottom,banner,visible,event})=>{
+  await p.evaluate(({top,bottom,banner,layout,visible,event})=>{
    document.querySelector('.iphoneInsets').style.padding=top+'px 0 '+bottom+'px';
+   Object.defineProperty(document.documentElement,'clientHeight',{value:layout,configurable:true});
    Object.defineProperty(visualViewport,'height',{value:visible,configurable:true});
    window.genieReleases.update(banner?{current:1,available:2,phase:'available'}:{current:1,phase:'idle'});
    (event==='visibilitychange'?document:window).dispatchEvent(new Event(event));
-  },{top,bottom,banner,visible,event});
+  },{top,bottom,banner,layout,visible,event});
   await settle();
   const result=await p.evaluate(()=>{
    const stage=document.getElementById('stage'),dock=document.getElementById('appDock');
@@ -38,15 +39,22 @@ async function run(browser,locale){
      return {top:box.top,bottom:Math.max(text.bottom,box.bottom),visible:text.height>10&&t.contains(document.elementFromPoint(text.left+text.width/2,text.top+text.height/2))}
     })};
   });
-  const place=locale+' '+JSON.stringify({h,top,bottom,banner,visible,event,result});
+  const place=locale+' '+JSON.stringify({h,layout,top,bottom,banner,visible,event,result});
   assert(!result.ime&&result.tabs.length===4,place);
   assert(result.canvas>=h-1&&result.dock>=h-1,place);
   assert.equal(await p.locator('#releaseBanner').isVisible(),banner,place);
+  const usable=Math.min(h,844-bottom,visible<layout?visible:h);
   for(const t of result.tabs){
-   assert(t.visible&&t.top>result.line&&t.bottom<=Math.min(h-bottom,visible)+1,place)
+   assert(t.visible&&t.top>result.line&&t.bottom<=usable+1,place);
+   assert(t.bottom>=usable-(bottom?4:12),place)
   }
  }
  await check();
+ // Full touch surface with status-bar-short root and visual measurements.
+ await check({top:59,layout:785});
+ await check({top:62,layout:782,banner:true,event:'visibilitychange'});
+ await check({top:59,layout:785,visible:844,event:'focus'});
+ // A genuinely shorter window must still fit all labels inside its edge.
  await check({h:797});
  await check({h:797,banner:true,event:'visibilitychange'});
  await check({h:763,top:47,bottom:34,banner:true});

@@ -1,5 +1,13 @@
 [
   {
+    "version": 19,
+    "title": {"he":"הלשוניות בתחתית המסך","en":"Tabs at the bottom of the screen"},
+    "changes": {
+      "he":["פס הניווט באייפון יורד עד לאזור המחוות ומשאיר יותר מקום לשיחות, גם כשחוזרים לג׳יני."],
+      "en":["The iPhone tab bar sits just above the home gesture area, leaving more space for chats when you return to Genie."]
+    }
+  },
+  {
     "version": 18,
     "title": {"he":"עדכונים אוטומטיים ושיפור התצוגה באייפון","en":"Automatic updates and a better iPhone layout"},
     "changes": {

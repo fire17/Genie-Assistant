@@ -3697,11 +3697,11 @@
             },
             {
               "id": "R449",
-              "request": "Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens. Fill the bottom edge on iPhone in the browser and from the Home Screen, including after rotation and reopening. Keep controls clear of the home indicator.",
-              "progress": 97,
+              "request": "Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens. Fill the bottom edge on iPhone in the browser and from the Home Screen, including after rotation and reopening. Place the tab labels immediately above the home gesture area without a second empty strip.",
+              "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "Keep the full backdrop separate from the tappable edge. Shared and Direct chats use one measurement when the visual viewport pans or the entire layout shrinks. Packaged tests cover both app entry points, focus and drafts, rotation, dock labels with and without the update banner, and the compact connection switches. Verify lock and resume, home indicator and keyboard clearance on physical iPhones."
+              "note": "Reopened for excess space under the tabs. Web 19 reserves the gesture inset once and checks the reachable bottom. WebKit and Chrome verify label position and hit targets with a short root, a genuinely shorter window, updates, rotation and keyboard changes. Verify on a physical iPhone after lock and resume."
             },
             {
               "id": "R450",

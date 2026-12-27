@@ -225,13 +225,14 @@ window.genieIphone=(()=>{
    const fixed=ios&&unzoomed?probe.getBoundingClientRect():null;
    const viewportHeight=Math.max(innerHeight,unzoomed?v.height:0,fixed?.height||0);
    const threshold=Math.max(55,top+bottom+1);
-   let screenHeight=viewportHeight;
+   let screenHeight=viewportHeight,fullPhone=false;
    if(fixed&&!wide&&window.genieInstall.standalone()){
     const full=screen.width===innerWidth?screen.height:screen.height===innerWidth?screen.width:0;
     const editing=document.activeElement?.matches('textarea:read-write,input:read-write,[contenteditable=true]');
     // Only infer a resized keyboard on a full-width phone. A short iPad
     // window may be intentional. Ignore stale portrait heights on rotation.
-    if(full&&Math.min(innerWidth,full)<500&&(editing||full-viewportHeight<=threshold))screenHeight=full;
+    fullPhone=full>0&&Math.min(innerWidth,full)<500&&(editing||full-viewportHeight<=threshold);
+    if(fullPhone)screenHeight=full;
     else if(full>viewportHeight&&full-viewportHeight<=top+bottom+1)screenHeight=full
    }
    const width=innerWidth-left-right,landscape=!wide&&innerWidth>screenHeight;
@@ -241,14 +242,17 @@ window.genieIphone=(()=>{
    // Measure the fixed origin independently of the stage's previous offset.
    const pan=typing?Math.max(0,Math.min(v.offsetTop,screenHeight-v.height)):0;
    const y=pan-(fixed?.top||0);
-   // Recover the full backdrop independently of the space that accepts
-   // touches. A Home Screen window may exclude the status bar after resume.
-   // Fill the screen behind the dock, but keep controls inside the layout.
    const layout=fixed&&!wide?Math.min(screenHeight,document.documentElement.clientHeight||screenHeight):screenHeight;
-   // A transient visual-only obstruction can shorten the visible area.
-   // Respect that edge without counting an already excluded inset twice.
    const visible=fixed&&!wide&&screenHeight===viewportHeight&&v.height>0?v.height+v.offsetTop:layout;
-   const edge=typing?v.height:Math.min(layout-bottom,visible);
+   let edge=typing?v.height:Math.min(layout-bottom,visible);
+   // On Home Screen the root can report the screen minus the status bar
+   // even when fixed controls reach the bottom. Reserve the home indicator
+   // from the screen once. Never place a tab outside the touch surface.
+   if(fullPhone&&!typing&&layout<screenHeight&&screenHeight-layout<=threshold){
+    const limit=screenHeight-bottom;
+    const reachable=layout>=limit||document.elementFromPoint(innerWidth/2,limit-1);
+    edge=Math.min(reachable?limit:layout,visible<layout?visible:limit)
+   }
    const signature=[innerWidth,screenHeight,top,bottom,left,right,y,edge,typing,wide].join('/');
    if(signature===last)return;
    last=signature;
