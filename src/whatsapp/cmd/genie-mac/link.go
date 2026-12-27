@@ -1,6 +1,6 @@
 // The LAN listener is a photo mailbox, not an interface to the WhatsApp engine.
-// The QR contains only an address and a public certificate fingerprint. A scan
-// grants nothing. Both people at the screens have to compare and approve.
+// Existing two-sided clients retain their legacy flow. A private invitation
+// requires phone confirmation and cannot use the legacy approval path.
 package main
 
 import (
@@ -241,6 +241,9 @@ func localIP() string {
 	return ""
 }
 func (m *mailbox) start(ip string) dict {
+	return m.startLAN(ip, false, false)
+}
+func (m *mailbox) startLAN(ip string, quick, personal bool) dict {
 	if ip == "" || m.state.linked() || m.linkKey == nil {
 		return unavailable
 	}
@@ -254,6 +257,9 @@ func (m *mailbox) start(ip string) dict {
 		m.stop()
 		return unavailable
 	}
+	if quick {
+		return m.issueQuick(personal, false, false)
+	}
 	uri := "genie-mac://connect/v1/" + strings.ReplaceAll(m.state.Address, ":", "/") + "/" + hash(p.Cert)
 	return m.showCode(uri)
 }
@@ -262,6 +268,8 @@ func (m *mailbox) showCode(uri string) dict {
 	if e != nil {
 		if !m.state.linked() {
 			m.stop()
+		} else {
+			m.cancelInvitation()
 		}
 		return unavailable
 	}
@@ -278,7 +286,7 @@ func (m *mailbox) showCode(uri string) dict {
 			}
 		}
 	})
-	return dict{"qr": qrCode.PNG()}
+	return dict{"qr": qrCode.PNG(), "quickRemainingMs": m.remaining(time.Now())}
 }
 func (m *mailbox) workerCommand(in input) dict {
 	op, id, data := in.Op, in.ID, in.Bytes
@@ -316,6 +324,11 @@ func (m *mailbox) workerCommand(in input) dict {
 		}
 	case "phone.add":
 		return m.invite()
+	case "phone.addQuick", "phone.addBrowserQuick":
+		if in.Text != "" {
+			return unavailable
+		}
+		return m.issueQuick(false, op == "phone.addBrowserQuick", true)
 	case "phone.primary", "phone.revoke":
 		if !m.changeMember(id, op == "phone.primary") {
 			return unavailable
@@ -374,9 +387,10 @@ func (m *mailbox) workerCommand(in input) dict {
 		if conflicts, ok = m.update(e); !ok {
 			return unavailable
 		}
-	case "phone.internet", "phone.internetQuick":
-		quick := op == "phone.internetQuick"
-		if quick && in.Text != "" && in.Text != "personal" {
+	case "phone.internet", "phone.internetQuick", "phone.internetBrowserQuick":
+		quick := op != "phone.internet"
+		browser := op == "phone.internetBrowserQuick"
+		if quick && in.Text != "" && (in.Text != "personal" || browser) {
 			return unavailable
 		}
 		if !validEndpoint(id) || len(data) != 32 || m.linkKey == nil || m.state.linked() {
@@ -385,14 +399,14 @@ func (m *mailbox) workerCommand(in input) dict {
 		m.stop()
 		m.state = pairing{Internet: true, Address: id, Private: bytes.Clone(data)}
 		if quick {
-			var token [32]byte
-			if _, err := rand.Read(token[:]); err != nil {
-				m.stop()
-				return unavailable
-			}
-			return m.quickCode(token, in.Text == "personal")
+			return m.issueQuick(in.Text == "personal", browser, false)
 		}
 		return m.showCode("genie-mac://connect/v2/" + id)
+	case "phone.startQuick":
+		if in.Text != "" && in.Text != "personal" {
+			return unavailable
+		}
+		return m.startLAN(localIP(), true, in.Text == "personal")
 	case "phone.start":
 		return m.start(localIP())
 	case "phone.cancel":
@@ -402,7 +416,7 @@ func (m *mailbox) workerCommand(in input) dict {
 			m.stop()
 		}
 	case "phone.approve", "phone.approvePersonal":
-		if m.quick != nil || m.pending == "" || !now.Before(m.until) || id != m.code {
+		if m.quick != nil || m.pending == "" || m.remaining(now) == 0 || id != m.code {
 			return unavailable
 		}
 		// Repeated taps or a retry cannot alter the original choice.
@@ -446,7 +460,7 @@ func (m *mailbox) workerCommand(in input) dict {
 	if !m.pairedAt.IsZero() {
 		response["pairElapsedMs"] = now.Sub(m.pairedAt).Milliseconds()
 	}
-	response["quickActive"] = m.quick != nil && now.Before(m.until)
+
 	response["resetPending"] = m.state.ResetLink != ""
 	response["resetSupported"] = m.resetLease != ""
 	if m.resetLease != "" {
@@ -472,6 +486,13 @@ func (m *mailbox) workerCommand(in input) dict {
 	// The endpoint key can only leave via the trusted local worker pipe during startup.
 	if op == "phone.guard" && m.state.Internet {
 		response["bytes"] = m.state.Private
+	}
+	if left := m.remaining(time.Now()); left > 0 {
+		response["quickRemainingMs"] = left
+		response["quickActive"] = m.quick != nil
+	} else {
+		response["quickActive"] = false
+		response["adding"] = false
 	}
 	return response
 }
@@ -528,7 +549,7 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 		return
 	}
 	if idx < 0 && !primary {
-		if m.quick != nil && (browser || !m.state.Internet) || !time.Now().Before(m.until) || m.pending != "" && (m.pending != digest || m.pendingBrowser != browser) {
+		if m.quick != nil && browser != m.quick.browser || m.remaining(time.Now()) == 0 || m.pending != "" && (m.pending != digest || m.pendingBrowser != browser) {
 			deny()
 			return
 		}
@@ -545,6 +566,20 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 				m.code = fmt.Sprintf("%06d", n)
 			}
 			io.WriteString(w, m.code)
+		case "/confirm-v3":
+			if m.quick == nil || m.state.Internet || browser || r.ContentLength < 75 || r.ContentLength > 240 {
+				deny()
+				return
+			}
+			invite := m.quick
+			m.mu.Unlock()
+			b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 240))
+			m.mu.Lock()
+			if err != nil || int64(len(b)) != r.ContentLength || invite != m.quick || !m.confirmQuick(digest, b, false) {
+				deny()
+				return
+			}
+			io.WriteString(w, "linked")
 		case "/confirm":
 			if !m.approved || m.pending != digest {
 				deny()
@@ -558,7 +593,7 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 			m.mu.Unlock()
 			b, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 160))
 			m.mu.Lock()
-			if e != nil || !m.until.Equal(deadline) || m.quick != nil || !m.approved || !m.finishPair(digest, b, browser, m.personal.digest == digest && time.Now().Before(m.personal.until)) {
+			if e != nil || !m.until.Equal(deadline) || m.quick != nil || !m.approved || !m.finishPair(digest, b, browser, m.personal.digest == digest && time.Now().Before(m.personal.until), browser) {
 				deny()
 				return
 			}
@@ -671,20 +706,21 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 
 // finishPair runs under the transport lock after the corresponding approval.
 // Only a successful durable write consumes the invitation and starts timing.
-func (m *mailbox) finishPair(digest string, label []byte, browser, personal bool) bool {
+func (m *mailbox) finishPair(digest string, label []byte, browser, personal, directoryOnly bool) bool {
 	name := strings.TrimSpace(string(label))
-	if !utf8.Valid(label) || len([]rune(name)) > 48 || name == "" || strings.IndexFunc(name, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }) != -1 || m.pending != digest || m.pendingBrowser != browser || !time.Now().Before(m.until) {
+	if !utf8.Valid(label) || len([]rune(name)) > 48 || name == "" || strings.IndexFunc(name, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }) != -1 || m.pending != digest || m.pendingBrowser != browser || m.remaining(time.Now()) == 0 {
 		return false
 	}
 	p := m.state
 	if len(p.Members) >= maxMembers {
 		return false
 	}
-	if p.DeviceHash == "" && !browser {
+	if p.DeviceHash == "" && !browser && !directoryOnly {
 		p.DeviceHash = digest
 		p.Name = name
 	}
 	entry := newMember(digest, name, time.Now().UnixMilli())
+	entry.DirectoryOnly = directoryOnly
 	if browser {
 		entry.Browser = true
 		entry.Summary.Kind = "web"

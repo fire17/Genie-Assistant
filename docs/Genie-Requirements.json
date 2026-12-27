@@ -5331,11 +5331,11 @@
             },
             {
               "id": "R-MAC-QUICK-RECEIVER",
-              "request": "Pair an unlinked Mac with a single confirmation on Android. Expire and rotate private QR invitations, keep the previous flow for additional devices and preserve profile choices.",
-              "progress": 90,
+              "request": "Pair a Mac with a single phone confirmation for Android, iPhone or browser, including additional devices. Expire and rotate private QR invitations, show an accurate countdown and preserve existing profile choices.",
+              "progress": 97,
               "quality": "test",
               "priority": 0,
-              "note": "The Mac receiver accepts a one-time proof from the native phone that requested the matching digits. Local tests cover rotation, expiry, competing devices, simultaneous replay, browser rejection, opt-outs, existing profiles, restart and legacy secondary links. Six isolated Android-to-worker checks passed, including both profile opt-outs. The worker measures elapsed time from the saved primary pairing. Verify the fresh scan and first visible chats on paired hardware."
+              "note": "The Mac verifies one-time proof against the same phone, transport and digits. New browser and additional-device invitations are directory-only. Primary Android supports internet and local network pairing. Existing legacy links remain compatible. Checks covered Android to Mac over loopback TLS, multiple devices, browser restrictions, proof replay, clock expiry, cancellation and restart. Verify physical scanning and user-visible countdown across devices."
             },
             {
               "id": "R-MAC-PERSONAL-APPROVAL",

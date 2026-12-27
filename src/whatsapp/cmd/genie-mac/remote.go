@@ -35,7 +35,7 @@ func (m *mailbox) remote(in input) dict {
 	browser := in.Op == "phone.browserFrame"
 	if browser {
 		switch in.Text {
-		case "request", "confirm", "directory", "unlink":
+		case "request", "confirm", "confirm-v3", "directory", "unlink":
 		default:
 			return denied
 		}
@@ -78,7 +78,7 @@ func (m *mailbox) remote(in input) dict {
 			return denied
 		}
 	case "confirm-v3":
-		if in.Op != "phone.frame" || len(in.Bytes) > 240 {
+		if in.Op != "phone.frame" && !browser || len(in.Bytes) < 75 || len(in.Bytes) > 240 {
 			return denied
 		}
 	case "confirm":
@@ -114,7 +114,7 @@ func (m *mailbox) remote(in input) dict {
 	}
 	peer := hash([]byte(in.JID))
 	if path == "confirm-v3" {
-		if !m.confirmQuick(peer, in.Bytes) {
+		if !m.confirmQuick(peer, in.Bytes, browser) {
 			return denied
 		}
 		return dict{"bytes": []byte("200\nlinked")}

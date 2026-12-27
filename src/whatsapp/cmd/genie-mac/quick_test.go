@@ -21,7 +21,7 @@ func (p *personalPair) quickStart(personal bool) string {
 		cmd.Text = "personal"
 	}
 	reply := p.m.workerCommand(cmd)
-	if len(reply) != 1 || reply["qr"] == nil || p.m.quick == nil || p.m.command("phone.status", "", nil)["quickActive"] != true {
+	if len(reply) != 2 || reply["quickRemainingMs"].(int64) <= 0 || reply["qr"] == nil || p.m.quick == nil || p.m.command("phone.status", "", nil)["quickActive"] != true {
 		p.Fatal("quick invitation unavailable")
 	}
 	// Substitute a deterministic synthetic QR secret for wire tests.
@@ -39,7 +39,7 @@ func TestQuickCode(t *testing.T) {
 	}
 	token := hex.EncodeToString(raw[:])
 	qrCode, err := qr.Encode("genie-mac://connect/v3/"+p.host+"/"+token, qr.M)
-	if err != nil || !bytes.Equal(p.m.quickCode(raw, true)["qr"].([]byte), qrCode.PNG()) {
+	if err != nil || !bytes.Equal(p.m.quickCode(raw, true, false, false)["qr"].([]byte), qrCode.PNG()) {
 		t.Fatal("incorrect QR payload")
 	}
 	if p.m.quick.verifier != sha256.Sum256([]byte(token)) {
@@ -83,7 +83,7 @@ func TestQuickReceiver(t *testing.T) {
 	}
 	p.call("confirm", "Test", "403")
 	for _, bad := range []string{"", strings.ToUpper(token) + body[len(token):], strings.Repeat("c", 64) + body[len(token):],
-		token + "\ninvalid\n1\nTest", token + "\n" + code + "\nTest", token + "\n" + code + "\n2\nTest", token + "\n" + code + "\n1\n",
+		token + "\ninvalid\n1\nTest", token + "\n" + code + "\nTest", token + "\n" + code + "\n3\nTest", token + "\n" + code + "\n1\n",
 		token + "\n" + code + "\n1\n\xff", body + "\n", body + "\u202e", body + strings.Repeat("a", 49), body + strings.Repeat("a", 240)} {
 		p.call("confirm-v3", bad, "403")
 	}

@@ -36,20 +36,22 @@ type report struct {
 }
 type directoryRow struct {
 	report
-	LastSeen int64 `json:"lastSeen"`
-	Primary  bool  `json:"primary"`
-	Browser  bool  `json:"browser,omitempty"`
+	LastSeen      int64 `json:"lastSeen"`
+	Primary       bool  `json:"primary"`
+	Browser       bool  `json:"browser,omitempty"`
+	DirectoryOnly bool  `json:"directoryOnly,omitempty"`
 }
 
 // Never serialize a member over either wire. Only directoryRow is public.
 type member struct {
-	Digest    string
-	Label     string
-	Published bool
-	Browser   bool
-	Summary   report
-	Seen      int64
-	savedAt   int64
+	Digest        string
+	Label         string
+	Published     bool
+	Browser       bool
+	DirectoryOnly bool `json:",omitempty"`
+	Summary       report
+	Seen          int64
+	savedAt       int64
 }
 
 var deviceID = regexp.MustCompile("^[a-f0-9]{32}$")
@@ -103,7 +105,7 @@ func (p *pairing) migrate() bool {
 		return false
 	}
 	for i, d := range p.Members {
-		if d.Browser && (!p.Internet || d.Digest == p.DeviceHash || !browserKind(d.Summary.Kind)) {
+		if d.DirectoryOnly && d.Digest == p.DeviceHash || d.Browser && (!p.Internet || d.Digest == p.DeviceHash || !browserKind(d.Summary.Kind)) {
 			return false
 		}
 		if !validEndpoint(d.Digest) || !deviceID.MatchString(d.Summary.ID) || p.byID(d.Summary.ID) != i || p.position(d.Digest) != i {
@@ -132,7 +134,7 @@ func (m *mailbox) roster(local bool) []directoryRow {
 	}
 	for _, d := range m.state.Members {
 		if local || d.Published {
-			rows = append(rows, directoryRow{report: d.Summary, LastSeen: d.Seen, Primary: d.Digest == m.state.DeviceHash, Browser: d.Browser})
+			rows = append(rows, directoryRow{report: d.Summary, LastSeen: d.Seen, Primary: d.Digest == m.state.DeviceHash, Browser: d.Browser, DirectoryOnly: local && d.DirectoryOnly})
 		}
 	}
 	return rows
@@ -273,7 +275,7 @@ func (m *mailbox) changeMember(id string, promote bool) bool {
 	primary := d.Digest == p.DeviceHash
 	switch {
 	case promote:
-		if p.DeviceHash != "" || d.Browser {
+		if p.DeviceHash != "" || d.Browser || d.DirectoryOnly {
 			return false
 		}
 		p.DeviceHash, p.Name = d.Digest, d.Label
