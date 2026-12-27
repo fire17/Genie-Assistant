@@ -122,6 +122,26 @@ final class MacInboxConsent {
         }
     }
 
+    // Only the matching-digits screen of a new personal link offers this
+    // default. Keep a deliberate opt-out across retries and sync toggles.
+    // A different account never inherits the initial choice.
+    static final class PairReplies {
+        private String owner="";
+        private boolean chosen;
+        boolean offer(boolean primary,String account){
+            if(!primary||!account.matches("[0-9a-f]{64}"))return false;
+            if(owner.isEmpty()){owner=account;chosen=true;}
+            return chosen&&owner.equals(account);
+        }
+        void choose(String account,boolean enabled){
+            if(!account.matches("[0-9a-f]{64}"))return;
+            owner=account;chosen=enabled;
+        }
+        boolean confirmed(boolean primary,boolean sync,boolean checked,String account){
+            return primary&&sync&&checked&&chosen&&!owner.isEmpty()&&owner.equals(account);
+        }
+    }
+
     // A cold scan can precede WhatsApp startup. Consume just the first
     // account state, including signed-out, within this foreground handoff.
     static final class FirstAccount {

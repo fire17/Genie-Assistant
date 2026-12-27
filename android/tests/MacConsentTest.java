@@ -37,7 +37,21 @@ public final class MacConsentTest implements MacWire.Channel {
             check(reopened.sending()==(mode==FULL||mode==RECENT));
             check(restore(MacWire.newKey(),encoded).mode==OFF);
         }
+        PairReplies replies=new PairReplies();
+        String other=MacWire.newKey();
+        check(!replies.confirmed(true,true,true,owner));
+        check(!replies.offer(false,owner)&&!replies.offer(true,"")&&!replies.offer(true,"invalid"));
+        check(replies.offer(true,owner)&&replies.confirmed(true,true,true,owner));
+        check(!replies.confirmed(false,true,true,owner)&&!replies.confirmed(true,false,true,owner));
+        check(!replies.confirmed(true,true,false,owner)&&!replies.confirmed(true,true,true,other));
+        check(!replies.offer(true,other)&&replies.offer(true,owner));
+        replies.choose(owner,false);
+        check(!replies.offer(true,owner)&&!replies.confirmed(true,true,true,owner));
+        replies.choose(owner,true);
+        check(replies.confirmed(true,true,true,owner)&&!replies.offer(true,other));
+        check(recent.replyGrant.isEmpty()&&recent.declined().replyGrant.isEmpty());
         MacInboxConsent foreground=new MacInboxConsent(FULL,owner);
+        check(restore(scope,foreground.encode(scope)).replyGrant.isEmpty());
         check(!restore(scope,foreground.encode(scope)).background&&!recent.background);
         MacInboxConsent extra=foreground.withBackground(true);
         String enabled=extra.encode(scope);

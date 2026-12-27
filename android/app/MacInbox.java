@@ -125,8 +125,8 @@ final class MacInbox {
             "כל היסטוריית הטקסט הזמינה ב־WhatsApp, כולל קבוצות, שמות, חיווי פעילות אחרונה ומספר הודעות שלא נקראו, תישמר במק האישי לקריאה ללא חיבור. כברירת מחדל הסנכרון פועל רק כשג׳יני פתוחה. מהטלפון הראשי בלבד. הסנכרון לא כולל מדיה והרשאות כניסה.");
     }
     static String replyScope(){
-        return l("Allow this Mac to send WhatsApp texts to synced chats through this phone while Genie is open and unlocked.",
-            "לאפשר למק הזה לשלוח הודעות WhatsApp לשיחות מסונכרנות דרך הטלפון, רק כשג׳יני פתוחה והטלפון לא נעול.");
+        return l("Let this Mac send WhatsApp texts in synced chats through this phone while Genie is open and the phone is unlocked. Turn off anytime in My connections.",
+            "לאפשר למק הזה לשלוח הודעות WhatsApp בשיחות שסונכרנו דרך הטלפון, רק כשג׳יני פתוחה והטלפון לא נעול. אפשר לכבות בכל עת ב״חיבורים שלי״.");
     }
     static String photoScope(){
         return l("Label photos in synced chats. Let this Mac list and preview recent photos while Genie is open and the phone is unlocked. Excludes archived chats, disappearing and view-once photos.",

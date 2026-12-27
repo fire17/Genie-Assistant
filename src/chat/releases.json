@@ -1,5 +1,21 @@
 [
   {
+    "version": 362,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בצימוד חדש למק אפשר לאשר סנכרון ושליחה ב־WhatsApp בלחיצה אחת"
+      ],
+      "en": [
+        "Approve WhatsApp sync and text replies together when linking a new Mac"
+      ]
+    }
+  },
+  {
     "version": 361,
     "stage": "development",
     "title": {

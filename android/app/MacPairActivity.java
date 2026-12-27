@@ -33,6 +33,7 @@ public class MacPairActivity extends Activity {
     private boolean include,choiceOffered,profileOffered,includeProfile,includeReplies,includePhotos;
     private MacPersonal personal;
     private String phoneOwner="";
+    private final MacInboxConsent.PairReplies replyChoice=new MacInboxConsent.PairReplies();
     private MacPairApproval approval;
     private MacPairApproval.Invitation invitation;
     private boolean waiting,automatic,resumed;
@@ -172,6 +173,7 @@ public class MacPairActivity extends Activity {
             copy=option(panel,l("Sync WhatsApp with my Mac","סנכרון WhatsApp עם המק שלי"));
             scope=explanation(panel);
             replies=option(panel,MacInbox.replyScope());
+            replies.setOnClickListener(v->replyChoice.choose(phoneOwner,replies.isChecked()));
             photos=option(panel,MacInbox.photoScope());
         }
         name.setHint("Android");
@@ -388,7 +390,7 @@ public class MacPairActivity extends Activity {
         if(code.getVisibility()!=View.VISIBLE){requestDigits();return;}
         boolean unlocked=MacInbox.unlocked(this);
         include=unlocked&&selected(copy);
-        includeReplies=include&&!phoneOwner.isEmpty()&&selected(replies);
+        includeReplies=replyChoice.confirmed(!extra,include,selected(replies),phoneOwner);
         includePhotos=include&&!phoneOwner.isEmpty()&&selected(photos);
         includeProfile=unlocked&&personal!=null&&selected(profile);
         try{approval=new MacPairApproval(candidate,code.getText().toString(),name.getText().toString(),SystemClock::elapsedRealtime,invitation,includeProfile,extra);}
@@ -424,7 +426,7 @@ public class MacPairActivity extends Activity {
         if(copy!=null){
             personal=null;
             copy.setVisibility(View.GONE);scope.setVisibility(View.GONE);
-            replies.setChecked(false);replies.setVisibility(View.GONE);
+            replies.setVisibility(View.GONE);
             photos.setChecked(false);photos.setVisibility(View.GONE);
             profile.setVisibility(View.GONE);profileScope.setVisibility(View.GONE);
         }
@@ -442,11 +444,15 @@ public class MacPairActivity extends Activity {
     }
     private void updateAction(){
         if(replies!=null){
-            replies.setEnabled(selected(copy)&&!phoneOwner.isEmpty());
-            photos.setEnabled(replies.isEnabled());
-            if(!copy.isChecked()){replies.setChecked(false);photos.setChecked(false);}
+            boolean available=selected(copy)&&!phoneOwner.isEmpty();
+            replies.setEnabled(available);
+            replies.setVisibility(available?View.VISIBLE:View.GONE);
+            photos.setEnabled(available);
+            photos.setVisibility(replies.getVisibility());
+            if(!copy.isChecked())photos.setChecked(false);
         }
-        action.setText(selected(copy)||selected(profile)?l("Digits match · Link and sync","הספרות תואמות · צימוד וסנכרון"):
+        action.setText(selected(copy)&&selected(replies)?l("Digits match · Sync and allow replies","הספרות תואמות · סנכרון ואישור שליחה"):
+            selected(copy)||selected(profile)?l("Digits match · Link and sync","הספרות תואמות · צימוד וסנכרון"):
             l("Digits match · Link","הספרות תואמות · צימוד"));
     }
     private void showDigits(String digits,MacPersonal prepared){
@@ -472,10 +478,12 @@ public class MacPairActivity extends Activity {
             if(!open||!choiceOffered)copy.setChecked(open);
             choiceOffered=true;
             copy.setVisibility(View.VISIBLE);
-            replies.setChecked(false);
-            replies.setVisibility(open&&!phoneOwner.isEmpty()?View.VISIBLE:View.GONE);
-            photos.setChecked(false);photos.setVisibility(replies.getVisibility());
-            scope.setText(open?MacInbox.scope():l("Leave incognito mode and unlock to enable sync later.","לסנכרון בהמשך, צאו ממצב גלישה בסתר ופתחו את הנעילה."));
+            replies.setChecked(replyChoice.offer(!extra&&open,phoneOwner));
+            photos.setChecked(false);
+            String detail=MacInbox.scope();
+            if(phoneOwner.isEmpty())detail+=" "+l("WhatsApp hasn’t loaded yet. This link is read-only until you allow replies in My connections.",
+                "WhatsApp עדיין לא נטען. הקישור יאפשר קריאה בלבד עד לאישור שליחה ב״חיבורים שלי״.");
+            scope.setText(open?detail:l("Leave incognito mode and unlock to enable sync later.","לסנכרון בהמשך, צאו ממצב גלישה בסתר ופתחו את הנעילה."));
             scope.setVisibility(View.VISIBLE);
         }
         phoneLabel.setVisibility(View.VISIBLE);name.setVisibility(View.VISIBLE);
