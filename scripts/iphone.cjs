@@ -68,6 +68,14 @@ ${meta}
  // Only the web build adds the system share sheet to the shared selection
  // controller. Reuse its live selection checks, recipient review and grants.
  require('./iphone-share.cjs')(patch,src);
+ // The linked WhatsApp worker owns the log. Keep the timeline a local view.
+ const bindRoom='  chatActivity.bind(t);tagging.bind(t);';
+ patch(bindRoom,bindRoom+'iphoneThreadCalls.bind(t);');
+ const loadPosts=' async function messages(t,kind,loaded=null,pages=0){';
+ patch(loadPosts,src('call-timeline.js')+'\n'+loadPosts);
+ const done="  if(kind==='older')return batch.length;";
+ patch(done,"  if(kind!=='open'&&!result.follow)iphoneThreadCalls.refresh(t);\n"+done);
+ patch('</style>',src('call-timeline.css')+'\n</style>');
  // Bind the shared release UI to the installed web app. Its versions and
  // availability are independent of Android APK or Composer releases.
  patch(app.match(/^const releaseNotes=.*;$/m)?.[0]||'missing notes','const releaseNotes='+JSON.stringify(webNotes)+';');

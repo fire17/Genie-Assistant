@@ -1,5 +1,13 @@
 [
   {
+    "version": 32,
+    "title": {"he":"שיחות WhatsApp בתוך הצ׳אט","en":"WhatsApp calls in your chat"},
+    "changes": {
+      "he":["שיחות קוליות ושיחות וידאו מופיעות לצד ההודעות לפי השעה, עם משך או מצב כשהם זמינים. הודעת מערכת קיימת על אותה שיחה נשארת במקום רשומה כפולה."],
+      "en":["Voice and video calls now appear in time order alongside messages, with duration or status when available. An existing WhatsApp notice for the same call takes precedence."]
+    }
+  },
+  {
     "version": 31,
     "title": {"he":"שיתוף לפיתוח עם מסך מלא וקול","en":"Full screen and microphone in Dev Mode"},
     "changes": {

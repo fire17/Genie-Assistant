@@ -3720,6 +3720,14 @@
               "note": "An iPhone live session exposed a lost refraction during inbox use. Both WebKit and Chrome reproduced a missed lens after a thread transition. Web 30 anchors to the fixed layout box. Regression checks covered returning from a conversation, scrolling before the transition ends, the resulting painted pixels, drag and cancellation. Check motion and refraction on iPhone after updating."
             },
             {
+              "id": "R-IOS-CHAT-CALLS",
+              "request": "Show WhatsApp voice and video call records in chronological order with messages in the iPhone app. Include attempts and reported failures, avoid duplicate log entries and avoid merging unrelated attempts or similarly named people.",
+              "progress": 91,
+              "quality": "test",
+              "priority": 1,
+              "note": "Web 32 reads the same WhatsApp peer log as Calls. Chrome and WebKit on synthetic accounts checked Hebrew and English, morning texts with evening calls, failed and missed notices, near retries, older pages, duration updates, duplicate rows and late responses across rooms. When only a zero duration is available the cause is unknown. Verify physical device history and late provider sync. This does not read the iOS system call log."
+            },
+            {
               "id": "R-IOS-DEV-VIEW",
               "request": "Support an opt-in, time-limited iPhone development session with a trusted computer. Observe live dock interaction, scroll, transitions and errors. Let the owner choose a lower crop or the entire screen and opt into live microphone audio separately, including without images.",
               "progress": 90,

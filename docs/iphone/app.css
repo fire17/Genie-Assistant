@@ -7528,6 +7528,25 @@ body:has(#deviceDevBar[data-live-dock=top]) #releaseCallNotice{
  #stage.landscape #glass #inbox:has(#chatKinds[hidden]) .lookup{inset-inline-end:16px}
 }
 
+#history .iosLogCall {
+ display:flex;align-items:center;gap:11px;align-self:center;box-sizing:border-box;
+ margin:9px auto;padding:10px 14px 10px 11px;max-width:calc(100% - 20px);width:max-content;
+ border-radius:22px;background:#122039b5;color:#f4f8ff;box-shadow:inset 0 0 0 1px #d6eaff26;
+ font-size:14px;line-height:1.32;direction:inherit
+}
+.iosLogIcon {display:grid;place-items:center;position:relative;width:34px;height:34px;flex:none;border-radius:50%;background:#a4fff51c;color:#99ffeb}
+.iosLogIcon svg {width:18px;height:18px}
+.iosLogCall.outgoing .iosLogIcon {background:#cfb6ff21;color:#dbcbff}
+.iosLogCall:is(.declined,.missed) .iosLogIcon {background:#ff919e21;color:#ffa4ac}
+.iosLogIcon span {display:grid;place-items:center;position:absolute;right:-2px;bottom:-2px;border-radius:50%;width:16px;height:16px;background:#1c2a42}
+.iosLogIcon span svg {width:12px;height:12px}
+.iosLogLabel,.iosLogWhen {display:grid;gap:2px}
+.iosLogLabel strong {font-size:14px;font-weight:600}
+.iosLogLabel small,.iosLogWhen {color:#cfdaef;font-size:12px}
+.iosLogWhen {font-variant-numeric:tabular-nums;text-align:end;padding-inline-start:9px;border-inline-start:1px solid #e8efff33}
+.iosLogWhen>* {direction:ltr;white-space:nowrap}
+.iosLogCall:is(.declined,.missed) small {color:#ffb4bd}
+
 /* App-only viewport. Use the same unscaled coordinates as the handset. */
 html,body,body main{display:block!important;margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden;background:#15233a;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 #studio,#editor,#home>.appTarget,#home>#upper,#home>#lower,#stage .system,#gesture,#stage:after{display:none!important}
