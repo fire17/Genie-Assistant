@@ -6,20 +6,28 @@ struct ChatSyncCard: View {
     @State private var stopping = false
     private let accent = Color(red:0.53,green:0.97,blue:0.91)
     private var enabled: Bool {g.device.snapshotGrant != nil}
-    private var available: Bool {!g.phoneInbox.rows.isEmpty}
+    private var available: Bool {!g.phoneInbox.rows.isEmpty || (g.device.archiveCount ?? 0)>0}
     private var detail: String {
-        if g.inboxFailure {return g.l("Check Keychain access and free space, then retry.","בדקו גישה לצרור המפתחות ומקום פנוי ונסו שוב.")}
+        if g.history.failed || g.inboxFailure {
+            return g.l("Couldn’t open the saved chats. Check Keychain and free space.","לא הצלחנו לפתוח את השיחות. בדקו את צרור המפתחות והמקום הפנוי.")
+        }
         if !enabled {
-            return g.l("Keep an encrypted copy of recent WhatsApp texts on this Mac for offline reading.",
-                       "שמירת עותק מוצפן של הודעות WhatsApp אחרונות במק לקריאה גם ללא חיבור.")
+            if g.device.snapshotBlocked==true {
+                return g.l("Sync is off. You can resume it from the linked phone.","הסנכרון כבוי. אפשר לחדש אותו בטלפון המקושר.")
+            }
+            return g.l("Sync starts automatically after approval on Android. For an existing link, open Genie on the phone once.",
+                       "הסנכרון מתחיל אוטומטית לאחר האישור באנדרואיד. בחיבור קיים פתחו פעם אחת את ג׳יני בטלפון.")
         }
-        if let time = g.phoneInbox.received {
-            let date = time.formatted(date:.abbreviated,time:.shortened)
-            if !available {return g.l("No recent texts · ","אין הודעות טקסט אחרונות · ") + date}
-            return g.l("Available offline · ","זמין גם ללא חיבור · ") + date
+        if g.device.archiveRev != nil, let total = g.device.archiveCount, let messages = g.device.archiveMessages {
+            let stats = g.l("\(total.formatted()) chats · \(messages.formatted()) texts","\(total.formatted()) שיחות · \(messages.formatted()) הודעות")
+            if g.device.archiveComplete==true {return stats + g.l(" · Saved on Mac"," · נשמרו במק")}
+            return stats + (g.device.online==true ? g.l(" · Syncing"," · בסנכרון") : g.l(" · Waiting for phone"," · ממתינים לטלפון"))
         }
-        return g.l("In the updated Android app, open the Mac link and turn on “Sync recent WhatsApp texts”.",
-                   "אחרי עדכון אנדרואיד, פתחו את החיבור למק והפעילו ״סנכרון הודעות WhatsApp אחרונות״.")
+        if let time=g.phoneInbox.received {
+            return g.l("Recent texts · ","הודעות אחרונות · ")+time.formatted(date:.abbreviated,time:.shortened)
+        }
+        return g.l("Waiting for the first chats. Keep Genie open on Android.",
+                   "ממתינים לשיחות הראשונות. השאירו את ג׳יני פתוחה באנדרואיד.")
     }
     var body: some View {
         if g.linkRestore != .idle {
@@ -39,22 +47,17 @@ struct ChatSyncCard: View {
             }.padding(15).background(accent.opacity(0.08),in:RoundedRectangle(cornerRadius:16))
         } else if let phone = g.device.mainPhone, phone.kind=="android", phone.browser != true, g.device.hasPhone {
             HStack(spacing:12) {
-                Image(systemName:available ? "checkmark.icloud":"iphone.and.arrow.forward")
+                Image(systemName:g.device.archiveComplete==true ? "checkmark.circle.fill":enabled ? "arrow.triangle.2.circlepath":"iphone.and.arrow.forward")
                     .font(.system(size:21)).foregroundStyle(accent)
                 VStack(alignment:.leading,spacing:5) {
                     Text(g.l("Chats from Android","שיחות מאנדרואיד")).font(.headline)
                     Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                 }
                 Spacer(minLength:0)
-                if g.inboxFailure && enabled {
-                    Button(g.l("Retry","ניסיון חוזר")){g.inboxRev=nil;Task{await g.checkPhone()}}
+                if (g.inboxFailure || g.history.failed) && enabled {
+                    Button(g.l("Retry","ניסיון חוזר")){g.inboxRev=nil;Task{await g.checkPhone();await g.refreshHistory(force:true)}}
                 } else if available {
                     Button(g.l("View chats","הצגת שיחות")){g.openPhoneInbox()}
-                } else if !enabled {
-                    Button { Task{await g.checkPhone("snapshotOn",member:phone.id)} } label:{
-                        Text(g.l("Sync chats","סנכרון שיחות")).fontWeight(.semibold).foregroundStyle(Color(red:0.07,green:0.15,blue:0.22))
-                            .padding(.horizontal,12).padding(.vertical,8).background(accent,in:Capsule())
-                    }.buttonStyle(.plain)
                 }
                 if enabled && manage {
                     Menu {
@@ -87,7 +90,8 @@ struct CopiedThreadFooter: View {
                 }
             }
             Spacer()
-            if g.linked, g.localThreads[row.id] != nil {
+            if g.history.threadBusy {ProgressView().controlSize(.small)}
+            if g.localRoute(for:row) != nil {
                 Button(g.l("Reply in WhatsApp","מענה ב־WhatsApp")){g.useLocalThread(row)}
             } else if !g.linked {
                 Button(g.l("Connect WhatsApp on Mac","חיבור WhatsApp במק")) {g.openLocalProvider("whatsapp")}

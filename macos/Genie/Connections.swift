@@ -20,7 +20,7 @@ struct Connections: View {
         }
     }
     private func status(_ s: DirectoryService, stale: Bool = false) -> some View {
-        let label = state(s.state)
+        let label = stale ? (g.l("Last known","דיווח אחרון")+" · "+state(s.state).0,"clock",Color.secondary) : state(s.state)
         return Label(label.0, systemImage:label.1)
             .font(.callout.weight(.medium)).foregroundStyle(stale ? Color.secondary : label.2)
             .lineLimit(1).fixedSize()
@@ -56,18 +56,39 @@ struct Connections: View {
                 .frame(width:22).foregroundStyle(accent)
             Text(grouped ? g.l("This Mac","המק הזה") : Sources.name(s.id)).fontWeight(.medium)
             if s.id=="gmail" {Text(g.l("Read only","קריאה בלבד")).foregroundStyle(.secondary).font(.caption)}
+            else if s.state=="active" {
+                Text(g.l("Direct · Send & receive","ישיר · שליחה וקבלה")).foregroundStyle(.secondary).font(.caption)
+            }
             Spacer()
             if s.state=="offline" && s.id=="gmail" {
                 Button(g.l("Refresh","רענון")){ Task {await g.listMail()} }
             }
-            Button {open(s.id)} label: {
+            Button {
+                if s.state=="active" {
+                    g.proceed()
+                    g.setTab(.chats)
+                    g.source=s.id
+                } else if s.id=="whatsapp" && g.linked {g.proceed();g.setTab(.chats);g.source=s.id}
+                else {open(s.id)}
+            } label: {
                 HStack(spacing:8) {
                     status(s)
                     Image(systemName:"chevron.forward").font(.caption).foregroundStyle(.secondary)
                 }.padding(.vertical,5).contentShape(Rectangle())
             }.buttonStyle(.plain)
                 .accessibilityLabel(Sources.name(s.id)+" · "+state(s.state).0)
-                .help(g.l("Manage on this Mac","ניהול במק הזה"))
+                .help(s.state=="active" ? g.l("Open inbox","פתיחת התיבה"):g.l("Manage on this Mac","ניהול במק הזה"))
+            if s.state=="active" || (s.id=="whatsapp" && g.linked) {
+                Menu {
+                    if s.id=="whatsapp" {
+                        Button(g.l("Unlink WhatsApp","ניתוק WhatsApp"),role:.destructive){unlinkWA=true}
+                    } else {
+                        Button(g.l("Manage on this Mac","ניהול במק הזה")) {open(s.id)}
+                    }
+                } label:{Image(systemName:"ellipsis.circle")}
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .accessibilityLabel(g.l("Manage on this Mac","ניהול במק הזה"))
+            }
         }
     }
     @ViewBuilder private func lastSeen(_ d: DirectoryDevice, now: Date) -> some View {

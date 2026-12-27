@@ -12,7 +12,7 @@ The first linked Android device can receive a second, optional grant for that ac
 | Inbox layout | Local profile plus explicit device grant | Channel order, 9 source defaults, 10 indicator switches and unified preference. An extra bilateral grant allows Main and local archive choices for WhatsApp and Telegram. |
 | Provider credentials | Individual device | Sign in separately. Each connector retains its own scope and revocation. |
 | WhatsApp history | Provider and linked Mac store | Provider-supplied history, text, drafts and selected photos. No phone database import. |
-| Recent WhatsApp texts | Primary Android with a separate grant on both devices | Read-only snapshot, encrypted for offline access on this Mac. Each accepted copy replaces the prior view. |
+| WhatsApp texts from primary Android | Personal pairing choice, or a one-time Android upgrade on an eligible older link | Encrypted read-only history and incremental pages. Protected content and attachments excluded. |
 | Telegram | Direct client on the Mac | Text and available paged history. Active drafts in memory only. No imported sessions. |
 | Gmail | Google OAuth desktop grant | Read-only inbox and threads. Plain text with a snippet fallback. No background receipt writes. |
 | Selected photos | Sending device | Re-encoded JPEG kept briefly in the paired device mailbox. No general file access. |
@@ -28,7 +28,7 @@ An encrypted portable backup contains the ID, name, revision, inbox preferences 
 
 ## Offline chat storage
 
-The Mac reads message bytes only through its private worker pipe after validating the primary link and its grant. A separate local Keychain key protects the snapshot using AES-GCM. The grant authenticates the cache and the encrypted envelope includes receipt time. No message text enters the roster, backup, or settings. The local app clears the copy when the primary grant is removed. A disconnected Mac cannot receive a remote revocation until contact resumes.
+The Mac reads message bytes only through its private worker pipe after validating the primary link and its grant. The initial bounded preview uses a separate local Keychain key. On the first archive generation the app retires the preview, then pages conversations and messages from the encrypted local archive. A reset changes the generation and clears previously loaded pages. Each read checks the same grant and generation. Phone transfers can write their own pages and check their cursor. Only the local app can read the stored archive. No message text enters the roster, backup, or settings. The local app clears the copy when the primary grant is removed. A disconnected Mac cannot receive a remote revocation until contact resumes.
 
 The phone copy is a display source with no provider send route. Opening the independent WhatsApp conversation requires a match on the provider owner and chat identifier. No provider credentials are copied. The local Mac can read cached texts without a network. Live provider traffic still requires network access and an authorized Mac session.
 

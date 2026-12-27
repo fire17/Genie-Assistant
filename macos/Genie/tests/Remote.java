@@ -43,7 +43,7 @@ public final class Remote {
             check(a.send("confirm",utf("Test"),null).text().equals("linked"));
             System.out.println("Scanned identity and two-sided approval passed");
             check(a.send("snapshot",EMPTY,null).status==412);
-            check(command("snapshotOn").equals("ok"));
+            check(a.send("snapshot-enable",EMPTY,null).status==200);
             String grant=a.send("snapshot",EMPTY,null).text();
             check(grant.matches("[a-f0-9]{32}"));
             String content="{\"v\":1,\"grant\":\""+grant+"\",\"chats\":[{\"id\":\"thread\",\"source\":\"whatsapp\","
@@ -51,10 +51,18 @@ public final class Remote {
                 +"\"messages\":[{\"id\":\"msg\",\"at\":1000,\"mine\":false,\"text\":\"שלום\",\"sender\":\"Example\"}]}]}";
             check(a.send("snapshot",utf(content),null).status==204);
             check(command("snapshotRead").equals("inbox-ok"));
+            String page=content.replace("\"chats\":","\"page\":0,\"last\":true,\"revision\":\"1234567890abcdef1234567890abcdef\",\"chats\":");
+            check(a.send("archive",utf(page),null).status==204);
+            check(a.send("archive",utf(page),null).status==204);
+            check(a.send("archive-progress",EMPTY,null).status==200);
+            check(command("archiveList").equals("archive-ok"));
+            check(command("archiveThread").equals("archive-ok"));
             check(a.send("snapshot-stop",EMPTY,null).status==204);
+            check(a.send("archive",utf(page),null).status==412);
+            check(command("archiveList").equals("denied"));
             check(a.send("snapshot",utf(content),null).status==412);
             check(command("snapshotRead").equals("denied"));
-            System.out.println("Native phone packet, private Mac inbox and revocation passed");
+            System.out.println("Native pairing approval, inbox, durable archive replay and revocation passed");
             other=peer(target,route,MacWire.newKey());
             check(other.send("pull",EMPTY,null).status==403);
             check(a.send("sync",EMPTY,null).status==403);

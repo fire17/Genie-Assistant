@@ -78,6 +78,9 @@ enum Filter: CaseIterable { case all, unread, favorites }
     @Published var phoneInbox = PhoneInbox() {didSet {indexLocalThreads()}}
     var localThreads = [String:Chat]()
     @Published var inboxFailure = false
+    @Published var history = ChatHistory()
+    @Published var matchedThread:Chat?
+    var lookupJob=UUID()
     let inboxStore = PhoneInboxStore()
     var inboxGrant: String?, inboxRev: String?
     var inboxChecked = false
@@ -133,7 +136,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
     var title: String { tab == .saved ? l("Saved on this Mac","שמורים במק") : selected?.name ?? "" }
     var activeSources:[String] {
         let order=device.genieProfile?.order ?? Sources.ids
-        return ["main"]+order.filter{ $0 == "whatsapp" && linked || $0 == "telegram" && telegramPhase=="ready" || $0=="gmail" && mailPhase=="ready" } + (phoneInbox.rows.isEmpty ? [] : ["phone"])
+        return ["main"]+order.filter{ $0 == "whatsapp" && linked || $0 == "telegram" && telegramPhase=="ready" || $0=="gmail" && mailPhase=="ready" } + (phoneInbox.rows.isEmpty && (device.archiveCount ?? 0)==0 ? [] : ["phone"])
     }
     func allowedOnMain(_ sourceID:String)->Bool {
         device.genieProfile?.flag("main."+sourceID) ?? (sourceID != "telegram")
@@ -151,7 +154,8 @@ enum Filter: CaseIterable { case all, unread, favorites }
         aggregation.combine(organized(inbox)).filter { row in
             let channel = row.provider ?? "whatsapp"
             let scope = source=="main" ? (onMain(row) && localThreads[row.id] == nil):channel==source
-            let matches = query.isEmpty || channel=="whatsapp" || row.name.localizedCaseInsensitiveContains(query)
+            let matches = query.isEmpty || channel=="whatsapp"
+                || (channel=="phone" && history.listQuery==query && history.list.posts[row.id] != nil) || row.name.localizedCaseInsensitiveContains(query)
                 || row.text.localizedCaseInsensitiveContains(query)
                 || (channel=="phone" && phoneInbox.posts[row.id]?.contains(where:{$0.text.localizedCaseInsensitiveContains(query)}) == true)
             return scope && matches && row.archived == (tab == .archive) && (filter == .all || (filter == .favorites ? row.fav : row.unread > 0))
@@ -180,6 +184,8 @@ enum Filter: CaseIterable { case all, unread, favorites }
     }
     func setTab(_ value:Tab) {
         saveDraft()
+        history.threadJob=UUID();history.threadBusy=false;history.cursor=nil
+        lookupJob=UUID();matchedThread=nil
         readJobForImage = UUID(); opening = nil
         clearOther();together=true
         tab = value; selected = nil; draft = value == .saved ? local.draft : ""
@@ -216,6 +222,8 @@ enum Filter: CaseIterable { case all, unread, favorites }
         if row.provider == "phone" && phoneInbox.posts[row.id] == nil {return}
         guard row.id != selected?.id || tab == .saved else {return}
         saveDraft()
+        history.threadJob=UUID();history.threadBusy=false;history.cursor=nil
+        lookupJob=UUID();matchedThread=nil
         readJobForImage = UUID(); opening = nil
         clearOther()
         selected = inbox.first(where:{$0.id==row.id}) ?? row; draft = ""; lastDraftText = ""; recent = []; picked = nil; loading = true
@@ -224,12 +232,14 @@ enum Filter: CaseIterable { case all, unread, favorites }
             messageJob = UUID()
             recent = phoneInbox.posts[row.id] ?? []
             loading = false
+            if device.archiveRev != nil {Task {await loadHistoryThread(row.id)}}
+            if linked && localThreads[row.id]==nil {Task {await findLocalThread(row)}}
             return
         }
         Task { await loadChat(row.id, first:true) }
     }
     func loadChat(_ jid:String, first:Bool = false, older:Bool = false) async {
-        guard selected?.provider != "phone" else {return}
+        if selected?.provider=="phone" {await loadHistoryThread(jid,older:older);return}
         if let row=selected,row.id==jid,row.provider=="gmail" {await loadMail(row);return}
         if let row=selected,row.id==jid,row.provider=="telegram" {await loadTelegram(row,first:first,older:older);return}
         guard selected?.id == jid, linked, !loading || first else { return }
@@ -282,6 +292,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
             if !before || version != next {
                 version = next
                 await list()
+                if let copy=selected,copy.provider=="phone" {Task{await findLocalThread(copy)}}
                 if let row = selected,row.provider == nil { await loadChat(row.id) }
             }
         } else {
@@ -302,6 +313,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
         }
     }
     private func clearAccount() {
+        lookupJob=UUID();matchedThread=nil
         whatsappOwner=nil
         if source=="whatsapp" {source="main"}
         if tab != .saved && selected?.provider == nil {
@@ -367,10 +379,10 @@ enum Filter: CaseIterable { case all, unread, favorites }
         if action=="primary" || action=="revoke" {
             guard let member, linkedDevices.contains(where:{$0.id==member}) else {return}
         }
-        if action=="snapshotOn" || action=="snapshotOff" {
+        if action=="snapshotOff" {
             guard let member, member==device.mainPhone?.id else {return}
         }
-        let changing=["snapshotOn","snapshotOff","internet","start","retry","add","revoke","primary"].contains(action)
+        let changing=["snapshotOff","internet","start","retry","add","revoke","primary"].contains(action)
         if changing && !automatic {preparingLink=true}
         defer {if changing && !automatic {preparingLink=false}}
         if action != "status" { phoneChange = UUID() }
@@ -421,7 +433,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
         guard stamp == phoneChange else { return }
         if v.error != nil {
             if automatic {return}
-            if action=="snapshotOn" || action=="snapshotOff" {
+            if action=="snapshotOff" {
                 error=l("Couldn’t change chat sync. Check the primary phone and try again.","לא ניתן לשנות את הסנכרון. בדקו את הטלפון הראשי ונסו שוב.")
                 return
             }

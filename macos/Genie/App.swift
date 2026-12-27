@@ -39,6 +39,10 @@ import SwiftUI
                     Task {await g.pollPhone();g.resumeSavedServices()}
                 }
                 .task(id:g.query) {
+                    do {try await Task.sleep(for:.milliseconds(180))} catch {return}
+                    await g.refreshHistory()
+                }
+                .task(id:g.query) {
                     guard g.linked else { return }
                     do { try await Task.sleep(for:.milliseconds(230)) } catch { return }
                     await g.list()

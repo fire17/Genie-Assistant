@@ -6,6 +6,7 @@ import CryptoKit
 struct PhoneInbox {
     private struct Batch: Decodable {
         let v: Int, grant: String, chats: [Thread]
+        let more: Bool?, next: String?
         struct Thread: Decodable {
             let id, source, name: String
             let at: Int64, unread: Int, pinned, archived, fav: Bool
@@ -19,13 +20,15 @@ struct PhoneInbox {
     var rows = [Chat]()
     var posts = [String:[Post]]()
     var received: Date?
+    var more = false
+    var next: String?
 
     static func decode(_ data: Data, grant: String, at: Date) throws -> Self {
         let invalid = CocoaError(.fileReadCorruptFile)
         guard data.count <= 524288, grant.utf8.count == 32 else {throw invalid}
         let batch = try JSONDecoder().decode(Batch.self, from:data)
         guard batch.v == 1, batch.grant == grant, batch.chats.count <= 200 else {throw invalid}
-        var result = Self(received:at)
+        var result = Self(received:at,more:batch.more ?? false,next:batch.next)
         for thread in batch.chats {
             let jid = "phone.whatsapp." + thread.id
             guard thread.source == "whatsapp", (1...160).contains(thread.id.utf8.count),
@@ -99,15 +102,15 @@ actor PhoneInboxStore {
 }
 
 extension Genie {
-    func applyInbox(_ copy: PhoneInbox) {
+    func applyInbox(_ copy: PhoneInbox, preserveThread:Bool=false) {
         phoneInbox = copy
         if let current = selected, current.provider == "phone" {
             if let row = copy.rows.first(where:{$0.id == current.id}) {
                 selected = row
-                recent = copy.posts[row.id] ?? []
-            } else {setTab(tab)}
+                if !preserveThread {recent = copy.posts[row.id] ?? []}
+            } else if !preserveThread {setTab(tab)}
         }
-        if copy.rows.isEmpty && source == "phone" {source = "main"}
+        if copy.rows.isEmpty && source == "phone" && (!preserveThread || (device.archiveCount ?? 0)==0) {source = "main"}
     }
 
     // Reconcile only successful authoritative link replies. A provider
@@ -121,14 +124,45 @@ extension Genie {
             inboxChecked = true
             inboxRev = nil
             inboxFailure = false
+            history = ChatHistory()
+            matchedThread=nil
+            lookupJob=UUID()
             applyInbox(PhoneInbox())
             if reset {
                 do {try await inboxStore.remove()}
                 catch {inboxChecked = false; self.error = l("Couldn’t remove the local copy.","לא הצלחנו למחוק את העותק המקומי.")}
             }
         }
-        guard stamp == phoneChange, let grant, grant.utf8.count == 32,
-              inboxRev != (reply.snapshotRev ?? "") else {return}
+        guard stamp == phoneChange, let grant, grant.utf8.count == 32 else {return}
+        // Once archive transfer starts it owns the visible rows. A stale
+        // thumbnail cache must never revive a hidden or removed conversation.
+        if reply.archiveError==true {
+            if history.epoch != nil {
+                history=ChatHistory()
+                applyInbox(PhoneInbox())
+            }
+            history.failed=true
+            return
+        }
+        if let epoch=reply.archiveEpoch, reply.archiveRev != nil {
+            if history.epoch != epoch {
+                let replacing = history.epoch != nil
+                history = ChatHistory(epoch:epoch)
+                inboxFailure = false
+                if replacing || reply.archiveCount==0 {applyInbox(PhoneInbox())}
+            }
+            if !history.previewRemoved {
+                do {try await inboxStore.remove()}
+                catch {inboxFailure=true;return}
+                guard stamp==phoneChange, grant==inboxGrant, epoch==history.epoch else {return}
+                history.previewRemoved=true
+                inboxFailure=false
+            }
+            await refreshHistory()
+            return
+        }
+        guard history.epoch == nil else {return}
+        guard inboxRev != (reply.snapshotRev ?? "") else {return}
         do {
             let copy: PhoneInbox
             if let rev = reply.snapshotRev, !rev.isEmpty {
@@ -139,13 +173,13 @@ extension Genie {
             } else {
                 copy = try await inboxStore.read(grant:grant)
             }
-            guard stamp == phoneChange, inboxGrant == grant else {return}
+            guard stamp == phoneChange, inboxGrant == grant, history.epoch == nil else {return}
             inboxRev = reply.snapshotRev ?? ""
             inboxFailure = false
             applyInbox(copy)
         } catch {
-            guard stamp == phoneChange, inboxGrant == grant else {return}
-            applyInbox(PhoneInbox())
+            guard stamp == phoneChange, inboxGrant == grant, history.epoch == nil else {return}
+            applyInbox(history.list)
             inboxFailure = true
             inboxRev = reply.snapshotRev ?? ""
         }
@@ -160,13 +194,13 @@ extension Genie {
 extension Genie {
     // A second session on this Mac may belong to a completely different
     // account. Match only the same account AND conversation, never its label.
-    static func phoneRoute(owner:String,jid:String) -> String {
+    nonisolated static func phoneRoute(owner:String,jid:String) -> String {
         let digest = SHA256.hash(data:Data(("wa:"+owner+":"+jid).utf8))
         return "phone.whatsapp." + digest.map {String(format:"%02x",$0)}.joined()
     }
     func indexLocalThreads() {
         var routes = [String:Chat]()
-        if !phoneInbox.rows.isEmpty, let owner = whatsappOwner, owner.utf8.count == 64 {
+        if linked, !phoneInbox.rows.isEmpty, let owner = whatsappOwner, owner.utf8.count == 64 {
             for chat in rows where chat.provider == nil {
                 let id = Self.phoneRoute(owner:owner,jid:chat.jid)
                 if phoneInbox.posts[id] != nil {routes[id] = chat}
@@ -175,7 +209,7 @@ extension Genie {
         localThreads = routes
     }
     func useLocalThread(_ row:Chat) {
-        guard row.provider == "phone", linked, let local = localThreads[row.id] else {return}
+        guard let local=localRoute(for:row) else {return}
         setTab(local.archived ? .archive:.chats)
         source = "whatsapp"
         show(local)

@@ -5,16 +5,19 @@ import Security
 // and two live sessions with the same provider need not be the same account.
 struct PhoneSetup {
     let actions: [String]
+    let fromLastReport: Bool
     let waiting: Bool
     let hasSIM: Bool
 
     init(devices: [DirectoryDevice], local: [DirectoryService], now: Date) {
         let phones = devices.filter { $0.kind == "android" && $0.browser != true }
-        let reports = phones.filter { $0.fresh(at:now) }.flatMap { $0.services ?? [] }
+        let live = phones.filter { $0.fresh(at:now) }.flatMap { $0.services ?? [] }
+        let reports = live.isEmpty ? phones.flatMap { $0.services ?? [] } : live
+        fromLastReport = live.isEmpty && !reports.isEmpty
         let available = Set(reports.filter { $0.state == "active" || $0.state == "syncing" }.map(\.id))
         actions = local.filter { available.contains($0.id) && $0.state == "action" }.map(\.id)
         waiting = reports.isEmpty && phones.contains { $0.lastSeen == 0 || $0.fresh(at:now) }
-        hasSIM = reports.contains { $0.id == "sms" && ["active","dependent"].contains($0.state) }
+        hasSIM = live.contains { $0.id == "sms" && ["active","dependent"].contains($0.state) }
     }
 }
 
@@ -136,6 +139,12 @@ struct FinishOnMac: View {
         VStack(alignment:.leading,spacing:10) {
             Label(g.l("Finish on this Mac","השלמת החיבור במק"),systemImage:"laptopcomputer.and.iphone")
                 .font(.headline).foregroundStyle(Color(red:0.53,green:0.97,blue:0.91))
+            Text(plan.fromLastReport ?
+                g.l("Based on the phone’s last report. Sign in once to use these accounts independently.",
+                    "לפי הדיווח האחרון של הטלפון. כניסה חד־פעמית תאפשר עבודה עצמאית במק.") :
+                g.l("Sign in once for direct access when the phone is off.",
+                    "כניסה חד־פעמית תאפשר חיבור ישיר גם כשהטלפון כבוי."))
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             ForEach(plan.actions,id:\.self) {id in
                 Button {g.openLocalProvider(id)} label:{
                     HStack(spacing:10) {

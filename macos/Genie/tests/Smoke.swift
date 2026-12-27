@@ -127,7 +127,9 @@ import CryptoKit
         precondition(!PhoneSetup(devices:[noReport],local:g.macServices,now:current.addingTimeInterval(50)).waiting)
         g.device.devices=[phone,earlier,full]
         precondition(g.setup(at:current).actions==["whatsapp","telegram","gmail"])
-        precondition(g.setup(at:current.addingTimeInterval(50)).actions.isEmpty)
+        let offline=g.setup(at:current.addingTimeInterval(50))
+        precondition(offline.fromLastReport && offline.actions==["whatsapp","telegram","gmail"])
+        precondition(!g.setup(at:current).fromLastReport)
         g.directoryApproved=false
         precondition(g.setup(at:current).actions.isEmpty)
         g.directoryApproved=true
@@ -155,6 +157,28 @@ import CryptoKit
         precondition((try? PhoneInbox.decode(body,grant:otherGrant,at:current))==nil)
         let duplicate=String(decoding:body,as:UTF8.self).replacingOccurrences(of:"next",with:opaque)
         precondition((try? PhoneInbox.decode(Data(duplicate.utf8),grant:grant,at:current))==nil)
+        // A grant or privacy generation change invalidates all in-flight pages.
+        let valid=Reply(snapshotGrant:grant,archiveRev:"1",archiveEpoch:"A",bytes:body)
+        precondition((try? ChatHistory.page(reply:valid,grant:grant,epoch:"A",at:current)) != nil)
+        precondition((try? ChatHistory.page(reply:valid,grant:grant,epoch:"B",at:current)) == nil)
+        precondition((try? ChatHistory.page(reply:valid,grant:otherGrant,epoch:"A",at:current)) == nil)
+        var pages=ChatHistory()
+        var first=copy
+        first.rows.removeLast();first.more=true;first.next="1"
+        try! pages.acceptList(first,offset:0,rev:"1")
+        precondition(pages.more==1 && pages.list.rows.count==1)
+        precondition((try? pages.acceptList(copy,offset:1,rev:"2"))==nil)
+        try! pages.acceptList(copy,offset:1,rev:"1")
+        precondition(pages.more==nil && pages.list.rows.count==2)
+        first.next="0"
+        precondition((try? pages.acceptList(first,offset:0,rev:"1"))==nil)
+        first.next="a"
+        let older=try! ChatHistory.thread(first,id:id,before:"b",existing:[copy.posts[id]!.last!])
+        precondition(older.map(\.id)==["a","b"])
+        precondition((try? ChatHistory.thread(first,id:id,before:"a",existing:older))==nil)
+        precondition((try? ChatHistory.thread(first,id:"other",before:nil,existing:[]))==nil)
+        try! pages.acceptList(PhoneInbox(),offset:0,rev:"3")
+        precondition(pages.list.rows.isEmpty && pages.list.posts.isEmpty)
         var persistence=false
         Task {
             let key=SymmetricKey(size:.bits256)
@@ -179,7 +203,13 @@ import CryptoKit
         let until=Date().addingTimeInterval(5)
         while !persistence && Date()<until {RunLoop.current.run(until:.init(timeIntervalSinceNow:0.05))}
         precondition(persistence)
-        g.device.snapshotGrant=grant
+        g.device.snapshotGrant=grant;g.inboxGrant=grant
+        g.device.archiveCount=327;g.device.archiveMessages=10901;g.device.archiveComplete=false
+        g.device.archiveRev="first";g.applyInbox(copy)
+        render("sync-en")
+        g.device.archiveComplete=true
+        g.hebrew=true;render("saved-he");g.hebrew=false
+        g.device.archiveRev=nil;g.device.archiveCount=nil;g.device.archiveMessages=nil;g.device.archiveComplete=nil
         g.device.online=false
         g.applyInbox(copy)
         precondition(g.visible.map(\.id)==[id,"phone.whatsapp.next"])
@@ -196,10 +226,11 @@ import CryptoKit
         g.source="main";precondition(g.visible.count==3 && g.localThreads.isEmpty)
         g.whatsappOwner=owner
         precondition(g.visible.count==2 && g.localThreads[id]?.jid==native.jid)
+        precondition(g.localRoute(for:copy.rows[0])?.jid==native.jid)
         g.source="phone";precondition(g.visible.count==2)
         g.applyInbox(PhoneInbox())
         precondition(g.selected==nil && g.recent.isEmpty && g.source=="main")
-        g.device.snapshotGrant=nil;g.rows=[];g.whatsappOwner=nil;g.linked=false
+        g.inboxGrant=nil;g.device.snapshotGrant=nil;g.rows=[];g.whatsappOwner=nil;g.linked=false
         g.hebrew=true;g.device.devices=[phone,earlier]
         g.panel = .telegram
         render("telegram")

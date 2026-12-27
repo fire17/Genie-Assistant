@@ -165,7 +165,7 @@ struct Devices: View {
                 if wa && g.byNumber {
                     WhatsAppNumberPane(g:g)
                 } else if !wa, let code = g.device.code, !code.isEmpty {
-                    Text(g.l("Approve matching digits only. Linked devices see names, account labels and service status. Only the primary phone can sync preferences or exchange photos.","אשרו רק אם הספרות תואמות. מכשירים מקושרים יכולים לראות את שמות המכשירים, תוויות החשבון ומצב השירותים. רק הטלפון הראשי יכול לסנכרן העדפות ולהעביר תמונות."))
+                    Text(g.l("Confirm matching digits. Linked devices share service status. This Mac will save the primary Android phone’s available WhatsApp text history if enabled during pairing.", "אשרו רק אם הספרות תואמות. המכשירים ישתפו את מצב השירותים. אם האפשרות נבחרה בצימוד, המק ישמור את היסטוריית הטקסט הזמינה של WhatsApp מהטלפון הראשי."))
                     Text(code).font(.system(size:42,weight:.medium,design:.monospaced)).tracking(6).foregroundStyle(mint).environment(\.layoutDirection,.leftToRight)
                     if g.device.approved == true {
                         Text(g.l("Finish linking on your phone.","השלימו את הצימוד בטלפון."))
@@ -292,6 +292,11 @@ struct Sidebar:View {
                                 }.padding(11).background(g.selected?.id == row.id ? .white.opacity(0.12):.clear,in:tile).contentShape(tile)
                             }.contextMenu{ChatDecisions(g:g,row:row)}
                         }
+                        if let offset=g.history.more, g.source=="phone" || g.source=="main" && g.allowedOnMain("whatsapp") {
+                            Button(g.l("More conversations","שיחות נוספות")) {Task {await g.refreshHistory(append:true)}}
+                                .foregroundStyle(mint).padding(10).disabled(g.history.fetching)
+                                .task(id:offset) {await g.refreshHistory(append:true)}
+                        }
                         if g.moreMail && (g.source=="gmail" || g.source=="main" && g.allowedOnMain("gmail")) {Button(g.l("More email","עוד הודעות דואר")){Task{await g.listMail(append:true)}}.foregroundStyle(mint).padding(10)}
                         if g.moreTelegram && (g.source=="telegram" || g.source=="main" && g.allowedOnMain("telegram")) {Button(g.l("More Telegram chats","עוד שיחות מטלגרם")){Task{_=await g.listTelegram(append:true)}}.foregroundStyle(mint).padding(10)}
                         if g.hasRows && (g.source=="whatsapp" || g.source=="main" && g.allowedOnMain("whatsapp")) { Button(g.l("Load more","עוד שיחות")) {Task{await g.list(append:true)}}.foregroundStyle(mint).padding(10) }
@@ -400,7 +405,13 @@ struct ThreadView:View {
                     ScrollView {
                         LazyVStack(spacing:7){
                             if g.hasHistory && g.tab != .saved, let jid = g.selected?.id {
-                                Button(g.l("Earlier messages","הודעות קודמות")) {Task{ await g.loadChat(jid,older:true)}}
+                                Button(g.l("Earlier messages","הודעות קודמות")) {
+                                    let anchor=sequence.first?.id
+                                    Task {
+                                        await g.loadChat(jid,older:true)
+                                        if let anchor,g.selected?.id==jid {scroll.scrollTo(anchor,anchor:.top)}
+                                    }
+                                }.disabled(g.history.threadBusy)
                             }
                             ForEach(sequence) { entry in
                                 VStack(alignment:entry.post.mine ? .trailing:.leading,spacing:3){

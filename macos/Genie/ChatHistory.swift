@@ -1,0 +1,154 @@
+import Foundation
+import CryptoKit
+
+// The worker keeps the encrypted history on disk. Hold only row previews
+// and the pages that the user opens. A generation belongs to one grant.
+struct ChatHistory {
+    static let prefix = "phone.whatsapp."
+    var list = PhoneInbox()
+    var revision: String?
+    var epoch: String?
+    var previewRemoved = false
+    var listJob = UUID()
+    var threadJob = UUID()
+    var cursor: String?
+    var more: Int?
+    var fetching = false
+    var threadBusy = false
+    var failed = false
+    var listQuery = ""
+
+    static func page(reply: Reply, grant: String, epoch: String, at date: Date) throws -> PhoneInbox {
+        guard reply.error == nil, reply.archiveEpoch == epoch, reply.snapshotGrant == grant, let rev = reply.archiveRev, !rev.isEmpty,
+              let bytes = reply.bytes else {throw CocoaError(.fileReadCorruptFile)}
+        return try PhoneInbox.decode(bytes,grant:grant,at:date)
+    }
+    // The numeric continuation is supplied by the local worker. Reject a
+    // non-advancing cursor before it could spin an automatic load.
+    mutating func acceptList(_ page: PhoneInbox, offset: Int, rev: String) throws {
+        let next = page.next.flatMap(Int.init)
+        guard !page.more || (!page.rows.isEmpty && next == offset + page.rows.count),
+              offset == 0 || (more == offset && revision == rev) else {throw CocoaError(.fileReadCorruptFile)}
+        if offset == 0 {list = PhoneInbox(received:page.received)}
+        for row in page.rows where list.posts[row.id] == nil {
+            list.rows.append(row)
+            list.posts[row.id] = page.posts[row.id] ?? []
+        }
+        revision = rev
+        more = page.more ? next:nil
+    }
+    static func thread(_ page:PhoneInbox, id:String, before:String?, existing:[Post]) throws -> [Post] {
+        guard page.rows.count==1, page.rows.first?.id==id, let posts=page.posts[id],
+              !page.more || (page.next != nil && page.next == posts.first?.id && page.next != before) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        guard before != nil else {return posts}
+        let loaded = Set(existing.map(\.id))
+        return posts.filter{!loaded.contains($0.id)} + existing
+    }
+
+}
+
+extension Genie {
+    func refreshHistory(force:Bool = false, append:Bool = false) async {
+        guard let grant = inboxGrant, device.snapshotGrant == grant,
+              let rev = device.archiveRev, let epoch=history.epoch, epoch==device.archiveEpoch,
+              !rev.isEmpty, !history.fetching else {return}
+        let term = query
+        let extending = append && history.listQuery==term && rev==history.revision
+        if extending && history.more==nil {return}
+        if !force && !append && !history.failed && rev==history.revision && term==history.listQuery {return}
+        let offset = extending ? (history.more ?? 0):0
+        let job = UUID()
+        history.listJob = job
+        history.fetching = true
+        defer {if history.listJob == job {history.fetching = false}}
+        let reply = await phone.ask(Command("phone.archiveList",text:String(term.prefix(256)),id:grant,offset:offset))
+        guard job==history.listJob, grant==inboxGrant, device.snapshotGrant==grant,
+              term==query, !Task.isCancelled else {return}
+        let at = Date(timeIntervalSince1970:(reply.archiveAt ?? device.archiveAt ?? 0)/1000)
+        do {
+            let page = try ChatHistory.page(reply:reply,grant:grant,epoch:epoch,at:at)
+            guard let actual=reply.archiveRev else {return}
+            if extending && rev != actual {return} // re-read from the new head on the next poll
+            try history.acceptList(page,offset:offset,rev:actual)
+            history.listQuery = term
+            history.failed = false
+            applyInbox(history.list,preserveThread:true)
+            history.fetching=false
+            if let current=selected, current.provider=="phone", !extending, !history.threadBusy {
+                await loadHistoryThread(current.id)
+            }
+        } catch {history.failed = true}
+    }
+
+    func loadHistoryThread(_ id:String, older:Bool = false) async {
+        guard let grant=inboxGrant, device.snapshotGrant==grant, device.archiveRev != nil,
+              let epoch=history.epoch,epoch==device.archiveEpoch,
+              selected?.id==id, selected?.provider=="phone", id.hasPrefix(ChatHistory.prefix) else {return}
+        let cursor = older ? history.cursor:nil
+        if older && (cursor==nil || history.threadBusy) {return}
+        let job = UUID()
+        history.threadJob=job
+        history.threadBusy=true
+        defer {if history.threadJob==job {history.threadBusy=false}}
+        let opaque = String(id.dropFirst(ChatHistory.prefix.count))
+        let answer = await phone.ask(Command("phone.archiveThread",opaque,id:grant,before:cursor))
+        guard job==history.threadJob, grant==inboxGrant, device.snapshotGrant==grant,
+              selected?.id==id, !Task.isCancelled else {return}
+        do {
+            let page=try ChatHistory.page(reply:answer,grant:grant,epoch:epoch,at:Date())
+            if page.rows.isEmpty {
+                setTab(tab)
+                return
+            }
+            let pagePosts=try ChatHistory.thread(page,id:id,before:cursor,existing:recent)
+            // The epoch changes before a replacement. Within an epoch the
+            // worker only appends, so preserve older pages if they overlap.
+            let preserve = cursor == nil && history.cursor != nil && recent.count > pagePosts.count &&
+                pagePosts.first.map {first in recent.contains(where:{$0.id==first.id})} == true
+            if preserve {
+                let latest = Set(pagePosts.map(\.id))
+                recent = recent.filter{!latest.contains($0.id)} + pagePosts
+            } else {
+                recent = pagePosts
+                history.cursor=page.more ? page.next:nil
+                hasHistory=page.more
+            }
+            history.failed=false
+        } catch {
+            history.failed=true
+        }
+    }
+
+    // Find an older local conversation without opening it or emitting reads.
+    // Matching requires both the signed-in owner and the exact conversation.
+    func findLocalThread(_ copy: Chat) async {
+        guard linked, let owner=whatsappOwner, owner.utf8.count==64, let grant=inboxGrant,
+              copy.provider=="phone", localThreads[copy.id]==nil else {return}
+        let token=UUID()
+        lookupJob=token
+        var offset=0
+        while !Task.isCancelled {
+            let result = await wa.ask(Command("list",phase:"cached",offset:offset))
+            guard token==lookupJob, linked, whatsappOwner==owner, grant==inboxGrant,
+                  selected?.id==copy.id, let batch=result.chats, !batch.isEmpty else {return}
+            let match=await Task.detached(priority:.utility) {
+                batch.first { $0.provider==nil && Self.phoneRoute(owner:owner,jid:$0.id)==copy.id }
+            }.value
+            guard token==lookupJob, linked, whatsappOwner==owner, grant==inboxGrant, selected?.id==copy.id else {return}
+            if let match {
+                matchedThread=match
+                return
+            }
+            guard result.more==true else {return}
+            offset += batch.count
+        }
+    }
+    func localRoute(for row:Chat) -> Chat? {
+        guard linked, let owner=whatsappOwner, row.provider=="phone", inboxGrant != nil else {return nil}
+        if let match=localThreads[row.id] {return match}
+        guard let matchedThread, Self.phoneRoute(owner:owner,jid:matchedThread.id)==row.id else {return nil}
+        return matchedThread
+    }
+}

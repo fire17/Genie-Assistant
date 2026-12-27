@@ -37,7 +37,8 @@ struct Post: Codable, Identifiable {
 }
 struct ProposedIdentity:Decodable {let id:String,name:String,ticket:String}
 struct Reply: Decodable {
-    var snapshotGrant: String?, snapshotRev: String?
+    var snapshotGrant: String?, snapshotRev: String?, snapshotBlocked: Bool?
+    var archiveRev: String?, archiveEpoch: String?, archiveError: Bool?, archiveComplete: Bool?, archiveCount: Int?, archiveMessages: Int?, archiveAt: Double?
     var devices: [DirectoryDevice]?
     var adding: Bool?, hasPrimary: Bool?
     var offer:ProposedIdentity?
