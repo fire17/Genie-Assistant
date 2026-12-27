@@ -1,5 +1,21 @@
 [
   {
+    "version": 339,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "אשרו סנכרון היסטוריית הטקסט של WhatsApp בצימוד למק אישי. במק שכבר קושר, בחרו ״סנכרון עם המק שלי״ בטלפון בלי לסרוק שוב."
+      ],
+      "en": [
+        "Choose WhatsApp text history when linking a personal Mac. Already linked? Select Sync with my Mac on Android without scanning again."
+      ]
+    }
+  },
+  {
     "version": 338,
     "stage": "development",
     "title": {

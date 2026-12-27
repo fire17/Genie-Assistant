@@ -45,6 +45,10 @@ final class MacDirectory {
     static String view(){return view;}
     static synchronized boolean active(MacWire w){return w!=null&&links.containsKey(w.pin);}
     static synchronized boolean owns(MacWire w){Link l=links.get(w.pin);return l!=null&&l.wire==w;}
+    static synchronized boolean primaryPhone(MacWire w){
+        Link l=w==null?null:links.get(w.pin);
+        return l!=null&&l.wire==w&&!l.extra()&&l.cache!=null&&l.cache.optBoolean("primary",false);
+    }
     static synchronized boolean secondaryPhone(MacWire w){
         Link l=w==null?null:links.get(w.pin);
         return l!=null&&l.cache!=null&&!l.cache.optBoolean("primary",true);
@@ -203,7 +207,10 @@ final class MacDirectory {
                     return;
                 }
                 if(r.status!=200)throw new IOException();
+                boolean previous=primaryPhone(l.wire);
                 l.cache=DeviceRoster.validate(r.text(),l.id,System.currentTimeMillis());
+                if(!l.extra()&&(previous!=primaryPhone(l.wire)||l.reported!=run))
+                    MacPhotos.main.post(()->MacInbox.directoryReady(l.wire));
                 l.reported=run;l.retry=0;l.failures=0;render();
                 if(l.stored==0||SystemClock.elapsedRealtime()-l.stored>=60000)save(app,l);
             }

@@ -28,6 +28,10 @@ public class MacPairActivity extends Activity {
     private boolean extra;
     private ProgressBar progress;
     private TextView phoneLabel;
+    private CheckBox copy;
+    private TextView scope;
+    private boolean include,choiceOffered;
+    private String phoneOwner="";
     private MacPairApproval approval;
     private boolean waiting;
     private final Runnable retry=()->{
@@ -138,6 +142,18 @@ public class MacPairActivity extends Activity {
         progress=new ProgressBar(this);
         progress.setVisibility(View.GONE);
         panel.addView(progress,panel.indexOfChild(code),new LinearLayout.LayoutParams(dp(32),dp(32)));
+        if(!extra){
+            copy=new CheckBox(this);
+            copy.setText(l("Sync WhatsApp with my Mac","סנכרון WhatsApp עם המק שלי"));
+            copy.setTextSize(16);copy.setTextColor(0xff95f5e4);copy.setMinHeight(dp(48));
+            copy.setFilterTouchesWhenObscured(true);
+            copy.setOnCheckedChangeListener((button,checked)->updateAction());
+            copy.setVisibility(View.GONE);
+            panel.addView(copy,panel.indexOfChild(action),new LinearLayout.LayoutParams(-1,-2));
+            scope=new TextView(this);scope.setTextSize(14);scope.setTextColor(0xffd3d8ed);
+            scope.setPadding(0,0,0,dp(16));scope.setVisibility(View.GONE);
+            panel.addView(scope,panel.indexOfChild(action),new LinearLayout.LayoutParams(-1,-2));
+        }
         name.setHint("Android");
         name.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
         name.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
@@ -268,6 +284,7 @@ public class MacPairActivity extends Activity {
         progress.setVisibility(active?View.VISIBLE:View.GONE);
         action.setEnabled(!active);
         name.setEnabled(!active);
+        if(copy!=null)copy.setEnabled(!active&&MacInbox.unlocked(this));
         action.setAlpha(active?.78f:1f);
     }
     private void step(){
@@ -278,6 +295,7 @@ public class MacPairActivity extends Activity {
             catch(IllegalArgumentException e){
                 name.requestFocus();name.setError(l("Enter a short name without an email address","יש להזין שם קצר ללא כתובת דוא״ל"));return;
             }
+            include=copy!=null&&copy.isEnabled()&&copy.isChecked()&&copy.getVisibility()==View.VISIBLE;
             getSystemService(InputMethodManager.class).hideSoftInputFromWindow(name.getWindowToken(),0);
             name.clearFocus();
         }
@@ -291,15 +309,29 @@ public class MacPairActivity extends Activity {
         if(isFinishing()||isDestroyed())return;
         busy(false);
         phoneLabel.setVisibility(View.GONE);name.setVisibility(View.GONE);code.setVisibility(View.GONE);
+        if(copy!=null){copy.setVisibility(View.GONE);scope.setVisibility(View.GONE);}
         info.setText(l("Linking stopped. Compare again or scan a new code if it expired.","הצימוד נעצר. השוו שוב או סרקו קוד חדש אם פג תוקפו."));
         action.setText(l("Compare again","השוואה חוזרת"));
+    }
+    private void updateAction(){
+        action.setText(copy!=null&&copy.isChecked()?l("Digits match · Link and sync","הספרות תואמות · צימוד וסנכרון"):
+            l("Digits match · Link","הספרות תואמות · צימוד"));
     }
     private void showDigits(String digits){
         if(isFinishing()||isDestroyed())return;
         code.setText(digits);code.setVisibility(View.VISIBLE);
-        info.setText(l("Check the digits on both screens. Approve in either order. Only your phone label and service status are shared. Enable sync separately. Messages, passwords and Wi-Fi stay private.","השוו את הספרות בשני המסכים ואשרו בכל סדר. רק שם הטלפון וזמינות השירותים ישותפו. סנכרון דורש הפעלה נפרדת. הודעות, סיסמאות ופרטי רשת יישארו פרטיים."));
+        info.setText(l("Check both screens and confirm in either order. Linked devices see your phone label and service status.","השוו את הספרות ואשרו בכל סדר. מכשירים מקושרים יראו את שם הטלפון וזמינות השירותים."));
+        if(copy!=null){
+            phoneOwner=MacInbox.owner(this);
+            boolean open=MacInbox.unlocked(this);
+            if(!open||!choiceOffered)copy.setChecked(open);
+            choiceOffered=true;
+            copy.setVisibility(View.VISIBLE);
+            scope.setText(open?MacInbox.scope():l("Leave incognito mode and unlock to enable sync later.","לסנכרון בהמשך, צאו ממצב גלישה בסתר ופתחו את הנעילה."));
+            scope.setVisibility(View.VISIBLE);
+        }
         phoneLabel.setVisibility(View.VISIBLE);name.setVisibility(View.VISIBLE);
-        action.setText(l("Digits match · Link","הספרות תואמות · צימוד"));
+        updateAction();
         busy(false);
     }
     private void exchange(MacPairApproval tap){
@@ -326,10 +358,11 @@ public class MacPairActivity extends Activity {
                 }
                 if(!extra)MacPhotos.remember(this,address,token,candidate);
                 MacDirectory.allow(this,candidate,tap.label,extra?address:"",extra?token:"");
+                if(!extra)MacInbox.paired(getApplicationContext(),candidate,include,phoneOwner);
                 runOnUiThread(()->{
                     if(isFinishing()||isDestroyed())return;
                     if(hasWindowFocus()){
-                        Toast.makeText(this,l("Mac linked · Sharing status","המק קושר · משתפים מצב חיבורים"),Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this,l("Mac linked","המק קושר"),Toast.LENGTH_SHORT).show();
                         startActivity(new android.content.Intent(this,GenieChat.class));
                     }
                     finish();
