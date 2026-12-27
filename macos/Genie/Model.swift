@@ -184,7 +184,7 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
     }
     func hasInbox(_ id:String)->Bool {
         switch id {
-        case "whatsapp":return linked || hasPhoneInbox
+        case "whatsapp":return linked || hasPhoneInbox || (device.hasPhone && device.snapshotGrant != nil && device.resetPending != true)
         case "telegram":return telegramPhase=="ready"
         case "gmail":return mailPhase=="ready"
         default:return false
@@ -199,7 +199,8 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
     var currentChannel:String {source=="phone" ? "whatsapp":source}
     func selectChannel(_ id:String) {
         guard id=="main" || hasInbox(id) else {
-            if macServices.contains(where:{$0.id==id}) {openLocalProvider(id)}
+            if id=="whatsapp" && device.hasPhone {panel = .devices}
+            else if macServices.contains(where:{$0.id==id}) {openLocalProvider(id)}
             else {panel = .devices}
             return
         }
@@ -226,7 +227,8 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
         if scope=="main" || scope=="whatsapp" {
             for copy in phoneInbox.rows {
                 guard let local=localThreads[copy.id] else {continue}
-                hidden.insert(copy.at>local.at ? local.id:copy.id)
+                let usePhone=phase != "online" && local.writable != false && replyBox.permitted(device)
+                hidden.insert(copy.at>local.at || (usePhone && copy.at==local.at) ? local.id:copy.id)
             }
         }
         return organized(inbox.filter{!hidden.contains($0.id)})

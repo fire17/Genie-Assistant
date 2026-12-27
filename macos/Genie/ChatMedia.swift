@@ -85,12 +85,21 @@ struct InlineClip:View {
     @State private var player:AVPlayer?
     @State private var load:Task<Void,Never>?
     private var video:Bool {post.kind=="video"}
-    private var oversize:Bool {(post.size ?? 0)>(item==nil ? 16<<20:2<<20)}
+    private var limit:Int {item == nil ? PhotoSource.full:(media.source?.maxClip ?? PhotoSource.legacy)}
+    private var oversize:Bool {(post.size ?? 0)>limit}
+    private var transfer:Double? {
+        guard let item,media.progress?.id==item.id else{return nil}
+        return media.progress?.fraction
+    }
+    private var sizeLabel:String {
+        ByteCountFormatter.string(fromByteCount:Int64(post.size ?? 0),countStyle:.binary)
+    }
     private func stop(){
         load?.cancel();load=nil;loading=false
         sound?.stop();sound=nil;player?.pause();player=nil;movie=nil
     }
     private func play() {
+        if loading {stop();return}
         if let sound {
             if sound.isPlaying {sound.pause()} else {
                 if sound.currentTime>=sound.duration-0.02 {sound.currentTime=0}
@@ -98,7 +107,7 @@ struct InlineClip:View {
             }
             return
         }
-        guard !loading,!oversize else{return}
+        guard !oversize else{return}
         loading=true;failed=false
         load=Task {
             let result:(bytes:Data,mime:String)?
@@ -132,11 +141,27 @@ struct InlineClip:View {
                 TimelineView(.periodic(from:.now,by:sound==nil ? 3600:0.25)) {_ in
                     Button(action:play) {
                         HStack(spacing:12) {
-                            if loading {ProgressView().controlSize(.small)}
+                            if loading {
+                                ZStack {
+                                    if let transfer {
+                                        Circle().stroke(.secondary.opacity(0.25),lineWidth:2)
+                                        Circle().trim(from:0,to:transfer).stroke(style:StrokeStyle(lineWidth:2,lineCap:.round))
+                                            .rotationEffect(.degrees(-90))
+                                    } else {ProgressView().controlSize(.small)}
+                                    Image(systemName:"stop.fill").font(.system(size:9))
+                                }.frame(width:26,height:26)
+                            }
                             else {Image(systemName:oversize ? "exclamationmark.circle":failed ? "arrow.clockwise.circle.fill":sound?.isPlaying==true ? "pause.circle.fill":"play.circle.fill").font(.title)}
                             VStack(alignment:.leading,spacing:5) {
                                 Text(video ? g.l("Video","וידאו"):post.kind=="voice" ? g.l("Voice message","הודעה קולית"):g.l("Audio","שמע")).font(.headline)
-                                if oversize {Text(item==nil ? g.l("Over 16 MB · Open in WhatsApp","מעל 16 מ״ב · פתיחה ב־WhatsApp"):g.l("Over 2 MB · Open in WhatsApp","מעל 2 מ״ב · פתיחה ב־WhatsApp")).font(.caption)}
+                                if oversize {
+                                    Text(limit==PhotoSource.legacy && (post.size ?? 0)<=PhotoSource.full
+                                         ? g.l("Update both devices and check media access","עדכנו את שני המכשירים ובדקו הרשאת מדיה")
+                                         : g.l("Over 16 MiB · View in WhatsApp","מעל 16 MiB · צפייה ב־WhatsApp")).font(.caption)
+                                } else if loading {
+                                    Text(transfer.map {String(Int($0*100))+"%  ·  "+sizeLabel} ?? g.l("Loading…","בטעינה…"))
+                                        .font(.caption.monospacedDigit())
+                                }
                                 else if failed {Text(g.l("Couldn’t play · Retry","הניגון נכשל · נסו שוב")).font(.caption)}
                                 else if let sound {
                                     ProgressView(value:min(1,sound.currentTime/max(0.01,sound.duration))).frame(width:145)
@@ -146,7 +171,8 @@ struct InlineClip:View {
                                 Text(String(format:"%d:%02d",duration/60,duration%60)).font(.caption.monospacedDigit())
                             }
                         }.padding(.vertical,5)
-                    }.buttonStyle(.plain).disabled(loading || oversize)
+                    }.buttonStyle(.plain).disabled(oversize)
+                        .help(loading ? g.l("Cancel download","ביטול הורדה"):g.l("Play or pause","ניגון או השהיה"))
                 }
             }
         }.onDisappear{stop()}.onChange(of:g.panel != nil){_,open in if open {stop()}}
@@ -222,8 +248,8 @@ struct MediaHint:View {
                 Text(g.device.photoReady==true
                      ? g.l("Photos only. For voice and video, allow WhatsApp media previews on Android in My connections → Link or manage a Mac.",
                            "תמונות בלבד. לקול ולווידאו, אפשרו תצוגת מדיה מ־WhatsApp באנדרואיד דרך החיבורים שלי ← צימוד וניהול מק.")
-                     : g.l("Open Genie on your unlocked Android. If needed, turn on WhatsApp media previews in My connections → Link or manage a Mac.",
-                           "פתחו את ג׳יני בטלפון לא נעול. אם צריך, הפעילו תצוגת מדיה מ־WhatsApp דרך החיבורים שלי ← צימוד וניהול מק."))
+                     : g.l("Open Genie on your unlocked Android. Media loads as soon as it’s available.",
+                           "פתחו את ג׳יני בטלפון לא נעול. המדיה תיטען ברגע שתהיה זמינה."))
                     .fixedSize(horizontal:false,vertical:true)
             } else {Text(g.l("No preview for this attachment","אין תצוגה מקדימה לקובץ הזה"))}
             InboxDate(at:row.at,hebrew:g.hebrew)

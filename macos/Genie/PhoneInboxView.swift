@@ -84,37 +84,17 @@ struct ChatSyncCard: View {
 struct CopiedThreadFooter: View {
     @ObservedObject var g: Genie
     let row: Chat
-    private var detail:String {
-        if !g.linked {
-            return g.l("Link WhatsApp once to send and receive even when your phone is off.",
-                       "קישור חד־פעמי ל־WhatsApp מאפשר לשלוח ולקבל גם כשהטלפון כבוי.")
-        }
-        if g.phase != "online" {return g.l("Reconnecting WhatsApp on this Mac…","מתחברים מחדש ל־WhatsApp במק…")}
-        return g.l("No matching chat in the WhatsApp account on this Mac yet.",
-                   "עדיין אין שיחה תואמת בחשבון WhatsApp במק.")
-    }
     var body: some View {
         if let room=row.phoneRoom,let grant=g.inboxGrant,grant==g.device.snapshotGrant,
-           g.destination(row) != nil || g.replyBox.permitted(g.device) ||
-           g.replyBox.attempt?.room==room || g.replyBox.drafts[room] != nil {
-            PhoneReplyField(g:g,row:row,room:room,grant:grant).id(grant+room)
+           g.device.hasPhone,g.device.resetPending != true,g.device.archiveError != true {
+            PhoneReplyField(g:g,row:row,room:room,grant:grant,epoch:g.history.epoch).id(grant+room+(g.history.epoch ?? ""))
         } else {
-            HStack(spacing:12) {
-                Image(systemName:"internaldrive").font(.title2).foregroundStyle(.mint)
-                VStack(alignment:.leading,spacing:3) {
-                    Text(g.l("Saved on this Mac","נשמר במק")).font(.headline)
-                    Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-                }
+            HStack {
+                Label(g.l("Saved on this Mac","נשמר במק"),systemImage:"internaldrive")
+                    .foregroundStyle(.secondary)
                 Spacer()
-                if g.history.threadBusy {ProgressView().controlSize(.small)}
-                if !g.linked {
-                    Button(g.l("Link WhatsApp","קישור WhatsApp")){g.linkWhatsApp()}
-                        .buttonStyle(.borderedProminent).tint(.mint).foregroundStyle(.black)
-                        .disabled(g.preparingLink || g.restartingPair)
-                } else {
-                    Button(g.l("My connections","החיבורים שלי")){g.panel = .devices}
-                }
-            }.controlSize(.large).padding(18)
+                WhatsAppRouteOptions(g:g)
+            }.padding(16)
         }
     }
 }

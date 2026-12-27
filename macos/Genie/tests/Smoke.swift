@@ -7,12 +7,17 @@ private actor MediaFixture:MediaReader {
     let body:Data
     private var last:Command?
     private(set) var reads=0
+    private var deliveredPiece=false
+    private(set) var cancelledID:String?
+    private var hold=false
+    func pauseTransfers(){hold=true}
     init(_ key:PhotoSource,_ body:Data){self.key=key;self.body=body}
     func ask(_ command:Command) async -> Reply {
         var reply=Reply()
         if command.op=="phone.photoQuery" {
             precondition(command.id==key.room && command.phase==key.grant)
             last=command
+            deliveredPiece=false
         }
         reply.photoRequest=last?.transfer
         reply.photoChat=key.room
@@ -21,10 +26,20 @@ private actor MediaFixture:MediaReader {
         if command.op=="phone.status" {
             reply.photoState="ready";reply.archiveEpoch=key.epoch
             reply.photoReady=true;reply.mediaReady=key.clips
+            reply.mediaMaxBytes=key.maxClip
+            if key.maxClip==PhotoSource.full,last?.before != nil,hold || !deliveredPiece {
+                deliveredPiece=true
+                reply.photoState="handed"
+                reply.photoReceived=1<<20
+            }
+        } else if command.op=="phone.photoCancel" {
+            cancelledID=command.before
         } else if command.op=="phone.photoRead" {
             precondition(command.transfer==last?.transfer && command.before==last?.before)
             reads+=1
-            reply.bytes=command.before==nil ? body:Data([1,2,3])
+            if key.maxClip==PhotoSource.full,command.before != nil {
+                reply.bytes=Data(repeating:9,count:3900000);reply.mime="video/mp4"
+            } else {reply.bytes=command.before==nil ? body:Data([1,2,3])}
         }
         return reply
     }
@@ -211,6 +226,16 @@ private actor MediaFixture:MediaReader {
              "messages":[{"id":"y","text":"Newer","at":201,"mine":true}]}
         ]}
         """.utf8)
+        do {
+            let waiting=Genie()
+            waiting.panel=nil;waiting.device.paired=true;waiting.device.snapshotGrant=grant
+            waiting.selectChannel("whatsapp")
+            precondition(waiting.source=="whatsapp" && waiting.panel==nil && waiting.qr==nil)
+            waiting.device.snapshotGrant=nil
+            waiting.selectChannel("whatsapp")
+            precondition(waiting.panel == .devices && waiting.qr==nil)
+            precondition(!WhatsAppApp.trusted(URL(fileURLWithPath:"/usr/bin/true")))
+        }
         let media=try! PhoneInbox.decode(tail,grant:grant,at:current)
         do {
             let client=Genie()
@@ -457,6 +482,21 @@ private actor MediaFixture:MediaReader {
         g.device=phoneStatus;g.replyBox.update(phoneStatus)
         g.replyBox.edit("Hello",room:opaque,grant:grant)
         precondition(g.replyBox.permitted(phoneStatus))
+        do {
+            let remote=Genie()
+            remote.device=phoneStatus;remote.inboxGrant=grant;remote.panel=nil
+            remote.replyBox.update(phoneStatus);remote.applyInbox(copy)
+            let room=copy.rows[0]
+            remote.selected=room;remote.history.epoch=phoneStatus.archiveEpoch
+            precondition(remote.route(for:room) == .phone)
+            remote.replyBox.edit("Keep me",room:opaque,grant:grant)
+            remote.device.relayReady=false;remote.replyBox.update(remote.device)
+            precondition(remote.route(for:room) == .draft && remote.replyBox.drafts[opaque]=="Keep me")
+            remote.device=phoneStatus;remote.replyBox.update(remote.device)
+            precondition(remote.route(for:room) == .phone && remote.replyBox.attempt==nil)
+            remote.history.epoch="stale"
+            precondition(remote.route(for:room) == .draft)
+        }
         var photoStatus=phoneStatus
         photoStatus.archiveEpoch="one";photoStatus.archiveComplete=false;photoStatus.photoReady=true
         precondition(PhotoSource(copy.rows[0],device:photoStatus)==nil)
@@ -495,6 +535,53 @@ private actor MediaFixture:MediaReader {
                 precondition(media.timeline([DisplayPost(post:nativeVideo,channel:"phone",secondary:false)],current:src).count==4)
                 let result=await media.read(media.items[1],fixture,source:src)
                 precondition(result?.bytes==Data([1,2,3]))
+                let movie=media.items[0]
+                precondition(movie.type=="video" && !src.accepts(movie))
+                let refused=await media.read(movie,fixture,source:src)
+                precondition(refused==nil)
+                var capable=permission
+                capable.mediaMaxBytes=16<<20
+                fixture.device=capable
+                let upgraded=fixture.openMedia!
+                precondition(upgraded != src && upgraded.accepts(movie))
+                let pipeline=MediaFixture(upgraded,wire)
+                await media.load(fixture,source:upgraded,reader:pipeline)
+                var forged=capable
+                forged.bytes=Data(repeating:0,count:3900000);forged.mime="audio/ogg"
+                precondition(upgraded.bytes(forged,grant,item:movie)==nil)
+                forged.mime="video/mp4"
+                precondition(upgraded.bytes(forged,grant,item:movie)?.count==3900000)
+                precondition(upgraded.bytes(forged,grant,item:media.items[1])==nil)
+                forged.mediaMaxBytes=Int.max
+                precondition(PhotoSource.limit(forged)==PhotoSource.legacy)
+                let read=Task {await media.read(movie,fixture,source:upgraded)}
+                for _ in 0..<40 where media.progress==nil {try? await Task.sleep(for:.milliseconds(5))}
+                precondition(media.progress?.id==movie.id && (media.progress?.fraction ?? 0)>0)
+                var appending=capable
+                appending.archiveComplete=false;appending.archiveAppend=true
+                fixture.device=appending
+                precondition(fixture.openMedia==upgraded)
+                let refresh=Task{await media.refresh(fixture,source:upgraded)}
+                let loaded=await read.value
+                await refresh.value
+                precondition(loaded?.bytes.count==3900000 && media.progress==nil)
+                precondition(media.items.count==4 && media.source==upgraded && !media.failed)
+                fixture.device.archiveAppend=false
+                precondition(fixture.openMedia==nil)
+                fixture.device=capable
+                await pipeline.pauseTransfers()
+                let stopped=Task {await media.read(movie,fixture,source:upgraded)}
+                for _ in 0..<40 where media.progress==nil {try? await Task.sleep(for:.milliseconds(5))}
+                stopped.cancel()
+                let ignored=await stopped.value
+                for _ in 0..<40 {
+                    if await pipeline.cancelledID != nil {break}
+                    try? await Task.sleep(for:.milliseconds(5))
+                }
+                let cancelledID=await pipeline.cancelledID
+                precondition(cancelledID==movie.id && ignored==nil && media.progress==nil)
+                fixture.device=permission
+                await media.load(fixture,source:src,reader:reader)
                 fixture.device.photoReady=false
                 let stale=await media.read(media.items[1],fixture,source:src)
                 precondition(stale==nil && media.timeline([],current:fixture.openMedia).isEmpty)
@@ -545,6 +632,13 @@ private actor MediaFixture:MediaReader {
             let row=copy.rows[0]
             guard let target=g.activeDestination(row) else {fatalError("no independent reply")}
             precondition(!g.replyBox.permitted(g.device) && !g.canTransmit)
+            precondition(g.route(for:row) == .direct(target))
+            g.phase="offline";g.device.relayReady=true;g.device.relayNonce=grant;g.device.online=true
+            g.replyBox.update(g.device)
+            precondition(g.route(for:row) == .phone)
+            g.device.relayReady=false;g.device.online=false;g.replyBox.update(g.device)
+            precondition(g.route(for:row) == .draft)
+            g.phase="online"
             precondition(target.matches(Reply(chats:[native],account:owner)))
             precondition(!target.matches(Reply(chats:[native],account:"other")))
             precondition(!target.matches(Reply(chats:[Chat(jid:"88@lid",name:native.name)],account:owner)))

@@ -86,6 +86,7 @@ extension Genie {
                 error=l("Delivery unconfirmed. Check WhatsApp before resending.","השליחה לא אושרה. בדקו ב־WhatsApp לפני שליחה נוספת.")
                 return
             }
+            replyBox.completedDirectSend(room:target.room)
             if selection==selectionID && destination(row)==target {
                 macTail.acknowledge(Post(id:id,mine:true,text:text,kind:"text",at:reply.at ?? Date().timeIntervalSince1970*1000),for:target)
                 lastSent+=1

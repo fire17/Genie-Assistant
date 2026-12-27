@@ -1,0 +1,85 @@
+import AppKit
+import SwiftUI
+import Security
+
+// Choose one transport for one Send gesture. A down link can change the
+// choice for the NEXT gesture. Never replay an in-flight or ambiguous send.
+enum WhatsAppRoute:Equatable {
+    case draft, phone, direct(CopyDestination)
+}
+
+extension Genie {
+    func route(for row:Chat)->WhatsAppRoute {
+        guard row.phoneRoom != nil, selected?.id==row.id, panel==nil,tab != .saved,
+              let grant=inboxGrant,grant==device.snapshotGrant,device.hasPhone,history.epoch==device.archiveEpoch,
+              !preparingLink,!restartingPair,!inboxFailure,!history.failed,!loading,
+              device.resetPending != true,device.archiveError != true else{return .draft}
+        if let target=destination(row),phase=="online" {return .direct(target)}
+        // A local read-only conversation cannot be made writable by routing
+        // through the phone. A stale Mac lookup also cannot pick a phone route.
+        if let match=localRoute(for:row),match.writable==false || destination(row)==nil {return .draft}
+        return replyBox.permitted(device) ? .phone:.draft
+    }
+    // Open the installed app only. No chat ID, message, clipboard access,
+    // account probes or shared login data. Verify identity at time of use.
+    func openWhatsAppApp() {
+        guard let url=WhatsAppApp.url else {
+            error=l("WhatsApp for Mac isn’t installed.","WhatsApp למק אינה מותקנת.")
+            return
+        }
+        Task {
+            let valid=await Task.detached(priority:.userInitiated) {WhatsAppApp.trusted(url)}.value
+            guard valid else {
+                error=l("Couldn’t verify WhatsApp for Mac.","לא ניתן לאמת את WhatsApp למק.")
+                return
+            }
+            do {
+                _=try await NSWorkspace.shared.openApplication(at:url,configuration:.init())
+            } catch {
+                self.error=l("Couldn’t open WhatsApp for Mac.","לא ניתן לפתוח את WhatsApp למק.")
+            }
+        }
+    }
+}
+
+enum WhatsAppApp {
+    @MainActor static var url:URL? {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier:"net.whatsapp.WhatsApp")?.resolvingSymlinksInPath()
+    }
+    static func trusted(_ url:URL)->Bool {
+        var code:SecStaticCode?
+        var rule:SecRequirement?
+        let requirement="anchor apple generic and identifier \"net.whatsapp.WhatsApp\" and certificate leaf[subject.OU] = \"57T9237FN3\""
+        guard url.isFileURL,
+              SecRequirementCreateWithString(requirement as CFString,[],&rule)==errSecSuccess,let rule,
+              SecStaticCodeCreateWithPath(url as CFURL,[],&code)==errSecSuccess,let code else{return false}
+        return SecStaticCodeCheckValidity(code,[.noNetworkAccess],rule)==errSecSuccess
+    }
+}
+
+struct WhatsAppRouteOptions:View {
+    @ObservedObject var g:Genie
+    var body:some View {
+        Menu {
+            if WhatsAppApp.url != nil {
+                Button(g.l("Open WhatsApp for Mac","פתיחת WhatsApp למק")) {g.openWhatsAppApp()}
+                Divider()
+            }
+            Button(g.l("My connections","החיבורים שלי")){g.panel = .devices}
+            if !g.linked {
+                Section(g.l("Independent connection · Uses a device slot","חיבור עצמאי · תופס מקום במכשירים המקושרים")) {
+                    Button(g.l("Link by phone number","קישור באמצעות מספר טלפון")) {
+                        guard !g.linked else{return}
+                        g.panel = .scanWA
+                        g.selectPhoneNumber()
+                    }
+                    Button(g.l("Link by QR code","קישור באמצעות קוד QR")){g.linkWhatsApp()}
+                }
+            }
+        } label:{Image(systemName:"ellipsis.circle").font(.title3)}
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .disabled(g.preparingLink || g.restartingPair || g.replyBox.busy || g.sending)
+            .accessibilityLabel(g.l("WhatsApp connection options","אפשרויות חיבור WhatsApp"))
+            .help(g.l("WhatsApp connection options","אפשרויות חיבור WhatsApp"))
+    }
+}

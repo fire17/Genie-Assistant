@@ -462,8 +462,8 @@ struct ThreadView:View {
             }
         }.task(id:otherKey){await g.fetchOther()}
         .onChange(of:newMedia) {old,new in
-            if let new,new != old,let current,media.source==current,!media.reading {
-                Task{await media.load(g,source:current)}
+            if let new,new != old,let current,media.source==current {
+                Task{await media.refresh(g,source:current)}
             }
         }.task(id:current) {
             await media.load(g,source:current)

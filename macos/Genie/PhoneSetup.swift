@@ -128,7 +128,7 @@ struct IndependentConnections: View {
 
     private func detail(_ id:String) -> String {
         switch id {
-        case "whatsapp":return g.l("Scan in WhatsApp · Linked devices","סריקה ב־WhatsApp דרך מכשירים מקושרים")
+        case "whatsapp":return g.l("Optional · Link this Mac directly","לבחירה · קישור ישיר למק")
         case "telegram":return g.telegramStored ? g.l("Reconnect your saved session","חיבור מחדש של החשבון השמור") :
             g.l("Link in Telegram · Devices","קישור בטלגרם דרך מכשירים")
         default:return g.mailStored ? g.l("Reconnect your saved inbox","חיבור התיבה השמורה מחדש") :
@@ -139,8 +139,8 @@ struct IndependentConnections: View {
         VStack(alignment:.leading,spacing:10) {
             Label(g.l("Optional direct connections","חיבור ישיר לפי בחירה"),systemImage:"laptopcomputer")
                 .font(.headline).foregroundStyle(Color(red:0.53,green:0.97,blue:0.91))
-            Text(g.l("For use when your phone is off. Connecting WhatsApp here uses a linked device slot. Telegram opens a separate session.",
-                     "לשימוש כשהטלפון כבוי. חיבור WhatsApp כאן יתפוס מקום במכשירים המקושרים. טלגרם תפתח חיבור נפרד."))
+            Text(g.l("Using WhatsApp via Android needs no additional slot. A direct connection for use with your phone off adds a linked device. Telegram opens a separate session.",
+                     "WhatsApp דרך אנדרואיד לא מוסיף מכשיר. חיבור ישיר כשהטלפון כבוי מוסיף מכשיר מקושר. טלגרם תפתח חיבור נפרד."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             ForEach(plan.actions,id:\.self) {id in
                 Button {g.openLocalProvider(id)} label:{

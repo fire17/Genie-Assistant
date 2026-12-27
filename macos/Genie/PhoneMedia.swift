@@ -21,11 +21,22 @@ struct PhonePhoto:Decodable,Identifiable {
 struct PhotoSource:Equatable {
     let room:String, grant:String, epoch:String
     let clips:Bool
+    let maxClip:Int
+    static let legacy=2 << 20, full=16 << 20
+    static func limit(_ device:Reply)->Int {
+        device.mediaMaxBytes==full ? full:legacy
+    }
+    func accepts(_ item:PhonePhoto)->Bool {
+        if item.type=="photo" {return true}
+        guard clips,let size=item.size else{return false}
+        return (1...maxClip).contains(size)
+    }
     init?(_ row:Chat,device:Reply) {
         guard let room=row.phoneRoom,!row.archived,device.hasPhone,
-              device.resetPending != true,device.archiveError != true,device.archiveComplete==true,
+              device.resetPending != true,device.archiveError != true,(device.archiveComplete==true || device.archiveAppend==true),
               device.photoReady==true,let grant=device.snapshotGrant,let epoch=device.archiveEpoch else{return nil}
         self.clips=device.mediaReady==true
+        self.maxClip=Self.limit(device)
         self.room=room;self.grant=grant;self.epoch=epoch
     }
     func command(_ op:String,_ token:String,photo:String?=nil)->Command {
@@ -33,10 +44,17 @@ struct PhotoSource:Equatable {
         request.transfer=token
         return request
     }
-    func bytes(_ response:Reply,_ token:String)->Data? {
+    func bytes(_ response:Reply,_ token:String,item:PhonePhoto?=nil)->Data? {
         guard response.error==nil,response.photoRequest==token,response.snapshotGrant==grant,
-              response.photoChat==room,let bytes=response.bytes,bytes.count<=2<<20 else{return nil}
-        return bytes
+              response.photoChat==room,let bytes=response.bytes,!bytes.isEmpty else{return nil}
+        guard let item else{return bytes.count<=8192 ? bytes:nil}
+        guard accepts(item) else{return nil}
+        if item.type=="photo" {
+            return bytes.count<=Self.legacy && (response.mime ?? "image/jpeg")=="image/jpeg" ? bytes:nil
+        }
+        guard bytes.count==item.size,let mime=response.mime else{return nil}
+        if item.type=="video" {return mime=="video/mp4" ? bytes:nil}
+        return ["audio/ogg","audio/mp4","audio/aac","audio/wav","audio/mpeg"].contains(mime) ? bytes:nil
     }
 }
 
@@ -62,6 +80,8 @@ extension Worker:MediaReader {}
     @Published private(set) var failed=false
     @Published var expanded:Data?
     private var generation=UUID()
+    private var reloadPending=false
+    @Published private(set) var progress:(id:String,fraction:Double)?
     private var busy: String?
     private var worker:(any MediaReader)?
 
@@ -69,60 +89,87 @@ extension Worker:MediaReader {}
         if let source,let token=busy,let worker {
             Task{_=await worker.ask(source.command("Cancel",token))}
         }
-        generation=UUID();busy=nil;items=[];expanded=nil
+        generation=UUID();busy=nil;items=[];expanded=nil;progress=nil;reloadPending=false
         source=nil;reading=false;failed=false;worker=nil
     }
     func load(_ g:Genie,source next:PhotoSource?,reader:(any MediaReader)?=nil) async {
         reset()
         guard let next,g.openMedia==next,!Task.isCancelled else{return}
-        source=next;worker=reader ?? g.phone;reading=true
+        source=next;worker=reader ?? g.phone
+        await refresh(g,source:next)
+    }
+    // A new attachment during a transfer must not tear down the player. Keep
+    // IDs until a fresh index arrives, coalescing arrivals while it is busy.
+    func refresh(_ g:Genie,source key:PhotoSource) async {
+        guard source==key,g.openMedia==key,!Task.isCancelled else{return}
+        if reading {reloadPending=true;return}
         let stamp=generation
-        let data=await read(nil,g,source:next)
-        guard stamp==generation,g.openMedia==next,!Task.isCancelled else{return}
-        reading=false
-        guard let data,let list=PhonePhoto.read(data.bytes),next.clips || list.allSatisfy({$0.type=="photo"}) else {
-            failed=true;return
-        }
-        items=list
+        reading=true
+        defer {if stamp==generation {reading=false}}
+        repeat {
+            reloadPending=false
+            let data=await read(nil,g,source:key)
+            guard stamp==generation,g.openMedia==key,!Task.isCancelled else{return}
+            guard let data,let list=PhonePhoto.read(data.bytes),key.clips || list.allSatisfy({$0.type=="photo"}) else {
+                items=[];expanded=nil;failed=true;return
+            }
+            failed=false
+            if list.map(\.id) != items.map(\.id) {
+                expanded=nil
+                items=list
+            }
+        } while reloadPending
     }
     // One phone request at a time. Only visible photo cells enqueue a read.
     // Voice and video always require the user's explicit Play gesture.
     func read(_ item:PhonePhoto?,_ g:Genie,source key:PhotoSource) async -> (bytes:Data,mime:String)? {
         let stamp=generation
         func valid()->Bool {stamp==generation && source==key && g.openMedia==key && !Task.isCancelled}
-        if let item,!items.contains(where:{$0.id==item.id}) {return nil}
+        if let item,!key.accepts(item) || !items.contains(where:{$0.id==item.id}) {return nil}
         while busy != nil && valid() {
             do {try await Task.sleep(for:.milliseconds(100))} catch{return nil}
         }
         guard valid(),let worker else{return nil}
-        // Cancelling a queued cell drops its read. If a query already left
-        // the worker, consume that single response so scrolling cannot
-        // invalidate other visible cells' index. Reset revokes it immediately.
+        if let item,!items.contains(where:{$0.id==item.id}) {return nil}
+        // Large transfers negotiate per-item cancellation. With older workers
+        // finish the one in-flight read so scrolling cannot erase the index.
         let token=UUID().uuidString.replacingOccurrences(of:"-",with:"").lowercased()
         busy=token
+        if let item,item.type != "photo",key.maxClip==PhotoSource.full {
+            return await transfer(item,g,key,stamp,worker,token)
+        }
         return await Task {await transfer(item,g,key,stamp,worker,token)}.value
     }
     private func transfer(_ item:PhonePhoto?,_ g:Genie,_ key:PhotoSource,_ stamp:UUID,_ worker:any MediaReader,_ token:String) async -> (bytes:Data,mime:String)? {
-        func valid()->Bool {stamp==generation && source==key && g.openMedia==key}
+        func valid()->Bool {stamp==generation && source==key && g.openMedia==key && !Task.isCancelled}
         var consumed=false
         defer {
             if busy==token {
-                busy=nil
-                if !consumed {Task { _=await worker.ask(key.command("Cancel",token)) }}
+                busy=nil;progress=nil
+                if !consumed {
+                    let selected=key.maxClip==PhotoSource.full ? item?.id:nil
+                    Task { _=await worker.ask(key.command("Cancel",token,photo:selected)) }
+                }
             }
         }
         guard valid() else{return nil}
         let started=await worker.ask(key.command("Query",token,photo:item?.id))
         guard started.photoRequest==token,started.photoChat==key.room,valid() else{return nil}
         var status=await worker.ask(Command("phone.status"))
-        let deadline=ContinuousClock.now.advanced(by:.seconds(31))
+        let large=(item?.size ?? 0)>PhotoSource.legacy
+        let deadline=ContinuousClock.now.advanced(by:.seconds(large ? 91:31))
         while valid(), ContinuousClock.now<deadline {
             guard status.error==nil,status.photoRequest==token,status.photoChat==key.room,
                   status.snapshotGrant==key.grant,status.archiveEpoch==key.epoch,status.photoReady==true,
-                  (status.mediaReady==true)==key.clips else{return nil}
+                  (status.mediaReady==true)==key.clips,PhotoSource.limit(status)==key.maxClip else{return nil}
+            if large,let item,let total=item.size,let received=status.photoReceived {
+                guard (0...total).contains(received) else{return nil}
+                let fraction=Double(received)/Double(total)
+                if fraction != progress?.fraction {progress=(item.id,fraction)}
+            }
             if status.photoState=="ready" {
                 let reply=await worker.ask(key.command("Read",token,photo:item?.id))
-                guard valid(),let bytes=key.bytes(reply,token) else{return nil}
+                guard valid(),let bytes=key.bytes(reply,token,item:item) else{return nil}
                 consumed=true
                 return (bytes,reply.mime ?? "image/jpeg")
             }
