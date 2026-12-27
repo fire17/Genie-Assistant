@@ -5418,12 +5418,20 @@
               "note": "The native Mac worker permits the new primary phone to submit a profile after explicit pairing approval. Synthetic checks covered eligibility probes, first settings exchange, approval retries, cancellation, absent keys, restart, expired windows, identity conflicts, paused accounts, browsers and additional devices. Confirm both native clients and Keychain interaction on paired hardware."
             },
             {
+              "id": "R-MAC-CLIP-PARTS",
+              "request": "Play larger WhatsApp audio, voice and video clips from a linked phone on Mac up to the same 16 MiB limit as independent Mac playback. Show progress and support cancelling a single clip.",
+              "progress": 88,
+              "quality": "test",
+              "priority": 1,
+              "note": "Compatible peers transfer 1 MiB parts under a larger media grant. Older peers and narrower approvals keep their original limits. Synthetic Android and Mac checks cover the exact limit, oversized rejection, interrupted and mismatched transfers, identity changes, hidden content, expiry, progress and cancellation. Verify playback, progress and cancellation on a paired phone and Mac. Larger files remain unavailable."
+            },
+            {
               "id": "R-MAC-WA-CLIP-WIRE",
               "request": "Open WhatsApp voice notes, audio and video from the active conversation on Mac. Keep existing phone photo access separate from broader media permission and support independent Mac playback.",
               "progress": 82,
               "quality": "test",
               "priority": 1,
-              "note": "The native bridge lists up to 30 recent eligible items and requests one selected clip of at most 2 MiB. It checks identity, media type and size, omits hidden, view-once and disappearing items and rechecks access before delivery. Independent Mac reads use a bounded stream. Synthetic checks exercise phone filtering, revocation, wrong media types and photo-only access. Verify playback on linked devices and extend support for larger videos."
+              "note": "The native bridge lists up to 30 recent eligible items and requests one selected clip, up to 2 MiB with legacy media access or 16 MiB with negotiated large clip support. It checks identity, media type and size, omits hidden, view-once and disappearing items and rechecks access before delivery. Independent Mac reads use a bounded stream. Synthetic checks exercise phone filtering, revocation, wrong media types and photo-only access. Verify playback on linked devices. Larger clips are tracked in R-MAC-CLIP-PARTS."
             },
             {
               "id": "R-MAC-WA-PHOTO-READ",

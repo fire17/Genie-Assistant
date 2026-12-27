@@ -26,7 +26,7 @@ type previewMeta struct {
 	size int64
 }
 type phonePhotos struct {
-	media                  bool
+	media, chunks          bool
 	mime                   string
 	owner, epoch           string
 	lastPull               time.Time
@@ -40,6 +40,7 @@ type phonePhotos struct {
 }
 
 func (p *phonePhotos) clear() {
+	clear(p.data)
 	if p.timer != nil {
 		p.timer.Stop()
 	}
@@ -47,12 +48,13 @@ func (p *phonePhotos) clear() {
 }
 
 func (p *phonePhotos) cancel() {
-	owner, epoch, lastPull, id, media := p.owner, p.epoch, p.lastPull, p.id, p.media
+	owner, epoch, lastPull, id, media, chunks := p.owner, p.epoch, p.lastPull, p.id, p.media, p.chunks
 	p.clear()
-	p.owner, p.epoch, p.lastPull, p.id, p.media = owner, epoch, lastPull, id, media
+	p.owner, p.epoch, p.lastPull, p.id, p.media, p.chunks = owner, epoch, lastPull, id, media, chunks
 }
 
 func (p *phonePhotos) fail() {
+	clear(p.data)
 	if p.timer != nil {
 		p.timer.Stop()
 		p.timer = nil
@@ -79,7 +81,7 @@ func (m *mailbox) photoAccess(now time.Time) bool {
 		p.lastPull = time.Time{}
 		return false
 	}
-	if p.state != "" && p.state != "failed" && remainingRelayTime(now, p.start, previewDeadline) < time.Millisecond {
+	if p.state != "" && p.state != "failed" && remainingRelayTime(now, p.start, p.timeout()) < time.Millisecond {
 		p.fail()
 	}
 	if remainingRelayTime(now, p.lastPull, relayPresence) <= 0 {
@@ -101,6 +103,12 @@ func (m *mailbox) photoStatus(out dict) {
 	out["photoReady"] = m.photoAccess(time.Now())
 	out["mediaReady"] = out["photoReady"] == true && m.photos.media
 	p := &m.photos
+	if p.media && out["mediaReady"] == true {
+		out["mediaMaxBytes"] = p.mediaLimit()
+		if p.chunked() && (p.state == "handed" || p.state == "ready") {
+			out["photoReceived"] = len(p.data)
+		}
+	}
 	if p.state != "" {
 		out["photoState"], out["photoChat"], out["photoRequest"] = p.state, p.chat, p.id
 	}
@@ -114,10 +122,17 @@ func (m *mailbox) photoCommand(in input) dict {
 	}
 	same := p.id == in.Transfer && p.chat == in.ID
 	if in.Op == "phone.photoCancel" {
-		if !same {
+		if !same || (in.Before != "" && in.Before != p.photo) {
 			return unavailable
 		}
+		// Cancelling just the selected item keeps the open thread's index.
+		// Closing the thread (no Before) always drops it, as do stop and revoke.
+		keep := in.Before != "" && p.media && p.state != "" && p.ids[in.Before].kind != "photo" && m.photoAccess(time.Now()) && m.archive.hasPhoneChat(in.ID, false)
+		ids, chat := p.ids, p.chat
 		p.cancel()
+		if keep {
+			p.ids, p.chat = ids, chat
+		}
 		return dict{}
 	}
 	now := time.Now()
@@ -142,7 +157,7 @@ func (m *mailbox) photoCommand(in input) dict {
 		return unavailable
 	}
 	if in.Before != "" {
-		if meta, ok := p.ids[in.Before]; in.ID != p.chat || !ok || meta.size > maxPreviewJPEG {
+		if meta, ok := p.ids[in.Before]; in.ID != p.chat || !ok || meta.size > p.mediaLimit() {
 			return unavailable
 		}
 	} else {
@@ -152,7 +167,7 @@ func (m *mailbox) photoCommand(in input) dict {
 	p.mime = ""
 	p.id, p.chat, p.photo, p.state, p.start = in.Transfer, in.ID, in.Before, "queued", now
 	serial := p.serial
-	p.timer = time.AfterFunc(previewDeadline, func() {
+	p.timer = time.AfterFunc(p.timeout(), func() {
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		if p.serial == serial && p.state != "" {
@@ -258,7 +273,7 @@ func (m *mailbox) photoRequest(w http.ResponseWriter, req *http.Request, digest 
 		return
 	}
 	pull := req.URL.Path == "/photo-pull" || req.URL.Path == "/media-pull"
-	if req.ContentLength < photoScopeSize || req.ContentLength > maxPreviewPacket || pull && req.ContentLength != photoScopeSize {
+	if req.ContentLength < photoScopeSize || req.ContentLength > maxPreviewPacket || !validPullSize(req.URL.Path[1:], req.ContentLength) {
 		w.WriteHeader(400)
 		return
 	}
@@ -269,6 +284,10 @@ func (m *mailbox) photoRequest(w http.ResponseWriter, req *http.Request, digest 
 	if err != nil || int64(len(raw)) != req.ContentLength {
 		w.WriteHeader(400)
 		return
+	}
+	chunks := req.URL.Path == "/media-pull" && len(raw) == photoScopeSize+2 && bytes.HasSuffix(raw, []byte("\n2"))
+	if chunks {
+		raw = raw[:photoScopeSize]
 	}
 	fields := bytes.SplitN(raw, []byte{'\n'}, 5)
 	if (pull && len(fields) != 2) || (!pull && len(fields) != 5) || !deviceID.Match(fields[0]) || !validEndpoint(string(fields[1])) {
@@ -312,9 +331,9 @@ func (m *mailbox) photoRequest(w http.ResponseWriter, req *http.Request, digest 
 	if pull {
 		// Changing permissions invalidates queued requests, selected ids
 		// and unread bytes. A photo-only pull can never claim a clip.
-		if p.media != media {
+		if p.media != media || p.chunks != chunks {
 			p.clear()
-			p.media = media
+			p.media, p.chunks = media, chunks
 		}
 		p.owner, p.epoch, p.lastPull = owner, a.state.Epoch, now
 		if p.state != "queued" {
@@ -326,7 +345,7 @@ func (m *mailbox) photoRequest(w http.ResponseWriter, req *http.Request, digest 
 			w.WriteHeader(204)
 			return
 		}
-		ttl := remainingRelayTime(time.Now(), p.start, previewDeadline).Milliseconds()
+		ttl := remainingRelayTime(time.Now(), p.start, p.timeout()).Milliseconds()
 		if ttl <= 0 {
 			p.fail()
 			w.WriteHeader(204)
@@ -334,7 +353,11 @@ func (m *mailbox) photoRequest(w http.ResponseWriter, req *http.Request, digest 
 		}
 		p.state = "handed"
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(dict{"v": 1, "id": p.id, "chat": p.chat, "photo": p.photo, "ttlMs": ttl})
+		version := 1
+		if p.chunked() {
+			version = 2
+		}
+		json.NewEncoder(w).Encode(dict{"v": version, "id": p.id, "chat": p.chat, "photo": p.photo, "ttlMs": ttl})
 		return
 	}
 	if p.media != media || p.decoding || p.state != "handed" || p.id != string(fields[2]) || !a.hasPhoneChat(p.chat, false) {
@@ -388,6 +411,15 @@ func (m *mailbox) photoRequest(w http.ResponseWriter, req *http.Request, digest 
 			w.WriteHeader(400)
 			return
 		}
+	case "part", "last":
+		if !p.receivePart(data, string(fields[3]) == "last") {
+			p.fail()
+			w.WriteHeader(400)
+			return
+		}
+		p.lastPull = time.Now()
+		w.WriteHeader(204)
+		return
 	case "voice", "audio", "video":
 		kind := string(fields[3])
 		meta, ok := p.ids[p.photo]

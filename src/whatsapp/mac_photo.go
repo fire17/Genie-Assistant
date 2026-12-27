@@ -46,7 +46,8 @@ func parseMacPhotoQuery(body []byte) (macPhotoQuery, bool) {
 		return p, false
 	}
 	_, err := d.Token()
-	return p, err == io.EOF && p.version == 1 && p.ttl > 0 && p.ttl <= 30000 && snapshotGrant.MatchString(p.id) && archiveKey.MatchString(p.chat) && (p.photo == "" || archiveKey.MatchString(p.photo))
+	valid := p.version == 1 && p.ttl <= 30000 || p.version == 2 && p.ttl <= int(MacClipDeadline.Milliseconds()) && p.photo != ""
+	return p, err == io.EOF && valid && p.ttl > 0 && snapshotGrant.MatchString(p.id) && archiveKey.MatchString(p.chat) && (p.photo == "" || archiveKey.MatchString(p.photo))
 }
 
 // Native-only entry. The Android host gates calls on the separate photo
@@ -92,15 +93,20 @@ func (e *Engine) macPreview(s *session, c previewProvider, input []byte, media b
 		return nil
 	}
 	head, body, ok := bytes.Cut(input, []byte{'\n'})
-	if !ok || len(head) > 140 {
+	// owner/binding/elapsed/offset, including a five-digit age and eight-digit offset.
+	if !ok || len(head) > 144 {
 		return nil
 	}
 	parts := strings.Split(string(head), "/")
 	q, ok := parseMacPhotoQuery(body)
-	if !ok || len(parts) != 3 || !archiveKey.MatchString(parts[1]) {
+	if !ok || (q.version == 1 && len(parts) != 3) || (q.version == 2 && (!media || len(parts) != 4)) || !archiveKey.MatchString(parts[1]) {
 		return nil
 	}
 	fail := []byte(q.id + "\nfailed\n")
+	if q.version == 2 && parts[3] == "end" {
+		e.macClips.close(parts[0], parts[1], q)
+		return nil
+	}
 	age, err := strconv.Atoi(parts[2])
 	if err != nil || age < 0 || age >= q.ttl || owner == "" || parts[0] != owner || sessionID == nil || e.current.Load() != s {
 		return fail
@@ -127,10 +133,28 @@ func (e *Engine) macPreview(s *session, c previewProvider, input []byte, media b
 	if selected == nil {
 		return fail
 	}
+	if q.version == 2 {
+		offset, err := strconv.Atoi(parts[3])
+		if err != nil || offset < 0 || offset >= MacClipLimit || offset%MacClipPart != 0 || selected.GetImageMessage() != nil {
+			return fail
+		}
+		return e.macClips.next(ctx, c, selected, macClipKey{owner, parts[1], q, sessionID, privacy}, offset, func() bool {
+			// Each part has just been re-resolved. Only the first call also
+			// waits for provider I/O and must recheck its selection after it.
+			if offset != 0 {
+				return current()
+			}
+			if !current() {
+				return false
+			}
+			_, still, err := s.macPhotoRows(ctx, owner, parts[1], q, true)
+			return err == nil && still != nil && current()
+		})
+	}
 	var data []byte
 	kind := "image"
 	if media && selected.GetImageMessage() == nil {
-		data, kind = selectedClip(ctx, c, selected)
+		data, kind = selectedClip(ctx, c, selected, false)
 	} else {
 		data = selectedJPEG(ctx, c, selected)
 	}
@@ -155,8 +179,10 @@ func (s *session) macPhotoRows(ctx context.Context, owner, binding string, q mac
 	defer tx.Rollback()
 	var raw []byte
 	var a archiveState
+	// A positive floor only follows a completed generation. Continue during
+	// same-binding appends, but never while rebuilding or stale.
 	if tx.QueryRow("SELECT state FROM mac_archive_cursor WHERE id=1 AND stale=0").Scan(&raw) != nil ||
-		json.Unmarshal(raw, &a) != nil || !a.Next.Done || a.Binding != binding {
+		json.Unmarshal(raw, &a) != nil || (!a.Next.Done && a.Floor <= 0) || a.Binding != binding {
 		return nil, nil, invalid
 	}
 	chats, err := tx.Query("SELECT c.jid FROM mac_archive_known k JOIN conversations c ON c.rowid=k.source WHERE k.at>0 AND c.archived=0")

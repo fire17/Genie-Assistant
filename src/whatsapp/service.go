@@ -120,6 +120,7 @@ type session struct {
 	muteDue   atomic.Int64
 }
 type Engine struct {
+	macClips       macClipParts
 	dir            string
 	mu             sync.Mutex
 	current        atomic.Pointer[session]

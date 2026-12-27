@@ -10,7 +10,12 @@ import (
 	e2e "github.com/polymorfa/hypermeow/proto/waE2E"
 )
 
-const maxPhoneClip = 2 << 20
+const (
+	maxPhoneClip    = 2 << 20 // Legacy media permission.
+	MacClipPart     = 1 << 20
+	MacClipLimit    = 16 << 20
+	MacClipDeadline = 90 * time.Second
+)
 
 // The index may describe an oversized clip, but never opens its stream.
 func macClipSource(m *e2e.Message) (playbackMedia, string, string, uint32) {
@@ -35,14 +40,18 @@ func macClipSource(m *e2e.Message) (playbackMedia, string, string, uint32) {
 	return nil, "", "", 0
 }
 
-func selectedClip(ctx context.Context, c previewProvider, m *e2e.Message) ([]byte, string) {
+func selectedClip(ctx context.Context, c previewProvider, m *e2e.Message, chunked bool) ([]byte, string) {
 	src, kind, mime, _ := macClipSource(m)
-	if src == nil || src.GetFileLength() > maxPhoneClip {
+	limit, timeout := maxPhoneClip, 15*time.Second
+	if chunked {
+		limit, timeout = MacClipLimit, 60*time.Second
+	}
+	if src == nil || src.GetFileLength() > uint64(limit) || chunked && src.GetFileLength() <= maxPhoneClip {
 		return nil, ""
 	}
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	raw, err := c.Download(withMediaLimit(ctx, maxPhoneClip), src)
+	raw, err := c.Download(withMediaLimit(ctx, limit), src)
 	if err != nil || ctx.Err() != nil || uint64(len(raw)) != src.GetFileLength() {
 		return nil, ""
 	}
@@ -56,7 +65,7 @@ func selectedClip(ctx context.Context, c previewProvider, m *e2e.Message) ([]byt
 // MacClipMIME independently checks the selected class and container on
 // the exporting phone and the receiving Mac. No filename or URL is used.
 func MacClipMIME(kind string, data []byte) string {
-	if len(data) < 12 || len(data) > 16<<20 {
+	if len(data) < 12 || len(data) > MacClipLimit {
 		return ""
 	}
 	if string(data[4:8]) == "ftyp" {

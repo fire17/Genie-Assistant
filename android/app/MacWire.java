@@ -111,7 +111,7 @@ final class MacWire {
             String proof=new String(data,0,prefix,StandardCharsets.US_ASCII);
             String scope="[0-9a-f]{32}\n[0-9a-f]{64}";
             if(path.endsWith("-stop")?data.length!=0:
-                path.endsWith("-pull")?!proof.matches(scope):
+                path.endsWith("-pull")?!proof.matches(path.equals("media-pull")?scope+"(\\n2)?":scope):
                 !proof.matches(scope+"\n[0-9a-f]{32}\n")||data.length<138)throw new IOException();
         }
         boolean snapshot=path.startsWith("snapshot")||path.startsWith("archive");

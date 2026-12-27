@@ -38,6 +38,7 @@ final class MacMediaPreviewTest implements MacWire.Channel {
     }
     public byte[] exchange(String path,byte[] bytes){
         if(path.equals("archive")){
+            if(Arrays.equals(bytes,ascii("{\"v\":1,\"feature\":\"clip16\"}")))return ascii("400\n");
             check(Arrays.equals(bytes,ascii("{\"v\":1,\"feature\":\"media\"}")));
             probes++;
             return ascii(probe);

@@ -58,7 +58,7 @@ func (m *mailbox) remote(in input) dict {
 			return denied
 		}
 	case "photo-pull", "photo-result", "media-pull", "media-result":
-		if len(in.Bytes) > maxPreviewPacket || (path == "photo-pull" || path == "media-pull") && len(in.Bytes) != photoScopeSize {
+		if len(in.Bytes) > maxPreviewPacket || !validPullSize(path, int64(len(in.Bytes))) {
 			return denied
 		}
 	case "relay-pull", "relay-result":

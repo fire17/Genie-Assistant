@@ -14,6 +14,7 @@ import (
 // returns the existing grant only to a phone already approved for history.
 const archiveTotalsProbe = `{"v":1,"feature":"total"}`
 
+const archiveClipProbe = `{"v":1,"feature":"clip16"}`
 const archiveMediaProbe = `{"v":1,"feature":"media"}`
 const archiveTailProbe = `{"v":1,"feature":"tail"}`
 
@@ -134,7 +135,7 @@ func (m *mailbox) syncArchive(w http.ResponseWriter, r *http.Request, digest str
 		w.WriteHeader(412)
 	case e != nil || int64(len(raw)) != r.ContentLength:
 		w.WriteHeader(400)
-	case string(raw) == archiveTotalsProbe || string(raw) == archiveTailProbe || string(raw) == archiveMediaProbe:
+	case string(raw) == archiveTotalsProbe || string(raw) == archiveTailProbe || string(raw) == archiveMediaProbe || string(raw) == archiveClipProbe:
 		io.WriteString(w, m.state.SnapshotGrant)
 	case !ok:
 		w.WriteHeader(400)
@@ -168,6 +169,7 @@ func (a *phoneArchive) status(reply dict) {
 	reply["archiveCount"] = s.Chats
 	reply["archiveMessages"] = s.Messages
 	reply["archiveComplete"] = s.Complete
+	reply["archiveAppend"] = s.Append
 	if s.Complete {
 		// The committed unique row count is authoritative, even with an
 		// older phone or an archive that fitted in the first page.

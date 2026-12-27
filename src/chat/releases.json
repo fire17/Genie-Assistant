@@ -1,5 +1,21 @@
 [
   {
+    "version": 370,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "אפשר להפעיל הודעות קוליות, שמע וסרטוני WhatsApp עד 16 מ״ב במק מקושר עם הרשאה למדיה גדולה. הרשאות קיימות נשמרות."
+      ],
+      "en": [
+        "Play WhatsApp voice notes, audio and video up to 16 MiB on a linked Mac with larger media access. Existing permissions stay unchanged."
+      ]
+    }
+  },
+  {
     "version": 369,
     "stage": "development",
     "title": {
