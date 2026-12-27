@@ -46,6 +46,15 @@ struct ChatHistory {
         let loaded = Set(existing.map(\.id))
         return posts.filter{!loaded.contains($0.id)} + existing
     }
+    // A reader can reach the very last page (cursor nil) just before a
+    // new text arrives. Preserve that earlier prefix even in this case.
+    static func reconcile(current:[Post], incoming:[Post], atHead:Bool, previous:String?, next:String?) -> (posts:[Post],cursor:String?) {
+        guard atHead, let first=incoming.first, let index=current.firstIndex(where:{$0.id==first.id}),index>0 else {
+            return (incoming,next)
+        }
+        let latest=Set(incoming.map(\.id))
+        return (current[..<index].filter{!latest.contains($0.id)}+incoming,previous)
+    }
 
 }
 
@@ -58,20 +67,37 @@ extension Genie {
         let extending = append && history.listQuery==term && rev==history.revision
         if extending && history.more==nil {return}
         if !force && !append && !history.failed && rev==history.revision && term==history.listQuery {return}
-        let offset = extending ? (history.more ?? 0):0
         let job = UUID()
         history.listJob = job
         history.fetching = true
         defer {if history.listJob == job {history.fetching = false}}
-        let reply = await phone.ask(Command("phone.archiveList",text:String(term.prefix(256)),id:grant,offset:offset))
-        guard job==history.listJob, grant==inboxGrant, device.snapshotGrant==grant,
-              term==query, !Task.isCancelled else {return}
-        let at = Date(timeIntervalSince1970:(reply.archiveAt ?? device.archiveAt ?? 0)/1000)
+        // An incoming page can move chats to the front. Refresh as far as
+        // the reader had scrolled, publishing one coherent window. Never
+        // join offsets across two revisions, or shrink to the first page
+        // while the user is in the middle of a conversation.
+        var window=history
+        let depth=window.listQuery==term ? window.list.rows.count:0
+        var offset = extending ? (window.more ?? 0):0
+        var expected:String?=extending ? rev:nil
         do {
-            let page = try ChatHistory.page(reply:reply,grant:grant,epoch:epoch,at:at)
-            guard let actual=reply.archiveRev else {return}
-            if extending && rev != actual {return} // re-read from the new head on the next poll
-            try history.acceptList(page,offset:offset,rev:actual)
+            while true {
+                let reply = await phone.ask(Command("phone.archiveList",text:String(term.prefix(256)),id:grant,offset:offset))
+                guard job==history.listJob, grant==inboxGrant, device.snapshotGrant==grant,
+                      epoch==device.archiveEpoch, term==query, !Task.isCancelled else {return}
+                let at = Date(timeIntervalSince1970:(reply.archiveAt ?? device.archiveAt ?? 0)/1000)
+                let page = try ChatHistory.page(reply:reply,grant:grant,epoch:epoch,at:at)
+                guard let actual=reply.archiveRev else {return}
+                if let expected, expected != actual {return}
+                try window.acceptList(page,offset:offset,rev:actual)
+                guard !extending, let next=window.more, next<depth else {break}
+                expected=actual
+                offset=next
+            }
+            // Only replace list state. A concurrent thread load owns its
+            // own cursor and may have completed while we were reading.
+            history.list=window.list
+            history.revision=window.revision
+            history.more=window.more
             history.listQuery = term
             history.failed = false
             applyInbox(history.list,preserveThread:true)
@@ -103,18 +129,11 @@ extension Genie {
                 return
             }
             let pagePosts=try ChatHistory.thread(page,id:id,before:cursor,existing:recent)
-            // The epoch changes before a replacement. Within an epoch the
-            // worker only appends, so preserve older pages if they overlap.
-            let preserve = cursor == nil && history.cursor != nil && recent.count > pagePosts.count &&
-                pagePosts.first.map {first in recent.contains(where:{$0.id==first.id})} == true
-            if preserve {
-                let latest = Set(pagePosts.map(\.id))
-                recent = recent.filter{!latest.contains($0.id)} + pagePosts
-            } else {
-                recent = pagePosts
-                history.cursor=page.more ? page.next:nil
-                hasHistory=page.more
-            }
+            let joined=ChatHistory.reconcile(current:recent,incoming:pagePosts,
+                atHead:cursor==nil && page.more,previous:history.cursor,next:page.next)
+            recent=joined.posts
+            history.cursor=joined.cursor
+            hasHistory=joined.cursor != nil
             history.failed=false
         } catch {
             history.failed=true

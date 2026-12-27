@@ -5082,10 +5082,10 @@
             {
               "id": "R-MAC-NATIVE",
               "request": "Make Genie a native Mac app with an independent first run, branded two-pane inbox, keyboard controls and local use without a phone.",
-              "progress": 75,
+              "progress": 78,
               "quality": "test",
               "priority": 0,
-              "note": "Locally signed Mac app reopened the existing paired inbox without another scan or Mac sync button. Native English and Hebrew render checks passed. A real authorized archive and independent messaging session remain to verify."
+              "note": "Signed native Mac client retained pairing and immediately showed a populated two-pane inbox after a normal quit and reopen, with the same saved totals and no manual sync step. Hebrew and English UI passed. Independent live messaging and wider platform qualification remain."
             },
             {
               "id": "R-MAC-SOURCES",
@@ -5144,10 +5144,10 @@
             {
               "id": "R-MAC-DATA",
               "request": "Synchronize the complete authorized aggregation securely and efficiently, including multi-number contacts, drafts, pin order, archives, lists, conversation history and permitted attachments.",
-              "progress": 34,
+              "progress": 41,
               "quality": "test",
               "priority": 0,
-              "note": "Android and Mac now page eligible WhatsApp text history into encrypted storage. Synthetic Swift, Kotlin and Java transport exercised upload, replay, offline list and thread reads and removal. Checked generation changes, search, pagination and deduplication. Other sources, media, full contacts, drafts and list convergence remain."
+              "note": "Physical Android to Mac WhatsApp text import reached Saved on Mac. Saved totals survived a normal app quit and signed Mac update. Name search, paging and scope invalidation passed in native synthetic checks. Other connectors, media, contacts, lists, drafts and complete reconciliation remain."
             },
             {
               "id": "R-MAC-DISTRIBUTION",
@@ -5196,10 +5196,10 @@
             {
               "id": "R-CONNECTION-SETUP",
               "request": "After confirming a personal device, open the inbox promptly, reuse authorized local sessions, prepare supported services concurrently, and surface only required additional provider steps.",
-              "progress": 74,
+              "progress": 76,
               "quality": "test",
               "priority": 0,
-              "note": "On new personal links, approved basic layout sync and eligible Android WhatsApp text transfer start from pairing. An existing chat link upgrades on Android only. Previously authorized Mac providers restore independently. Native pairing tests cover both choices. A real Mac upgrade retained pairing. Additional provider enrollment and real phone sync remain."
+              "note": "Existing pairing retained through two signed Mac upgrades. Authorized Android history arrived automatically without another Mac approval. Synthetic tests cover profile plus basic settings on fresh personal pairing. Must still verify fresh enrollment on hardware, provider account setup and direct messaging with the phone off."
             },
             {
               "id": "R-CONNECTION-ANDROID-REPORT",
@@ -5220,18 +5220,18 @@
             {
               "id": "R-ANDROID-HISTORY",
               "request": "Bring the entire available WhatsApp text history from Android to the personal Mac on approved pairing. Show recent conversations first, automatically continue older pages and recover interrupted transfers.",
-              "progress": 92,
+              "progress": 95,
               "quality": "test",
-              "priority": 1,
-              "note": "The approved Android exporter has no overall chat or message count cap. It sends pinned and recent chats first, resumes from persisted cursors and refreshes unread counts, pins, favorites, archive choices and late contact names for exported chats without sending text again. Ten synthetic Android packets passed Mac ingestion, restart, repeated-page, append, offline and removal checks across 235 chats. Android metadata tests cover restricted chats and late names. On paired hardware with Android 340, the Mac began receiving chats automatically and the transfer progressed without further action on the Mac. Complete convergence, interruption recovery and post-disconnect access still need hardware verification. Media, provider history missing on the phone, protected entries and text above 16 KiB are outside this transfer."
+              "priority": 0,
+              "note": "An approved primary Android phone delivered eligible WhatsApp text to a paired Mac with no further Mac action. Saved totals matched on Mac relaunch. Synthetic cases cover retry, append, replay, contact and unread updates, privacy reset and removal. Need long interruption with a real phone and source-to-copy reconciliation. Excludes unavailable provider history, media, protected entries and messages above 16 KiB."
             },
             {
               "id": "R-CONNECTION-CONTINUITY",
               "request": "Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.",
-              "progress": 65,
+              "progress": 69,
               "quality": "test",
               "priority": 0,
-              "note": "Offline history and provider sessions have separate lifetimes. Reconnect, interrupted transfer, idempotence and scope checks passed on synthetic traffic. Physical phone installation confirmed for the initial history path. Need real activation, disconnected send and receive, drafts and media reconciliation."
+              "note": "Real transfer completed. Saved inbox totals matched after closing and reopening the Mac app. On incoming pages the UI refreshes the loaded conversation window and retains overlapping earlier texts. Offline reads, restart, retry, scope and revocation checked with synthetic traffic. Live provider independence, physical interruption recovery and draft reconciliation remain."
             },
             {
               "id": "R-CONNECTION-NETWORK",
@@ -5252,10 +5252,10 @@
             {
               "id": "R-MAC-ARCHIVE-WIRE",
               "request": "Read available WhatsApp text history from the approved Android phone on a personal Mac. Start with the first page, resume interrupted transfers, add older or newer messages, and keep local history available offline until revoked.",
-              "progress": 91,
+              "progress": 95,
               "quality": "test",
-              "priority": 1,
-              "note": "Native Mac storage seals messages, labels, timestamps and resume state under a per-grant key. Pages have size and item limits with no total row cap. Synthetic sender checks across restarts covered 235 chats, 489 messages, duplicate retries, append and privacy resets. Local checks covered search, paging, tamper rejection and revocation. Verify paired hardware, live metadata changes and large histories. Attachments and provider sign-in remain separate."
+              "priority": 0,
+              "note": "Encrypted per-grant pages and resume state handled a real phone transfer through completion. Mac restart retained totals. Synthetic replay, new messages, privacy resets, interrupted transfer and offline reads passed. Further physical checks remain for revocation while offline and recovery across interrupted writes."
             },
             {
               "id": "R-MAC-PERSONAL-APPROVAL",

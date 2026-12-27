@@ -175,6 +175,13 @@ import CryptoKit
         first.next="a"
         let older=try! ChatHistory.thread(first,id:id,before:"b",existing:[copy.posts[id]!.last!])
         precondition(older.map(\.id)==["a","b"])
+        let head=Array(older.suffix(1))
+        let keep=ChatHistory.reconcile(current:older,incoming:head,atHead:true,previous:nil,next:"b")
+        precondition(keep.posts.map(\.id)==["a","b"] && keep.cursor==nil)
+        let middle=ChatHistory.reconcile(current:older,incoming:head,atHead:true,previous:"a",next:"b")
+        precondition(middle.posts.count==2 && middle.cursor=="a")
+        let reset=ChatHistory.reconcile(current:older,incoming:head,atHead:false,previous:nil,next:nil)
+        precondition(reset.posts.count==1 && reset.cursor==nil)
         precondition((try? ChatHistory.thread(first,id:id,before:"a",existing:older))==nil)
         precondition((try? ChatHistory.thread(first,id:"other",before:nil,existing:[]))==nil)
         try! pages.acceptList(PhoneInbox(),offset:0,rev:"3")
