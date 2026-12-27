@@ -131,7 +131,10 @@ function phoneMagicPort(s,design){
    return
   }
   if(type==='started'){notify({type:'ready'});deviceStatus();phoneToast('Live 1.1 · Codex')}
-  else if(type==='end'){
+  else if(type==='status'&&value==='renewing'){
+   cancel();spoken=tail='';ended=false;deviceInput=deviceOutput=0;sharing("off")
+   phoneToast(stage.dir==='rtl'?'מחדשים חיבור…':'Reconnecting…')
+  }else if(type==='end'){
    stop()
    if(value){
     const he=stage.dir==='rtl'

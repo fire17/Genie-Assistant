@@ -212,10 +212,17 @@ final class DeviceDevLive implements PhoneProviders.DevListener {
         if("end".equals(type)||"fault".equals(type)){
             stop("end".equals(type)&&("".equals(data)||"stopped".equals(data))?"stopped":"failed",data);return;
         }
+        if("status".equals(type)&&"renewing".equals(data)){
+            if(ending){stop("stopped");return;}
+            main.removeCallbacks(flush);captionPosted=false;
+            caption=replyCaption="";speechStart=0;
+            DeviceDev.reportLive(lease,"connecting","none");
+            send(owner,key,"renewing","",0);return;
+        }
         if("started".equals(type)){
             requested=data==null||data.isEmpty();
             DeviceDev.reportLive(lease,"listening","none");
-            listening=true;purgeCaptions();checkMedia();
+            if(!listening){listening=true;purgeCaptions();checkMedia();}
             String model=requested?"":data.startsWith("gpt-live-1.1")?"Live 1.1":"Live 1.2";
             send(owner,key,requested?"listening-requested":"listening",model,0);
             send(owner,key,"audio",audio.state(),0);

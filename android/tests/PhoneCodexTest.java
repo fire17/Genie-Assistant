@@ -478,6 +478,31 @@ public final class PhoneCodexTest {
                 &&w.sent("thread/realtime/stop").getString("threadId").equals(THREAD));
             check(!w.output.toString("UTF-8").contains("turn/start"));
         }
+        // Only completed pairs enter a renewed ephemeral session. No pending
+        // question, audio, tool ticket, startup context or replay operation.
+        PhoneCodexProtocol.Live first=new PhoneCodexProtocol.Live();
+        Wire previous=new Wire().prepare().recheck(limits()).result(obj())
+            .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)));
+        for(int i=0;i<6;i++){
+            previous.packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","user","text","שאלה "+i)))
+                .packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","assistant","text","Answer "+i)));
+        }
+        previous.packet(event("thread/realtime/transcript/done",obj("threadId",THREAD,"role","user","text","unsent")))
+            .packet(event("thread/realtime/error",obj("threadId",THREAD,"code","session_expired")));
+        blocked("live-link",()->previous.server().live(owner(),CWD,"gpt-live-1.1",sdp,"",first,(k,v)->{}));
+        PhoneCodexProtocol.Live followed=new PhoneCodexProtocol.Live();
+        followed.continueFrom(first);
+        check(followed.reserveReplay()==null);
+        Wire next=new Wire().prepare().recheck(limits()).result(obj())
+            .packet(event("thread/realtime/sdp",obj("threadId",THREAD,"sdp",sdp)))
+            .packet(event("thread/realtime/closed",obj("threadId",THREAD)));
+        next.server().live(owner(),CWD,"gpt-live-1.1",sdp,"",followed,(k,v)->{});
+        JSONArray history=next.sent("thread/realtime/start").getJSONArray("initialItems");
+        check(history.length()==8&&"שאלה 3".equals(history.getJSONObject(2).getString("text"))
+            &&"Answer 5".equals(history.getJSONObject(7).getString("text"))
+            &&"assistant".equals(history.getJSONObject(7).getString("role")));
+        check(!next.output.toString("UTF-8").contains("unsent")&&!next.output.toString("UTF-8").contains("appendSpeech"));
+
         // A single key-only recovery request can only repeat the most recent
         // complete reply, verbatim. An echo must not generate another recovery.
         String exact="  מיאו!\nMeow 😺  ";

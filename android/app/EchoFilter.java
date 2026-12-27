@@ -17,6 +17,12 @@ final class EchoFilter {
     private double recentGain,reflectionGain;
     private int reflectionOffset;
 
+    // Android reports a wrapping unsigned 32-bit sample count. Only an
+    // explicit flush resets our epoch. A small backwards jump is a stale read.
+    static long playbackHead(long previous,int value){
+        long delta=(Integer.toUnsignedLong(value)-previous)&0xffffffffL;
+        return delta<0x80000000L?previous+delta:previous;
+    }
     void write(short[] pcm,int start,int count){
         for(int i=start;i<start+count;i++){
             short sample=pcm[i];

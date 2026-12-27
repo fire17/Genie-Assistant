@@ -579,6 +579,32 @@ final class PhoneCodexProtocol {
         private PhoneCodexProtocol server;
         private String thread;
         boolean stopped(){return stopped;}
+        // Only pairs of completed turns from this foreground call may continue.
+        // No audio, pending prompts, reservations, tool grants or execution IDs.
+        private final ArrayDeque<String> dialogue=new ArrayDeque<>();
+        private String question;
+        private volatile boolean waitForSpeech;
+        String binding;
+        void continueFrom(Live previous){
+            synchronized(previous.replies){
+                dialogue.addAll(previous.dialogue);
+                binding=previous.binding;
+                waitForSpeech=true;
+            }
+        }
+        void speechStarted(){waitForSpeech=false;}
+        private JSONArray history(String persona)throws Exception {
+            JSONArray items=new JSONArray().put(obj("role","developer","text",persona));
+            if(!dialogue.isEmpty()){
+                items.put(obj("role","developer","text","Previous completed dialogue, for context only. Wait for new speech. Never repeat a response or perform a previous action."));
+                boolean user=true;
+                for(String text:dialogue){
+                    items.put(obj("role",user?"user":"assistant","text",text));
+                    user=!user;
+                }
+            }
+            return items;
+        }
         // Only a complete reply from this accepted, answered thread can be spoken.
         // The ticket carries no text and a queued write cannot cross a turn boundary.
         private final Object replies=new Object();
@@ -591,7 +617,7 @@ final class PhoneCodexProtocol {
         private int speechId=Integer.MAX_VALUE-1; // Never collide with start or stop.
         void cancel(){
             stopped=true;
-            synchronized(replies){ticket=null;reply=null;}
+            synchronized(replies){ticket=null;reply=null;question=null;}
         }
         void interruptReplay(){
             // A newer complete reply may already have arrived on the reader
@@ -609,9 +635,19 @@ final class PhoneCodexProtocol {
             synchronized(replies){
                 ticket=null;reply=null;
                 if(stopped)return;
-                if(!assistant){pendingSpeech=0;if(!text.trim().isEmpty())waitForUser=false;return;}
-                if(!done||waitForUser||text.length()>1600||text.trim().isEmpty()
+                if(!assistant){
+                    pendingSpeech=0;if(!text.trim().isEmpty())waitForUser=false;
+                    question=done?cleanText(text,800):null;
+                    return;
+                }
+                if(!done)return;
+                String user=question;question=null;
+                if(waitForUser||text.length()>1600||text.trim().isEmpty()
                         ||!StandardCharsets.UTF_8.newEncoder().canEncode(text))return;
+                if(user!=null&&!user.isEmpty()&&text.length()<=1200){
+                    if(dialogue.size()>=6){dialogue.removeFirst();dialogue.removeFirst();}
+                    dialogue.addLast(user);dialogue.addLast(text);
+                }
                 received=System.nanoTime();reply=text;
             }
         }
@@ -690,6 +726,8 @@ final class PhoneCodexProtocol {
             event.optString("error","")).toLowerCase(Locale.ROOT);
         if(detail.contains("rate_limit")||detail.contains("rate limit")||detail.contains("too many requests")
                 ||detail.contains("quota")||detail.contains("429"))return "limit";
+        if(detail.contains("session_expired")||detail.contains("session expired")||
+                detail.contains("session_duration_exceeded")||detail.contains("session_time_limit_exceeded"))return "live-link";
         if(detail.contains("model")&&(detail.contains("not found")||detail.contains("not_found")||
                 detail.contains("unsupported")||detail.contains("not supported")||detail.contains("invalid")
                 ||detail.contains("unavailable")||detail.contains("access")))return "live-model";
@@ -1229,7 +1267,7 @@ final class PhoneCodexProtocol {
         String thread=checkedThread(info,owner,false,"","");
         JSONObject params=obj("threadId",thread,"version","v3","outputModality","audio",
             "transport",obj("type","webrtc","sdp",offer),"prompt",persona,
-            "initialItems",new JSONArray().put(obj("role","developer","text",persona)),
+            "initialItems",state.history(persona),
             "includeStartupContext",false,"clientManagedHandoffs",false,"flushTranscriptTailOnSessionEnd",false);
         String sessionId=null;
         if(dev!=null){
@@ -1279,11 +1317,14 @@ final class PhoneCodexProtocol {
                         !sessionId.equals(p.opt("realtimeSessionId")))continue;
                 switch(method){
                     case "thread/realtime/itemAdded":
-                        if(actions!=null&&accepted&&answered){
+                        if(actions!=null&&accepted&&answered&&!state.waitForSpeech){
                             JSONObject item=p.optJSONObject("item");
                             if(!"handoff_request".equals(string(item,"type")))break;
                             String ref=string(item,"handoff_id");
                             if(ref.isEmpty()||ref.length()>128||requests.size()>=512||!requests.add(ref))break;
+                            // Move to a clean transport in a quiet gap before
+                            // the immutable replay ledger fills. Never evict IDs.
+                            if(requests.size()==480)sink.event("rotate","");
                             actions.start(string(item,"input_transcript"));
                         }
                         break;
@@ -1315,9 +1356,13 @@ final class PhoneCodexProtocol {
                         }
                         break;
                     case "thread/realtime/closed":
-                        require(accepted&&answered,"live-closed");return;
+                        require(accepted&&answered,"live-closed");
+                        String reason=string(p,"reason");
+                        if(!reason.isEmpty()&&!reason.matches("completed|normal|server_closed|connection_lost"))
+                            throw new Blocked(liveFailure(obj("code",reason),"live-session"));
+                        return;
                     case "thread/realtime/error":
-                        throw new Blocked(liveFailure(p,answered?"live-link":"live-session"));
+                        throw new Blocked(liveFailure(p,"live-session"));
                 }
             }
         }finally{state.finish();}

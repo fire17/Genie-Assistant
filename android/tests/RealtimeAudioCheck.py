@@ -42,10 +42,10 @@ SHIMS = {
         public Request build(){if(headers!=1)throw new AssertionError();return new Request(endpoint);}
     }}""",
     "okhttp3.WebSocket": """public class WebSocket {
-        public int sent;
-        public boolean send(String s){sent++;return true;}
+        public int sent,cancelled; public java.util.List<String> data=new java.util.ArrayList<>();
+        public boolean send(String s){sent++;data.add(s);return true;}
         public long queueSize(){return 0;}
-        public void cancel(){}
+        public void cancel(){cancelled++;}
     }""",
     "okhttp3.WebSocketListener": """public class WebSocketListener {
         public void onOpen(WebSocket ws,Response r){}
@@ -60,7 +60,7 @@ SHIMS = {
             public Builder pingInterval(int n,java.util.concurrent.TimeUnit unit){return this;}
             public OkHttpClient build(){return new OkHttpClient();}
         }
-        public WebSocket newWebSocket(Request r,WebSocketListener w){throw new AssertionError();}
+        public WebSocket newWebSocket(Request r,WebSocketListener w){return new WebSocket();}
     }"""
 }
 
@@ -68,7 +68,7 @@ if __name__ == "__main__":
     deps = runpy.run_path(str(ROOT / "test-friend-native.py"))
     with tempfile.TemporaryDirectory() as tmp:
         jar = deps["dependency"](deps["DESKTOP"][1], Path(tmp), "--ci" in sys.argv)
-        files = [ROOT / "app" / (name + ".java") for name in ("Realtime","EchoFilter","OpeningAudio","AssistantLine","CodexLineSession")]
+        files = [ROOT / "app" / (name + ".java") for name in ("Realtime","VoiceTurns","EchoFilter","OpeningAudio","LineContinuity","AssistantLine","CodexLineSession")]
         for name, source in SHIMS.items():
             package, cls = name.rsplit(".",1)
             path = Path(tmp) / (cls + ".java")

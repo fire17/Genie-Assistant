@@ -1,5 +1,21 @@
 [
   {
+    "version": 382,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "שיחות ארוכות ב־Live ובקו הקולי עם חידוש חיבור בהפוגות ושמירת ההשתקה"
+      ],
+      "en": [
+        "Keep Live and assistant calls going with quiet-gap renewals and mute preserved"
+      ]
+    }
+  },
+  {
     "version": 381,
     "stage": "development",
     "title": {

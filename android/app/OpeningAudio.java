@@ -29,7 +29,7 @@ final class OpeningAudio implements AutoCloseable {
         if(start==end)clear();
         return true;
     }
-    private void clear(){
+    void clear(){
         if(buffer!=null)Arrays.fill(buffer,(byte)0);
         buffer=null;start=end=0;
     }

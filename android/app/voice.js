@@ -122,6 +122,11 @@ window.deviceEvent=(type,data)=>{
    return
  }
  if(s.direct){
+   if(type==='lineConnection'){
+     const he=stage.dir==='rtl';
+     return phoneToast(data==='resumed'?(he?'החיבור חזר. אפשר לדבר.':'Reconnected. You can speak now.'):
+       (he?'מחדשים חיבור. הדיבור מושהה.':'Reconnecting. Voice paused.'))
+   }
    if(type==='failure')return failDevice(data);
    if(type==='duplex'){
      const [input,output]=data.split(',').map(Number);

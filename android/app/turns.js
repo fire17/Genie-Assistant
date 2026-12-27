@@ -35,6 +35,12 @@ function deviceTurns(control,notify,interrupt,checkSpeech=false){
   event(next.event,true)
  }
  function event(e,checked=false){
+  if(e.type==='line.reset'&&!writer.active){
+   clearTimeout(pendingClock?.timeout);pendingClock=null;
+   clearTimeout(waiting?.timer);waiting=null;
+   turn=pending=0;active=speaking=authorized=discard=false;
+   language=heard='';interrupt();notify({type:'done'});return
+  }
   if(writer.active){
    if(e.type==='input_audio_buffer.speech_started')interrupt();
    return writer.event(e)

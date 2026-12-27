@@ -18,6 +18,16 @@ final class Realtime extends WebSocketListener {
     private final Context context;
     private boolean capturing;
     private boolean external,directAccount,missingRegion;
+    private final AssistantLine account=new AssistantLine();
+    private final LineContinuity continuity=new LineContinuity();
+    private WebSocket spare;
+    private boolean spareModel,prepared;
+    private volatile boolean recovering;
+    private long spareRenewAt,attemptUntil,retryAt,stableAt;
+    private volatile long micQuietAfter;
+    private int retries;
+    private volatile int attempt;
+    private volatile boolean preparing;
     private String committedItem="";
     private volatile int playState;
     synchronized void prime(){
@@ -75,7 +85,7 @@ final class Realtime extends WebSocketListener {
                 if(external){
                     // The sealed local session holds the existing Android tool
                     // policy. Do not send a personal login to its provisioned URL.
-                    try{req=AssistantLine.direct(context,()->!stopped);}
+                    try{req=account.direct(context,()->!stopped);}
                     catch(Exception blocked){
                         String reason=blocked.getMessage();
                         if("voice_login".equals(reason)||"voice_runtime".equals(reason)||"voice_plan".equals(reason)
@@ -97,21 +107,133 @@ final class Realtime extends WebSocketListener {
         stopped=true;visual=null;heardItem="";pointerBudget=0;
         if(layoutInputs!=null)layoutInputs.clear();
         if(layoutMode)silence();
+        discardSpare();
+        continuity.clear();
         if(socket!=null)socket.cancel();
+        socket=null;ready=false;
     }
     private synchronized void fail(String code){
         if(stopped)return;
         if(external&&code.startsWith("voice_"))DebugStory.event(code);
         stop();ui.accept("failure",code);
     }
-    @Override public void onFailure(WebSocket ws,Throwable err,Response res){
-        fail(res!=null&&(res.code()==401||res.code()==403)?(directAccount?"voice_account":"auth"):
+    private static long now(){return TimeUnit.NANOSECONDS.toMillis(System.nanoTime());}
+    private boolean renewable(){
+        return !stopped&&external&&directAccount&&!layoutMode&&!writing&&!finishing;
+    }
+    private void discardSpare(){
+        attempt++;
+        attemptUntil=0;
+        prepared=spareModel=false;
+        WebSocket other=spare;
+        spare=null;
+        if(other!=null)other.cancel();
+    }
+    private void retry(long t,String reason){
+        discardSpare();
+        if(!recovering){
+            // Failed warm-up cannot interrupt a healthy connection.
+            retryAt=t+15_000;
+            DebugStory.event("line_deferred");
+            return;
+        }
+        if(!"connection".equals(reason)||++retries>4){fail(reason);return;}
+        retryAt=t+(250L<<retries);
+    }
+    private static boolean expired(JSONObject error){
+        String code=error==null?"":error.optString("code");
+        return "session_expired".equals(code)||"session_duration_exceeded".equals(code)
+            ||"session_time_limit_exceeded".equals(code);
+    }
+    private void lost(WebSocket ws,String reason){
+        if(stopped||ws==null)return;
+        if(ws==spare){retry(now(),reason);return;}
+        if(ws!=socket)return;
+        if(!ready||!renewable()||!"connection".equals(reason)){fail(reason);return;}
+        long t=now();
+        if(t>=stableAt)retries=0;
+        else if(++retries>4){fail(reason);return;}
+        socket=null;ready=false;recovering=true;retryAt=t;
+        if(preparing&&attemptUntil==0)attemptUntil=t+24_000;
+        ws.cancel();
+        // A disconnected turn has unknown delivery. Never replay it, its
+        // tool result or a fragment of its audio to the next connection.
+        silence();resetTurn(t);
+        ui.accept("lineConnection","recovering");
+        DebugStory.event("line_recover");
+        renew(t);
+    }
+    private void resetTurn(long t){
+        continuity.reset(t);committedItem=heardItem="";pointerBudget=playState=0;
+        missingRegion=requested=false;
+        ui.accept("realtime","{\"type\":\"line.reset\"}");
+    }
+    // Driven by the existing audio clock. No idle service or extra wakeups.
+    // Only one socket ever receives the microphone. A spare is silent until
+    // verified, a reply has drained and no tool or human turn is outstanding.
+    private synchronized void renew(long t){
+        if(!renewable()||!ready&&!recovering)return;
+        if(attemptUntil!=0&&t>=attemptUntil){
+            if(preparing&&recovering)fail("timeout");
+            else retry(t,"connection");
+            return;
+        }
+        if(prepared){
+            if(!recovering&&(t<micQuietAfter||!continuity.idle(t)||audio.remainingMs()>0))return;
+            try{
+                if(!continuity.restore(spare)){retry(t,"connection");return;}
+            }catch(Exception invalid){retry(t,"configuration");return;}
+            WebSocket old=socket;
+            socket=spare;spare=null;discardSpare();
+            continuity.renewAt=spareRenewAt;
+            model=true;stableAt=t+30_000;
+            if(!recovering)resetTurn(t);
+            else ui.accept("lineConnection","resumed");
+            ready=true;recovering=false;
+            if(old!=null)old.cancel();
+            DebugStory.event("line_resumed");
+            return;
+        }
+        if(preparing||attemptUntil!=0||t<retryAt||!recovering&&(t<continuity.renewAt||
+           !continuity.idle(t)||audio.remainingMs()>0))return;
+        attemptUntil=t+24_000;
+        int id=++attempt;
+        preparing=true;
+        DebugStory.event("line_prepare");
+        new Thread(()->{
+            try{
+                Request request=account.direct(context,()->!stopped&&attempt==id);
+                synchronized(this){
+                    if(id!=attempt||!renewable())return;
+                    if(request==null){retry(now(),"voice_account");return;}
+                    spare=client.newWebSocket(request,this);
+                }
+            }catch(Exception failure){
+                synchronized(this){
+                    if(stopped||id!=attempt)return;
+                    String reason=failure.getMessage();
+                    if("limit".equals(reason)||"credits".equals(reason)||"subscription".equals(reason))
+                        retry(now(),"voice_limit");
+                    else if("voice_login".equals(reason)||"account".equals(reason)||"consent".equals(reason)
+                        ||"unsafe".equals(reason)||"signin".equals(reason))retry(now(),"voice_account");
+                    else retry(now(),"connection");
+                }
+            }finally{preparing=false;}
+        },"GenieRenew").start();
+    }
+    @Override public synchronized void onFailure(WebSocket ws,Throwable err,Response res){
+        lost(ws,res!=null&&(res.code()==401||res.code()==403)?(directAccount?"voice_account":"auth"):
             external&&res!=null&&res.code()==429?"voice_limit":"connection");
     }
-    @Override public void onClosing(WebSocket ws,int code,String reason){fail("connection");}
-    @Override public void onOpen(WebSocket ws,Response response){
-        try{ws.send(new JSONObject().put("type","session.update").put("session",session).toString());}
-        catch(Exception e){fail("configuration");}
+    @Override public synchronized void onClosing(WebSocket ws,int code,String reason){
+        lost(ws,code==1008||code==4001||code==4003?"service":"connection");
+    }
+    @Override public synchronized void onOpen(WebSocket ws,Response response){
+        if(stopped||ws!=socket&&ws!=spare)return;
+        try{
+            if(!ws.send(new JSONObject().put("type","session.update").put("session",session).toString()))
+                lost(ws,"connection");
+        }catch(Exception e){lost(ws,"configuration");}
     }
     private String voiceFailure(JSONObject error){
         String code=error==null?"":error.optString("code");
@@ -123,30 +245,40 @@ final class Realtime extends WebSocketListener {
         return ready?"voice_reply":"voice_setup";
     }
     @Override public synchronized void onMessage(WebSocket ws,String raw){
-        if(stopped)return;
+        if(stopped||ws==null||ws!=socket&&ws!=spare)return;
+        boolean warming=ws==spare;
         try {
             JSONObject evt=new JSONObject(raw);
             String type=evt.getString("type");
             if(type.equals("session.created")||type.equals("session.updated")){
                 JSONObject info=evt.getJSONObject("session");
                 if(info.has("model")){
-                    model="gpt-realtime-2.1".equals(info.getString("model"));
-                    if(!model){fail("model");return;}
+                    if(!"gpt-realtime-2.1".equals(info.getString("model"))){lost(ws,"model");return;}
+                    if(warming)spareModel=true;else model=true;
                 }
-                if(!ready&&type.equals("session.updated")){
+                if((warming?!prepared:!ready)&&type.equals("session.updated")){
                     JSONObject vad=info.getJSONObject("audio").getJSONObject("input").getJSONObject("turn_detection");
-                    if(!model||!vad.getString("type").equals("server_vad")||vad.getBoolean("create_response")
-                         ||vad.getBoolean("interrupt_response")){fail("configuration");return;}
+                    if(!(warming?spareModel:model)||!vad.getString("type").equals("server_vad")||vad.getBoolean("create_response")
+                         ||vad.getBoolean("interrupt_response")){lost(ws,"configuration");return;}
+                    long t=now(),due=LineContinuity.deadline(info,System.currentTimeMillis(),t);
+                    if(warming){spareRenewAt=due;prepared=true;renew(t);return;}
+                    stableAt=t+30_000;continuity.renewAt=due;
                     ready=true;ui.accept("J","{\"type\":\"ready\"}");
                 }
+            }else if(warming){
+                if(type.equals("error"))retry(now(),voiceFailure(evt.optJSONObject("error")));
+            }else if(type.equals("session.expired")&&renewable()){
+                lost(ws,"connection");
             }else if(type.equals("error")){
                 JSONObject error=evt.getJSONObject("error");
+                if(expired(error)&&renewable()){lost(ws,"connection");return;}
                 String code=error.optString("code"),id=error.optString("event_id");
                 if(writing&&(id.startsWith("transcriber_")||id.startsWith("writer_")||id.startsWith("read_"))){
                     ui.accept("realtime",raw);
                 }else if(!"response_cancel_not_active".equals(code))fail(external&&!writing?voiceFailure(error):"service");
             }else if(ready){
                 if(external&&!writing&&!layoutMode){
+                    if(directAccount)continuity.observe(type,evt,now());
                     if(type.equals("conversation.item.input_audio_transcription.failed")){
                         if(!committedItem.isEmpty()&&committedItem.equals(inputId(evt)))
                             missingRegion="voice_region".equals(voiceFailure(evt.optJSONObject("error")));
@@ -159,7 +291,9 @@ final class Realtime extends WebSocketListener {
                         JSONObject response=evt.getJSONObject("response");
                         if("failed".equals(response.optString("status"))){
                             JSONObject details=response.optJSONObject("status_details");
-                            fail(voiceFailure(details==null?null:details.optJSONObject("error")));
+                            JSONObject error=details==null?null:details.optJSONObject("error");
+                            if(expired(error)&&renewable())lost(ws,"connection");
+                            else fail(voiceFailure(error));
                             return;
                         }
                         if("completed".equals(response.optString("status"))){committedItem="";missingRegion=false;}
@@ -240,7 +374,7 @@ final class Realtime extends WebSocketListener {
                     ui.accept("realtime",raw);
                 }
             }
-        }catch(Exception e){fail("configuration");}
+        }catch(Exception e){lost(ws,"configuration");}
     }
     private static String inputId(JSONObject event){
         Object id=event.opt("item_id");
@@ -282,7 +416,7 @@ final class Realtime extends WebSocketListener {
         input.put("transcription",transcription);
         JSONObject update=new JSONObject().put("type","realtime")
             .put("audio",new JSONObject().put("input",input));
-        if(!writing){writing=true;silence();}
+        if(!writing){writing=true;discardSpare();continuity.clear();silence();}
         socket.send(new JSONObject().put("type","session.update").put("event_id",request.getString("event_id"))
             .put("session",update).toString());
     }
@@ -332,7 +466,7 @@ final class Realtime extends WebSocketListener {
                         !"revise_draft".equals(r.getJSONArray("tools").getJSONObject(0).optString("name")))return;
                 }else if(scoped){
                     if(!layoutMode||!layoutPlayback.isEmpty())silence();
-                    layoutMode=true;
+                    discardSpare();continuity.clear();layoutMode=true;
                     layoutTag=layout;layoutResponse="";
                     // A required tool call is a silent planning step. Only
                     // a matching response.created can open the speaker.
@@ -341,6 +475,7 @@ final class Realtime extends WebSocketListener {
                     layoutSpeech=("auto".equals(choice)||"none".equals(choice))&&
                         (!r.has("output_modalities")||(modes!=null&&modes.length()==1&&"audio".equals(modes.opt(0))));
                 }else audio.arm();
+                if(renewable())continuity.requested();
                 requested=true;
             }
             if(type.equals("response.create")||type.equals("response.cancel")||
@@ -348,11 +483,15 @@ final class Realtime extends WebSocketListener {
                 socket.send(text);
         }catch(Exception ignored){}
     }
-    private boolean sendMic(byte[] bytes,int offset,int count){
+    private synchronized boolean sendMic(byte[] bytes,int offset,int count){
         WebSocket ws=socket;
-        return !stopped&&ready&&ws!=null&&ws.queueSize()<=192000&&ws.send(
+        if(stopped||recovering)return true;
+        if(!ready||ws==null||ws.queueSize()>192000)return false;
+        boolean sent=ws.send(
             "{\"type\":\"input_audio_buffer.append\",\"audio\":\""+
             Base64.encodeToString(bytes,offset,count,Base64.NO_WRAP)+"\"}");
+        if(!sent&&renewable()){lost(ws,"connection");return !stopped;}
+        return sent;
     }
     private void microphone(){
         synchronized(AUDIO_OWNER){
@@ -380,6 +519,8 @@ final class Realtime extends WebSocketListener {
                         int sample=pcm[i];power+=sample*sample;
                         frame[2*i]=(byte)sample;frame[2*i+1]=(byte)(sample>>8);
                     }
+                    // Local onset can precede server VAD by a network round trip.
+                    if(external&&power/n>360000)micQuietAfter=now()+600;
                     if(playState==1&&path.speakerLevel>0){
                         playState=2;DebugStory.event("line_play");
                     }
@@ -391,6 +532,8 @@ final class Realtime extends WebSocketListener {
                         ui.accept("duplex",own+","+reply);
                         speaker=0;
                     }
+                    if(external&&tick%10==0)renew(now());
+                    if(recovering){opening.clear();continue;}
                     WebSocket ws=socket;
                     boolean writable=ready&&ws!=null&&ws.queueSize()<128000;
                     if(!opening.push(frame,2*n,writable,send)){fail("connection");return;}

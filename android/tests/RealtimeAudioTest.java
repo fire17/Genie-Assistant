@@ -25,9 +25,11 @@ final class PhoneChatGPT {
 }
 final class PhoneCodex {
     static int attempts;
+    static String binding="synthetic";
     static okhttp3.Request plan;
-    static okhttp3.Request lineRequest(android.content.Context c,java.util.function.BooleanSupplier a){
-        attempts++;return plan;
+    static okhttp3.Request lineRequest(android.content.Context c,java.util.function.BooleanSupplier a,
+            java.util.function.Predicate<String> approved)throws java.io.IOException{
+        attempts++;if(plan!=null&&!approved.test(binding))throw new java.io.IOException("account");return plan;
     }
 }
 final class PhoneLink {JSONObject credentials(){throw new AssertionError();}}
@@ -125,28 +127,39 @@ public final class RealtimeAudioTest {
         catch(java.io.IOException e){check("voice_storage".equals(e.getMessage()),"unsafe home");}
     }
     static void personalRoute()throws Exception{
+        PhoneCodex.attempts=0;
         String url="https://api.openai.com/v1/realtime?model=gpt-realtime-2.1";
         PhoneChatGPT.plan=new okhttp3.Request(url);
         PhoneCodex.plan=new okhttp3.Request(url);
         PhoneChatGPT.fail=true;
-        check(AssistantLine.direct(null,()->true)==PhoneCodex.plan&&PhoneCodex.attempts==1
+        check(new AssistantLine().direct(null,()->true)==PhoneCodex.plan&&PhoneCodex.attempts==1
             &&DebugStory.signals.contains("line_codex"),"prefer connected Codex without opening ChatGPT");
+        AssistantLine fixed=new AssistantLine();
+        fixed.direct(null,()->true);
+        PhoneCodex.binding="unrelated";
+        try{fixed.direct(null,()->true);errors.add("changed owner during renewal");}
+        catch(java.io.IOException expected){check("account".equals(expected.getMessage()),"failed binding");}
+        PhoneCodex.binding="synthetic";
+        PhoneCodex.plan=null;
+        try{fixed.direct(null,()->true);errors.add("switched accounts on loss of original");}
+        catch(java.io.IOException expected){check("account".equals(expected.getMessage()),"unexpected provider");}
+        PhoneCodex.plan=PhoneChatGPT.plan;
         int[] checks={0};
-        try{AssistantLine.direct(null,()->++checks[0]==1);errors.add("late call after stop");}
+        try{new AssistantLine().direct(null,()->++checks[0]==1);errors.add("late call after stop");}
         catch(java.io.IOException expected){check("cancelled".equals(expected.getMessage()),"switched after stop");}
         PhoneChatGPT.fail=false;
         PhoneCodex.plan=new okhttp3.Request(url.replace("api.openai.com","example.invalid"));
-        try{AssistantLine.direct(null,()->true);errors.add("untrusted host");}
+        try{new AssistantLine().direct(null,()->true);errors.add("untrusted host");}
         catch(java.io.IOException expected){check("unsafe".equals(expected.getMessage()),"switched after unsafe url");}
         PhoneCodex.plan=null;
-        check(AssistantLine.direct(null,()->true)==PhoneChatGPT.plan&&DebugStory.signals.contains("line_chatgpt"),
+        check(new AssistantLine().direct(null,()->true)==PhoneChatGPT.plan&&DebugStory.signals.contains("line_chatgpt"),
             "use approved ChatGPT when Codex is absent");
         PhoneChatGPT.fail=true;
-        try{AssistantLine.direct(null,()->true);errors.add("retried failed account");}
+        try{new AssistantLine().direct(null,()->true);errors.add("retried failed account");}
         catch(java.io.IOException expected){check("account".equals(expected.getMessage()),"masked plan error");}
         PhoneChatGPT.fail=false;
         PhoneChatGPT.plan=null;
-        check(AssistantLine.direct(null,()->true)==null,"preserve configured line without either plan");
+        check(new AssistantLine().direct(null,()->true)==null,"preserve configured line without either plan");
     }
     void lateError()throws Exception{
         field("external").set(live,true);
@@ -324,7 +337,108 @@ public final class RealtimeAudioTest {
         check(events.size()==before,"opt in survived a new turn");
         live.stop();
     }
+    private void tick(long ms)throws Exception{
+        java.lang.reflect.Method renew=Realtime.class.getDeclaredMethod("renew",long.class);
+        renew.setAccessible(true);renew.invoke(live,ms);
+    }
+    private WebSocket spare()throws Exception{
+        for(int i=0;i<200;i++){
+            synchronized(live){
+                WebSocket next=(WebSocket)field("spare").get(live);
+                if(next!=null)return next;
+            }
+            Thread.sleep(5);
+        }
+        throw new AssertionError("no replacement socket");
+    }
+    private void acknowledge(WebSocket socket)throws Exception{
+        live.onOpen(socket,null);
+        live.onMessage(socket,new JSONObject().put("type","session.updated")
+            .put("session",field("session").get(live)).toString());
+    }
+    private void personal()throws Exception{
+        PhoneCodex.plan=new okhttp3.Request("https://api.openai.com/v1/realtime?model=gpt-realtime-2.1");
+        field("external").set(live,true);
+        field("directAccount").set(live,true);
+    }
+    private void rollover()throws Exception{
+        personal();
+        LineContinuity state=(LineContinuity)field("continuity").get(live);
+        long t=java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
+        long wall=1234567890000L;
+        check(LineContinuity.deadline(new JSONObject().put("expires_at",wall/1000+3600),wall,t)==t+3480000,
+            "honor reported expiry with lead");
+        state.renewAt=t;
+        tick(t);
+        WebSocket next=spare();
+        event("input_audio_buffer.speech_started",new JSONObject().put("item_id","live"));
+        acknowledge(next);
+        check(ws.cancelled==0&&next.sent==1,"spare interrupted active user or received speech");
+        event("input_audio_buffer.speech_stopped",new JSONObject());
+        event("input_audio_buffer.committed",new JSONObject().put("item_id","live"));
+        live.control(VoiceTurns.CREATE);
+        event("conversation.item.input_audio_transcription.completed",new JSONObject().put("item_id","live").put("transcript","synthetic question"));
+        tick(t+5000);
+        check(ws.cancelled==0,"renewal during pending reply");
+        JSONObject message=new JSONObject().put("type","message").put("role","assistant")
+            .put("content",new JSONArray().put(new JSONObject().put("transcript","synthetic reply")));
+        event("response.done",new JSONObject().put("response",new JSONObject().put("status","completed")
+            .put("output",new JSONArray().put(message))));
+        audio.queued=1;tick(t+7000);check(ws.cancelled==0,"renewal during speaker drain");
+        audio.queued=0;tick(t+8000);
+        check(ws.cancelled==1&&field("socket").get(live)==next&&next.sent==3,"uninterrupted replacement and recent pair");
+        check(next.data.get(1).contains("synthetic question")&&next.data.get(2).contains("synthetic reply")
+            &&!next.data.toString().contains("response.create"),"warm-up replayed an action or lost roles");
+        int before=events.size();
+        live.onClosing(ws,1000,"old");live.onFailure(ws,new Exception(),null);
+        event("input_audio_buffer.committed",new JSONObject().put("item_id","old"));
+        check(events.size()==before,"retired connection still owns call");
+        live.onMessage(next,"{\"type\":\"input_audio_buffer.committed\",\"item_id\":\"fresh\"}");
+        live.control(VoiceTurns.CREATE);
+        check(next.sent==4,"new utterance after renewal was ignored");
+        live.onMessage(next,"{\"type\":\"error\",\"error\":{\"code\":\"session_expired\"}}");
+        WebSocket replacement=spare();
+        check(next.cancelled==1&&!field("ready").getBoolean(live),"expired connection stayed active");
+        acknowledge(replacement);
+        check(field("ready").getBoolean(live)&&replacement.sent==3,"expiry recovery replayed a pending turn");
+        live.onClosing(replacement,1001,"");
+        WebSocket cancelled=spare();
+        live.stop();acknowledge(cancelled);
+        check(cancelled.cancelled==1&&cancelled.sent==0&&!field("ready").getBoolean(live),"resurrected stopped stream");
+    }
+    private static void days()throws Exception{
+        LineContinuity state=new LineContinuity();
+        long t=0;
+        for(int i=0;i<168;i++){
+            t=LineContinuity.deadline(new JSONObject(),0,t);
+            state.reset(t);
+            state.observe("input_audio_buffer.committed",new JSONObject().put("item_id","id"),t);
+            state.requested();
+            state.observe("conversation.item.input_audio_transcription.completed",new JSONObject()
+                .put("item_id","id").put("transcript","line "+i),t);
+            JSONObject item=new JSONObject().put("type","message").put("role","assistant")
+                .put("content",new JSONArray().put(new JSONObject().put("transcript","ok")));
+            state.observe("response.done",new JSONObject().put("response",new JSONObject().put("status","completed")
+                .put("output",new JSONArray().put(item))),t);
+            WebSocket fresh=new WebSocket();
+            check(state.restore(fresh)&&fresh.sent==2*Math.min(i+1,6),"unbounded memory");
+            check(state.idle(t+2000)&&!state.idle(t+10),"quiet point");
+        }
+        check(t>6L*86400000,"short fake clock");
+        state.requested();
+        state.observe("response.done",new JSONObject().put("response",new JSONObject().put("status","completed")
+            .put("output",new JSONArray().put(new JSONObject().put("type","function_call").put("arguments","private")))),t);
+        WebSocket restored=new WebSocket();state.restore(restored);
+        check(!state.idle(t+5000)&&!restored.data.toString().contains("private"),"tool result retained or action interrupted");
+        state.clear();restored=new WebSocket();state.restore(restored);
+        check(restored.sent==0,"call memory retained after clear");
+        check(EchoFilter.playbackHead(0xffffffffL,4)==0x100000004L
+            &&EchoFilter.playbackHead(0x1ffffffffL,3)==0x200000003L
+            &&EchoFilter.playbackHead(500,492)==500,"multi-day audio head");
+    }
     public static void main(String[] args)throws Exception{
+        days();
+        new RealtimeAudioTest().rollover();
         storage(args[0]);
         personalRoute();
         new RealtimeAudioTest().lateError();

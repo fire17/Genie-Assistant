@@ -4314,6 +4314,14 @@
               "note": "Detected and tapped the real Home overlay on Android 14. The default position overlaps the lower edge of icons on the test launcher. Drag to reposition. Home only needs usage access. All apps skips that permission."
             },
             {
+              "id": "R-VOICE-CONTINUITY",
+              "request": "Keep a user-started Realtime 2.1 or Live 1.1 conversation going for days without an app duration cap. Renew provider connections in quiet gaps and recover from short drops. Preserve the original voice, recent context, mute state and user control. Never repeat an action on renewal.",
+              "progress": 72,
+              "quality": "test",
+              "priority": 0,
+              "note": "Android foreground calls prepare a replacement direct Realtime connection or renew the Codex voice peer, preserve a bounded set of completed turns in memory and release the screen hold on exit. Synthetic checks cover 168 Realtime cycles, 120 hourly Live renewals, playback counter wrap, revoked access, stop and interrupted actions. A live synthetic Realtime session accepted prior dialogue and answered a fresh turn with voice. Still verify both paths through real expiry, roaming and several days of use on the phone. Lock and background stop capture. Account, network and provider availability still apply."
+            },
+            {
               "id": "R-ANDROID-LINE-DIRECT",
               "request": "Keep the external Android assistant on Realtime 2.1 with an existing approved phone subscription. Prefer ChatGPT when it can return voice. Use the connected Codex account when that path fails. Preserve the separate in-app Live session and phone tools.",
               "progress": 78,

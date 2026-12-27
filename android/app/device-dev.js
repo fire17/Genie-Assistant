@@ -439,10 +439,14 @@
    }
    if(!permitted())return stopLive();
    if(kind==='route')return showRoute(s,text);
+   if(kind==='renewing'&&s.active){
+    s.renewing=true;s.status.textContent=t('מחדשים חיבור…','Reconnecting…');return
+   }
    if(kind==='listening'||kind==='listening-requested'){
     const confirmed=kind==='listening'&&['Auto','Live 1.1','Live 1.2'].includes(text);
-    if(!s.active||confirmed)s.status.textContent=(s.audio?t('מחובר','Connected'):t('מקשיב','Listening'))+(confirmed?' · '+text:'')+
+    if(!s.active||confirmed||s.renewing)s.status.textContent=(s.audio?t('מחובר','Connected'):t('מקשיב','Listening'))+(confirmed?' · '+text:'')+
       (s.video?t(' · חלון משותף',' · Sharing window'):'');
+    s.renewing=false;
     if(s.active)return;
     clearTimeout(s.connect);s.active=true;s.proofs.dataset.phase='listening';
     if(s.relay)s.relay.textContent='Live → Lab';

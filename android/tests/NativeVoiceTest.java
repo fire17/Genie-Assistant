@@ -236,7 +236,54 @@ public final class NativeVoiceTest {
         }
     }
 
+    static void continuity(){
+        NativeVoiceSession.Continuity c=new NativeVoiceSession.Continuity();
+        assert c.retry("ended",1)==-1;
+        c.connected(1000);
+        long now=1000;
+        // Several days of hourly provider closures without a total call deadline.
+        for(int hour=0;hour<120;hour++){
+            now+=3600000;
+            assert c.retry("",now)==200;
+            assert c.resuming();
+            c.connected(now+=1000);
+        }
+        for(String reason:new String[]{"account","subscription","limit","blocked","cancelled","live-model","mic","unsafe"})
+            assert c.retry(reason,now)==-1;
+        now+=60000;
+        for(long wait:new long[]{200,1000,3000,8000,15000}){
+            assert c.retry("live-link",now)==wait;
+            c.connected(now+=wait+2000);
+        }
+        assert c.retry("offline",now)==-1;
+        try(Call longCall=new Call()){
+            longCall.connect();advance(3L*86400000);
+            assert longCall.session.started()&&longCall.failure==null;
+            longCall.event("channel",new JSONObject().put("type","session.updated")
+                .put("session",new JSONObject().put("expires_at",System.currentTimeMillis()/1000+45)).toString());
+            advance(24000);longCall.channel("input_audio_buffer.speech_started");
+            advance(10000);assert longCall.failure==null;
+            longCall.channel("input_audio_buffer.speech_stopped");
+            longCall.channel("response.done");longCall.level(45);
+            advance(3000);assert longCall.failure==null;
+            advance(2000);assert "live-link".equals(longCall.failure);
+        }
+        try(Call old=new Call();Call next=new Call()){
+            old.connect();old.session.mute(true);old.session.hush(true);
+            old.channel("session.expired");
+            assert "live-link".equals(old.failure)&&old.peer.closed;
+            next.session.inheritAudio(old.session);
+            next.answer();next.model("session.started",CONFIRMED);
+            assert next.session.started()&&next.peer.muted&&next.peer.hushed&&next.peer.unmutes==0;
+            next.session.mute(false);assert !next.peer.muted&&next.peer.unmutes==1;
+            next.session.hush(false);assert !next.peer.hushed;
+            next.event("channel","{\"type\":\"error\",\"error\":{\"code\":\"session_expired\"}}");
+            assert "live-link".equals(next.failure);
+        }
+    }
+
     public static void main(String[] args){
+        continuity();
         consent();liveAudio();recovery();pending();stats();lifecycle();
         System.out.println("Native voice passed");
     }

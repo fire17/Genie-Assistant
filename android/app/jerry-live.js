@@ -473,7 +473,9 @@
    if(+value>0&&!s.heard){s.heard=true;deviceStory('call_speak')}
    power(value)
   }else if(kind==='status'){
+   if(value==='renewing'){s.final=true;s.heard=false;power(0)}
    x.status.textContent=({
+    renewing:t('מחדשים חיבור…','Reconnecting…'),
     live:t('בשיחה','Live'),recovery:t('מנסה להשמיע שוב…','Retrying voice…'),
     muted:t('הגבירו את עוצמת השמע','Turn up the volume'),
     waiting:t('עדיין מחכים לתשובה','Still waiting for a reply'),

@@ -229,6 +229,7 @@ final class DebugStory {
                 switch(row.getString(4)){
                     case "wa_hold":case "wa_hold_failed":case "wa_approved":case "wa_finish":
                         extra.put(row);break;
+                    case "line_prepare":case "line_resumed":case "line_deferred":case "line_recover":
                     case "line_chatgpt":case "line_codex":case "line_paired":case "line_commit":case "line_play":
                     case "voice_runtime":case "voice_plan":case "voice_storage":case "voice_session":case "voice_login":
                     case "voice_account":case "voice_setup":case "voice_limit":case "voice_region":case "voice_reply":

@@ -106,7 +106,7 @@ final class DuplexAudio implements AutoCloseable {
     private synchronized void pump(){
         if(flushing){
             output.pause();
-            echo.flush(Integer.toUnsignedLong(output.getPlaybackHeadPosition()));
+            echo.flush(playbackHead(head,output.getPlaybackHeadPosition()));
             output.flush();written=head=0;output.play();flushing=false;
         }
         if(applied!=volume){applied=volume;output.setVolume(applied);}
@@ -125,7 +125,7 @@ final class DuplexAudio implements AutoCloseable {
         // both meters observe the samples actually heard in this interval.
         pump();
         int n=input.read(frame,0,frame.length,AudioRecord.READ_BLOCKING);
-        long next=Integer.toUnsignedLong(output.getPlaybackHeadPosition());
+        long next=playbackHead(head,output.getPlaybackHeadPosition());
         speakerLevel=echo.level(head,next)*applied;
         if(n>0&&applied>0)echo.clean(frame,n,next,next>head);
         head=next;

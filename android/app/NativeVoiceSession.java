@@ -23,6 +23,28 @@ final class NativeVoiceSession implements NativeVoicePeer.Sink, AutoCloseable {
         default void samples(boolean mic,byte[] pcm,int rate,int channels){}
     }
 
+    // A successful foreground call has no lifetime cap. Limit only consecutive
+    // failed handovers so a broken network cannot create a reconnect storm.
+    static final class Continuity {
+        private long since=-1;
+        private int attempts;
+        private boolean active;
+        void connected(long now){active=true;since=now;}
+        boolean resuming(){return active&&attempts>0;}
+        long retry(String reason,long now){
+            if(!active||reason==null)return -1;
+            switch(reason){
+                case "":case "ended":case "live-link":case "offline":break;
+                case "live-closed":case "timeout":if(!resuming())return -1;break;
+                default:return -1;
+            }
+            if(since>=0&&now-since>=60000)attempts=0;
+            since=-1;
+            if(attempts>=5)return -1;
+            return new long[]{200,1000,3000,8000,15000}[attempts++];
+        }
+    }
+
     private final Handler main=new Handler(Looper.getMainLooper());
     private final NativeVoicePeer peer;
     private final Host host;
@@ -30,6 +52,23 @@ final class NativeVoiceSession implements NativeVoicePeer.Sink, AutoCloseable {
     private boolean closed,answered,started,muted,hushed,disconnected;
     private boolean speaking,replying,heard,waiting,retried,interrupted,reported;
     private JSONObject baseline;
+    private boolean inTurn;
+    private long lastActivity;
+    private final Runnable rotate=this::rotateWhenQuiet;
+    private void activity(){lastActivity=android.os.SystemClock.elapsedRealtime();}
+    private void rotateWhenQuiet(){
+        if(!started())return;
+        if(!host.allowed()){fail("blocked");return;}
+        // Never force a boundary through speech. An actual provider closure
+        // still goes through the same recovery path if a turn is in flight.
+        if(speaking||inTurn||waiting||android.os.SystemClock.elapsedRealtime()-lastActivity<4000)
+            main.postDelayed(rotate,1000);
+        else fail("live-link");
+    }
+    private void scheduleRenewal(long wait){
+        main.removeCallbacks(rotate);
+        main.postDelayed(rotate,Math.max(0,wait));
+    }
     private final Runnable lost=()->fail("offline");
     private final Runnable unanswered=()->{
         if(!closed&&!replying&&!heard&&!hushed&&!muted)fault("timeout");
@@ -64,6 +103,7 @@ final class NativeVoiceSession implements NativeVoicePeer.Sink, AutoCloseable {
     public void level(int percent){
         main.post(()->{
             if(!started()||hushed)return;
+            if(percent>0)activity();
             if(percent>0&&!heard){
                 heard=true;
                 if(retried||reported)host.display("status","live");
@@ -72,9 +112,15 @@ final class NativeVoiceSession implements NativeVoicePeer.Sink, AutoCloseable {
             host.display("level",String.valueOf(percent));
         });
     }
+    void inheritAudio(NativeVoiceSession previous){
+        if(started||closed)return;
+        muted=previous.muted;
+        hush(previous.hushed);
+    }
     void mute(boolean value){
-        if(!started()||muted==value||(!value&&!host.allowed()))return;
-        muted=value;peer.mute(value);
+        if(closed||muted==value||(!value&&!host.allowed()))return;
+        muted=value;
+        if(started)peer.mute(value);
         if(value)main.removeCallbacks(unanswered);
     }
     void hush(boolean value){
@@ -98,10 +144,12 @@ final class NativeVoiceSession implements NativeVoicePeer.Sink, AutoCloseable {
         JSONObject event;
         try{event=new JSONObject(data);}catch(Exception malformed){return;}
         String type=event.optString("type","");
+        if("session.expired".equals(type)){fail("live-link");return;}
         if("error".equals(type)){
             JSONObject error=event.optJSONObject("error");
             String code=error==null?"":error.optString("code","");
-            fail("rate_limit_exceeded".equals(code)?"limit":
+            fail(code.matches("session_expired|session_duration_exceeded|session_time_limit_exceeded")?"live-link":
+                "rate_limit_exceeded".equals(code)?"limit":
                 code.matches("model_not_found|invalid_model|unsupported_model")?"live-model":"live-event");
         }else if("session.started".equals(type)||"session.updated".equals(type)){
             JSONObject info=event.optJSONObject("session");
@@ -111,15 +159,22 @@ final class NativeVoiceSession implements NativeVoicePeer.Sink, AutoCloseable {
             if(!requested.isEmpty()&&!model.isEmpty()&&(!known||!model.startsWith(requested))){
                 fail("live-model");return;
             }
+            // Rely on the announced expiry only. A connection without one
+            // can stay up indefinitely.
+            long expiry=info==null?0:info.optLong("expires_at",0);
+            long seconds=expiry-System.currentTimeMillis()/1000;
+            if(answered&&seconds>20&&seconds<Long.MAX_VALUE/1000)
+                scheduleRenewal((seconds-15)*1000);
             if(!answered||started||!"session.started".equals(type))return;
             if(!host.allowed()){fail("blocked");return;}
-            started=true;
+            started=true;activity();
             host.display("started",known?model:"");
             peer.probe();
-            peer.mute(false);
+            if(!closed&&!muted&&host.allowed())peer.mute(false);
         }else if(started){
-            if("input_audio_buffer.speech_started".equals(type)){speaking=true;newTurn();host.onset();}
+            if("input_audio_buffer.speech_started".equals(type)){activity();speaking=inTurn=true;newTurn();host.onset();}
             if("input_audio_buffer.speech_stopped".equals(type))speaking=false;
+            if("response.done".equals(type)||"response.cancelled".equals(type)){activity();inTurn=false;}
             if("response.cancelled".equals(type)){interrupted=true;cancelCheck();}
         }
     }
@@ -130,14 +185,16 @@ final class NativeVoiceSession implements NativeVoicePeer.Sink, AutoCloseable {
             return;
         }
         if(!started)return;
+        if("rotate".equals(kind)){scheduleRenewal(10000);return;}
         if("replayRejected".equals(kind)){replayRejected();return;}
         boolean user="userDone".equals(kind)||"userDelta".equals(kind);
         if(user){
+            activity();inTurn=true;
             if(replying||retried||reported||heard||interrupted)newTurn();
             main.removeCallbacks(unanswered);
             if("userDone".equals(kind)){speaking=false;main.postDelayed(unanswered,30000);}
         }else if("assistantDelta".equals(kind)||"assistantDone".equals(kind)){
-            replying=true;
+            activity();inTurn=!"assistantDone".equals(kind);replying=true;
             main.removeCallbacks(unanswered);
             if(!speaking&&!retried&&!heard&&!interrupted&&!hushed){
                 main.removeCallbacks(probe);
@@ -187,7 +244,7 @@ final class NativeVoiceSession implements NativeVoicePeer.Sink, AutoCloseable {
             fault("configuration");return;
         }
         // A single short-lived token can repeat only the runtime's own
-        // completed response. Never resubmit a prompt or redial automatically.
+        // completed response. This never resubmits a prompt or redials.
         if(!retried&&host.allowed()&&host.replay()){
             retried=true;
             host.display("status","recovery");
@@ -210,7 +267,7 @@ final class NativeVoiceSession implements NativeVoicePeer.Sink, AutoCloseable {
     public void close(){
         if(closed)return;
         closed=true;
-        main.removeCallbacks(lost);
+        main.removeCallbacks(lost);main.removeCallbacks(rotate);
         cancelCheck();peer.close();
     }
 }

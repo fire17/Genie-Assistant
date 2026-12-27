@@ -556,7 +556,9 @@ final class PhoneProviders {
         final PhoneCodex adapter=new PhoneCodex(activity);
         final NativeVoiceSession voice;
         final JerryAudioRoute audio;
-        final long monitor=DeviceDev.lease();
+        final boolean callMode;
+        final long monitor;
+        final NativeVoiceSession.Continuity continuity;
         public boolean monitorMic(){return DeviceDev.allow(monitor,"mic");}
         public void samples(boolean mic,byte[] pcm,int rate,int channels){
             if(monitor!=0&&cat==this)DeviceDev.samples(monitor,mic?"mic":"voice",pcm,pcm.length,rate,channels);
@@ -567,8 +569,12 @@ final class PhoneProviders {
             this(key,model,callMode,"jerry");
         }
         CatCall(String key,String model,boolean callMode,String room){
-            this.key=key;this.model=model;turn=new Turn(room,key);
-            audio=new JerryAudioRoute(activity,callMode);
+            this.key=key;this.model=model;this.callMode=callMode;turn=new Turn(room,key);
+            // Only a transport replacement is constructed while a call exists.
+            CatCall previous=cat;
+            monitor=previous==null?DeviceDev.lease():previous.monitor;
+            continuity=previous==null?new NativeVoiceSession.Continuity():previous.continuity;
+            audio=previous==null?new JerryAudioRoute(activity,callMode):previous.audio;
             voice=new NativeVoiceSession(activity,callMode,model,this);
         }
         void start(){
@@ -578,13 +584,15 @@ final class PhoneProviders {
                 try{
                     if(!valid())return;
                     if(store==null)store=new PhoneConversations(activity.getNoBackupFilesDir());
+                    if(owner!=null&&!owner.equals(codex.owner())){end("account");return;}
                     owner=codex.owner();
                     String phase=status(CODEX,owner);
                     if(!"ready".equals(phase)){end(phase);return;}
                     if(fetching.contains(CODEX)||running.containsKey(CODEX)){end("busy");return;}
                     web.post(()->{
                         if(!allowed()){fail("blocked");return;}
-                        DeviceDevCapture.jerry(true);DebugStory.voice(1);audio.connect();voice.start();
+                        if(!continuity.resuming())DeviceDevCapture.jerry(true);
+                        DebugStory.voice(1);audio.connect();voice.start();
                     });
                 }catch(Exception e){end(safe(e));}
             }))end("busy");
@@ -597,17 +605,48 @@ final class PhoneProviders {
         public void display(String type,String value){
             if(valid()&&active()){
                 if(!(this instanceof MagicCall))DeviceDev.signal(type,value);
-                if("started".equals(type))DebugStory.voice(2);
+                if("started".equals(type)){
+                    awake(true);
+                    continuity.connected(android.os.SystemClock.elapsedRealtime());
+                    DebugStory.voice(2);
+                    if(continuity.resuming())notifyUI("status","resumed");
+                }
                 else if("level".equals(type)&&!"0".equals(value))DebugStory.voice(3);
                 notifyUI(type,value);
             }
         }
         public void fail(String reason){
             if(cat!=this)return;
+            // The stdio reader can already be closed. Check the original
+            // foreground grant independently of its transport's stopped flag.
+            long delay=continuity.retry(reason,android.os.SystemClock.elapsedRealtime());
+            if(delay>=0&&epoch==pauseVersion&&active()&&activity.hasWindowFocus()&&jerryHasMic()
+                &&(!(this instanceof DevCall)||((DevCall)this).listener.allowed())){
+                CatCall next;
+                if(this instanceof MagicCall){
+                    MagicCall magic=new MagicCall(key);
+                    magic.token=((MagicCall)this).token;
+                    next=magic;
+                }else if(this instanceof DevCall)next=new DevCall(key,((DevCall)this).listener);
+                else next=new CatCall(key,model,callMode);
+                next.owner=owner;
+                cat=next;
+                retire(this);
+                next.state.continueFrom(state);
+                next.voice.inheritAudio(voice);
+                next.notifyUI("status","renewing");
+                web.postDelayed(()->{
+                    if(cat!=next)return;
+                    if(!next.allowed()){next.fail("blocked");return;}
+                    next.start();
+                },delay);
+                return;
+            }
             closeCat();
             if(active())notifyUI("end",reason);
         }
         public void interrupt(){state.interruptReplay();}
+        public void onset(){if(allowed())state.speechStarted();}
         public boolean replay(){
             if(!allowed())return false;
             Object token=state.reserveReplay();
@@ -690,6 +729,7 @@ final class PhoneProviders {
             adapter.live(owner,model,sdp,null,state,this::receive,this);
         }
         @Override public void onset(){
+            super.onset();
             if(allowed())notifyUI("onset","");
         }
         @Override void notifyUI(String type,String value){
@@ -874,22 +914,42 @@ final class PhoneProviders {
     }
     boolean devAudio(String key,DevLiveAudio audio){
         CatCall c=cat;
-        if(!(c instanceof DevCall)||!c.key.equals(key)||!c.allowed()||!c.voice.started())return false;
+        if(!(c instanceof DevCall)||!c.key.equals(key)||!c.allowed()||!c.voice.started()&&!c.continuity.resuming())return false;
         audio.apply(c.voice);
         return true;
     }
     private void liveEvent(String key,String type,String value){
         emit("window.genieJerryEvent?.("+JSONObject.quote(key)+","+JSONObject.quote(type)+","+JSONObject.quote(value)+")");
     }
+    // A separate view owns this request. Never clear another component's
+    // screen flag, including development mode or a playing video.
+    private android.view.View awakeView;
+    private void awake(boolean on){
+        if(on&&awakeView==null){
+            awakeView=new android.view.View(activity);
+            awakeView.setKeepScreenOn(true);
+            activity.addContentView(awakeView,new android.view.ViewGroup.LayoutParams(1,1));
+        }else if(!on&&awakeView!=null){
+            awakeView.setKeepScreenOn(false);
+            if(awakeView.getParent() instanceof android.view.ViewGroup)
+                ((android.view.ViewGroup)awakeView.getParent()).removeView(awakeView);
+            awakeView=null;
+        }
+    }
     private void closeCat(){
         CatCall c=cat;
         if(c==null)return;
-        cat=null;c.state.cancel();
+        cat=null;
+        retire(c);
+        awake(false);c.audio.close();DeviceDevCapture.jerry(false);DebugStory.voice(0);
+    }
+    private void retire(CatCall c){
+        c.state.cancel();
         if(c instanceof MagicCall)((MagicCall)c).revoke();
         // Let the next foreground gesture start immediately. A late worker
         // may release only its own turn, never a new call or a chat.
         if(running.remove(CODEX,c.turn))changed();
-        c.voice.close();c.audio.close();DeviceDevCapture.jerry(false);DebugStory.voice(0);
+        c.voice.close();
         if(!c.offered)return;
         // Prefer the official stop RPC, then reap this session's own child if stalled.
         try{workers.execute(c.state::finish);}catch(RejectedExecutionException ignored){}

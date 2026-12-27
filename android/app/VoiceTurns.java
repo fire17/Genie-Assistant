@@ -10,6 +10,8 @@ final class VoiceTurns {
     boolean active,speaking,pending,discard;
     String step(String type,String id){
         switch(type){
+            case "line.reset":
+                turn="";active=speaking=pending=discard=false;return null;
             case "input_audio_buffer.speech_started":
                 speaking=true;pending=false;discard=true;
                 return active?CANCEL:null;

@@ -350,7 +350,10 @@ public final class PhoneCodex {
               PhoneCodexProtocol.LiveSink sink,PhoneCodexProtocol.DevEmoji dev)throws IOException {
         synchronized(SESSION){
             if(live.stopped())throw new IOException("cancelled");
-            if(who.isEmpty()||!who.equals(owner()))throw new IOException("account");
+            String login=binding();
+            if(who.isEmpty()||!login.startsWith(who+":")||live.binding!=null&&!login.equals(live.binding))
+                throw new IOException("account");
+            live.binding=login;
             run(false,0,true,(op,cwd)->{
                 op.server.live(who,cwd,model,offer,profile,live,sink,dev);
                 return null;
@@ -359,10 +362,11 @@ public final class PhoneCodex {
     }
     // No login, shell, conversation or device code. The app server refreshes
     // its own account and checks the same subscription policy as Live 1.1.
-    static Request lineRequest(Context app,BooleanSupplier active) throws IOException {
+    static Request lineRequest(Context app,BooleanSupplier active,java.util.function.Predicate<String> permitted) throws IOException {
         PhoneCodex runtime=new PhoneCodex(app,null);
         String expected=runtime.binding();
         if(expected.isEmpty())return null;
+        if(!permitted.test(expected))throw new IOException("account");
         synchronized(SESSION){
             if(!active.getAsBoolean()||!expected.equals(runtime.binding()))throw new IOException("account");
             // Same network policy as an active Codex voice connection, but
