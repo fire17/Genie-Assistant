@@ -1,5 +1,21 @@
 [
   {
+    "version": 352,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "הכנת תמונות נבחרות למק המקושר תוך שמירה על מדיה מוגבלת בטלפון"
+      ],
+      "en": [
+        "Prepare selected photo previews for a paired Mac while keeping restricted media on the phone"
+      ]
+    }
+  },
+  {
     "version": 351,
     "stage": "development",
     "title": {

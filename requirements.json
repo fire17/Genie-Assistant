@@ -5354,6 +5354,14 @@
               "note": "The Mac worker requests metadata for up to 30 recent eligible photos, then accepts one bounded JPEG for a selected identifier. Its in-memory request expires or clears on cancellation, device change or revocation. Synthetic tests cover separate permissions, malformed data, stale answers and one-time reads. Verify phone filtering for hidden, disappearing and view-once media and complete a paired-device preview."
             },
             {
+              "id": "R-MAC-WA-PHOTO-EXPORT",
+              "request": "Offer the paired Mac up to 30 recent photo previews in an open WhatsApp conversation after text import. Keep provider credentials on Android, fetch only a selected image and exclude private media.",
+              "progress": 88,
+              "quality": "test",
+              "priority": 1,
+              "note": "The Android engine checks the current account, completed archive and selected image again after loading. It re-encodes JPEG previews without source metadata. Synthetic checks cover hidden, archived, view-once, expired, replaced and revoked content, including changes during a fetch. The Mac worker, Java transport and Go exporter passed an isolated metadata-to-selection test. Verify the native bridge, device consent and a real provider preview on paired hardware."
+            },
+            {
               "id": "R-MAC-WA-TEXT-RELAY",
               "request": "Send an explicit Mac text reply to a known WhatsApp conversation through the paired Android phone when the phone separately allows it. Keep the phone account on the phone and avoid repeat sends after a disconnect.",
               "progress": 87,
