@@ -1,5 +1,21 @@
 [
   {
+    "version": 348,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "סנכרון ההיסטוריה עם המק מתחדש מהר יותר. בהגדרות המק המקושר רואים כמה עמודים אושרו ומתי יתבצע ניסיון נוסף."
+      ],
+      "en": [
+        "Resume Mac history sync sooner and see confirmed pages and retry timing in linked Mac settings."
+      ]
+    }
+  },
+  {
     "version": 347,
     "stage": "development",
     "title": {

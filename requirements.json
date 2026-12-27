@@ -5263,7 +5263,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "A physical transfer previously persisted through Mac relaunch. The revised Android sender uses the archive directly with a recent-only fallback. An isolated sample showed 64 chats in the first page and delivered live incoming and outgoing text on the next page. All 1,505 eligible texts arrived once across interrupted acknowledgements. Checked prior cursor migration, metadata, private removals and re-pair reset. Verify first-screen latency and convergence on devices. Limited to eligible local text up to 16 KiB per message. Background support remains separate."
+              "note": "A physical transfer previously persisted through Mac relaunch. The revised Android sender uses the archive directly with a recent-only fallback. An isolated sample showed 64 chats in the first page and delivered live incoming and outgoing text on the next page. All 1,505 eligible texts arrived once across interrupted acknowledgements. Warm returns resume without waiting for photo polling. Android’s linked Mac panel shows confirmed pages, retry stage and delay. Isolated checks covered 76,801 distinct texts across 98 pages, interrupted acknowledgements, grant rechecks, conflict recovery, metadata, removals and re-pair reset. Verify warm return, first-screen latency and full convergence on devices. Limited to eligible local text up to 16 KiB per message. Background support remains separate."
             },
             {
               "id": "R-ANDROID-BACKFILL",

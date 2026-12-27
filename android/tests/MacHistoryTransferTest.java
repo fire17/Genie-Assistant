@@ -12,7 +12,9 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     private String cursor="- 0 0";
     private boolean recentOnly,missed,active=true;
     private int pages,probes,snapshots,reads,revision=1;
-    private boolean changeDuringRead,stopDuringRead,revoked;
+    private boolean changeDuringRead,stopDuringRead,revoked,conflict;
+    private long now=1000;
+    private int probeFailure;
 
     private MacHistoryTransferTest()throws Exception{
         wire=new MacWire("genie-mac://connect/v2/"+"1".repeat(64),MacWire.newKey());
@@ -39,7 +41,12 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
             return bytes(pages==0?"204\n":"200\n"+cursor);
         }
         check(path.equals("archive"));
-        if(body.length==0)return bytes(recentOnly?"412\n":"200\n"+grant);
+        if(body.length==0){
+            if(probeFailure<0)throw new IOException();
+            if(probeFailure>0)return bytes(probeFailure+"\n");
+            return bytes(recentOnly?"412\n":"200\n"+grant);
+        }
+        if(conflict)return bytes("409\n");
         check(new String(body,StandardCharsets.UTF_8).equals("{}"));
         if(revoked)return bytes("412\n");
         pages++;
@@ -48,13 +55,28 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         return bytes("204\n");
     }
     private MacInboxTransfer.Status advance()throws IOException{
-        return sender.sync(wire,owner,this,()->active,1000);
+        return sender.sync(wire,owner,this,()->active,now);
     }
     private MacInboxTransfer.Status background(MacInboxConsent consent)throws IOException{
         return sender.continueHistory(wire,consent,this,()->active,60000);
     }
     public static void main(String[] args)throws Exception{
         MacHistoryTransferTest f=new MacHistoryTransferTest();
+        check(f.advance()==PROGRESS&&f.sender.confirmed==1);
+        f.conflict=true;
+        check(f.advance()==RETRY&&f.sender.stage==MacInboxTransfer.Stage.SEND&&f.sender.reply==409&&f.sender.confirmed==1);
+        f.conflict=false;
+        check(f.advance()==PROGRESS&&f.pages==2&&f.probes==2&&f.sender.confirmed==2);
+        f.now=30000;
+        f.probeFailure=503;
+        check(f.advance()==RETRY&&f.sender.stage==MacInboxTransfer.Stage.GRANT&&f.sender.reply==503);
+        f.probeFailure=-1;
+        try{f.advance();throw new AssertionError();}catch(IOException expected){}
+        f.probeFailure=412;
+        check(f.advance()==WAITING&&f.snapshots==0&&f.sender.confirmed==2);
+        f.probeFailure=0;
+        check(f.advance()==READY&&f.pages==3&&f.sender.confirmed==3&&f.probes==3&&f.snapshots==0);
+        f=new MacHistoryTransferTest();
         MacInboxConsent foreground=new MacInboxConsent(MacInboxConsent.Mode.FULL,f.owner);
         MacInboxConsent approved=foreground.withBackground(true);
         check(f.background(approved)==CANCELLED&&f.probes==0);

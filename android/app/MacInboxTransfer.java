@@ -9,6 +9,18 @@ import java.util.function.BooleanSupplier;
  * No snapshot data is retained, logged, or passed to the page. */
 final class MacInboxTransfer {
     enum Status {WAITING, READY, CHANGED, CANCELLED, RETRY, PROGRESS, RECENT_ONLY}
+    enum Stage {ACCOUNT, GRANT, POSITION, PREPARE, SEND}
+    // Process-local diagnostics only. Never expose a cursor, identity or
+    // exception text. The page count belongs to the current revision.
+    Stage stage=Stage.ACCOUNT;
+    int reply;
+    long confirmed;
+    private void begin(Stage next){stage=next;reply=0;}
+    private void position(String cursor){
+        progress=cursor;
+        try{confirmed=Long.parseLong(cursor.split(" ")[1]);}
+        catch(NumberFormatException invalid){confirmed=0;}
+    }
     private final boolean archive;
     MacInboxTransfer(){this(false);}
     MacInboxTransfer(boolean archive){this.archive=archive;}
@@ -28,6 +40,7 @@ final class MacInboxTransfer {
 
     Status sync(MacWire target,String owner,Source source,BooleanSupplier active,long now)throws IOException{
         if(!active.getAsBoolean())return Status.CANCELLED;
+        begin(Stage.ACCOUNT);
         String revision=stamp(source);
         if(revision.isEmpty())return Status.RETRY;
         if(!revision.startsWith(owner+":"))return Status.CHANGED;
@@ -78,25 +91,38 @@ final class MacInboxTransfer {
     private Status advance(MacWire target,String owner,Source source,BooleanSupplier active,long now,boolean continuation)throws IOException{
         if(!active.getAsBoolean())return Status.CANCELLED;
         if(!continuation&&(progress==null||now>=archiveCheck)){
+            begin(Stage.GRANT);
             MacWire.Reply probe;
             try{probe=target.send("archive",EMPTY,null);}
-            catch(IOException unsupported){return Status.RECENT_ONLY;}
+            catch(IOException unavailable){
+                // Never start a second transfer on a transient failure of
+                // an already negotiated archive (including its timed check).
+                if(archiveGrant!=null)throw unavailable;
+                return Status.RECENT_ONLY;
+            }
             if(!active.getAsBoolean())return Status.CANCELLED;
-            if(probe.status!=200)return Status.RECENT_ONLY;
+            if(probe.status!=200){
+                reply=probe.status;
+                if(archiveGrant==null&&reply<500)return Status.RECENT_ONLY;
+                return reply==412?Status.WAITING:Status.RETRY;
+            }
             String grant=probe.text();
             if(!grant.matches("[0-9a-f]{32}"))return Status.RETRY;
             if(!active.getAsBoolean())return Status.CANCELLED;
+            begin(Stage.POSITION);
             MacWire.Reply saved=target.send("archive-progress",EMPTY,null);
+            reply=saved.status;
             if(!active.getAsBoolean())return Status.CANCELLED;
             if(saved.status==412)return Status.WAITING;
-            if(saved.status==204)progress=FIRST;
-            else if(saved.status==200&&saved.text().matches(CURSOR))progress=saved.text();
+            if(saved.status==204)position(FIRST);
+            else if(saved.status==200&&saved.text().matches(CURSOR))position(saved.text());
             else return Status.RETRY;
             archiveGrant=grant;
             archiveScope=target.snapshotScope;
             archiveOwner=owner;
             archiveCheck=now+20000;
         }
+        begin(Stage.PREPARE);
         String before=stamp(source);
         if(before.isEmpty())return Status.RETRY;
         if(!before.startsWith(owner+":"))return Status.CHANGED;
@@ -111,12 +137,14 @@ final class MacInboxTransfer {
         String cursor=new String(packet,0,n,StandardCharsets.US_ASCII);
         if(!cursor.matches(CURSOR)||!active.getAsBoolean())return Status.CANCELLED;
         // If the write failed after arrival the receiver cursor is authoritative.
+        begin(Stage.SEND);
         progress=null;
-        int status=target.send("archive",Arrays.copyOfRange(packet,n+1,packet.length),null).status;
-        if(status==412)return Status.WAITING;
-        if(status==409){progress=FIRST;return Status.PROGRESS;}
-        if(status!=204)return Status.RETRY;
-        progress=cursor;
+        reply=target.send("archive",Arrays.copyOfRange(packet,n+1,packet.length),null).status;
+        if(reply==412)return Status.WAITING;
+        // A 409 may be an in-flight write, not a missing copy. A fresh
+        // probe decides the resume position, even if the old ACK was lost.
+        if(reply!=204)return Status.RETRY;
+        position(cursor);
         return cursor.endsWith(" 1")?Status.READY:Status.PROGRESS;
     }
 }

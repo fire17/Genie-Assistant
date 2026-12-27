@@ -148,6 +148,7 @@ final class MacPhotos {
     static void resumed(Activity a){
         front=new WeakReference<>(a);
         stopAt=Long.MAX_VALUE;
+        MacInbox.resumeKnown(a);
         Context app=a.getApplicationContext();
 
         if(!restoring){
@@ -161,7 +162,7 @@ final class MacPhotos {
                     Activity current=front.get();
                     if(current==null)return;
                     MacDirectory.resume(app);
-                    MacInbox.resume(current);
+                    MacInbox.restored(current);
                     if(paired()){schedule(app,0);offer(current);}
                 });
             });

@@ -278,6 +278,15 @@ final class MacInbox {
         prompt.show();
         prompt.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
     }
+    // The saved full-history grant can resume independently of slow
+    // photo pulls. Cold startup and new permissions wait for restoration.
+    static void resumeKnown(Activity a){
+        Grant g=approved;
+        if(g!=null&&g.choice.mode==FULL&&MacPhotos.current(g.target)&&MacDirectory.primaryPhone(g.target))resume(a);
+    }
+    static void restored(Activity a){
+        if(foreground.get()!=a)resume(a);
+    }
     static void resume(Activity a){
         foreground=new WeakReference<>(a);
         if(timer!=null)timer.cancel(false);
@@ -288,6 +297,7 @@ final class MacInbox {
             MacPhotos.main.postDelayed(()->offer((GenieChat)a,g,run,4),650);
         if(!g.choice.sending()&&g.choice.mode!=STOP)return;
         Context app=a.getApplicationContext();
+        if(g.choice.mode==FULL)render(l("Checking sync progress…","בודקים את התקדמות הסנכרון…"));
         timer=worker.schedule(()->tick(app,g,run,0),0,TimeUnit.SECONDS);
     }
     static void pause(Activity a){
@@ -361,12 +371,21 @@ final class MacInbox {
             timer=worker.schedule(()->tick(app,g,run,0),35,TimeUnit.MILLISECONDS);
         });
     }
+    private static String retryLabel(MacInboxTransfer transfer){
+        switch(transfer.stage){
+            case ACCOUNT:return l("Waiting for WhatsApp","ממתינים ל־WhatsApp");
+            case GRANT:return l("Checking Mac approval","בודקים אישור מהמק");
+            case POSITION:return l("Checking last page on Mac","בודקים את העמוד האחרון במק");
+            case PREPARE:return l("Preparing next page","מכינים את העמוד הבא");
+            default:return l("Waiting for Mac confirmation","ממתינים לאישור העברה מהמק");
+        }
+    }
     private static void tick(Context app,Grant g,long run,int failures){
         if(!current(g,run))return;
         long changes=g.changes;
         boolean ready=false;
         String message=l("Waiting for the Mac · Retrying automatically","ממתינים למק · ננסה שוב אוטומטית");
-        int delay=Math.min(60,5<<Math.min(4,failures))*1000;
+        int delay=Math.min(60,(g.choice.mode==FULL?1:5)<<Math.min(6,failures))*1000;
         boolean retry=true;
         try{
             if(g.choice.mode==STOP){
@@ -378,7 +397,9 @@ final class MacInbox {
                 }
                 message=l("Sharing off · Mac removal pending","השיתוף כבוי · הסרה מהמק בהמתנה");
             }else if(!available(app,g.target)){
-                message=l("Sync paused","הסנכרון מושהה");retry=false;
+                message=primary(g.target)?l("Sync paused · Unlock or leave incognito mode","הסנכרון מושהה · פתחו את הנעילה או צאו מגלישה בסתר"):
+                    l("Waiting for primary phone approval","ממתינים לאישור הטלפון הראשי");
+                retry=false;
             }else{
                 MacInboxTransfer.Status result=g.transfer.sync(g.target,g.choice.owner,
                     input->WhatsApp.macSnapshot(app,input),()->current(g,run)&&available(app,g.target),
@@ -397,12 +418,22 @@ final class MacInbox {
                 }
             }
         }catch(Exception ignored){} // No exception text or packet data in logs.
+        if(g.choice.mode==FULL){
+            MacInboxTransfer t=g.transfer;
+            if(retry){
+                message=retryLabel(t)+(t.reply>=400?" ("+t.reply+")":"")
+                    +l(" · Attempt "," · ניסיון ")+(failures+1)+l(" · Next in "," · שוב בעוד ")+(delay/1000)+l("s"," שניות");
+            }
+            if(t.confirmed==1)message+=l(" · 1 page confirmed"," · עמוד אחד אושר");
+            else if(t.confirmed>1)message+=" · "+t.confirmed+l(" pages confirmed"," עמודים אושרו");
+        }
         String status=message;
         boolean sleep=ready&&g.choice.mode==FULL;
         int next=retry?failures+1:0,millis=retry||delay<=100?delay:4000;
         MacPhotos.main.post(()->{
             if(!current(g,run))return;
-            render(status);
+            if(detail.get()!=null)render(g.choice.mode==FULL&&!unlocked(app)
+                ?l("Sync paused · Unlock or leave incognito mode","הסנכרון מושהה · פתחו את הנעילה או צאו מגלישה בסתר"):status);
             idleEpoch=sleep?run:-1;
             int wait=sleep&&changes!=g.changes?35:millis;
             timer=worker.schedule(()->tick(app,g,run,next),wait,TimeUnit.MILLISECONDS);
