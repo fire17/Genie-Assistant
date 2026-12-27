@@ -4666,6 +4666,14 @@
               "note": "New personal links offer previews at the matching digits step for an active account. Recorded photo-only choices stay photo-only. My connections retains a photos-only choice. Only available after history sync while the correct account is online and Genie is unlocked in the foreground outside incognito. Android and Mac synthetic checks cover selection, revoked access, lock during connection, expiry and a single JPEG without a disk cache. Verify a real photo on both devices. No archived, hidden, disappearing or view-once photos."
             },
             {
+              "id": "R-ANDROID-MAC-PORTRAIT-TRANSPORT",
+              "request": "Load profile thumbnails for visible contacts and groups over the existing personal Mac media connection. Keep old photo links and clip limits intact.",
+              "progress": 83,
+              "quality": "test",
+              "priority": 0,
+              "note": "Android negotiates thumbnails only for an authorized media connection. Synthetic checks cover legacy peers, the unlocked account, expiration guards, lock during transfer and disposal of packet buffers. Verify actual portraits with the signed Mac and Android builds."
+            },
+            {
               "id": "R-ANDROID-MAC-MEDIA-PREVIEWS",
               "request": "Include on-demand WhatsApp photo, voice note, audio and video previews by default for new and existing personal Macs with full text sync. Show the one-time disclosure automatically when the primary inbox is ready, even after a slow reconnect without a touch. Keep recorded opt-outs and narrower permissions. Let me disable previews at pairing or later. Keep approved previews available through ordinary incoming texts and recover automatically after transient link failures.",
               "progress": 88,
@@ -5424,6 +5432,14 @@
               "quality": "test",
               "priority": 1,
               "note": "The native Mac worker permits the new primary phone to submit a profile after explicit pairing approval. Synthetic checks covered eligibility probes, first settings exchange, approval retries, cancellation, absent keys, restart, expired windows, identity conflicts, paused accounts, browsers and additional devices. Confirm both native clients and Keychain interaction on paired hardware."
+            },
+            {
+              "id": "R-ANDROID-MAC-PORTRAITS",
+              "request": "Serve WhatsApp contact and group thumbnails for visible chats on a linked Mac through the approved Android media channel.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 1,
+              "note": "The phone checks the active account and synced chat set before and after lookup. Up to ten small JPEGs reuse the phone’s thumbnail cache and access rules. Synthetic checks cover expiry, photo-only denial, hidden or blocked contacts, archive changes and metadata removal. Confirm actual appearance and revocation on paired devices."
             },
             {
               "id": "R-MAC-LOCAL-COPY-MEDIA",

@@ -41,13 +41,14 @@ final class MacPhotoQuery {
     // matching single-result media or photo-only channel.
     static final class Preview {
         private long checkAt;
-        private boolean chunks;
+        private boolean chunks,portraits;
         private String route="";
         Status poll(MacWire wire,MacInboxConsent choice,BooleanSupplier active,LongSupplier clock,Native photos,Native media)throws Exception{
             if(choice.photoGrant.isEmpty()||!active.getAsBoolean())return Status.PAUSED;
             long now=clock.getAsLong();
             String next=route;
             boolean nextChunks=choice.largeMedia&&chunks;
+            boolean nextPortraits=choice.media&&portraits;
             boolean check=choice.media&&(route.isEmpty()||now>=checkAt);
             if(!choice.media)next="photo";
             else if(check){
@@ -66,21 +67,36 @@ final class MacPhotoQuery {
                     else if(large.status==403||large.status==412||large.status==200)return Status.STOPPED;
                     else if(large.status!=400)return Status.FAILED;
                 }
+                nextPortraits=false;
+                if(next.equals("media")){
+                    // A Mac without this extension keeps precisely its original lease.
+                    MacWire.Reply icons=wire.send("archive",ascii("{\"v\":1,\"feature\":\"portraits\"}"),null);
+                    if(!active.getAsBoolean())return Status.PAUSED;
+                    if(icons.status==200&&choice.photoGrant.equals(icons.text()))nextPortraits=true;
+                    else if(icons.status==403||icons.status==412||icons.status==200)return Status.STOPPED;
+                }
             }
             if(!route.equals(next)||chunks!=nextChunks){
                 stop(wire);route=next;chunks=nextChunks;
             }
+            portraits=nextPortraits;
             if(check)checkAt=now+60000;
             boolean clips=choice.media&&route.equals("media");
-            return MacPhotoQuery.poll(wire,choice,active,clock,clips?media:photos,clips,chunks);
+            return MacPhotoQuery.poll(wire,choice,active,clock,clips?media:photos,clips,chunks,portraits);
         }
         void stop(MacWire wire)throws IOException{
             String previous=route;
-            route="";checkAt=0;chunks=false;
+            route="";checkAt=0;chunks=portraits=false;
             if(!previous.isEmpty())wire.send(previous+"-stop",EMPTY,null);
         }
     }
 
+    private static boolean validPortraits(byte[] reply,String id){
+        String prefix=id+"\nportraits\n";
+        return reply!=null&&reply.length>=prefix.length()+2&&reply.length<=prefix.length()+491520
+            &&prefix.equals(new String(reply,0,prefix.length(),StandardCharsets.US_ASCII))
+            &&reply[prefix.length()]=='['&&reply[reply.length-1]==']';
+    }
     private static boolean valid(byte[] answer,String id,boolean index,boolean media){
         if(answer==null||answer.length<41||answer.length>39+(index?8192:2*1024*1024))return false;
         String head=new String(answer,0,39,StandardCharsets.US_ASCII);
@@ -93,9 +109,9 @@ final class MacPhotoQuery {
             &&answer[end-1]==(byte)0xff&&answer[end]==(byte)0xd9;
     }
     static Status poll(MacWire wire,MacInboxConsent choice,BooleanSupplier active,LongSupplier clock,Native engine)throws Exception{
-        return poll(wire,choice,active,clock,engine,choice.media,false);
+        return poll(wire,choice,active,clock,engine,choice.media,false,false);
     }
-    private static Status poll(MacWire wire,MacInboxConsent choice,BooleanSupplier active,LongSupplier clock,Native engine,boolean media,boolean chunks)throws Exception{
+    private static Status poll(MacWire wire,MacInboxConsent choice,BooleanSupplier active,LongSupplier clock,Native engine,boolean media,boolean chunks,boolean portraits)throws Exception{
         if(choice.photoGrant.isEmpty()||!active.getAsBoolean()||!owner(engine,choice.owner))return Status.PAUSED;
         String route=media?"media":"photo";
         String bound=MacWire.hex(MessageDigest.getInstance("SHA-256").digest(ascii(choice.owner+":"+wire.snapshotScope+":"+choice.photoGrant)));
@@ -103,7 +119,9 @@ final class MacPhotoQuery {
         long start=clock.getAsLong();
         if(!active.getAsBoolean())return Status.PAUSED;
         chunks=chunks&&media&&choice.largeMedia;
-        MacWire.Reply pull=wire.send(route+"-pull",ascii(chunks?lease+"\n2":lease),null);
+        // Bit 0 adds contact thumbnails. Bit 1 remains the 16 MiB clip capability.
+        int flags=(chunks?2:0)+(media&&portraits?1:0);
+        MacWire.Reply pull=wire.send(route+"-pull",ascii(flags==0?lease:lease+"\n"+flags),null);
         if(pull.status==204)return Status.IDLE;
         if(pull.status==412||pull.status==403)return Status.STOPPED;
         if(pull.status!=200)throw new IOException();
@@ -111,18 +129,20 @@ final class MacPhotoQuery {
         try{
             String json=pull.text();
             Matcher id=ID.matcher(json),photo=PHOTO.matcher(json),ttl=TTL.matcher(json);
-            if(!id.find()||!photo.find()||!ttl.find())return Status.FAILED;
+            boolean faces=json.contains("\"v\":3,")||json.contains("\"v\":3}");
+            if(!id.find()||!ttl.find()||(faces?(!media||!portraits||photo.find()):!photo.find()))return Status.FAILED;
             int limit=Integer.parseInt(ttl.group(1));
             long age=clock.getAsLong()-start;
             if(age<0||age>=limit||!active.getAsBoolean())return Status.PAUSED;
-            if(PARTS.matcher(json).find()){
+            if(faces&&(limit>15000||PARTS.matcher(json).find()))return Status.FAILED;
+            if(!faces&&PARTS.matcher(json).find()){
                 if(!chunks||photo.group(1).isEmpty()||limit>90000)return Status.FAILED;
                 return sendParts(wire,choice,active,clock,engine,lease,bound,start,limit,id.group(1),pull.bytes);
             }
             if(limit>30000)return Status.PAUSED;
             query=join(choice.owner+"/"+bound+"/"+age+"\n",pull.bytes);
             answer=engine.call(query);
-            boolean ok=valid(answer,id.group(1),photo.group(1).isEmpty(),media);
+            boolean ok=faces?validPortraits(answer,id.group(1)):valid(answer,id.group(1),photo.group(1).isEmpty(),media);
             if(!active.getAsBoolean()||!owner(engine,choice.owner))return Status.PAUSED;
             result=join(lease+"\n",ok?answer:ascii(id.group(1)+"\nfailed\n"));
             age=clock.getAsLong()-start;

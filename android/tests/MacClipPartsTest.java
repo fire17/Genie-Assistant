@@ -35,6 +35,7 @@ final class MacClipPartsTest implements MacWire.Channel {
     }
     public byte[] exchange(String path,byte[] data){
         if(path.equals("archive")){
+            if(new String(data,StandardCharsets.US_ASCII).contains("portraits"))return ascii("400\n");
             if(new String(data,StandardCharsets.US_ASCII).contains("clip16"))check(!mode.equals("v7"));
             return ascii("200\n"+grant);
         }

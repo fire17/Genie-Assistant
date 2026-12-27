@@ -3,6 +3,7 @@ package whatsapp
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"image"
 	"image/jpeg"
@@ -20,34 +21,40 @@ type macPhotoQuery struct {
 	version, ttl    int
 }
 
-func parseMacPhotoQuery(body []byte) (macPhotoQuery, bool) {
-	var p macPhotoQuery
+func decodeMacQuery(body []byte, fields map[string]any) bool {
 	if len(body) > 1024 || !utf8.Valid(body) {
-		return p, false
+		return false
 	}
 	d := json.NewDecoder(bytes.NewReader(body))
 	if v, err := d.Token(); err != nil || v != json.Delim('{') {
-		return p, false
+		return false
 	}
-	fields := map[string]any{"v": &p.version, "id": &p.id, "chat": &p.chat, "photo": &p.photo, "ttlMs": &p.ttl}
 	for d.More() {
 		key, err := d.Token()
 		name, ok := key.(string)
 		if !ok || err != nil || fields[name] == nil {
-			return p, false
+			return false
 		}
 		var raw json.RawMessage
 		if d.Decode(&raw) != nil || bytes.Equal(raw, []byte("null")) || json.Unmarshal(raw, fields[name]) != nil {
-			return p, false
+			return false
 		}
 		delete(fields, name)
 	}
 	if v, err := d.Token(); len(fields) != 0 || err != nil || v != json.Delim('}') {
-		return p, false
+		return false
 	}
 	_, err := d.Token()
+	return err == io.EOF
+}
+
+func parseMacPhotoQuery(body []byte) (macPhotoQuery, bool) {
+	var p macPhotoQuery
+	if !decodeMacQuery(body, map[string]any{"v": &p.version, "id": &p.id, "chat": &p.chat, "photo": &p.photo, "ttlMs": &p.ttl}) {
+		return p, false
+	}
 	valid := p.version == 1 && p.ttl <= 30000 || p.version == 2 && p.ttl <= int(MacClipDeadline.Milliseconds()) && p.photo != ""
-	return p, err == io.EOF && valid && p.ttl > 0 && snapshotGrant.MatchString(p.id) && archiveKey.MatchString(p.chat) && (p.photo == "" || archiveKey.MatchString(p.photo))
+	return p, valid && p.ttl > 0 && snapshotGrant.MatchString(p.id) && archiveKey.MatchString(p.chat) && (p.photo == "" || archiveKey.MatchString(p.photo))
 }
 
 // Native-only entry. The Android host gates calls on the separate photo
@@ -99,6 +106,10 @@ func (e *Engine) macPreview(s *session, c previewProvider, input []byte, media b
 	}
 	parts := strings.Split(string(head), "/")
 	q, ok := parseMacPhotoQuery(body)
+	var rooms []string
+	if !ok && media && len(parts) == 3 {
+		q, rooms, ok = parseMacPortraitQuery(body)
+	}
 	if !ok || (q.version == 1 && len(parts) != 3) || (q.version == 2 && (!media || len(parts) != 4)) || !archiveKey.MatchString(parts[1]) {
 		return nil
 	}
@@ -108,7 +119,7 @@ func (e *Engine) macPreview(s *session, c previewProvider, input []byte, media b
 		return nil
 	}
 	age, err := strconv.Atoi(parts[2])
-	if err != nil || age < 0 || age >= q.ttl || owner == "" || parts[0] != owner || sessionID == nil || e.current.Load() != s {
+	if err != nil || (q.version == 3 && strconv.Itoa(age) != parts[2]) || age < 0 || age >= q.ttl || owner == "" || parts[0] != owner || sessionID == nil || e.current.Load() != s {
 		return fail
 	}
 	ctx, cancel := context.WithDeadline(s.ctx, start.Add(time.Duration(q.ttl-age)*time.Millisecond))
@@ -117,6 +128,13 @@ func (e *Engine) macPreview(s *session, c previewProvider, input []byte, media b
 	current := func() bool {
 		account, live := s.photoAccount(c)
 		return ctx.Err() == nil && account == owner && live == sessionID && privacy == s.privacyRev.Load() && e.current.Load() == s
+	}
+	if q.version == 3 {
+		data := s.macPortraits(ctx, owner, parts[1], rooms, current, s.fetchAvatar)
+		if data == nil || !current() {
+			return fail
+		}
+		return append([]byte(q.id+"\nportraits\n"), data...)
 	}
 	list, selected, err := s.macPhotoRows(ctx, owner, parts[1], q, media)
 	if err != nil || !current() {
@@ -169,6 +187,46 @@ func (e *Engine) macPreview(s *session, c previewProvider, input []byte, media b
 	return append([]byte(q.id+"\n"+kind+"\n"), data...)
 }
 
+// Resolve opaque IDs only within a current, already exported phone archive.
+// The whole visible set takes one pass, without retaining a reverse index.
+func macEligibleRooms(tx *sql.Tx, owner, binding string, ids []string) (map[string]string, error) {
+	var raw []byte
+	var a archiveState
+	// A positive floor only follows a completed generation. Continue during
+	// same-binding appends, but never while rebuilding or stale.
+	if tx.QueryRow("SELECT state FROM mac_archive_cursor WHERE id=1 AND stale=0").Scan(&raw) != nil ||
+		json.Unmarshal(raw, &a) != nil || (!a.Next.Done && a.Floor <= 0) || a.Binding != binding {
+		return nil, invalid
+	}
+	chats, err := tx.Query("SELECT c.jid FROM mac_archive_known k JOIN conversations c ON c.rowid=k.source WHERE k.at>0 AND c.archived=0")
+	if err != nil {
+		return nil, err
+	}
+	defer chats.Close()
+	wanted := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		wanted[id] = true
+	}
+	found := make(map[string]string, len(ids))
+	for chats.Next() {
+		var jid string
+		if chats.Scan(&jid) != nil {
+			return nil, invalid
+		}
+		id := snapshotID("wa:" + owner + ":" + jid)
+		if wanted[id] && snapshotJID.MatchString(jid) {
+			found[id] = jid
+			if len(found) == len(wanted) {
+				break
+			}
+		}
+	}
+	if chats.Err() != nil || chats.Close() != nil {
+		return nil, invalid
+	}
+	return found, nil
+}
+
 // The Mac receives no raw JIDs, captions, media keys, URLs or provider IDs.
 // The identifier binds the selected image to this grant and envelope.
 func (s *session) macPhotoRows(ctx context.Context, owner, binding string, q macPhotoQuery, media bool) ([]object, *e2e.Message, error) {
@@ -177,31 +235,9 @@ func (s *session) macPhotoRows(ctx context.Context, owner, binding string, q mac
 		return nil, nil, err
 	}
 	defer tx.Rollback()
-	var raw []byte
-	var a archiveState
-	// A positive floor only follows a completed generation. Continue during
-	// same-binding appends, but never while rebuilding or stale.
-	if tx.QueryRow("SELECT state FROM mac_archive_cursor WHERE id=1 AND stale=0").Scan(&raw) != nil ||
-		json.Unmarshal(raw, &a) != nil || (!a.Next.Done && a.Floor <= 0) || a.Binding != binding {
-		return nil, nil, invalid
-	}
-	chats, err := tx.Query("SELECT c.jid FROM mac_archive_known k JOIN conversations c ON c.rowid=k.source WHERE k.at>0 AND c.archived=0")
-	if err != nil {
-		return nil, nil, err
-	}
-	defer chats.Close()
-	var address string
-	for chats.Next() {
-		var jid string
-		if chats.Scan(&jid) != nil {
-			return nil, nil, invalid
-		}
-		if snapshotID("wa:"+owner+":"+jid) == q.chat {
-			address = jid
-			break
-		}
-	}
-	if chats.Err() != nil || chats.Close() != nil || !snapshotJID.MatchString(address) {
+	eligible, err := macEligibleRooms(tx, owner, binding, []string{q.chat})
+	address := eligible[q.chat]
+	if err != nil || address == "" {
 		return nil, nil, invalid
 	}
 	rows, err := tx.Query(`SELECT id,ts,mine,media,kind FROM messages m WHERE m.jid=? AND (m.kind='photo' OR (? AND m.kind IN ('audio','video'))) AND length(m.media) BETWEEN 1 AND ?

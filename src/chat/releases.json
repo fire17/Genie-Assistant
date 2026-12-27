@@ -1,5 +1,23 @@
 [
   {
+    "version": 377,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "תמיכה בהעברת תמונות אנשי קשר וקבוצות למק דרך חיבור המדיה הקיים.",
+        "תמונות פרופיל של שיחות WhatsApp גלויות במק מקושר עם הרשאת מדיה."
+      ],
+      "en": [
+        "Support profile thumbnails on the existing Mac media connection.",
+        "Provide profile pictures for visible WhatsApp chats on an authorized linked Mac."
+      ]
+    }
+  },
+  {
     "version": 376,
     "stage": "development",
     "title": {
