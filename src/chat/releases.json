@@ -1,5 +1,21 @@
 [
   {
+    "version": 346,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "חלון האישור לסנכרון היסטוריית WhatsApp עם המק קיבל את העיצוב האחיד של ג׳יני."
+      ],
+      "en": [
+        "The WhatsApp history confirmation for Mac now matches the other Genie dialogs."
+      ]
+    }
+  },
+  {
     "version": 345,
     "stage": "development",
     "title": {

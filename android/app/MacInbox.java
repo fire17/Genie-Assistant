@@ -265,7 +265,7 @@ final class MacInbox {
         // leave the previous scope intact and never prompt on every launch.
         Grant shown=replace(app,g,g.target,g.choice.declined());
         if(shown==null)return;
-        AlertDialog prompt=new AlertDialog.Builder(a).setTitle(title())
+        AlertDialog prompt=GenieDialogs.builder(a).setTitle(title())
             .setMessage(MacDirectory.primaryTitle(g.target)+"\n\n"+scope())
             .setPositiveButton(title(),(d,b)->{
                 if(foreground.get()==a&&primary(g.target))enable(app,shown,account);

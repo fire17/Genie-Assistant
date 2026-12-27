@@ -682,7 +682,7 @@
               "progress": 100,
               "quality": "verified",
               "priority": 1,
-              "note": "The guard verifies all 22 remaining native alert sites use the shared factory and checks for stock browser prompts. An isolated Android 15 sample of the shared dialog fit English portrait, Hebrew landscape at 140% and Hebrew portrait at 165% text. Optional review uses the working chat waveform. Check older devices."
+              "note": "The guard verifies all 23 native alert sites use the shared factory, including Mac history consent, and checks for stock browser prompts. The Mac prompt retains its secure window, restricted confirmation and explicit choice. An isolated Android 15 sample of the shared dialog fit English portrait, Hebrew landscape at 140% and Hebrew portrait at 165% text. Optional review uses the working chat waveform. Check older devices."
             },
             {
               "id": "R412",
