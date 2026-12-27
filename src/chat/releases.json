@@ -1,5 +1,21 @@
 [
   {
+    "version": 361,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "השלמת הודעות WhatsApp אחרונות בשיחות שסונכרנו למק בלי לאפס את הצימוד"
+      ],
+      "en": [
+        "Catch up recent WhatsApp texts in synced Mac chats without resetting the link"
+      ]
+    }
+  },
+  {
     "version": 360,
     "stage": "development",
     "title": {

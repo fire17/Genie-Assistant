@@ -5380,10 +5380,10 @@
             {
               "id": "R-MAC-LIVE-TAIL",
               "request": "Keep the Mac inbox current with the paired phone after initial WhatsApp history, including new messages in either direction, same-second order, explicit pin order and the latest activity in a shared conversation.",
-              "progress": 90,
-              "quality": "issue",
+              "progress": 95,
+              "quality": "test",
               "priority": 0,
-              "note": "Initial text import succeeded, but newer activity differed while the paired link was offline. Native checks cover resumed deltas, group flags, pin rank, same-second order, generic attachment hints and newer text. Media-only chats are outside this text grant. Repeat the live arrival check after both endpoints support the new metadata."
+              "note": "A paired Android phone and Mac received fresh text in existing conversations, with the latest preview matching the open conversation and no duplicate keys. Native tests cover arrivals during acknowledgement, one-time recent text repair on upgrade, and paged catch-up below a stable storage watermark. Recheck older gaps and interrupted delivery across devices."
             },
             {
               "id": "R-MAC-PIN-ORDER",

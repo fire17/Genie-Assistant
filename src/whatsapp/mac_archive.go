@@ -100,6 +100,7 @@ type archiveState struct {
 	BasePage          int64
 	Tail, Photos      bool
 	RepairTies        bool
+	CheckedHeads      bool
 	Floor, Ceiling    int64
 	Counted, Eligible int64
 	replay            bool
@@ -208,7 +209,7 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, co
 				return a, nil
 			}
 			refresh = !sameMode || a.Contacts != contacts
-			if !refresh && ceiling == a.Ceiling {
+			if !refresh && ceiling == a.Ceiling && (!tail || a.CheckedHeads) {
 				var changed bool
 				if err = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM mac_archive_known WHERE dirty=1)").Scan(&changed); err != nil {
 					return a, err
@@ -226,8 +227,9 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, co
 		return a, err
 	}
 	counted, eligible := a.Counted, a.Eligible
+	recheck := tail && !a.CheckedHeads && floor > 0
 	repairTies := tail && !a.Tail && floor > 0
-	a = archiveState{Queued: true, Metadata: true, RepairTies: repairTies, Tail: tail, Photos: photos, Contacts: contacts, Binding: binding, Revision: hex.EncodeToString(nonce[:]), Floor: floor, Ceiling: ceiling}
+	a = archiveState{Queued: true, Metadata: true, CheckedHeads: true, RepairTies: repairTies, Tail: tail, Photos: photos, Contacts: contacts, Binding: binding, Revision: hex.EncodeToString(nonce[:]), Floor: floor, Ceiling: ceiling}
 	if floor > 0 {
 		a.Counted, a.Eligible = counted, eligible
 		a.BaseRevision, a.BasePage = revision, next
@@ -251,6 +253,14 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, co
  FROM conversations c`, ceiling)
 	} else {
 		err = a.queueArrivals(tx, floor, ceiling)
+		// Repair older completed cursors in place. The receiver upserts stable
+		// message IDs. Keep actual arrivals ahead of this bounded replay.
+		if err == nil && recheck {
+			_, err = tx.Exec(`INSERT INTO mac_archive_queue(source,lo,hi,priority,ts)
+ SELECT c.rowid,-1,?1,2,c.ts FROM conversations c JOIN mac_archive_known k ON k.source=c.rowid
+ WHERE k.at>0 AND k.source NOT IN (SELECT source FROM mac_archive_queue)
+ ORDER BY c.ts DESC,c.rowid DESC LIMIT 96`, ceiling)
+		}
 		if err == nil {
 			_, err = tx.Exec(`INSERT INTO mac_archive_queue(source,lo,hi,priority,ts)
  SELECT k.source,?1,?1,0,k.at/1000 FROM mac_archive_known k
@@ -294,7 +304,7 @@ func (a *archiveState) resume(tx *sql.Tx, ceiling int64) error {
 		if m.At < 0 {
 			_, err = tx.Exec("DELETE FROM mac_archive_queue WHERE rowid=?", m.Row)
 		} else {
-			_, err = tx.Exec("UPDATE mac_archive_queue SET priority=0,ts=?,before_ts=?,before_id=? WHERE rowid=?", m.At, m.Before, m.ID, m.Row)
+			_, err = tx.Exec("UPDATE mac_archive_queue SET priority=0,ts=CASE WHEN lo=hi THEN ts ELSE ? END,before_ts=?,before_id=? WHERE rowid=?", m.At, m.Before, m.ID, m.Row)
 		}
 		if err != nil {
 			return err
@@ -367,10 +377,10 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string, totals bool
 	// A small broad first page gets the inbox on screen promptly. Subsequent
 	// pages rotate threads by their next eligible timestamp, not pin rank.
 	type work struct {
-		row, source, lo, hi, before int64
-		id                          string
+		row, source, lo, hi, before, boundary int64
+		id                                    string
 	}
-	rows, err := tx.Query(`SELECT rowid,source,lo,hi,before_ts,before_id FROM mac_archive_queue
+	rows, err := tx.Query(`SELECT rowid,source,lo,hi,before_ts,before_id,ts FROM mac_archive_queue
  ORDER BY priority DESC,ts DESC,hi DESC,source DESC LIMIT 201`)
 	if err != nil {
 		return nil, err
@@ -379,7 +389,7 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string, totals bool
 	var tasks []work
 	for rows.Next() {
 		var w work
-		if err = rows.Scan(&w.row, &w.source, &w.lo, &w.hi, &w.before, &w.id); err != nil {
+		if err = rows.Scan(&w.row, &w.source, &w.lo, &w.hi, &w.before, &w.id, &w.boundary); err != nil {
 			return nil, err
 		}
 		tasks = append(tasks, w)
@@ -438,10 +448,19 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string, totals bool
 	defer delta.Close()
 	// Upgraded links need the order of existing tied previews, but not
 	// another transfer of all their history.
-	var repair *sql.Stmt
+	var repair, review *sql.Stmt
+	if a.Tail {
+		// An unread change can arrive with no change to max(rowid).
+		// Compare the newest eligible text against the sent timestamp.
+		review, err = tx.Prepare(strings.Replace(chatQuery, "m.rowid>?5", "m.ts>=?5", 1))
+		if err != nil {
+			return nil, err
+		}
+		defer review.Close()
+	}
 	if a.RepairTies {
-		repair, err = tx.Prepare(strings.Replace(chatQuery, "m.rowid>?5", `m.ts=?5 AND EXISTS(
-  SELECT 1 FROM messages x WHERE x.jid=?2 AND x.ts=?5 AND x.kind='text' LIMIT 1 OFFSET 1)`, 1))
+		repair, err = tx.Prepare(strings.Replace(chatQuery, "m.rowid>?5", `m.ts>=?5 AND (m.ts>?5 OR EXISTS(
+  SELECT 1 FROM messages x WHERE x.jid=?2 AND x.ts=?5 AND x.kind='text' LIMIT 1 OFFSET 1))`, 1))
 		if err != nil {
 			return nil, err
 		}
@@ -476,14 +495,31 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string, totals bool
 					return nil, err
 				}
 			}
-			if w.lo != w.hi || repair != nil && at > 0 {
+			if w.lo != w.hi || (repair != nil || review != nil) && at > 0 {
 				stmt := query
 				if w.lo > 0 && (a.Tail || w.hi-w.lo <= recentWindow) {
 					stmt = delta
 				}
-				if w.lo == w.hi {
-					stmt = repair
-					w.lo = at / 1000
+				if w.lo == -1 && review != nil {
+					// Recompute the lower bound from the same fenced source
+					// on retries. Equal-second siblings belong together.
+					var earliest int64
+					err = tx.QueryRow(`SELECT coalesce(min(ts),0) FROM (
+ SELECT m.ts FROM messages m WHERE m.jid=?1 AND m.rowid<=?2 AND `+snapshotTextSQL+`
+ ORDER BY m.ts DESC,m.id DESC LIMIT 8)`, c.jid, w.hi).Scan(&earliest)
+					if err != nil {
+						return nil, err
+					}
+					stmt = review
+					w.lo = earliest
+				} else if w.lo == w.hi {
+					stmt = review
+					// The queue retains the pre-repair boundary over partial pages.
+					w.lo = w.boundary + 1
+					if repair != nil {
+						stmt = repair
+						w.lo = w.boundary
+					}
 				}
 				if err = move.readChat(stmt, &c, device, &used, w.lo, w.hi, depth, budget); err != nil {
 					return nil, err
