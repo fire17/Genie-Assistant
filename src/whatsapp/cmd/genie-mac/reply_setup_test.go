@@ -9,11 +9,15 @@ import (
 func TestLocalRequestOnly(t *testing.T) {
 	f := openRelay(t)
 	f.frame(f.phone, "reply-setup", "", "204")
+	// A local request can wait for a brief interruption of the same link.
+	f.m.lastSeen = time.Time{}
 	cmd := input{Op: "phone.requestReplies", ID: f.grant, Phase: f.m.archive.state.Epoch}
 	for _, alter := range []func(*input){
 		func(i *input) { i.ID = snapshotID() },
 		func(i *input) { i.Phase = snapshotID() },
 		func(i *input) { i.Text = "unrequested" },
+		func(i *input) { i.JID = "unexpected" },
+		func(i *input) { i.Transfer = "unexpected" },
 	} {
 		bad := cmd
 		alter(&bad)

@@ -35,7 +35,7 @@ func (m *mailbox) pendingSetup(now time.Time) string {
 func (m *mailbox) offerSetup(in input, now time.Time) bool {
 	if m.pendingSetup(now) != "" || !m.hasArchive() || m.archive == nil ||
 		m.state.ResetLink != "" || in.ID != m.state.SnapshotGrant || in.Phase == "" || in.Phase != m.archive.state.Epoch ||
-		remainingRelayTime(now, m.lastSeen, 25*time.Second) <= 0 || in.Text != "" || len(in.Bytes) > 0 {
+		in.Text != "" || len(in.Bytes) > 0 || in.JID != "" || in.Transfer != "" {
 		return false
 	}
 	m.setup = replySetup{grant: in.ID, phone: m.state.androidID(), epoch: in.Phase, nonce: snapshotID(), started: now}

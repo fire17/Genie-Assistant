@@ -5468,10 +5468,10 @@
             {
               "id": "R-MAC-INLINE-MEDIA",
               "request": "Display WhatsApp photos, voice messages and video inside the open Mac conversation in chronological order. Keep previews lazy and distinguish text history from usable media.",
-              "progress": 84,
+              "progress": 85,
               "quality": "test",
               "priority": 0,
-              "note": "Visible photos load on demand. The Mac accepts verified voice and video up to 16 MiB on a capable connection and distinguishes older 2 MiB grants. Transfer progress, per-item cancel, stale grant rejection and same-epoch refresh are checked with synthetic data. Photo previews are separate. Physical playback, larger files, media-only conversations and deep history remain open."
+              "note": "Visible photos load on demand. The Mac accepts verified voice and video up to 16 MiB on a capable connection and distinguishes older 2 MiB grants. Transfer progress, per-item cancel, stale grant rejection and same-epoch refresh are checked with synthetic data. Accessibility distinguishes a decoded photo from loading and retry controls. Verify a real photo through the active Android link. Physical playback, larger files, media-only conversations and deep history remain open."
             },
             {
               "id": "R-MAC-WA-PHOTO-EXPORT",
@@ -5484,10 +5484,10 @@
             {
               "id": "R-MAC-WA-TEXT-RELAY",
               "request": "Use the paired Android phone’s authorized WhatsApp connection to reply to known conversations without another scan or linked device. Keep the phone account on the phone and avoid repeat sends after a disconnect.",
-              "progress": 91,
+              "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "The composer can use the existing authorized Android connection without another scan or linked device. It remains available for drafting during interruptions. A new send checks the selected route, conversation, current permission and history generation. No automatic replay. Tests cover reconnect, failed acknowledgement and direct-to-phone route selection. Verify a live reply with the owner."
+              "note": "A paired Mac can request phone approval during a brief disconnect. Only the setup request can wait up to 90 seconds. A foreground poll interrupted by a pause is distinct from a revoked grant. A regression test reproduced the race and now requires a fresh poll, no lingering reply and no replay. A live send still needs the approved Android connection and physical verification."
             },
             {
               "id": "R-MAC-EXACT-SEND",

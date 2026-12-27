@@ -189,7 +189,7 @@ func TestRelayExpiryAndRevocation(t *testing.T) {
 
 func TestRelayStopWhileReading(t *testing.T) {
 	f := openRelay(t)
-	f.queue()
+	cmd := f.queue()
 	read, write := io.Pipe()
 	defer read.Close()
 	req := httptest.NewRequest("POST", "https://device.invalid/relay-pull", read)
@@ -206,8 +206,15 @@ func TestRelayStopWhileReading(t *testing.T) {
 	_, _ = io.WriteString(write, f.proof[1:])
 	write.Close()
 	wg.Wait()
-	if res.Code != 412 || res.Body.Len() != 0 || f.status()["relayReady"] != false {
-		t.Fatal("stale poll revived consent")
+	// Android permanently clears a rejected (412) grant. A stale poll of
+	// the same active grant is a conflict and must leave no send available.
+	if res.Code != 409 || res.Body.Len() != 0 || f.status()["relayReady"] != false ||
+		f.status()["relayState"] != "failed" || f.m.relay.text != "" || f.m.relay.nonce != "" {
+		t.Fatal("stale poll revived consent or revoked pairing")
+	}
+	f.frame(f.phone, "relay-pull", f.proof, "204")
+	if f.status()["relayReady"] != true || f.m.workerCommand(cmd)["error"] == nil {
+		t.Fatal("could not resume safely or old send replayed")
 	}
 }
 

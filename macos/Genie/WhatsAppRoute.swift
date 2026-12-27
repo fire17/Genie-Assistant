@@ -68,7 +68,7 @@ struct WhatsAppRouteOptions:View {
     @State private var offering=false
     private func canAsk(_ row:Chat)->Bool {
         g.device.hasPhone && g.device.mainPhone?.kind=="android" && g.device.mainPhone?.browser != true &&
-        row.phoneRoom != nil && g.route(for:row) == .draft && g.device.online==true &&
+        row.phoneRoom != nil && g.route(for:row) == .draft &&
         g.device.archiveComplete==true && g.device.relayReady != true &&
         g.device.resetPending != true && g.device.archiveError != true &&
         !g.inboxFailure && !g.history.failed && !g.preparingLink && !g.restartingPair &&
@@ -80,7 +80,7 @@ struct WhatsAppRouteOptions:View {
            let epoch=g.history.epoch, epoch==g.device.archiveEpoch {
             if let state=g.device.replySetup {
                 Text(state=="phone" ? g.l("Check phone for approval","בדקו את האישור בטלפון") :
-                     g.l("Open Genie on Android","פתחו את ג׳יני באנדרואיד"))
+                     g.l("Open Genie on Android within 90s","פתחו את ג׳יני באנדרואיד תוך 90 שניות"))
                     .font(.callout).foregroundStyle(.secondary)
             } else {
                 Button(g.l("Enable replies","הפעלת שליחה")) {

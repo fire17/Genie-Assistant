@@ -205,7 +205,10 @@ struct PhotoCell:View {
             } else {
                 Label(item==nil ? g.l("View photo","הצגת תמונה"):g.l("Retry photo","טעינת תמונה מחדש"),systemImage:"photo").padding(10)
             }
-        }.buttonStyle(.plain).accessibilityLabel(g.l("View photo","הצגת תמונה"))
+        }.buttonStyle(.plain)
+            .accessibilityLabel(image != nil ? g.l("View photo","הצגת תמונה") :
+                loading ? g.l("Loading photo","טוענים תמונה") : g.l("Retry photo","טעינת תמונה מחדש"))
+            .accessibilityIdentifier(image != nil ? "genie.photo.loaded" : "genie.photo.pending")
             .task(id:identity) {
                 loading=true;image=nil;full=nil
                 let raw:Data?

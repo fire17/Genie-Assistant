@@ -114,7 +114,10 @@ struct PhoneReplyField:View {
             if row.ownPhoneConversation {return g.l("Note to self · Waiting for Android","פתק לעצמי · בהמתנה לאנדרואיד")}
             if g.device.archiveComplete==false {return g.l("Syncing · You can draft a reply","מסנכרנים · אפשר לכתוב טיוטה")}
             if g.destination(row) != nil {return g.l("Reconnecting WhatsApp on this Mac…","מתחברים מחדש ל־WhatsApp במק…")}
-            if g.device.online != true {return g.l("Phone offline · Draft only","הטלפון לא מחובר · טיוטה בלבד")}
+            if g.device.online != true {
+                if g.device.replySetup != nil {return g.l("Draft only","טיוטה בלבד")}
+                return g.l("Phone offline · Draft only","הטלפון לא מחובר · טיוטה בלבד")
+            }
             return g.l("Draft only","טיוטה בלבד")
         case .phone:break
         }

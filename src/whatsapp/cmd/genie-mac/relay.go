@@ -207,9 +207,20 @@ func (m *mailbox) relayRequest(w http.ResponseWriter, req *http.Request, digest 
 		w.WriteHeader(400)
 		return
 	}
-	if r.serial != serial || digest != m.state.DeviceHash || grant != m.state.SnapshotGrant || parts[0] != grant ||
+	if digest != m.state.DeviceHash || grant != m.state.SnapshotGrant || parts[0] != grant ||
 		!m.hasArchive() || m.state.ResetLink != "" {
 		w.WriteHeader(412)
+		return
+	}
+	// A stopped foreground poll is stale. It cannot refresh the lease,
+	// consume a reply or invalidate the saved pairing. A changed account,
+	// grant or obsolete result still fails the authorization check.
+	if r.serial != serial {
+		if result || r.owner == "" || r.owner != parts[1] {
+			w.WriteHeader(412)
+		} else {
+			w.WriteHeader(409)
+		}
 		return
 	}
 	if r.owner != "" && r.owner != parts[1] {
