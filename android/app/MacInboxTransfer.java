@@ -2,16 +2,22 @@ package io.akeyo.genie.qa;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.function.BooleanSupplier;
 
 /** Foreground sender. Keep only revision stamps and the last acknowledgement.
  * No snapshot data is retained, logged, or passed to the page. */
 final class MacInboxTransfer {
-    enum Status {WAITING, READY, CHANGED, CANCELLED, RETRY}
+    enum Status {WAITING, READY, CHANGED, CANCELLED, RETRY, PROGRESS, RECENT_ONLY}
+    private final boolean archive;
+    MacInboxTransfer(){this(false);}
+    MacInboxTransfer(boolean archive){this.archive=archive;}
     interface Source {byte[] read(byte[] input);}
     private static final byte[] EMPTY=new byte[0];
     private String acknowledged="",lastGrant="";
-    private long recheck;
+    private long recheck,archiveCheck;
+    private String progress,archiveGrant;
+    private static final String FIRST="- 0 0", CURSOR="[a-f0-9]{32} [0-9]{1,19} [01]";
 
     static String stamp(Source source){
         byte[] result=source.read(EMPTY);
@@ -26,7 +32,7 @@ final class MacInboxTransfer {
         if(revision.isEmpty())return Status.RETRY;
         if(!revision.startsWith(owner+":"))return Status.CHANGED;
         boolean fresh=revision.equals(acknowledged);
-        if(fresh&&now<recheck)return Status.READY;
+        if(fresh&&now<recheck)return advance(target,owner,source,active,now);
         if(!active.getAsBoolean())return Status.CANCELLED;
         MacWire.Reply probe=target.send("snapshot",EMPTY,null);
         if(!active.getAsBoolean())return Status.CANCELLED;
@@ -40,10 +46,52 @@ final class MacInboxTransfer {
             int status=target.send("snapshot",body,null).status;
             if(status==412)return Status.WAITING;
             if(status!=204)return Status.RETRY;
+            if(!grant.equals(lastGrant))progress=null;
             acknowledged=revision;
             lastGrant=grant;
         }
         recheck=now+20000;
-        return Status.READY;
+        return advance(target,owner,source,active,now);
+    }
+
+    // Only an explicit history consent reaches here. A read-only probe
+    // never enables sharing. Resume from the receiver after lost acks,
+    // while keeping previous senders and Macs on their recent-only path.
+    private Status advance(MacWire target,String owner,Source source,BooleanSupplier active,long now)throws IOException{
+        if(!archive)return Status.READY;
+        if(!active.getAsBoolean())return Status.CANCELLED;
+        if(progress==null||now>=archiveCheck||!lastGrant.equals(archiveGrant)){
+            MacWire.Reply probe;
+            try{probe=target.send("archive",EMPTY,null);}
+            catch(IOException unsupported){return Status.RECENT_ONLY;}
+            if(!active.getAsBoolean())return Status.CANCELLED;
+            if(probe.status!=200||!lastGrant.equals(probe.text()))return Status.RECENT_ONLY;
+            MacWire.Reply saved=target.send("archive-progress",EMPTY,null);
+            if(!active.getAsBoolean())return Status.CANCELLED;
+            if(saved.status==412)return Status.WAITING;
+            if(saved.status==204)progress=FIRST;
+            else if(saved.status==200&&saved.text().matches(CURSOR))progress=saved.text();
+            else return Status.RETRY;
+            archiveGrant=lastGrant;
+            archiveCheck=now+20000;
+        }
+        String request="archive/"+owner+"/"+target.snapshotScope+"/"+archiveGrant+"/"+progress;
+        byte[] packet=source.read(request.getBytes(StandardCharsets.US_ASCII));
+        if(!active.getAsBoolean()||!acknowledged.equals(stamp(source)))return Status.CANCELLED;
+        if(packet==null||packet.length==0)return Status.RETRY;
+        if(packet.length==7&&new String(packet,StandardCharsets.US_ASCII).equals("current"))return Status.READY;
+        int n=0;
+        while(n<packet.length&&n<64&&packet[n]!=10)n++;
+        if(n>=64||n+1>=packet.length||packet.length-n-1>524288)return Status.RETRY;
+        String cursor=new String(packet,0,n,StandardCharsets.US_ASCII);
+        if(!cursor.matches(CURSOR)||!active.getAsBoolean())return Status.CANCELLED;
+        // If the write failed after arrival the receiver cursor is authoritative.
+        progress=null;
+        int status=target.send("archive",Arrays.copyOfRange(packet,n+1,packet.length),null).status;
+        if(status==412)return Status.WAITING;
+        if(status==409){progress=FIRST;return Status.PROGRESS;}
+        if(status!=204)return Status.RETRY;
+        progress=cursor;
+        return cursor.endsWith(" 1")?Status.READY:Status.PROGRESS;
     }
 }

@@ -78,9 +78,9 @@ final class MacWire {
         String text(){return new String(bytes,StandardCharsets.UTF_8);}
     }
     Reply send(String path,byte[] data,String id)throws IOException {
-        if(!path.matches("request|confirm|pull|ack|push|unlink|sync|options|inbox|offer|directory|snapshot|snapshot-stop")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
-        boolean snapshot=path.equals("snapshot")||path.equals("snapshot-stop");
-        if(snapshot&&(id!=null||data.length>524288||path.equals("snapshot-stop")&&data.length!=0))throw new IOException();
+        if(!path.matches("request|confirm|pull|ack|push|unlink|sync|options|inbox|offer|directory|snapshot|snapshot-stop|snapshot-enable|archive|archive-progress")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
+        boolean snapshot=path.startsWith("snapshot")||path.startsWith("archive");
+        if(snapshot&&(id!=null||data.length>524288||(!path.equals("snapshot")&&!path.equals("archive")&&data.length!=0)))throw new IOException();
         if(remote()){
             if(transport==null)throw new IOException();
             byte[] packet=transport.exchange(path+(id==null?"":" "+id),data);

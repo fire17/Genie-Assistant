@@ -47,8 +47,10 @@ public class MacCameraTest {
                     str(android/'app/MacPairApproval.java'),
                     str(android/'app/MacInboxTransfer.java'),
                     str(android/'tests/MacInboxTransferTest.java'),
+                    str(android/'tests/MacHistoryTransferTest.java'),
                     str(android/'tests/MacPairApprovalTest.java'), str(src)], check=True)
     subprocess.run(['java', '-cp', out, 'io.akeyo.genie.qa.MacCameraTest'], check=True)
     subprocess.run(['java', '-cp', out, 'io.akeyo.genie.qa.MacPairApprovalTest'], check=True)
     subprocess.run(['java', '-cp', out, 'io.akeyo.genie.qa.MacInboxTransferTest'], check=True)
-print('Mac snapshot transport, camera routes, private settings, QR parser and two-sided approval passed')
+    subprocess.run(['java', '-cp', out, 'io.akeyo.genie.qa.MacHistoryTransferTest'], check=True)
+print('Mac text history, snapshot transport, camera routes, private settings, QR parser and two-sided approval passed')

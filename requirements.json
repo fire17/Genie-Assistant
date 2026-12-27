@@ -5202,6 +5202,14 @@
               "note": "An opt-in native sender binds recent WhatsApp text to one linked account and one primary Mac. Both devices approve. While Genie is open and unlocked, changed snapshots replace up to 200 chats and 100 messages per chat within 512 KiB. Synthetic tests cover 27,600 messages, privacy filters, account changes, revoked grants, transport framing and unchanged unread counts. Verify offline access and removal on a paired phone and Mac. Other providers, full history, media and two-way content reconciliation remain open."
             },
             {
+              "id": "R-ANDROID-HISTORY",
+              "request": "Bring the entire available WhatsApp text history from Android to the personal Mac on approved pairing. Show recent conversations first, automatically continue older pages and recover interrupted transfers.",
+              "progress": 78,
+              "quality": "test",
+              "priority": 1,
+              "note": "The native exporter has no overall chat or message count cap. It retains local cursors, prioritizes pinned and unread chats, appends new rows, and resets after hiding, edits or deletion. Synthetic tests cover paging, escaped sizes, restart, lost acknowledgements and recent-only grants. A separate pairing flow must enable full history. Real paired-device verification is pending. Media, provider history missing on the phone, protected entries and text above 16 KiB are outside this transfer."
+            },
+            {
               "id": "R-CONNECTION-CONTINUITY",
               "request": "Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.",
               "progress": 55,

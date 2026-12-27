@@ -1,5 +1,21 @@
 [
   {
+    "version": 338,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "העברת היסטוריית טקסט למק במנות עם המשך אוטומטי לאחר ניתוק, לצימודים שאושרו לכך"
+      ],
+      "en": [
+        "Resume WhatsApp text history in batches on Macs approved for full history"
+      ]
+    }
+  },
+  {
     "version": 337,
     "stage": "development",
     "title": {

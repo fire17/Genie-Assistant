@@ -45,6 +45,9 @@ func (e *Engine) MacSnapshot(input []byte) []byte {
 	if len(input) == 0 {
 		return []byte(stamp)
 	}
+	if strings.HasPrefix(string(input), "archive/") {
+		return e.macArchive(s, stamp[:64], device, string(input))
+	}
 	expected, grant, ok := strings.Cut(string(input), "/")
 	if !ok || expected != stamp || !snapshotGrant.MatchString(grant) {
 		return nil
@@ -92,6 +95,23 @@ func snapshotLabel(label string) string {
 	return label
 }
 
+func (c *snapshotChat) identify(owner string) bool {
+	if !snapshotJID.MatchString(c.jid) {
+		return false
+	}
+	c.ID = snapshotID("wa:" + owner + ":" + c.jid)
+	c.Source = "whatsapp"
+	c.Unread = min(max(c.Unread, 0), 2147483647)
+	c.Name = snapshotLabel(c.Name)
+	if c.Name == "" {
+		c.Name = "WhatsApp"
+		if user, _, ok := strings.Cut(c.jid, "@s.whatsapp.net"); ok {
+			c.Name = "+" + user
+		}
+	}
+	return true
+}
+
 func (s *session) snapshotRows(ctx context.Context, device, owner string) ([]snapshotChat, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT b.jid,coalesce(f.pinned,0),b.archived,b.fav,b.unread,`+contactSQL("b.jid", "b.name")+`
  FROM conversations b LEFT JOIN chat_flags f ON f.jid=b.jid
@@ -106,22 +126,26 @@ func (s *session) snapshotRows(ctx context.Context, device, owner string) ([]sna
 		if err = rows.Scan(&c.jid, &c.Pinned, &c.Archived, &c.Fav, &c.Unread, &c.Name); err != nil {
 			return nil, err
 		}
-		if !snapshotJID.MatchString(c.jid) {
+		if !c.identify(owner) {
 			continue
-		}
-		c.ID = snapshotID("wa:" + owner + ":" + c.jid)
-		c.Source = "whatsapp"
-		c.Unread = min(max(c.Unread, 0), 2147483647)
-		c.Name = snapshotLabel(c.Name)
-		if c.Name == "" {
-			c.Name = "WhatsApp"
-			if user, _, ok := strings.Cut(c.jid, "@s.whatsapp.net"); ok {
-				c.Name = "+" + user
-			}
 		}
 		chats = append(chats, c)
 	}
 	return chats, rows.Err()
+}
+
+func (c *snapshotChat) message(id string, sec int64, mine bool, body, sender string) []byte {
+	if sec <= 0 || sec > 253402300799 || id == "" || !utf8.ValidString(body) || strings.TrimSpace(body) == "" ||
+		strings.Contains(body, "GCF1.") || strings.Contains(body, "GENIE-ASSISTANT") ||
+		strings.IndexFunc(body, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' }) >= 0 {
+		return nil
+	}
+	item := object{"id": snapshotID(c.ID + ":" + id), "at": sec * 1000, "mine": mine, "text": body}
+	if label := snapshotLabel(sender); !mine && label != "" {
+		item["sender"] = label
+	}
+	data, _ := json.Marshal(item)
+	return data
 }
 
 // Bound the index walk even for media-only threads. Never query the
@@ -140,18 +164,9 @@ func (c *snapshotChat) load(ctx context.Context, q *sql.Stmt, device string, dep
 		if err = rows.Scan(&id, &sec, &mine, &body, &sender); err != nil {
 			return err
 		}
-		if sec <= 0 || sec > 253402300799 || id == "" || !utf8.ValidString(body) || strings.TrimSpace(body) == "" ||
-			strings.Contains(body, "GCF1.") || strings.Contains(body, "GENIE-ASSISTANT") ||
-			strings.IndexFunc(body, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' }) >= 0 {
+		data := c.message(id, sec, mine, body, sender)
+		if data == nil {
 			continue
-		}
-		item := object{"id": snapshotID(c.ID + ":" + id), "at": sec * 1000, "mine": mine, "text": body}
-		if label := snapshotLabel(sender); !mine && label != "" {
-			item["sender"] = label
-		}
-		data, err := json.Marshal(item)
-		if err != nil {
-			return err
 		}
 		if len(data) > budget && len(c.Messages) > 0 {
 			break
