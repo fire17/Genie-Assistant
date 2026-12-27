@@ -30,6 +30,22 @@ import IrohLib
             let parts=line.split(separator:" ").map(String.init)
             guard let action=parts.first,action != "quit" else {break}
             let current=await worker.ask(Command("phone.status"))
+            if action=="register" {
+                let host=DirectoryHost(id:String(repeating:"a",count:32),services:[])
+                let result=await worker.ask(Command("phone.directory",bytes:try JSONEncoder().encode(host)))
+                print(result.error==nil ? "ok":"denied")
+                fflush(stdout)
+                continue
+            }
+            if action=="reset" {
+                guard let target=current.resetTarget else { print("unavailable");fflush(stdout);continue }
+                let reply=await worker.ask(Command("phone.resetLink",id:target.id,bytes:Data(target.lease.utf8)))
+                precondition(reply.resetPending==true && reply.resetTarget==nil)
+                precondition(reply.snapshotGrant==nil && reply.archiveRev==nil && reply.sharing==false)
+                print("pending")
+                fflush(stdout)
+                continue
+            }
             var id=action=="share" ? identity : action=="adopt" ? current.offer?.ticket : parts.last
             if ["archiveList","archiveThread","snapshotRead"].contains(action) {id=current.snapshotGrant}
             let v=await worker.ask(Command("phone."+action,action=="archiveThread" ? "thread":nil,id:id))

@@ -56,6 +56,9 @@ public final class Remote {
                 check(command("pause").equals("ok"));
                 check(a.send("sync",EMPTY,null).status==403);
                 check(a.send("personal",utf(id+"\nבדיקה"),null).status==412);
+                check(a.send("unlink",EMPTY,null).status==204);
+                check(command("status").equals("2 1 false"));
+                check(a.send("pull",EMPTY,null).status==403);
                 System.out.println("Personal approval, settings, scope separation and pause passed");
                 return;
             }
@@ -122,9 +125,33 @@ public final class Remote {
             check(a.send("inbox",EMPTY,null).status==403);
             check(command("pause").equals("ok"));
             check(a.send("sync",body,null).status==403);
-            check(a.send("unlink",EMPTY,null).status==204);
+            check(command("register").equals("ok"));
+            byte[] report=utf("{\"id\":\""+id+"\",\"kind\":\"android\",\"name\":\"Test\",\"services\":[],\"resetSupported\":true}");
+            check(a.send("directory",report,null).status==200);
+            check(a.send("snapshot-enable",EMPTY,null).status==200);
+            String fresh=a.send("snapshot",EMPTY,null).text();
+            check(fresh.matches("[a-f0-9]{32}")&&!fresh.equals(grant));
+            check(a.send("archive",utf(page.replace(grant,fresh)),null).status==204);
+            check(command("archiveList").equals("archive-ok"));
+            check(command("reset").equals("pending"));
+            check(command("archiveList").equals("denied"));
+            check(a.send("archive",utf(page.replace(grant,fresh)),null).status==412);
+            // A lost response must not lose the removal request when the device reconnects.
+            String pending=a.send("directory",report,null).text();
+            java.util.regex.Matcher match=java.util.regex.Pattern.compile("\"resetLink\":\"([0-9a-f]{32})\"").matcher(pending);
+            check(match.find());
+            String notice=match.group(1);
+            a.close();
+            a=peer(target,route,seed);
+            check(a.send("directory",report,null).text().contains(notice));
+            a.retire();
+            check(a.send("reset-ack",utf(notice),null).status==204);
             check(command("status").equals("3 1 false"));
+            check(command("archiveList").equals("denied"));
+            a.close();
+            a=peer(target,route,seed);
             check(a.send("pull",EMPTY,null).status==403);
+            System.out.println("Mac reset cleared the archive, survived reconnect and revoked only after Android acknowledgement");
             System.out.println("Swift + Kotlin connection, second identity rejection, independent sync grant, reconnect, retry and revocation passed");
         }finally{
             if(a!=null)a.close();

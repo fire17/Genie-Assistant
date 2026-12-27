@@ -5308,10 +5308,10 @@
             {
               "id": "R-MAC-LINK-RESET",
               "request": "Start fresh on a Mac by removing its primary Android link on both devices. Clear transferred history, preserve other device links and keep independent accounts intact.",
-              "progress": 82,
+              "progress": 86,
               "quality": "test",
-              "priority": 1,
-              "note": "On an authenticated Android capability report the Mac can confirm a reset for that pairing. It clears stored history and pending transfers, blocks further copying and retains the removal notice until that phone acknowledges. Tests cover interrupted cleanup, restart, wrong peers and stale acknowledgements after re-pairing. The independent WhatsApp account stays separate. Full device checks with a disconnected phone remain open."
+              "priority": 0,
+              "note": "The linked Mac discards Android inbox data at confirmation and stops accepting old pages. It retains the revocation notice until the primary phone acknowledges. An isolated Swift, Go and Android transport run covered a real local disconnect during reset, retry, old peer rejection and retained profile settings. Prior archive tests cover restart, other peers and stale acknowledgements. Confirm the entire welcome, scan and relink path on physical devices."
             },
             {
               "id": "R-MAC-HISTORY-CATCHUP",
