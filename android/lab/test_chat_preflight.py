@@ -77,6 +77,42 @@ class Preflight(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["transport"]["ready"])
         self.assertFalse(result["ready"])
 
+    async def test_missing_default_socket_offers_browser_without_consuming_invitation(self):
+        env = {"CODEX_THREAD_ID": str(chat.uuid.uuid4()), "CODEX_HOME": str(self.root)}
+        with patch.dict("os.environ", env), patch.object(sys, "stdin", None):
+            result = await self.command("doctor")
+            self.assertTrue(result["transport"]["ready"])
+            for check in (result, await self.command("pair")):
+                self.assertFalse(check["ready"])
+                self.assertFalse(check["session"]["invitationUsed"])
+                self.assertEqual(check["session"]["browser"], "https://assistant.akeyo.io/agent/")
+                self.assertIn("--monitor", check["session"]["reason"])
+                self.assertNotIn(env["CODEX_THREAD_ID"], json.dumps(check))
+            self.assertFalse(check["paired"])
+            self.assertFalse((await self.command("doctor", "--codex-server", "unix:///bad/path"))["session"].get("browser"))
+        self.assertEqual(list(self.root.iterdir()), [])
+        self.proc.assert_not_called()
+
+    async def test_active_shell_reader_ignores_inherited_native_thread(self):
+        with patch.dict("os.environ", {"CODEX_THREAD_ID": str(chat.uuid.uuid4())}), \
+             patch.object(chat.CodexRoute, "endpoint", side_effect=AssertionError("native socket")), \
+             patch.object(chat, "start_pair", new_callable=AsyncMock) as pair, \
+             patch.object(sys, "stdin", io.StringIO("GC1-" + "A" * 64)):
+            result = await self.command("doctor", "--monitor")
+            self.assertTrue(result["ready"])
+            self.assertEqual(result["session"]["route"], "monitor")
+            await self.command("pair", "--monitor", "--harness", "ChatGPT")
+            cfg = pair.await_args.args[0]
+            self.assertEqual((cfg["via"], cfg["server"], cfg["target"]), ("monitor", None, ""))
+
+    async def test_socket_denial_never_offers_a_second_route(self):
+        with patch.dict("os.environ", {"CODEX_THREAD_ID": str(chat.uuid.uuid4())}), \
+             patch.object(Path, "lstat", side_effect=PermissionError("private-path")):
+            result = await self.command("doctor")
+            self.assertFalse(result["ready"])
+            self.assertNotIn("browser", result["session"])
+            self.assertNotIn("private-path", json.dumps(result))
+
     async def test_connect_denial_after_successful_bind_releases_listener(self):
         self.loopback.side_effect = PermissionError("PRIVATE")
         result = await self.command("doctor", "--monitor")

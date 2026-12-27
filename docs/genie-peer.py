@@ -49,6 +49,15 @@ def avatar(file):
 class RouteUnavailable(ValueError):
     """Only fixed, public-safe messages may be shown by the pairing command."""
 
+class MissingSession(RouteUnavailable):
+    """Optional default session is absent. A denial is never a missing session."""
+
+def browser_option():
+    # Advice only, before stdin or phone contact. Never start a second route.
+    return dict(ready=False,route="codex",state="unavailable",invitationUsed=False,
+        browser="https://assistant.akeyo.io/agent/",
+        reason="No local session. In an interactive browser, open https://assistant.akeyo.io/agent/ directly and enter the invitation privately. No desktop setup is required. For an authorized active shell reader, use --monitor for both doctor and pair.")
+
 def adapter(args):
     tid=getattr(args,"host_thread",None) or os.getenv("CODEX_THREAD_ID","")
     if getattr(args,"peer",None):
@@ -60,6 +69,8 @@ def adapter(args):
     if not tid and getattr(args,"codex_server",None) is None and (getattr(args,"harness","") or "").lower()!="codex":
         return "monitor",""
     if not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}",tid):
+        if not tid and not getattr(args,"codex_server",None):
+            raise MissingSession("No local session.")
         raise RouteUnavailable("No current Codex thread. Use --monitor only with an explicit monitor.")
     # The RPC client talks to the selected local server directly. No CLI needed.
     CodexRoute.endpoint(getattr(args,"codex_server",None))
@@ -89,7 +100,7 @@ def identity(args,c):
     """Share a short, overridable device and session label, never local paths or credentials."""
     if c["scope"]!="agent":return {}
     import platform
-    tid=c.get("target") or os.environ.get("CODEX_THREAD_ID") or c["helloId"]
+    tid=c.get("target") or c["helloId"]
     name=platform.node().split(".")[0] or platform.system()
     return dict(device=clean(getattr(args,"device","") or name,60),
                 user=clean(getattr(args,"user",""),48),
@@ -120,7 +131,8 @@ class CodexRoute:
 
     @staticmethod
     def endpoint(endpoint):
-        if endpoint is None:
+        default=endpoint is None
+        if default:
             home=Path(os.environ.get("CODEX_HOME",Path.home()/".codex"))
             endpoint="unix://"+str(home/"app-server-control/app-server-control.sock")
         if endpoint.startswith("unix:///"):
@@ -130,6 +142,9 @@ class CodexRoute:
                 info=path.lstat()
                 # Desktop may publish a stable symlink to its current control socket.
                 if stat.S_ISLNK(info.st_mode) and info.st_uid==os.getuid():info=path.stat()
+            except FileNotFoundError:
+                if default:raise MissingSession("No local session.") from None
+                raise RouteUnavailable("The specified local socket is unavailable.") from None
             except PermissionError:raise RouteUnavailable("Access to the local Codex socket is denied.") from None
             except OSError:raise RouteUnavailable("The local Codex socket is unavailable.") from None
             if not stat.S_ISSOCK(info.st_mode) or info.st_uid!=os.getuid():
@@ -460,6 +475,7 @@ async def doctor_route(args):
         if state=="notLoaded":
             result["reason"]="Queue only. The owning session must pick up messages. Idle wake is unverified."
         return result
+    except MissingSession:return browser_option()
     except RouteUnavailable as exc:reason=str(exc)
     except PermissionError:reason="Access to the local Codex server is denied."
     except TimeoutError:reason="The local Codex server timed out."
@@ -1539,13 +1555,17 @@ async def main():
             p.add_argument("--once",action="store_true",help="Return immediately after one event")
     args=parser.parse_args();op=args.command
     if op=="doctor":return await doctor(args)
-    if op in ("pair","resume"):import iroh
-    if op=="pair":
-        if args.scope=="agent" and adapter(args)[0]=="codex":
+    if op=="pair" and args.scope=="agent":
+        try:route=adapter(args)[0]
+        except MissingSession:
+            return dict(paired=False,online=False,ready=False,session=browser_option())
+        if route=="codex":
             check=await doctor(args)
             if not check["ready"]:
                 # No private input, persistent state or phone handshake before readiness.
                 return dict(check,paired=False,online=False)
+    if op in ("pair","resume"):import iroh
+    if op=="pair":
         code=sys.stdin.readline(512).strip().removeprefix("Connect via https://assistant.akeyo.io/agent.txt ")
         cfg=config(args,code)
         return await start_pair(cfg)

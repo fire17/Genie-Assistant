@@ -102,13 +102,31 @@ async function test(){
     await guest.setViewportSize({width:375,height:720})
     guest.setDefaultTimeout(relay?45000:6000)
     guest.on('pageerror',()=>errors++)
+    // No local host service or downloadable helper is available to this page.
+    await guest.route('**/*',route=>{
+      const url=new URL(route.request().url())
+      if((url.origin===site&&!files.includes(url.pathname.slice(1))&&url.pathname!=='/agent/'&&url.pathname!=='/favicon.ico')||
+        (url.origin!==site&&['127.0.0.1','localhost'].includes(url.hostname))){
+        errors++
+        return route.abort()
+      }
+      return route.continue()
+    })
     guest.on('request',r=>{if(r.url().includes('GC1-')||r.postData()?.includes('GC1-'))leaked=true})
     guest.on('console',m=>{if(m.text().includes('GC1-'))leaked=true})
+    const guideText=fs.readFileSync(path.join(root,'docs/agent.txt'),'utf8')
+    assert.ok(guideText.slice(0,200).includes('https://assistant.akeyo.io/agent/'))
+    assert.doesNotMatch(guideText,/codex|Mac setup|app-server|uv run|curl -|genie pair/i)
+    const localText=fs.readFileSync(path.join(root,'docs/agent/local.txt'),'utf8')
+    assert.ok(localText.includes('genie doctor --monitor')&&localText.includes('genie pair --monitor'))
     if(published){
       phase='published guide'
       const guide=await guest.request.get(site+'/agent.txt',{maxRedirects:0})
       assert.ok(guide.ok())
-      assert.equal(await guide.text(),fs.readFileSync(path.join(root,'docs/agent.txt'),'utf8'))
+      assert.equal(await guide.text(),guideText)
+      const local=await guest.request.get(site+'/agent/local.txt',{maxRedirects:0})
+      assert.ok(local.ok())
+      assert.equal(await local.text(),localText)
     }
     phase='URL guard'
     await guest.goto(site+'/agent/?untrusted')

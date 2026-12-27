@@ -2146,10 +2146,10 @@
             {
               "id": "R293",
               "request": "Prefer the authorized agent connector and support an interactive browser without installation for the same invitation. Explain when a host cannot receive phone messages.",
-              "progress": 80,
+              "progress": 88,
               "quality": "test",
               "priority": 1,
-              "note": "Browser candidate supports text and tab-scoped reconnect. Chrome exchanged messages over the bundled WebAssembly relay with the phone chat code. Offline checks covered wrong scope and lost confirmations. Verify publication, browser host permissions, actual agent and physical phone. Search alone cannot pair or wake an idle session."
+              "note": "The invitation guide directs interactive agents to browser chat. Local instructions are separate. Tested two-way text over the WebAssembly relay with local services and helper downloads blocked. Startup tests cover an absent socket, explicit shell reader and permission denial. Confirm with a hosted agent and a physical phone. Search alone cannot operate a tab or wake a model."
             },
             {
               "id": "R301",
