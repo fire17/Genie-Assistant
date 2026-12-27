@@ -39,6 +39,11 @@ func provider(e *wa.MacEngine, in input) any {
 			return unavailable
 		}
 		return dict{}
+	case "resolveCopy", "sendCopy":
+		if in.Before != "" || in.Transfer != "" || in.Phone != "" || in.Phase != "" || in.Offset != 0 || in.Bytes != nil {
+			return unavailable
+		}
+		return e.Copy(in.Op == "sendCopy", in.ID, in.JID, in.Text)
 	case "self", "sendSelf":
 		if in.JID != "" || in.Before != "" || in.Transfer != "" || in.Phone != "" || in.Phase != "" || in.Offset != 0 || in.Bytes != nil {
 			return unavailable

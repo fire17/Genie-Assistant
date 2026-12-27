@@ -1,5 +1,21 @@
 [
   {
+    "version": 363,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "ג׳יני למק יכולה לזהות את אותו חשבון וואטסאפ כדי לענות ישירות לשיחות שהגיעו מהטלפון."
+      ],
+      "en": [
+        "Genie for Mac can match phone conversations to the same WhatsApp account for direct replies."
+      ]
+    }
+  },
+  {
     "version": 362,
     "stage": "development",
     "title": {

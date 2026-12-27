@@ -14,7 +14,8 @@ import (
 // mailbox and ordinary JSON requests cannot invoke Self.
 type MacEngine struct {
 	*Engine
-	ready macSelf // guarded by Engine.mu
+	ready     macSelf // guarded by Engine.mu
+	copyReady macCopy // guarded by Engine.mu
 }
 
 func OpenMac(dir string) *MacEngine {

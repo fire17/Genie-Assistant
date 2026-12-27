@@ -5434,6 +5434,14 @@
               "note": "The Mac worker checks a live phone permission, the encrypted conversation index and a single-use local action. A pending text expires in memory. A missing result after handoff leaves the outcome unknown. Local tests cover competing requests, stale permissions, profile changes, restart and reset. Four Java and Go interop checks used a simulated final send. Verify both app interfaces and delivery on authorized hardware."
             },
             {
+              "id": "R-MAC-EXACT-SEND",
+              "request": "Reply from a phone conversation using the same WhatsApp account linked directly on Mac, even with the phone offline or before the conversation has arrived in Mac history.",
+              "progress": 86,
+              "quality": "test",
+              "priority": 0,
+              "note": "The native worker matches the exact account and conversation against local threads, self or a saved WhatsApp contact. A lookup does not send, query the network or create a chat. Synthetic tests cover account switches, same-name contacts, removal, groups, missing local history and lost acknowledgements. Verify the inline composer and delivery with an independently linked account. An unknown recipient cannot be inferred from the copied name."
+            },
+            {
               "id": "R-MAC-WA-INDEPENDENT",
               "request": "Keep an independently linked WhatsApp account working on Mac when the phone is unavailable. Resume after network loss and support an explicit message to the signed-in account for verification.",
               "progress": 85,
