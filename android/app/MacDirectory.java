@@ -24,13 +24,13 @@ final class MacDirectory {
     private static final int LIMIT=8;
     private static volatile String view="{\"devices\":[]}";
     private static boolean loaded;
-    private static int generation;
-    private static ScheduledFuture<?> next;
+    private static int generation,read;
+    private static ScheduledFuture<?> next,early;
     private static final class Link {
         final String id,name,address,token;
         final MacWire wire;
         boolean busy;
-        int failures;
+        int failures,reported;
         long retry,stored;
         JSONObject cache;
         Link(String id,String name,String address,String token,MacWire wire,JSONObject cache){
@@ -143,32 +143,51 @@ final class MacDirectory {
     }
     static synchronized void resume(Context c){
         stop();
+        if(links.isEmpty())return;
         int run=generation;
         Context app=c.getApplicationContext();
-        next=io.scheduleWithFixedDelay(()->{
-            synchronized(MacDirectory.class){if(run!=generation||links.isEmpty())return;}
-            if(app.getSystemService(KeyguardManager.class).isDeviceLocked())return;
-            MacPhotos.main.post(()->{
-                synchronized(MacDirectory.class){if(run!=generation)return;}
-                GenieSurface.deviceServices(raw->{
-                    if(raw==null||raw.length()>16384)return;
-                    try{
-                        JSONArray services=DeviceRoster.services(new JSONArray(raw));
-                        synchronized(MacDirectory.class){
-                            if(run!=generation)return;
-                            for(Link l:links.values())if(!l.busy&&l.retry<=SystemClock.elapsedRealtime()){
-                                l.busy=true;io.execute(()->exchange(app,l,services,run));
-                            }
+        early=io.schedule(()->sample(app,run,0),0,TimeUnit.SECONDS);
+        next=io.scheduleWithFixedDelay(()->sample(app,run,-1),15,15,TimeUnit.SECONDS);
+    }
+    private static boolean due(Link l,int run,int attempt,long now){
+        return l.retry<=now&&(attempt<0||l.reported!=run);
+    }
+    private static synchronized void sample(Context app,int run,int attempt){
+        if(run!=generation||links.isEmpty()||app.getSystemService(KeyguardManager.class).isDeviceLocked())return;
+        long now=SystemClock.elapsedRealtime();
+        boolean pending=false,ready=false;
+        for(Link l:links.values())if(due(l,run,attempt,now)){
+            pending=true;
+            if(!l.busy)ready=true;
+        }
+        // The page can be starting, or the Mac may still be registering its
+        // own report (412). Arm before asking in case the callback never arrives.
+        // Try at 1, 3 and 7 seconds only for peers still missing their first report.
+        if(pending&&attempt>=0&&attempt<3)
+            early=io.schedule(()->sample(app,run,attempt+1),1L<<attempt,TimeUnit.SECONDS);
+        if(!ready)return;
+        int ticket=++read;
+        MacPhotos.main.post(()->{
+            synchronized(MacDirectory.class){if(run!=generation||ticket!=read)return;}
+            GenieSurface.deviceServices(raw->{
+                if(raw==null||raw.length()>16384)return;
+                try{
+                    JSONArray services=DeviceRoster.services(new JSONArray(raw));
+                    synchronized(MacDirectory.class){
+                        if(run!=generation||ticket!=read)return;
+                        for(Link l:links.values())if(!l.busy&&due(l,run,attempt,SystemClock.elapsedRealtime())){
+                            l.busy=true;io.execute(()->exchange(app,l,services,run));
                         }
-                    }catch(Exception ignored){}
-                });
+                    }
+                }catch(Exception ignored){}
             });
-        },0,15,TimeUnit.SECONDS);
+        });
     }
     static synchronized void stop(){
         generation++;
         if(next!=null)next.cancel(false);
-        next=null;
+        if(early!=null)early.cancel(false);
+        next=early=null;
     }
     private static void exchange(Context app,Link l,JSONArray services,int run){
         try{
@@ -185,7 +204,7 @@ final class MacDirectory {
                 }
                 if(r.status!=200)throw new IOException();
                 l.cache=DeviceRoster.validate(r.text(),l.id,System.currentTimeMillis());
-                l.retry=0;l.failures=0;render();
+                l.reported=run;l.retry=0;l.failures=0;render();
                 if(l.stored==0||SystemClock.elapsedRealtime()-l.stored>=60000)save(app,l);
             }
         }catch(Exception ignored){

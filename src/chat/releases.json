@@ -1,5 +1,21 @@
 [
   {
+    "version": 335,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "אחרי צימוד למק או חזרה לג׳יני, מצב החיבורים בטלפון מתעדכן מהר יותר גם אם התיבה או המק עדיין נטענים"
+      ],
+      "en": [
+        "After pairing or reopening Genie, Android reports service status to your Mac sooner if either side is still starting."
+      ]
+    }
+  },
+  {
     "version": 334,
     "stage": "development",
     "title": {

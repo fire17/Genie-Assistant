@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-27 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 173/573 done · 87% complete · 280/566 good or verified
+**Current work** · 173/574 done · 87% complete · 280/567 good or verified
 
 **Future scope** · 18 requests
 
@@ -1459,7 +1459,7 @@ Rank 6 · P2 · 0/2 done · 0% complete · Unrated
 
 ## Native Genie for Mac and paired devices
 
-Rank 14 · P0 · 0/15 done · 44% complete · 0/15 good or verified
+Rank 14 · P0 · 0/16 done · 46% complete · 0/16 good or verified
 
 ### Independent Mac experience
 
@@ -1500,13 +1500,15 @@ Rank 4 · P1 · 0/2 done · 34% complete · 0/2 good or verified
 
 ### My connections and independent devices
 
-Rank 2 · P0 · 0/4 done · 60% complete · 0/4 good or verified
+Rank 2 · P0 · 0/5 done · 66% complete · 0/5 good or verified
 
 - [ ] **R-CONNECTION-ROSTER · P1 · #2 · 68% · Needs testing** — Show the same My connections dashboard from Android, iPhone and Mac. Support multiple phones of each kind and multiple Macs. Distinguish a linked device from a usable service and identify the current device and account.
   - The Mac hosts a bounded device list with explicit approval and per-device removal. Android and web clients can display several Mac rosters, grouped by device or service. Offline entries keep report time and available account aliases. A shared multi-Mac account registry, detailed account selection and full provider coverage are pending.
 - [ ] **R-CONNECTION-SETUP · P1 · #3 · 39% · Needs testing** — After confirming a personal device, open the inbox promptly, reuse authorized local sessions, prepare supported services concurrently, and surface only required additional provider steps.
   - Mac restores its own provider workers and shows actions for WhatsApp, Telegram and read-only Gmail. The directory sends no sign-in material. Automatic new-device onboarding from phone and native Mac ChatGPT and Codex support remain open.
-- [ ] **R-CONNECTION-CONTINUITY · P1 · #4 · 42% · Needs testing** — Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.
+- [ ] **R-CONNECTION-ANDROID-REPORT · P1 · #4 · 88% · Needs testing** — Show Android service availability promptly after approved Mac pairing or a foreground return, even if the inbox or Mac is still starting.
+  - Android retries missing first reports at most three times before the normal 15-second refresh. A local Java check covered delayed and missing callbacks, pending Mac registration, independent peers, backoff, pause and lock. Confirm first report timing on a paired phone and Mac.
+- [ ] **R-CONNECTION-CONTINUITY · P1 · #5 · 42% · Needs testing** — Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.
   - The status directory retains last reports and retries from foreground clients. Local Mac sign-ins remain independent. Full content replication, conflict preservation for drafts and SIM operations across devices are pending. Test both directions after extended disconnection.
 - [ ] **R-CONNECTION-NETWORK · P0 · #1 · 91% · Needs testing** — Pair across networks without a Wi-Fi password. Keep any future Wi-Fi sharing separate and off by default.
   - LAN and relayed protocols use their own device keys. Wi-Fi credentials are neither collected nor exchanged. Browser scope is restricted to service status. Local transport checks passed. Confirm over separate physical networks.

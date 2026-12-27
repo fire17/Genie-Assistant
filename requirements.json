@@ -5178,6 +5178,14 @@
               "note": "Mac restores its own provider workers and shows actions for WhatsApp, Telegram and read-only Gmail. The directory sends no sign-in material. Automatic new-device onboarding from phone and native Mac ChatGPT and Codex support remain open."
             },
             {
+              "id": "R-CONNECTION-ANDROID-REPORT",
+              "request": "Show Android service availability promptly after approved Mac pairing or a foreground return, even if the inbox or Mac is still starting.",
+              "progress": 88,
+              "quality": "test",
+              "priority": 1,
+              "note": "Android retries missing first reports at most three times before the normal 15-second refresh. A local Java check covered delayed and missing callbacks, pending Mac registration, independent peers, backoff, pause and lock. Confirm first report timing on a paired phone and Mac."
+            },
+            {
               "id": "R-CONNECTION-CONTINUITY",
               "request": "Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.",
               "progress": 42,
