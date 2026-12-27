@@ -136,6 +136,7 @@ extension Genie {
         if inboxGrant != grant || !inboxChecked {
             let reset = inboxGrant != nil || grant == nil
             if inboxGrant != nil {query = ""}
+            selectionID=UUID();macTail=MacTextTail()
             inboxGrant = grant
             inboxChecked = true
             inboxRev = nil
@@ -226,11 +227,5 @@ extension Genie {
             }
         }
         localThreads = routes
-    }
-    func useLocalThread(_ row:Chat) {
-        guard let local=localRoute(for:row) else {return}
-        setTab(local.archived ? .archive:.chats)
-        source = "whatsapp"
-        show(local)
     }
 }

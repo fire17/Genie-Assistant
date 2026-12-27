@@ -33,11 +33,13 @@ struct Chat: Codable, Identifiable {
 }
 struct Post: Codable, Identifiable {
     let id: String, mine: Bool, text: String, kind: String, at: Double
+    var originalID:String?
     var sender: String?, caption: String?, thumbRev: String?, localPhoto: Data?, pending: Bool?, size: Int?
 }
 struct ProposedIdentity:Decodable {let id:String,name:String,ticket:String}
 struct Reply: Decodable {
     var quickActive:Bool?, pairElapsedMs:Int?, quickRemainingMs:Int?
+    var mediaReady:Bool?, mime:String?
     var photoReady:Bool?, photoRequest:String?, photoState:String?, photoChat:String?
     var relayReady:Bool?, relayNonce:String?, relayID:String?, relayChat:String?, relayState:String?
     var personalReady: Bool?, personalPending: Bool?
@@ -55,6 +57,7 @@ struct Reply: Decodable {
     var token: String?, status: String?, size: Int?
     var url:String?,partial:Bool?
     var state:String?, session:String?, change:Int?
+    var at:Double?
     var account:String?, genieProfile:Profile?, conflicts:[String]?, sharing:Bool?, lastSync:Double?
     var organize:Bool?, internet: Bool?, paired: Bool?, active: Bool?, online: Bool?, profile: String?, approved: Bool?, incoming: String?, queued: Bool?
 }
@@ -96,7 +99,7 @@ actor Worker {
             input = nil
             output = nil
             // Resends after a failed read can duplicate a real message.
-            return Reply(error: "unavailable")
+            return Reply(error: command.op == "sendCopy" ? "unknown" : "unavailable")
         }
     }
 }

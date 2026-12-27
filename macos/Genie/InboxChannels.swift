@@ -49,8 +49,9 @@ struct InboxHeader:View {
     }
 }
 
-private struct ChannelIcon:View {
+struct ChannelIcon:View {
     let id:String
+    var size:CGFloat=24
     private static let art:[String:NSImage] = {
         var images=[String:NSImage]()
         for name in ["whatsapp","telegram","messenger","instagram"] {
@@ -67,7 +68,7 @@ private struct ChannelIcon:View {
             } else {
                 Image(systemName:Sources.icon(id)).font(.system(size:19)).foregroundStyle(id=="whatsapp" ? sea:.white)
             }
-        }.frame(width:24,height:24)
+        }.frame(width:size,height:size)
     }
 }
 

@@ -31,7 +31,11 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
     var otherJob=UUID()
     @Published var recent = [Post]()
     @Published var hasHistory = false
-    @Published var selected: Chat?
+    var selectionID=UUID()
+    @Published var macTail=MacTextTail()
+    @Published var selected: Chat? {
+        didSet {if oldValue?.id != selected?.id {selectionID=UUID();macTail=MacTextTail()}}
+    }
     @Published var draft = ""
     @Published var loading = false
     @Published var sending = false
@@ -48,7 +52,7 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
         didSet { if incoming == nil { arrival.dismiss() } }
     }
     @Published var phase = "idle"
-    var whatsappOwner:String? {didSet {if oldValue != whatsappOwner {indexLocalThreads();indexPhoneDecisions()}}}
+    var whatsappOwner:String? {didSet {if oldValue != whatsappOwner {selectionID=UUID();macTail=MacTextTail();indexLocalThreads();indexPhoneDecisions()}}}
     @Published var linked = false
     @Published var selfCheck: SelfCheck = .idle
     var stateRetry = StateReadRetry()
@@ -84,8 +88,10 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
             _ = await wa.ask(Command("cancel"))
         }
     }
+    var mediaHeartbeat=Date.distantPast
     @Published var device = Reply() {
         didSet {
+            if device.photoReady==true {mediaHeartbeat=Date()}
             if oldValue.genieProfile?.id != device.genieProfile?.id || oldValue.genieProfile?.revision != device.genieProfile?.revision {
                 indexPhoneDecisions()
             }
@@ -239,6 +245,7 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
     }
     var posts: [Post] {
         if tab == .saved { return local.posts }
+        if let row=selected,row.provider=="phone" {return macTail.joined(recent,for:destination(row))}
         var view = recent
         if let p = queued[selected?.id ?? ""], !view.contains(where: { $0.id == p.id }) { view.append(p) }
         return view
@@ -312,7 +319,7 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
             recent = phoneInbox.posts[row.id] ?? []
             loading = false
             if device.archiveRev != nil {Task {await loadHistoryThread(row.id)}}
-            if linked && localThreads[row.id]==nil {Task {await findLocalThread(row)}}
+            if linked {Task {await findLocalThread(row)}}
             return
         }
         Task { await loadChat(row.id, first:true) }
@@ -377,6 +384,7 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
         }
         stateConfirmed=true
         stateRetry=StateReadRetry()
+        let becameOnline = phase != "online" && p=="online"
         phase = p
         let before = linked
         if before,connected, let owner=whatsappOwner,let current=v.account,owner != current {
@@ -387,7 +395,7 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
         if linked {
             if panel == .scanWA || (panel == .start && !before && !restartingPair) { clearCode(); proceed(); qr = nil }
             let next = [v.rev,v.contactRev,v.avatarRev].map{ String($0 ?? -1) }.joined(separator:"/")
-            if !before || version != next {
+            if !before || becameOnline || version != next {
                 let listed = await list()
                 guard stamp == attempt,linked else {return}
                 if let copy=selected,copy.provider=="phone" {Task{await findLocalThread(copy)}}
@@ -525,6 +533,7 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
                     reply.bytes=nil
                     // Local inbox restoration never waits for Internet discovery.
                     if action=="guard" && reply.hasPhone {
+                        replyBox.update(reply)
                         device=reply
                         await refreshInbox(reply,stamp:stamp)
                         guard stamp==phoneChange else {return}
@@ -715,13 +724,14 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
             return
         }
         if let data = post.localPhoto { preview = OpenImage(data:data); return }
-        guard let jid = selected?.id, let rev = post.thumbRev, post.kind == "photo" else { return }
+        guard let (jid,message)=nativeMediaTarget(post), let rev = post.thumbRev, post.kind == "photo" else { return }
+        let openSelection=selectionID
         let ticket = UUID(); readJobForImage = ticket
         opening = post.id
         defer { if readJobForImage == ticket { opening = nil } }
         var raw:Data?
         if let size = post.size, size > 0, size <= 16 << 20,
-           let token = await wa.ask(Command("openVisual",jid,id:post.id,before:rev)).token {
+           let token = await wa.ask(Command("openVisual",jid,id:message,before:rev)).token {
             for _ in 0..<70 {
                 if readJobForImage != ticket {break}
                 let status = await wa.ask(Command("pollAudio",id:token))
@@ -735,16 +745,16 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
             _ = await wa.ask(Command("closeAudio",id:token))
         }
         if raw == nil && readJobForImage == ticket {
-            var v = await wa.ask(Command("preview",jid,id:post.id,before:rev))
+            var v = await wa.ask(Command("preview",jid,id:message,before:rev))
             if let upgrade = v.upgrade {
-                let detail = await wa.ask(Command("preview",jid,phase:upgrade,id:post.id,before:rev))
+                let detail = await wa.ask(Command("preview",jid,phase:upgrade,id:message,before:rev))
                 if detail.bytes != nil { v = detail }
             }
             raw = v.bytes
         }
         let source = raw
         let rendered = await Task.detached { source.flatMap(Pictures.jpeg) }.value
-        guard readJobForImage == ticket, selected?.id == jid, recent.contains(where: { $0.id == post.id && $0.thumbRev == rev }) else { return }
+        guard readJobForImage == ticket, selectionID==openSelection,nativeMediaTarget(post)?.0==jid,posts.contains(where: { $0.id == post.id && $0.thumbRev == rev }) else { return }
         if let data = rendered, panel == nil && preview == nil { preview = OpenImage(data:data) }
         else { error = l("Photo unavailable on this device.","התמונה אינה זמינה במכשיר הזה.") }
     }

@@ -62,7 +62,7 @@ struct PhoneReplyBox {
 
 extension Genie {
     func replyThroughPhone(_ row:Chat) {
-        guard panel==nil,selected?.provider=="phone",selected?.id==row.id,
+        guard !sending,panel==nil,selected?.provider=="phone",selected?.id==row.id,
               !preparingLink,!restartingPair,!inboxFailure,!history.failed,!loading,
               device.snapshotGrant==inboxGrant,localRoute(for:row)==nil,
               let request=replyBox.begin(device,row:row),let nonce=request.transfer else{return}
@@ -85,8 +85,13 @@ struct PhoneReplyField:View {
     let grant:String
     @FocusState private var focus:Bool
     private var value:String {g.replyBox.drafts[room] ?? ""}
+    private var direct:CopyDestination? {g.destination(row)}
     private var status:String {
         if value.utf8.count>4096 {return g.l("Shorten this message to send it.","יש לקצר את ההודעה לפני השליחה.")}
+        if direct != nil && !g.replyBox.busy {
+            return g.phase=="online" ? g.l("WhatsApp on this Mac","WhatsApp במק")
+                : g.l("Reconnecting WhatsApp on this Mac…","מתחברים מחדש ל־WhatsApp במק…")
+        }
         if let a=g.replyBox.attempt,a.room==room {
             switch a.state {
             case "queued":return g.l("Waiting for Android…","בהמתנה לאנדרואיד…")
@@ -103,25 +108,39 @@ struct PhoneReplyField:View {
         return g.l("WhatsApp via Android","WhatsApp דרך אנדרואיד")
     }
     private var canSend:Bool {
-        g.replyBox.permitted(g.device) && !value.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
-        value.utf8.count<=4096 && !g.loading && !g.inboxFailure && !g.history.failed
+        guard !g.sending,!value.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,
+              value.utf8.count<=4096,!g.loading,!g.inboxFailure,!g.history.failed else{return false}
+        if let direct {return g.activeDestination(row)==direct}
+        return g.localRoute(for:row)==nil && g.replyBox.permitted(g.device)
+    }
+    private func send() {
+        guard canSend else{return}
+        if let direct {g.sendOnMac(row,to:direct)}
+        else {g.replyThroughPhone(row)}
     }
     var body:some View {
         VStack(alignment:.leading,spacing:8) {
-            Label(status,systemImage:"iphone").font(.callout).foregroundStyle(.secondary)
+            HStack {
+                Label(status,systemImage:direct==nil ? "iphone":"desktopcomputer").font(.callout).foregroundStyle(.secondary)
+                Spacer()
+                if !g.linked && !g.replyBox.busy {
+                    Button(g.l("Link WhatsApp on Mac","קישור WhatsApp במק")){g.linkWhatsApp()}
+                        .buttonStyle(.borderless).help(g.l("Works with your phone off","עובד גם כשהטלפון כבוי"))
+                }
+            }
             HStack(spacing:10) {
                 TextField(g.l("Message","הודעה"),text:Binding(get:{value},set:{g.replyBox.edit($0,room:room,grant:grant)}),axis:.vertical)
                     .lineLimit(1...5).textFieldStyle(.plain).font(.system(size:15)).focused($focus)
                     .onKeyPress(keys:[.return],phases:.down){ event in
                         if event.modifiers.contains(.shift){return .ignored}
-                        if canSend {g.replyThroughPhone(row)}
+                        send()
                         return .handled
                     }.padding(.horizontal,16).padding(.vertical,12).frame(minHeight:44)
                     .background(.white.opacity(0.07),in:RoundedRectangle(cornerRadius:22))
-                Button {g.replyThroughPhone(row);focus=true} label:{
+                Button {send();focus=true} label:{
                     Image(systemName:"arrow.up").font(.system(size:19,weight:.bold)).foregroundStyle(.black)
                         .frame(width:43,height:43).background(.mint,in:Circle())
-                }.buttonStyle(.plain).disabled(!canSend).accessibilityLabel(g.l("Send via Android","שליחה דרך אנדרואיד"))
+                }.buttonStyle(.plain).disabled(!canSend).accessibilityLabel(direct==nil ? g.l("Send via Android","שליחה דרך אנדרואיד"):g.l("Send from this Mac","שליחה מהמק"))
             }
         }.padding(16)
     }

@@ -48,6 +48,7 @@ struct DisplayPost: Identifiable {
     let post:Post
     let channel:String
     let secondary:Bool
+    var attachment:PhonePhoto?
     var id:String {channel+"/"+post.id}
 }
 extension Genie {

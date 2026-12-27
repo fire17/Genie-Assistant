@@ -219,7 +219,12 @@ struct Sidebar:View {
                                             InboxDate(at:row.at,hebrew:g.hebrew).font(.caption).foregroundStyle(row.unread>0 ? mint:Color.secondary)
                                         }
                                         HStack {
-                                            Image(systemName:row.provider=="phone" ? "phone.bubble":Sources.icon(row.channel)).font(.caption2).foregroundStyle(row.provider=="phone" ? mint:Color.secondary).help(row.provider=="phone" ? g.l("From phone","מהטלפון"):Sources.name(row.channel))
+                                            if row.provider=="phone" || row.provider==nil {
+                                                ChannelIcon(id:"whatsapp",size:15)
+                                                    .help(row.provider=="phone" ? g.l("WhatsApp · From Android","WhatsApp · מאנדרואיד"):"WhatsApp")
+                                            } else {
+                                                Image(systemName:Sources.icon(row.channel)).font(.caption2).help(Sources.name(row.channel))
+                                            }
                                             if row.combined==true {Image(systemName:"link").font(.caption2)}
                                             if row.pinned { Image(systemName:"pin.fill").font(.caption2) }
                                             if let d = row.draftPreview,!d.isEmpty {
@@ -273,33 +278,20 @@ struct Sidebar:View {
 struct Bubble:View {
     @ObservedObject var g:Genie
     let post:Post
-    @State private var thumbnail:NSImage?
+    let item:PhonePhoto?
+    @ObservedObject var media:ConversationMedia
     var body:some View {
         HStack {
             if post.mine { Spacer(minLength:64) }
             VStack(alignment:.leading,spacing:6) {
                 if !post.mine, let name = post.sender, !name.isEmpty {Text(name).font(.caption.bold()).foregroundStyle(mint)}
                 if post.kind == "photo" {
-                    Button {Task {await g.photo(post)}} label:{
-                        if let photo = thumbnail {
-                            Image(nsImage:photo).resizable().scaledToFit().frame(maxWidth:292,maxHeight:220).clipShape(RoundedRectangle(cornerRadius:12))
-                        } else if post.id == g.opening { ProgressView().controlSize(.small).padding() } else { Label(g.l("View photo","הצג תמונה"),systemImage:"photo").font(.headline).padding(12) }
-                    }.buttonStyle(.plain)
-                    .accessibilityLabel(g.l("View photo","הצגת תמונה"))
-                    .task(id:post.id) {
-                        let saved = g.tab == .saved
-                        let value = post
-                        let cg = await Task.detached {
-                            guard let data = value.localPhoto ?? (saved ? LocalJournal.photo(value.id):nil),
-                                  let source = CGImageSourceCreateWithData(data as CFData, nil),
-                                  let image = CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:580] as CFDictionary) else {return CGImage?.none}
-                            return image
-                        }.value
-                        thumbnail = cg.map { NSImage(cgImage:$0,size:.zero) }
-                    }
+                    PhotoCell(g:g,post:post,item:item,media:media)
+                } else if ["audio","voice","video"].contains(post.kind) && (item != nil || g.nativeMediaTarget(post) != nil) {
+                    InlineClip(g:g,post:post,item:item,media:media)
                 }
                 HStack(alignment:.bottom,spacing:12) {
-                    let body = post.kind == "photo" ? (post.caption ?? (post.localPhoto == nil && g.tab != .saved ? "" : post.text)) : post.text
+                    let body = ["video","voice","audio"].contains(post.kind) && (item != nil || g.nativeMediaTarget(post) != nil) ? (post.caption ?? "") : post.kind == "photo" ? (post.caption ?? (post.localPhoto == nil && g.tab != .saved ? "" : post.text)) : post.text
                     if !body.isEmpty {Text(body).font(.system(size:15)).textSelection(.enabled).lineSpacing(2).fixedSize(horizontal:false,vertical:true)}
                     HStack(spacing:4) {
                         Text(Date(timeIntervalSince1970:post.at/1000),style:.time)
@@ -317,23 +309,31 @@ struct Bubble:View {
 struct ThreadView:View {
     @ObservedObject var g: Genie
     @FocusState var composing:Bool
+    @StateObject private var media=ConversationMedia()
+    @Environment(\.scenePhase) private var scene
+    private var activeSource:PhotoSource? {scene == .active ? g.openMedia:nil}
     @State private var atTail=true
     @State private var unseenTail=false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body:some View {
         let alternate=g.otherRoute
         let both=g.together && alternate != nil && g.otherLoaded == alternate?.id
-        let sequence=g.timeline
+        let current=activeSource
+        let newMedia=g.selected.flatMap {["photo","other"].contains($0.kind) ? $0.at:nil}
+        let sequence=media.timeline(g.timeline,current:current)
         return VStack(spacing:0) {
             HStack(spacing:12) {
                 ContactIcon(row:g.selected)
                 VStack(alignment:.leading,spacing:3){
                     Text(g.title).font(.title3.bold()).lineLimit(1)
-                    Text(g.tab == .saved ? g.l("Only you · On this Mac","רק לך · במק הזה") : g.selected?.provider=="phone" ? g.l("WhatsApp · From Android","WhatsApp · מאנדרואיד") : g.selected?.provider=="gmail" ? g.l("Gmail · Read only","Gmail · קריאה בלבד") : g.selected?.provider=="telegram" ? "Telegram" : ("WhatsApp · " + (g.phase == "online" ? g.l("Connected directly","מחובר ישירות") : g.phase == "connecting" ? g.l("Connecting…","מתחבר…") : g.l("Offline · Drafts available","לא מחובר · אפשר לכתוב טיוטה")))).font(.callout).foregroundStyle(.secondary)
+                    Text(g.tab == .saved ? g.l("Only you · On this Mac","רק לך · במק הזה") : g.selected?.provider=="phone" && g.selected.flatMap({g.destination($0)})==nil ? g.l("WhatsApp · From Android","WhatsApp · מאנדרואיד") : g.selected?.provider=="gmail" ? g.l("Gmail · Read only","Gmail · קריאה בלבד") : g.selected?.provider=="telegram" ? "Telegram" : ("WhatsApp · " + (g.phase == "online" ? g.l("Connected directly","מחובר ישירות") : g.phase == "connecting" ? g.l("Connecting…","מתחבר…") : g.l("Offline · Drafts available","לא מחובר · אפשר לכתוב טיוטה")))).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if let row=g.selected,let src=PhotoSource(row,device:g.device),src.grant==g.inboxGrant {
-                    PhonePhotos(g:g,source:src).id(src.grant+src.epoch+src.room)
+                if media.reading {ProgressView().controlSize(.small)}
+                if current != nil {
+                    Button {Task{await media.load(g,source:current)}} label:{
+                        Image(systemName:"arrow.clockwise").font(.title3)
+                    }.buttonStyle(.plain).disabled(media.reading).help(g.l("Refresh media","רענון מדיה"))
                 }
                 if g.tab == .saved && !g.local.posts.isEmpty {
                     Menu { Button(g.l("Delete last note","מחיקת הפתק האחרון"),role:.destructive) {g.removeLast()} } label:{ Image(systemName:"ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize()
@@ -347,7 +347,7 @@ struct ThreadView:View {
             if g.loading { Spacer();ProgressView();Spacer() }
             else if sequence.isEmpty && g.selected?.provider=="phone" {
                 Spacer()
-                Label(g.l("No recent texts to display","אין הודעות טקסט אחרונות להצגה"),systemImage:"text.bubble").foregroundStyle(.secondary)
+                if let row=g.selected {MediaHint(g:g,media:media,row:row)}
                 Spacer()
             } else if sequence.isEmpty {
                 Spacer()
@@ -390,16 +390,13 @@ struct ThreadView:View {
                                         Button(g.l("Open photo in WhatsApp","פתיחת תמונה ב־WhatsApp")){
                                             if let alternate=g.otherRoute {g.together=false;g.show(alternate)}
                                         }
-                                    }else{Bubble(g:g,post:entry.post)}
+                                    }else{Bubble(g:g,post:entry.post,item:entry.attachment,media:media)}
                                 }.environment(\.layoutDirection,.leftToRight).id(entry.id)
                             }
                             if let row=g.selected,row.provider=="phone",["other","photo"].contains(row.kind),
-                               row.at >= (sequence.last?.post.at ?? 0) {
-                                HStack(spacing:5) {
-                                    Image(systemName:row.kind=="photo" ? "photo":"paperclip")
-                                    Text(row.kind=="photo" ? g.l("Photo on phone","תמונה בטלפון"):g.l("Attachment on phone","קובץ מצורף בטלפון"))
-                                    InboxDate(at:row.at,hebrew:g.hebrew)
-                                }.font(.caption).foregroundStyle(.secondary).padding(.vertical,8)
+                               row.at >= (sequence.last?.post.at ?? 0),
+                               !sequence.contains(where:{$0.post.kind != "text" && $0.post.at==row.at}) {
+                                MediaHint(g:g,media:media,row:row)
                             }
                             Color.clear.frame(height:1).id("inbox-tail").accessibilityHidden(true)
                                 .onAppear {atTail=true;unseenTail=false}
@@ -464,6 +461,29 @@ struct ThreadView:View {
                 }.padding(17).disabled(g.loading || !g.canSend)
             }
         }.task(id:otherKey){await g.fetchOther()}
+        .onChange(of:newMedia) {old,new in
+            if let new,new != old,let current,media.source==current,!media.reading {
+                Task{await media.load(g,source:current)}
+            }
+        }.task(id:current) {
+            await media.load(g,source:current)
+            guard let current else{return}
+            while !Task.isCancelled {
+                do {try await Task.sleep(for:.seconds(2))} catch{return}
+                if current != activeSource {media.reset();return}
+            }
+        }.onDisappear{media.reset()}
+        .overlay {
+            if let bytes=media.expanded,current != nil,media.source==current,let photo=NSImage(data:bytes) {
+                ZStack(alignment:.topTrailing) {
+                    Color.black.opacity(0.85).onTapGesture{media.expanded=nil}
+                    Image(nsImage:photo).resizable().scaledToFit().frame(maxWidth:.infinity,maxHeight:.infinity).padding(18)
+                    Button {media.expanded=nil} label:{Image(systemName:"xmark.circle.fill").font(.title)}
+                        .buttonStyle(.plain).padding().keyboardShortcut(.cancelAction)
+                        .accessibilityLabel(g.l("Close","סגירה"))
+                }
+            }
+        }
     }
     private var otherKey:String {
         guard g.together,let row=g.otherRoute else{return ""}

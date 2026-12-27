@@ -166,33 +166,38 @@ extension Genie {
         }
     }
 
-    // Find an older local conversation without opening it or emitting reads.
-    // Matching requires both the signed-in owner and the exact conversation.
-    func findLocalThread(_ copy: Chat) async {
-        guard linked, let owner=whatsappOwner, owner.utf8.count==64, let grant=inboxGrant,
-              copy.provider=="phone", localThreads[copy.id]==nil else {return}
-        let token=UUID()
+    // Only the private Mac worker may resolve a saved opaque chat ID.
+    // Loading a copy never requests a send, marks a read or changes the draft.
+    func findLocalThread(_ copy:Chat) async {
+        guard linked,let owner=whatsappOwner,owner.utf8.count==64,let grant=inboxGrant,
+              copy.phoneRoom != nil,selected?.id==copy.id,!sending else{return}
+        let token=UUID(), epoch=device.archiveEpoch
         lookupJob=token
-        var offset=0
-        while !Task.isCancelled {
-            let result = await wa.ask(Command("list",phase:"cached",offset:offset))
-            guard token==lookupJob, linked, whatsappOwner==owner, grant==inboxGrant,
-                  selected?.id==copy.id, let batch=result.chats, !batch.isEmpty else {return}
-            let match=await Task.detached(priority:.utility) {
-                batch.first { $0.provider==nil && Self.phoneRoute(owner:owner,jid:$0.id)==copy.id }
-            }.value
-            guard token==lookupJob, linked, whatsappOwner==owner, grant==inboxGrant, selected?.id==copy.id else {return}
-            if let match {
-                matchedThread=match
+        func current()->Bool {
+            !Task.isCancelled && token==lookupJob && linked && whatsappOwner==owner &&
+            grant==inboxGrant && device.snapshotGrant==grant && device.archiveEpoch==epoch &&
+            selected?.id==copy.id && device.resetPending != true
+        }
+        if localThreads[copy.id]==nil {
+            let response=await wa.ask(Command("resolveCopy",copy.id,id:owner))
+            guard current(),!sending else{return}
+            guard response.error==nil,response.account==owner,response.chats?.count==1,
+                  let match=response.chats?.first,match.provider==nil,
+                  Self.phoneRoute(owner:owner,jid:match.id)==copy.id else{
+                matchedThread=nil
+                macTail=MacTextTail()
                 return
             }
-            guard result.more==true else {return}
-            offset += batch.count
+            matchedThread=match
         }
+        guard current(),let key=destination(copy) else{return}
+        let page=await wa.ask(Command("thread",key.jid,phase:"recent"))
+        guard current(),key==destination(copy),let messages=page.messages else{return}
+        macTail.accept(Array(messages.reversed()),for:key)
     }
     func localRoute(for row:Chat) -> Chat? {
         guard linked, let owner=whatsappOwner, row.provider=="phone", inboxGrant != nil else {return nil}
-        if let match=localThreads[row.id] {return match}
+        if let match=localThreads[row.id],Self.phoneRoute(owner:owner,jid:match.id)==row.id {return match}
         guard let matchedThread, Self.phoneRoute(owner:owner,jid:matchedThread.id)==row.id else {return nil}
         return matchedThread
     }

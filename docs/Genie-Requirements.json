@@ -5428,10 +5428,26 @@
             {
               "id": "R-MAC-WA-PHOTO-READ",
               "request": "After initial text history sync, load a selected WhatsApp image from the open copied conversation on demand. Require phone permission, avoid bulk downloads and exclude private or disappearing media.",
-              "progress": 65,
+              "progress": 83,
               "quality": "test",
+              "priority": 0,
+              "note": "Visible images in an approved conversation use a single serialized lookup and temporary in-memory previews. Source changes, losing foreground or a stale phone heartbeat clear previews. Legacy photo access stays photo-only. Verify with an authorized device."
+            },
+            {
+              "id": "R-MAC-CHANNEL-ART",
+              "request": "Use the same original WhatsApp mark in the Mac channel bar and in the sidebar of both direct and phone-synced chats.",
+              "progress": 100,
+              "quality": "verified",
               "priority": 1,
-              "note": "The Mac worker requests metadata for up to 30 recent eligible photos, then accepts one bounded JPEG for a selected identifier. Its in-memory request expires or clears on cancellation, device change or revocation. Synthetic tests cover separate permissions, malformed data, stale answers and one-time reads. Verify phone filtering for hidden, disappearing and view-once media and complete a paired-device preview."
+              "note": "The sidebar and channel bar render the same bundled graphic. English and Hebrew native renders cover a paired chat and its direct Mac route."
+            },
+            {
+              "id": "R-MAC-INLINE-MEDIA",
+              "request": "Display WhatsApp photos, voice messages and video inside the open Mac conversation in chronological order. Keep previews lazy and distinguish text history from usable media.",
+              "progress": 77,
+              "quality": "test",
+              "priority": 0,
+              "note": "Individual visible photos load inline. User-initiated clip playback uses a private in-memory video source and local Opus remuxing. Tests cover equal timestamps, authorization expiry, two media routes, synthetic audio decoding and a decoded video frame. The live phone route lists 30 recent items and accepts clips up to 2 MiB. Direct playback reads up to 16 MiB. Larger files, media-only conversations, full history and physical-device playback remain open."
             },
             {
               "id": "R-MAC-WA-PHOTO-EXPORT",
@@ -5452,18 +5468,18 @@
             {
               "id": "R-MAC-EXACT-SEND",
               "request": "Reply from a phone conversation using the same WhatsApp account linked directly on Mac, even with the phone offline or before the conversation has arrived in Mac history.",
-              "progress": 86,
+              "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "The native worker matches the exact account and conversation against local threads, self or a saved WhatsApp contact. A lookup does not send, query the network or create a chat. Synthetic tests cover account switches, same-name contacts, removal, groups, missing local history and lost acknowledgements. Verify the inline composer and delivery with an independently linked account. An unknown recipient cannot be inferred from the copied name."
+              "note": "A matched Mac account and exact conversation now get an inline composer directly on the copied thread. The native worker and UI verify owner, destination, selection, reset, grant and connection before sending. Unknown delivery never routes to Android. Native tests cover offline phone state, ambiguous contacts, session changes and lost receipts. Live provider delivery remains unverified."
             },
             {
               "id": "R-MAC-WA-INDEPENDENT",
               "request": "Keep an independently linked WhatsApp account working on Mac when the phone is unavailable. Resume after network loss and support an explicit message to the signed-in account for verification.",
-              "progress": 85,
+              "progress": 88,
               "quality": "test",
-              "priority": 1,
-              "note": "The native Mac worker restores its own registered WhatsApp device. It caps retry delays, pauses offline and accepts network return and wake signals. Synthetic tests cover restored messages, duplicate events, reconnect, a single-use self lookup tied to the live session, wrong-account rejection and acknowledgements despite cache failure. Verification with a real account, Mac wake and the phone switched off remains open. Pairing Genie alone does not authorize WhatsApp."
+              "priority": 0,
+              "note": "A local WhatsApp session can send and receive independently and reconnect after a network change. Synced chats surface that route without an extra reply button. Without a local session, WhatsApp requires a separate linked-device authorization. Verification with a real account, Mac wake and the phone switched off remains open."
             },
             {
               "id": "R-MAC-LINK-RESET",
@@ -5508,10 +5524,10 @@
             {
               "id": "R-MAC-DEFER-MEDIA",
               "request": "Load messages before media. Fetch attachments lazily for recent or opened chats without mirroring the whole library.",
-              "progress": 68,
+              "progress": 79,
               "quality": "test",
-              "priority": 1,
-              "note": "After authorized text catch-up, a selected eligible chat can request up to thirty recent photo dates. Selecting a single item fetches an in-memory preview. Fixtures cover scope, revocation and the index. Verify on paired hardware. Other media types remain open."
+              "priority": 0,
+              "note": "Eligible chats load the text list first. After text sync, opening a chat requests the recent media index. Visible image cells fetch one photo at a time. Audio and video wait for Play. No media library is copied. Larger video, media-only chats and older history need further work."
             }
           ]
         }

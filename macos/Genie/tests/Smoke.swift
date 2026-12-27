@@ -2,6 +2,34 @@ import SwiftUI
 import AppKit
 import CryptoKit
 
+private actor MediaFixture:MediaReader {
+    let key:PhotoSource
+    let body:Data
+    private var last:Command?
+    private(set) var reads=0
+    init(_ key:PhotoSource,_ body:Data){self.key=key;self.body=body}
+    func ask(_ command:Command) async -> Reply {
+        var reply=Reply()
+        if command.op=="phone.photoQuery" {
+            precondition(command.id==key.room && command.phase==key.grant)
+            last=command
+        }
+        reply.photoRequest=last?.transfer
+        reply.photoChat=key.room
+        if command.op=="phone.photoQuery" {return reply}
+        reply.snapshotGrant=key.grant
+        if command.op=="phone.status" {
+            reply.photoState="ready";reply.archiveEpoch=key.epoch
+            reply.photoReady=true;reply.mediaReady=key.clips
+        } else if command.op=="phone.photoRead" {
+            precondition(command.transfer==last?.transfer && command.before==last?.before)
+            reads+=1
+            reply.bytes=command.before==nil ? body:Data([1,2,3])
+        }
+        return reply
+    }
+}
+
 @main struct Smoke {
     @MainActor static func main() {
         let app = NSApplication.shared
@@ -13,6 +41,7 @@ import CryptoKit
         precondition(localReply.account==nil && localReply.genieProfile?.name=="Example")
         let g = Genie()
         let target = URL(fileURLWithPath:CommandLine.arguments[1])
+        let targetFolder=target
         var sdkReady=false
         Task {
             let runtime=TelegramRuntime()
@@ -407,6 +436,48 @@ import CryptoKit
         precondition(PhonePhoto.read(Data("[\(item),\(item)]".utf8))==nil)
         photoStatus.photoRequest=grant;photoStatus.photoChat=opaque;photoStatus.bytes=body
         precondition(pictures.bytes(photoStatus,grant)==body && pictures.bytes(photoStatus,otherGrant)==nil)
+        do {
+            var permission=photoStatus
+            permission.mediaReady=true
+            let fixture=Genie()
+            fixture.inboxGrant=grant;fixture.panel=nil;fixture.device=permission;fixture.selected=copy.rows[0]
+            guard let src=fixture.openMedia else {fatalError("missing source")}
+            let media=ConversationMedia()
+            let wire=Data("""
+            [{"id":"\(opaque)","at":234,"mine":false,"kind":"photo"},
+             {"id":"\(owner)","at":234,"mine":true,"kind":"photo"},
+             {"id":"\(String(repeating:"a",count:64))","at":123,"mine":false,"kind":"voice","size":21,"seconds":2},
+             {"id":"\(String(repeating:"b",count:64))","at":235,"mine":true,"kind":"video","post":"\(owner)","size":3900000}]
+            """.utf8)
+            let reader=MediaFixture(src,wire)
+            var mediaDone=false
+            Task {
+                defer{mediaDone=true}
+                await media.load(fixture,source:src,reader:reader)
+                let afterIndex=await reader.reads
+                precondition(afterIndex==1 && media.items.count==4)
+                let rows=media.timeline([],current:src)
+                precondition(rows.map(\.post.kind)==["voice","photo","photo","video"])
+                precondition(Set(rows.map(\.id)).count==4)
+                let nativeVideo=Post(id:owner,mine:true,text:"",kind:"video",at:235)
+                precondition(media.timeline([DisplayPost(post:nativeVideo,channel:"phone",secondary:false)],current:src).count==4)
+                let result=await media.read(media.items[1],fixture,source:src)
+                precondition(result?.bytes==Data([1,2,3]))
+                fixture.device.photoReady=false
+                let stale=await media.read(media.items[1],fixture,source:src)
+                precondition(stale==nil && media.timeline([],current:fixture.openMedia).isEmpty)
+                fixture.device=permission;fixture.mediaHeartbeat = .distantPast
+                precondition(fixture.openMedia==nil)
+                fixture.device=permission;fixture.device.snapshotGrant=otherGrant
+                precondition(fixture.openMedia==nil)
+                media.reset()
+                precondition(media.items.isEmpty && media.source==nil)
+                precondition(VoiceNote.caf(Data("OggS".utf8))==nil)
+            }
+            let end=Date().addingTimeInterval(3)
+            while !mediaDone && Date()<end {RunLoop.current.run(until:.init(timeIntervalSinceNow:0.025))}
+            precondition(mediaDone)
+        }
         g.device=photoStatus
         g.replyBox.update(photoStatus)
         g.replyBox.edit("Hello",room:opaque,grant:grant)
@@ -432,6 +503,50 @@ import CryptoKit
         g.whatsappOwner=owner
         precondition(g.visible.count==2 && g.localThreads[id]?.jid==native.jid)
         precondition(g.localRoute(for:copy.rows[0])?.jid==native.jid)
+        // The phone is offline, no relay permission, and the matching
+        // Mac provider is online. The copy itself stays read-only.
+        do {
+            let oldPhase=g.phase
+            let oldHistory=g.history
+            g.history=ChatHistory();g.device.archiveEpoch=nil;g.device.online=false
+            g.phase="online";g.replyBox.update(g.device)
+            let row=copy.rows[0]
+            guard let target=g.activeDestination(row) else {fatalError("no independent reply")}
+            precondition(!g.replyBox.permitted(g.device) && !g.canTransmit)
+            precondition(target.matches(Reply(chats:[native],account:owner)))
+            precondition(!target.matches(Reply(chats:[native],account:"other")))
+            precondition(!target.matches(Reply(chats:[Chat(jid:"88@lid",name:native.name)],account:owner)))
+            let latest=Post(id:"x",mine:true,text:"מהמק",kind:"text",at:36001000)
+            g.macTail.accept([latest,latest],for:target)
+            g.macTail.acknowledge(latest,for:target)
+            precondition(g.posts.count==3 && g.posts.last?.text==latest.text)
+            let merged=g.posts
+            precondition(g.macTail.joined(merged,for:target).count==3)
+            g.replyBox.edit("שלום",room:opaque,grant:grant)
+            render("direct-reply-he");g.hebrew=false;render("direct-reply-en");g.hebrew=true
+            let fixtureImage=try! Data(contentsOf:targetFolder.appendingPathComponent("Brand.png"))
+            let photo=Post(id:"pic1",mine:false,text:"",kind:"photo",at:36002000,originalID:"image",thumbRev:"local",localPhoto:fixtureImage)
+            let note=Post(id:"clip1",mine:true,text:"",kind:"audio",at:36003000,originalID:"voice",thumbRev:"local",size:4308)
+            let film=Post(id:"clip2",mine:false,text:"",kind:"video",at:36004000,originalID:"movie",thumbRev:"local",size:1048576)
+            g.macTail.items=[photo,note,film]
+            precondition(g.posts.suffix(3).map(\.kind)==["photo","audio","video"])
+            render("inline-media-he");g.hebrew=false;render("inline-media-en");g.hebrew=true
+            g.macTail.accept([Post(id:"x",mine:true,text:"removed",kind:"deleted",at:36001000)],for:target)
+            precondition(g.posts.count==2)
+            g.device.resetPending=true;g.sendOnMac(row,to:target);precondition(!g.sending)
+            g.device=beforeReply;g.device.archiveEpoch=nil;g.device.snapshotGrant=otherGrant
+            precondition(g.activeDestination(row)==nil)
+            g.device.snapshotGrant=grant;g.device.archiveEpoch="rotated"
+            precondition(g.destination(row)==nil)
+            g.device.archiveEpoch=nil;g.panel = .devices
+            g.sendOnMac(row,to:target);precondition(!g.sending);g.panel=nil
+            g.phase="offline";precondition(g.activeDestination(row)==nil)
+            let stamp=g.selectionID
+            g.whatsappOwner=String(repeating:"a",count:64)
+            precondition(g.selectionID != stamp && g.destination(row)==nil)
+            g.whatsappOwner=owner;g.device=beforeReply;g.phase=oldPhase
+            g.history=oldHistory;g.replyBox=PhoneReplyBox()
+        }
         precondition(g.visible.contains(where:{$0.id==id}))
         g.source="whatsapp";precondition(g.visible.count==2)
         g.rows[0].at=38000000
