@@ -47,7 +47,7 @@ public final class MacPairApprovalTest implements MacWire.Channel {
 
         MacPairApprovalTest phoneFirst=new MacPairApprovalTest();
         tap=phoneFirst.accept(" ");
-        check(tap.attempt()==WAIT&&tap.attempt()==WAIT&&phoneFirst.stops==0);
+        check(tap.attempt()==WAIT&&tap.attempt()==WAIT&&phoneFirst.stops==2);
         phoneFirst.reply="200\nlinked";
         check(tap.attempt()==LINKED&&phoneFirst.confirms==3&&phoneFirst.requests==3);
         check(phoneFirst.label.equals("Android"));

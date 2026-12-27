@@ -122,6 +122,13 @@ final class WhatsApp {
             exchange(path,15,new byte[]{(byte)(usable?1:0)});
         }catch(LinkageError|RuntimeException unavailable){}
     }
+    // Private JNI route only. There is no page command to export the inbox.
+    static byte[] macSnapshot(android.content.Context c,byte[] request){
+        try{
+            String path=new File(c.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
+            return exchange(path,16,request);
+        }catch(LinkageError|RuntimeException unavailable){return null;}
+    }
     static String alerts(android.content.Context c,String op){
         try{
             System.loadLibrary("geniewa");
@@ -993,8 +1000,10 @@ final class WhatsApp {
             if("state".equals(op)||"logout".equals(op)){
                 try{
                     JSONObject state=new JSONObject(rawResult);
-                    if(!state.has("error")&&(state.has("linked")||"logout".equals(op)))
+                    if(!state.has("error")&&(state.has("linked")||"logout".equals(op))){
                         FriendLink.accountChanged(state.optString("account",""));
+                        MacInbox.accountChanged(host.getApplicationContext(),state.optString("account",""));
+                    }
                 }catch(org.json.JSONException ignored){}
             }
             String result="state".equals(op)?ChatNotifications.decorate(host,rawResult):rawResult;

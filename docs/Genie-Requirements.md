@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-27 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 173/575 done · 87% complete · 280/568 good or verified
+**Current work** · 173/576 done · 87% complete · 280/569 good or verified
 
 **Future scope** · 18 requests
 
@@ -1459,7 +1459,7 @@ Rank 6 · P2 · 0/2 done · 0% complete · Unrated
 
 ## Native Genie for Mac and paired devices
 
-Rank 14 · P0 · 0/17 done · 50% complete · 0/17 good or verified
+Rank 14 · P0 · 0/18 done · 51% complete · 0/18 good or verified
 
 ### Independent Mac experience
 
@@ -1500,7 +1500,7 @@ Rank 4 · P1 · 0/2 done · 34% complete · 0/2 good or verified
 
 ### My connections and independent devices
 
-Rank 2 · P0 · 0/6 done · 73% complete · 0/6 good or verified
+Rank 2 · P0 · 0/7 done · 72% complete · 0/7 good or verified
 
 - [ ] **R-CONNECTION-ROSTER · P1 · #2 · 68% · Needs testing** — Show the same My connections dashboard from Android, iPhone and Mac. Support multiple phones of each kind and multiple Macs. Distinguish a linked device from a usable service and identify the current device and account.
   - The Mac hosts a bounded device list with explicit approval and per-device removal. Android and web clients can display several Mac rosters, grouped by device or service. Offline entries keep report time and available account aliases. A shared multi-Mac account registry, detailed account selection and full provider coverage are pending.
@@ -1508,9 +1508,11 @@ Rank 2 · P0 · 0/6 done · 73% complete · 0/6 good or verified
   - The native inbox opens on approval. Fresh Android reports narrow setup actions to missing WhatsApp, Telegram and read-only Gmail sign-ins. Mac sessions restore in parallel and failed saved sessions can retry on wake. Local signed Codex CLI sign-in is checked separately. Real provider enrollment, account matching, Mac AI chat, and additional connectors are pending.
 - [ ] **R-CONNECTION-ANDROID-REPORT · P1 · #4 · 88% · Needs testing** — Show Android service availability promptly after approved Mac pairing or a foreground return, even if the inbox or Mac is still starting.
   - Android retries missing first reports at most three times before the normal 15-second refresh. A local Java check covered delayed and missing callbacks, pending Mac registration, independent peers, backoff, pause and lock. Confirm first report timing on a paired phone and Mac.
-- [ ] **R-CONNECTION-CONTINUITY · P1 · #5 · 49% · Needs testing** — Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.
+- [ ] **R-ANDROID-SNAPSHOT · P1 · #5 · 63% · Needs testing** — After pairing, make recent conversations available on a personal Mac even when the Android phone is offline. Prioritize pinned and recent chats and refresh automatically without triggering reads or typing.
+  - An opt-in native sender binds recent WhatsApp text to one linked account and one primary Mac. Both devices approve. While Genie is open and unlocked, changed snapshots replace up to 200 chats and 100 messages per chat within 512 KiB. Synthetic tests cover 27,600 messages, privacy filters, account changes, revoked grants, transport framing and unchanged unread counts. Verify offline access and removal on a paired phone and Mac. Other providers, full history, media and two-way content reconciliation remain open.
+- [ ] **R-CONNECTION-CONTINUITY · P1 · #6 · 49% · Needs testing** — Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.
   - The Mac retains its approved internet endpoint through offline launch and backs off failed LAN binds. Tests verified a dormant link returning without a new QR or expanded grants. First-device settings and independent service sessions are supported. Long disconnections, content replication, conflict handling and remote SIM operations need further work.
 - [ ] **R-CONNECTION-NETWORK · P0 · #1 · 91% · Needs testing** — Pair across networks without a Wi-Fi password. Keep any future Wi-Fi sharing separate and off by default.
   - LAN and relayed protocols use their own device keys. Wi-Fi credentials are neither collected nor exchanged. Browser scope is restricted to service status. Local transport checks passed. Confirm over separate physical networks.
-- [ ] **R-MAC-SNAPSHOT-WIRE · P1 · #6 · 89% · Needs testing** — Receive a read-only phone inbox on the Mac over a trusted local or internet link. Bind access to the approved primary Android device and stop sharing on request or removal.
+- [ ] **R-MAC-SNAPSHOT-WIRE · P1 · #7 · 89% · Needs testing** — Receive a read-only phone inbox on the Mac over a trusted local or internet link. Bind access to the approved primary Android device and stop sharing on request or removal.
   - The Mac worker accepts recent WhatsApp text from the primary phone after a separate grant. Synthetic checks covered both transports, restart, strict replacement limits, secondary devices, expired permissions and revocation during upload. Only the grant persists in the worker. Confirm encrypted offline viewing and synchronization on paired hardware. Other sources and full history remain open.

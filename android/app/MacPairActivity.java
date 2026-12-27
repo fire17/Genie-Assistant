@@ -14,7 +14,13 @@ import static io.akeyo.genie.qa.MacPhotos.l;
 /** A public QR can show this page. It cannot grant access or replace a saved pair. */
 public class MacPairActivity extends Activity {
     // Only Genie's non-exported entry can manage a saved link or local identity.
-    public static final class Settings extends MacPairActivity {}
+    public static final class Settings extends MacPairActivity {
+        @Override protected void onResume(){
+            super.onResume();
+            if(getIntent().getDataString()==null)MacInbox.resume(this);
+        }
+        @Override protected void onPause(){MacInbox.pause(this);super.onPause();}
+    }
     private String address,token;
     private MacWire candidate;
     private TextView info,code,action;
@@ -89,7 +95,7 @@ public class MacPairActivity extends Activity {
             }
             info.setText(l("This phone already has a Mac link. Unlinking stops transfers here. Remove this phone on the Mac as well if it is offline.","הטלפון כבר מקושר. ניתוק עוצר את ההעברה כאן. אם המק לא זמין, הסירו את הטלפון גם שם."));
             label(panel,l("Genie account","חשבון Genie"),20,Color.WHITE);
-            label(panel,l("To sync your name, channel order, Main and unread dots, enable sync on the Mac too. Existing Mac choices win simultaneous changes. No messages or passwords are copied.","הפעילו סנכרון גם במק כדי לסנכרן שם, סדר ערוצים, תצוגה בראשי ונקודות חיווי. בהתנגשות עדיפה הבחירה במק. הודעות וסיסמאות לא מועתקות."),15,0xffd3d8ed);
+            label(panel,l("To sync your name, channel order, Main and unread dots, enable sync on the Mac too. Existing Mac choices win simultaneous changes. These settings don’t copy messages or passwords.","הפעילו סנכרון גם במק כדי לסנכרן שם, סדר ערוצים, תצוגה בראשי ונקודות חיווי. בהתנגשות עדיפה הבחירה במק. סנכרון ההגדרות אינו מעתיק הודעות או סיסמאות."),15,0xffd3d8ed);
             boolean enabled=MacAccount.enabled();
             if(enabled&&!MacAccount.identifier().isEmpty()){
                 label(panel,"Genie · "+MacAccount.identifier().substring(0,8),15,0xff95f5e4);
@@ -107,6 +113,7 @@ public class MacPairActivity extends Activity {
             TextView toggle=label(panel,enabled?l("Stop account sync","הפסקת סנכרון החשבון"):l("Sync account","סנכרון החשבון"),17,0xff95f5e4);
             toggle.setFilterTouchesWhenObscured(true);
             toggle.setOnClickListener(v->{if(enabled){MacAccount.clear(this);finish();}else saveAccount(target,null);});
+            MacInbox.controls(this,panel,target);
             unlink(target);return;
         }
         if(address==null){

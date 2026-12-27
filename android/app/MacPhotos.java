@@ -79,7 +79,7 @@ final class MacPhotos {
             out.write(cipher.getIV());out.write(encrypted);
             store.finishWrite(out);
         }catch(Exception e){store.failWrite(out);throw e;}
-        MacAccount.clear(c);peer=connection;
+        MacAccount.clear(c);MacInbox.clear(c);peer=connection;
     }
     static synchronized void restore(Context context)throws Exception{
         if(peer!=null||!saved(context))return;
@@ -87,11 +87,11 @@ final class MacPhotos {
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
         c.init(Cipher.DECRYPT_MODE,secret(false),new GCMParameterSpec(128,data,0,12));
         String[] pair=new String(c.doFinal(data,12,data.length-12),"UTF-8").split("\n",-1);
-        peer=wire(pair[0],pair[1]);MacAccount.restore(context,peer);
+        peer=wire(pair[0],pair[1]);MacAccount.restore(context,peer);MacInbox.restore(context,peer);
     }
     static synchronized void forget(Context context){
         MacWire old=peer;
-        peer=null;pending=null;received="";MacAccount.clear(context);
+        peer=null;pending=null;received="";MacAccount.clear(context);MacInbox.clear(context);
         file(context).delete();
         MacDirectory.remove(context,old);
         context.getSystemService(NotificationManager.class).cancel(NOTICE);
@@ -112,6 +112,7 @@ final class MacPhotos {
                     Activity current=front.get();
                     if(current==null)return;
                     MacDirectory.resume(app);
+                    MacInbox.resume(current);
                     if(paired()){schedule(app,0);offer(current);}
                 });
             });
@@ -121,6 +122,7 @@ final class MacPhotos {
         if(front.get()!=a)return;
         front.clear();
         MacDirectory.stop();
+        MacInbox.pause(a);
         stopAt=SystemClock.elapsedRealtime()+90000L;
     }
     private static void schedule(Context app,int seconds){

@@ -1,5 +1,21 @@
 [
   {
+    "version": 337,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "סנכרון הודעות WhatsApp אחרונות עם המק האישי באישור שני המכשירים"
+      ],
+      "en": [
+        "Sync recent WhatsApp texts with your personal Mac after approval on both devices"
+      ]
+    }
+  },
+  {
     "version": 336,
     "stage": "development",
     "title": {

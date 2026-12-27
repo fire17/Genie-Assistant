@@ -24,6 +24,8 @@ final class MacWire {
     final String host,pin;
     final int port;
     private final String key;
+    // Local grant binding changes on re-pairing, even with the same Mac.
+    final String snapshotScope;
     private final SSLSocketFactory factory;
     static String hex(byte[] bytes){
         StringBuilder out=new StringBuilder();
@@ -36,6 +38,8 @@ final class MacWire {
         return hex(b);
     }
     MacWire(String address,String secret) throws Exception {
+        snapshotScope=hex(MessageDigest.getInstance("SHA-256").digest(
+            ("genie.snapshot.1:"+address+":"+secret).getBytes(StandardCharsets.UTF_8)));
         if(address.matches("genie-mac://connect/v2/[0-9a-f]{64}")&&secret.matches("[0-9a-f]{64}")){
             host="";port=0;pin=address.substring(address.lastIndexOf('/')+1);factory=null;key=null;return;
         }
@@ -74,7 +78,9 @@ final class MacWire {
         String text(){return new String(bytes,StandardCharsets.UTF_8);}
     }
     Reply send(String path,byte[] data,String id)throws IOException {
-        if(!path.matches("request|confirm|pull|ack|push|unlink|sync|options|inbox|offer|directory")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
+        if(!path.matches("request|confirm|pull|ack|push|unlink|sync|options|inbox|offer|directory|snapshot|snapshot-stop")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
+        boolean snapshot=path.equals("snapshot")||path.equals("snapshot-stop");
+        if(snapshot&&(id!=null||data.length>524288||path.equals("snapshot-stop")&&data.length!=0))throw new IOException();
         if(remote()){
             if(transport==null)throw new IOException();
             byte[] packet=transport.exchange(path+(id==null?"":" "+id),data);
@@ -87,10 +93,9 @@ final class MacWire {
             int status=Integer.parseInt(header.substring(0,3));
             int limit=picture?MAX:(path.equals("sync")||path.equals("inbox")||path.equals("directory"))?524288:160;
             if(packet.length-n-1>limit || status!=200&&packet.length!=n+1)throw new IOException();
-            // A pending confirmation still needs this channel to recheck the same challenge.
-            if(status==403&&!path.equals("confirm"))close();
+            if(status==403)close();
             if(status==412&&path.equals("confirm"))throw new IOException();
-            return new Reply(status==412&&!path.equals("directory")?403:status,java.util.Arrays.copyOfRange(packet,n+1,packet.length),picture?header.substring(4):null);
+            return new Reply(status==412&&!path.equals("directory")&&!snapshot?403:status,java.util.Arrays.copyOfRange(packet,n+1,packet.length),picture?header.substring(4):null);
         }
         HttpsURLConnection c=(HttpsURLConnection)new URL("https",host,port,"/"+path).openConnection(Proxy.NO_PROXY);
         c.setSSLSocketFactory(factory);
