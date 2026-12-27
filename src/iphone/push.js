@@ -1,13 +1,16 @@
 // BEGIN genieWaCard
-// Shared by the page and the push worker. Only pass the engine's response
-// for an exact eligible unread revision. Never format the raw push here.
+// Shared by the page and the push worker. Only pass a locally resolved
+// eligible unread revision. Never format untrusted push payloads here.
 function genieWaCard(detail,he,plainPreview){
+ return genieMessageCard(detail,he,'WhatsApp',plainPreview)
+}
+function genieMessageCard(detail,he,provider,plainPreview){
  if(!detail||detail.error||typeof detail.group!=='boolean')return null;
  function line(value,limit){
   if(typeof value!=='string'||value.length>4096)return '';
   const clean=value.replace(/[\u0000-\u001f\u007f-\u009f\u200b\u2028-\u202e\u2066-\u2069\ufeff]/g,' ')
    .replace(/\s+/g,' ').trim();
-  if(/@(?:s\.whatsapp\.net|g\.us|lid|broadcast|newsletter|hosted|c\.us)\b|GENIE-ASSISTANT|GCF1\./i.test(clean))return '';
+  if(/@(?:s\.whatsapp\.net|g\.us|lid|broadcast|newsletter|hosted|c\.us)\b|GENIE-ASSISTANT|GCF1\.|GD1-[\w-]{16}/i.test(clean))return '';
   if(clean.length<=limit)return clean;
   const chars=Array.from(clean);
   return chars.length<=limit?clean:chars.slice(0,limit-1).join('').trimEnd()+'…'
@@ -25,7 +28,7 @@ function genieWaCard(detail,he,plainPreview){
  }
  let body;
  switch(detail.kind){
-  case 'text':body=caption()||(he?'הודעה חדשה ב־WhatsApp':'New WhatsApp message');break;
+  case 'text':body=caption()||(he?'הודעה חדשה ב־'+provider:'New '+provider+' message');break;
   case 'photo':body='📷 '+(caption()||(he?'תמונה':'Photo'));break;
   case 'video':body='🎥 '+(caption()||(he?'סרטון':'Video'));break;
   case 'file':body='📎 '+(caption()||(he?'מסמך':'Document'));break;
@@ -33,17 +36,17 @@ function genieWaCard(detail,he,plainPreview){
   case 'contact':body=he?'👤 איש קשר':'👤 Contact';break;
   case 'location':body=he?'📍 מיקום':'📍 Location';break;
   case 'sticker':body=he?'מדבקה':'Sticker';break;
-  case 'audio':body=text==='🎵 Audio'?(he?'🎵 שמע':'🎵 Audio'):(he?'🎙 הודעה קולית':'🎙 Voice message');break;
+  case 'audio':body=detail.fileAudio||text==='🎵 Audio'?(he?'🎵 שמע':'🎵 Audio'):(he?'🎙 הודעה קולית':'🎙 Voice message');break;
   default:return null
  }
  const sender=label(detail.sender),name=label(detail.name);
- const title=name||(!detail.group&&sender)||(detail.group?(he?'קבוצה ב־WhatsApp':'WhatsApp group'):'WhatsApp');
+ const title=name||(!detail.group&&sender)||(detail.group?(he?'קבוצה ב־'+provider:provider+' group'):provider);
  return {title,body:(detail.group&&sender?sender+': ':'')+body}
 }
 // END genieWaCard
 
-// One explicit sender per installation. Only the approved Iroh peer gets the
-// subscription. The service worker never receives the agent's identity.
+// One explicit sender per installation. Only the approved Iroh peer gets
+// the subscription. A push never carries the sender's name or message.
 window.geniePush=(()=>{
  const peers=new Map(),pending=new Map(),pref='genie.iphone.sender';
  let offered=null;
@@ -76,6 +79,7 @@ window.geniePush=(()=>{
   })
  }
  function visibility(row){
+  if(!document.hidden)delete row.recent;
   const old=saved();
   if(old?.peer!==row.peer||old.key!==row.key||Notification.permission!=='granted')return;
   row.conn.write({kind:'webPush',op:'visibility',hidden:document.hidden}).catch(()=>{})
@@ -84,7 +88,7 @@ window.geniePush=(()=>{
  function frame(peer,conn,m){
   if(m.kind==='webPushKey'){
    if(peer.scope==='agent'&&supported()&&typeof m.key==='string'&&/^B[\w-]{86}$/.test(m.key)&&bytes(m.key)[0]===4){
-    const row={peer:peer.key,conn,key:m.key,name:peer.name};
+    const row={peer:peer.key,profile:peer,conn,key:m.key,name:peer.name};
     peers.set(peer.key,row);
     const old=saved();
     if(old?.peer===peer.key&&old.key===m.key&&Notification.permission==='granted'){
@@ -109,6 +113,33 @@ window.geniePush=(()=>{
   for(const job of pending.values())if(job.row.conn===conn)job.finish(false);
   window.dispatchEvent(new Event('geniepushchange'))
  }
+ // A content-free wake can borrow the latest local unread from the
+ // subscribed peer. Remember only an ID on the live connection, never
+ // store another copy, and consume the candidate at most once.
+ function agentUnread(peer,post){
+  const row=peers.get(peer.key);
+  if(row&&document.hidden&&window.genieMessagePreviews?.enabled())row.recent=post.id
+ }
+ async function agentCard(){
+  const old=saved(),row=peers.get(old?.peer);
+  if(!row?.recent||row.key!==old?.key||!document.hidden||Notification.permission!=='granted')return;
+  const sub=await (await ready()).pushManager.getSubscription();
+  if(!sub?.options?.applicationServerKey||!matches(sub,row)||!await window.genieMessagePreviews.allowed())return;
+  const current=saved();
+  if(!document.hidden||peers.get(old.peer)!==row||current?.peer!==old.peer||current.key!==row.key||
+     Notification.permission!=='granted'||!row.profile.unread)return;
+  const post=row.profile.posts.at(-1);
+  if(!post||post.mine||post.id!==row.recent||Date.now()-post.at>10000||Date.now()<post.at)return;
+  delete row.recent;
+  const he=document.documentElement.lang==='he';
+  return genieMessageCard({group:false,name:old.name,text:post.text,kind:post.voice?'audio':'text'},he,'Genie')
+ }
+ navigator.serviceWorker?.addEventListener?.('message',event=>{
+  const port=event.ports?.[0];
+  if(!event.isTrusted||!event.source||event.source!==navigator.serviceWorker.controller||
+     event.data?.kind!=='genie-agent-preview'||!port)return;
+  agentCard().catch(()=>null).then(card=>port.postMessage(card||null)).finally(()=>port.close())
+ });
  async function status(){
   if(!supported())return 'unavailable';
   if(Notification.permission==='denied')return 'denied';
@@ -144,6 +175,7 @@ window.geniePush=(()=>{
  }
  async function disable(){
   const row=peers.get(saved()?.peer);
+  if(row)delete row.recent;
   if(row)ask(row,'unsubscribe').catch(()=>{});
   const sub=await (await ready()).pushManager.getSubscription();
   if(sub&&!(await sub.unsubscribe()))throw Error('unsubscribe');
@@ -192,7 +224,7 @@ window.geniePush=(()=>{
   async function preview(job,row){
    if(!previews()||!job.read.preview||typeof row.version!=='string'||!opaque.test(row.version))return;
    const detail=await job.read.preview(row.ticket,row.version);
-   if(!previews()||detail?.error)return;
+   if(!previews()||detail?.error||window.genieMessagePreviews&&!await window.genieMessagePreviews.allowed())return;
    // The engine returns {} for a stale, deleted, hidden or muted message.
    const opts=options(row.ticket);
    const card=genieWaCard(detail,opts.lang==='he',window.genieIphone?.plainPreview);
@@ -357,14 +389,18 @@ window.geniePush=(()=>{
   return {connect,refresh,status,enable,disable,test,previewForPush}
  })();
  // Telegram and Genie Direct have a live client, not a remote push sender.
- // Use a separate opt-in. The opaque tags never reveal a chat or contact.
+ // Respect the system grant and keep an explicit local off choice. The
+ // randomly generated tags never reveal a chat or contact.
  const inbox=(()=>{
   const pref='genie.iphone.inbox.alerts.v1',prefix='genie-local-';
   const seen=new Set(),active=new Map();
   function status(){
    if(!isSecureContext||!navigator.serviceWorker||typeof window.Notification?.requestPermission!=='function')return 'unavailable';
    if(Notification.permission==='denied')return 'denied';
-   try{return Notification.permission==='granted'&&localStorage.getItem(pref)==='1'?'enabled':'off'}catch{return 'unavailable'}
+   try{
+    const setting=localStorage.getItem(pref);
+    return Notification.permission==='granted'&&(setting==null||setting==='1')?'enabled':'off'
+   }catch{return 'unavailable'}
   }
   function save(on){
    localStorage.setItem(pref,on?'1':'0');
@@ -394,7 +430,7 @@ window.geniePush=(()=>{
    }
    if(tags.size)return close(tags)
   }
-  async function notify(kind,jid,id,stillUnread){
+  async function notify(kind,jid,id,stillUnread,preview){
    if(!['telegram','direct'].includes(kind)||status()!=='enabled'||!jid||!id||typeof stillUnread!=='function')return;
    const key=JSON.stringify([kind,jid]),event=JSON.stringify([key,id]);
    if(seen.has(event))return;
@@ -411,8 +447,16 @@ window.geniePush=(()=>{
     const reg=await ready();
     const valid=()=>status()==='enabled'&&active.get(key)===slot&&stillUnread();
     if(!valid())return;
-    await reg.showNotification('Genie',options(kind,tag));
-    if(!valid()){
+    const show=typeof preview==='function'&&await window.genieMessagePreviews?.allowed();
+    if(!valid())return;
+    const opts=options(kind,tag),he=opts.lang==='he';
+    let card;
+    if(show&&window.genieMessagePreviews.enabled()){
+     try{card=genieMessageCard(preview(),he,kind==='telegram'?(he?'טלגרם':'Telegram'):(he?'ג׳יני':'Genie'))}catch{}
+    }
+    if(card){opts.body=card.body;opts.dir='auto'}
+    await reg.showNotification(card?.title||'Genie',opts);
+    if(!valid()||card&&!window.genieMessagePreviews.enabled()){
      if(active.get(key)?.tag!==tag||active.get(key)===slot)await close(new Set([tag]))
     }else if(document.hidden)navigator.setAppBadge?.().catch(()=>{})
    }catch{seen.delete(event)}
@@ -450,6 +494,6 @@ window.geniePush=(()=>{
   }
   return Object.freeze({status,enable,disable,test,notify,clear})
  })();
- return {inbox,supported,frame,disconnect,unlink,senderName:()=>saved()?.name||offered?.name,status,enable,disable,test,
+ return {inbox,supported,frame,agentUnread,disconnect,unlink,senderName:()=>saved()?.name||offered?.name,status,enable,disable,test,
   wa,whatsapp:wa.connect}
 })();

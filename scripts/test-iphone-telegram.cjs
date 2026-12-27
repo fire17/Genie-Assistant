@@ -170,29 +170,32 @@ async function test(browser){
  await p.evaluate(()=>{sent.length=0});
  await p.reload();await selectTelegram();await row.waitFor();
  // Only new inbound, non-silent events for a linked dialog can notify.
- // The driver receives IDs and a synchronous re-check, never message text.
+ // The driver receives IDs, a synchronous recheck and a local preview callback.
+ await p.waitForFunction(()=>window.genieMessagePreviews.enabled());
  assert.deepEqual(await p.evaluate(()=>{
   tg.install();tg.incoming(43);tg.enabled=true;
   tg.emit('edit',{id:44,chat:tg.dialog.peer});tg.incoming(45,{isOutgoing:true});
   tg.incoming(46,{isSilent:true});tg.incoming(47,{date:new Date(Date.now()-120000)});
   tg.incoming(48,{chat:{id:999}});tg.incoming(49,{isService:true});
   tg.incoming(50,{editDate:new Date()});tg.incoming(41);
-  tg.settings({muteUntil:2147483647});tg.incoming(51);tg.settings({muteUntil:0});
-  tg.incoming(52,{text:'Private'});tg.incoming(52);
+  tg.settings({muteUntil:2147483647});tg.incoming(51);tg.settings({muteUntil:0,showPreviews:true});
+  tg.incoming(52,{text:'Fixture'});tg.incoming(52);
   const before=tg.alerts.map(([kind,key,id,check])=>[kind,key,id,check()]);
+  const card=tg.alerts[0][4]();
   tg.emit('read',{chatId:43,isOutbox:true,maxReadId:52});
   const outgoingReceipt=tg.alerts[0][3]();
   tg.emit('read',{chatId:43,isOutbox:false,maxReadId:52});
-  return [before,outgoingReceipt,tg.alerts[0][3](),tg.clears.at(-1),tg.lookups]
- }),[[['telegram','tg.41.43','52',true]],true,false,['telegram','tg.41.43'],0]);
+  return [before,outgoingReceipt,tg.alerts[0][3](),tg.clears.at(-1),tg.lookups,card.name,card.text]
+ }),[[['telegram','tg.41.43','52',true]],true,false,['telegram','tg.41.43'],0,'Example','Fixture']);
  // Re-check a remote mute that wins the race with inherited settings.
  await p.evaluate(async()=>{
   tg.defer=true;tg.settings({});tg.incoming(53);
   await Promise.resolve();tg.settings({muteUntil:2147483647});tg.resume();
  });
  assert.deepEqual(await p.evaluate(()=>tg.alerts.map(a=>a[2])),['52']);
- await p.evaluate(()=>{tg.settings({});tg.incoming(54)});
+ await p.evaluate(()=>{tg.settings({showPreviews:false});tg.incoming(54,{text:'Hidden'})});
  await p.waitForFunction(()=>tg.alerts.at(-1)?.[2]==='54');
+ assert.equal(await p.evaluate(()=>tg.alerts.at(-1)[4]()),null);
  assert.deepEqual(await p.evaluate(()=>{
   tg.emit('raw',{update:{_:'updateFolderPeers',folderPeers:[{peer:{userId:43},folderId:1}]}});
   tg.incoming(55);
@@ -201,9 +204,11 @@ async function test(browser){
  await p.evaluate(async()=>{
   tg.dialog.isMuted=true;await chatFeeds.changed('telegram');tg.incoming(56);
   tg.dialog.isMuted=false;tg.dialog.isArchived=true;await chatFeeds.changed('telegram');tg.incoming(57);
-  tg.dialog.isArchived=false;await chatFeeds.changed('telegram');tg.incoming(58);
+  tg.dialog.isArchived=false;await chatFeeds.changed('telegram');
+  tg.incoming(58,{text:'Spoiler',raw:{entities:[{_:'messageEntitySpoiler'}]}});
  });
  await row.waitFor();
+ assert.equal(await p.evaluate(()=>tg.alerts.at(-1)[4]()),undefined,'No spoiler in a rich alert');
  assert.deepEqual(await p.evaluate(()=>tg.alerts.map(a=>a[2])),['52','54','58']);
  await p.evaluate(()=>{if(!geniePrivacy.incognito())geniePrivacy.controls()[0].click()});
  assert(await p.evaluate(()=>geniePrivacy.incognito()));

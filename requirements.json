@@ -3645,7 +3645,15 @@
               "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "An existing notification grant or one system approval now sets up linked WhatsApp alerts, with separate off controls. Test coverage includes direct subscription, denied access and private tags. Agent and live Telegram and Direct alerts retain their own controls. Actual locked-device preview and tap routing still need testing."
+              "note": "Existing notification permission enables linked WhatsApp and local Telegram and Direct alerts unless switched off. Agent push still requires a paired sender. Browser tests cover registration, denial, private tags and click routing. Check delivery and taps on a locked iPhone."
+            },
+            {
+              "id": "R-WEB-RICH-ALERTS",
+              "request": "Show sender and message details by default in supported web and installed iPhone notifications for both new and returning users. Honor explicit hide choices, disabled alerts, system permissions and each provider’s privacy controls.",
+              "progress": 94,
+              "quality": "test",
+              "priority": 0,
+              "note": "A single switch uses the original preview preference. Chrome and offline tests cover verified older WhatsApp registrations, Telegram, Direct formatting, hidden content and agent alerts with a recent local unread. Telegram and Direct require a running client. Agent push stays generic without a matching live message. Check real Lock Screen behavior."
             },
             {
               "id": "R447",

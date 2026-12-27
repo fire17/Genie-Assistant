@@ -115,6 +115,8 @@ ${meta}
  patch("platform?'./irohman_web.js':location.pathname.startsWith('/demo/')?'../device/irohman_web.js':'./device/irohman_web.js'","'./irohman_web.js'");
  patch("await conn.write({kind:'welcome',v:1,", "await conn.write({kind:'welcome',v:1,...(peer.scope==='agent'&&greeting.webPush===true&&window.geniePush.supported()?{webPush:true}:{}),");
  patch("if(m.kind==='pong')continue;","if(window.geniePush.frame(peer,conn,m))continue;\n    if(m.kind==='pong')continue;");
+ const committed="if(unseen)p.unread=Math.max(0,p.unread-1);\n   throw e\n  }";
+ patch(committed,committed+"\n  if(unseen&&p.scope==='agent')window.geniePush.agentUnread(p,m);");
  patch("function release(peer,conn){","function release(peer,conn){\n  window.geniePush.disconnect(peer,conn);");
  patch('peers.delete(p.key);','window.geniePush.unlink(p);peers.delete(p.key);');
  patch('})();\n</script>\n</body>',`\n;${src('people.js')}\n;${src('codex.js')}\n;${src('chats.js')}\n;${src('desktop.js')}\n;${src('welcome.js')}\n;window.genieIphone.start();\n${src('updates.js')}\nif(window.GenieWhatsApp?.hasSession())window.waChat.start();else window.genieWelcome.start();\n})();\n</script>\n</body>`);
@@ -150,7 +152,7 @@ ${meta}
   const optional=Object.fromEntries(companion.map(file=>[(base?'iphone/':'')+'wa/'+file,
    hash(fs.readFileSync(path.join(dir,'wa',file)))]));
   optional[(base?'iphone/':'')+'telegram.js']=hash(fs.readFileSync(path.join(dir,'telegram.js')));
-  const worker=source.replace('/*WEB_PAGE*/',pageID).replace('/*WEB_RELEASE*/0',String(webNotes[0].version)).replace('/*FILES*/{}',JSON.stringify(files,null,2)).replace('/*WA*/{}',JSON.stringify(optional,null,2));
+  const worker=src('wa-receipt.js')+'\n'+source.replace('/*WEB_PAGE*/',pageID).replace('/*WEB_RELEASE*/0',String(webNotes[0].version)).replace('/*FILES*/{}',JSON.stringify(files,null,2)).replace('/*WA*/{}',JSON.stringify(optional,null,2));
   const build=hash(worker).slice(0,20);
   put(base+'sw.js',worker.replace('/*VERSION*/',build));
   return (base?'genie-root-':'genie-iphone-')+build

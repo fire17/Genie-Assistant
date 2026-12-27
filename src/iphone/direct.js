@@ -207,8 +207,13 @@
       if(unread)next.unread=Math.min(MAX_MESSAGES,next.unread+1);
       return true
      },bytes);
-     if(unread)window.geniePush?.inbox?.notify('direct',c.id,m.id,
-      ()=>contacts.get(c.key)===c&&c.unread>0&&(active!==c||document.hidden));
+     if(unread){
+      const post=c.posts.find(p=>p.id===m.id);
+      window.geniePush?.inbox?.notify('direct',c.id,m.id,
+       ()=>contacts.get(c.key)===c&&c.unread>0&&c.posts.includes(post)&&(active!==c||document.hidden),
+       ()=>({group:false,name:c.name==='Genie · '+c.key.slice(0,6)?'Genie':c.name,text:post.text||(info?.kind==='file'?info.name:''),
+        kind:info?({image:'photo',voice:'audio'})[info.kind]||info.kind:'text',fileAudio:info?.kind==='audio'}))
+     }
      await s.send({type:'ack',id:m.id})
     }else throw Error('format')
    }

@@ -42,13 +42,15 @@ async function lifecycle(){
  }
 }
 async function push(){
- const handlers={},store=new Map(),session=[],agentKey='B'+('A'.repeat(86));
+ const handlers={},store=new Map(),session=[],agentKey='B'+('A'.repeat(86)),messages=[],controller={};
  let sub=null,requests=0;
  const pm={getSubscription:async()=>sub,subscribe:async options=>{
   sub={options,unsubscribe:async()=>{sub=null;return true},toJSON:()=>({endpoint:'synthetic'})};return sub
  }};
- const api={crypto:require('node:crypto').webcrypto,document:{addEventListener:(n,f)=>handlers[n]=f},Event,
-  window:{PushManager:{},dispatchEvent(){}},isSecureContext:true,navigator:{serviceWorker:{ready:Promise.resolve({pushManager:pm})}},
+ let show=true;
+ const api={crypto:require('node:crypto').webcrypto,document:{documentElement:{lang:'en'},addEventListener:(n,f)=>handlers[n]=f},Event,
+  window:{PushManager:{},genieMessagePreviews:{allowed:async()=>show,enabled:()=>show},dispatchEvent(){}},isSecureContext:true,
+  navigator:{serviceWorker:{controller,addEventListener:(n,f)=>messages.push(f),ready:Promise.resolve({pushManager:pm})}},
   localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},atob,setTimeout,clearTimeout};
  api.Notification=api.window.Notification={permission:'default',requestPermission:async()=>{requests++;return api.Notification.permission='granted'}};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/iphone/push.js'),'utf8'),api);
@@ -67,6 +69,36 @@ async function push(){
  assert.equal(await push.status(),'enabled');
  assert(!JSON.stringify([...store.values()]).includes('synthetic'));
  await push.test();assert.deepEqual(session.map(m=>m.op),['subscribe','visibility','test']);
+ // Only a trusted, content-free wake can consume a recent, committed local
+ // unread for the selected sender. Never copy it into the relay session.
+ const registration={scope:'https://example.org/iphone/',showNotification(title,options){this.last={title,...options}}};
+ const view={url:registration.scope+'app.html',visibilityState:'hidden',postMessage(data,ports){
+  for(const fn of messages)fn({isTrusted:true,data,ports,source:controller})
+ }};
+ let windows=[view];
+ const events={},worker={registration,navigator:{language:'en'},clients:{matchAll:async()=>windows},
+  addEventListener:(n,f)=>events[n]=f};
+ vm.runInNewContext(get('sw.js')+'\ngenieWaReceipt=()=>privacyChoice()',{
+  self:worker,privacyChoice:()=>show,MessageChannel,URL,setTimeout,clearTimeout
+ });
+ async function wake(){
+  let task;
+  events.push({isTrusted:true,data:{json:()=>({type:'new',title:'untrusted',body:'do not display'})},waitUntil(p){task=p}});
+  await task;
+  assert(!JSON.stringify(registration.last).includes('untrusted'));
+  return registration.last
+ }
+ api.document.hidden=true;
+ peer.unread=1;peer.posts=[{id:'fixture',at:Date.now(),text:'Recent local reply'}];
+ const offer=()=>push.agentUnread(peer,peer.posts[0]);
+ offer();const rich=await wake();
+ assert.equal(rich.title,'Guide');assert.equal(rich.body,'Recent local reply');
+ assert.equal((await wake()).title,'Genie','a wake cannot replay the same preview');
+ offer();show=false;assert.equal((await wake()).title,'Genie');
+ show=true;peer.unread=0;assert.equal((await wake()).title,'Genie');
+ peer.unread=1;windows=[];assert.equal((await wake()).title,'Genie');
+ windows=[view];peer.posts[0].at=Date.now()-15000;assert.equal((await wake()).title,'Genie');
+ assert(!JSON.stringify([session,[...store]]).includes('Recent local reply'));
  push.disconnect(peer,conn);assert.equal(await push.status(),'offline');
  await push.disable();assert.equal(sub,null);assert.equal(await push.status(),'pair')
 }

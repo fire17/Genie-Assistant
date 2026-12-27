@@ -1,4 +1,5 @@
-// Shared by the dedicated WhatsApp push worker and the permissions panel.
+// Keep the original database and key for all notification previews. Existing
+// hide choices must survive upgrades, reconnections and a change of channel.
 // Local display choices and language, receipt flag and a fingerprint of the public
 // application server key and a digest of the opaque linked account.
 // No endpoint, pairing secrets, sender, time or message.
@@ -23,7 +24,10 @@ async function genieWaReceipt(op,value){
      const [preview,provider,account,locale,legacy]=['previews','provider','account','language','legacy'].map(name=>store.get(name));
      const fixed=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)?v:null;
      tx.oncomplete=()=>finish({
-      previews:preview.result===true,provider:fixed(provider.result),account:fixed(account.result),
+      // A verified legacy binding can predate the previews key. Never
+      // infer a binding or disclosure permission from missing storage.
+      previews:preview.result===true||preview.result===undefined&&!!fixed(provider.result)&&!!fixed(account.result),
+      provider:fixed(provider.result),account:fixed(account.result),
       locale:['he','en'].includes(locale.result)?locale.result:null,legacy:legacy.result===true
      });
      tx.onabort=()=>finish(false);
@@ -56,8 +60,7 @@ async function genieWaReceipt(op,value){
      }
     };
     tx.oncomplete=()=>{
-     // Only the settings UI and live client have a default. A cold worker
-     // requires the explicit persisted flag and a matching subscription.
+     // Only successful reads with no prior choice get the rich default.
      if(op==='choice')return finish(get.result===undefined||get.result===true);
      if(op==='account')return finish(/^[a-f0-9]{64}$/.test(get.result)?get.result:null);
      if(op==='wake')return finish(genieWakeStates.includes(get.result)?get.result:null);

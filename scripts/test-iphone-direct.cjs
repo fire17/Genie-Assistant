@@ -283,14 +283,15 @@ const server=http.createServer((req,res)=>{
   await a.evaluate(()=>{
    window.fixtureAlerts=[];
    window.geniePush={...window.geniePush,inbox:{
-    notify(source,jid,id,valid){if(valid())fixtureAlerts.push({source,jid})},
+    notify(source,jid,id,valid,preview){if(valid())fixtureAlerts.push({source,jid,detail:preview()})},
     clear(){}
    }}
   });
   await close(a);await send(b,'Test reply');
   await panel(b).locator('.gdMine small').filter({hasText:'Delivered'}).waitFor();
   const [saved]=await rows(a);
-  assert.deepEqual(await a.evaluate(()=>fixtureAlerts),[{source:'direct',jid:saved.id}]);
+  assert.deepEqual(await a.evaluate(()=>fixtureAlerts),[{source:'direct',jid:saved.id,
+   detail:{name:'Example B',kind:'text',text:'Test reply',fileAudio:false,group:false}}]);
   assert.equal(saved.name,'Example B');assert.equal(saved.unread,1);assert.equal(saved.posts[0].text,'Test reply');
   assert.deepEqual(Object.keys(saved).sort(),['id','name','posts','unread']);
   await a.locator('#chatRows .contact').filter({hasText:'Test reply'}).waitFor();

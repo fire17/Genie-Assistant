@@ -1,12 +1,12 @@
 // A saved privacy choice takes precedence over the default on this installation.
 // An unavailable database never grants permission to show content.
-window.genieWaPreview=(()=>{
+window.genieMessagePreviews=window.genieWaPreview=(()=>{
  const scope='/iphone/wa-alerts/',script='/iphone/wa-push-sw.js';
- let enabled=false,revision=0,changing=false;
+ let enabled=false,revision=0,changing=false,loading=true;
  const changes=typeof BroadcastChannel==='function'?new BroadcastChannel('genie.wa.preview.v1'):null;
  const sync=()=>{
   for(const toggle of document.querySelectorAll('.waPreviewToggle')){
-   toggle.setAttribute('aria-checked',String(enabled));toggle.disabled=changing
+   toggle.setAttribute('aria-checked',String(enabled));toggle.disabled=changing||loading
   }
  };
  async function refresh(){
@@ -15,8 +15,8 @@ window.genieWaPreview=(()=>{
   const on=await genieWaReceipt('choice');
   if(epoch!==revision)return;
   const previous=enabled;
-  enabled=on;sync();
-  if(previous&&!enabled){window.geniePush?.wa?.refresh?.();clear()}
+  enabled=on;loading=false;sync();
+  if(previous&&!enabled){window.geniePush?.wa?.refresh?.();clear(true)}
  }
  async function registration(){
   try{
@@ -39,13 +39,14 @@ window.genieWaPreview=(()=>{
    return !!(ok&&digest)
   }catch{return false}
  }
- async function clear(){
+ async function clear(all=false){
   try{
    const regs=await navigator.serviceWorker.getRegistrations();
    for(const reg of regs){
     if(!['/','/iphone/',scope].includes(new URL(reg.scope).pathname))continue;
     for(const item of await reg.getNotifications?.()||[]){
-     if(/^genie-wa-(?:[a-f0-9]{32}|remote)$/.test(item.tag))item.close()
+     if(/^genie-wa-(?:[a-f0-9]{32}|remote)$/.test(item.tag)||
+         all&&/^genie-(?:local-[a-f0-9]{32}|message)$/.test(item.tag))item.close()
     }
    }
   }catch{}
@@ -63,16 +64,16 @@ window.genieWaPreview=(()=>{
    window.dispatchEvent(new Event('geniepushchange'));
    if(value)registration().then(reg=>reg?.update()).catch(()=>{})
   }
-  if(!value)await clear();
+  if(!value)await clear(true);
   return ok
  }
  function control(parent){
   const he=document.documentElement.lang==='he';
   const box=document.createElement('div'),label=document.createElement('strong'),hint=document.createElement('span');
   box.className='waPreviewControl';
-  const title=he?'תצוגה מקדימה ב־WhatsApp':'WhatsApp previews';
+  const title=he?'תצוגה מקדימה בהתראות':'Message previews';
   label.textContent=title;
-  hint.textContent=he?'הצגת השם וההודעה גם במסך הנעילה. כשג׳יני סגורה המכשיר ינסה לסנכרן ישירות מול WhatsApp.':'Show names and messages on the Lock Screen. When Genie is closed, this device will try to sync directly with WhatsApp.';
+  hint.textContent=he?'הצגת שמות ותוכן ההודעות מכל הערוצים גם במסך הנעילה.':'Show names and message content from all channels, including on the Lock Screen.';
   const toggle=document.createElement('button');
   toggle.type='button';toggle.className='waPreviewToggle';
   toggle.setAttribute('role','switch');toggle.setAttribute('aria-label',title);
@@ -83,8 +84,8 @@ window.genieWaPreview=(()=>{
   });
   box.append(label,hint,toggle);
   const notes=parent.querySelector('.releaseChanges');
-  if(notes)notes.before(box);else parent.append(box);
-  toggle.setAttribute('aria-checked',String(enabled));toggle.disabled=changing
+  if(notes)notes.before(box);else parent.prepend(box);
+  sync()
  }
  navigator.serviceWorker?.addEventListener?.('message',async event=>{
   const reply=event.ports?.[0];
@@ -97,6 +98,12 @@ window.genieWaPreview=(()=>{
  });
  if(changes)changes.onmessage=refresh;
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
- refresh();
- return Object.freeze({enabled:()=>enabled,control,owns,registration,bind,reset:clear})
+ const initial=refresh();
+ // Recheck the stored choice before disclosure even on suspended tabs which
+ // could have missed a BroadcastChannel update. No read failure grants access.
+ async function allowed(){
+  await initial;
+  return enabled&&!changing&&await genieWaReceipt('choice')&&enabled&&!changing
+ }
+ return Object.freeze({enabled:()=>enabled,allowed,control,owns,registration,bind,reset:()=>clear()})
 })();

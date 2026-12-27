@@ -31,7 +31,7 @@ function telegramAlerts(client,account,valid){
   return settings.muteUntil!=null?settings.muteUntil>Date.now()/1000:null
  }
  // A peer with no mute override inherits its account's category. Only
- // request that setting on demand after opt-in, once per category/session.
+ // request that setting on demand after permission, once per category/session.
  async function inherited(kind){
   if(!defaults.has(kind)||defaults.get(kind)?.retryAt<=Date.now()){
    const lookup=Promise.resolve().then(async()=>{
@@ -50,6 +50,26 @@ function telegramAlerts(client,account,valid){
    glass.classList.contains('thread')&&stage.classList.contains('in-chat')&&
    window.chatFeeds.shows('telegram')&&window.chatFeeds.mediaRooms().some(t=>t.feed==='telegram'&&t.sourceID===jid)
  }
+ // Keep only a short local summary while resolving a new dialog. Never
+ // retain the SDK peer (access hash), download media or expose spoilers.
+ function preview(m){
+  try{
+   if(!window.genieMessagePreviews?.enabled()||m.isContentProtected||m.chat.hasContentProtection||
+      m.ttlPeriod||m.raw?.ttlPeriod||m.media?.ttlSeconds||m.raw?.media?.ttlSeconds||
+      m.raw?.media?.spoiler||m.raw?.entities?.some(e=>e._==='messageEntitySpoiler'))return;
+   const type=m.media?.type,group=m.chat.type==='chat';
+   const kind=({photo:'photo',video:'video',sticker:'sticker',document:'file',voice:'audio',audio:'audio',
+    poll:'poll',contact:'contact',location:'location',venue:'location'})[type]||'text';
+   return {group,name:m.chat.displayName,sender:group?m.sender?.displayName:undefined,
+    kind,text:typeof m.text==='string'?m.text.slice(0,1280):'',fileAudio:type==='audio'}
+  }catch{} // A missing optional field can only reduce detail.
+ }
+ function canPreview(r){
+  if(r.protected||r.preview===false)return false;
+  if(r.preview===true)return true;
+  const setting=defaults.get(r.kind);
+  return setting?._==='peerNotifySettings'&&setting.showPreviews!==false
+ }
  async function deliver(r){
   const event=r.pending;
   if(!event||!r.listed)return;
@@ -59,10 +79,11 @@ function telegramAlerts(client,account,valid){
    r.last===id&&r.read<id&&fresh(at)&&!visible(jid)&&
    !inboxArchive.archived({feed:'telegram',account:String(account),sourceID:jid});
   if(!eligible())return;
-  if(r.mute===null)await inherited(r.kind);
+  if(r.mute===null||event.detail&&r.preview==null)await inherited(r.kind);
   const stillUnread=()=>eligible()&&(r.mute===false||
    r.mute===null&&defaults.get(r.kind)?._==='peerNotifySettings'&&muted(defaults.get(r.kind))!==true);
-  if(stillUnread())await inbox().notify('telegram',jid,String(id),stillUnread)
+  if(stillUnread())await inbox().notify('telegram',jid,String(id),stillUnread,
+   ()=>canPreview(r)?event.detail:null)
  }
  function observe(d,revision){
   try{
@@ -76,6 +97,8 @@ function telegramAlerts(client,account,valid){
    if(revision!==settingsRevision)return;
    r.kind=p.type==='user'?'Users':p.chatType==='channel'?'Broadcasts':'Chats';
    r.blocked=!!(d.isArchived||d.raw?.folderId===1||p.raw?.forum);
+   r.protected=!!p.hasContentProtection;
+   r.preview=d.raw?.notifySettings?.showPreviews;
    r.mute=d.raw?.notifySettings?muted(d.raw.notifySettings):d.isMuted;
    if(r.blocked||r.mute===true){r.pending=null;if(r.last)clear(r.jid)}
   }catch{} // Optional SDK fields must never interrupt the feed.
@@ -113,8 +136,13 @@ function telegramAlerts(client,account,valid){
    if(!r||id<=r.read||id<=r.last||visible(r.jid))return;
    // New peers qualify only after the feed accepts their dialog. Regular
    // refreshes and history loads alone never manufacture an event.
-   r.last=id;r.pending={at,id};deliver(r).catch(()=>{})
+   r.last=id;r.pending={at,id,detail:preview(m)};deliver(r).catch(()=>{})
   }catch{}
+ });
+ client.onEditMessage?.add(m=>{
+  if(!valid())return;
+  const r=dialogs.get(prefix+m.chat?.id);
+  if(r&&r.last===m.id)read(r.jid,r.last)
  });
  client.onHistoryRead?.add(e=>{
   if(e?.isOutbox===false&&!e.isDiscussion&&!e.isMonoForum)read(prefix+e.chatId,e.maxReadId)
@@ -140,10 +168,14 @@ function telegramAlerts(client,account,valid){
   const kind={notifyUsers:'Users',notifyChats:'Chats',notifyBroadcasts:'Broadcasts'}[u.peer?._];
   if(kind){
    defaults.set(kind,u.notifySettings);
-   if(muted(u.notifySettings))for(const r of dialogs.values())if(r.kind===kind&&r.mute===null)clear(r.jid)
+   for(const r of dialogs.values())if(r.kind===kind&&(r.mute===null&&muted(u.notifySettings)||
+    r.preview==null&&u.notifySettings?.showPreviews===false))clear(r.jid)
   }else if(u.peer?._==='notifyPeer'){
    const r=dialogs.get(prefix+peerId(u.peer.peer));
-   if(r){r.mute=muted(u.notifySettings);if(r.mute){r.pending=null;clear(r.jid)}}
+   if(r){
+    r.mute=muted(u.notifySettings);r.preview=u.notifySettings?.showPreviews;
+    if(r.mute||!canPreview(r)){r.pending=null;clear(r.jid)}
+   }
   }
  });
  return {reader,result}

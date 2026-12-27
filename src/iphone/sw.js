@@ -232,17 +232,38 @@ self.addEventListener('fetch',event=>{
   return file?restore(file):Response.error()
  })())
 });
-self.addEventListener('push',event=>{
- // No sender-supplied text, link or asset can be shown on the lock screen.
+// A wake contains no message data. Ask only this worker's own running
+// app, and fall back immediately if closed, ambiguous or out of time.
+async function localAgentCard(){
+ const windows=await self.clients.matchAll({type:'window'});
+ const views=windows.filter(v=>v.url===here('app.html'));
+ if(views.length!==1||views[0].visibilityState!=='hidden')return;
+ const channel=new MessageChannel();
+ let timer;
+ try{
+  const card=await new Promise(resolve=>{
+   timer=setTimeout(()=>resolve(null),650);
+   channel.port1.onmessage=e=>resolve(e.data);
+   views[0].postMessage({kind:'genie-agent-preview'},[channel.port2])
+  });
+  if(typeof card?.title==='string'&&card.title.length<=128&&typeof card.body==='string'&&
+     card.body.length<=400&&await genieWaReceipt('choice'))return card
+ }finally{clearTimeout(timer);channel.port1.close()}
+}
+async function agentAlert(event){
+ // Never display any text, links, identity or assets supplied by a push.
  const he=/^(he|iw)\b/i.test(self.navigator.language);
- let test=false;
- try{test=event.data.json().type==='test'}catch{}
+ let kind;
+ try{kind=event.data.json().type}catch{}
+ const test=kind==='test';
  const body=test?(he?'ההתראות פעילות':'Notifications are on'):(he?'הודעה חדשה בג׳יני':'New message in Genie');
- event.waitUntil(Promise.all([
-  self.registration.showNotification('Genie',{body,lang:he?'he':'en',dir:he?'rtl':'ltr',icon:here('icon-192.png'),tag:test?'genie-check':'genie-message'}),
+ const card=event.isTrusted&&kind==='new'&&await localAgentCard().catch(()=>null);
+ await Promise.all([
+  self.registration.showNotification(card?.title||'Genie',{body:card?.body||body,lang:he?'he':'en',dir:card?'auto':he?'rtl':'ltr',icon:here('icon-192.png'),tag:test?'genie-check':'genie-message'}),
   !test&&self.navigator.setAppBadge?.().catch(()=>{})
- ]))
-});
+ ])
+}
+self.addEventListener('push',event=>event.waitUntil(agentAlert(event)));
 // A cold app may still be loading when clients.openWindow resolves.
 // Keep the hand-off in this click's lifetime, out of storage and URLs.
 async function offerAlert(client,ticket){

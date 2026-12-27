@@ -114,12 +114,31 @@ async function automaticSetup(page,granted){
  assert.equal(state.subscribed,1);assert.equal(state.posts,1);
  assert.equal(state.bound,true);
  if(!granted)assert.equal(state.inGesture,true);
+ // Upgrading an existing, verified subscription without a saved preview
+ // choice should require neither a user tap nor a new registration.
+ assert.deepEqual(await page.evaluate(async()=>{
+  const db=await new Promise(resolve=>{
+   const open=indexedDB.open('genie.iphone.wa.receipt.v1');
+   open.onsuccess=()=>resolve(open.result)
+  });
+  try{
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction('flags','readwrite');
+    tx.objectStore('flags').delete('previews');
+    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error)
+   })
+  }finally{db.close()}
+  return [(await genieWaReceipt('config')).previews,await genieMessagePreviews.allowed(),
+   geniePush.inbox.status()]
+ }),[true,true,'enabled']);
  await page.evaluate(async()=>{
   await genieWaReceipt('hide');
   genieWaPush.offline();setupTest.link()
  });
  await page.waitForFunction(()=>setupTest.posts===2);
  await settled(false);
+ assert.deepEqual(await page.evaluate(async()=>[(await genieWaReceipt('config')).previews,
+  await genieMessagePreviews.allowed(),geniePush.inbox.status()]),[false,false,'enabled']);
  assert.equal(await page.evaluate(()=>genieWaReceipt('previews')),false,'Automatic renewal respects hidden previews');
  await page.evaluate(async()=>{
   await genieWaPush.disable();genieWaPush.offline();setupTest.link();genieWaPush.repair()
@@ -158,6 +177,7 @@ async function check(entry,he){
   const enabled=on=>p.waitForFunction(on=>window.genieWaPreview.enabled()===on&&!document.querySelector('.waPreviewToggle:disabled'),on);
   await enabled(true);
   assert.equal(await toggle.getAttribute('aria-checked'),'true');
+  assert.equal(await toggle.getAttribute('aria-label'),he?'תצוגה מקדימה בהתראות':'Message previews');
   await toggle.evaluate(el=>el.click());await enabled(true);
   await toggle.tap();await enabled(false);
   await toggle.tap();await enabled(true);

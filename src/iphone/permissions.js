@@ -74,8 +74,8 @@
     l('Genie registers this device for alerts directly with WhatsApp. No computer needed.',
      'ג׳יני רושמת את המכשיר להתראות ישירות מול WhatsApp. אין צורך במחשב.')]}:{}),
    ...(window.geniePush?.inbox?{inbox:[l('Telegram and Genie Direct','טלגרם ושיחות ג׳יני'),
-    l('Private alerts while Genie runs. iPhone may pause them in the background.',
-     'התראות ללא תוכן כל עוד ג׳יני פועלת. האייפון עשוי להשהות אותן ברקע.')]}:{}),
+    l('Alerts while Genie runs. iPhone may pause them in the background.',
+     'התראות כל עוד ג׳יני פועלת. האייפון עשוי להשהות אותן ברקע.')]}:{}),
    push:[l('Agent alerts','התראות מסוכנים'),l('Get alerts from your connected agent.','קבלת התראות מהסוכן המחובר.')],
    microphone:[l('Microphone','מיקרופון'),l('For voice notes. No audio is recorded here.','להודעות קוליות. הבדיקה לא מקליטה קול.')],
    camera:[l('Camera','מצלמה'),l('For photos and videos. No images are saved here.','לתמונות ולסרטונים. הבדיקה לא שומרת תמונות.')],
@@ -249,10 +249,7 @@
    });
    render('checking')
   }
-  if(window.genieWaPreview){
-   const row=list.querySelector('[data-permission=wa]');
-   if(row)window.genieWaPreview.control(row)
-  }
+  window.genieMessagePreviews?.control(list);
   function refresh(){
    if(pending||document.hidden||!panel.open)return;
    for(const check of checks.values())check()

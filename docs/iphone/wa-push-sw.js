@@ -1,4 +1,5 @@
-// Shared by the dedicated WhatsApp push worker and the permissions panel.
+// Keep the original database and key for all notification previews. Existing
+// hide choices must survive upgrades, reconnections and a change of channel.
 // Local display choices and language, receipt flag and a fingerprint of the public
 // application server key and a digest of the opaque linked account.
 // No endpoint, pairing secrets, sender, time or message.
@@ -23,7 +24,10 @@ async function genieWaReceipt(op,value){
      const [preview,provider,account,locale,legacy]=['previews','provider','account','language','legacy'].map(name=>store.get(name));
      const fixed=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)?v:null;
      tx.oncomplete=()=>finish({
-      previews:preview.result===true,provider:fixed(provider.result),account:fixed(account.result),
+      // A verified legacy binding can predate the previews key. Never
+      // infer a binding or disclosure permission from missing storage.
+      previews:preview.result===true||preview.result===undefined&&!!fixed(provider.result)&&!!fixed(account.result),
+      provider:fixed(provider.result),account:fixed(account.result),
       locale:['he','en'].includes(locale.result)?locale.result:null,legacy:legacy.result===true
      });
      tx.onabort=()=>finish(false);
@@ -56,8 +60,7 @@ async function genieWaReceipt(op,value){
      }
     };
     tx.oncomplete=()=>{
-     // Only the settings UI and live client have a default. A cold worker
-     // requires the explicit persisted flag and a matching subscription.
+     // Only successful reads with no prior choice get the rich default.
      if(op==='choice')return finish(get.result===undefined||get.result===true);
      if(op==='account')return finish(/^[a-f0-9]{64}$/.test(get.result)?get.result:null);
      if(op==='wake')return finish(genieWakeStates.includes(get.result)?get.result:null);
@@ -90,15 +93,18 @@ async function genieWaProvider(sub){
 }
 
 // BEGIN genieWaCard
-// Shared by the page and the push worker. Only pass the engine's response
-// for an exact eligible unread revision. Never format the raw push here.
+// Shared by the page and the push worker. Only pass a locally resolved
+// eligible unread revision. Never format untrusted push payloads here.
 function genieWaCard(detail,he,plainPreview){
+ return genieMessageCard(detail,he,'WhatsApp',plainPreview)
+}
+function genieMessageCard(detail,he,provider,plainPreview){
  if(!detail||detail.error||typeof detail.group!=='boolean')return null;
  function line(value,limit){
   if(typeof value!=='string'||value.length>4096)return '';
   const clean=value.replace(/[\u0000-\u001f\u007f-\u009f\u200b\u2028-\u202e\u2066-\u2069\ufeff]/g,' ')
    .replace(/\s+/g,' ').trim();
-  if(/@(?:s\.whatsapp\.net|g\.us|lid|broadcast|newsletter|hosted|c\.us)\b|GENIE-ASSISTANT|GCF1\./i.test(clean))return '';
+  if(/@(?:s\.whatsapp\.net|g\.us|lid|broadcast|newsletter|hosted|c\.us)\b|GENIE-ASSISTANT|GCF1\.|GD1-[\w-]{16}/i.test(clean))return '';
   if(clean.length<=limit)return clean;
   const chars=Array.from(clean);
   return chars.length<=limit?clean:chars.slice(0,limit-1).join('').trimEnd()+'…'
@@ -116,7 +122,7 @@ function genieWaCard(detail,he,plainPreview){
  }
  let body;
  switch(detail.kind){
-  case 'text':body=caption()||(he?'הודעה חדשה ב־WhatsApp':'New WhatsApp message');break;
+  case 'text':body=caption()||(he?'הודעה חדשה ב־'+provider:'New '+provider+' message');break;
   case 'photo':body='📷 '+(caption()||(he?'תמונה':'Photo'));break;
   case 'video':body='🎥 '+(caption()||(he?'סרטון':'Video'));break;
   case 'file':body='📎 '+(caption()||(he?'מסמך':'Document'));break;
@@ -124,11 +130,11 @@ function genieWaCard(detail,he,plainPreview){
   case 'contact':body=he?'👤 איש קשר':'👤 Contact';break;
   case 'location':body=he?'📍 מיקום':'📍 Location';break;
   case 'sticker':body=he?'מדבקה':'Sticker';break;
-  case 'audio':body=text==='🎵 Audio'?(he?'🎵 שמע':'🎵 Audio'):(he?'🎙 הודעה קולית':'🎙 Voice message');break;
+  case 'audio':body=detail.fileAudio||text==='🎵 Audio'?(he?'🎵 שמע':'🎵 Audio'):(he?'🎙 הודעה קולית':'🎙 Voice message');break;
   default:return null
  }
  const sender=label(detail.sender),name=label(detail.name);
- const title=name||(!detail.group&&sender)||(detail.group?(he?'קבוצה ב־WhatsApp':'WhatsApp group'):'WhatsApp');
+ const title=name||(!detail.group&&sender)||(detail.group?(he?'קבוצה ב־'+provider:provider+' group'):provider);
  return {title,body:(detail.group&&sender?sender+': ':'')+body}
 }
 // END genieWaCard
