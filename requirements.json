@@ -4603,11 +4603,11 @@
             },
             {
               "id": "R-ANDROID-MAC-QR",
-              "request": "Open a Genie for Mac pairing QR from the Android camera, compare six digits and link only after approval on both devices.",
-              "progress": 89,
+              "request": "Open a Genie for Mac pairing QR from the Android camera, compare six digits without typing a phone name and link only after approval on both devices in either order.",
+              "progress": 94,
               "quality": "test",
               "priority": 1,
-              "note": "Android registers both QR types. More Macs can be approved without replacing an existing link. Settings, photo and profile rights are separate. Android 35 build, strict parsing and local pairing tests passed. Confirm on a physical phone."
+              "note": "Both QR formats and the private paste route show progress, an optional Android label and the service status scope. Additional Macs preserve existing links. Approval waits up to one minute for matching digits and stops on pause or expiry. Local Java checks covered both orders, a changed challenge, cancellation and lost replies. Verify on a physical phone and Mac."
             }
           ]
         },

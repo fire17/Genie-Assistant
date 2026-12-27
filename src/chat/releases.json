@@ -1,5 +1,21 @@
 [
   {
+    "version": 336,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בצימוד למק אפשר לאשר את הספרות בכל סדר. הטלפון מציג התקדמות ואפשר להמשיך בלי להקליד שם."
+      ],
+      "en": [
+        "Confirm matching digits on your Mac and Android phone in either order. Follow progress without typing a phone name."
+      ]
+    }
+  },
+  {
     "version": 335,
     "stage": "development",
     "title": {

@@ -5,9 +5,10 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.*;
 import android.os.Bundle;
 import android.text.InputFilter;
+import android.os.SystemClock;
 import android.view.*;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
-import java.nio.charset.StandardCharsets;
 import static io.akeyo.genie.qa.MacPhotos.l;
 
 /** A public QR can show this page. It cannot grant access or replace a saved pair. */
@@ -18,7 +19,15 @@ public class MacPairActivity extends Activity {
     private MacWire candidate;
     private TextView info,code,action;
     private EditText name;
-    private boolean requested,extra;
+    private boolean extra;
+    private ProgressBar progress;
+    private TextView phoneLabel;
+    private MacPairApproval approval;
+    private boolean waiting;
+    private final Runnable retry=()->{
+        waiting=false;
+        if(approval!=null)exchange(approval);
+    };
     private void saveAccount(MacWire target,String value){
         MacPhotos.network.execute(()->{
             try{
@@ -49,14 +58,15 @@ public class MacPairActivity extends Activity {
         label(panel,"Genie   ✦   Mac",26,Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
         info=label(panel,"",16,0xffd3d8ed);
         code=label(panel,"",37,0xff95f5e4);code.setTypeface(Typeface.MONOSPACE);code.setTextDirection(View.TEXT_DIRECTION_LTR);
+        phoneLabel=label(panel,l("This Android phone · Optional name","טלפון ה־Android הזה · שם לבחירה"),14,0xffd3d8ed);
+        phoneLabel.setVisibility(View.GONE);
         name=new EditText(this);name.setSingleLine();name.setHint(l("Your display name","שם לתצוגה"));
         name.setHintTextColor(0xffb7bad0);name.setTextColor(Color.WHITE);name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(40)});
         name.setVisibility(View.GONE);panel.addView(name,-1,dp(64));
         action=label(panel,"",17,0xff141a2b);style(action);
         label(panel,l("Close","סגירה"),16,Color.WHITE).setOnClickListener(v->finish());
         address=getIntent().getDataString();
-        if(this instanceof Settings){
-            address=null;
+        if(this instanceof Settings&&address==null){
             identityControls(panel);
             directoryControls(panel);
         }else{
@@ -100,24 +110,37 @@ public class MacPairActivity extends Activity {
             unlink(target);return;
         }
         if(address==null){
-            info.setText(l("Scan the code shown by Genie on your Mac. If the camera shows text, paste it here.","סרקו את הקוד בג׳יני במק. אם המצלמה מציגה טקסט, אפשר להדביק אותו כאן."));
+            info.setText(l("Scan the QR on your own Mac. If your camera shows text, paste it below. A relay may see network addresses.","סרקו את הקוד במק שלכם. אם המצלמה מציגה טקסט, הדביקו אותו כאן. שרת ממסר עשוי לראות כתובות רשת."));
             name.setHint(l("Paste the scanned text","הדבקת הטקסט מהסריקה"));
             name.setVisibility(View.VISIBLE);
             name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(160)});
             name.setTextDirection(View.TEXT_DIRECTION_LTR);
-            action.setText(l("Continue","המשך"));
+            action.setText(l("Compare codes","השוואת קודים"));
             action.setOnClickListener(v->{
                 String text=name.getText().toString().trim();
                 try{
                     new MacWire(text,MacWire.newKey());
-                    startActivity(new android.content.Intent(this,MacPairActivity.class).setAction(android.content.Intent.ACTION_VIEW).setData(android.net.Uri.parse(text)));
+                    startActivity(new android.content.Intent(this,Settings.class).setAction(android.content.Intent.ACTION_VIEW).setData(android.net.Uri.parse(text)));
                     finish();
                 }catch(Exception e){name.setError(l("Scan the code from Genie","סרקו את הקוד מג׳יני"));}
             });return;
         }
-        info.setText(candidate.remote()?l("Link your own Mac across networks. Your device connects directly or through a relay that can see network addresses. Compare both screens before linking.","צימוד למק שלכם דרך האינטרנט. החיבור ישיר או דרך שרת ממסר שעשוי לראות כתובות רשת. השוו את הקוד בשני המסכים לפני האישור."):l("Only continue if you opened this code on your own Mac. Link your name and chosen photos over Wi-Fi.","המשיכו רק אם פתחתם את הקוד במק שלכם. החיבור מיועד לשם ולתמונות שתבחרו ברשת המקומית."));
+        info.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        code.setVisibility(View.GONE);
+        code.setLetterSpacing(.12f);
+        progress=new ProgressBar(this);
+        progress.setVisibility(View.GONE);
+        panel.addView(progress,panel.indexOfChild(code),new LinearLayout.LayoutParams(dp(32),dp(32)));
+        name.setHint("Android");
+        name.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        name.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        name.setGravity(Gravity.CENTER);
+        name.setContentDescription(phoneLabel.getText());
+        info.setText(candidate.remote()?l("Continue only if you opened Genie on your own Mac. A relay may see network addresses.","המשיכו רק אם פתחתם את ג׳יני במק שלכם. שרת ממסר עשוי לראות כתובות רשת."):l("Continue only if you opened Genie on your own Mac on this network.","המשיכו רק אם פתחתם את ג׳יני במק שלכם ברשת הזו."));
         if(extra)label(panel,l("This adds another Mac for connection status. Your current Mac stays linked.","המק הנוסף יציג את מצב החיבורים. המק הנוכחי יישאר מקושר."),15,0xffd3d8ed);
         action.setText(l("Compare codes","השוואת קודים"));action.setOnClickListener(v->step());
+        // Only a deliberate paste in non-exported settings can skip the first tap.
+        if(this instanceof Settings&&state==null)step();
     }
     private void unlink(MacWire target){
         action.setText(l("Unlink ","ניתוק ")+MacDirectory.primaryTitle(target));
@@ -223,50 +246,90 @@ public class MacPairActivity extends Activity {
             }catch(Exception e){runOnUiThread(()->{button.setEnabled(true);info.setText(l("Check the name and paired Mac. No other ID can replace this one.","בדקו את השם ואת המק המצומד. אי אפשר להחליף מזהה קיים."));});}
         });
     }
+    @Override protected void onPause(){
+        if(approval!=null)approval.stop();
+        MacPhotos.main.removeCallbacks(retry);
+        if(waiting)interrupted();
+        super.onPause();
+    }
     @Override protected void onDestroy(){
         MacWire pending=candidate;
         if(pending!=null)MacPhotos.network.execute(()->{if(!MacPhotos.current(pending)&&!MacDirectory.owns(pending))pending.close();});
         super.onDestroy();
     }
+    private void busy(boolean active){
+        progress.setVisibility(active?View.VISIBLE:View.GONE);
+        action.setEnabled(!active);
+        name.setEnabled(!active);
+        action.setAlpha(active?.78f:1f);
+    }
     private void step(){
-        final String profile=name.getText().toString().trim();
-        if(requested&&(profile.isEmpty()||profile.matches("(?s).*[\\p{Cc}\\p{Cf}@].*"))){
-            name.requestFocus();name.setError(l("Enter a short name without an email address","יש להזין שם קצר ללא כתובת דוא״ל"));return;
+        if(!action.isEnabled()||isFinishing())return;
+        boolean accept=code.getVisibility()==View.VISIBLE;
+        if(accept){
+            try{approval=new MacPairApproval(candidate,code.getText().toString(),name.getText().toString(),SystemClock::elapsedRealtime);}
+            catch(IllegalArgumentException e){
+                name.requestFocus();name.setError(l("Enter a short name without an email address","יש להזין שם קצר ללא כתובת דוא״ל"));return;
+            }
+            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(name.getWindowToken(),0);
+            name.clearFocus();
         }
-        action.setEnabled(false);
-        final boolean accept=requested;
+        busy(true);
+        info.setText(accept?l("Approve the matching digits on your Mac. This phone will finish linking automatically.","אשרו את הספרות התואמות במק. הצימוד בטלפון יושלם אוטומטית."):l("Getting the digits from your Mac…","מקבלים את הספרות מהמק…"));
+        action.setText(accept?l("Waiting for Mac…","ממתינים למק…"):l("Connecting…","מתחברים…"));
+        exchange(approval);
+    }
+    private void interrupted(){
+        waiting=false;approval=null;
+        if(isFinishing()||isDestroyed())return;
+        busy(false);
+        phoneLabel.setVisibility(View.GONE);name.setVisibility(View.GONE);code.setVisibility(View.GONE);
+        info.setText(l("Linking stopped. Compare again or scan a new code if it expired.","הצימוד נעצר. השוו שוב או סרקו קוד חדש אם פג תוקפו."));
+        action.setText(l("Compare again","השוואה חוזרת"));
+    }
+    private void showDigits(String digits){
+        if(isFinishing()||isDestroyed())return;
+        code.setText(digits);code.setVisibility(View.VISIBLE);
+        info.setText(l("Check the digits on both screens. Approve in either order. Only your phone label and service status are shared. Enable sync separately. Messages, passwords and Wi-Fi stay private.","השוו את הספרות בשני המסכים ואשרו בכל סדר. רק שם הטלפון וזמינות השירותים ישותפו. סנכרון דורש הפעלה נפרדת. הודעות, סיסמאות ופרטי רשת יישארו פרטיים."));
+        phoneLabel.setVisibility(View.VISIBLE);name.setVisibility(View.VISIBLE);
+        action.setText(l("Digits match · Link","הספרות תואמות · צימוד"));
+        busy(false);
+    }
+    private void exchange(MacPairApproval tap){
         MacPhotos.network.execute(()->{
             try{
+                if(isFinishing()||isDestroyed())return;
                 if(extra!=MacPhotos.saved(this))throw new Exception();
                 if(extra&&MacPhotos.connection()==null)MacPhotos.restore(this);
                 MacDirectory.checkNew(this,candidate);
-                MacWire.Reply reply=candidate.send(accept?"confirm":"request",accept?profile.getBytes(StandardCharsets.UTF_8):MacPhotos.EMPTY,null);
-                if(reply.status!=200)throw new Exception();
-                if(accept){
-                    if(!reply.text().equals("linked"))throw new Exception();
-                    if(!extra)MacPhotos.remember(this,address,token,candidate);
-                    MacDirectory.allow(this,candidate,profile,extra?address:"",extra?token:"");
+                if(tap==null){
+                    String digits=MacPairApproval.request(candidate);
+                    runOnUiThread(()->showDigits(digits));return;
+                }
+                MacPairApproval.Result result=tap.attempt();
+                if(result!=MacPairApproval.Result.LINKED){
                     runOnUiThread(()->{
                         if(isFinishing()||isDestroyed())return;
-                        if(hasWindowFocus()){
-                            Toast.makeText(this,l("Mac linked","המק מקושר"),Toast.LENGTH_SHORT).show();
-                            startActivity(new android.content.Intent(this,GenieChat.class));
-                        }
-                        finish();
+                        if(result==MacPairApproval.Result.WAIT&&tap.active()){
+                            waiting=true;
+                            MacPhotos.main.postDelayed(retry,MacPairApproval.RETRY_MS);
+                        }else interrupted();
                     });
-                }else{
-                    if(!reply.text().matches("[0-9]{6}"))throw new Exception();
-                    runOnUiThread(()->{
-                        code.setText(reply.text());code.setTextSize(36);
-                        info.setText(l("Match the digits and approve on your Mac. Linked devices can see this label and which services are available. No messages, passwords or Wi-Fi details are shared.","השוו את הספרות ואשרו במק. המכשירים המקושרים יראו את השם שבחרתם ואת זמינות השירותים. הודעות, סיסמאות ופרטי רשת לא ישותפו."));
-                        name.setHint(l("Device label, e.g. Personal","כינוי למכשיר, למשל אישי"));
-                        action.setText(l("Link and share status","צימוד ושיתוף מצב"));requested=true;
-                        name.setVisibility(View.VISIBLE);action.setEnabled(true);
-                    });
+                    return;
                 }
+                if(!extra)MacPhotos.remember(this,address,token,candidate);
+                MacDirectory.allow(this,candidate,tap.label,extra?address:"",extra?token:"");
+                runOnUiThread(()->{
+                    if(isFinishing()||isDestroyed())return;
+                    if(hasWindowFocus()){
+                        Toast.makeText(this,l("Mac linked · Sharing status","המק קושר · משתפים מצב חיבורים"),Toast.LENGTH_SHORT).show();
+                        startActivity(new android.content.Intent(this,GenieChat.class));
+                    }
+                    finish();
+                });
             }catch(Exception e){runOnUiThread(()->{
-                info.setText(l("Check your connection and approval on the Mac. If the code expired, scan again.","בדקו את הרשת ואת האישור במק. אם הקוד פג, סרקו מחדש."));
-                action.setEnabled(true);
+                interrupted();
+                if(!isFinishing()&&!isDestroyed())info.setText(l("Could not verify the link. Check My connections and the network on both devices before trying again.","לא ניתן לאמת את הצימוד. בדקו את ״החיבורים שלי״ ואת הרשת בשני המכשירים לפני ניסיון נוסף."));
             });}
         });
     }

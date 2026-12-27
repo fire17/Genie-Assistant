@@ -43,6 +43,9 @@ public class MacCameraTest {
     }
 }
 ''', encoding='utf-8')
-    subprocess.run(['javac', '-d', out, str(android/'app/MacWire.java'), str(src)], check=True)
+    subprocess.run(['javac', '-d', out, str(android/'app/MacWire.java'),
+                    str(android/'app/MacPairApproval.java'),
+                    str(android/'tests/MacPairApprovalTest.java'), str(src)], check=True)
     subprocess.run(['java', '-cp', out, 'io.akeyo.genie.qa.MacCameraTest'], check=True)
-print('Mac camera routes, private settings and strict QR parser passed')
+    subprocess.run(['java', '-cp', out, 'io.akeyo.genie.qa.MacPairApprovalTest'], check=True)
+print('Mac camera routes, private settings, QR parser and two-sided approval passed')

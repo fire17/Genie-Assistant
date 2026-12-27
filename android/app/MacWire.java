@@ -87,7 +87,9 @@ final class MacWire {
             int status=Integer.parseInt(header.substring(0,3));
             int limit=picture?MAX:(path.equals("sync")||path.equals("inbox")||path.equals("directory"))?524288:160;
             if(packet.length-n-1>limit || status!=200&&packet.length!=n+1)throw new IOException();
-            if(status==403)close();
+            // A pending confirmation still needs this channel to recheck the same challenge.
+            if(status==403&&!path.equals("confirm"))close();
+            if(status==412&&path.equals("confirm"))throw new IOException();
             return new Reply(status==412&&!path.equals("directory")?403:status,java.util.Arrays.copyOfRange(packet,n+1,packet.length),picture?header.substring(4):null);
         }
         HttpsURLConnection c=(HttpsURLConnection)new URL("https",host,port,"/"+path).openConnection(Proxy.NO_PROXY);
