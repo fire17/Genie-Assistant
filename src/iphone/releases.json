@@ -1,5 +1,13 @@
 [
   {
+    "version": 26,
+    "title": {"he":"דוק שקוף באייפון","en":"Clear glass on iPhone"},
+    "changes": {
+      "he":["בגלילה איטית אפשר לראות את התמונות והטקסט מתעקלים בשולי הדוק. בתפריט ⋯ בתיבה אפשר לבחור גם בזכוכית מט או במראה הקלאסי."],
+      "en":["As you scroll, photos and text bend around the edge of the clear dock. Choose Frosted for the previous look or Classic in the inbox ⋯ menu."]
+    }
+  },
+  {
     "version": 25,
     "title": {"he":"פעולות על הודעות באייפון","en":"Message gestures on iPhone"},
     "changes": {

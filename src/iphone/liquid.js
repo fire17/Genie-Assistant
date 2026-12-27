@@ -7,11 +7,16 @@ const iphoneAppearance=(()=>{
  const key='genie.iphone.appearance.v1',tabs=by('appDock').querySelector('.dockTabs');
  const inbox=by('inbox'),title=by('boxTitle'),shelf=inbox.querySelector('.sourceShelf');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
- let enabled=true,frame=0,drag=null,ignoreClick=false;
- try{enabled=localStorage.getItem(key)!=='classic'}catch{}
- function select(on){
-  enabled=on;
-  try{localStorage.setItem(key,on?'liquid':'classic')}
+ let look='liquid',frame=0,drag=null,ignoreClick=false;
+ try{
+  const saved=localStorage.getItem(key);
+  if(saved==='classic'||saved==='frosted')look=saved
+ }catch{}
+ let enabled=look!=='classic';
+ const optics=makeDockOptics(schedule);
+ function select(id){
+  look=id;enabled=id!=='classic';
+  try{localStorage.setItem(key,id)}
   catch{notice(inboxLabel('המראה הוחל לפתיחה זו בלבד','Appearance changed for this session only'))}
   hideMenu();apply();by('inboxMore').focus({preventScroll:true})
  }
@@ -19,10 +24,10 @@ const iphoneAppearance=(()=>{
   const group=node('div','iphoneLook');
   group.setAttribute('role','group');
   group.setAttribute('aria-label',inboxLabel('מראה','Appearance'));
-  for(const [id,name] of [['liquid','Liquid Glass'],['classic',inboxLabel('קלאסי','Classic')]]){
-   const on=id==='liquid',button=btn(name,'',()=>select(on));
+  for(const [id,name] of [['liquid','Liquid Glass'],['frosted',inboxLabel('זכוכית מט','Frosted')],['classic',inboxLabel('קלאסי','Classic')]]){
+   const button=btn(name,'',()=>select(id));
    button.dataset.look=id;
-   button.setAttribute('aria-pressed',enabled===on);
+   button.setAttribute('aria-pressed',look===id);
    group.append(button)
   }
   return [group]
@@ -106,6 +111,7 @@ const iphoneAppearance=(()=>{
   const flow=mode==='inbox'&&!stage.matches('.landscape,.webWide,[data-ime],[data-dock-ime],[data-line-surface]')&&
    !glass.hasAttribute('data-picking')&&stage.deviceLayout?.height>=640;
   inbox.toggleAttribute('data-flow',flow);
+  optics.sync();
   if(!flow||!inbox.offsetWidth)return;
   const top=shelf.offsetTop+shelf.offsetHeight;
   depth=Math.max(1,top-inbox.querySelector('.titlebar').offsetTop-55);
@@ -117,7 +123,9 @@ const iphoneAppearance=(()=>{
  }
  function schedule(){if(enabled&&!frame)frame=requestAnimationFrame(sync)}
  function apply(){
-  clear();stage.toggleAttribute('data-liquid',enabled);
+  clear();
+  if(enabled)stage.dataset.liquid=look;else delete stage.dataset.liquid;
+  if(look!=='liquid')optics.reset();
   if(enabled)schedule();
   else{
    inbox.removeAttribute('data-flow');inbox.removeAttribute('data-compact-title');inbox.removeAttribute('data-folded');
@@ -125,14 +133,16 @@ const iphoneAppearance=(()=>{
   }
  }
  const size=new ResizeObserver(schedule);
- for(const el of [tabs,title,shelf,by('sourceStrip'),inbox])size.observe(el);
+ for(const el of [tabs,title,shelf,by('sourceStrip'),inbox,by('dockPage')])size.observe(el);
  shelf.addEventListener('focusin',()=>{
   if(enabled&&inbox.hasAttribute('data-folded'))box.scrollTop=0
  });
  const change=new MutationObserver(schedule);
  change.observe(glass,{attributes:true,attributeFilter:['data-page','data-picking','class']});
- change.observe(stage,{attributes:true,attributeFilter:['dir','data-line-surface','data-ime','data-dock-ime','class']});
+ change.observe(stage,{attributes:true,attributeFilter:['dir','data-line-surface','data-ime','data-dock-ime','data-wa-screen','data-ringing','class']});
  change.observe(by('exitChat'),{attributes:true,attributeFilter:['hidden']});
+ change.observe(by('chatInfo'),{attributes:true,attributeFilter:['hidden']});
+ change.observe(by('dockPage'),{childList:true,attributes:true,attributeFilter:['hidden']});
  change.observe(tabs,{subtree:true,attributes:true,attributeFilter:['aria-current','hidden']});
  box.addEventListener('scroll',scroll,{passive:true});
  stage.addEventListener('deviceviewport',()=>{clear();schedule()});

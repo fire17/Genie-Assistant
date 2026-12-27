@@ -3713,11 +3713,11 @@
             },
             {
               "id": "R-IOS-LIQUID",
-              "request": "Use Liquid Glass by default on iPhone, with a persistent Classic option. Match the dark iPhone reference with a floating glass tab bar, drag selection, a collapsing title, scrolling beneath the controls and consistent conversation and menu styling.",
-              "progress": 94,
+              "request": "Use clear Liquid Glass by default on iPhone. Match the dark reference with a floating dock that refracts actual photos and letters as they scroll slowly under its curved edges, drag selection, a collapsing title and consistent conversation and menu styling. Keep the previous Frosted appearance and Classic as persistent choices.",
+              "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "Web 23. Local appearance choice in the inbox menu. WebKit and Chrome checked both directions, tab alignment and cancellation, last-row clearance, rotation, reduced motion and Classic restoration. Both installed paths upgraded from Web 22 in WebKit with a single change notice. Check visual fidelity and touch response on physical iPhones. The PWA uses web compositing."
+              "note": "Web 26. Refraction uses the scrolling layer with a geometry map, without copying chat data. WebKit and Chrome checked painted edges after a late safe inset, rotation, RTL and LTR, drag cancellation, reduced motion, last-row clearance and all three saved choices. Both installed paths upgraded from Web 25 in WebKit with one change notice. Physical iPhone motion and touch fidelity remain to be checked. This is a web material."
             },
             {
               "id": "R-IOS-SHARE",

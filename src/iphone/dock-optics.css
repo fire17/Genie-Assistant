@@ -1,0 +1,52 @@
+/* Clear is independent of the previous Frosted material. The three
+   choices fit on a small phone without reducing the menu's tap targets. */
+#stage #glass #menu:has(.iphoneLook){width:min(306px,calc(100% - 32px))}
+#stage[data-liquid] #glass #menu:has(.iphoneLook){background-color:#202023f7}
+#stage #glass #menu .iphoneLook{grid-template-columns:1.34fr 1fr .92fr;margin-inline:2px;gap:1px}
+#stage #glass #menu .iphoneLook button{font-size:13px;min-height:44px;white-space:normal;padding:3px}
+#stage[data-liquid=liquid] #glass #appDock{--glass-side:18px}
+#stage[data-liquid=liquid] #glass #appDock .dockTabs{--lg-side:var(--glass-side)}
+/* With no bottom inset in landscape the host only reserves 60px. */
+#stage[data-liquid].landscape #glass #appDock:before{top:min(6px * var(--ratio),100% - 58px * var(--ratio))}
+#stage[data-liquid].landscape #glass #appDock .dockTabs{top:min(10px * var(--ratio),100% - 54px * var(--ratio))}
+#stage[data-liquid=liquid] #glass #appDock:before{
+ left:calc(var(--device-left) + var(--glass-side) * var(--ratio));
+ right:calc(var(--device-right) + var(--glass-side) * var(--ratio));
+ background:linear-gradient(180deg,#ffffff0b,transparent 33%,#0001 76%,#ffffff06),
+   linear-gradient(to right,#3434374f,#27272ab3 19%,#29292bc6 54%,#262628b3 82%,#3434374f);
+ box-shadow:inset 0 1px .7px #fff3,inset 0 -.8px 1px #fff2,inset .8px 0 .8px #fff2,inset -.8px 0 .8px #fff2,0 3px 10px #0003;
+ -webkit-backdrop-filter:blur(1px) saturate(120%);backdrop-filter:blur(1px) saturate(120%)
+}
+#stage[data-liquid=liquid] #glass #appDock .dockTabs:after{
+ background:linear-gradient(155deg,#ffffff08,transparent 55%),rgba(4,4,6,.49);
+ box-shadow:inset 0 .7px 1px #fff1,0 1px 2px #0001
+}
+#stage[data-liquid=liquid] #glass #appDock .dockTabs[data-sliding]:after{
+ background:linear-gradient(160deg,#ffffff44,#ffffff08 55%,#ffffff26),#08080c42;
+ box-shadow:var(--lg-edge),inset 0 .6px .8px #fff8,0 4px 12px #0005
+}
+#stage[data-liquid=liquid] #glass #appDock button{color:#f7f7fa;text-shadow:0 .6px 2px #000c}
+#stage[data-liquid=liquid] #glass #appDock button svg{filter:drop-shadow(0 .7px 1px #0007)}
+#stage[data-liquid=liquid] #glass #appDock button:is([aria-current=page],[data-hovered]){color:white}
+#stage[data-liquid=liquid] #glass :is(#inbox,#dockPage)[data-dock-optics]{
+ background-color:#0c0c0e;filter:var(--dock-optics,none)
+}
+/* Continue ordinary scrollable pages below the capsule. Editing, sheets
+   and text input retain their own geometry and safe-area reservations. */
+#stage[data-liquid=liquid]:not(.webWide,[data-ime],[data-dock-ime],[data-line-surface]) #glass:not(.thread,[data-picking]):has(#chatInfo[hidden]){
+ & .glass-content:has(#inbox:not([hidden])),
+ & #inbox:not([hidden]),
+ & .glass-content:has(#dockPage:not([hidden])>.pageList):not(:has(#dockPage .workForm,#dockPage .empty:only-child)){
+  height:var(--view-height)
+ }
+ & #inbox:not([data-flow]) #contacts,
+ & #dockPage>.pageList:not(:has(.workForm,.empty:only-child)){
+  padding-block-end:calc(var(--dock-space) + 10px);scroll-padding-block-end:calc(var(--dock-space) + 12px);
+  mask-image:none
+ }
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #stage[data-liquid=liquid] #glass #appDock:before{background:#303033;-webkit-backdrop-filter:none;backdrop-filter:none}
+ #stage[data-liquid=liquid] #glass #appDock .dockTabs:after,
+ #stage[data-liquid=liquid] #glass #appDock .dockTabs[data-sliding]:after{background:#111114}
+}

@@ -38,6 +38,10 @@ async function run(b,rtl){
  await p.evaluate(()=>window.dispatchEvent(new Event('resize')));
  await at('chat');
  assert.equal(await app.getAttribute('dir'),rtl?'rtl':'ltr');
+ const lens=p.locator('filter[id^="genie-dock-refraction-"]');
+ const optics=p.locator('#inbox[data-dock-optics]');
+ await optics.waitFor();
+ const ref=await lens.getAttribute('id');
  const tabRect=await tab('chat').boundingBox();
  assert(Math.abs(height-tabRect.y-tabRect.height-18)<2,'compact safe area');
  assert(await p.locator('.sourceRail').first().evaluate(e=>e.scrollWidth>e.clientWidth),'preserve source scrolling');
@@ -58,6 +62,7 @@ async function run(b,rtl){
  assert(rtl?middle.x+middle.width<=selector.x:middle.x>=selector.x+selector.width,'heading clears selector in mid-scroll');
  await list.evaluate(e=>e.scrollTop=225);
  await p.locator('#inbox[data-folded]').waitFor();
+ assert.equal(await lens.getAttribute('id'),ref,'scroll keeps the same lens');
  const small=await title.boundingBox(),full=await list.boundingBox();
  assert(small.height<large.height*.6&&Math.abs(small.x+small.width/2-width/2)<3,'collapse into center');
  assert(Math.abs(full.y+full.height-height)<2,'scroll behind floating bar');
@@ -81,6 +86,12 @@ async function run(b,rtl){
  await tab('chat').tap();await at('chat');
  await open();
  assert.equal(await p.locator('[data-look=liquid]').getAttribute('aria-pressed'),'true');
+ await pick('frosted');
+ await p.reload();
+ await p.locator('#stage[data-liquid=frosted] #chatRows .contact').first().waitFor();
+ assert.equal(await lens.count(),0);
+ await open();
+ assert.equal(await p.locator('[data-look=frosted]').getAttribute('aria-pressed'),'true');
  await pick('classic');
  await p.reload();
  await p.locator('#chatRows .contact').first().waitFor();
@@ -92,13 +103,56 @@ async function run(b,rtl){
  await p.setViewportSize({width:height,height:width});
  await p.locator('#stage.landscape').waitFor();
  await at('chat');
+ await optics.waitFor();
  await p.setViewportSize({width,height});
  await p.locator('#stage:not(.landscape) #inbox[data-flow]').waitFor();
  await at('chat');
  await p.reload();
  await p.locator('#stage[data-liquid] #chatRows .contact').first().waitFor();
+ await optics.waitFor();
+ if(!rtl)await paintedLens(p,tick);
  assert.deepEqual(errors,[]);
  await p.close()
+}
+// A late safe-area change once left the old SVG region in WebKit's
+// compositor even though the DOM reported the right bounds. Compare
+// the painted edges against the same dock with displacement disabled.
+async function paintedLens(p,tick){
+ await p.setViewportSize({width:390,height:844});
+ await tick();
+ await p.addStyleTag({content:'.iphoneInsets{padding:59px 0 34px}'});
+ await p.evaluate(()=>{
+  window.dispatchEvent(new Event('resize'));
+  const el=document.querySelector('#contacts');
+  el.innerHTML='<div style="height:4000px;background:repeating-linear-gradient(#2dbce8 0 4px,#000 4px 12px)"></div>';
+  el.style.paddingTop=0;el.scrollTop=220
+ });
+ await tick();await p.waitForTimeout(300);
+ const shot=async()=>(await p.screenshot({clip:{x:0,y:744,width:390,height:100}})).toString('base64');
+ const bent=await shot();
+ await p.locator('#inbox').evaluate(el=>el.style.filter='none');
+ await tick();
+ const [top,bottom,above,below]=await p.evaluate(async frames=>{
+  const [a,b]=await Promise.all(frames.map(async data=>{
+   const img=new Image();img.src='data:image/png;base64,'+data;await img.decode();
+   const canvas=document.createElement('canvas');canvas.width=390;canvas.height=100;
+   const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,390,100);
+   return ctx.getImageData(0,0,390,100).data
+  }));
+  const dock=document.querySelector('#appDock'),css=getComputedStyle(dock,'::before');
+  const y=Math.round(dock.getBoundingClientRect().top+parseFloat(css.top))-744;
+  const end=y+Math.round(parseFloat(css.height));
+  function delta(from,to){
+   let sum=0;
+   for(let i=from;i<to;i++)for(let x=70;x<320;x++){
+    const j=4*(i*390+x)+2;sum+=Math.abs(a[j]-b[j])
+   }
+   return sum/((to-from)*250)
+  }
+  return [delta(y+2,y+15),delta(end-15,end-2),delta(y-9,y-2),delta(end+2,end+9)]
+ },[bent,await shot()]);
+ assert(top>3&&bottom>3,'both rims refract the stripes '+[top,bottom]);
+ assert(above<2&&below<2,'displacement stays inside the dock '+[above,below])
 }
 (async()=>{
  const b=process.env.GENIE_TEST_WEBKIT==='1'?await webkit.launch():await chromium.launch({channel:'chrome'});
