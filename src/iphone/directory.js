@@ -62,7 +62,7 @@
   try{session.ep?.close()}catch{}
  }
  function cancel(){
-  if(pending){close(pending);pending=null}
+  if(pending){pending.proof='';clearTimeout(pending.timer);close(pending);pending=null}
  }
  async function connect(l){
   if(l.session?.io)return l.session.io;
@@ -78,7 +78,7 @@
   return io
  }
  async function exchange(l,op,body=''){
-  if(!['request','confirm','directory','unlink'].includes(op)||l.busy)fail();
+  if(!['request','confirm-v3','directory','unlink'].includes(op)||l.busy)fail();
   let timer;l.busy=true;
   try{
    return await Promise.race([(async()=>{
@@ -86,7 +86,7 @@
     if(payload.length>16400||l.session?.io!==io)fail();
     const frame=new Uint8Array(4+payload.length);
     new DataView(frame.buffer).setUint32(0,payload.length);frame.set(payload,4);
-    await io.write(frame);
+    try{await io.write(frame)}finally{if(op==='confirm-v3'){frame.fill(0);payload.fill(0)}}
     const header=await io.readExact(4),size=new DataView(header.buffer,header.byteOffset,4).getUint32(0);
     if(size<4||size>(op==='directory'?524288:164))fail();
     const reply=decoder.decode(await io.readExact(size));
@@ -152,11 +152,32 @@
   if(document.hidden||navigator.onLine===false)return;
   for(const l of links.values())refresh(l)
  }
+ // The decoder is fetched only if the user starts a scan and native
+ // barcode detection is unavailable. Frames never leave this canvas.
+ async function localDetector(){
+  const {default:decode}=await import('./qr-only.mjs');
+  const canvas=document.createElement('canvas'),context=canvas.getContext('2d',{willReadFrequently:true});
+  if(!context)fail();
+  return {detect(video){
+   const w=video.videoWidth,h=video.videoHeight;
+   if(!w||!h)return [];
+   const scale=Math.min(1,720/Math.max(w,h));
+   canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+   context.drawImage(video,0,0,canvas.width,canvas.height);
+   const image=context.getImageData(0,0,canvas.width,canvas.height);
+   try{
+    const hit=decode(image.data,image.width,image.height,{inversionAttempts:'dontInvert'});
+    return hit?[{rawValue:hit.data}]:[]
+   }finally{image.data.fill(0);context.clearRect(0,0,canvas.width,canvas.height)}
+  }}
+ }
  async function compare(text){
-  const match=typeof text==='string'&&text.trim().match(/^genie-mac:\/\/connect\/v2\/([a-f0-9]{64})$/);
+  // Accept only the browser-specific, non-navigable invitation. Old saved
+  // links can reconnect, but a web client cannot claim a native invitation.
+  const match=typeof text==='string'&&text.length===142&&text.match(/^GENIE-MAC-V3 ([a-f0-9]{64}) ([a-f0-9]{64})$/);
   if(!match||working||document.hidden)fail();
   cancel();working=true;
-  const l={ref:random(16),seed:random(32),host:match[1],devices:[]};pending=l;
+  const l={ref:random(16),seed:random(32),host:match[1],proof:match[2],devices:[]};pending=l;
   try{
    await load();
    if(links.size>=8||[...links.values()].some(x=>x.host===l.host))fail();
@@ -164,24 +185,31 @@
    if(l!==pending)fail();
    const result=await exchange(l,'request');
    if(l!==pending||result.status!==200||!/^\d{6}$/.test(result.body))fail();
+   l.digits=result.body;
    l.until=Date.now()+120000;
-   setTimeout(()=>{if(l===pending)cancel()},120000);
-   return result.body
+   l.timer=setTimeout(()=>{if(l===pending)cancel()},120000);
+   return l.digits
   }catch{if(l===pending)cancel();fail()}finally{working=false}
  }
  async function confirm(name){
   const l=pending;
-  if(working||!l?.until||l.until<Date.now()||!title(name)||name.length>40||document.hidden)fail();
+  if(working||!l?.proof||!l.until||l.until<=Date.now()||!title(name)||name.length>40||document.hidden)fail();
   working=true;
   try{
    l.label=name.trim();
-   const r=await exchange(l,'confirm',l.label);
+   // Consume before writing. A timeout or lost reply requires a fresh
+   // code. The 0 flag may only enroll this peer as a directory member.
+   const body=l.proof+'\n'+l.digits+'\n0\n'+l.label;
+   l.proof='';
+   const r=await exchange(l,'confirm-v3',body);
    if(l!==pending||r.status!==200||r.body!=='linked')fail();
+   clearTimeout(l.timer);
+   delete l.timer;delete l.digits;delete l.proof;delete l.until;
    try{await save(l,true)}
-   catch{await exchange(l,'unlink').catch(()=>{});cancel();fail()}
+   catch{await exchange(l,'unlink').catch(()=>{});fail()}
    if(l!==pending){await transaction(s=>s.delete(l.ref),true);fail()}
    pending=null;links.set(l.ref,l);refresh(l)
-  }finally{working=false}
+  }catch{if(l===pending)cancel();fail()}finally{working=false}
  }
  async function unlink(ref){
   const l=links.get(ref);if(!l)fail();
@@ -195,7 +223,7 @@
    links:[...links.values()].map(l=>({ref:l.ref,name:l.devices?.[0]?.name||'Mac'})),busy:working}
  }
  function suspend(){cancel();for(const l of links.values())close(l)}
- window.genieWebDirectory=Object.freeze({compare,confirm,cancel,unlink,state});
+ window.genieWebDirectory=Object.freeze({compare,confirm,cancel,unlink,state,localDetector});
  window.addEventListener('pagehide',suspend);
  window.addEventListener('pageshow',tick);
  window.addEventListener('online',()=>{for(const l of links.values()){if(!l.busy)close(l);l.retry=0}tick()});

@@ -1,5 +1,21 @@
 [
   {
+    "version": 354,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "צימוד לאייפון או לדפדפן באמצעות קוד חד־פעמי של המק ואישור בטלפון"
+      ],
+      "en": [
+        "Link a browser or iPhone to the Mac directory with one phone confirmation"
+      ]
+    }
+  },
+  {
     "version": 353,
     "stage": "development",
     "title": {

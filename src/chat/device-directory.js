@@ -174,20 +174,20 @@ function openDirectory(){
 }
 
 // The web host owns all transport and grants. The UI never puts the QR in
-// history, a URL, logs, or storage. Scanning only fills the input.
+// history, a URL, logs, or storage. Only Compare sends a request.
 function webLinkPanel(web){
- let revision=0,stream,scan,expiry,video,detector,closed=false,stop;
+ let revision=0,stream,scan,expiry,video,detector,closed=false,stop,scanned='';
  const body=panel(l('צימוד מק','Link a Mac'),()=>{close();openDirectory()});
  body.classList.add('directoryPair');
  const alive=()=>body.isConnected&&!chatInfo.hidden&&!document.hidden&&!closed;
- const valid=s=>typeof s==='string'&&/^genie-mac:\/\/connect\/v2\/[a-f0-9]{64}$/.test(s);
+ const valid=s=>typeof s==='string'&&s.length===142&&/^GENIE-MAC-V3 [a-f0-9]{64} [a-f0-9]{64}$/.test(s);
  function stopCamera(){
-  clearTimeout(scan);if(stop)stop.hidden=true;
+  clearTimeout(scan);detector=null;if(stop)stop.hidden=true;
   stream?.getTracks().forEach(t=>t.stop());stream=null;
   if(video){video.srcObject=null;video.remove();video=null}
  }
  function reset(){
-  revision++;stopCamera();clearTimeout(expiry);web.cancel()
+  revision++;scanned='';stopCamera();clearTimeout(expiry);web.cancel()
  }
  function close(){
   if(closed)return;
@@ -210,11 +210,11 @@ function webLinkPanel(web){
   return key
  }
  const status=node('p','directoryStatus');status.setAttribute('role','status');
- const hint=l('במק פתחו את ״מכשירים וחשבונות״ ובחרו צימוד דרך האינטרנט. השתמשו רק בקוד מהמק שלכם.','In Devices & accounts on your own Mac, choose an internet pairing code.');
+ const hint=l('במק שלכם פתחו את ״מכשירים וחשבונות״ ובחרו צימוד לאייפון או לדפדפן.','On your own Mac, open Devices & accounts and choose iPhone or browser.');
  const privacy=l('הצימוד ישתף את כינוי המכשיר ואת זמינות השירותים עם המכשירים המקושרים. תמונות וחשבונות לא יועברו. שרת ממסר עשוי לראות כתובות רשת.',
   'Linked devices will see your device name and service availability. No photos or accounts are transferred. A relay may see network addresses.');
  const retry=l('בדקו את החיבור והציגו קוד חדש במק.','Check the connection and get a new code on the Mac.');
- const mismatch=l('זה אינו קוד אינטרנט של Genie למק.','Use a Genie for Mac internet code.');
+ const mismatch=l('בחרו במק קוד חדש לאייפון או לדפדפן.','Choose a new iPhone or browser code on your Mac.');
  function input(placeholder){
   const el=node('input');
   el.placeholder=placeholder;el.setAttribute('aria-label',placeholder);
@@ -223,15 +223,16 @@ function webLinkPanel(web){
  }
  function entry(message=''){
   const field=input(l('הדבקת קוד מהמק','Paste the Mac code'));
-  field.dir='ltr';
+  field.dir='ltr';field.type='password';
+  const prompt=field.placeholder;
   const compare=key(l('השוואת קודים','Compare codes'),async button=>{
-   if(!valid(field.value))return;
-   stopCamera();button.disabled=true;field.disabled=true;camera.disabled=true;
+   if(!valid(scanned))return;
+   stopCamera();clearTimeout(expiry);button.disabled=true;field.disabled=true;camera.disabled=true;
    const attempt=++revision;
    status.textContent=l('ממתינים למק…','Waiting for Mac…');
    expiry=setTimeout(()=>{if(alive()&&revision===attempt){reset();entry(retry)}},120000);
    try{
-    const pending=web.compare(field.value);field.value='';
+    const pending=web.compare(scanned);scanned='';
     const digits=await pending;
     if(!alive()||revision!==attempt)return;
     if(typeof digits!=='string'||!/^\d{6}$/.test(digits))throw Error();
@@ -239,30 +240,56 @@ function webLinkPanel(web){
    }catch{if(alive()&&revision===attempt){reset();entry(retry)}}
   },'directoryCompare');
   compare.disabled=true;
-  function change(){compare.disabled=!valid(field.value);status.textContent=field.value&&compare.disabled?mismatch:''}
+  function change(value){
+   if(!stop.hidden)stopScan();
+   clearTimeout(expiry);scanned=valid(value)?value:'';
+   compare.disabled=!scanned;status.textContent=value&&!scanned?mismatch:'';
+   field.placeholder=scanned?l('הקוד מוכן להשוואה','Code ready to compare'):prompt;
+   if(scanned){
+    field.value='';
+    expiry=setTimeout(()=>{if(alive()){reset();entry(retry)}},120000)
+   }
+  }
   function stopScan(){revision++;stopCamera();camera.hidden=false;status.textContent=''}
-  field.oninput=()=>{if(!stop.hidden)stopScan();change()};
+  field.oninput=()=>change(field.value);
+  field.onpaste=e=>{e.preventDefault();field.value='';change(e.clipboardData?.getData('text/plain')||'')};
+  field.onkeydown=e=>{if(scanned&&['Delete','Backspace'].includes(e.key))change('')};
   stop=key(l('עצירת הסריקה','Stop scan'),stopScan);
   stop.hidden=true;
   const camera=key(l('סריקת קוד','Scan QR code'),async button=>{
+   field.value='';change('');
    const attempt=++revision;
    button.hidden=true;stop.hidden=false;status.textContent='';
    const fallback=()=>{stopCamera();button.hidden=false;status.textContent=l('לא ניתן לסרוק. אפשר להדביק את הקוד.','Camera unavailable. Paste the code instead.')};
    try{
-    detector=new BarcodeDetector({formats:['qr_code']});
     const media=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
     if(!alive()||revision!==attempt){media.getTracks().forEach(t=>t.stop());return}
     stream=media;
     video=node('video');video.muted=true;video.playsInline=true;video.srcObject=stream;
     field.before(video);await video.play();
+    const active=()=>alive()&&revision===attempt&&stream;
+    if(!active())return;
+    let native=false;
+    try{detector=new BarcodeDetector({formats:['qr_code']});native=true}catch{}
+    async function local(){
+     const decoder=await web.localDetector();
+     if(active()){detector=decoder;native=false}
+    }
+    if(!native)await local();
     async function check(){
      if(!alive()||revision!==attempt||!stream)return;
      try{
-      const hits=await detector.detect(video);
+      let hits;
+      try{hits=await detector.detect(video)}
+      catch(e){
+       if(!native||!web.localDetector||!active())throw e;
+       await local();if(!active())return;
+       hits=await detector.detect(video)
+      }
       if(!alive()||revision!==attempt||!stream)return;
       const found=hits.find(hit=>valid(hit.rawValue));
       if(found){
-       field.value=found.rawValue;stopCamera();button.hidden=false;change();compare.focus();return
+       change(found.rawValue);compare.focus();return
       }
       if(hits.length)status.textContent=mismatch;
       scan=setTimeout(check,250)
@@ -273,9 +300,9 @@ function webLinkPanel(web){
   },'directoryScan');
   status.textContent=message;
   body.replaceChildren(node('p','',hint),field);
-  if(typeof window.BarcodeDetector==='function'&&navigator.mediaDevices?.getUserMedia){
+  if((typeof window.BarcodeDetector==='function'||web.localDetector)&&navigator.mediaDevices?.getUserMedia){
    body.append(camera,stop);
-   if(BarcodeDetector.getSupportedFormats){
+   if(!web.localDetector&&BarcodeDetector.getSupportedFormats){
     camera.hidden=true;
     BarcodeDetector.getSupportedFormats().then(list=>{if(!stream&&list.includes('qr_code'))camera.hidden=false}).catch(()=>{})
    }
@@ -302,25 +329,24 @@ function webLinkPanel(web){
  function verify(digits){
   const code=node('strong','directoryDigits',digits);code.dir='ltr';
   const label=input(l('שם המכשיר הזה','This device’s name'));
-  label.dir='auto';
+  label.dir='auto';label.value=/iPhone/i.test(navigator.userAgent)?'iPhone':l('דפדפן','Web browser');
   const confirm=key(l('הספרות זהות · צימוד','Digits match · Link'),async button=>{
    const name=label.value.trim();
    if(!name||name.length>40||/[@\p{Cc}\p{Cf}]/u.test(label.value))return;
    const attempt=revision;
    button.disabled=label.disabled=true;
-   status.textContent=l('ממתינים לאישור…','Waiting for approval…');
+   status.textContent=l('מצמדים…','Linking…');
    try{
     await web.confirm(name);
     if(alive()&&revision===attempt){close();openDirectory()}
    }catch{
     if(!alive()||revision!==attempt)return;
-    button.disabled=label.disabled=false;
-    status.textContent=l('אשרו קודם במק, או חזרו להתחלה עם קוד חדש.','Approve on the Mac first, or start again with a fresh code.')
+    reset();entry(retry)
    }
   },'directoryConfirm');
   label.oninput=()=>{confirm.disabled=!label.value.trim()||label.value.trim().length>40||/[@\p{Cc}\p{Cf}]/u.test(label.value)};
-  confirm.disabled=true;status.textContent='';
-  body.replaceChildren(node('p','',l('אם שש הספרות תואמות, אשרו במק ואז תנו שם למכשיר הזה.','If all six digits match, approve on the Mac first, then name this device.')),code,label,node('p','',privacy),confirm,status)
+  label.oninput();status.textContent='';
+  body.replaceChildren(node('p','',l('השוו את שש הספרות במק. אם הן זהות, אשרו כאן.','Compare all six digits on your Mac. If they match, confirm here.')),code,label,node('p','',privacy),confirm,status)
  }
  entry()
 }

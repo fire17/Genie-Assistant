@@ -5338,6 +5338,14 @@
               "note": "A prior phone transfer and Mac restart retained totals. Encrypted pages now update the ordered indexes after commit. Tests pass for interrupted transfer, interleaved arrivals, overlap, older pages, stale replay, newest previews, write rollback and privacy reset. Physical checks remain for revocation while offline and interrupted writes."
             },
             {
+              "id": "R-PWA-MAC-PAIR",
+              "request": "Scan the dedicated iPhone or browser QR inside Genie, compare the six digits and approve once on the phone. Link only the device and service directory. Keep saved links usable.",
+              "progress": 94,
+              "quality": "test",
+              "priority": 0,
+              "note": "The native scanner or an optional local decoder reads the code. A fresh one-time proof is bound to the Mac and sent only after confirmation. Tests cover both scanner routes, a synthetic QR image, wrong identity, expired or consumed invitations, cancellation, restart, unlink and automatic updates for both browser scopes. A physical iPhone scan is pending."
+            },
+            {
               "id": "R-MAC-QUICK-RECEIVER",
               "request": "Pair a Mac with a single phone confirmation for Android, iPhone or browser, including additional devices. Expire and rotate private QR invitations, show an accurate countdown and preserve existing profile choices.",
               "progress": 97,

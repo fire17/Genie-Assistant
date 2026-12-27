@@ -137,6 +137,7 @@ ${meta}
  // and its service worker scope valid while sharing account storage.
  const root=app.replace('data-iphone="app"','data-iphone="root"')
   .replaceAll('./irohman_web.js','./iphone/irohman_web.js')
+  .replaceAll('./qr-only.mjs','./iphone/qr-only.mjs')
   .replaceAll('./icon-','./iphone/icon-')
   .replace('href="./app.css"','href="./iphone/app.css"');
  put('../index.html',root);
@@ -156,6 +157,7 @@ ${meta}
   const companion=['worker.js','wasm_exec.js','engine.wasm.gz','sqlite3.mjs','sqlite3.wasm'];
   const optional=Object.fromEntries(companion.map(file=>[(base?'iphone/':'')+'wa/'+file,
    hash(fs.readFileSync(path.join(dir,'wa',file)))]));
+  optional[(base?'iphone/':'')+'qr-only.mjs']=hash(fs.readFileSync(path.join(dir,'qr-only.mjs')));
   optional[(base?'iphone/':'')+'telegram.js']=hash(fs.readFileSync(path.join(dir,'telegram.js')));
   const worker=src('wa-receipt.js')+'\n'+source.replace('/*WEB_PAGE*/',pageID).replace('/*WEB_RELEASE*/0',String(webNotes[0].version)).replace('/*FILES*/{}',JSON.stringify(files,null,2)).replace('/*WA*/{}',JSON.stringify(optional,null,2));
   const build=hash(worker).slice(0,20);

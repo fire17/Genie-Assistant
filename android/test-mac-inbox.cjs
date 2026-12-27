@@ -85,43 +85,45 @@ async function exercise(browser,dir){
   const view={devices:[{id:'f'.repeat(32),name:'Desktop',kind:'mac',lastSeen:Date.now(),services:[]}],links:[]};
   window.genieWebDirectory={
    state:()=>view,
-   async compare(){events.push('compare');return '123456'},
+   async compare(raw){if(!/^GENIE-MAC-V3 [fb]{64} e{64}$/.test(raw))throw Error();events.push('compare');return '123456'},
    async confirm(){events.push('confirm');view.links=[{ref:'b'.repeat(32),name:'Desktop'}]},
    cancel(){events.push('cancel')},
    async unlink(ref){events.push('unlink');view.links=[];view.devices=[]}
   };
-  if(document.querySelector('#stage').dir==='rtl'){
-   window.BarcodeDetector=class{
+  {
+   const native=document.querySelector('#stage').dir==='rtl';
+   const qr=class{
     static async getSupportedFormats(){return ['qr_code']}
-    async detect(){return [{rawValue:'genie-mac://connect/v2/'+'f'.repeat(64)}]}
+    async detect(){return [{rawValue:'GENIE-MAC-V3 '+'f'.repeat(64)+' '+'e'.repeat(64)}]}
    };
+   window.BarcodeDetector=native?qr:undefined;
+   window.genieWebDirectory.localDetector=async()=>{events.push('local');return new qr()};
    Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async({audio})=>{
     if(audio!==false)throw Error('audio');
     events.push('start');return {getTracks:()=>[{stop:()=>events.push('stop')}]}
    }}});
    Object.defineProperty(HTMLVideoElement.prototype,'srcObject',{set(){}});
    HTMLVideoElement.prototype.play=async()=>{}
-  }else window.BarcodeDetector=undefined
+  }
  });
  await el('.directoryEntry').tap();
  assert.equal(await el('.directoryCard').count(),2);
  await el('.directoryEntry').tap();
  const field=el('.directoryPair input'),compare=el('.directoryCompare');
- const code='genie-mac://connect/v2/'+'b'.repeat(64);
- for(const bad of [code.slice(1),code.toUpperCase(),code+'?x',code+'#x',code+' ',code.replace('v2','v1')]){
+ const code='GENIE-MAC-V3 '+'b'.repeat(64)+' '+'e'.repeat(64);
+ for(const bad of [code.slice(1),code.toUpperCase(),code+'?x',code+'#x',code+' ',code.replace('V3','V2'),'genie-mac://connect/v2/'+'b'.repeat(64)]){
   await field.fill(bad);assert(await compare.isDisabled())
  }
  assert.deepEqual(await page.evaluate(()=>events),[]);
- if(dir==='rtl'){
-  await el('.directoryScan').tap();
-  await el('.directoryCompare:enabled').waitFor();
-  assert.deepEqual(await page.evaluate(()=>events),['start','stop'])
- }else{
-  assert.equal(await el('.directoryScan').count(),0);
-  await field.fill(code)
- }
+ await el('.directoryScan').tap();
+ await el('.directoryCompare:enabled').waitFor();
+ assert.deepEqual(await page.evaluate(()=>events),dir==='rtl'?['start','stop']:['start','local','stop']);
+ assert.equal(await field.inputValue(),'');
  await compare.tap();
  assert.equal(await el('.directoryDigits').innerText(),'123456');
+ assert.ok(await field.inputValue());
+ assert.ok(await el('.directoryConfirm').isEnabled());
+ assert.doesNotMatch(await el('.directoryPair').innerText(),/approve on the Mac|אשרו במק/i);
  for(const invalid of ['','a@b','a'.repeat(41),'a\u202Eb']){
   await field.fill(invalid);assert(await el('.directoryConfirm').isDisabled())
  }
