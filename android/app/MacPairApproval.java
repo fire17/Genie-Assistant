@@ -2,7 +2,10 @@ package io.akeyo.genie.qa;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.function.LongSupplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** One explicit tap on matching digits. No retry after a lost acknowledgement. */
 final class MacPairApproval {
@@ -15,6 +18,62 @@ final class MacPairApproval {
     private final long deadline;
     private volatile boolean stopped;
     private boolean retry,completed;
+    private final Invitation invitation;
+    private final boolean profile;
+
+    /** A one-use invitation never becomes part of the saved connection address. */
+    static final class Invitation {
+        private static final Pattern FORMAT=Pattern.compile("genie-mac://connect/v3/([0-9a-f]{64})/([0-9a-f]{64})");
+        final String address;
+        private byte[] secret;
+        private Invitation(Matcher m){
+            address="genie-mac://connect/v2/"+m.group(1);
+            secret=m.group(2).getBytes(StandardCharsets.US_ASCII);
+        }
+        static Invitation parse(String uri)throws IOException{
+            // v1/v2 go through the original strict MacWire parser.
+            if(!uri.startsWith("genie-mac://connect/v3/"))return null;
+            Matcher m=FORMAT.matcher(uri);
+            if(!m.matches())throw new IOException();
+            return new Invitation(m);
+        }
+        synchronized void discard(){
+            if(secret!=null)Arrays.fill(secret,(byte)0);
+            secret=null;
+        }
+        private synchronized byte[] consume(MacWire target,String digits,boolean profile,String label)throws IOException{
+            if(secret==null||!target.remote()||!address.equals("genie-mac://connect/v2/"+target.pin))throw new IOException();
+            byte[] fields=("\n"+digits+"\n"+(profile?"1":"0")+"\n"+label).getBytes(StandardCharsets.UTF_8);
+            byte[] body=Arrays.copyOf(secret,secret.length+fields.length);
+            System.arraycopy(fields,0,body,secret.length,fields.length);
+            discard();
+            return body;
+        }
+    }
+
+    /** A fresh, visible scan may ask for digits once. This path cannot confirm or send a label. */
+    static final class Probe {
+        static final int LIMIT_MS=27000;
+        private final MacWire candidate;
+        private final LongSupplier clock;
+        private final long deadline;
+        private volatile boolean stopped;
+        private boolean started;
+        static boolean automatic(MacWire wire,boolean paste,boolean fresh,boolean fromHistory){
+            return fresh&&!fromHistory&&wire!=null&&(paste||wire.remote());
+        }
+        Probe(MacWire wire,LongSupplier clock){
+            candidate=wire;this.clock=clock;deadline=clock.getAsLong()+LIMIT_MS;
+        }
+        void stop(){stopped=true;}
+        boolean active(){return !stopped&&clock.getAsLong()<deadline;}
+        synchronized String read()throws IOException{
+            if(started||!active())return null;
+            started=true;
+            String digits=request(candidate);
+            return active()?digits:null;
+        }
+    }
 
     static String request(MacWire candidate)throws IOException{
         MacWire.Reply r=candidate.send("request",new byte[0],null);
@@ -23,13 +82,17 @@ final class MacPairApproval {
     }
 
     MacPairApproval(MacWire candidate,String digits,String label,LongSupplier clock){
+        this(candidate,digits,label,clock,null,false);
+    }
+    MacPairApproval(MacWire candidate,String digits,String label,LongSupplier clock,Invitation invitation,boolean profile){
         this.candidate=candidate;this.digits=digits;this.clock=clock;
+        this.invitation=invitation;this.profile=profile;
         this.label=label.trim().isEmpty()?"Android":label.trim();
         if(!digits.matches("[0-9]{6}")||this.label.length()>40||this.label.matches("(?s).*[\\p{Cc}\\p{Cf}@].*"))
             throw new IllegalArgumentException();
         deadline=clock.getAsLong()+WAIT_MS;
     }
-    void stop(){stopped=true;}
+    void stop(){stopped=true;if(invitation!=null)invitation.discard();}
     boolean active(){return !stopped&&clock.getAsLong()<deadline;}
 
     // Mac returns 403 both before approval and on rejection. Only retry a
@@ -37,6 +100,16 @@ final class MacPairApproval {
     Result attempt()throws IOException{
         if(completed||!active())return Result.STOPPED;
         completed=true; // terminal on any I/O exception or malformed response
+        if(invitation!=null){
+            byte[] body=invitation.consume(candidate,digits,profile,label);
+            try{
+                if(!active())return Result.STOPPED;
+                MacWire.Reply response=candidate.send("confirm-v3",body,null);
+                if(response.status==200&&response.text().equals("linked"))return Result.LINKED;
+                if(response.status==403||response.status==412)return Result.STOPPED;
+                throw new IOException();
+            }finally{Arrays.fill(body,(byte)0);}
+        }
         if(retry&&!digits.equals(request(candidate)))return Result.STOPPED;
         if(!active())return Result.STOPPED;
         MacWire.Reply reply=candidate.send("confirm",label.getBytes(StandardCharsets.UTF_8),null);

@@ -1,5 +1,21 @@
 [
   {
+    "version": 347,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "סריקת קוד חדש במק מציגה מיד את ספרות הצימוד. אם הן זהות, מאשרים פעם אחת בטלפון."
+      ],
+      "en": [
+        "Scan a new Mac QR to see the pairing digits immediately. If they match, confirm once on your phone."
+      ]
+    }
+  },
+  {
     "version": 346,
     "stage": "development",
     "title": {

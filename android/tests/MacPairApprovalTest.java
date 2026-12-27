@@ -8,6 +8,9 @@ import static io.akeyo.genie.qa.MacPairApproval.Result.*;
 public final class MacPairApprovalTest implements MacWire.Channel {
     private final MacWire wire;
     private String code="001235",reply="403\n",label;
+    private int direct;
+    private String expected;
+    private byte[] sent;
     private int requests,confirms,stops;
     private long now;
     private Runnable duringRead=()->{};
@@ -24,6 +27,13 @@ public final class MacPairApprovalTest implements MacWire.Channel {
             duringRead.run();
             return (code==null?"403\n":"200\n"+code).getBytes(StandardCharsets.US_ASCII);
         }
+        if(header.equals("confirm-v3")){
+            check(new String(data,StandardCharsets.UTF_8).equals(expected));
+            direct++;
+            sent=data;
+            if(reply==null)throw new IOException();
+            return reply.getBytes(StandardCharsets.UTF_8);
+        }
         check(header.equals("confirm"));
         confirms++;
         label=new String(data,StandardCharsets.UTF_8);
@@ -38,7 +48,77 @@ public final class MacPairApprovalTest implements MacWire.Channel {
         return new MacPairApproval(wire,shown,name,()->now);
     }
 
+    private void preview()throws Exception{
+        MacWire lan=new MacWire("genie-mac://connect/v1/192.168.1.5/51234/"+MacWire.newKey(),MacWire.newKey());
+        check(MacPairApproval.Probe.automatic(wire,false,true,false));
+        check(!MacPairApproval.Probe.automatic(lan,false,true,false));
+        check(MacPairApproval.Probe.automatic(lan,true,true,false));
+        check(!MacPairApproval.Probe.automatic(wire,false,false,false));
+        check(!MacPairApproval.Probe.automatic(wire,false,true,true));
+        check(!MacPairApproval.Probe.automatic(null,true,true,false));
+        MacPairApproval.Probe first=new MacPairApproval.Probe(wire,()->now);
+        check(code.equals(first.read())&&first.read()==null&&requests==1&&confirms==0);
+        MacPairApproval.Probe cancelled=new MacPairApproval.Probe(wire,()->now);
+        cancelled.stop();
+        check(cancelled.read()==null&&requests==1);
+        MacPairApproval.Probe paused=new MacPairApproval.Probe(wire,()->now);
+        duringRead=paused::stop;
+        check(paused.read()==null&&requests==2);
+        MacPairApproval.Probe timeout=new MacPairApproval.Probe(wire,()->now);
+        duringRead=()->now+=MacPairApproval.Probe.LIMIT_MS;
+        check(timeout.read()==null&&requests==3);
+        duringRead=()->{};
+        for(String bad:new String[]{"12345","0123456","123456\n","abcdef",null}){
+            code=bad;
+            try{new MacPairApproval.Probe(wire,()->now).read();throw new AssertionError();}
+            catch(IOException expected){}
+        }
+        check(confirms==0&&label==null);
+    }
+
+    private void singleApproval()throws Exception{
+        String prefix="genie-mac://connect/",secret=MacWire.newKey();
+        String route=prefix+"v3/"+wire.pin+"/"+secret;
+        check(route.length()<=160&&MacPairApproval.Invitation.parse(prefix+"v2/"+wire.pin)==null);
+        for(String bad:new String[]{route+"/",route+"#x",route+"?x",route+"\n",route.substring(0,route.length()-1),
+                route.replace(secret,"X"+secret.substring(1)),prefix+"v3/192.168.1.2/"+secret}){
+            try{MacPairApproval.Invitation.parse(bad);throw new AssertionError();}catch(IOException ignored){}
+        }
+        MacPairApproval.Invitation expired=MacPairApproval.Invitation.parse(route);
+        check(expired.address.equals(prefix+"v2/"+wire.pin)&&!expired.address.contains(secret));
+        MacPairApproval tap=new MacPairApproval(wire,code,"",()->now,expired,true);
+        tap.stop();
+        check(tap.attempt()==STOPPED);
+        MacWire other=new MacWire(prefix+"v2/"+MacWire.newKey(),MacWire.newKey());
+        try{new MacPairApproval(other,code,"",()->now,MacPairApproval.Invitation.parse(route),true).attempt();throw new AssertionError();}
+        catch(IOException expectedError){}
+        check(direct==0&&confirms==0);
+        for(boolean profile:new boolean[]{false,true}){
+            for(String status:new String[]{"200\nlinked","403\n","412\n","503\n","200\nwrong",null}){
+                MacPairApproval.Invitation invite=MacPairApproval.Invitation.parse(route);
+                check(code.equals(new MacPairApproval.Probe(wire,()->now).read()));
+                check(requests==direct+1);
+                String name=profile?"טלפון":"Android";
+                expected=secret+"\n"+code+"\n"+(profile?"1":"0")+"\n"+name;
+                tap=new MacPairApproval(wire,code,name,()->now,invite,profile);
+                reply=status;
+                try{
+                    MacPairApproval.Result result=tap.attempt();
+                    check(result==("200\nlinked".equals(status)?LINKED:STOPPED));
+                }catch(IOException lost){
+                    check(status==null||"503\n".equals(status)||"200\nwrong".equals(status));
+                }
+                check(tap.attempt()==STOPPED&&confirms==0&&requests==direct);
+                for(byte b:sent)check(b==0);
+                try{new MacPairApproval(wire,code,name,()->now,invite,profile).attempt();throw new AssertionError();}
+                catch(IOException expectedError){}
+                check(requests==direct);
+            }
+        }
+    }
     public static void main(String[] args)throws Exception{
+        new MacPairApprovalTest().preview();
+        new MacPairApprovalTest().singleApproval();
         MacPairApprovalTest macFirst=new MacPairApprovalTest();
         macFirst.reply="200\nlinked";
         MacPairApproval tap=macFirst.accept("  טלפון  ");

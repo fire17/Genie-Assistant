@@ -18,7 +18,7 @@ assert intent.find('action').get(ns+'name') == 'android.intent.action.VIEW'
 assert {c.get(ns+'name') for c in intent.findall('category')} == {
     'android.intent.category.DEFAULT', 'android.intent.category.BROWSABLE'}
 assert {(d.get(ns+'scheme'), d.get(ns+'host'), d.get(ns+'pathPrefix'))
-        for d in intent.findall('data')} == {('genie-mac', 'connect', '/v1/'), ('genie-mac', 'connect', '/v2/')}
+        for d in intent.findall('data')} == {('genie-mac', 'connect', '/v1/'), ('genie-mac', 'connect', '/v2/'), ('genie-mac', 'connect', '/v3/')}
 
 with TemporaryDirectory() as out:
     src = Path(out) / 'MacCameraTest.java'
@@ -54,4 +54,4 @@ public class MacCameraTest {
     subprocess.run(['java', '-cp', out, 'io.akeyo.genie.qa.MacPairApprovalTest'], check=True)
     subprocess.run(['java', '-cp', out, 'io.akeyo.genie.qa.MacInboxTransferTest'], check=True)
     subprocess.run(['java', '-cp', out, 'io.akeyo.genie.qa.MacHistoryTransferTest'], check=True)
-print('Mac text history, snapshot transport, camera routes, private settings, QR parser and two-sided approval passed')
+print('Mac text history, snapshot transport, camera routes, private settings, QR parser, direct and two-sided approval passed')

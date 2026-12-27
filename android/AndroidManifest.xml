@@ -95,6 +95,7 @@
     <category android:name="android.intent.category.BROWSABLE"/>
     <data android:scheme="genie-mac" android:host="connect" android:pathPrefix="/v1/"/>
     <data android:scheme="genie-mac" android:host="connect" android:pathPrefix="/v2/"/>
+    <data android:scheme="genie-mac" android:host="connect" android:pathPrefix="/v3/"/>
    </intent-filter>
   </activity>
   <activity android:name=".MacPhotoViewer" android:exported="false" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|smallestScreenSize" android:theme="@android:style/Theme.Material.NoActionBar"/>

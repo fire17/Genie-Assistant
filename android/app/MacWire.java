@@ -80,7 +80,8 @@ final class MacWire {
         String text(){return new String(bytes,StandardCharsets.UTF_8);}
     }
     Reply send(String path,byte[] data,String id)throws IOException {
-        if(!path.matches("request|confirm|pull|ack|push|unlink|reset-ack|sync|options|inbox|offer|personal|directory|snapshot|snapshot-stop|snapshot-enable|archive|archive-progress")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
+        if(!path.matches("request|confirm|confirm-v3|pull|ack|push|unlink|reset-ack|sync|options|inbox|offer|personal|directory|snapshot|snapshot-stop|snapshot-enable|archive|archive-progress")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
+        if(path.equals("confirm-v3")&&(!remote()||id!=null||data.length<75||data.length>240))throw new IOException();
         boolean reset=path.equals("reset-ack");
         if(reset!=retired||reset&&(id!=null||data.length!=32||!new String(data,StandardCharsets.US_ASCII).matches("[0-9a-f]{32}")))throw new IOException();
         boolean personal=path.equals("personal");

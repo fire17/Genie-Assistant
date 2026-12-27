@@ -4650,8 +4650,16 @@
               "note": "Only a fresh Android approval requests history. A legacy grant stays recent-only until upgraded. The encrypted choice binds the Mac and WhatsApp account. Checks cover scope migration, opt-out, invalid grants, cold account resolution, lost responses and a single enable operation. Verify on physical devices, including a secondary phone and an offline Mac."
             },
             {
+              "id": "R-ANDROID-MAC-DIRECT",
+              "request": "Show the matching digits immediately when scanning a fresh personal Mac QR. Confirm once on the primary Android phone, with clear sync choices. Preserve manual paste and older two-device pairing.",
+              "progress": 88,
+              "quality": "test",
+              "priority": 1,
+              "note": "A visible unlocked phone requests digits with an empty packet. Only an explicit phone tap on a new one-use QR can complete both sides. The saved address excludes the invitation. Older network codes keep both approvals and local network links require a deliberate tap. API 35 compilation and Java checks cover cancellation, expiry, profile opt-out, invalid links, lost replies and no replay. Verify camera handoff and a fresh pair on physical devices."
+            },
+            {
               "id": "R-ANDROID-MAC-QR",
-              "request": "Open a Genie for Mac pairing QR from the Android camera, compare six digits without typing a phone name and link only after approval on both devices in either order.",
+              "request": "Open a Genie for Mac pairing QR from the Android camera, compare six digits without typing a phone name and keep approval on both devices in either order for older codes.",
               "progress": 94,
               "quality": "test",
               "priority": 1,
