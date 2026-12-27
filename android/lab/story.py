@@ -21,7 +21,7 @@ wa_copy wa_copy_fail wa_open_fail wa_linked wa_demo wa_unlink launch upgrade cra
 foreground background call_connect call_listen call_speak call_end call_error mic
 connection service auth model configuration unavailable timeout script_error mic_request mic_allowed mic_denied number_request number_allowed number_denied
 """.split())
-LINE_EVENTS = frozenset("line_chatgpt line_codex line_paired line_commit line_play voice_account voice_setup voice_limit voice_region voice_reply".split())
+LINE_EVENTS = frozenset("line_chatgpt line_codex line_paired line_commit line_play voice_account voice_setup voice_limit voice_region voice_reply voice_runtime voice_plan voice_storage voice_session voice_login".split())
 EVENTS = EVENTS | LINE_EVENTS
 DAY = 86_400_000
 KEEP = 7 * DAY

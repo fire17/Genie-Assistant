@@ -1,5 +1,21 @@
 [
   {
+    "version": 381,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "שיפור החיבור לקודקס מהקו הקולי וזיהוי השלב שבו החיבור נעצר"
+      ],
+      "en": [
+        "Improve Codex startup for assistant voice and distinguish connection issues"
+      ]
+    }
+  },
+  {
     "version": 380,
     "stage": "development",
     "title": {

@@ -78,7 +78,9 @@ final class Realtime extends WebSocketListener {
                     try{req=AssistantLine.direct(context,()->!stopped);}
                     catch(Exception blocked){
                         String reason=blocked.getMessage();
-                        fail("limit".equals(reason)||"credits".equals(reason)||"subscription".equals(reason)?
+                        if("voice_login".equals(reason)||"voice_runtime".equals(reason)||"voice_plan".equals(reason)
+                            ||"voice_storage".equals(reason)||"voice_session".equals(reason))fail(reason);
+                        else fail("limit".equals(reason)||"credits".equals(reason)||"subscription".equals(reason)?
                             "voice_limit":"voice_account");
                         return;
                     }

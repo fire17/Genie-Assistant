@@ -1,6 +1,8 @@
 package io.akeyo.genie.qa;
 
 import java.lang.reflect.Field;
+import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import okhttp3.WebSocket;
@@ -90,6 +92,37 @@ public final class RealtimeAudioTest {
         int sent=ws.sent;
         live.control(new JSONObject().put("type","stop_layout_audio").put("tag",tag).toString());
         check(ws.sent==sent,"local stop escaped to service");
+    }
+    static void storage(String tmp)throws Exception{
+        Path root=Files.createDirectory(Paths.get(tmp,"private"));
+        Path alias=Files.createSymbolicLink(Paths.get(tmp,"app-alias"),root);
+        Path home=Files.createDirectories(root.resolve("phone-codex/home"));
+        Path file=home.resolve("auth.json");
+        JSONObject record=new JSONObject().put("auth_mode","chatgpt").put("OPENAI_API_KEY",JSONObject.NULL)
+            .put("tokens",new JSONObject().put("access_token","synthetic-session-for-voice"));
+        Files.write(file,record.toString().getBytes(StandardCharsets.UTF_8));
+        for(Path base:new Path[]{root,alias})
+            check(CodexLineSession.request(base.toFile()).url().equals("https://api.openai.com/v1/realtime?model=gpt-realtime-2.1"),
+                "trusted private root alias or wrong endpoint");
+        Files.write(file,record.put("auth_mode","ChatGPT").put("OPENAI_API_KEY","").toString().getBytes(StandardCharsets.UTF_8));
+        check(CodexLineSession.request(alias.toFile())!=null,"optional empty key field");
+        Files.copy(file,root.resolve("elsewhere"));
+        Files.copy(file,root.resolve("auth.json"));
+        Files.write(file,new byte[131073]);
+        try{CodexLineSession.request(alias.toFile());errors.add("oversize accepted");}
+        catch(java.io.IOException e){check("voice_storage".equals(e.getMessage()),"oversize storage");}
+        for(String bad:new String[]{"{}","invalid",record.put("auth_mode","apikey").toString(),
+            record.put("auth_mode","chatgpt").put("OPENAI_API_KEY","denied").toString()}){
+            Files.write(file,bad.getBytes(StandardCharsets.UTF_8));
+            try{CodexLineSession.request(alias.toFile());errors.add("unexpected login accepted");}
+            catch(java.io.IOException e){check("voice_session".equals(e.getMessage()),"session error leaked details");}
+        }
+        Files.delete(file);Files.createSymbolicLink(file,root.resolve("elsewhere"));
+        try{CodexLineSession.request(alias.toFile());errors.add("linked record accepted");}
+        catch(java.io.IOException e){check("voice_storage".equals(e.getMessage()),"unsafe storage");}
+        Files.delete(file);Files.delete(home);Files.createSymbolicLink(home,root);
+        try{CodexLineSession.request(alias.toFile());errors.add("linked home accepted");}
+        catch(java.io.IOException e){check("voice_storage".equals(e.getMessage()),"unsafe home");}
     }
     static void personalRoute()throws Exception{
         String url="https://api.openai.com/v1/realtime?model=gpt-realtime-2.1";
@@ -292,6 +325,7 @@ public final class RealtimeAudioTest {
         live.stop();
     }
     public static void main(String[] args)throws Exception{
+        storage(args[0]);
         personalRoute();
         new RealtimeAudioTest().lateError();
         new RealtimeAudioTest().lineFailure();

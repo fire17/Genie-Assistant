@@ -44,7 +44,8 @@ public final class PhoneCodex {
     }
     private PhoneCodex(Context context, Activity activity) {
         this.activity=activity;
-        app=context.getApplicationContext();
+        Context base=context.getApplicationContext();
+        app=base==null?context:base;
         root=new File(app.getNoBackupFilesDir(),"phone-codex");
         home=new File(root,"home");
         marker=new File(root,"binding");
@@ -245,7 +246,7 @@ public final class PhoneCodex {
     private <T> T run(boolean probe,int timeoutSeconds,boolean live,Action<T> action) throws IOException {
         Operation op=current=new Operation();
         // Live calls have a separate connect deadline and an explicit foreground owner.
-        Timer timer=live?null:new Timer("codex-timeout",true);
+        Timer timer=live&&timeoutSeconds==0?null:new Timer("codex-timeout",true);
         if(timer!=null)timer.schedule(new TimerTask() {
             public void run() { op.expired=true; op.kill(); }
         },timeoutSeconds*1000L);
@@ -364,35 +365,29 @@ public final class PhoneCodex {
         if(expected.isEmpty())return null;
         synchronized(SESSION){
             if(!active.getAsBoolean()||!expected.equals(runtime.binding()))throw new IOException("account");
-            return runtime.run(false,14,(op,cwd)->{
-                if(!active.getAsBoolean())throw new Blocked("cancelled");
-                String who=op.server.identity();
-                if(!expected.startsWith(who+":")||!expected.equals(runtime.binding())||!active.getAsBoolean())
-                    throw new Blocked("account");
-                return runtime.lineSocket();
-            });
+            // Same network policy as an active Codex voice connection, but
+            // still bound the short foreground account check by its deadline.
+            if(!runtime.installed())throw new IOException("voice_runtime");
+            boolean[] initialized={false};
+            try{
+                runtime.run(false,14,true,(op,cwd)->{
+                    initialized[0]=true;
+                    if(!active.getAsBoolean())throw new Blocked("cancelled");
+                    String who=op.server.identity();
+                    if(!expected.startsWith(who+":"))throw new Blocked("account");
+                    return null;
+                });
+            }catch(IOException failure){
+                String reason=failure.getMessage();
+                if("credits".equals(reason)||"limit".equals(reason)||"subscription".equals(reason)
+                    ||"cancelled".equals(reason))throw failure;
+                if("account".equals(reason)||"signin".equals(reason))throw new IOException("voice_login");
+                throw new IOException(initialized[0]?"voice_plan":"voice_runtime");
+            }
+            // Read only after the runtime finishes any pending session write.
+            if(!active.getAsBoolean()||!expected.equals(runtime.binding()))throw new IOException("account");
+            return CodexLineSession.request(runtime.app.getNoBackupFilesDir());
         }
-    }
-
-    // The same installed Genie app owns this one private login. No caller
-    // supplies a path or destination. Never export, cache or log a token.
-    private Request lineSocket() throws Exception {
-        File file=new File(home,"auth.json");
-        if(!file.equals(file.getCanonicalFile())||!Files.isRegularFile(file.toPath(),LinkOption.NOFOLLOW_LINKS)
-            ||file.length()<1||file.length()>131072)throw new Blocked("signin");
-        byte[] bytes=Files.readAllBytes(file.toPath());
-        try {
-            JSONObject record=new JSONObject(new String(bytes,StandardCharsets.UTF_8));
-            if(!"chatgpt".equals(record.optString("auth_mode","chatgpt"))||!record.isNull("OPENAI_API_KEY"))
-                throw new Blocked("signin");
-            JSONObject tokens=record.optJSONObject("tokens");
-            Object value=tokens==null?null:tokens.opt("access_token");
-            if(!(value instanceof String))throw new Blocked("signin");
-            String access=(String)value;
-            if(access.startsWith("sk-")||!access.matches("[!-~]{20,32768}"))throw new Blocked("signin");
-            return new Request.Builder().url("https://api.openai.com/v1/realtime?model=gpt-realtime-2.1")
-                .header("Authorization","Bearer "+access).build();
-        }finally{Arrays.fill(bytes,(byte)0);}
     }
     public JSONArray models() throws IOException {
         synchronized (SESSION) {

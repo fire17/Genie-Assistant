@@ -74,8 +74,13 @@ function failDevice(code){
   const he=document.documentElement.lang==='he'||document.documentElement.dir==='rtl';
   const detail={
    voice_region:he?'עיבוד הקול נכשל. אם ביקשתם פעולה, בדקו אם בוצעה לפני ניסיון נוסף.':'Voice processing failed. Check any requested action before trying again.',
-   voice_account:he?'בדקו את החיבור ל־ChatGPT או ל־Codex בג׳יני.':'Check your ChatGPT or Codex sign-in in Genie.',
-   voice_limit:he?'בדקו את מגבלות השימוש במינוי ChatGPT.':'Check your ChatGPT plan and usage limits.',
+   voice_login:he?'קודקס לא הצליח לאמת את החשבון הקיים.':'Codex could not verify your existing account.',
+   voice_runtime:he?'רכיב קודקס לא הצליח להיפתח.':'Codex could not start.',
+   voice_plan:he?'בדיקת המינוי בקודקס נכשלה. נסו שוב בעוד רגע.':'Codex could not check the plan. Try again shortly.',
+   voice_storage:he?'לא ניתן לקרוא את החיבור השמור בטלפון.':'Could not read the saved connection on this phone.',
+   voice_session:he?'החיבור השמור בקודקס לא זמין לשיחה קולית.':'The saved Codex session is unavailable for voice.',
+   voice_account:he?'לא ניתן לאמת את החשבון המחובר בג׳יני.':'Genie could not verify the connected account.',
+   voice_limit:he?'בדקו את מגבלות השימוש במינוי.':'Check your ChatGPT plan and usage limits.',
    voice_reply:he?'שירות הקול לא הצליח להשלים תשובה. הקישו על הקו לניסיון נוסף.':'The voice service could not finish its reply. Tap the line to try again.',
    voice_setup:he?'שירות הקול לא הצליח לפתוח שיחה. נסו שוב.':'The voice service could not start a session. Try again.'
   };

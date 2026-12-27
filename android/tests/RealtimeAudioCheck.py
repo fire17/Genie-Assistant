@@ -33,9 +33,13 @@ SHIMS = {
         public Request(String url){this.url=url;}
         public String url(){return url;}
         public static class Builder {
-        public Builder url(String url){throw new AssertionError();}
-        public Builder header(String key,String value){throw new AssertionError();}
-        public Request build(){throw new AssertionError();}
+        private String endpoint;private int headers;
+        public Builder url(String url){endpoint=url;return this;}
+        public Builder header(String key,String value){
+            if(++headers!=1||!key.equals("Authorization")||!value.equals("Bearer synthetic-session-for-voice"))throw new AssertionError();
+            return this;
+        }
+        public Request build(){if(headers!=1)throw new AssertionError();return new Request(endpoint);}
     }}""",
     "okhttp3.WebSocket": """public class WebSocket {
         public int sent;
@@ -64,7 +68,7 @@ if __name__ == "__main__":
     deps = runpy.run_path(str(ROOT / "test-friend-native.py"))
     with tempfile.TemporaryDirectory() as tmp:
         jar = deps["dependency"](deps["DESKTOP"][1], Path(tmp), "--ci" in sys.argv)
-        files = [ROOT / "app" / (name + ".java") for name in ("Realtime","EchoFilter","OpeningAudio","AssistantLine")]
+        files = [ROOT / "app" / (name + ".java") for name in ("Realtime","EchoFilter","OpeningAudio","AssistantLine","CodexLineSession")]
         for name, source in SHIMS.items():
             package, cls = name.rsplit(".",1)
             path = Path(tmp) / (cls + ".java")
@@ -72,5 +76,5 @@ if __name__ == "__main__":
             files.append(path)
         subprocess.run(["javac", "--release", "8", "-encoding", "UTF-8", "-cp", jar, "-d", tmp,
                         *files, ROOT / "tests/RealtimeAudioTest.java"], check=True)
-        subprocess.run(["java", "-cp", os.pathsep.join([tmp, jar]), "io.akeyo.genie.qa.RealtimeAudioTest"],
+        subprocess.run(["java", "-cp", os.pathsep.join([tmp, jar]), "io.akeyo.genie.qa.RealtimeAudioTest",tmp],
                        check=True, timeout=20)

@@ -4316,10 +4316,10 @@
             {
               "id": "R-ANDROID-LINE-DIRECT",
               "request": "Keep the external Android assistant on Realtime 2.1 with an existing approved phone subscription. Prefer ChatGPT when it can return voice. Use the connected Codex account when that path fails. Preserve the separate in-app Live session and phone tools.",
-              "progress": 82,
+              "progress": 78,
               "quality": "test",
               "priority": 0,
-              "note": "Direct ChatGPT sessions accepted speech but failed during reply processing on a phone. Use the signed-in Codex subscription first for the external line. Keep the approved ChatGPT route when Codex is absent. Choose once before audio, without timed preferences or replay. Checked selection, cancellation, error scoping and two direct voice benchmark replies. Verify the selected Codex path, two spoken replies and tools on the device. Existing local assistant setup is required."
+              "note": "The direct ChatGPT connection accepted speech but did not return a spoken answer. The first Codex attempt stopped during account setup. Use the Codex voice transport policy with a bounded identity check, handle Android private storage aliases and identify the failing setup stage without logging content. Prefer connected Codex, then an approved ChatGPT plan if absent. No timed routing or replay. Synthetic account, private path, malformed session and two-turn speaker checks passed. Verify two consecutive replies and a tool on the phone. Existing local assistant setup is required."
             },
             {
               "id": "R135",
