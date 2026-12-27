@@ -249,6 +249,7 @@ func (m *mailbox) cancelInvitation() {
 	m.until = time.Time{}
 }
 func (m *mailbox) clearPrimary() {
+	m.relay.clear()
 	m.resetLease = ""
 	m.pairedAt = time.Time{}
 	m.snapshot = inboxSnapshot{}

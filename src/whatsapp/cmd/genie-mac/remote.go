@@ -53,8 +53,12 @@ func (m *mailbox) remote(in input) dict {
 			return denied
 		}
 		fallthrough
-	case "pull", "unlink", "request", "options", "snapshot-stop", "snapshot-enable", "archive-progress":
+	case "pull", "unlink", "request", "options", "snapshot-stop", "snapshot-enable", "archive-progress", "relay-stop":
 		if len(in.Bytes) != 0 {
+			return denied
+		}
+	case "relay-pull", "relay-result":
+		if len(in.Bytes) > maxRelayProof {
 			return denied
 		}
 	case "reset-ack":

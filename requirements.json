@@ -5322,6 +5322,14 @@
               "note": "The native Mac worker permits the new primary phone to submit a profile after explicit pairing approval. Synthetic checks covered eligibility probes, first settings exchange, approval retries, cancellation, absent keys, restart, expired windows, identity conflicts, paused accounts, browsers and additional devices. Confirm both native clients and Keychain interaction on paired hardware."
             },
             {
+              "id": "R-MAC-WA-TEXT-RELAY",
+              "request": "Send an explicit Mac text reply to a known WhatsApp conversation through the paired Android phone when the phone separately allows it. Keep the phone account on the phone and avoid repeat sends after a disconnect.",
+              "progress": 87,
+              "quality": "test",
+              "priority": 0,
+              "note": "The Mac worker checks a live phone permission, the encrypted conversation index and a single-use local action. A pending text expires in memory. A missing result after handoff leaves the outcome unknown. Local tests cover competing requests, stale permissions, profile changes, restart and reset. Four Java and Go interop checks used a simulated final send. Verify both app interfaces and delivery on authorized hardware."
+            },
+            {
               "id": "R-MAC-WA-INDEPENDENT",
               "request": "Keep an independently linked WhatsApp account working on Mac when the phone is unavailable. Resume after network loss and support an explicit message to the signed-in account for verification.",
               "progress": 85,
