@@ -72,7 +72,7 @@ export class IrohLink{
     return {nodeId:()=>key,accept:()=>new Promise(resolve=>{accept=resolve}),
       async connect(node,alpn){
         if(listener)throw Error()
-        if(window.missOnce){window.missOnce=false;throw Error('synthetic discovery delay')}
+        if(window.misses>0){window.misses--;throw Error('synthetic discovery delay')}
         const {port1,port2}=new MessageChannel()
         window.opener.postMessage({node,remote:key,alpn},location.origin,[port2])
         return stream(port1,node,alpn)
@@ -162,10 +162,14 @@ async function test(){
     const line=await phone.evaluate(()=>link.create('agent'))
     await guest.fill('#name','Nova')
     if(remember)await guest.check('#remember')
-    if(!relay)await guest.evaluate(()=>window.missOnce=true)
+    if(!relay)await guest.evaluate(()=>window.misses=3)
     phase='connect'
     await enter(line)
     const connected=()=>guest.getByText('Connected to phone',{exact:true}).waitFor()
+    if(!relay){
+      await guest.getByText('Phone not reached yet · retrying in 4s',{exact:true}).waitFor()
+      assert.equal(await phone.evaluate(()=>link.peers.size),0)
+    }
     await connected()
     assert.equal(await phone.evaluate(()=>peer().name),'Nova')
     const incoming='שלום! אפשר להמשיך כאן? 💜'

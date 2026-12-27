@@ -12,9 +12,9 @@ export function invitation(line){
   return {node:token.slice(0,64),claim:token.slice(64)}
 }
 
-function bounded(promise,ms,resource=false){
+function bounded(promise,ms,resource=false,onTimeout){
   let timer
-  const limit=new Promise((_,reject)=>{timer=setTimeout(reject,ms)})
+  const limit=new Promise((_,reject)=>{timer=setTimeout(()=>{onTimeout?.();reject()},ms)})
   return Promise.race([promise,limit]).catch(()=>{
     if(resource)promise.then(late=>late.close()).catch(()=>{})
     throw Error('connection')
@@ -76,16 +76,23 @@ export function channel(ticket,name,ui,resume=null){
   function lost(c){
     if(current!==c)return
     disconnect(c)
-    // Discovery can race the phone publishing its relay. Retry only
-    // before hello, or once the phone has confirmed this exact identity.
+    // Discovery can race a suspended phone. Keep one identity and one
+    // claim. Never replay a rejected hello or start a competing session.
     if(c.dialing&&ep){ep.close();ep=null}
-    if((paired&&failures<8)||(!paired&&!c.sent&&c.dialing&&failures<2)){
-      reconnect=setTimeout(start,Math.min(120000,1500*2**failures++))
-      ui.status(paired?'Phone disconnected. Reconnecting…':'Looking for the phone again…')
+    const beforeHello=!paired&&!c.sent
+    if((paired&&failures<8)||(beforeHello&&failures<6)||(!paired&&c.unconfirmed&&failures<2)){
+      const delay=paired?Math.min(120000,1500*2**failures):Math.min(10000,1000*2**failures)
+      failures++
+      reconnect=setTimeout(start,delay)
+      ui.status(paired?'Phone disconnected. Reconnecting…':(c.unconfirmed?'Confirmation delayed':
+        c.dialing?'Phone not reached yet':c.binding?'Relay not ready':'Chat engine not ready')+
+        ' · retrying in '+Math.ceil(delay/1000)+'s')
     }else{
       ui.status(paired?'Connection lost. Reopen Genie on the phone, then retry.':
         c.sent?'Pairing unconfirmed. Check the phone for an existing chat and retry in this tab.':
-        'Couldn’t reach the phone. Keep Genie open and check that this browser allows WebAssembly and relay connections.',true)
+        c.dialing?'Phone not reached. Check Genie is open and the browser permits relay connections.':
+        c.binding?'Could not open the browser relay. Check WebSocket access.':
+        'Could not load the chat engine. Check WebAssembly access.',true)
     }
   }
   function send(c,m){
@@ -176,18 +183,22 @@ export function channel(ticket,name,ui,resume=null){
     if(closed||current)return
     clearTimeout(reconnect)
     const c=current={tail:Promise.resolve(),ready:false}
-    ui.status(paired?'Reconnecting…':'Connecting to the phone…')
+    const attempt=failures?' · attempt '+(failures+1):''
+    ui.status(paired?'Reconnecting…':'Loading the chat engine…'+attempt)
     try{
       const mod=await bounded(transport??=load().catch(e=>{transport=null;throw e}),15000)
       if(current!==c)return
       secret??=mod.generateSecret()
       if(!ep){
+        c.binding=true
+        if(!paired)ui.status('Opening the browser relay…'+attempt)
         const bound=await bounded(mod.IrohLink.bind(secret,JSON.stringify({publish:false})),25000,true)
         if(current!==c){bound.close();return}
         ep=bound
       }
       c.dialing=true
-      const io=await bounded(ep.connect(ticket.node,protocol),20000,true)
+      if(!paired)ui.status('Finding the phone · request not sent yet'+attempt)
+      const io=await bounded(ep.connect(ticket.node,protocol),paired?20000:12000,true)
       if(current!==c){io.close();return}
       c.dialing=false
       c.io=io
@@ -196,11 +207,14 @@ export function channel(ticket,name,ui,resume=null){
       await send(c,{kind:'hello',v:1,media:1,id:hello,claim:ticket.claim,
         greeting:'Connected in a browser tab. I can reply here while my session is active.',
         profile:{name,scope:'agent',via:'monitor',harness:'Browser',device:'Browser tab',about:'Browser chat while this session is active.'}})
-      const first=await bounded(read(io),12000)
+      if(current!==c)return
+      if(!paired)ui.status('Phone reached · waiting for confirmation…')
+      const first=await bounded(read(io),12000,false,()=>{c.unconfirmed=true})
       if(current!==c)return
       if(first.kind!=='welcome'||first.v!==1)throw Error('welcome')
       delete ticket.claim
       clearTimeout(expires)
+      if(!paired)failures=0
       paired=c.ready=true
       c.media=first.media===1
       await ui.ready(c.media,{secret,node:ticket.node,name})

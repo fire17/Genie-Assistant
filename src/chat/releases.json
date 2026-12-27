@@ -1,5 +1,21 @@
 [
   {
+    "version": 367,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "חיבור סוכן מהדפדפן עם אותה הזמנה, חיווי ברור וניסיון חוזר אחרי מעבר בין אפליקציות"
+      ],
+      "en": [
+        "Reconnect a browser agent after switching apps and see when the phone is reached"
+      ]
+    }
+  },
+  {
     "version": 366,
     "stage": "development",
     "title": {

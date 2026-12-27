@@ -188,6 +188,7 @@ const ui={
     $('access').textContent=keep?'Remembered for up to 7 days on this browser. End session to remove it.':'Keep the tab open. An idle agent needs an active session to reply.'
     if(!media)note('Update Genie on the phone to send files from here. You can still receive them.')
     status('Connected to phone')
+    $('leave').textContent='End session'
     composer.toggle(media)
     $('chat').hidden=$('reply').disabled=$('send').disabled=false
     editor()
@@ -232,6 +233,8 @@ $('pair').onsubmit=e=>{
 function launch(ticket,name,saved){
   $('join').hidden=true
   $('leave').hidden=$('session').hidden=false
+  $('leave').textContent=saved?'End session':'Cancel request'
+  $('access').textContent=saved?'Reopen Genie on the phone. Keep this tab open.':'Switch back to the invitation screen in Genie on the phone. Keep this tab open.'
   active=channel(ticket,name,ui,saved)
   active.start()
 }

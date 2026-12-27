@@ -266,7 +266,7 @@ function createChatLink(events){
  function wake(){
   if(ownsChat&&!suspended&&glass.isConnected)load().then(()=>{
    if(!suspended&&(peers.size||invite))return bind()
-  }).catch(()=>{if(peers.size&&!suspended){clearTimeout(retry);retry=setTimeout(wake,15000)}})
+  }).catch(()=>{if((peers.size||invite)&&!suspended){clearTimeout(retry);retry=setTimeout(wake,invite?2500:15000)}})
  }
  // Keep the event ID and target in the same local record as the bubble.
  // Never evict a payload or reaction target while it still needs a receipt.
@@ -848,6 +848,19 @@ function createChatLink(events){
   events.changed(p,'removed')
  }
  const foreground=()=>!document.hidden&&stage.classList.contains('in-chat');
+ // An app switch can leave a bound endpoint without a published route.
+ // Repair only a stranded invitation. Never interrupt an established stream.
+ let routeCheck;
+ function checkInviteRoute(){
+  clearTimeout(routeCheck);
+  const ticket=invite,ep=endpoint;
+  if(!ticket||ticket.scope!=='agent'||!ep?.homeRelay||!ep.isPublishing||sessions.size)return;
+  routeCheck=setTimeout(()=>{
+   if(suspended||!foreground()||invite!==ticket||endpoint!==ep||sessions.size||waiting||Date.now()>=ticket.expires)return;
+   if(ep.homeRelay()&&ep.isPublishing())return;
+   shutdown();wake()
+  },1750)
+ }
  function resume(){
   if(!ownsChat||suspended)return;
   if(receiver)for(const p of peers.values())if(inboxes.has(p)){allow(p);drain(p)}
@@ -855,6 +868,7 @@ function createChatLink(events){
    try{if(host||peers.size||invite||globalThis.geniePeerStorage||localStorage.getItem('genie.chat.hasPeers'))wake()}catch{}
    return
   }
+  checkInviteRoute();
   for(const p of peers.values()){
    const c=sessions.get(p.key);
    if(!c){

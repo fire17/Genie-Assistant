@@ -231,7 +231,7 @@ window.agentPeer=(()=>{
   orbit.append(iconEl('agents'));art.append(orbit);
   const title=agent?t('חיבור לסוכן שלי','Connect with my agent'):t('חיבור ל־','Connect ')+source(id);
   body.append(art,node('h2','',title),node('p','gcLead',agent?
-   t('מעתיקים את ההזמנה ומדביקים בשיחה עם הסוכן. כשהוא יתחבר, הצ׳אט ייפתח כאן.','Paste the invitation into your agent’s session. This chat opens as soon as it connects.'):
+   t('שולחים את ההזמנה לסוכן וחוזרים מיד למסך הזה. השיחה תיפתח כאן אוטומטית.','Send the invitation to your agent, then switch back here right away. This chat opens automatically.'):
    id==='assistants'?t('במחשב שלך מכבים חיובים נוספים. במק פותחים את connect-providers.command ובוחרים 1, או מריצים את הפקודה בתיקיית הפרויקט.','Turn off extra spending first. On Mac, open connect-providers.command and choose 1, or run this from the project folder.'):
    t('אחרי התחברות לחשבון במחשב, מריצים את הפקודה בתיקיית הפרויקט ומדביקים את הקוד במסוף.','Sign in on your computer. Run this in the project folder, then paste the code into the terminal.')));
   if(!agent){

@@ -101,6 +101,28 @@ test('a failed incoming handshake does not close an established room or stop the
  assert.equal(link.online(peer),true)
 });
 
+test('an app switch republishes a stranded invitation without rotating it or closing another chat',async()=>{
+ const {link,connect,endpoint,hidden,fire}=phone()
+ const code=await link.create('agent')
+ const claim=Buffer.from(code.split('GC1-')[1],'base64url').subarray(32).toString('hex')
+ let closed=0
+ const close=endpoint.close
+ endpoint.close=()=>{closed++;close()}
+ endpoint.homeRelay=()=>''
+ endpoint.isPublishing=()=>false
+ hidden(true);hidden(false);fire(1750);await turn()
+ assert.equal(closed,1)
+ const io=connect(agent);io.hello('agent',claim);await turn()
+ assert.equal(io.frames[0]?.kind,'welcome')
+ endpoint.homeRelay=()=>'ready'
+ endpoint.isPublishing=()=>true
+ await link.create('agent')
+ endpoint.homeRelay=()=>''
+ hidden(true);hidden(false);fire(1750);await turn()
+ assert.equal(closed,1)
+ assert(link.online(link.peers.get(agent)))
+});
+
 test('only unacknowledged text survives in the outbox and replays with the original id',async()=>{
  const {link,pair,records,connect}=phone(),{peer,io}=await pair(agent,'agent');
  await link.send(peer,{kind:'text',text:'one'});
