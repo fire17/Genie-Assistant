@@ -632,7 +632,7 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 		switch r.URL.Path {
 		case "/pull":
 			w.WriteHeader(204)
-		case "/snapshot", "/snapshot-stop", "/snapshot-enable", "/archive", "/archive-progress", "/personal", "/reset-ack", "/relay-pull", "/relay-result", "/relay-stop", "/photo-pull", "/photo-result", "/photo-stop":
+		case "/snapshot", "/snapshot-stop", "/snapshot-enable", "/archive", "/archive-progress", "/personal", "/reset-ack", "/relay-pull", "/relay-result", "/relay-stop", "/photo-pull", "/photo-result", "/photo-stop", "/media-pull", "/media-result", "/media-stop":
 			w.WriteHeader(http.StatusPreconditionFailed)
 		default:
 			deny()
@@ -640,7 +640,7 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 		return
 	}
 	switch r.URL.Path {
-	case "/photo-pull", "/photo-result", "/photo-stop":
+	case "/photo-pull", "/photo-result", "/photo-stop", "/media-pull", "/media-result", "/media-stop":
 		m.photoRequest(w, r, digest)
 	case "/relay-pull", "/relay-result", "/relay-stop":
 		m.relayRequest(w, r, digest)

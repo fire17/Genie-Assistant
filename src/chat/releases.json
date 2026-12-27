@@ -1,5 +1,21 @@
 [
   {
+    "version": 365,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "תמיכה בהודעות קוליות ובסרטונים קצרים למק מקושר, בלי לשנות הרשאות קיימות לתמונות."
+      ],
+      "en": [
+        "Prepare on-demand voice notes and short videos for linked Macs without changing photo-only access."
+      ]
+    }
+  },
+  {
     "version": 364,
     "stage": "development",
     "title": {

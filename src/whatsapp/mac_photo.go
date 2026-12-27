@@ -59,6 +59,16 @@ func (e *Engine) MacPhoto(input []byte) []byte {
 	return e.macPhoto(s, s.client, input)
 }
 
+// MacMedia is called only by the separately granted Android media channel.
+// A legacy photo grant cannot select a different class of attachment.
+func (e *Engine) MacMedia(input []byte) []byte {
+	s := e.current.Load()
+	if s == nil || s.client == nil || s.db == nil {
+		return nil
+	}
+	return e.macPreview(s, s.client, input, true)
+}
+
 func (s *session) photoAccount(c previewProvider) (string, <-chan struct{}) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -70,6 +80,9 @@ func (s *session) photoAccount(c previewProvider) (string, <-chan struct{}) {
 }
 
 func (e *Engine) macPhoto(s *session, c previewProvider, input []byte) []byte {
+	return e.macPreview(s, c, input, false)
+}
+func (e *Engine) macPreview(s *session, c previewProvider, input []byte, media bool) []byte {
 	start := time.Now()
 	owner, sessionID := s.photoAccount(c)
 	if len(input) == 0 {
@@ -99,32 +112,42 @@ func (e *Engine) macPhoto(s *session, c previewProvider, input []byte) []byte {
 		account, live := s.photoAccount(c)
 		return ctx.Err() == nil && account == owner && live == sessionID && privacy == s.privacyRev.Load() && e.current.Load() == s
 	}
-	list, selected, err := s.macPhotoRows(ctx, owner, parts[1], q)
+	list, selected, err := s.macPhotoRows(ctx, owner, parts[1], q, media)
 	if err != nil || !current() {
 		return fail
 	}
 	if q.photo == "" {
 		data, _ := json.Marshal(list)
+		for len(data) > 8192 && len(list) > 0 {
+			list = list[:len(list)-1]
+			data, _ = json.Marshal(list)
+		}
 		return append([]byte(q.id+"\nindex\n"), data...)
 	}
 	if selected == nil {
 		return fail
 	}
-	data := selectedJPEG(ctx, c, selected)
+	var data []byte
+	kind := "image"
+	if media && selected.GetImageMessage() == nil {
+		data, kind = selectedClip(ctx, c, selected)
+	} else {
+		data = selectedJPEG(ctx, c, selected)
+	}
 	if len(data) == 0 || !current() {
 		return fail
 	}
 	// Never forward a stale selection. Re-resolve from the same completed
 	// export after I/O, including the exact media fingerprint and hide flags.
-	if _, still, err := s.macPhotoRows(ctx, owner, parts[1], q); err != nil || still == nil || !current() {
+	if _, still, err := s.macPhotoRows(ctx, owner, parts[1], q, media); err != nil || still == nil || !current() {
 		return fail
 	}
-	return append([]byte(q.id+"\nimage\n"), data...)
+	return append([]byte(q.id+"\n"+kind+"\n"), data...)
 }
 
 // The Mac receives no raw JIDs, captions, media keys, URLs or provider IDs.
 // The identifier binds the selected image to this grant and envelope.
-func (s *session) macPhotoRows(ctx context.Context, owner, binding string, q macPhotoQuery) ([]object, *e2e.Message, error) {
+func (s *session) macPhotoRows(ctx context.Context, owner, binding string, q macPhotoQuery, media bool) ([]object, *e2e.Message, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, nil, err
@@ -155,37 +178,55 @@ func (s *session) macPhotoRows(ctx context.Context, owner, binding string, q mac
 	if chats.Err() != nil || chats.Close() != nil || !snapshotJID.MatchString(address) {
 		return nil, nil, invalid
 	}
-	rows, err := tx.Query(`SELECT id,ts,mine,media FROM messages m WHERE m.jid=? AND m.kind='photo' AND length(m.media) BETWEEN 1 AND ?
+	rows, err := tx.Query(`SELECT id,ts,mine,media,kind FROM messages m WHERE m.jid=? AND (m.kind='photo' OR (? AND m.kind IN ('audio','video'))) AND length(m.media) BETWEEN 1 AND ?
         AND ts BETWEEN 1 AND 253402300799 AND NOT EXISTS(SELECT 1 FROM post_flags p WHERE p.jid=m.jid AND p.id=m.id AND p.hidden=1)
-        ORDER BY ts DESC,id DESC LIMIT 30`, address, maxEnvelope)
+        ORDER BY ts DESC,id DESC LIMIT 30`, address, media, maxEnvelope)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer rows.Close()
 	list := make([]object, 0, 30)
 	for rows.Next() {
-		var id string
+		var id, rowKind string
 		var ts int64
 		var mine bool
 		var data []byte
-		if rows.Scan(&id, &ts, &mine, &data) != nil {
+		if rows.Scan(&id, &ts, &mine, &data, &rowKind) != nil {
 			return nil, nil, invalid
 		}
 		m, private := decodeMedia(data)
 		info := m.GetMessageContextInfo()
-		if private != "" || id == "" || m.GetImageMessage() == nil || m.GetImageMessage().GetViewOnce() ||
+		if private != "" || id == "" || m == nil || m.GetImageMessage().GetViewOnce() ||
 			info.GetLimitSharing().GetSharingLimited() || info.GetLimitSharingV2().GetSharingLimited() {
 			continue
 		}
-		if !hasPhotoSource(m) {
-			continue
+		item := object{"at": ts * 1000, "mine": mine}
+		domain := "photo"
+		if media {
+			item["post"] = snapshotID(q.chat + ":" + id)
+			domain = "media:" + rowKind
 		}
-		opaque := snapshotID("photo:" + binding + ":" + q.chat + ":" + id + ":" + snapshotID(string(data)))
+		if rowKind == "photo" {
+			if m.GetImageMessage() == nil || !hasPhotoSource(m) {
+				continue
+			}
+			if media {
+				item["kind"] = "photo"
+			}
+		} else {
+			clip, kind, _, seconds := macClipSource(m)
+			if !media || clip == nil || m.GetImageMessage() != nil || rowKind != kind && !(rowKind == "audio" && kind == "voice") {
+				continue
+			}
+			item["kind"], item["size"], item["seconds"] = kind, clip.GetFileLength(), seconds
+		}
+		opaque := snapshotID(domain + ":" + binding + ":" + q.chat + ":" + id + ":" + snapshotID(string(data)))
 		if q.photo == opaque {
 			return nil, m, nil
 		}
 		if q.photo == "" {
-			list = append(list, object{"id": opaque, "at": ts * 1000, "mine": mine})
+			item["id"] = opaque
+			list = append(list, item)
 		}
 	}
 	return list, nil, rows.Err()

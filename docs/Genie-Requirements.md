@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-27 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 174/611 done · 87% complete · 280/604 good or verified
+**Current work** · 174/612 done · 87% complete · 280/605 good or verified
 
 **Future scope** · 18 requests
 
@@ -1481,7 +1481,7 @@ Rank 6 · P2 · 0/2 done · 0% complete · Unrated
 
 ## Native Genie for Mac and paired devices
 
-Rank 14 · P0 · 1/42 done · 78% complete · 2/42 good or verified
+Rank 14 · P0 · 1/43 done · 78% complete · 2/43 good or verified
 
 ### Independent Mac experience
 
@@ -1524,7 +1524,7 @@ Rank 4 · P1 · 0/2 done · 34% complete · 0/2 good or verified
 
 ### My connections and independent devices
 
-Rank 3 · P0 · 1/30 done · 88% complete · 2/30 good or verified
+Rank 3 · P0 · 1/31 done · 88% complete · 2/31 good or verified
 
 - [ ] **R-CONNECTION-ROSTER · P1 · #19 · 68% · Needs testing** — Show the same My connections dashboard from Android, iPhone and Mac. Support multiple phones of each kind and multiple Macs. Distinguish a linked device from a usable service and identify the current device and account.
   - The Mac hosts a bounded device list with explicit approval and per-device removal. Android and web clients can display several Mac rosters, grouped by device or service. Offline entries keep report time and available account aliases. A shared multi-Mac account registry, detailed account selection and full provider coverage are pending.
@@ -1564,15 +1564,17 @@ Rank 3 · P0 · 1/30 done · 88% complete · 2/30 good or verified
   - The Mac verifies one-time proof against the same phone, transport and digits. New browser and additional-device invitations are directory-only. Primary Android supports internet and local network pairing. Existing legacy links remain compatible. Checks covered Android to Mac over loopback TLS, multiple devices, browser restrictions, proof replay, clock expiry, cancellation and restart. Verify physical scanning and user-visible countdown across devices.
 - [ ] **R-MAC-PERSONAL-APPROVAL · P1 · #26 · 91% · Needs testing** — Allow profile and layout sync at personal pairing without extra setup taps when an Android phone has a profile and the Mac is empty. Respect opt-outs and existing accounts. Keep WhatsApp history and per-chat organization separate.
   - The native Mac worker permits the new primary phone to submit a profile after explicit pairing approval. Synthetic checks covered eligibility probes, first settings exchange, approval retries, cancellation, absent keys, restart, expired windows, identity conflicts, paused accounts, browsers and additional devices. Confirm both native clients and Keychain interaction on paired hardware.
-- [ ] **R-MAC-WA-PHOTO-READ · P1 · #27 · 65% · Needs testing** — After initial text history sync, load a selected WhatsApp image from the open copied conversation on demand. Require phone permission, avoid bulk downloads and exclude private or disappearing media.
+- [ ] **R-MAC-WA-CLIP-WIRE · P1 · #27 · 82% · Needs testing** — Open WhatsApp voice notes, audio and video from the active conversation on Mac. Keep existing phone photo access separate from broader media permission and support independent Mac playback.
+  - The native bridge lists up to 30 recent eligible items and requests one selected clip of at most 2 MiB. It checks identity, media type and size, omits hidden, view-once and disappearing items and rechecks access before delivery. Independent Mac reads use a bounded stream. Synthetic checks exercise phone filtering, revocation, wrong media types and photo-only access. Verify playback on linked devices and extend support for larger videos.
+- [ ] **R-MAC-WA-PHOTO-READ · P1 · #28 · 65% · Needs testing** — After initial text history sync, load a selected WhatsApp image from the open copied conversation on demand. Require phone permission, avoid bulk downloads and exclude private or disappearing media.
   - The Mac worker requests metadata for up to 30 recent eligible photos, then accepts one bounded JPEG for a selected identifier. Its in-memory request expires or clears on cancellation, device change or revocation. Synthetic tests cover separate permissions, malformed data, stale answers and one-time reads. Verify phone filtering for hidden, disappearing and view-once media and complete a paired-device preview.
-- [ ] **R-MAC-WA-PHOTO-EXPORT · P1 · #28 · 88% · Needs testing** — Offer the paired Mac up to 30 recent photo previews in an open WhatsApp conversation after text import. Keep provider credentials on Android, fetch only a selected image and exclude private media.
+- [ ] **R-MAC-WA-PHOTO-EXPORT · P1 · #29 · 88% · Needs testing** — Offer the paired Mac up to 30 recent photo previews in an open WhatsApp conversation after text import. Keep provider credentials on Android, fetch only a selected image and exclude private media.
   - The Android engine checks the current account, completed archive and selected image again after loading. It re-encodes JPEG previews without source metadata. Synthetic checks cover hidden, archived, view-once, expired, replaced and revoked content, including changes during a fetch. The Mac worker, Java transport and Go exporter passed an isolated metadata-to-selection test. Verify the native bridge, device consent and a real provider preview on paired hardware.
 - [ ] **R-MAC-WA-TEXT-RELAY · P0 · #12 · 87% · Needs testing** — Send an explicit Mac text reply to a known WhatsApp conversation through the paired Android phone when the phone separately allows it. Keep the phone account on the phone and avoid repeat sends after a disconnect.
   - The Mac worker checks a live phone permission, the encrypted conversation index and a single-use local action. A pending text expires in memory. A missing result after handoff leaves the outcome unknown. Local tests cover competing requests, stale permissions, profile changes, restart and reset. Four Java and Go interop checks used a simulated final send. Verify both app interfaces and delivery on authorized hardware.
 - [ ] **R-MAC-EXACT-SEND · P0 · #13 · 86% · Needs testing** — Reply from a phone conversation using the same WhatsApp account linked directly on Mac, even with the phone offline or before the conversation has arrived in Mac history.
   - The native worker matches the exact account and conversation against local threads, self or a saved WhatsApp contact. A lookup does not send, query the network or create a chat. Synthetic tests cover account switches, same-name contacts, removal, groups, missing local history and lost acknowledgements. Verify the inline composer and delivery with an independently linked account. An unknown recipient cannot be inferred from the copied name.
-- [ ] **R-MAC-WA-INDEPENDENT · P1 · #29 · 85% · Needs testing** — Keep an independently linked WhatsApp account working on Mac when the phone is unavailable. Resume after network loss and support an explicit message to the signed-in account for verification.
+- [ ] **R-MAC-WA-INDEPENDENT · P1 · #30 · 85% · Needs testing** — Keep an independently linked WhatsApp account working on Mac when the phone is unavailable. Resume after network loss and support an explicit message to the signed-in account for verification.
   - The native Mac worker restores its own registered WhatsApp device. It caps retry delays, pauses offline and accepts network return and wake signals. Synthetic tests cover restored messages, duplicate events, reconnect, a single-use self lookup tied to the live session, wrong-account rejection and acknowledgements despite cache failure. Verification with a real account, Mac wake and the phone switched off remains open. Pairing Genie alone does not authorize WhatsApp.
 - [ ] **R-MAC-LINK-RESET · P0 · #17 · 97% · Looks good** — Start fresh on a Mac by removing its primary Android link on both devices. Clear transferred history, preserve other device links and keep independent accounts intact.
   - Physical reset confirmed no retained copy, history database or journals and no stale pairing after acknowledgement. An isolated native run covered reconnect during reset and preserved profile settings. Prior tests cover other peers, stale acknowledgements and restart. Verify retained independent accounts in a multi-device reset on hardware.
@@ -1584,5 +1586,5 @@ Rank 3 · P0 · 1/30 done · 88% complete · 2/30 good or verified
   - Observed initial text import, a visible outgoing preview and retained counts after signed Mac upgrades. The inbox now shows phone presence separately from the time of the last committed change. Successful initial transfer alone does not establish ongoing freshness. Check resumed deltas on the paired phone.
 - [ ] **R-MAC-LAZY-INBOX · P0 · #16 · 86% · Needs testing** — Show recently active chats quickly, prioritize the open conversation, page older messages on demand and continue catch-up without holding new arrivals behind history.
   - The Mac refreshes upon activation, updates selected headers independently, follows the tail or offers a jump for older readers, and avoids fast polling on legacy recent-only grants. Native tests cover same-second order, stale media and paging. Recheck active readers and reconnect after long gaps.
-- [ ] **R-MAC-DEFER-MEDIA · P1 · #30 · 68% · Needs testing** — Load messages before media. Fetch attachments lazily for recent or opened chats without mirroring the whole library.
+- [ ] **R-MAC-DEFER-MEDIA · P1 · #31 · 68% · Needs testing** — Load messages before media. Fetch attachments lazily for recent or opened chats without mirroring the whole library.
   - After authorized text catch-up, a selected eligible chat can request up to thirty recent photo dates. Selecting a single item fetches an in-memory preview. Fixtures cover scope, revocation and the index. Verify on paired hardware. Other media types remain open.

@@ -53,12 +53,12 @@ func (m *mailbox) remote(in input) dict {
 			return denied
 		}
 		fallthrough
-	case "pull", "unlink", "request", "options", "snapshot-stop", "snapshot-enable", "archive-progress", "relay-stop", "photo-stop":
+	case "pull", "unlink", "request", "options", "snapshot-stop", "snapshot-enable", "archive-progress", "relay-stop", "photo-stop", "media-stop":
 		if len(in.Bytes) != 0 {
 			return denied
 		}
-	case "photo-pull", "photo-result":
-		if len(in.Bytes) > maxPreviewPacket || path == "photo-pull" && len(in.Bytes) != photoScopeSize {
+	case "photo-pull", "photo-result", "media-pull", "media-result":
+		if len(in.Bytes) > maxPreviewPacket || (path == "photo-pull" || path == "media-pull") && len(in.Bytes) != photoScopeSize {
 			return denied
 		}
 	case "relay-pull", "relay-result":

@@ -6,9 +6,11 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	wa "genie/whatsapp"
 	"image/jpeg"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -19,14 +21,20 @@ const (
 	previewDeadline  = 30 * time.Second
 )
 
+type previewMeta struct {
+	kind string
+	size int64
+}
 type phonePhotos struct {
+	media                  bool
+	mime                   string
 	owner, epoch           string
 	lastPull               time.Time
 	serial                 uint64
 	decoding               bool
 	id, chat, photo, state string
 	start                  time.Time
-	ids                    map[string]bool
+	ids                    map[string]previewMeta
 	data                   []byte
 	timer                  *time.Timer
 }
@@ -39,9 +47,9 @@ func (p *phonePhotos) clear() {
 }
 
 func (p *phonePhotos) cancel() {
-	owner, epoch, lastPull, id := p.owner, p.epoch, p.lastPull, p.id
+	owner, epoch, lastPull, id, media := p.owner, p.epoch, p.lastPull, p.id, p.media
 	p.clear()
-	p.owner, p.epoch, p.lastPull, p.id = owner, epoch, lastPull, id
+	p.owner, p.epoch, p.lastPull, p.id, p.media = owner, epoch, lastPull, id, media
 }
 
 func (p *phonePhotos) fail() {
@@ -91,6 +99,7 @@ func (m *mailbox) photoAccess(now time.Time) bool {
 
 func (m *mailbox) photoStatus(out dict) {
 	out["photoReady"] = m.photoAccess(time.Now())
+	out["mediaReady"] = out["photoReady"] == true && m.photos.media
 	p := &m.photos
 	if p.state != "" {
 		out["photoState"], out["photoChat"], out["photoRequest"] = p.state, p.chat, p.id
@@ -122,19 +131,25 @@ func (m *mailbox) photoCommand(in input) dict {
 		data := p.data
 		p.timer.Stop()
 		p.state, p.timer, p.data = "", nil, nil
-		return dict{"bytes": data, "photoRequest": p.id, "photoChat": p.chat, "snapshotGrant": in.Phase}
+		reply := dict{"bytes": data, "photoRequest": p.id, "photoChat": p.chat, "snapshotGrant": in.Phase}
+		if p.mime != "" {
+			reply["mime"] = p.mime
+		}
+		p.mime = ""
+		return reply
 	}
 	if in.Transfer == p.id || p.state != "" && p.state != "failed" {
 		return unavailable
 	}
 	if in.Before != "" {
-		if in.ID != p.chat || !p.ids[in.Before] {
+		if meta, ok := p.ids[in.Before]; in.ID != p.chat || !ok || meta.size > maxPreviewJPEG {
 			return unavailable
 		}
 	} else {
 		p.ids = nil
 	}
 	p.serial++
+	p.mime = ""
 	p.id, p.chat, p.photo, p.state, p.start = in.Transfer, in.ID, in.Before, "queued", now
 	serial := p.serial
 	p.timer = time.AfterFunc(previewDeadline, func() {
@@ -149,31 +164,71 @@ func (m *mailbox) photoCommand(in input) dict {
 	return out
 }
 
-func photoIndex(raw []byte) map[string]bool {
+func photoIndex(raw []byte) map[string]previewMeta { return previewIndex(raw, false) }
+func previewIndex(raw []byte, media bool) map[string]previewMeta {
 	if len(raw) > 8192 || !validSnapshotEncoding(raw) {
 		return nil
 	}
 	s := snapshotJSON{json.NewDecoder(bytes.NewReader(raw))}
 	s.UseNumber()
-	ids := make(map[string]bool)
+	ids := make(map[string]previewMeta)
+	fields := 3
+	if media {
+		fields = 5
+	}
 	ok := s.list(30, func(seen map[string]bool) bool {
-		return s.object(3, "", func(key string) bool {
+		var id, kind string
+		var size, seconds int64 = -1, -1
+		valid := s.object(fields, "size seconds", func(key string) bool {
 			switch key {
 			case "id":
-				id, _ := s.next().(string)
+				id, _ = s.next().(string)
 				if !validEndpoint(id) || seen[id] {
 					return false
 				}
-				seen[id], ids[id] = true, true
+				seen[id] = true
 				return true
+			case "post":
+				post, _ := s.next().(string)
+				return media && validEndpoint(post)
 			case "at":
 				return s.integer(lastMillis)
 			case "mine":
 				_, valid := s.next().(bool)
 				return valid
+			case "kind":
+				kind, _ = s.next().(string)
+				return media && (kind == "photo" || kind == "audio" || kind == "voice" || kind == "video")
+			case "size", "seconds":
+				n, ok := s.next().(json.Number)
+				value, err := n.Int64()
+				if !media || !ok || err != nil {
+					return false
+				}
+				if key == "size" {
+					size = value
+					return value > 0 && value < 1<<53
+				}
+				seconds = value
+				return value >= 0 && value <= 86400
 			}
 			return false
 		})
+		if !valid {
+			return false
+		}
+		if !media {
+			kind = "photo"
+		}
+		if kind == "photo" {
+			if size != -1 || seconds != -1 {
+				return false
+			}
+		} else if size < 1 || seconds < 0 {
+			return false
+		}
+		ids[id] = previewMeta{kind, size}
+		return true
 	})
 	if _, err := s.Token(); !ok || err != io.EOF {
 		return nil
@@ -187,7 +242,8 @@ func (m *mailbox) photoRequest(w http.ResponseWriter, req *http.Request, digest 
 		w.WriteHeader(412)
 		return
 	}
-	if req.URL.Path == "/photo-stop" {
+	media := strings.HasPrefix(req.URL.Path, "/media-")
+	if req.URL.Path == "/media-stop" || req.URL.Path == "/photo-stop" {
 		if req.ContentLength != 0 {
 			w.WriteHeader(400)
 			return
@@ -201,7 +257,7 @@ func (m *mailbox) photoRequest(w http.ResponseWriter, req *http.Request, digest 
 		w.WriteHeader(412)
 		return
 	}
-	pull := req.URL.Path == "/photo-pull"
+	pull := req.URL.Path == "/photo-pull" || req.URL.Path == "/media-pull"
 	if req.ContentLength < photoScopeSize || req.ContentLength > maxPreviewPacket || pull && req.ContentLength != photoScopeSize {
 		w.WriteHeader(400)
 		return
@@ -254,6 +310,12 @@ func (m *mailbox) photoRequest(w http.ResponseWriter, req *http.Request, digest 
 		return
 	}
 	if pull {
+		// Changing permissions invalidates queued requests, selected ids
+		// and unread bytes. A photo-only pull can never claim a clip.
+		if p.media != media {
+			p.clear()
+			p.media = media
+		}
 		p.owner, p.epoch, p.lastPull = owner, a.state.Epoch, now
 		if p.state != "queued" {
 			w.WriteHeader(204)
@@ -275,7 +337,7 @@ func (m *mailbox) photoRequest(w http.ResponseWriter, req *http.Request, digest 
 		json.NewEncoder(w).Encode(dict{"v": 1, "id": p.id, "chat": p.chat, "photo": p.photo, "ttlMs": ttl})
 		return
 	}
-	if p.decoding || p.state != "handed" || p.id != string(fields[2]) || !a.hasPhoneChat(p.chat, false) {
+	if p.media != media || p.decoding || p.state != "handed" || p.id != string(fields[2]) || !a.hasPhoneChat(p.chat, false) {
 		w.WriteHeader(412)
 		return
 	}
@@ -295,18 +357,19 @@ func (m *mailbox) photoRequest(w http.ResponseWriter, req *http.Request, digest 
 			w.WriteHeader(400)
 			return
 		}
-		p.ids = photoIndex(data)
+		p.ids = previewIndex(data, media)
 		if p.ids == nil {
 			p.fail()
 			w.WriteHeader(400)
 			return
 		}
 	case "image":
-		if p.photo == "" || len(data) > maxPreviewJPEG || !validJPEG(data) {
+		if p.photo == "" || p.ids[p.photo].kind != "photo" || len(data) > maxPreviewJPEG || !validJPEG(data) {
 			p.fail()
 			w.WriteHeader(400)
 			return
 		}
+		p.mime = "image/jpeg"
 		p.decoding = true
 		m.mu.Unlock()
 		_, decodeErr := jpeg.Decode(bytes.NewReader(data))
@@ -321,6 +384,20 @@ func (m *mailbox) photoRequest(w http.ResponseWriter, req *http.Request, digest 
 			return
 		}
 		if decodeErr != nil {
+			p.fail()
+			w.WriteHeader(400)
+			return
+		}
+	case "voice", "audio", "video":
+		kind := string(fields[3])
+		meta, ok := p.ids[p.photo]
+		if !media || !ok || meta.kind != kind || int64(len(data)) != meta.size || len(data) > maxPreviewJPEG {
+			p.fail()
+			w.WriteHeader(400)
+			return
+		}
+		p.mime = wa.MacClipMIME(kind, data)
+		if p.mime == "" {
 			p.fail()
 			w.WriteHeader(400)
 			return

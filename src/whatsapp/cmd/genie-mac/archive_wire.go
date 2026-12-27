@@ -14,6 +14,7 @@ import (
 // returns the existing grant only to a phone already approved for history.
 const archiveTotalsProbe = `{"v":1,"feature":"total"}`
 
+const archiveMediaProbe = `{"v":1,"feature":"media"}`
 const archiveTailProbe = `{"v":1,"feature":"tail"}`
 
 type archivePreview struct {
@@ -133,7 +134,7 @@ func (m *mailbox) syncArchive(w http.ResponseWriter, r *http.Request, digest str
 		w.WriteHeader(412)
 	case e != nil || int64(len(raw)) != r.ContentLength:
 		w.WriteHeader(400)
-	case string(raw) == archiveTotalsProbe || string(raw) == archiveTailProbe:
+	case string(raw) == archiveTotalsProbe || string(raw) == archiveTailProbe || string(raw) == archiveMediaProbe:
 		io.WriteString(w, m.state.SnapshotGrant)
 	case !ok:
 		w.WriteHeader(400)

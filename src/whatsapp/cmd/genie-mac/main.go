@@ -51,11 +51,12 @@ func provider(e *wa.MacEngine, in input) any {
 		return e.Self(in.Op == "sendSelf", in.ID, in.Text)
 	case "state", "pair", "pairQR", "cancel", "logout", "list", "thread", "avatar", "preview", "send", "saveDraft", "retry":
 		return ask(e, in)
-	case "openVisual", "pollAudio", "closeAudio":
+	case "openAudio", "openVisual", "pollAudio", "closeAudio":
 		return ask(e, in)
-	case "readPhoto":
+	case "readPhoto", "readClip":
 		stream, mime := e.NoteStream(in.ID)
-		if stream == nil || !strings.HasPrefix(mime, "image/") {
+		clip := in.Op == "readClip"
+		if stream == nil || !clip && !strings.HasPrefix(mime, "image/") || clip && !strings.HasPrefix(mime, "audio/") && !strings.HasPrefix(mime, "video/") {
 			return unavailable
 		}
 		size, err := stream.Seek(0, io.SeekEnd)
@@ -68,6 +69,16 @@ func provider(e *wa.MacEngine, in input) any {
 		var photo bytes.Buffer
 		if _, err = io.CopyBuffer(struct{ io.Writer }{&photo}, stream, make([]byte, 64<<10)); err != nil || int64(photo.Len()) != size {
 			return unavailable
+		}
+		if clip {
+			kind := "audio"
+			if strings.HasPrefix(mime, "video/") {
+				kind = "video"
+			}
+			if wa.MacClipMIME(kind, photo.Bytes()) != mime {
+				return unavailable
+			}
+			return dict{"bytes": photo.Bytes(), "mime": mime}
 		}
 		return dict{"bytes": photo.Bytes()}
 	case "qr":
