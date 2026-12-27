@@ -99,6 +99,7 @@ final class GmailMailbox {
         if(title==null||title.isEmpty())title=sender.isEmpty()?"Gmail":sender;
         return new JSONObject().put("jid",GmailRules.jid(grant,thread)).put("address",sender).put("name",limit(title,250))
             .put("text",limit(snippet(last,sender),250)).put("at",last.getLong("internalDate")).put("mine",has(last,"SENT"))
+            .put("alertAllowed",has(last,"INBOX")&&has(last,"UNREAD")&&!has(last,"MUTED")&&!has(last,"SENT"))
             .put("unread",unread).put("lastInbound",source==null?0:source.getLong("internalDate"))
             .put("canSend",send&&GmailRules.replyable(sender,reference,subject));
     }

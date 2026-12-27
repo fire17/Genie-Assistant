@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
 import org.json.*;
 
 /** Device-only SMS. Bound exclusively to the bundled Genie Chat page.
- * No SMS data in preferences, intents, notifications, logs or linked services. */
+ * Only private local message alerts may preview SMS. No data in preferences, intents, logs or linked services. */
 final class ChatSms {
     private static final int READ=161, SEND=163;
     static final int PICK_PHONE=589;

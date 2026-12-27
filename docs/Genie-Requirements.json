@@ -2250,10 +2250,18 @@
             {
               "id": "R340",
               "request": "Support rich message notifications, style choices, custom sounds, buttons and inline replies. After reconnect, group recent Android conversations with real senders, useful previews and one quiet catch-up summary. Default to sender and message for every source, including upgrades, unless the user explicitly chose to hide content.",
-              "progress": 93,
+              "progress": 95,
               "quality": "test",
               "priority": 1,
-              "note": "A shared Android preference defaults to conversation previews. A saved count-only choice and malformed settings remain private. The style menu also works without WhatsApp alerts. WhatsApp uses five recent cards with cached portraits, author, captions, timestamps, inline reply and one quiet catch-up group. JVM checks cover upgrades, privacy, edits and sound windows. Verify on hardware and complete coverage for sources without delivery."
+              "note": "Fresh and upgraded installs inherit conversation style unless a choice is saved. Android uses one preview policy for background WhatsApp and active source alerts, with count-only public cards. WhatsApp supports grouped catch-up, cached portraits, inline replies and controlled sounds. JVM and packaged tests cover privacy, choice retention, taps and bursts. Check shade, grouping and replies on hardware."
+            },
+            {
+              "id": "R-LIVE-SOURCE-ALERTS",
+              "request": "Use the same rich or hidden notification preference for live messages across connected Android sources. Avoid history replay, already open threads and protected content.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 1,
+              "note": "Live Android adapters cover Telegram, SMS, Gmail, Messenger, Instagram, GitHub, Genie Direct and linked agents. Delivery inherits enabled chat alerts and has an independent override. Local tests cover initial loads, inbound changes, privacy, a deliberate tap, read status, mute and visibility. Confirm with real accounts. Delivery outside WhatsApp depends on an active connector or a fresh sync."
             },
             {
               "id": "R-META-ALERT-PRIVACY",

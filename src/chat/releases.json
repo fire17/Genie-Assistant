@@ -1,5 +1,21 @@
 [
   {
+    "version": 332,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "התראות משיחות מחוברות מציגות שם ותוכן לפי אותה בחירת פרטיות. הסנכרון הראשון נשאר שקט."
+      ],
+      "en": [
+        "Live chat sources share your message preview setting and skip alerts for the initial import."
+      ]
+    }
+  },
+  {
     "version": 331,
     "stage": "development",
     "title": {

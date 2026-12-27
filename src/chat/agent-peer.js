@@ -152,7 +152,11 @@ window.agentPeer=(()=>{
   }
   if(event==='offline')trees.update(p,null);
   if(event==='removed')trees.remove(p);
-  if(p?.scope==='agent')window.genieLab?.refresh();
+  if(p?.scope==='agent'){
+   window.genieLab?.refresh();
+   if(['text','voice','removed'].includes(event))window.genieSourceAlerts?.agent(p,event,
+    !document.hidden&&person===p&&view==='chat'&&!pane.hidden)
+  }
   if(event==='removed')forgetVoice(p);
   if(p?.scope==='assistants'){
    if(event==='paired'&&view==='pair'&&scope===p.scope){
@@ -808,6 +812,7 @@ window.agentPeer=(()=>{
     refreshInbox();notice(t('ההודעה כבר אינה זמינה','Message unavailable'));return
    }
   }
+  window.genieSourceAlerts?.clear('agents',p.key);
   const head=show('chat',p),who=btn('','gcWho',()=>{if(recording)return recording.back();stop();profile(p)});
   const stream=node('div','gcStream');stream.setAttribute('role','log');
   head.append(who,...chatControls.agentCalls(),findButton(stream,()=>person===p&&!recording&&!track));

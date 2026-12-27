@@ -11,13 +11,6 @@ module.exports=function iphoneTelegram(app){
  const patch=(before,after)=>{ui=replace(ui,before,after)};
  patch('// Android-only Telegram adapter. The public preview never loads this code.','// Direct Telegram adapter for the installed web app.');
  patch('const vault=window.GenieTelegram;',read('src/iphone/telegram/vault.js')+'\n'+read('src/iphone/telegram/alerts.js')+'\n const vault=browserTelegramVault();');
- patch("s.request=lib.feed(reader,account,valid,t('קובץ מצורף','Attachment'));",`const alerts=telegramAlerts(reader,account,valid);
-  const feed=lib.feed(alerts.reader,account,valid,t('קובץ מצורף','Attachment'));
-  s.request=async(op,q)=>{
-   const result=await feed(op,q);
-   alerts.result(op,q,result);
-   return result
-  };`);
  patch("const library=()=>import('/telegram.js');","const library=()=>import('/iphone/telegram.js');");
  // A previously paired computer remains a choice on the setup form.
  // Do not let that older connection hide direct sign-in on the phone.

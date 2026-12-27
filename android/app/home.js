@@ -124,7 +124,10 @@ function openChatSettings(){
 function routeChatLaunch(){
  if(!inChatTask)return;
  const link=GenieHost.takeLinkSettings?.(),launch=GenieHost.takeChatLaunch?.();
- if(call||voiceNote||contact||!link&&!launch)return;
+ const token=GenieHost.takeSourceAlert?.();
+ if(call||voiceNote||contact)return;
+ if(token)return window.genieSourceAlerts?.open(token);
+ if(!link&&!launch)return;
  if(link&&GenieHost.paired()){
   if(stage.hasAttribute('data-wa-screen')&&!['loading','welcome'].includes(stage.dataset.waScreen))return;
   if(devicePage!=='pair'){pairParent='hub';showDevice('pair')}

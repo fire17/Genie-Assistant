@@ -128,6 +128,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   assert.equal(await p.locator('#draft').inputValue(),'');
   assert(!await p.evaluate(()=>operations.some(op=>op==='send'||op.startsWith('upload'))));
   assert.deepEqual(errors,[]);
+  await require("./test-source-alerts.cjs")(browser,file);
   console.log('Opt-in, deliberate same-room and new-room taps, ambient arrivals, recording, selection, Back and draft safety passed')
  }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})

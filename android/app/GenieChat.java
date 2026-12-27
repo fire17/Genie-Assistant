@@ -23,6 +23,7 @@ public final class GenieChat extends Genie {
         // The browser fallback only brings the existing screen forward. Ignore
         // the URI and all extras, including any purported notification ticket.
         if(android.content.Intent.ACTION_VIEW.equals(intent.getAction()))return;
+        surface.sourceAlerts.accept(intent);
         ChatNotifications.accept(intent);
         boolean link="io.akeyo.genie.qa.LINK_SETTINGS".equals(intent.getAction());
         linkSettings.set(link);

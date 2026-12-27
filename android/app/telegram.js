@@ -27,7 +27,14 @@
    sendText:(...args)=>client.sendText(...args),
    getHistory:(peer,opts)=>client.getHistory(peer,{...opts,offset:{date:0,...opts.offset}})
   };
-  s.request=lib.feed(reader,account,valid,t('קובץ מצורף','Attachment'));
+  const alerts=typeof telegramAlerts==='function'&&reader===client?
+   telegramAlerts(client,account,valid,window.genieSourceAlerts):null;
+  const feed=lib.feed(alerts?.reader||reader,account,valid,t('קובץ מצורף','Attachment'));
+  s.request=async(op,q)=>{
+   const result=await feed(op,q);
+   alerts?.result(op,q,result);
+   return result
+  };
   let timer,busy=false,dirty=false;
   const refresh=()=>{
    if(timer||document.hidden||!valid())return;

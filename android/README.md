@@ -29,6 +29,12 @@ Open **⋮ → Message sources** in the inbox or **Other message sources** on th
 - **Telegram** supports a phone code, two-step verification and QR sign-in. The public build needs one-time [Telegram application setup](telegram/README.md) on the phone.
 - **Gmail** opens the Android Google account picker. Access starts read-only. Google grants mailbox-wide read access even though Genie displays Inbox threads. Use **Manage connection** to enable replies, refresh or disconnect locally. To revoke the underlying grant, use [Google account connections](https://myaccount.google.com/connections).
 
+### Message notifications
+
+**⋮ → Notification style and sounds** controls previews across connected chats. Conversation previews are the default on both upgrades and new installs. Private mode keeps names, text and inline replies out of alerts. Android still controls permissions and lock-screen visibility.
+
+Live sources inherit enabled chat notifications. You can turn them on or off separately under **Other connected chats**. WhatsApp can receive messages through its background connection. Other sources need an active client or a fresh inbox update. The first inbox load and older pages stay quiet. Telegram follows conversation and account notification settings. Gmail and Meta require an eligible unread message. SMS alerts can include sensitive messages such as verification codes. Notification taps carry a temporary random key that only the current session can resolve.
+
 ### Provision Gmail for Android QA
 
 The project owner [registers the Android client](https://developer.android.com/identity/authorization) once. Enable the Gmail API, configure the consent screen and add the intended test accounts in the selected Google Cloud project. Register these **public identifiers** for the signed QA build.

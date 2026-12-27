@@ -36,6 +36,7 @@ final class GenieSurface extends ContextWrapper {
     private boolean firstChatReady;
     private final Runnable revealChat=this::revealChatFrame;
     private final WhatsApp whatsapp;
+    final ChatSourceAlerts sourceAlerts=new ChatSourceAlerts();
     private final PhoneProviders providers;
     DeviceDevLive devLive;
     DevLiveReturn liveReturn;
@@ -163,6 +164,7 @@ final class GenieSurface extends ContextWrapper {
         viewport.stop();
         web.stopLoading();
         if(videoLinks!=null)videoLinks.reset();
+        if(whatsapp!=null)ChatSourceAlerts.clear(this);
         loadEpoch++;loaded=false;healthyPage=-1;updatesHeld=true;storyGesture=0;
         ((GenieChat)getBaseContext()).consumeSmsGesture();
         web.reload();
@@ -686,7 +688,7 @@ final class GenieSurface extends ContextWrapper {
         if(copies!=null)copies.destroy();
         if(gmail!=null)gmail.destroy();
         if(meta!=null)meta.destroy();
-        if(whatsapp!=null)whatsapp.destroy();
+        if(whatsapp!=null){ChatSourceAlerts.clear(this);whatsapp.destroy();}
         devPage.destroy();panels.destroy();web.destroy();
     }
     private boolean canListen(){
@@ -794,6 +796,18 @@ final class GenieSurface extends ContextWrapper {
     // Only the bundled Chat document has this interface, including during initial
     // script evaluation before onPageFinished. Never send a late reply to another URL.
     public final class ChatHost extends Host {
+        @JavascriptInterface public int sourceAlertStyle(){
+            if(destroyed||!ChatAlertOptions.live(GenieSurface.this)||!ChatNotifications.allowed(GenieSurface.this))return -1;
+            return ChatAlertOptions.style(GenieSurface.this);
+        }
+        @JavascriptInterface public void sourceAlert(String key,String value){
+            if(key==null||!key.matches("[a-f0-9]{32}")||value==null||value.length()>4096)return;
+            int epoch=loadEpoch;
+            runOnUiThread(()->{
+                if(epoch==loadEpoch&&chatOrigin())sourceAlerts.update(GenieSurface.this,key,value);
+            });
+        }
+        @JavascriptInterface public String takeSourceAlert(){return sourceAlerts.take();}
         @JavascriptInterface public void linkedVideo(String id,String action,String value){
             if(videoLinks==null||id==null||!id.matches("[a-f0-9]{32}")||action==null||action.length()>12||
                     value==null||value.length()>2048)return;

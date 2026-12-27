@@ -31,7 +31,14 @@ public final class GmailMailboxTest {
         GmailMailbox box=new GmailMailbox("abc",result);
         check(!box.preview("one",false).getBoolean("canSend"));
         JSONObject preview=box.preview("one",true);
-        check(preview.getBoolean("canSend")&&preview.getBoolean("mine"));
+        check(preview.getBoolean("canSend")&&preview.getBoolean("mine")&&!preview.getBoolean("alertAllowed"));
+        JSONObject inbound=message(1,"INBOX",address);
+        JSONObject mail=new JSONObject().put("id","abc").put("messages",new JSONArray().put(inbound));
+        check(!new GmailMailbox("abc",mail).preview("one",false).getBoolean("alertAllowed"));
+        inbound.getJSONArray("labelIds").put("UNREAD");
+        check(new GmailMailbox("abc",mail).preview("one",false).getBoolean("alertAllowed"));
+        inbound.getJSONArray("labelIds").put("MUTED");
+        check(!new GmailMailbox("abc",mail).preview("one",false).getBoolean("alertAllowed"));
         check(preview.getString("address").equals(address)&&preview.getLong("lastInbound")==30);
         check(preview.getLong("at")==31&&preview.getString("name").equals("Example"));
         check(box.reply(owner,address,"Hello").getString("threadId").equals("abc"));

@@ -104,6 +104,7 @@ final class ChatNotifications {
         current=ticket="";stopped(c);
         callTap.show("");
         options(c).edit().remove("enabled").apply();
+        if(!ChatAlertOptions.live(c))ChatSourceAlerts.clear(c);
         c.stopService(new Intent(c,ChatNotificationService.class));
         ChatNotificationService.clear(c);
         Context app=c.getApplicationContext();

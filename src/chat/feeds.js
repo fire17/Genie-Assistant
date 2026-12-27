@@ -213,7 +213,11 @@ window.chatFeeds=(()=>{
   if(!c.jid||typeof address!=='string'||!address&&c.canSend)return;
   if(id==='genie'&&(!/^[a-f0-9]{64}$/.test(address)||typeof c.jid!=='string'||!/@(?:lid|s\.whatsapp\.net)$/.test(c.jid)))return;
   const key=JSON.stringify(id==='genie'?[id,account,c.jid,address]:isMeta(id)?[id,account,c.jid]:[id,c.jid,address]);
-  return {id:key,feed:id,sourceID:c.jid,name:id==='genie'?'':c.name||address,address,account,pending:false,unread:c.unread||0,canSend:c.canSend===true,
+  // Remote connectors have to attest to the current head's privacy.
+  // Local inboxes with no upstream notification settings use our own policy.
+  const alertAllowed=!c.muted&&!c.silent&&!c.archived&&!c.once&&!c.protected&&
+   (c.alertAllowed===true||c.alertAllowed==null&&['sms','genie','github'].includes(id));
+  return {id:key,feed:id,sourceID:c.jid,alertAllowed,name:id==='genie'?'':c.name||address,address,account,pending:false,unread:c.unread||0,canSend:c.canSend===true,
    ...(id==='telegram'?{pinned:!!c.pinned,pinRank:Number(c.pinRank)||0,group:!!c.group,broadcast:!!c.broadcast,portrait:c.portrait,identityPhone:phone(c.identityPhone)}:
        isMeta(id)?{group:!!c.group}:{}),
    lastInbound:c.lastInbound??(!c.mine?c.at:0),posts:[],feedLabels:labels[id],
@@ -445,6 +449,7 @@ window.chatFeeds=(()=>{
  // One filled silhouette keeps the handset legible even in a 13px stamp.
  lineArt.feedWhatsApp='M12 1.2a10.7 10.7 0 1 1-5.1 20.1L1 22.9l1.55-5.7A10.7 10.7 0 0 1 12 1.2Zm0 1.9a8.8 8.8 0 0 0-7.52 13.4l.22.36-.95 3.36 3.47-.91.33.2A8.8 8.8 0 1 0 12 3.1ZM8.1 6.8c-.66.04-1.65 1.1-1.82 2.17-.2 1.32.36 2.43 1.36 3.79 1.77 2.43 4 4 6.57 4.54 1.51.32 2.92-.49 3.22-1.4l.16-.94q.04-.35-.33-.54l-2.41-1.15q-.43-.19-.7.2l-.97 1.17q-.24.29-.62.12a8.1 8.1 0 0 1-3.51-3.08q-.2-.32.05-.6l.74-.94q.22-.3.09-.62L8.96 7.2Q8.8 6.8 8.5 6.8Z';
  function reset(){
+  window.genieSourceAlerts?.clear();
   recent.forget();
   glass.removeAttribute('data-standalone');
   window.telegramPortrait?.clear();
@@ -458,6 +463,7 @@ window.chatFeeds=(()=>{
   for(const id of ids)if(driver(id))changed(id)
  }
  function drop(id){
+  window.genieSourceAlerts?.clear(id);
   recent.forget(id);
   if(id==='telegram'){window.telegramPortrait?.clear();telegramDrafts.reset()}
   if(id==='sms'&&room){
@@ -516,6 +522,7 @@ window.chatFeeds=(()=>{
  async function changed(id,append=false){
   if(!started||(id==='genie'?!window.waChat.live:!ids.includes(id)))return;
   if(!driver(id)){if(id==='genie')drop(id);return}
+  const requested=Date.now();
   const previous=providers.get(id),state={...previous,rows:previous?.rows||[]};
   providers.set(id,state);
   const current=()=>providers.get(id)===state;
@@ -629,6 +636,13 @@ window.chatFeeds=(()=>{
    }
    for(const [key,c] of choices)if(c.feed==='genie'&&!state.rows.some(t=>t.id===c.id))choices.delete(key);
    refreshPair()
+  }
+  if(!append&&window.genieSourceAlerts){
+   if(status.account===previous?.alertAccount){
+    window.genieSourceAlerts.list(id,labels[id],previous,state.rows,
+     item=>window.waChat.rows.find(t=>t.jid===item.sourceID&&pair(t)===item))
+   }else window.genieSourceAlerts.clear(id);
+   state.alertAccount=status.account;state.alertBaseline=requested
   }
   if(!active)makeList();
   else if(id==='genie')return;
@@ -1331,6 +1345,8 @@ window.chatFeeds=(()=>{
   by('star').hidden=!!t?.feed;
   if(!t||!t.feed&&!t.wa||!providers.size&&!pair(t))return;
   const members=membersFor(t);
+  if(members&&window.genieSourceAlerts)for(const member of members)
+   if(member.feed)window.genieSourceAlerts.clear(member.feed,member.sourceID);
   if(!members||members.length===1&&t.wa&&!smsNumber(t))return;
   members[members.findIndex(r=>r.id===t.id)]=t;
   const key=routeKey(t);
@@ -1983,7 +1999,15 @@ window.chatFeeds=(()=>{
   changed(t.feed)
  }
  function autoTelegram(p){return mediaStorage.telegram(telegramSource(p),p)}
+ function alertRow(source,jid,account,event){
+  const row=providers.get(source)?.rows.find(t=>t.account===account&&t.sourceID===jid);
+  if(!row?.unread||row.pending||row.preview.mine||inboxArchive.archived(row))return;
+  if(source==='telegram')return row;
+  if(!row.alertAllowed||row.preview.at!==event)return;
+  if(source!=='genie')return row;
+  return window.waChat.rows.find(t=>!t.muted&&!t.archived&&t.jid===jid&&pair(t)===row)
+ }
  function mediaRooms(){return room&&room.t===active?room.members:active?.wa?[active]:[]}
  function mediaItems(t){return room?.pages.get(t)?.items||[]}
- return {deviceCard,canDeviceCard,mediaPanel:panel,mediaRooms,mediaItems,autoTelegram,meta:meta?.entry,get unified(){return unified},setUnified,checkIdentity,shows,revealWhatsApp(){if(!shows('whatsapp'))changeFilter('whatsapp')},get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,invalidateTelegram,drop,icon,sources,refreshSources,choose,bind,sync,mixed,external,controls,typingRoute,attachmentRoute,telegramLibrary,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
+ return {alertRow,deviceCard,canDeviceCard,mediaPanel:panel,mediaRooms,mediaItems,autoTelegram,meta:meta?.entry,get unified(){return unified},setUnified,checkIdentity,shows,revealWhatsApp(){if(!shows('whatsapp'))changeFilter('whatsapp')},get standalone(){return started&&!window.waChat?.live},get available(){return ids.some(driver)},start,reset,rows,decorate,changed,invalidateTelegram,drop,icon,sources,refreshSources,choose,bind,sync,mixed,external,controls,typingRoute,attachmentRoute,telegramLibrary,telegramAvatar,telegramEligible,telegramDownload,telegramReact,telegramReply,telegramSendAttachment,initialDraft,keepDraft,submit,preferred,setPreferred}
 })();

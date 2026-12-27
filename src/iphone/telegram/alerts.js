@@ -1,8 +1,8 @@
 // Observe only dialogs the linked client already fetches. Keep no message
 // text, Telegram peer objects, handles or notification state on disk.
-function telegramAlerts(client,account,valid){
+function telegramAlerts(client,account,valid,local){
  const joined=Math.floor(Date.now()/1000)*1000,dialogs=new Map(),defaults=new Map();
- const prefix='tg.'+account+'.',inbox=()=>window.geniePush?.inbox;
+ const prefix='tg.'+account+'.',inbox=()=>local||window.geniePush?.inbox;
  const enabled=()=>valid()&&inbox()?.status()==='enabled';
  const peerId=p=>p?.userId??(p?.chatId?-p.chatId:p?.channelId?-1e12-p.channelId:null);
  const fresh=at=>at>=joined&&at>=Date.now()-90000&&at<=Date.now()+30000;
@@ -54,7 +54,7 @@ function telegramAlerts(client,account,valid){
  // retain the SDK peer (access hash), download media or expose spoilers.
  function preview(m){
   try{
-   if(!window.genieMessagePreviews?.enabled()||m.isContentProtected||m.chat.hasContentProtection||
+   if(!(local||window.genieMessagePreviews)?.enabled()||m.isContentProtected||m.chat.hasContentProtection||
       m.ttlPeriod||m.raw?.ttlPeriod||m.media?.ttlSeconds||m.raw?.media?.ttlSeconds||
       m.raw?.media?.spoiler||m.raw?.entities?.some(e=>e._==='messageEntitySpoiler'))return;
    const type=m.media?.type,group=m.chat.type==='chat';
@@ -83,7 +83,7 @@ function telegramAlerts(client,account,valid){
   const stillUnread=()=>eligible()&&(r.mute===false||
    r.mute===null&&defaults.get(r.kind)?._==='peerNotifySettings'&&muted(defaults.get(r.kind))!==true);
   if(stillUnread())await inbox().notify('telegram',jid,String(id),stillUnread,
-   ()=>canPreview(r)?event.detail:null)
+   ()=>canPreview(r)?event.detail:null,at,account)
  }
  function observe(d,revision){
   try{
