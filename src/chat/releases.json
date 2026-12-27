@@ -1,5 +1,21 @@
 [
   {
+    "version": 342,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "חיבור WhatsApp עצמאי במק חוזר מהר יותר אחרי ניתוק מהרשת ותומך בבדיקת שליחה לחשבון המחובר עצמו."
+      ],
+      "en": [
+        "The Mac’s independent WhatsApp connection can resume sooner after network loss and verify delivery to the linked account itself."
+      ]
+    }
+  },
+  {
     "version": 341,
     "stage": "development",
     "title": {

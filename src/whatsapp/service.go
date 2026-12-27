@@ -123,6 +123,7 @@ type Engine struct {
 	mu             sync.Mutex
 	current        atomic.Pointer[session]
 	recoverBrowser func(*session)
+	managedNetwork bool
 	paused         atomic.Bool
 }
 
@@ -172,7 +173,7 @@ func (e *Engine) start() (*session, error) {
 	// Hypermeow cannot reconnect before registration. Otherwise it converts
 	// a failed initial dial into a disconnect that looks like QR expiry.
 	s.client.InitialAutoReconnect = device.ID != nil
-	if runtime.GOOS == "android" {
+	if runtime.GOOS == "android" || e.managedNetwork {
 		s.manageRecovery(e)
 	}
 	s.client.EmitAppStateEventsOnFullSync = true
@@ -964,26 +965,32 @@ func (e *Engine) action(r request) (object, error) {
 		if r.Op == "dial" {
 			return s.dial(j, name)
 		}
-		if len(r.Tags) > 0 || strings.TrimSpace(r.Text) == "" || len(r.Text) > 65536 {
-			return nil, invalid
-		}
-		outgoing, quoted, err := s.outgoing(ctx, j, r)
-		if err != nil {
-			return nil, err
-		}
-		res, err := s.sendWithReceipts(ctx, s.client, j, outgoing)
-		if err != nil {
-			return nil, err
-		}
-		// An acknowledged send must never be retried because of a local write error.
-		err = s.save(r.JID, res.ID, res.Timestamp.Unix(), true, "", r.Text, "text", nil, false)
-		if err == nil && quoted != "" {
-			err = s.saveSentQuote(r.JID, res.ID, r.ID, quoted)
-		}
-		s.rev.Add(1)
-		return object{"id": res.ID, "at": res.Timestamp.UnixMilli(), "cached": err == nil}, nil
+		return s.deliverText(ctx, s.client, j, r)
 	}
 	return nil, invalid
+}
+
+// Delivery and the local write have independent results. A verified native
+// self-send may use the session's own LID on the wire and phone JID in storage.
+func (s *session) deliverText(ctx context.Context, sender receiptSender, j types.JID, r request) (object, error) {
+	if len(r.Tags) > 0 || strings.TrimSpace(r.Text) == "" || len(r.Text) > 65536 {
+		return nil, invalid
+	}
+	outgoing, quoted, err := s.outgoing(ctx, j, r)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.sendWithReceipts(ctx, sender, j, outgoing)
+	if err != nil {
+		return nil, err
+	}
+	// An acknowledged send must never be retried because of a local write error.
+	err = s.save(r.JID, res.ID, res.Timestamp.Unix(), true, "", r.Text, "text", nil, false)
+	if err == nil && quoted != "" {
+		err = s.saveSentQuote(r.JID, res.ID, r.ID, quoted)
+	}
+	s.rev.Add(1)
+	return object{"id": res.ID, "at": res.Timestamp.UnixMilli(), "cached": err == nil}, nil
 }
 
 // Request accepts JSON only from the trusted host. Errors are intentionally

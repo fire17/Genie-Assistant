@@ -23,12 +23,27 @@ type input struct {
 	Bytes                                             []byte
 }
 
-func ask(engine *wa.Engine, body any) json.RawMessage {
+func ask(engine *wa.MacEngine, body any) json.RawMessage {
 	b, _ := json.Marshal(body)
 	return engine.Request(b)
 }
-func provider(e *wa.Engine, in input) any {
+func provider(e *wa.MacEngine, in input) any {
 	switch in.Op {
+	case "network":
+		switch in.Phase {
+		case "down":
+			e.NetworkAvailable(false)
+		case "up", "wake":
+			e.NetworkAvailable(true)
+		default:
+			return unavailable
+		}
+		return dict{}
+	case "self", "sendSelf":
+		if in.JID != "" || in.Before != "" || in.Transfer != "" || in.Phone != "" || in.Phase != "" || in.Offset != 0 || in.Bytes != nil {
+			return unavailable
+		}
+		return e.Self(in.Op == "sendSelf", in.ID, in.Text)
 	case "state", "pair", "pairQR", "cancel", "logout", "list", "thread", "avatar", "preview", "send", "saveDraft", "retry":
 		return ask(e, in)
 	case "openVisual", "pollAudio", "closeAudio":
@@ -82,7 +97,7 @@ func provider(e *wa.Engine, in input) any {
 }
 func run(dir string, phone bool) {
 	m := mailbox{file: filepath.Join(dir, "phone.json")}
-	var engine *wa.Engine
+	var engine *wa.MacEngine
 	var mail gmail
 	gmailMode := len(os.Args) == 2 && os.Args[1] == "--gmail"
 	if gmailMode {
@@ -90,7 +105,7 @@ func run(dir string, phone bool) {
 	} else if phone {
 		defer func() { m.mu.Lock(); m.stop(); m.mu.Unlock() }()
 	} else {
-		engine = wa.Open(filepath.Join(dir, "WhatsApp"))
+		engine = wa.OpenMac(filepath.Join(dir, "WhatsApp"))
 		defer engine.Close()
 	}
 	scan := bufio.NewScanner(os.Stdin)

@@ -5280,6 +5280,14 @@
               "quality": "test",
               "priority": 1,
               "note": "The native Mac worker permits the new primary phone to submit a profile after explicit pairing approval. Synthetic checks covered eligibility probes, first settings exchange, approval retries, cancellation, absent keys, restart, expired windows, identity conflicts, paused accounts, browsers and additional devices. Confirm both native clients and Keychain interaction on paired hardware."
+            },
+            {
+              "id": "R-MAC-WA-INDEPENDENT",
+              "request": "Keep an independently linked WhatsApp account working on Mac when the phone is unavailable. Resume after network loss and support an explicit message to the signed-in account for verification.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 1,
+              "note": "The native Mac worker restores its own registered WhatsApp device. It caps retry delays, pauses offline and accepts network return and wake signals. Synthetic tests cover restored messages, duplicate events, reconnect, a single-use self lookup tied to the live session, wrong-account rejection and acknowledgements despite cache failure. Verification with a real account, Mac wake and the phone switched off remains open. Pairing Genie alone does not authorize WhatsApp."
             }
           ]
         }

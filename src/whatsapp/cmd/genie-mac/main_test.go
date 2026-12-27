@@ -19,7 +19,7 @@ import (
 )
 
 func TestNativeRoutes(t *testing.T) {
-	e := wa.Open(t.TempDir())
+	e := wa.OpenMac(t.TempDir())
 	defer e.Close()
 	for _, op := range []string{"state", "phone.status", "dial", "sendReadReceipt", "photo", "eval", "qr"} {
 		v := provider(e, input{Op: op})
@@ -197,5 +197,27 @@ func TestRetrySavedLAN(t *testing.T) {
 			restored.state.Address != p.Address || restored.state.DeviceHash != p.DeviceHash || !bytes.Equal(restored.state.Cert, p.Cert) {
 			t.Fatal("retry did not preserve the exact link")
 		}
+	}
+}
+
+func TestMacSessionRoutes(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "empty")
+	e := wa.OpenMac(dir)
+	defer e.Close()
+	for _, phase := range []string{"up", "down", "wake"} {
+		v := provider(e, input{Op: "network", Phase: phase})
+		if b, _ := json.Marshal(v); string(b) != "{}" {
+			t.Fatal("invalid network response")
+		}
+	}
+	for _, bad := range []input{{Op: "network", Phase: "other"}, {Op: "self"}, {Op: "sendSelf", Text: "unpaired"}, {Op: "self", JID: "15550100001@s.whatsapp.net"}, {Op: "sendSelf", Phone: "+15550100001"}} {
+		b, _ := json.Marshal(provider(e, bad))
+		var reply dict
+		if json.Unmarshal(b, &reply) != nil || reply["error"] == nil {
+			t.Fatal("unavailable command succeeded")
+		}
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatal("signal or lookup created a store")
 	}
 }

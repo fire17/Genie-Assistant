@@ -11,7 +11,7 @@ import (
 )
 
 // The transport keeps its normal first reconnect and keepalive logic. On
-// Android only, hand failed retries to one interruptible, bounded timer so
+// Android and the native Mac, hand failed retries to one interruptible, bounded timer so
 // a network transition or opening the app can skip a long delay.
 type mobileRecovery struct {
 	engine *Engine
