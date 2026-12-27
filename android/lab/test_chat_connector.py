@@ -67,6 +67,14 @@ class Connector(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(host.Refused):
                 host.invitation(rows,self.turn)
 
+    def test_browser_link_preserves_current_helper_and_checks_same_endpoint(self):
+        extra = "\nBrowser chat: https://assistant.akeyo.io/agent/index.html#chat="+"0"*64+".1893456000000"
+        for line in (self.line+extra,(self.line+extra).replace("https://",r"https\://")):
+            self.assertEqual(host.invitation([self.row(line)],self.turn),self.invite)
+        for line in (extra,self.line+extra.replace("0"*64,"1"*64),self.line+extra+"#extra",self.line+extra+extra):
+            with self.assertRaises(host.Refused):
+                host.invitation([self.row(line)],self.turn)
+
     async def test_missing_and_conflicting_host_ids(self):
         with patch.object(host,"authorize") as authorize:
             for meta in ({},None,{**self.meta,"sessionId":"other"},{**self.meta,"threadId":str(uuid.uuid4())},

@@ -1,5 +1,21 @@
 [
   {
+    "version": 371,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "קישור הדפדפן בהזמנה פותח שיחה בשני הצדדים בלי קוד נוסף או לחיצה"
+      ],
+      "en": [
+        "Agent browser links open a new chat on both ends automatically"
+      ]
+    }
+  },
+  {
     "version": 370,
     "stage": "development",
     "title": {

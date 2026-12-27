@@ -1252,7 +1252,10 @@ final class GenieSurface extends ContextWrapper {
         }
         @JavascriptInterface public boolean exportInvite(String line,boolean share){
             if(line==null)return false;
-            boolean chat=whatsapp!=null&&line.matches("(?:Connect via https://assistant\\.akeyo\\.io/agent\\.txt )?GC1-[A-Za-z0-9_-]{64}");
+            String guide="Connect via https://assistant\\.akeyo\\.io/agent\\.txt ";
+            String code="GC1-[A-Za-z0-9_-]{64}";
+            String contact="\\nBrowser chat: https://assistant\\.akeyo\\.io/agent/index\\.html#chat=[a-f0-9]{64}\\.[0-9]{13}";
+            boolean chat=whatsapp!=null && (line.matches(code) || line.matches(guide+code+"(?:"+contact+")?"));
             if(!chat&&!line.matches("GENIE-ASSISTANT [a-f0-9]{64}:[2-9A-HJ-NP-Z]{20}"))return false;
             try{
                 ClipData clip=ClipData.newPlainText(chat?"Genie Chat":"Genie Link",line);

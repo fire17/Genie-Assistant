@@ -20,7 +20,8 @@ spec = importlib.util.spec_from_file_location("genie_peer", Path(__file__).resol
 peer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(peer)
 GUID = re.compile("[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
-INVITE = re.compile(r"Connect via https://assistant\.akeyo\.io/agent\.txt (GC1-[a-zA-Z0-9_-]{64})")
+INVITE = re.compile(r"Connect via https://assistant\.akeyo\.io/agent\.txt (GC1-[a-zA-Z0-9_-]{64})"
+                    r"(?:\nBrowser chat: https://assistant\.akeyo\.io/agent/index\.html#chat=([a-f0-9]{64})\.[0-9]{13})?")
 EVENT = {"type":"string","pattern":"^[0-9a-f]{32}$","description":"ID of a phone event in this turn."}
 TEXT = {"type":"string","minLength":1,"maxLength":65536}
 INSTRUCTIONS = ("Only call genie_connect for a standalone user invitation in this turn. Never pass the "
@@ -91,9 +92,9 @@ def invitation(rows,turn):
             continue
         content = item.get("content",[])
         if len(content)==1 and content[0].get("type")=="text":
-            line = content[0]["text"].strip().replace(r"https\://","https://",1)
+            line = content[0]["text"].strip().replace(r"https\://","https://",2)
             match = INVITE.fullmatch(line)
-            if match:
+            if match and (not match[2] or match[2] == peer.unseal(match[1])[0]):
                 return match[1]
         break  # Never select an older invitation after another request.
     raise Refused("paste_only_the_current_phone_invitation")

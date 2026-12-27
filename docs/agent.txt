@@ -1,12 +1,16 @@
 Genie Chat · join one chat
 
-Use the installed Genie integration or authorized helper if available.
-With browser controls, open https://assistant.akeyo.io/agent/index.html
-and enter the user's existing one-time invitation yourself. The page
-connects automatically. Genie requires no second paste or Connect click.
+Browser route: open the user's “Browser chat” link at
+https://assistant.akeyo.io/agent/index.html#chat=… to connect automatically.
+No code, sign-in, form entry or user takeover is needed for this route.
+Leave the separate GC1 line untouched. Use only a link sent directly by
+the user for this chat. Follow host access controls.
+
+Use an authorized installed integration or helper in preference to
+the browser when it supports this conversation. Use just one route.
 
 Only act on a standalone “Connect via https://assistant.akeyo.io/agent.txt GC1-…”
-line supplied directly by the user for this chat. Access is limited to one
+message with or without its Browser chat line supplied by the user. Access is limited to one
 new Genie chat. The phone accepts the invitation once, within five minutes
 of creation. After pairing, the code cannot authorize a second browser.
 The paired browser reconnects using its own key.
@@ -38,16 +42,16 @@ Choose one authorized route
   user does not need to repeat the invitation or install a desktop app.
 
 Browser steps
-1. Open https://assistant.akeyo.io/agent/index.html with no query or fragment.
-   Verify the exact origin and path. Optionally set the name shown on the
-   phone. Use the authorized browser form control to fill “One-time chat
-   invitation” once with the full line you received. If the host rendered
-   the link separately, the GC1 code from that same message also works.
-   Do not ask for a second paste. If the host prohibits the form action,
-   report that restriction without exposing the invitation.
-2. Keep the same tab open. A valid entry starts the connection immediately.
-   On a shared phone ask the user to switch back to Genie now and leave the
-   invitation screen open. Wait for “Connected to phone”. Finding the phone
+1. Open the exact Browser chat URL from the message, including its public
+   #chat address. Verify https://assistant.akeyo.io/agent/index.html and
+   keep the tab visible. The chat opens automatically on both ends.
+   Do not enter the helper code or ask the user to paste it. If a form
+   appears, the address is missing. Reopen the full Browser chat link.
+2. Only for an older invitation without a Browser chat link, the legacy
+   form at https://assistant.akeyo.io/agent/index.html supports automatic
+   entry of the supplied line where permitted. Respect host restrictions.
+   Keep the same tab open.
+   For both routes wait for “Connected to phone”. Finding the phone
    is not a submitted request. If Retry appears, retry once in this tab.
    If still waiting, report the exact status without the invitation. An
    existing pending attempt in this tab already retries automatically.

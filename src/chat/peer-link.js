@@ -90,7 +90,7 @@ function createChatLink(events){
     peers.set(key,p)
    }
    if(receiver){
-    const agents=[...peers.values()].filter(p=>p.scope==='agent');
+    const agents=[...peers.values()].filter(p=>p.scope==='agent'&&!p.browserContact);
     try{host.agentKeep?.(JSON.stringify(agents.map(p=>p.key)))}catch{}
     for(const p of agents)register(p)
    }
@@ -100,7 +100,7 @@ function createChatLink(events){
  // The native endpoint has its own identity. Only contacts whose record
  // and contact index have committed may be registered or drained.
  function register(p){
-  if(!receiver||p.scope!=='agent'||!publicKey(p.key)||peers.get(p.key)!==p)return;
+  if(!receiver||p.browserContact||p.scope!=='agent'||!publicKey(p.key)||peers.get(p.key)!==p)return;
   inboxes.set(p,{});
   allow(p);drain(p)
  }
@@ -179,6 +179,14 @@ function createChatLink(events){
   const bytes=Uint8Array.from((endpoint.nodeId()+current.claim).match(/../g),s=>parseInt(s,16));
   const code='GC1-'+base64(bytes).replace(/\+/g,'-').replace(/\//g,'_');
   return scope==='assistants'?code:'Connect via https://assistant.akeyo.io/agent.txt '+code
+ }
+ // Public routing data only. This contact address lets a browser introduce
+ // itself to a new, isolated conversation while the offer is open. It never
+ // contains a claim, authenticates a helper or selects an existing peer.
+ function browserAddress(){
+  if(!invite||invite.scope!=='agent'||!endpoint||Date.now()>=invite.expires)return '';
+  invite.publicContact=String(invite.expires);
+  return 'https://assistant.akeyo.io/agent/index.html#chat='+endpoint.nodeId()+'.'+invite.publicContact
  }
  function release(peer,conn){
   if(sessions.get(peer.key)!==conn)return;
@@ -402,13 +410,21 @@ function createChatLink(events){
   try{
    greeting=await deadline(read(io),8000);
    if(endpoint!==ep||!valid(greeting.id)||greeting.kind!=='hello'||greeting.v!==1)return;
-   const pr=cleanProfile(greeting.profile);
+   const contact=greeting.contact!==undefined;
+   // Retry a lost welcome only on the original authenticated transport
+   // identity. A different browser cannot reuse a consumed address.
+   if(contact&&(!greeting.contact||greeting.contact!==(peer?peer.browserContact:invite?.publicContact)||
+     greeting.claim!==undefined||greeting.profile?.scope!=='agent'||greeting.profile.via!=='monitor'))return;
+   const browser=contact||peer?.browserContact;
+   if(browser&&greeting.profile?.scope!=='agent')return;
+   const pr=cleanProfile(browser?{scope:'agent',via:'monitor',name:'Browser agent',harness:'Browser',device:'Browser tab'}:greeting.profile);
    if(!peer){
-    if(!invite||Date.now()>=invite.expires||invite.scope!==pr.scope||greeting.claim!==invite.claim)return;
+    if(!invite||Date.now()>=invite.expires||invite.scope!==pr.scope||(!contact&&greeting.claim!==invite.claim))return;
     clearTimeout(invite.timer);invite=null;
     peer={key,...pr,posts:[],unread:0,created:Date.now()};
     peers.set(key,peer);first=true;
-    if(pr.scope==='agent')peer.posts.push({id:greeting.id,text:field(greeting.greeting,400)||'👋',at:Date.now()});
+    if(contact)peer.browserContact=greeting.contact;
+    if(pr.scope==='agent')peer.posts.push({id:greeting.id,text:contact?'👋':field(greeting.greeting,400)||'👋',at:Date.now()});
     try{
      await save(peer);await item('contacts',[...peers.keys()]);
      register(peer);
@@ -418,12 +434,12 @@ function createChatLink(events){
    else await edit(peer,()=>{Object.assign(peer,pr);return save(peer)})
   }finally{waiting--}
   if(peers.get(key)!==peer||ep!==endpoint)return;
-  const presence=prMonitor(peer,greeting),receipts=peer.scope==='agent'&&greeting.receipts===true;
+  const presence=!peer.browserContact&&prMonitor(peer,greeting),receipts=!peer.browserContact&&peer.scope==='agent'&&greeting.receipts===true;
   const media=peer.scope==='agent'&&greeting.media===1&&canQueueVoice()&&!!globalThis.GenieAgentFiles;
   const voice=peer.scope==='agent'&&greeting.voice===true&&canQueueVoice();
   const inbox=greeting.inbox===true&&inboxes.has(peer);
   const address=inbox&&inboxes.get(peer).address;
-  const tree=peer.scope==='agent'&&greeting.subagents===true;
+  const tree=!peer.browserContact&&peer.scope==='agent'&&greeting.subagents===true;
   const design=peer.scope==='agent'&&peer.via==='codex'&&greeting.design===1;
   const stream=media&&greeting.stream===1;
   const conn={io,media,stream,inbox,address,tree,design,views:design&&greeting.views===1,listening:presence?greeting.listening===true:null,watch:tree||peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
@@ -517,7 +533,7 @@ function createChatLink(events){
    if(m.kind==='reaction'&&valid(m.target)&&typeof m.emoji==='string'){
     target=peer.posts.find(row=>row.id===m.target);
     if(target){previous=target.reaction;target.reaction=field(m.emoji,32)}
-   }else if(m.kind==='profile'&&m.profile?.scope==='agent'){
+   }else if(!peer.browserContact&&m.kind==='profile'&&m.profile?.scope==='agent'){
     Object.assign(peer,cleanProfile(m.profile))
    }else throw Error('kind');
    const recent=peer.recent;
@@ -942,5 +958,5 @@ function createChatLink(events){
    c.write({kind:'designSession',sid,stop:true}).catch(()=>{})
   }}
  }
- return {incomingFile:p=>sessions.get(p.key)?.file,transfer:row=>transfers.get(row),viewReady,designReady,designStart,create,cancel,canQueueVoice,retryVoice,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,supportsTree:p=>!!sessions.get(p.key)?.tree,seen}
+ return {browserAddress,incomingFile:p=>sessions.get(p.key)?.file,transfer:row=>transfers.get(row),viewReady,designReady,designStart,create,cancel,canQueueVoice,retryVoice,resume(){suspended=false;resume()},peers,proof,feed,providers,send,unlink,online:p=>peers.get(p.key)===p&&!!sessions.get(p.key)?.ready,listening:p=>sessions.get(p.key)?.listening,supportsTree:p=>!!sessions.get(p.key)?.tree,seen}
 }

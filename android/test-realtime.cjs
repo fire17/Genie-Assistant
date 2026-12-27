@@ -16,7 +16,7 @@ const transport=String.raw`
  export const IrohLink={async bind(){
   let accept;
   window.connectAgent=()=>{
-   const raw=atob(window.invite.split('GC1-')[1].replace(/-/g,'+').replace(/_/g,'/'));
+   const raw=atob(window.invite.split('GC1-')[1].slice(0,64).replace(/-/g,'+').replace(/_/g,'/'));
    const claim=Array.from(raw.slice(32),c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
    const frames=[];let resume;
    window.inject=data=>{

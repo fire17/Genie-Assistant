@@ -1,8 +1,9 @@
 Genie Chat · optional local helper
 
 Only for a shell authorized to operate this exact chat and to handle the
-user's direct invitation privately. Browser agents use the page directly
-at https://assistant.akeyo.io/agent/index.html and skip all commands here.
+user's direct invitation privately. For the helper, use only the first
+Connect via line. Browser agents use the separate Browser chat link from
+the user and skip all commands here.
 
 Use the SHA-256 on the peer.tmp line in https://assistant.akeyo.io/agent.txt
 as GENIE_PEER_SHA256. It must be 64 lowercase hex digits. Stop on mismatch.

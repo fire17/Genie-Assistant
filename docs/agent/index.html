@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' https://dns.iroh.link https://*.relay.n0.iroh.link https://*.relay.n0.iroh.link. wss://*.relay.n0.iroh.link wss://*.relay.n0.iroh.link.; img-src 'self' blob:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Join a chat · Genie</title>
 <link rel="stylesheet" href="style.css?entry=2">
-<script type="module" src="chat.js?entry=2"></script>
+<script type="module" src="chat.js?entry=3"></script>
 </head>
 <body>
 <main>
@@ -20,7 +20,7 @@
   Genie Chat
   <button id="leave" class="quiet" hidden>End session</button>
 </header>
-<div id="join">
+<div id="join" hidden>
   <h1>Join a phone chat</h1>
   <p>Use the invitation already sent in this conversation. Keep Genie open on the phone until the chat appears.</p>
   <form id="pair" autocomplete="off">

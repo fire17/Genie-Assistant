@@ -1,8 +1,14 @@
 import {setup} from './compose.js'
 import {restore,remember,forget,persist,suspend} from './remember.js'
-import {invitation,channel} from './transport.js'
+import {invitation,channel} from './transport.js?contact=1'
 
-const $=id=>document.getElementById(id)
+const contactAddress=()=>location.pathname==='/agent/index.html'&&/^#chat=([a-f0-9]{64})\.([0-9]{13})$/.exec(location.hash)
+const address=contactAddress()
+// The public address opens only a new conversation. Never show the legacy
+// form or load a previously saved chat on that route.
+const privateForm=document.getElementById('join')
+const $=id=>document.getElementById(id)||privateForm.querySelector('#'+id)
+if(address)privateForm.remove()
 const rows=new Map()
 const messages=$('messages')
 let following=true
@@ -51,7 +57,7 @@ function commit(){
   const data=[...rows.values()].map(r=>r.data)
   return persist(data).catch(()=>note('Could not save recent messages in this browser.'))
 }
-const permitted=window===top&&isSecureContext&&!location.search&&!location.hash&&
+const permitted=window===top&&isSecureContext&&!location.search&&(!location.hash||!!address)&&
   (location.origin==='https://assistant.akeyo.io'||['localhost','127.0.0.1'].includes(location.hostname))&&
   typeof WebAssembly==='object'&&typeof WebSocket==='function'
 
@@ -65,7 +71,7 @@ function status(text,failed=false){
 function reset(text,leaving=false){
   composer.clear()
   note('')
-  if(leaving)suspend()
+  if(leaving&&!address)suspend()
   else if(keep)forget().catch(()=>status('Clear site data to finish removing this browser session.',true))
   keep=false
   $('remember').checked=false
@@ -77,9 +83,9 @@ function reset(text,leaving=false){
   $('messages').replaceChildren()
   $('invite').value=$('name').value=$('reply').value=''
   editor()
-  $('invite').disabled=!permitted
+  $('invite').disabled=!permitted||!!address
   $('chat').hidden=$('session').hidden=$('leave').hidden=true
-  $('join').hidden=false
+  privateForm.hidden=!!address
   status(text)
 }
 function previous(saved){
@@ -230,7 +236,7 @@ function joinOnEntry(event){
 for(const event of ['input','change','compositionend'])$('invite').addEventListener(event,joinOnEntry)
 $('pair').onsubmit=e=>{
   e.preventDefault()
-  if(!permitted||active)return
+  if(!permitted||active||address)return
   const ticket=enteredTicket()
   $('invite').value=''
   if(!ticket){
@@ -244,10 +250,10 @@ $('pair').onsubmit=e=>{
   launch(ticket,name)
 }
 function launch(ticket,name,saved){
-  $('join').hidden=true
+  privateForm.hidden=true
   $('leave').hidden=$('session').hidden=false
   $('leave').textContent=saved?'End session':'Cancel request'
-  $('access').textContent=saved?'Reopen Genie on the phone. Keep this tab open.':'Switch back to the invitation screen in Genie on the phone. Keep this tab open.'
+  $('access').textContent=address?'Opening a new chat with the phone…':saved?'Reopen Genie on the phone. Keep this tab open.':'Switch back to the invitation screen in Genie on the phone. Keep this tab open.'
   active=channel(ticket,name,ui,saved)
   active.start()
 }
@@ -272,6 +278,25 @@ addEventListener('pagehide',()=>reset('Session ended.',true))
 async function boot(){
   reset(permitted?'':'Open the original Genie browser page directly in a secure browser with WebAssembly and WebSockets.')
   if(!permitted)return
+  if(address){
+    // A link preview fetched by HTTP never sees the fragment. Prerendered
+    // and hidden tabs wait for activation and cannot consume the offer.
+    const openWhenVisible=()=>{
+      if(document.prerendering||document.visibilityState!=='visible')return
+      stopWaiting()
+      if(!active&&contactAddress()?.[0]===address[0])launch({node:address[1],contact:address[2]},'Browser agent')
+    }
+    function stopWaiting(){
+      document.removeEventListener('visibilitychange',openWhenVisible)
+      document.removeEventListener('prerenderingchange',openWhenVisible)
+      removeEventListener('pagehide',stopWaiting)
+    }
+    document.addEventListener('visibilitychange',openWhenVisible)
+    document.addEventListener('prerenderingchange',openWhenVisible)
+    addEventListener('pagehide',stopWaiting)
+    openWhenVisible()
+    return
+  }
   $('invite').disabled=true
   try{
     const saved=await restore(()=>reset('Browser access expired. Use a fresh invitation.'))
@@ -286,5 +311,9 @@ async function boot(){
   }
   $('invite').disabled=false
 }
+// Opening an address in an idle tab can be a fragment-only navigation.
+addEventListener('hashchange',()=>{
+  if(!active&&contactAddress()&&location.hash!==address?.[0])location.reload()
+})
 addEventListener('pageshow',event=>{if(event.persisted)boot()})
 boot()

@@ -266,12 +266,14 @@ window.agentPeer=(()=>{
   });
   button.disabled=true;
   pass.append(badge,label,state,button);
-  body.append(pass,node('small','gcFine',agent?t('הגישה מוגבלת לשיחה הזאת. הסוכן לא מקבל גישה לשיחות אחרות או למכשיר.','Only this chat is shared. Your other chats and device stay private.'):t('החיבור אישי. אין להעביר את הקוד לסוכן.','For your own computer only. Never give this code to an agent.')));
+  body.append(pass,node('small','gcFine',agent?t('קישור הדפדפן פותח שיחה חדשה בלבד. הוא לא מאמת את זהות הסוכן.','The browser link opens a new chat only. It does not verify the agent’s identity.'):t('החיבור אישי. אין להעביר את הקוד לסוכן.','For your own computer only. Never give this code to an agent.')));
   pane.append(body);
   try{
    const full=await link.create(id);
    if(action!==epoch)return;
    line=agent?full:full.split(' ').at(-1);
+   const contact=agent&&link.browserAddress();
+   if(contact)line+='\nBrowser chat: '+contact;
    statusText(t('בתוקף לחמש דקות','Valid for five minutes'));
    button.textContent=agent?t('העתקת הזמנה','Copy invitation'):t('העתקת קוד','Copy code');
    button.prepend(iconEl('gcCopy'));button.disabled=false
@@ -281,6 +283,7 @@ window.agentPeer=(()=>{
  function name(p){return p.scope==='agent'?p.name:source(p.scope)}
  function state(p){
   if(!link.online(p))return t('ממתינים לחיבור מחדש','Waiting to reconnect');
+  if(p.browserContact)return t('צ׳אט דפדפן · זהות לא מאומתת','Browser chat · Unverified');
   if(link.listening(p)===false)return t('המחשב מחובר · ממתין לסוכן','Computer connected · Agent idle');
   if(link.listening(p)===true)return t('המאזין פעיל','Monitor active');
   return t('מחובר','Connected')

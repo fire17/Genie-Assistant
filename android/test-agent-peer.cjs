@@ -11,11 +11,15 @@ const transport=`
  export default async function(){}
  export const IrohLink={async bind(){
   let accept;
-  window.greet=()=>{
-   const raw=atob(window.copied.split('GC1-')[1].replace(/-/g,'+').replace(/_/g,'/'));
+  window.greet=(browser=false)=>{
+   const raw=atob(window.copied.split('GC1-')[1].slice(0,64).replace(/-/g,'+').replace(/_/g,'/'));
    const claim=Array.from(raw.slice(32),c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
    const hello={kind:'hello',v:1,voice:true,id:'1'.repeat(32),claim,greeting:'Sample greeting',
     profile:{name:'Sample agent',scope:'agent',harness:'Codex',model:'Sample model',via:'monitor',device:'Test Mac',session:'Draft',user:'Tester'}};
+   if(browser){
+    delete hello.claim;
+    hello.contact=window.copied.split('.').at(-1)
+   }
    const frame=data=>{
     const body=new TextEncoder().encode(JSON.stringify(data)),size=new Uint8Array(4);
     new DataView(size.buffer).setUint32(0,body.length);return [size,body]
@@ -139,7 +143,7 @@ async function run(browser,dir,recording=false,photo=false){
  assert.equal(await text('.gcHead strong'),label('שיחה חדשה','New chat'));
  assert.equal(await q('.gcCmd').count(),0);
  await tap('.gcPrimary');
- assert(await p.evaluate(()=>/^Connect via https:\/\/assistant\.akeyo\.io\/agent\.txt GC1-[\w-]{64}$/.test(window.copied)));
+ assert(await p.evaluate(()=>/^Connect via https:\/\/assistant\.akeyo\.io\/agent\.txt GC1-[\w-]{64}\nBrowser chat: https:\/\/assistant\.akeyo\.io\/agent\/index\.html#chat=[a-f0-9]{64}\.\d{13}$/.test(window.copied)));
  assert.equal(await text('.gcState'),label('ממתינים לסוכן שלך…','Waiting for your agent…'));
  // If clipboard access is denied, the selected fallback must disappear on Back.
  await p.evaluate(()=>{window.GenieHost={exportInvite:()=>false}});
@@ -364,6 +368,12 @@ async function run(browser,dir,recording=false,photo=false){
  assert.equal(await text('.gcState'),label('ממתינים לחיבור מהמחשב…','Waiting for your computer…'));
  await p.keyboard.press('Escape');await q('.glass-content:not([inert]) #inbox').waitFor();
  assert.deepEqual(await p.evaluate(()=>window.writes),['welcome','received','text','reaction','received']);
+ // A browser arriving on the shared address automatically opens the
+ // phone conversation. No extra phone gesture or helper claim is used.
+ await tap('#compose');await connect();await ready();await tap('.gcPrimary');
+ await p.evaluate(()=>window.greet(true));
+ await checkPanel('chat');
+ assert.equal(await text('.gcWho .gcHealth'),label('צ׳אט דפדפן · זהות לא מאומתת','Browser chat · Unverified'));
  assert.deepEqual(errors,[]);
  await p.context().close()
 }

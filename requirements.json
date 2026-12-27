@@ -2145,11 +2145,11 @@
             },
             {
               "id": "R293",
-              "request": "Prefer the authorized agent connector and support an interactive browser without installation for the same invitation. Explain when a host cannot receive phone messages.",
-              "progress": 92,
+              "request": "Prefer the authorized agent connector and support an interactive browser without installation for the same invitation. Open both ends automatically on link navigation without another paste, confirmation or start button. Explain when a host cannot receive phone messages.",
+              "progress": 94,
               "quality": "test",
               "priority": 0,
-              "note": "A direct invitation lets a browser agent complete the form in one action even with routine tool history, subject to host controls. There is no separate Connect step. Synthetic relay tests covered automatic entry and rejection of a used invitation from a separate browser. A complete invitation starts the browser connection automatically, including when a host separates the link from the temporary code. Respect host restrictions on entering private information. One invitation opens either authorized route. The form distinguishes lookup, phone contact and confirmation. Recovery after three missed discovery attempts and repair of a stranded route after an app switch passed synthetic tests. Verify a live hosted browser after moving between apps. The invitation guide directs interactive agents to browser chat. Local instructions are separate. Tested two-way text over the WebAssembly relay with local services and helper downloads blocked. Startup tests cover an absent socket, explicit shell reader and permission denial. Confirm with a hosted agent and a physical phone. Search alone cannot operate a tab or wake a model."
+              "note": "Browser agents open the separate public chat address from the same invitation. Only a fresh, unverified conversation can open during the offer. No helper claim, earlier chat or device controls are shared. The legacy form remains available for older invitations. Synthetic relay testing covered automatic connection, text, media and rejection of a second browser. Phone UI tests covered automatic opening in both languages. Recovery after three missed discovery attempts and repair after an app switch passed synthetic checks. Confirm a hosted agent with a physical phone. An interactive tab cannot wake a suspended model and search alone cannot operate a website."
             },
             {
               "id": "R-AGENT-RESUME",

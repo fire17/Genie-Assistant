@@ -93,6 +93,52 @@ function phone(records=new Map(),GenieHost){
  return {link,records,connect,pair,endpoint,handlers,fire,advance,hidden,changes,failWrite(){failed=true},rejectHandshake:()=>incoming.push(Promise.reject(Error('lost stream')))}
 }
 
+test('a browser address opens one isolated chat and never grants helper privileges',async()=>{
+ const {link,connect,changes,advance}=phone();
+ await link.create('agent');
+ const profile={scope:'agent',via:'monitor',name:'Impersonation'};
+ const hello=async(key,contact,extra={})=>{
+  const io=connect(key);
+  io.hello('agent',undefined,{profile,contact,...extra});await turn();
+  return io
+ };
+ assert.deepEqual((await hello(agent,'300000')).frames,[]);
+ const contact=link.browserAddress().split('.').at(-1);
+ assert.equal(contact,'300000');
+ for(const extra of [{claim:'bad'},{profile:{...profile,via:'codex'}},{profile:{scope:'gmail'}}]){
+  assert.deepEqual((await hello(agent,contact,extra)).frames,[])
+ }
+ assert.equal(link.peers.size,0);
+ const features={design:1,views:1,subagents:true,inbox:true,presence:true,receipts:true,greeting:'Spoof'};
+ const guest=await hello(agent,contact,features);
+ assert.deepEqual(guest.frames,[{kind:'welcome',v:1}]);
+ assert.equal(link.browserAddress(),'');
+ const peer=link.peers.get(agent);
+ assert.equal(peer.name,'Browser agent');assert.equal(peer.via,'monitor');
+ assert.equal(peer.posts[0].text,'👋');
+ assert.equal(link.supportsTree(peer),false);
+ assert.deepEqual((await hello(provider,contact)).frames,[]);
+ assert.ok(link.online(peer));
+ assert.deepEqual((await hello(agent,contact)).frames,[{kind:'welcome',v:1}]);
+ assert.equal(changes.filter(([,event])=>event==='paired').length,1);
+ const reconnect=await hello(agent,undefined,{...features,profile:{...profile,via:'codex'}});
+ assert.deepEqual(reconnect.frames,[{kind:'welcome',v:1}]);
+ assert.equal(peer.via,'monitor');assert.equal(peer.name,'Browser agent');
+ advance(1);await link.create('agent');
+ const fresh=link.browserAddress().split('.').at(-1);
+ assert.notEqual(fresh,contact);
+ assert.deepEqual((await hello(provider,contact)).frames,[]);
+ assert.deepEqual((await hello(agent,fresh)).frames,[]);
+ assert.equal(link.browserAddress().endsWith('.'+fresh),true);
+ link.cancel();assert.deepEqual((await hello(provider,fresh)).frames,[]);
+ await link.create('telegram');assert.equal(link.browserAddress(),'');
+ assert.deepEqual((await hello(provider,fresh)).frames,[]);
+ await link.create('agent');link.browserAddress();advance(300001);
+ assert.equal(link.browserAddress(),'');
+ assert.deepEqual((await hello(provider,fresh)).frames,[]);
+ assert.equal(link.peers.size,1)
+});
+
 test('a failed incoming handshake does not close an established room or stop the listener',async()=>{
  const {link,pair,rejectHandshake}=phone(),{peer}=await pair(agent,'agent');
  rejectHandshake();await turn();assert.equal(link.online(peer),true);

@@ -6,6 +6,7 @@ const {chromium,webkit}=require('playwright-core')
 const path=require('node:path'),fs=require('node:fs'),http=require('node:http')
 const assert=require('node:assert/strict')
 const root=path.resolve(__dirname,'..')
+const contact=process.argv.includes('--contact')
 const published=process.argv.includes('--published')
 const expiry=process.argv.includes('--expiry')
 const remember=expiry||process.argv.includes('--remember')
@@ -145,55 +146,83 @@ async function test(){
     await guest.goto(site+'/agent/?untrusted')
     assert.ok(await guest.isDisabled('#invite'))
     assert.match(await guest.innerText('#status'),/original Genie browser page/)
-    phase='page'
-    await guest.goto(site+entry)
-    assert.equal(guest.url(),site+entry)
-    assert.equal(await guest.getByRole('button',{name:'Connect',exact:true}).count(),0)
-    await guest.getByLabel('One-time chat invitation').waitFor()
     const click=id=>guest.locator('#'+id).click()
     const enter=async line=>{
       await guest.fill('#invite',line)
       assert.equal(await guest.inputValue('#invite'),'')
     }
     const fits=async()=>assert.ok(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-    await fits()
-    if(process.env.GENIE_TEST_SHOTS)await guest.screenshot({path:path.join(process.env.GENIE_TEST_SHOTS,'join.png')})
-    await guest.fill('#invite','Connect via https://example.org/agent.txt GC1-'+'a'.repeat(64))
-    assert.equal(await guest.isVisible('#join'),true)
-    await guest.press('#invite','Enter')
-    assert.match(await guest.innerText('#status'),/complete invitation/)
-    if(!relay){
-      phase='wrong scope'
-      await enter(await phone.evaluate(()=>link.create('telegram')))
-      await guest.locator('#retry').waitFor()
-      assert.equal(await phone.evaluate(()=>link.peers.size),0)
-      await click('leave')
+    if(!contact){
+      phase='page'
+      await guest.goto(site+entry)
+      assert.equal(guest.url(),site+entry)
+      assert.equal(await guest.getByRole('button',{name:'Connect',exact:true}).count(),0)
+      await guest.getByLabel('One-time chat invitation').waitFor()
+      await fits()
+      if(process.env.GENIE_TEST_SHOTS)await guest.screenshot({path:path.join(process.env.GENIE_TEST_SHOTS,'join.png')})
+      await guest.fill('#invite','Connect via https://example.org/agent.txt GC1-'+'a'.repeat(64))
+      assert.equal(await guest.isVisible('#join'),true)
+      await guest.press('#invite','Enter')
+      assert.match(await guest.innerText('#status'),/complete invitation/)
+      if(!relay){
+        phase='wrong scope'
+        await enter(await phone.evaluate(()=>link.create('telegram')))
+        await guest.locator('#retry').waitFor()
+        assert.equal(await phone.evaluate(()=>link.peers.size),0)
+        await click('leave')
+      }
     }
     phase='invite'
-    const line=await phone.evaluate(()=>link.create('agent'))
-    await guest.fill('#name','Nova')
-    if(remember)await guest.check('#remember')
-    if(!relay)await guest.evaluate(()=>window.misses=3)
-    phase='connect'
-    await guest.fill('#invite',line.slice(0,-1))
-    assert.equal(await guest.isVisible('#join'),true)
-    await enter(expiry?line.split(' ').at(-1):line)
+    let line,contactUrl
+    if(contact){
+      phase='browser chat without private form entry'
+      const address=await phone.evaluate(async()=>{
+        await link.create('agent')
+        return link.browserAddress()
+      })
+      assert.ok(/^https:\/\/assistant\.akeyo\.io\/agent\/index\.html#chat=[a-f0-9]{64}\.[0-9]{13}$/.test(address))
+      contactUrl=site+entry+new URL(address).hash
+      if(!relay)await guest.addInitScript(()=>{
+        window.misses=3
+        Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'})
+      })
+      await guest.goto(contactUrl)
+      assert.equal(await guest.locator('input[type=password],#invite,#pair,#startChat').count(),0)
+      if(!relay){
+        assert.equal(await guest.isVisible('#session'),false)
+        assert.equal(await phone.evaluate(()=>link.peers.size),0)
+        await guest.evaluate(()=>{
+          delete document.visibilityState
+          document.dispatchEvent(new Event('visibilitychange'))
+          document.dispatchEvent(new Event('visibilitychange'))
+        })
+      }
+    }else{
+      line=await phone.evaluate(()=>link.create('agent'))
+      await guest.fill('#name','Nova')
+      if(remember)await guest.check('#remember')
+      if(!relay)await guest.evaluate(()=>window.misses=3)
+      phase='connect'
+      await guest.fill('#invite',line.slice(0,-1))
+      assert.equal(await guest.isVisible('#join'),true)
+      await enter(expiry?line.split(' ').at(-1):line)
+    }
     const connected=()=>guest.getByText('Connected to phone',{exact:true}).waitFor()
     if(!relay){
       await guest.getByText('Phone not reached yet · retrying in 4s',{exact:true}).waitFor()
       assert.equal(await phone.evaluate(()=>link.peers.size),0)
     }
     await connected()
-    assert.equal(await phone.evaluate(()=>peer().name),'Nova')
+    assert.equal(await phone.evaluate(()=>peer().name),contact?'Browser agent':'Nova')
     if(relay){
       phase='independent browser cannot replay a used invitation'
       const other=await browser.newPage()
       try{
-        await other.goto(site+entry)
-        await other.fill('#invite',line)
+        await other.goto(contact?contactUrl:site+entry)
+        if(!contact)await other.fill('#invite',line)
         await other.locator('#retry').waitFor({timeout:45000})
         assert.match(await other.innerText('#status'),/Pairing unconfirmed/)
-        assert.equal(await other.inputValue('#invite'),'')
+        if(!contact)assert.equal(await other.inputValue('#invite'),'')
         assert.equal(await other.isVisible('#chat'),false)
         assert.equal(await other.locator('#messages article').count(),0)
         assert.equal(await phone.evaluate(()=>link.peers.size===1&&link.online(peer())),true)
@@ -375,7 +404,8 @@ async function test(){
     }
     phase='unlink'
     await phone.evaluate(()=>link.unlink(peer()))
-    await guest.locator('#invite').waitFor()
+    if(contact)await guest.getByText('The phone ended this session.').waitFor()
+    else await guest.locator('#invite').waitFor()
     assert.equal(await guest.locator('article').count(),0)
     assert.equal(await guest.inputValue('#reply'),'')
     assert.equal(leaked,false)

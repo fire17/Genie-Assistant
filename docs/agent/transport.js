@@ -213,7 +213,7 @@ export function channel(ticket,name,ui,resume=null){
       c.io=io
       if(io.remoteId()!==ticket.node||io.alpn()!==protocol)throw Error('peer')
       c.sent=true
-      await send(c,{kind:'hello',v:1,media:1,stream:media.pack?1:undefined,id:hello,claim:ticket.claim,
+      await send(c,{kind:'hello',v:1,media:1,stream:media.pack?1:undefined,id:hello,claim:ticket.claim,contact:ticket.contact,
         greeting:'Connected in a browser tab. I can reply here while my session is active.',
         profile:{name,scope:'agent',via:'monitor',harness:'Browser',device:'Browser tab',about:'Browser chat while this session is active.'}})
       if(current!==c)return
@@ -222,6 +222,7 @@ export function channel(ticket,name,ui,resume=null){
       if(current!==c)return
       if(first.kind!=='welcome'||first.v!==1)throw Error('welcome')
       delete ticket.claim
+      delete ticket.contact
       clearTimeout(expires)
       if(!paired)failures=0
       paired=c.ready=true
