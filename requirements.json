@@ -5298,6 +5298,14 @@
               "note": "The approved Android sender counts eligible texts in bounded slices after the first page. The Mac persists exact totals with each page. Unknown totals stay absent, and only the final page signals completion. Legacy pairs keep their previous wire format. An isolated transfer of 76,801 messages over 98 pages covered interruption and live arrivals. Checks included hidden and restricted content, incremental updates, reset, restart, replay and consent withdrawal. Verify physical display and timing on a large account."
             },
             {
+              "id": "R-ANDROID-MAC-REFRESH",
+              "request": "Keep incoming and outgoing WhatsApp texts current on the paired Mac after initial history finishes, while Android Genie is open or within an explicitly enabled background window.",
+              "progress": 84,
+              "quality": "test",
+              "priority": 0,
+              "note": "Native notification changes and outgoing sends wake an approved foreground transfer. Reopening Genie rechecks the last page and a restored network wakes a sleeping retry. Within the optional 90-second window, a completed archive can append new messages without another grant. Synthetic Android tests cover idle after catch-up, new activity, interruption, revocation, stale scope and restart. Confirm live updates on a physical pair."
+            },
+            {
               "id": "R-ANDROID-BACKFILL",
               "request": "Optionally continue an active transfer of WhatsApp history to an approved personal Mac after leaving Android Genie. Preserve existing foreground-only choices and protect privacy, data and battery.",
               "progress": 86,

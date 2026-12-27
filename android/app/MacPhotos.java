@@ -204,7 +204,10 @@ final class MacPhotos {
                     }
                 }
             }catch(Exception ignored){}
-            finally{main.post(()->schedule(app,front.get()==null?10:4));}
+            finally{main.post(()->{
+                if(front.get()==null)MacInbox.pulse();
+                schedule(app,front.get()==null?10:4);
+            });}
         },seconds,TimeUnit.SECONDS);
     }
     private static Bitmap decode(byte[] raw){

@@ -247,6 +247,9 @@ public final class ChatNotificationService extends Service {
                 }
                 JSONArray alerts=response.optJSONArray("alerts");
                 if(alerts!=null){
+                    // The same committed-change signal reaches an approved Mac
+                    // sync without waiting for the inbox page to request state.
+                    MacInbox.changed(-1);
                     restored.countDown();
                     String incoming=response.optString("incoming");
                     main.post(()->{

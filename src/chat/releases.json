@@ -1,5 +1,21 @@
 [
   {
+    "version": 355,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "הודעות WhatsApp חדשות מעירות את הסנכרון עם המק גם אחרי סיום ההיסטוריה. חזרה לרשת או לג׳יני מחדשת את הבדיקה, גם בחלון הרקע שאושר."
+      ],
+      "en": [
+        "Refresh Mac messages after WhatsApp history finishes. Recheck sync on reconnect and on opening Genie, and keep the approved background window active."
+      ]
+    }
+  },
+  {
     "version": 354,
     "stage": "development",
     "title": {

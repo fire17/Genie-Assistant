@@ -57,7 +57,9 @@ final class MacInbox {
     private static WeakReference<AlertDialog> dialog=new WeakReference<>(null);
     private static ScheduledFuture<?> timer;
     private static volatile long epoch;
-    private static long idleEpoch=-1;
+    private static long idleEpoch=-1,retryEpoch=-1;
+    // Main thread only. One approved, bounded handoff may sleep between events.
+    private static Runnable wakeBackground;
     private static volatile Grant approved;
     private static volatile Grant enabling;
     // A cold camera launch may precede the very first WhatsApp state.
@@ -405,6 +407,7 @@ final class MacInbox {
         if(foreground.get()!=a)resume(a);
     }
     static void resume(Activity a){
+        wakeBackground=null;
         foreground=new WeakReference<>(a);
         long relayRun=++replyEpoch;
         if(replyTimer!=null)replyTimer.cancel(false);
@@ -422,11 +425,15 @@ final class MacInbox {
         if(!g.choice.photoGrant.isEmpty())
             photoTimer=photoWorker.scheduleWithFixedDelay(()->pollPhotos(app,g,relayRun),0,2000,TimeUnit.MILLISECONDS);
         if(g.choice.mode==FULL)render(l("Checking sync progress…","בודקים את התקדמות הסנכרון…"));
-        timer=worker.schedule(()->tick(app,g,run,0),0,TimeUnit.SECONDS);
+        timer=worker.schedule(()->{
+            if(!current(g,run))return;
+            if(g.transfer!=null)g.transfer.reconnect();
+            tick(app,g,run,0);
+        },0,TimeUnit.SECONDS);
     }
     static void pause(Activity a){
         if(foreground.get()!=a)return;
-        foreground.clear();epoch++;replyEpoch++;
+        wakeBackground=null;foreground.clear();epoch++;replyEpoch++;
         if(replyTimer!=null)replyTimer.cancel(false);
         if(photoTimer!=null)photoTimer.cancel(false);
         Grant previous=approved;
@@ -458,17 +465,54 @@ final class MacInbox {
         return window.allows(SystemClock.elapsedRealtime(),sent,wifi,saver,battery.isCharging(),
             battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
     }
-    // Reuse only the already-running link. No wake lock, restart, or idle
-    // poll. Any timeout, refusal, pause or missing capability ends this run.
+    // Idle after catch-up means no pending pages, not the end of the opt-in
+    // window. Reuse the notification signal and the existing link heartbeat.
+    // No new service, wake lock, background timer or permission is needed.
     private static void continueHistory(Context app,Grant g,long run,MacInboxConsent.Backfill window,int sent){
         try{
+            long changes=g.changes;
             MacInboxTransfer.Status result=g.transfer.continueHistory(g.target,g.choice,
                 input->WhatsApp.macSnapshot(app,input),()->allowed(app,g,run,window,sent),SystemClock.elapsedRealtime());
-            if(result!=MacInboxTransfer.Status.PROGRESS||!allowed(app,g,run,window,sent+1))return;
+            boolean more=result==MacInboxTransfer.Status.PROGRESS;
+            boolean idle=result==MacInboxTransfer.Status.IDLE;
+            if(!more&&!idle&&result!=MacInboxTransfer.Status.READY)return;
+            int count=idle?sent:sent+1;
+            if(!allowed(app,g,run,window,count))return;
             MacPhotos.main.post(()->{
-                if(current(g,run))timer=worker.schedule(()->continueHistory(app,g,run,window,sent+1),250,TimeUnit.MILLISECONDS);
+                if(!current(g,run))return;
+                Runnable next=()->{
+                    if(current(g,run)&&SystemClock.elapsedRealtime()<window.deadline)
+                        timer=worker.schedule(()->continueHistory(app,g,run,window,count),more?250:50,TimeUnit.MILLISECONDS);
+                };
+                if(more||changes!=g.changes)next.run();
+                else wakeBackground=next;
             });
         }catch(Exception ignored){} // Foreground sync resumes from the receiver.
+    }
+    // Invoked on main only. Take the work item before scheduling so a burst
+    // cannot start a second transfer or reset either budget.
+    static void pulse(){
+        Runnable next=wakeBackground;
+        wakeBackground=null;
+        if(next!=null)next.run();
+    }
+    // A restored default network can interrupt a sleeping retry. Message or
+    // typing bursts alone must never bypass a failed connection's backoff.
+    static void reachable(){
+        Grant g=approved;
+        if(g==null||g.choice.mode!=FULL)return;
+        MacPhotos.main.post(()->{
+            Activity a=foreground.get();
+            if(a==null||!current(g,retryEpoch)||timer==null||timer.getDelay(TimeUnit.MILLISECONDS)<=100)return;
+            timer.cancel(false);
+            Context app=a.getApplicationContext();
+            long run=++epoch;
+            timer=worker.schedule(()->{
+                if(!current(g,run))return;
+                g.transfer.reconnect();
+                tick(app,g,run,0);
+            },50,TimeUnit.MILLISECONDS);
+        });
     }
     private static boolean primary(MacWire target){
         // A pre-directory pair publishes no status. It remains a local first
@@ -481,8 +525,8 @@ final class MacInbox {
     private static boolean current(Grant g,long run){
         return run==epoch&&approved==g&&MacPhotos.current(g.target);
     }
-    // Reuse the foreground WhatsApp state observer. Wake only a healthy
-    // sleeping transfer. Never interrupt an upload or bypass a retry delay.
+    // Both the UI and the native notification service can signal a committed
+    // change. No message data or account identity crosses this boundary.
     static void changed(long revision){
         Grant g=approved;
         if(g==null||g.choice.mode!=FULL)return;
@@ -493,7 +537,8 @@ final class MacInbox {
         }
         MacPhotos.main.post(()->{
             Activity a=foreground.get();
-            if(a==null||!current(g,idleEpoch)||timer==null||timer.getDelay(TimeUnit.MILLISECONDS)<=40)return;
+            if(a==null){pulse();return;}
+            if(!current(g,idleEpoch)||timer==null||timer.getDelay(TimeUnit.MILLISECONDS)<=40)return;
             timer.cancel(false);
             long run=++epoch;
             Context app=a.getApplicationContext();
@@ -565,6 +610,7 @@ final class MacInbox {
                 ?l("Sync paused · Unlock or leave incognito mode","הסנכרון מושהה · פתחו את הנעילה או צאו מגלישה בסתר"):status);
             g.historyReady=sleep;
             idleEpoch=sleep?run:-1;
+            retryEpoch=next>0?run:-1;
             int wait=sleep&&changes!=g.changes?35:millis;
             timer=worker.schedule(()->tick(app,g,run,next),wait,TimeUnit.MILLISECONDS);
         });

@@ -8,7 +8,7 @@ import java.util.function.BooleanSupplier;
 /** Sender for an active foreground transfer or its time-limited continuation. Keep only revision stamps and the last acknowledgement.
  * No snapshot data is retained, logged, or passed to the page. */
 final class MacInboxTransfer {
-    enum Status {WAITING, READY, CHANGED, CANCELLED, RETRY, PROGRESS, RECENT_ONLY}
+    enum Status {WAITING, READY, IDLE, CHANGED, CANCELLED, RETRY, PROGRESS, RECENT_ONLY}
     enum Stage {ACCOUNT, GRANT, POSITION, PREPARE, SEND}
     // Process-local diagnostics only. Never expose a cursor, identity or
     // exception text. The page count belongs to the current revision.
@@ -30,7 +30,10 @@ final class MacInboxTransfer {
     private boolean totals;
     private long legacyUntil;
     private String acknowledged="",lastGrant="";
-    private long recheck,archiveCheck;
+    private long recheck,archiveCheck,scanAt;
+    private String settled="";
+    // Worker only. A foreground transition or restored network needs a fresh cursor.
+    void reconnect(){archiveCheck=0;recheck=0;settled="";}
     private String progress,archiveGrant,archiveScope,archiveOwner;
     private static final String FIRST="- 0 0", CURSOR="[a-f0-9]{32} [0-9]{1,19} [01]";
 
@@ -50,6 +53,11 @@ final class MacInboxTransfer {
         // A full receiver reads the paged archive exclusively. Sending a
         // separate recent snapshot first delays the first visible messages.
         if(archive){
+            // Cheap native revision check while idle. Keep the periodic database
+            // and receiver reconciliation for missed events and app restarts.
+            if(revision.equals(settled)&&now<scanAt&&now<archiveCheck
+                &&target.snapshotScope.equals(archiveScope)&&owner.equals(archiveOwner))return Status.READY;
+            settled="";
             Status result=advance(target,owner,source,active,now,false);
             if(result!=Status.RECENT_ONLY)return result;
         }
@@ -66,7 +74,7 @@ final class MacInboxTransfer {
             byte[] body=source.read((revision+"/"+grant).getBytes(StandardCharsets.US_ASCII));
             if(body==null||body.length==0||body.length>524288)return Status.RETRY;
             if(!active.getAsBoolean()||!revision.equals(stamp(source))||!active.getAsBoolean())return Status.CANCELLED;
-            int status=target.send("snapshot",body,null).status;
+            int status=target.send("snapshot",body,null,()->active.getAsBoolean()&&revision.equals(stamp(source))).status;
             if(status==412)return Status.WAITING;
             if(status!=204)return Status.RETRY;
             if(!grant.equals(lastGrant))progress=null;
@@ -82,7 +90,12 @@ final class MacInboxTransfer {
     Status continueHistory(MacWire target,MacInboxConsent choice,Source source,BooleanSupplier active,long now)throws IOException{
         if(!archive||!choice.background||archiveGrant==null||progress==null
             ||!target.snapshotScope.equals(archiveScope)||!choice.owner.equals(archiveOwner)
-            ||progress.equals(FIRST)||!progress.endsWith(" 0"))return Status.CANCELLED;
+            ||progress.equals(FIRST)||!active.getAsBoolean())return Status.CANCELLED;
+        if(progress.endsWith(" 1")){
+            String revision=stamp(source);
+            if(revision.isEmpty()||!revision.startsWith(choice.owner+":"))return Status.CANCELLED;
+            if(revision.equals(settled))return Status.IDLE;
+        }
         // The Mac validates the existing grant on every page. A missing
         // cursor or changed grant needs a fresh foreground probe.
         return advance(target,choice.owner,source,active,now,true);
@@ -145,21 +158,40 @@ final class MacInboxTransfer {
         byte[] packet=source.read(request.getBytes(StandardCharsets.US_ASCII));
         if(!active.getAsBoolean()||!before.equals(stamp(source)))return Status.CANCELLED;
         if(packet==null||packet.length==0)return Status.RETRY;
-        if(packet.length==7&&new String(packet,StandardCharsets.US_ASCII).equals("current"))return Status.READY;
+        if(packet.length==7&&new String(packet,StandardCharsets.US_ASCII).equals("current")){
+            settled=before;scanAt=now+4000;
+            return continuation?Status.IDLE:Status.READY;
+        }
         int n=0;
         while(n<packet.length&&n<64&&packet[n]!=10)n++;
         if(n>=64||n+1>=packet.length||packet.length-n-1>524288)return Status.RETRY;
         String cursor=new String(packet,0,n,StandardCharsets.US_ASCII);
         if(!cursor.matches(CURSOR)||!active.getAsBoolean())return Status.CANCELLED;
+        // A completed grant can append new texts while opted in. Only the
+        // foreground may initiate a replacement following a privacy reset.
+        if(continuation){
+            if(progress.endsWith(" 1")){
+                // The native encoder puts "append" first in a new delta.
+                if(packet.length-n-1<15||!new String(packet,n+1,15,StandardCharsets.US_ASCII)
+                    .equals("{\"append\":true,"))return Status.CANCELLED;
+            }else if(!cursor.regionMatches(0,progress,0,32))return Status.CANCELLED;
+        }
         // If the write failed after arrival the receiver cursor is authoritative.
         begin(Stage.SEND);
         progress=null;
-        reply=target.send("archive",Arrays.copyOfRange(packet,n+1,packet.length),null).status;
+        settled="";
+        byte[] payload=Arrays.copyOfRange(packet,n+1,packet.length);
+        try{
+            reply=target.send("archive",payload,null,()->active.getAsBoolean()&&before.equals(stamp(source))).status;
+        }finally{Arrays.fill(payload,(byte)0);}
+        if(!active.getAsBoolean()&&reply!=204)return Status.CANCELLED;
         if(reply==412)return Status.WAITING;
         // A 409 may be an in-flight write, not a missing copy. A fresh
         // probe decides the resume position, even if the old ACK was lost.
         if(reply!=204)return Status.RETRY;
         position(cursor);
-        return cursor.endsWith(" 1")?Status.READY:Status.PROGRESS;
+        if(!cursor.endsWith(" 1"))return Status.PROGRESS;
+        settled=before;scanAt=now+4000;
+        return Status.READY;
     }
 }

@@ -15,7 +15,9 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     private boolean changeDuringRead,stopDuringRead,revoked,conflict;
     private long now=1000;
     private int probeFailure,featureProbes,plainProbes;
-    private boolean oldMac,cancelNegotiation;
+    private boolean oldMac,cancelNegotiation,delta,reset;
+    private int archiveReads;
+    private final String latest="c".repeat(32);
 
     private MacHistoryTransferTest()throws Exception{
         wire=new MacWire("genie-mac://connect/v2/"+"1".repeat(64),MacWire.newKey());
@@ -30,7 +32,9 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         if(changeDuringRead)revision++;
         if(stopDuringRead)active=false;
         check(!recentOnly&&op.equals("archive/"+owner+"/"+wire.snapshotScope+"/"+grant+"/"+cursor+(oldMac?"":"/total")));
-        if(pages==3)return bytes("current");
+        archiveReads++;
+        if(pages==3&&delta)return bytes(latest+" 1 1\n"+(reset?"{\"reset\":true,\"page\":0}":"{\"append\":true,\"page\":0}"));
+        if(pages>=3)return bytes("current");
         return bytes(generation+" "+(pages+1)+(pages==2?" 1":" 0")+"\n{}");
     }
     public void stop(){throw new AssertionError();}
@@ -54,6 +58,12 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
             return bytes(recentOnly?"412\n":"200\n"+grant);
         }
         if(conflict)return bytes("409\n");
+        if(delta&&pages==3){
+            check(new String(body,StandardCharsets.UTF_8).equals("{\"append\":true,\"page\":0}"));
+            pages++;
+            cursor=latest+" 1 1";
+            return bytes("204\n");
+        }
         check(new String(body,StandardCharsets.UTF_8).equals("{}"));
         if(revoked)return bytes("412\n");
         pages++;
@@ -108,7 +118,29 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         f.stopDuringRead=false;f.active=true;
         check(f.background(approved)==PROGRESS&&f.pages==2);
         check(f.background(approved)==READY&&f.pages==3);
-        check(f.background(approved)==CANCELLED&&f.probes==1&&f.snapshots==0);
+        int reads=f.archiveReads;
+        check(f.background(approved)==IDLE&&f.probes==1&&f.snapshots==0);
+        for(int i=0;i<12;i++)check(f.background(approved)==IDLE);
+        check(f.archiveReads==reads&&f.pages==3&&f.probes==1);
+        f.delta=true;f.revision++;
+        check(f.background(foreground)==CANCELLED&&f.pages==3);
+        f.active=false;
+        check(f.background(approved)==CANCELLED&&f.pages==3);
+        f.active=true;f.reset=true;
+        check(f.background(approved)==CANCELLED&&f.pages==3);
+        f.reset=false;
+        check(f.background(approved)==READY&&f.pages==4&&f.probes==1&&f.snapshots==0);
+        check(f.background(approved)==IDLE&&f.pages==4);
+        f.sender.reconnect();
+        check(f.advance()==READY&&f.pages==4&&f.probes==2);
+        f=new MacHistoryTransferTest();
+        check(f.advance()==PROGRESS&&f.advance()==PROGRESS&&f.advance()==READY);
+        reads=f.archiveReads;
+        check(f.advance()==READY&&f.archiveReads==reads);
+        f.delta=true;f.revision++;
+        check(f.advance()==READY&&f.pages==4&&f.probes==1);
+        f.sender.reconnect();
+        check(f.advance()==READY&&f.pages==4&&f.probes==2);
         f=new MacHistoryTransferTest();
         check(f.advance()==PROGRESS);
         f.revoked=true;

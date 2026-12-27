@@ -120,6 +120,7 @@ final class WhatsApp {
             System.loadLibrary("geniewa");
             String path=new File(app.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
             exchange(path,15,new byte[]{(byte)(usable?1:0)});
+            if(usable)MacInbox.reachable();
         }catch(LinkageError|RuntimeException unavailable){}
     }
     // Private JNI route only. There is no page command to export the inbox.
