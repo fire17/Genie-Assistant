@@ -3730,10 +3730,10 @@
             {
               "id": "R-IOS-DEV-VIEW",
               "request": "Support an opt-in, time-limited iPhone development session with a trusted computer. Observe live dock interaction, scroll, transitions and errors. Let the owner choose a lower crop or the entire screen and opt into live microphone audio separately, including without images.",
-              "progress": 90,
+              "progress": 93,
               "quality": "good",
               "priority": 1,
-              "note": "Web 29 delivered a physical iPhone crop and identified a geometry failure. Web 31 adds full frames and separate microphone consent. WebKit delivered a synthetic tone and full moving frames over the viewer transport. The receiver retains up to ten seconds of audio in memory until read. Verify both on a physical iPhone and assess interruptions."
+              "note": "Web 29 delivered a physical iPhone crop. Web 31 added full frames and independent microphone consent with at most ten seconds of unread audio in memory. Web 33 shares one transport initialization across simultaneous opens. Chrome and WebKit reproduced three instances before the fix and one after a retry. An isolated WebKit sender delivered a synthetic tone and the top and bottom of a moving portrait frame during tab changes. Verify full frames and voice together on a physical iPhone."
             },
             {
               "id": "R-IOS-SHARE",

@@ -155,10 +155,12 @@ ${meta}
  for(const icon of manifest.icons)icon.src=icon.src.replace('./','./iphone/');
  put('../app.webmanifest',JSON.stringify(manifest,null,2)+'\n');
  const glue=fs.readFileSync(path.join(dir,'../device/irohman_web.js'),'utf8')
+  .replace('export { initSync, __wbg_init as default };','export { initSync, initializeIphoneTransport as default };')
   .replace("new URL('irohman_web_bg.wasm'", "new URL('../device/irohman_web_bg.wasm'")
   .replace(/new (Request|WebSocket)\(getStringFromWasm0\(arg0, arg1\)/g,
            'new $1(relayUrl(getStringFromWasm0(arg0, arg1))');
- if(glue.split('relayUrl(').length!==4||!glue.includes('../device/irohman_web_bg.wasm'))throw Error('Check WebKit transport hooks');
+ if(glue.split('relayUrl(').length!==4||!glue.includes('../device/irohman_web_bg.wasm')||
+    !glue.includes('initializeIphoneTransport as default'))throw Error('Check WebKit transport hooks');
  put('irohman_web.js','/*\n'+fs.readFileSync(path.join(dir,'../device/LICENSE.txt'),'utf8')+'\n*/\n'+src('relay.js')+'\n'+glue);
  put('view-mic.js',src('view-mic.js'));
  const assets=['index.html','app.html','app.css','app.webmanifest','icon-180.png','icon-192.png','icon-512.png','irohman_web.js','view-mic.js','../device/irohman_web_bg.wasm'];

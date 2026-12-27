@@ -1,5 +1,13 @@
 [
   {
+    "version": 33,
+    "title": {"he":"חיבור יציב יותר בפתיחת האפליקציה","en":"More reliable connections at startup"},
+    "changes": {
+      "he":["כשמצב פיתוח ושיחות ישירות מתחברים בו־זמנית, מנוע החיבור המשותף עולה פעם אחת. לכל חיבור נשארים זהות והרשאות משלו."],
+      "en":["Dev Mode and direct messaging can now start together without reloading the transport engine. Each connection keeps its own identity and permissions."]
+    }
+  },
+  {
     "version": 32,
     "title": {"he":"שיחות WhatsApp בתוך הצ׳אט","en":"WhatsApp calls in your chat"},
     "changes": {
