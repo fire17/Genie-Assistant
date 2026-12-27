@@ -22,9 +22,10 @@ function makeDockOptics(schedule){
   follow=null;active=null;geometry='';effect?.remove();effect=null
  }
  // This tiny texture contains capsule geometry only. Its two channels are
- // lookup offsets along the normal. The centre has unit magnification.
- function texture(w,h){
-  const size=w+'x'+h;
+ // lookup offsets along the normal. Give the short travelling lens
+ // curvature on both axes, including the straight part of the capsule.
+ function texture(w,h,thumb=false){
+  const size=w+'x'+h+(thumb?'t':'');
   if(atlas.has(size))return atlas.get(size);
   const canvas=document.createElement('canvas'),q=2;
   canvas.width=w*q;canvas.height=h*q;
@@ -37,9 +38,11 @@ function makeDockOptics(schedule){
     const distance=Math.sqrt(dx*dx+dy*dy);
     if(distance>=r)continue;
     const t=distance/r;
-    // A shallow core and a steep rounded rim. Avoid a singularity at the centre.
-    const k=.45*255*t/(r*(1+Math.sqrt(1-t*t)));
-    data[i]=127.5-dx*k;
+    // A gradual slope through the centre keeps motion visible even
+    // when only the middle of one line of text passes under the lens.
+    const k=255*(thumb?.29+.18*t*t:.155+.31*t*t*t)/r;
+    const lateral=thumb?.68*(u-w/2)*h/w+.32*dx:dx;
+    data[i]=127.5-lateral*k;
     data[i+1]=127.5-dy*k;
     data[i+3]=255*Math.min(1,(r-distance)*q)
    }
@@ -75,7 +78,7 @@ function makeDockOptics(schedule){
   const h=height-4,w=Math.min(width,Math.max(h,slot+4));
   const thumb=make('feImage',{x:bounds.x,y:bounds.y+2,width:w,height:h,
    preserveAspectRatio:'none',result:'thumb'});
-  thumb.setAttributeNS('http://www.w3.org/1999/xlink','href',texture(w,h));
+  thumb.setAttributeNS('http://www.w3.org/1999/xlink','href',texture(w,h,true));
   const shift=make('feOffset',{...bounds,in:'thumb',dx:0,dy:0,result:'track'});
   // WebKit caches the filter graph. Inserting a primitive mid-gesture
   // can leave the lens invisible. Keep its geometry resident but neutral
@@ -92,7 +95,7 @@ function makeDockOptics(schedule){
     return
    }
    shift.setAttribute('dx',Math.max(0,Math.min(width-w,center+origin-w/2)).toFixed(1));
-   if(!moving){lift.setAttribute('scale',h*.38);moving=true}
+   if(!moving){lift.setAttribute('scale',h*.52);moving=true}
   };
   svg.append(filter);document.body.append(svg);effect=svg;
   active=surface;surface.setAttribute('data-dock-optics','');
@@ -122,5 +125,14 @@ function makeDockOptics(schedule){
   try{mount(surface,{x,y,width,height},slot,origin);geometry=key}
   catch{failed=true;reset()}
  }
- return {sync,reset,move:center=>follow?.(center),get solid(){return solid.matches}}
+ function status(){
+  if(stage.dataset.liquid!=='liquid')return 'off';
+  if(solid.matches)return 'contrast';
+  if(!supported)return 'unsupported';
+  if(failed)return 'failed';
+  if(active)return getComputedStyle(active).filter.includes('url(')?'on':'failed';
+  if(!page.hidden&&page.querySelector('.workForm,.pageList>.empty:only-child'))return 'covered';
+  return dock.offsetHeight&&!glass.matches('.thread,[data-picking]')?'geometry':'covered'
+ }
+ return {sync,reset,status,move:center=>follow?.(center),get solid(){return solid.matches}}
 }

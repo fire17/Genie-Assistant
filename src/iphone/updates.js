@@ -44,7 +44,7 @@
  }
  function idle(){
   const gate=stage.dataset.waScreen;
-  return !document.hidden&&!voiceNote&&!previewURL&&!active&&!glass.dataset.picking&&
+  return !document.hidden&&!iphoneDevView.active()&&!voiceNote&&!previewURL&&!active&&!glass.dataset.picking&&
    (!gate||gate==='welcome'||gate==='webRecovery')&&!stage.matches('[data-peer],[data-setup],[data-ringing],[data-ime]')&&
    !document.querySelector('dialog[open],[data-outgoing-state="pending"]')&&
    (chatInfo.hidden||!!by('releaseSheet'))&&window.genieIphone?.readyToUpdate()

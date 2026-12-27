@@ -1,5 +1,13 @@
 [
   {
+    "version": 29,
+    "title": {"he":"מעבר חלק יותר בין לשוניות","en":"Smoother tab changes"},
+    "changes": {
+      "he":["העדשה מגדילה גם את מרכז התוכן ונשארת על הלשונית שבחרתם בשחרור. בתפריט ⋯ נוסף מצב פיתוח לחיבור זמני למחשב שלכם, עם שיתוף נפרד לבחירה של השליש התחתון במסך."],
+      "en":["The lens also magnifies the centre and settles directly on the selected tab. Use ⋯ → Dev Mode for temporary diagnostics with your computer. Sharing the bottom third of the screen is optional."]
+    }
+  },
+  {
     "version": 28,
     "title": {"he":"עדשה שמגיבה למגע","en":"Glass that responds to touch"},
     "changes": {

@@ -187,6 +187,7 @@ window.genieIphone=(()=>{
    ...iphoneAppearance.options(),
    ['settings',l('הרשאות והתראות','Permissions and notifications'),()=>window.geniePermissions.open()],
    ['updates',l('גרסאות ועדכונים','Releases'),()=>window.genieReleases.open()],
+   ...(iphoneAppearance.inspect?[['layer',l('מצב פיתוח','Dev Mode'),iphoneDevView.show]]:[]),
    searchAppearanceItem(),
    ['people',l('בורר שיחות','Chat selector'),kindGlass.settings],
    ['photo',mediaStorage.name(),mediaStorage.open],

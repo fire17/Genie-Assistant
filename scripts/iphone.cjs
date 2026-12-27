@@ -99,7 +99,7 @@ ${meta}
  patch('<meta name="theme-color" content="#0d0d17">','<meta name="theme-color" content="#15233a">');
  app=app.replace(/<title>.*?<\/title>/,()=>meta).replace('<link rel="icon" href="data:,">','');
  patch('</style>',[src('chats.css'),src('people.css'),src('permissions.css'),src('wa-push.css'),src('workspace/workspace.css'),src('google/access.css'),src('direct.css'),src('mobile.css'),src('updates.css'),src('desktop.css'),src('welcome.css'),src('install.css'),src('liquid.css'),'</style>'].join('\n'));
- patch('</style>',[src('message-share.css'),src('press-menu.css'),src('dock-optics.css'),'</style>'].join('\n'));
+ patch('</style>',[src('message-share.css'),src('press-menu.css'),src('dock-optics.css'),src('dev-view.css'),'</style>'].join('\n'));
  // Keep the complete head well inside WhatsApp's first 300 KB, even
  // after the shared interface and embedded fonts grow.
  const sheet=app.match(/<style>([\s\S]*?)<\/style>/);
@@ -124,7 +124,7 @@ ${meta}
  patch(committed,committed+"\n  if(unseen&&p.scope==='agent')window.geniePush.agentUnread(p,m);");
  patch("function release(peer,conn){","function release(peer,conn){\n  window.geniePush.disconnect(peer,conn);");
  patch('peers.delete(p.key);','window.geniePush.unlink(p);peers.delete(p.key);');
- patch('})();\n</script>\n</body>',`\n;${src('people.js')}\n;${src('codex.js')}\n;${src('chats.js')}\n;${src('desktop.js')}\n;${src('welcome.js')}\n;${src('dock-optics.js')}\n;${src('liquid.js')}\n;window.genieIphone.start();\n${src('updates.js')}\nif(window.GenieWhatsApp?.hasSession())window.waChat.start();else window.genieWelcome.start();\n})();\n</script>\n</body>`);
+ patch('})();\n</script>\n</body>',`\n;${src('people.js')}\n;${src('codex.js')}\n;${src('chats.js')}\n;${src('desktop.js')}\n;${src('welcome.js')}\n;${src('dock-optics.js')}\n;${src('liquid.js')}\n;${src('dev-view.js')}\n;window.genieIphone.start();\n${src('updates.js')}\nif(window.GenieWhatsApp?.hasSession())window.waChat.start();else window.genieWelcome.start();\n})();\n</script>\n</body>`);
  app=app.replace(/^[ \t]+$/gm,'');
  app=require('./iphone-telegram.cjs')(app);
  // Page identity is separate from the worker hash. A new controller can

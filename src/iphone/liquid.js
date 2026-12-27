@@ -64,7 +64,7 @@ const iphoneAppearance=(()=>{
   d.light=Math.round(18+64*(1-x/d.rect.width*d.scale));
   if(!paint)paint=requestAnimationFrame(()=>track(d))
  }
- function clear(){
+ function clear(restore=true){
   const d=drag;if(!d)return;
   drag=null;
   if(paint){cancelAnimationFrame(paint);paint=0}
@@ -72,7 +72,7 @@ const iphoneAppearance=(()=>{
   delete tabs.dataset.sliding;delete tabs.dataset.pressed;
   for(const el of d.keys)el.removeAttribute('data-hovered');
   if(d.key.hasPointerCapture(d.id))d.key.releasePointerCapture(d.id);
-  snap()
+  if(restore)snap()
  }
  tabs.addEventListener('pointerdown',e=>{
   if(!enabled||!e.isPrimary||e.button!==0||drag||!menu.hidden)return;
@@ -109,8 +109,10 @@ const iphoneAppearance=(()=>{
   const d=drag;if(!d||d.id!==e.pointerId)return;
   const target=d.sliding&&d.over!==tabs.querySelector('[aria-current=page]')?d.over:null;
   const inside=e.clientY>=d.rect.top-14&&e.clientY<=d.rect.bottom+14;
-  clear();
-  if(target&&inside&&menu.hidden)target.click()
+  const commit=target&&inside&&menu.hidden;
+  // Never animate the lens back to the old page for a frame on release.
+  clear(!commit);
+  if(commit){target.click();snap()}
  });
  for(const event of ['pointercancel','lostpointercapture'])tabs.addEventListener(event,e=>{
   if(drag?.id===e.pointerId)clear()
@@ -118,6 +120,7 @@ const iphoneAppearance=(()=>{
  tabs.addEventListener('click',e=>{
   if(ignoreClick&&e.detail){ignoreClick=false;e.preventDefault();e.stopImmediatePropagation()}
  },true);
+ tabs.addEventListener('click',snap);
  // Read geometry outside the scroll path. Hand off at zero opacity so the
  // heading never travels through the conversation selector while shrinking.
  let depth=0,lastY=-1,rim=-1;
@@ -195,5 +198,13 @@ const iphoneAppearance=(()=>{
  document.addEventListener('visibilitychange',()=>{clear();schedule()});
  document.fonts?.ready.then(schedule);
  apply();
- return {options}
+ function inspect(){
+  const current=tabs.querySelector('button[data-hovered]')||tabs.querySelector('[aria-current=page]');
+  const style=getComputedStyle(tabs);
+  return {look,optics:optics.status(),motion:+!reduce.matches,
+   css:+(style.getPropertyValue('--glass-side').trim()==='18px'),
+   focus:items().indexOf(current),lens:Math.round(parseFloat(style.getPropertyValue('--lens-x'))||0),
+   rim:Math.round(parseFloat(style.getPropertyValue('--rim-light'))||0)}
+ }
+ return {options,inspect}
 })();

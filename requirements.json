@@ -3714,10 +3714,18 @@
             {
               "id": "R-IOS-LIQUID",
               "request": "Use clear Liquid Glass by default on iPhone. Match the dark reference with a floating dock that refracts actual photos and letters as they scroll slowly under its curved edges, a visible selection at rest, a lens that lifts on contact and highlights that follow the finger during tab drags, a collapsing title and consistent conversation and menu styling. Keep the previous Frosted appearance and Classic as persistent choices.",
-              "progress": 94,
+              "progress": 90,
+              "quality": "issue",
+              "priority": 1,
+              "note": "Selection feedback alone is insufficient to verify physical refraction. Web 29 increases curvature through the centre and settles the lens on the chosen tab without first resetting its position. WebKit optical pixel, drag, cancellation and safe-area checks passed. Inspect actual iPhone motion and pixels during slow scrolling and fast tab changes before closing."
+            },
+            {
+              "id": "R-IOS-DEV-VIEW",
+              "request": "Support an opt-in, time-limited iPhone development session with a trusted computer. Observe live dock interaction, scroll, transitions and errors. Allow viewing real pixels with separate user approval and clearly distinguish diagnostics from images.",
+              "progress": 82,
               "quality": "test",
               "priority": 1,
-              "note": "The Web 27 change was hard to distinguish at rest. Web 28 adds a mint selection, immediate press feedback and a scroll reflection beyond the folded header. WebKit and Chrome checked refraction pixels, press, drag, cancellation, reduced motion, both directions, safe insets and retained preferences. WebKit upgraded both entry points from 27 and reopened offline. Physical iPhone visibility and motion fidelity remain open."
+              "note": "Web 29 adds an isolated one-session viewer, QR scanning, diagnostics, optional lower-third screen frames and a stop control. WebKit and Chrome verified rejection of mismatched peers, no capture for metrics, cropping and foreground lifetime. A WebKit test feed reached the Python Iroh receiver. Real Home Screen capture and performance still require a consenting physical iPhone."
             },
             {
               "id": "R-IOS-SHARE",
