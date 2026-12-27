@@ -50,11 +50,11 @@ extension Genie {
     }
     var macServices: [DirectoryService] {
         let wa = linked ? (phase == "online" ? "active" : phase == "connecting" ? "syncing" : "offline") :
-            (phase == "pairing" ? "syncing" : "action")
+            (["pairing","qr","connecting"].contains(phase) ? "syncing" : "action")
         let tg = telegramPhase == "ready" ? (telegramListing ? "syncing" : "active") :
-            telegramPhase == "connecting" ? "syncing" : "action"
+            ["connecting","closing","qr","password"].contains(telegramPhase) ? "syncing" : "action"
         let gmail = mailPhase == "ready" ? (mailBusy ? "syncing" : Date().timeIntervalSince(lastMailSuccess)<240 ? "active" : "offline") :
-            ["checking","saving"].contains(mailPhase) ? "syncing" : "action"
+            ["checking","saving","waiting","closing"].contains(mailPhase) ? "syncing" : "action"
         return [DirectoryService(id:"whatsapp",state:wa),DirectoryService(id:"telegram",state:tg),
                 DirectoryService(id:"gmail",state:gmail)]
     }

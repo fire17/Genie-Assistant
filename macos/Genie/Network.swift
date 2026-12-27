@@ -26,7 +26,7 @@ actor AccountNetwork {
         try? await old?.close()
     }
 
-    func listen(key:Data,localTest:Bool=false) async throws -> String {
+    func listen(key:Data,localTest:Bool=false,restoring:Bool=false) async throws -> String {
         let secret = try SecretKey.fromBytes(bytes:key)
         let id = secret.public().description
         if let ep=endpoint,ep.id().description==id,!ep.isClosed() {return id}
@@ -46,7 +46,10 @@ actor AccountNetwork {
                 await self.admit(offer,token,id)
             }
         }
-        if !localTest {
+        // For an approved link the endpoint already has an identity. Keep it
+        // bound through an offline launch so Iroh can follow network changes.
+        // Only issuing a new invitation needs a reachable relay immediately.
+        if !localTest && !restoring {
             for _ in 0..<120 {
                 if token != epoch { throw CancellationError() }
                 if ep.addr().relayUrl() != nil { return id }

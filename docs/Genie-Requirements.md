@@ -1459,7 +1459,7 @@ Rank 6 · P2 · 0/2 done · 0% complete · Unrated
 
 ## Native Genie for Mac and paired devices
 
-Rank 14 · P0 · 0/16 done · 46% complete · 0/16 good or verified
+Rank 14 · P0 · 0/16 done · 48% complete · 0/16 good or verified
 
 ### Independent Mac experience
 
@@ -1476,10 +1476,10 @@ Rank 3 · P1 · 0/4 done · 37% complete · 0/4 good or verified
 
 ### Device trust and sync
 
-Rank 1 · P0 · 0/5 done · 39% complete · 0/5 good or verified
+Rank 1 · P0 · 0/5 done · 40% complete · 0/5 good or verified
 
-- [ ] **R-MAC-PAIR · P0 · #2 · 84% · Needs testing** — Pair a phone and Mac through a scan and confirmation on both screens. Support reconnection and revocation.
-  - Native Mac, Android and web clients support the approved directory protocol. Android also supports LAN and optional photo and settings grants. Tested two Android peers via TLS, native Iroh browser frames against the Go engine, persistence, revocation and fake camera UI. Test physical devices and cross-network recovery.
+- [ ] **R-MAC-PAIR · P0 · #2 · 87% · Needs testing** — Pair a phone and Mac through a scan and confirmation on both screens. Support reconnection and revocation.
+  - Android handles both QR formats. The Mac explains first-link paste fallback and retries the saved LAN listener. Swift, Kotlin and Go tests passed with local TLS, two-sided approval, reconnect, identity rejection, revocation and a busy LAN address. Confirm physical scanning and cross-network recovery.
 - [ ] **R-MAC-PROFILE · P0 · #3 · 48% · Needs testing** — Load the owner’s profile and synchronize authorized data across independently usable devices.
   - An optional link syncs name and 21 inbox preferences, plus independent local archive and Main overrides for active WhatsApp and Telegram accounts after separate consent. Tests cover restart, scope narrowing, owner change, tombstones, stale results and conflicting edits. Only one concurrent phone is supported.
 - [ ] **R-MAC-ACCOUNT · P0 · #4 · 36% · Needs testing** — Provide an owner-controlled Genie account with durable identity, device permissions and recovery independent of each connected platform.
@@ -1500,15 +1500,15 @@ Rank 4 · P1 · 0/2 done · 34% complete · 0/2 good or verified
 
 ### My connections and independent devices
 
-Rank 2 · P0 · 0/5 done · 66% complete · 0/5 good or verified
+Rank 2 · P0 · 0/5 done · 70% complete · 0/5 good or verified
 
 - [ ] **R-CONNECTION-ROSTER · P1 · #2 · 68% · Needs testing** — Show the same My connections dashboard from Android, iPhone and Mac. Support multiple phones of each kind and multiple Macs. Distinguish a linked device from a usable service and identify the current device and account.
   - The Mac hosts a bounded device list with explicit approval and per-device removal. Android and web clients can display several Mac rosters, grouped by device or service. Offline entries keep report time and available account aliases. A shared multi-Mac account registry, detailed account selection and full provider coverage are pending.
-- [ ] **R-CONNECTION-SETUP · P1 · #3 · 39% · Needs testing** — After confirming a personal device, open the inbox promptly, reuse authorized local sessions, prepare supported services concurrently, and surface only required additional provider steps.
-  - Mac restores its own provider workers and shows actions for WhatsApp, Telegram and read-only Gmail. The directory sends no sign-in material. Automatic new-device onboarding from phone and native Mac ChatGPT and Codex support remain open.
+- [ ] **R-CONNECTION-SETUP · P1 · #3 · 53% · Needs testing** — After confirming a personal device, open the inbox promptly, reuse authorized local sessions, prepare supported services concurrently, and surface only required additional provider steps.
+  - The native inbox opens on approval. Fresh Android reports narrow setup actions to missing WhatsApp, Telegram and read-only Gmail sign-ins. Mac sessions restore in parallel and failed saved sessions can retry on wake. Local signed Codex CLI sign-in is checked separately. Real provider enrollment, account matching, Mac AI chat, and additional connectors are pending.
 - [ ] **R-CONNECTION-ANDROID-REPORT · P1 · #4 · 88% · Needs testing** — Show Android service availability promptly after approved Mac pairing or a foreground return, even if the inbox or Mac is still starting.
   - Android retries missing first reports at most three times before the normal 15-second refresh. A local Java check covered delayed and missing callbacks, pending Mac registration, independent peers, backoff, pause and lock. Confirm first report timing on a paired phone and Mac.
-- [ ] **R-CONNECTION-CONTINUITY · P1 · #5 · 42% · Needs testing** — Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.
-  - The status directory retains last reports and retries from foreground clients. Local Mac sign-ins remain independent. Full content replication, conflict preservation for drafts and SIM operations across devices are pending. Test both directions after extended disconnection.
+- [ ] **R-CONNECTION-CONTINUITY · P1 · #5 · 49% · Needs testing** — Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.
+  - The Mac retains its approved internet endpoint through offline launch and backs off failed LAN binds. Tests verified a dormant link returning without a new QR or expanded grants. First-device settings and independent service sessions are supported. Long disconnections, content replication, conflict handling and remote SIM operations need further work.
 - [ ] **R-CONNECTION-NETWORK · P0 · #1 · 91% · Needs testing** — Pair across networks without a Wi-Fi password. Keep any future Wi-Fi sharing separate and off by default.
   - LAN and relayed protocols use their own device keys. Wi-Fi credentials are neither collected nor exchanged. Browser scope is restricted to service status. Local transport checks passed. Confirm over separate physical networks.

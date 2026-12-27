@@ -171,7 +171,7 @@ struct Devices: View {
                         Button(g.l("Codes match","הקודים זהים")) {Task{await g.checkPhone("approve")}}.controlSize(.large).buttonStyle(.borderedProminent)
                     }
                 } else {
-                    Text(wa ? g.l("On your phone, open WhatsApp → Linked devices → Link a device and scan this code.","פתחו בטלפון את WhatsApp, בחרו מכשירים מקושרים ואז קישור מכשיר וסרקו את הקוד.") : g.scanInternet ? g.l("Scan on Android or paste the link in Genie on iPhone. Compare the digits. A relay may see network addresses.","סרקו באנדרואיד או הדביקו את הקישור בג׳יני באייפון. השוו את הספרות. שרת ממסר עשוי לראות כתובות רשת.") : g.l("On the same Wi-Fi, scan with your camera. Open in Genie and compare the code on both screens.","התחברו לאותה רשת אלחוטית, סרקו במצלמה ופתחו בג׳יני. השוו את הקוד בשני המסכים.")).font(.body).lineSpacing(3).fixedSize(horizontal:false,vertical:true)
+                    Text(wa ? g.l("On your phone, open WhatsApp → Linked devices → Link a device and scan this code.","פתחו בטלפון את WhatsApp, בחרו מכשירים מקושרים ואז קישור מכשיר וסרקו את הקוד.") : g.scanInternet ? g.l("Scan with your phone. If the camera shows text, paste the link in My connections → Link or manage a Mac. A relay may see network addresses.","סרקו במצלמה. אם מוצג טקסט, הדביקו את הקישור ב״החיבורים שלי״ ← ״צימוד וניהול מק״. שרת ממסר עשוי לראות כתובות רשת.") : g.l("On the same Wi-Fi, scan with your camera. If you get text, paste it in My connections → Link or manage a Mac.","התחברו לאותה רשת אלחוטית וסרקו. אם מוצג טקסט, הדביקו אותו ב״החיבורים שלי״ ← ״צימוד וניהול מק״.")).font(.body).lineSpacing(3).fixedSize(horizontal:false,vertical:true)
                     Group {
                         if let data = g.qr, let image = NSImage(data:data) {
                             Image(nsImage:image).resizable().interpolation(.none).frame(width:208,height:208).padding(8).background(.white,in:tile).accessibilityLabel(g.l("Scan with your phone","סריקה בטלפון"))
@@ -183,10 +183,10 @@ struct Devices: View {
                     }.frame(maxWidth:.infinity)
                     if !wa && g.scanInternet && g.qr != nil {
                         Button {copyEndpoint()} label:{
-                            Label(copied ? g.l("Copied","הועתק") : g.l("Copy link for iPhone","העתקת קישור לאייפון"),systemImage:copied ? "checkmark":"doc.on.doc")
+                            Label(copied ? g.l("Copied","הועתק") : g.l("Copy phone link","העתקת קישור לטלפון"),systemImage:copied ? "checkmark":"doc.on.doc")
                         }.buttonStyle(.borderless).foregroundStyle(mint).disabled(copied)
                     }
-                    Label(wa ? g.l("Keep the code private.","שמרו על הקוד פרטי.") : g.l("Linked devices see names, account labels and service status. Web links are directory only.","מכשירים מקושרים רואים שמות, תוויות חשבון ומצב שירותים. בדפדפן מוצג הלוח בלבד."),systemImage:"lock").font(.callout).foregroundStyle(.secondary)
+                    Label(wa ? g.l("Keep the code private.","שמרו על הקוד פרטי.") : g.l("Valid for 2 minutes. Linked devices see names, account labels and service status. Web links are directory only.","הקוד תקף לשתי דקות. מכשירים מקושרים רואים שמות, תוויות חשבון ומצב שירותים. בדפדפן מוצג הלוח בלבד."),systemImage:"lock").font(.callout).foregroundStyle(.secondary)
                 }
             }
         }.disabled(g.preparingLink).overlay { if g.preparingLink { LinkProgress(g:g) } }.padding(30).frame(width:g.panel == .devices ? 620:455).background(Aurora()).clipShape(RoundedRectangle(cornerRadius:24)).overlay(RoundedRectangle(cornerRadius:24).stroke(.white.opacity(0.16))).shadow(radius:32)
@@ -257,6 +257,8 @@ struct Sidebar:View {
                             VStack(alignment:.leading,spacing:4) {Text(g.title).font(.headline);Text(g.l("Private notes and photos","פתקים ותמונות פרטיים")).foregroundStyle(.secondary)}
                             Spacer()
                         }.padding(12).background(.white.opacity(0.08),in:tile)
+                    } else if g.activeSources.count==1 && g.device.paired==true {
+                        ActionRow(symbol:"laptopcomputer.and.iphone",title:g.l("My connections","החיבורים שלי"),detail:g.l("Set up services on this Mac","הגדרת השירותים במק הזה")){g.panel = .devices}
                     } else if g.activeSources.count==1 {
                         ActionRow(symbol:"plus",title:g.l("Connect WhatsApp","חיבור WhatsApp"),detail:g.l("Start with a QR code","התחלה עם קוד QR")){g.linkWhatsApp()}
                     } else {
@@ -488,8 +490,24 @@ struct DesktopView:View {
                             VStack(spacing:10) {
                                 Mark(size:74).padding(9)
                                 Text((g.device.genieProfile?.name ?? g.device.profile).flatMap { $0.isEmpty ? nil : $0 }.map { g.l("Welcome, ","שלום, ") + $0 } ?? "Genie").font(.system(size:26,weight:.bold,design:.rounded))
-                                Text(g.l("Choose a chat or open Saved to keep a note.","בחרו שיחה או פתחו את השמורים כדי לכתוב פתק.")).foregroundStyle(.secondary)
-                                if !g.linked { Button(g.l("My connections","החיבורים שלי")){g.panel = .devices}.controlSize(.large).padding(.top) }
+                                TimelineView(.periodic(from:.now,by:10)) {clock in
+                                    let plan = g.setup(at:clock.date)
+                                    VStack(spacing:14) {
+                                        if !plan.actions.isEmpty {
+                                            FinishOnMac(g:g,plan:plan).frame(maxWidth:390)
+                                        } else if plan.waiting {
+                                            Label(g.l("Phone linked · Waiting for service status","הטלפון מקושר · ממתינים למצב השירותים"),systemImage:"iphone").foregroundStyle(mint)
+                                        } else {
+                                            Text(g.l("Choose a chat or open Saved to keep a note.","בחרו שיחה או פתחו את השמורים כדי לכתוב פתק.")).foregroundStyle(.secondary)
+                                        }
+                                        if plan.hasSIM {
+                                            Label(g.l("SMS stays on the phone with the SIM.","הודעות SMS נשארות בטלפון עם כרטיס ה־SIM."),systemImage:"simcard").font(.callout).foregroundStyle(.secondary)
+                                        }
+                                        if !g.linked || g.device.paired == true {
+                                            Button(g.l("My connections","החיבורים שלי")){g.panel = .devices}.controlSize(.large)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }.frame(minWidth:475,maxWidth:.infinity,maxHeight:.infinity)

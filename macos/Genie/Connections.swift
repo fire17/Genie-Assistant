@@ -26,12 +26,29 @@ struct Connections: View {
             .lineLimit(1).fixedSize()
     }
     private func open(_ id: String) {
-        switch id {
-        case "telegram": g.panel = .telegram
-        case "gmail": g.panel = .gmail
-        case "whatsapp": if g.linked {unlinkWA=true} else {g.linkWhatsApp()}
-        default: break
-        }
+        if id == "whatsapp" && g.linked {unlinkWA=true}
+        else {g.openLocalProvider(id)}
+    }
+    private var codexRow: some View {
+        HStack(spacing:10) {
+            Image(systemName:"terminal").frame(width:22).foregroundStyle(accent)
+            Text("Codex CLI").fontWeight(.medium)
+            Text(g.l("Local only","מקומי בלבד")).font(.caption).foregroundStyle(.secondary)
+            Spacer()
+            if g.checkingCodex {
+                ProgressView().controlSize(.small)
+            } else {
+                switch g.codexLogin {
+                case .signedIn:Text(g.l("Signed in","בוצעה כניסה")).foregroundStyle(accent)
+                case .checkLogin:Text(g.l("Check sign-in","לבדוק כניסה")).foregroundStyle(.orange)
+                case .unavailable:Text(g.l("Not detected","לא זוהה")).foregroundStyle(.secondary)
+                case .unknown:Text(g.l("Unknown","לא ידוע")).foregroundStyle(.secondary)
+                }
+            }
+            Button{Task{await g.refreshCodex()}} label:{Image(systemName:"arrow.clockwise")}
+                .disabled(g.checkingCodex).buttonStyle(.borderless)
+                .accessibilityLabel(g.l("Check local Codex sign-in","בדיקת הכניסה המקומית ל־Codex"))
+        }.help(g.l("Local CLI sign-in only. No chats or tools are shared.","כניסה מקומית לשורת הפקודה בלבד. אין שיתוף שיחות או כלים."))
     }
     private func localRow(_ s: DirectoryService, grouped: Bool = false) -> some View {
         HStack(spacing:10) {
@@ -104,6 +121,7 @@ struct Connections: View {
             Text(verbatim:Sources.name(service.id)).lineLimit(1)
             if let label=service.account {Text(verbatim:label).foregroundStyle(.secondary).lineLimit(1)}
             Spacer()
+            if service.id=="sms" {Text(g.l("Phone SIM","SIM בטלפון")).font(.caption).foregroundStyle(.secondary)}
             status(service,stale:stale)
         }
     }
@@ -117,10 +135,11 @@ struct Connections: View {
             }
             Divider()
             ForEach(g.macServices,id:\.id) {localRow($0)}
+            codexRow
         }.padding(15).background(accent.opacity(0.08),in:tile).overlay(tile.stroke(accent.opacity(0.22)))
     }
     private var serviceIDs: [String] {
-        let local=g.macServices.map(\.id)
+        let local=g.macServices.map(\.id) + ["codex"]
         let others=Set(g.linkedDevices.flatMap{($0.services ?? []).map(\.id)}).subtracting(local)
         return local+others.sorted()
     }
@@ -128,6 +147,8 @@ struct Connections: View {
         VStack(alignment:.leading,spacing:9) {
             Label(Sources.name(id),systemImage:Sources.icon(id)).font(.headline).foregroundStyle(accent)
             if let s=g.macServices.first(where:{$0.id==id}) {localRow(s,grouped:true)}
+            else if id=="codex" {codexRow}
+            else if id=="sms" {Text(g.l("SMS stays on the phone with the SIM.","הודעות SMS נשארות בטלפון עם כרטיס ה־SIM.")).font(.caption).foregroundStyle(.secondary)}
             else {Text(g.l("No local connector on this Mac","אין מחבר מקומי במק הזה")).font(.caption).foregroundStyle(.secondary)}
             ForEach(g.linkedDevices) {d in
                 let entries=(d.services ?? []).filter{$0.id==id}

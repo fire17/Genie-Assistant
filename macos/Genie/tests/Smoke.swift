@@ -34,7 +34,10 @@ import AppKit
         screen.frame = frame
         window.contentView = screen
         func render(_ name:String) {
-            RunLoop.current.run(until:.init(timeIntervalSinceNow:0.32))
+            screen.layoutSubtreeIfNeeded()
+            RunLoop.current.run(until:.init(timeIntervalSinceNow:0.12))
+            screen.layoutSubtreeIfNeeded()
+            RunLoop.current.run(until:.init(timeIntervalSinceNow:0.48))
             screen.layoutSubtreeIfNeeded()
             let bitmap = screen.bitmapImageRepForCachingDisplay(in:screen.bounds)!
             screen.cacheDisplay(in:screen.bounds,to:bitmap)
@@ -90,12 +93,46 @@ import AppKit
         precondition(command.op=="phone.directory" && g.linkedDevices.count==2 && g.device.hasPhone)
         let report=String(decoding:command.bytes!,as:UTF8.self)
         precondition(!report.contains("PRIVATE_FIXTURE") && !report.contains("fixture-1"))
+        g.codexLogin = .signedIn
+        precondition(g.directoryCommand().bytes.map{!String(decoding:$0,as:UTF8.self).contains("codex")} == true)
+        precondition(!MacCodex.trusted(URL(fileURLWithPath:"/usr/bin/true")))
+        let full=DirectoryDevice(id:"fixture-3",kind:"android",name:"Personal",lastSeen:phone.lastSeen,primary:false,
+            services:[DirectoryService(id:"whatsapp",state:"active"),DirectoryService(id:"telegram",state:"syncing"),
+                      DirectoryService(id:"gmail",state:"active")])
+        var retry=LinkRetry()
+        precondition(!retry.due(paired:false,listening:false,now:current))
+        precondition(retry.due(paired:true,listening:false,now:current))
+        precondition(!retry.due(paired:true,listening:false,now:current.addingTimeInterval(4)))
+        precondition(retry.due(paired:true,listening:false,now:current.addingTimeInterval(5)))
+        precondition(!retry.due(paired:true,listening:false,now:current.addingTimeInterval(14)))
+        retry.suspend()
+        precondition(!retry.due(paired:true,listening:false,now:current.addingTimeInterval(600)))
+        precondition(!retry.due(paired:true,listening:true,now:current) && retry.failures==0)
+        precondition(g.setup(at:current).actions.isEmpty && g.setup(at:current).hasSIM)
+        precondition(g.setup(at:current.addingTimeInterval(60)).hasSIM==false)
         render("directory-he")
         g.hebrew=false;render("directory-en")
         g.device.hasPrimary=false
         precondition(!g.device.hasPhone && g.device.paired==true)
         g.hebrew=true;g.telegramPhase="idle";g.mailPhase="idle";g.whatsappOwner=nil
 
+        g.panel=nil;g.linked=false;g.phase="idle"
+        precondition(g.setup(at:current).actions==["whatsapp"])
+        let noReport=DirectoryDevice(id:"fixture-4",kind:"android",name:"Phone",lastSeen:phone.lastSeen,primary:true,services:[])
+        precondition(PhoneSetup(devices:[noReport],local:g.macServices,now:current).waiting)
+        precondition(!PhoneSetup(devices:[noReport],local:g.macServices,now:current.addingTimeInterval(50)).waiting)
+        g.device.devices=[phone,earlier,full]
+        precondition(g.setup(at:current).actions==["whatsapp","telegram","gmail"])
+        precondition(g.setup(at:current.addingTimeInterval(50)).actions.isEmpty)
+        g.directoryApproved=false
+        precondition(g.setup(at:current).actions.isEmpty)
+        g.directoryApproved=true
+        g.telegramPhase="connecting";g.mailPhase="waiting";g.phase="qr"
+        precondition(g.setup(at:current).actions.isEmpty)
+        g.telegramPhase="idle";g.mailPhase="idle";g.phase="idle"
+        render("setup-he")
+        g.hebrew=false;render("setup-en")
+        g.hebrew=true;g.device.devices=[phone,earlier]
         g.panel = .telegram
         render("telegram")
         g.panel = nil
@@ -134,6 +171,13 @@ import AppKit
         test.hasRows=true;precondition(test.timeline.count==1)
         test.hasRows=false;test.query="Demo";precondition(test.timeline.count==1)
         test.query="";test.source="whatsapp";precondition(test.timeline.count==1)
+        g.device = Reply(paired:false,active:true)
+        g.panel = .scanPhone
+        g.qr = Mark.brand.tiffRepresentation
+        g.scanInternet=true
+        render("scan-test")
+        g.scanInternet=false
+        g.qr=nil
         g.device = Reply(code:"000000",paired:false,active:true)
         g.panel = .scanPhone
         render("check")

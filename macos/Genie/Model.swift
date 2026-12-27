@@ -70,6 +70,9 @@ enum Filter: CaseIterable { case all, unread, favorites }
     @Published var directoryApproved = UserDefaults.standard.bool(forKey:"directory-consent-v1") {
         didSet {UserDefaults.standard.set(directoryApproved,forKey:"directory-consent-v1")}
     }
+    @Published var codexLogin = MacCodex.unknown
+    @Published var checkingCodex = false
+    private var linkRetry = LinkRetry()
     private var previousMembers: Set<String>?
     let telegram=TelegramRuntime()
     @Published var telegramPhase="idle"
@@ -288,21 +291,28 @@ enum Filter: CaseIterable { case all, unread, favorites }
         qr = nil
         panel = UserDefaults.standard.bool(forKey:"started") ? .devices : .start
     }
-    func checkPhone(_ action:String = "status", member:String? = nil) async {
+    func pollPhone(now: Date = Date()) async {
+        guard !deviceBusy, !accountBusy, !preparingLink else {return}
+        let paired = device.paired == true
+        if paired && panel != .scanPhone && linkRetry.due(paired:paired,listening:device.active == true,now:now) {
+            await checkPhone("retry",automatic:true)
+        } else if paired || panel == .scanPhone { await checkPhone() }
+    }
+    func checkPhone(_ action:String = "status", member:String? = nil, automatic:Bool = false) async {
         if preparingLink || action == "status" && (deviceBusy || accountBusy) { return }
         if action=="primary" || action=="revoke" {
             guard let member, linkedDevices.contains(where:{$0.id==member}) else {return}
         }
         let changing=["internet","start","retry","add","revoke","primary"].contains(action)
-        if changing {preparingLink=true}
-        defer {if changing{preparingLink=false}}
+        if changing && !automatic {preparingLink=true}
+        defer {if changing && !automatic {preparingLink=false}}
         if action != "status" { phoneChange = UUID() }
         let stamp = phoneChange
         deviceBusy = true
         defer { deviceBusy = false }
         var guarded:Reply?
         let starting=action=="start" || action=="internet"
-        if starting || action=="guard" || action=="retry" {
+        if starting || action=="guard" || (action=="retry" && device.internet==true) {
             do {
                 let key=try await Task.detached {
                     let url=LocalJournal.folder.appendingPathComponent("phone.json")
@@ -311,13 +321,15 @@ enum Filter: CaseIterable { case all, unread, favorites }
                 }.value
                 guard stamp==phoneChange else{return}
                 var reply=await phone.ask(Command("phone.guard",bytes:key))
+                guard stamp==phoneChange else{return}
                 guard reply.error==nil else {throw CocoaError(.fileReadCorruptFile)}
                 if reply.internet==true,let secret=reply.bytes {
                     reply.bytes=nil
-                    reply.active=(try? await remote.listen(key:secret)) != nil
+                    reply.active=(try? await remote.listen(key:secret,restoring:true)) != nil
                 }
                 guarded=reply
             }catch{
+                if automatic { linkRetry.suspend();return }
                 self.error=l("Couldn’t unlock the phone link. Check Keychain access.","קישור הטלפון נעול. בדקו את הגישה לצרור המפתחות.")
                 return
             }
@@ -331,6 +343,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
         else {v=await phone.ask(Command("phone."+action,id:member ?? device.code))}
         guard stamp == phoneChange else { return }
         if v.error != nil {
+            if automatic {return}
             if action=="internet" || action=="retry" && device.internet==true { error=l("Couldn’t reach the network. Check your connection and try again.","החיבור לאינטרנט לא הצליח. בדקו את הרשת ונסו שוב.") }
             else if action != "status" { error = l("Check your local network and try again.","בדקו את החיבור לרשת המקומית ונסו שוב.") }
             return
@@ -354,6 +367,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
             })) {
                 directoryApproved=true
                 previousMembers=nil;qr=nil;proceed()
+                resumeSavedServices()
                 if let fresh=await fetchDirectory(stamp:stamp) {v=fresh}
                 guard stamp==phoneChange else{return}
             } else if v.paired == true {qr=nil}
@@ -363,6 +377,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
             Task{await checkPhone("guard")}
             return
         }
+        if v.paired != true || v.active == true {linkRetry = LinkRetry()}
         if device.paired == true && v.paired != true {directoryApproved=false}
         if action == "unlink" || (device.hasPhone && !v.hasPhone) { incoming = nil; if preview?.fromPhone == true { preview = nil } }
         if device.queued == true && v.queued == false { feedback = "" }

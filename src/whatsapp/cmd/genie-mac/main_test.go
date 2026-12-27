@@ -165,3 +165,37 @@ func TestPhoneTransport(t *testing.T) {
 		t.Fatal("revoke")
 	}
 }
+
+// Keep the original listener bound to model a saved LAN address temporarily
+// unavailable at boot. A retry must reopen the same identity without a QR.
+func TestRetrySavedLAN(t *testing.T) {
+	key := make([]byte, 32)
+	original := &mailbox{file: filepath.Join(t.TempDir(), "phone.json")}
+	if !original.guardLink(key) || original.start("127.0.0.1")["qr"] == nil {
+		t.Fatal("start")
+	}
+	defer original.stop()
+	p := original.state
+	p.DeviceHash = strings.Repeat("b", 64)
+	p.Members = []member{newMember(p.DeviceHash, "Phone", 0)}
+	if err := original.save(p); err != nil {
+		t.Fatal(err)
+	}
+	restored := &mailbox{file: original.file}
+	defer restored.stop()
+	state := restored.command("phone.guard", "", key)
+	if state["paired"] != true || state["active"] != false {
+		t.Fatal("expected dormant pair")
+	}
+	if restored.command("phone.retry", "", nil)["error"] == nil {
+		t.Fatal("claimed busy listener")
+	}
+	original.stop()
+	for i := 0; i < 2; i++ {
+		v := restored.command("phone.retry", "", nil)
+		if v["paired"] != true || v["active"] != true || v["adding"] != false || v["sharing"] != false ||
+			restored.state.Address != p.Address || restored.state.DeviceHash != p.DeviceHash || !bytes.Equal(restored.state.Cert, p.Cert) {
+			t.Fatal("retry did not preserve the exact link")
+		}
+	}
+}

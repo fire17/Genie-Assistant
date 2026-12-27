@@ -56,10 +56,10 @@ struct ProfileEdit:Encodable {
 enum Sources {
     static let ids = ["whatsapp","sms","telegram","github","instagram","messenger","gmail","genie","agents"]
     static func name(_ id:String) -> String {
-        ["whatsapp":"WhatsApp","sms":"SMS","telegram":"Telegram","github":"GitHub","instagram":"Instagram","messenger":"Messenger","gmail":"Gmail","genie":"Genie Direct","agents":"Agents"][id] ?? id
+        ["chatgpt":"ChatGPT","codex":"Codex","whatsapp":"WhatsApp","sms":"SMS","telegram":"Telegram","github":"GitHub","instagram":"Instagram","messenger":"Messenger","gmail":"Gmail","genie":"Genie Direct","agents":"Agents"][id] ?? id
     }
     static func icon(_ id:String) -> String {
-        ["whatsapp":"phone.bubble","sms":"message","telegram":"paperplane","github":"chevron.left.forwardslash.chevron.right","instagram":"camera","messenger":"bolt.horizontal.circle","gmail":"envelope","genie":"sparkle","agents":"sparkles"][id] ?? "tray"
+        ["chatgpt":"sparkles","codex":"terminal","whatsapp":"phone.bubble","sms":"message","telegram":"paperplane","github":"chevron.left.forwardslash.chevron.right","instagram":"camera","messenger":"bolt.horizontal.circle","gmail":"envelope","genie":"sparkle","agents":"sparkles"][id] ?? "tray"
     }
 }
 

@@ -12,7 +12,7 @@ files=()
 for f in macos/Genie/*.swift;do [[ $f == */App.swift ]] || files+=("$f");done
 driver=Remote
 if [[ "${1:-}" = --browser ]]; then driver=Browser; fi
-swiftc -DTEST_NETWORK -target arm64-apple-macos14.4 -I "$D" -I "$D/Iroh.xcframework/macos-arm64/Headers" -L "$D" -lIrohLib "$D/Iroh.xcframework/macos-arm64/libiroh_ffi.a" -framework SystemConfiguration -framework CoreWLAN -framework Network "${files[@]}" "macos/Genie/tests/$driver.swift" -o "$D/test/Driver"
+swiftc -DTEST_NETWORK -target arm64-apple-macos14.4 -I "$D" -I "$D/Iroh.xcframework/macos-arm64/Headers" -L "$D" -lIrohLib -L "$D/Iroh.xcframework/macos-arm64" -liroh_ffi -framework SystemConfiguration -framework CoreWLAN -framework Network "${files[@]}" "macos/Genie/tests/$driver.swift" -o "$D/test/Driver"
 if [[ "$driver" = Browser ]]; then
   mkdir "$D/home"
   HOME="$D/home" TMPDIR="$D/home" "$D/test/Driver"

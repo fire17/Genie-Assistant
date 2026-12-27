@@ -15,7 +15,7 @@ import SwiftUI
                 .task {
                     while !Task.isCancelled {
                         do { try await Task.sleep(for:.milliseconds(g.panel == .scanPhone ? 800:2000)) } catch {return}
-                        if g.device.paired == true || g.panel == .scanPhone { await g.checkPhone() }
+                        await g.pollPhone()
                     }
                 }
                 .task {
@@ -31,6 +31,10 @@ import SwiftUI
                         do {try await Task.sleep(for:.seconds(g.mailPhase=="waiting" || g.panel == .gmail ? 1:8))} catch{return}
                         await g.tickMail()
                     }
+                }
+                .task {await g.refreshCodex()}
+                .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.didWakeNotification)) { _ in
+                    Task {await g.pollPhone();g.resumeSavedServices()}
                 }
                 .task(id:g.query) {
                     guard g.linked else { return }

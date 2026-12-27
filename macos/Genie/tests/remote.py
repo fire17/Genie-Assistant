@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as tmp:
  home=t/'home'
  home.mkdir()
  rows=[r.split() for r in Path('android/native.lock').read_text().splitlines()]
- jars=[helper['dependency'](row,t) for row in rows if row[1].endswith('.jar') and 'coroutines-android' not in row[1]]
+ jars=[helper['dependency'](row,t) for row in rows if row[1].endswith('.jar') and row[1] not in ('native/luaj-jme.jar','native/kotlinx-coroutines-android.jar')]
  jars.append(helper['dependency'](helper['DESKTOP'][0],t,True))
  cp=os.pathsep.join([str(t),*jars])
  subprocess.run(['java','-cp',cp,'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-no-stdlib','-no-reflect','-jvm-target','1.8','-classpath',cp,'-d',t,'android/app/MacNetwork.kt'],check=True,timeout=80)
