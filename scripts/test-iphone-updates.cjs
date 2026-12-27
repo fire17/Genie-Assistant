@@ -72,16 +72,26 @@ const server=createServer((req,res)=>{
   await offer.click();
   await p.waitForFunction(()=>document.querySelector('#notice')?.textContent?.includes('חלונות'));
   await other.close();
-  await offer.click();
-  await p.locator('#releaseSheet[data-fresh]').waitFor();
-  assert((await p.locator('#releaseSheet').innerText()).includes('בדיקת עדכון'));
-  await p.locator('#releaseBack').click();
+  // An active draft must survive the automatic offer. Returning to the
+  // inbox is enough for the upgrade, with no further update interaction.
+  await p.locator('.iphoneWelcome [data-action=write]').tap();
+  await p.fill('#draft','preserve me');
+  await p.waitForTimeout(2900);
+  assert.equal(await p.inputValue('#draft'),'preserve me');
+  await p.locator('#leaveRoom').tap();
+  const note=p.locator('#webUpdated');
+  await note.waitFor({timeout:21000});
+  assert((await note.innerText()).includes('בדיקת עדכון'));
+  assert.equal(await p.locator('#releaseSheet').count(),0);
+  await p.locator('#chatRows .contact').first().tap();
+  assert.equal(await p.inputValue('#draft'),'preserve me');
+  await p.locator('#leaveRoom').tap();
   server.close();server.closeAllConnections();
   await p.reload();
-  await p.locator('.iphoneWelcome').waitFor();
+  await p.locator('#chatRows .contact').first().waitFor();
   assert.deepEqual(await read(),sizes);
   assert.equal(await p.locator('#releaseSheet').count(),0);
   assert.deepEqual(errors,[]);
-  console.log(useWebKit?'WebKit':'Chrome','rollback, cached connectors, update banner, two windows, clean restart and offline passed')
+  console.log(useWebKit?'WebKit':'Chrome','rollback, cached connectors, two windows, draft, automatic update, change notice and offline passed')
  }finally{await c.close();if(server.listening)server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -204,10 +204,10 @@ async function run(entry,web4){
    page=await launch()
   }
   await verify(page);
-  const notes=page.locator('#releaseSheet[data-fresh]');
+  const notes=page.locator('#webUpdated');
   await notes.waitFor();
   assert((await notes.innerText()).includes('Genie Web '+version));
-  await page.locator('#releaseBack').tap();
+  assert.equal(await page.locator('#releaseSheet').count(),0);
   assert.equal(await page.evaluate(()=>localStorage.getItem('genie.iphone.release.'+location.pathname)),String(version));
   server.close();server.closeAllConnections();
   await page.reload();await verify(page);

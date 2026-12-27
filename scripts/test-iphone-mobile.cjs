@@ -20,7 +20,7 @@ async function exercise(browser,locale){
  await p.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
  await routeApp(p);
  await p.addInitScript(()=>localStorage.setItem('genie.iphone.welcome.v1','1'));
- await p.goto('https://test.invalid/iphone/app.html');
+ await p.goto(locale==='he-IL'?'https://test.invalid/':'https://test.invalid/iphone/app.html');
  await p.locator('.iphoneWelcome').waitFor();
  const rtl=locale==='he-IL';
  assert.equal(await p.locator('#stage').getAttribute('dir'),rtl?'rtl':'ltr');
@@ -92,11 +92,49 @@ async function exercise(browser,locale){
   assert(await p.evaluate(()=>['#stage','#glass','#appDock'].every(sel=>
    Math.abs(document.querySelector(sel).getBoundingClientRect().bottom-innerHeight)<1)),device+' full height')
  }
+ // Exercise actual handset controls in the installed build, including
+ // touch, keyboard, reload and both languages with the rail open.
+ const choose=async kind=>{
+  if(await p.getAttribute('#chatKinds','aria-expanded')==='false')await tap('#chatKinds button:not(:disabled)');
+  await tap('#chatKinds [data-kind='+kind+']');await settle();
+  assert.equal(await p.getAttribute('#chatKinds','data-kind'),kind)
+ };
+ const option=async (en,he)=>{
+  await tap('#inboxMore');
+  await p.locator('#menu button').filter({hasText:rtl?he:en}).first().tap();
+  await settle()
+ };
+ await resize([390,844,47,34]);
+ await choose('agents');await choose('people');await choose('both');
+ await option('Chat selector','בורר שיחות');
+ await tap('.kindGroup:nth-child(2) button:last-child');await p.touchscreen.tap(45,650);
+ await p.reload();await p.locator('.iphoneWelcome').waitFor();
+ assert.equal(await p.getAttribute('#chatKinds','aria-expanded'),'true');
+ for(const phone of phones){
+  await resize(phone);
+  await fit('#inbox .lookup,#compose,#chatKinds button,#sourceSettings,#inboxMore');
+ }
+ await resize([390,844,47,34]);
+ await p.locator('#chatKinds [data-kind=both]').press('End');
+ await p.keyboard.press('Enter');
+ assert.equal(await p.getAttribute('#chatKinds','data-kind'),'agents');
+ await choose('both');
+ await option('Chat selector','בורר שיחות');
+ await tap('.kindGroup:nth-child(2) button:first-child');await p.touchscreen.tap(45,650);
+ await option('Media & storage','מדיה ואחסון');
+ await tap('.msPanel button[value=off]');
+ assert.equal(await p.locator('.msPanel button[value=off]').first().getAttribute('aria-pressed'),'true');
+ await tap('#chatInfo .infoBar button');
+ await option('Realtime','מצב זמן אמת');
+ await p.locator('.rtSheet .rtClose').waitFor();
+ assert.equal(await p.evaluate(()=>window.genieIphone.readyToUpdate()),false,'preserve a live edit across update checks');
+ await fit('.rtSheet .rtClose,.rtSheet .rtFoot button');
+ await tap('.rtClose');
  // Restoring from the Home Screen can leave every WebKit height short by the
  // safe area, even when the display reports portrait dimensions in landscape.
  for(const [width,height,top,bottom,left,missing,event] of [
   [390,844,47,34,0,34,'pageshow'],[844,390,0,21,47,21,'orientationchange'],
-  [390,844,47,34,0,81,'focus']
+  [390,844,47,34,0,81,'focus'],[390,844,0,0,0,34,'pageshow']
  ]){
   await resize([width,height,top,bottom,left]);
   await p.evaluate(({short,event})=>{
@@ -157,6 +195,10 @@ async function exercise(browser,locale){
  await p.locator('.sourceList').waitFor();
  await resize([320,568]);
  await fit('.sourceList .mainSwitch,#appDock button');
+ assert(await p.evaluate(()=>[...document.querySelectorAll('.sourceList .mainSwitch')].every(button=>{
+  const r=button.getBoundingClientRect();
+  return button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+ })),device+' Main switches must be tappable above the dock');
  await p.reload();await p.locator('.iphoneWelcome').waitFor();
  await tap('#searchBox');await keyboard(235,10);
  await fit('#searchBox,.iphoneWelcome button');
@@ -223,6 +265,45 @@ async function exercise(browser,locale){
   assert.equal(await p.locator('#stage').evaluate(el=>el.getBoundingClientRect().top),0)
  }
  await panWithKeyboard('#draft','#send');
+ // On some iOS versions the layout viewport, 100dvh and visual viewport
+ // all shrink together. There is no innerHeight - visualViewport.height.
+ async function resizedShell(width,height,top,bottom,side,visible,field,button){
+  await resize([width,height,top,bottom,side]);
+  await p.locator(field).focus();
+  await p.evaluate(({width,height,visible})=>{
+   const probe=document.querySelector('.iphoneInsets'),undo=[];
+   function override(target,key,value){
+    const descriptor=Object.getOwnPropertyDescriptor(target,key);
+    undo.push(()=>descriptor?Object.defineProperty(target,key,descriptor):delete target[key]);
+    Object.defineProperty(target,key,{value,configurable:true})
+   }
+   override(screen,'width',Math.min(width,height));override(screen,'height',Math.max(width,height));
+   override(window,'innerHeight',visible);override(visualViewport,'height',visible);
+   probe.style.height=visible+'px';probe.style.minHeight='0';
+   window.restoreShell=()=>{
+    undo.forEach(f=>f());delete window.restoreShell;
+    probe.style.removeProperty('height');probe.style.removeProperty('min-height');
+    window.dispatchEvent(new Event('pageshow'))
+   };
+   window.dispatchEvent(new Event('resize'))
+  },{width,height,visible});
+  await settle();
+  const distance=()=>p.locator(button).evaluate(el=>visualViewport.height-el.getBoundingClientRect().bottom);
+  const gap=await distance();
+  assert(gap>=0&&gap<18,device+' double inset above keyboard '+button+' '+gap);
+  await fit(field+','+button);
+  assert.equal(await p.locator('#stage[data-ime]').count(),1,device+' layout IME');
+  assert.equal(await p.locator('#stage.landscape').count(),width>height?1:0,device+' keyboard orientation');
+  await p.evaluate(()=>window.restoreShell());await settle();
+  assert.equal(await p.locator('#stage[data-ime]').count(),0,device+' closed IME');
+  const clearance=(await distance())-bottom;
+  assert(clearance>=-1&&clearance<18,device+' resting gap '+clearance);
+  assert(await p.locator(field).evaluate(el=>document.activeElement===el),device+' keyboard focus');
+  await p.locator(field).blur()
+ }
+ for(const dimensions of [[390,844,47,34,0,458],[375,812,44,34,0,350],[320,568,20,0,0,246],[844,390,0,21,47,157]])
+  await resizedShell(...dimensions,'#draft','#send');
+ await resize([402,874,59,34]);
  assert.equal(await p.locator('#draft').inputValue(),'Short test message');
  // Exercise the real photo review UI with a synthetic local contact and
  // generated blank image. Never submit the attachment.
@@ -242,6 +323,13 @@ async function exercise(browser,locale){
  await p.evaluate(()=>window.waUpload.cancel());
  await seed(p);
  await p.reload();await p.locator('#chatRows .contact').first().waitFor();
+ await p.evaluate(()=>genieDirect.open('direct-qa'));
+ await p.fill('.gdCompose textarea','טיוטה / Draft');
+ for(const dimensions of [[390,844,47,34,0,402],[844,390,0,21,47,165]])
+  await resizedShell(...dimensions,'.gdCompose textarea','.gdCompose button:last-child');
+ assert.equal(await p.locator('.gdCompose textarea').inputValue(),'טיוטה / Draft');
+ await p.evaluate(()=>document.querySelector('#genieDirect').close());
+ await p.locator('#genieDirect').waitFor({state:'detached'});
  // The opt-in prompt sits above conversations and should return when search ends.
  await p.evaluate(()=>{
   const offer=document.createElement('div');offer.id='waAlertOffer';

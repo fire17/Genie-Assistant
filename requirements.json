@@ -3633,19 +3633,19 @@
             },
             {
               "id": "R464",
-              "request": "Keep installed web apps current without Genie Link. Show available updates on launch and return, and let users repair and reopen without deleting the app, reconnecting accounts or losing local chats.",
-              "progress": 96,
+              "request": "Keep installed web apps current without Genie Link. Check on launch and return, apply verified updates automatically at a quiet inbox without a tap, show what changed once, and let users repair and reopen without deleting the app, reconnecting accounts or losing local chats.",
+              "progress": 97,
               "quality": "test",
               "priority": 0,
-              "note": "Chrome and WebKit covered both entry points and older clients. Reconnection replaces a stale offer, installation rechecks staged files and concurrent public downloads share one request. Synthetic WhatsApp history, drafts and settings survived repair and offline reopening. Verify an existing Home Screen installation."
+              "note": "Web 18 adds automatic activation and a one-time change notice. Chrome and WebKit covered an active draft, two windows, verified activation and offline reopening. Older clients may need a full close and reopen for the first transition. WebKit retained synthetic linked history, notes and preferences on both routes. Verify on an existing iPhone Home Screen installation."
             },
             {
               "id": "R444",
               "request": "Match Android on iPhone across features, appearance, interactions and reliability, including the shared inbox, conversation controls, real chats, notes and provider connections.",
-              "progress": 87,
+              "progress": 88,
               "quality": "test",
               "priority": 0,
-              "note": "The shared inbox, Calls history, Direct media and message search work in browser checks. Chrome and WebKit covered recovery of drafts, interrupted writes and file delivery. Verify physical iPhone suspension. Live calls, SMS, Meta sync, Google writes, local AI and native Android Direct interoperability remain open."
+              "note": "The installed page now uses the Android chat selector and exposes the shared Media & storage and Realtime controls. The web checks cover saved layout, touch, keyboard, language direction and editor state. See src/iphone/PARITY.md for the comparison and remaining device checks. Calls, SMS history, Meta sync, Google writes, native-equivalent local AI and Android Direct interoperability remain open."
             },
             {
               "id": "R445",
@@ -3698,10 +3698,10 @@
             {
               "id": "R449",
               "request": "Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens. Fill the bottom edge on iPhone in the browser and from the Home Screen, including after rotation and reopening. Keep controls clear of the home indicator.",
-              "progress": 96,
+              "progress": 97,
               "quality": "test",
               "priority": 0,
-              "note": "Separated the full-bleed backdrop from the usable dock edge after an iPhone Home Screen return. Packaged regression reproduced four untappable labels in a shortened layout and now passes in both directions with and without update banners, keyboard and safe areas. Verify rotation and resume on a real iPhone."
+              "note": "Keep the full backdrop separate from the tappable edge. Shared and Direct chats use one measurement when the visual viewport pans or the entire layout shrinks. Packaged tests cover both app entry points, focus and drafts, rotation, dock labels with and without the update banner, and the compact connection switches. Verify lock and resume, home indicator and keyboard clearance on physical iPhones."
             },
             {
               "id": "R450",

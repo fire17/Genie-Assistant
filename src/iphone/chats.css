@@ -32,6 +32,7 @@ html:not([data-genie-install]) body main #stage{
 #stage :is(#stripe,#voiceStrip){pointer-events:none}
 #stage[data-ime] :is(#voiceStrip,#stripe){transition:none!important}
 #stage #menu{top:calc(var(--content-top) + 52px);max-height:calc(100% - var(--content-top) - 66px);width:min(290px,90%)}
+#stage:not(.webWide) #glass.thread #menu{max-height:calc(var(--usable) - 74px)}
 #glass #contacts .iphoneWelcome{display:flex;flex-direction:column;gap:5px;align-items:center;text-align:center;padding:clamp(16px,9vh,96px) 12px 24px}
 #glass .iphoneWelcome .iphoneMark{display:grid;place-items:center;width:68px;height:68px;color:var(--ice);background:linear-gradient(145deg,#7efff829,#b992ff30);border-radius:23px;border:1px solid #bafeff24}
 #glass .iphoneMark svg{height:35px;width:35px}

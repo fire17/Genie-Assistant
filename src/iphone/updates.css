@@ -1,3 +1,14 @@
+#webUpdated{
+ position:fixed;z-index:10000;box-sizing:border-box;pointer-events:none;
+ top:calc(env(safe-area-inset-top,0px) + 9px);left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px);
+ width:min(440px,calc(100% - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px));margin:auto;
+ display:grid;gap:4px;padding:13px 17px;border-radius:20px;color:#f7fbff;
+ border:1px solid #b4fff244;background:linear-gradient(130deg,#19394d,#242444);
+ box-shadow:0 8px 28px #050b2060;text-align:start;font:450 14px/1.35 Heebo,-apple-system,system-ui,sans-serif
+}
+#webUpdated strong{color:#a5ffed;font-size:13px}
+#webUpdated b{font-size:16px}
+#webUpdated span{color:#d5e4f7}
 #releaseSheet .webRepair:not([hidden]){
  display:flex;align-items:center;gap:12px;justify-content:space-between;
  margin:0 1px 16px;padding:11px 13px;border-radius:18px;background:#0d1c3438

@@ -1048,23 +1048,30 @@
   });
   // Keep the composer above Safari’s visual keyboard, including when
   // focusing an input pans the visual viewport instead of resizing layout.
-  const current=dialog,viewport=window.visualViewport;
+  const current=dialog,viewport=window.visualViewport,shell=document.getElementById('stage');
   const fit=()=>{
-    const typing=viewport.scale===1&&innerHeight-viewport.height>65;
+    const layout=shell?.deviceLayout,box=layout?.viewport;
+    const typing=layout?.typing??(viewport.scale===1&&innerHeight-viewport.height>65);
+    const height=box?.height??viewport.height;
     const stream=current.querySelector('.gdStream');
     const anchored=stream&&stream.scrollHeight-stream.scrollTop-stream.clientHeight<45;
     current.toggleAttribute('data-ime',typing);
-    current.toggleAttribute('data-compact-ime',typing&&viewport.height<240);
-    current.style.setProperty('--gdY',viewport.offsetTop+'px');
-    current.style.setProperty('--gdH',viewport.height+'px');
+    current.toggleAttribute('data-compact-ime',typing&&height<240);
+    current.style.setProperty('--gdY',box||typing?(box?.y??viewport.offsetTop)+'px':'0px');
+    current.style.setProperty('--gdH',box||typing?height+'px':'100dvh');
+    if(box)for(const side of ['Top','Right','Bottom','Left'])
+     current.style.setProperty('--gd'+side,box[side.toLowerCase()]+'px');
     if(anchored)stream.scrollTop=stream.scrollHeight
   };
-  if(viewport){
+  if(shell?.deviceLayout){
+   shell.addEventListener('deviceviewport',fit);fit()
+  }else if(viewport){
    viewport.addEventListener('resize',fit);
    viewport.addEventListener('scroll',fit);
    fit()
   }
   dispose=()=>{
+   shell?.removeEventListener('deviceviewport',fit);
    viewport?.removeEventListener('resize',fit);viewport?.removeEventListener('scroll',fit);
    keepDraft();leaveRoom?.();leaveRoom=null;
    current.remove();

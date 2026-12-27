@@ -83,7 +83,8 @@
 #stage.webWide #glass #inbox:has(#exitChat:not([hidden])) .webControls{display:none}
 #stage.webWide #glass .webControls{display:flex;gap:6px;align-items:center;margin:9px 1px 4px}
 #stage.webWide #glass .webControls strong{margin-inline:3px auto;color:#cad6e9;font-size:14px;font-weight:600}
-#stage.webWide #glass .webControls #chatKinds{margin:0;height:32px;gap:6px;font-size:13px}
+#stage.webWide #glass .webControls .kindSlot{flex-basis:168px}
+#stage.webWide #glass .webControls #chatKinds{margin:0;font-size:13px}
 #stage.webWide #glass .webControls #sourceSettings{height:32px;width:32px}
 #stage.webWide #glass #inbox #sourceStrip{margin:0;height:41px}
 #stage.webWide #glass #inbox .filters{padding:10px 13px 9px;gap:6px}

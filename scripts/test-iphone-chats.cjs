@@ -10,6 +10,7 @@ async function routeApp(p){
  await p.route(/^https?:\/\//,r=>{
   const url=new URL(r.request().url());
   if(url.origin==='https://test.invalid'){
+   if(url.pathname==='/')return r.fulfill({contentType:'text/html',body:read('docs/index.html')});
    if(url.pathname==='/iphone/app.html')return r.fulfill({contentType:'text/html',body:html});
    if(url.pathname==='/iphone/app.css')return r.fulfill({contentType:'text/css',body:read('docs/iphone/app.css')})
   }

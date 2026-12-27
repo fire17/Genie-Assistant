@@ -1,4 +1,4 @@
-#stage .iosPeople{padding:12px 16px max(28px,env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain}
+#stage .iosPeople{padding:12px 16px 20px;overflow:auto;overscroll-behavior:contain}
 #stage .iosPeople>*{flex-shrink:0}
 #stage .iosPeopleNote{font-size:15px;line-height:1.45;margin:8px 4px 16px;color:var(--muted,#d0deee)}
 #stage .iosBookSearch{display:block;box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:12px 16px;border:1px solid #ffffff26;border-radius:20px;color:inherit;background:#0614296b;margin:18px 0 8px}

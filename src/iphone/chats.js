@@ -187,6 +187,9 @@ window.genieIphone=(()=>{
    ['settings',l('הרשאות והתראות','Permissions and notifications'),()=>window.geniePermissions.open()],
    ['updates',l('גרסאות ועדכונים','Releases'),()=>window.genieReleases.open()],
    searchAppearanceItem(),
+   ['people',l('בורר שיחות','Chat selector'),kindGlass.settings],
+   ['photo',mediaStorage.name(),mediaStorage.open],
+   realtimeOption(),
    ['people',l('אנשי קשר','Contacts'),()=>window.geniePeople.open()],
    ['bubble',l('ערוצים וחיבורים','Channels and connections'),channels],
    ...window.waChat.menuItems(),
@@ -211,24 +214,30 @@ window.genieIphone=(()=>{
    // reveal a focused field after we've already lifted it above the IME.
    // Leave pinch zoom and the nested history, editor and list scrolls alone.
    const unzoomed=v&&Math.abs(v.scale-1)<.001;
+   if(ios&&v&&!unzoomed&&last)return;
    if(ios&&unzoomed&&window.scrollY)window.scrollTo(0,0);
    const s=getComputedStyle(probe),inset=side=>parseFloat(s['padding'+side])||0;
    const left=inset('Left'),right=inset('Right'),top=inset('Top'),bottom=inset('Bottom');
    const wide=window.genieWide.enabled();
-   // WebKit can restore all three viewport measurements short by the
-   // safe insets. Only use screen dimensions for a full-width Home Screen
-   // app, in the current orientation, and only to recover that small gap.
+   // A Home Screen app can resume short by the safe insets, or resize
+   // *all* three measurements when the keyboard opens. Keep the original
+   // canvas and lift controls just once in either viewport model.
    const fixed=ios&&unzoomed?probe.getBoundingClientRect():null;
    const viewportHeight=Math.max(innerHeight,unzoomed?v.height:0,fixed?.height||0);
+   const threshold=Math.max(55,top+bottom+1);
    let screenHeight=viewportHeight;
-   if(fixed&&!wide&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches)){
+   if(fixed&&!wide&&window.genieInstall.standalone()){
     const full=screen.width===innerWidth?screen.height:screen.height===innerWidth?screen.width:0;
-    if(full>viewportHeight&&full-viewportHeight<=top+bottom+1)screenHeight=full
+    const editing=document.activeElement?.matches('textarea:read-write,input:read-write,[contenteditable=true]');
+    // Only infer a resized keyboard on a full-width phone. A short iPad
+    // window may be intentional. Ignore stale portrait heights on rotation.
+    if(full&&Math.min(innerWidth,full)<500&&(editing||full-viewportHeight<=threshold))screenHeight=full;
+    else if(full>viewportHeight&&full-viewportHeight<=top+bottom+1)screenHeight=full
    }
    const width=innerWidth-left-right,landscape=!wide&&innerWidth>screenHeight;
    const ratio=wide?1:landscape?Math.min(1,width/W):Math.min(1.18,width/W);
    if(ratio<=0)return;
-   const typing=!!unzoomed&&viewportHeight-v.height>Math.max(55,top+bottom+1);
+   const typing=!!unzoomed&&v.height>0&&screenHeight-v.height>threshold;
    // Measure the fixed origin independently of the stage's previous offset.
    const pan=typing?Math.max(0,Math.min(v.offsetTop,screenHeight-v.height)):0;
    const y=pan-(fixed?.top||0);
@@ -238,9 +247,9 @@ window.genieIphone=(()=>{
    const layout=fixed&&!wide?Math.min(screenHeight,document.documentElement.clientHeight||screenHeight):screenHeight;
    // A transient visual-only obstruction can shorten the visible area.
    // Respect that edge without counting an already excluded inset twice.
-   const visible=fixed&&!wide&&screenHeight===viewportHeight?v.height+v.offsetTop:layout;
+   const visible=fixed&&!wide&&screenHeight===viewportHeight&&v.height>0?v.height+v.offsetTop:layout;
    const edge=typing?v.height:Math.min(layout-bottom,visible);
-   const signature=[innerWidth,screenHeight,top,bottom,left,right,y,edge,typing].join('/');
+   const signature=[innerWidth,screenHeight,top,bottom,left,right,y,edge,typing,wide].join('/');
    if(signature===last)return;
    last=signature;
    const pinHistory=stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
@@ -254,7 +263,8 @@ window.genieIphone=(()=>{
    };
    for(const [key,value] of Object.entries(values))stage.style.setProperty(key,value+'px');
    stage.style.setProperty('--ratio',ratio);
-   stage.deviceLayout={height,head,foot,typing,dock,ratio,landscape,width:width/ratio};
+   stage.deviceLayout={height,head,foot,typing,dock,ratio,landscape,width:width/ratio,
+    viewport:{y,height:typing?v.height:screenHeight,top,bottom:typing?0:screenHeight-edge,left,right}};
    window.genieWide.apply(wide);
    stage.classList.toggle('landscape',landscape);stage.toggleAttribute('data-ime',typing);
    stage.dispatchEvent(new CustomEvent('deviceviewport',{detail:{pinHistory}}))
@@ -300,7 +310,7 @@ window.genieIphone=(()=>{
  function openAlert(kind,jid){
   // Keep unfinished work in place, including active media and modal editors.
   if(document.hidden||voiceNote||previewURL||replyTarget||dictate?.on||glass.dataset.picking||
-   !chatInfo.hidden||glass.inert||stage.matches('[data-wa-screen],[data-peer],[data-setup],[data-ringing]')||
+   !chatInfo.hidden||glass.inert||stage.matches('[data-wa-screen],[data-peer],[data-setup],[data-ringing],[data-line-surface]')||
    document.querySelector('dialog[open]')||by('send').getAttribute('aria-busy')==='true'||
    ['waUpload','agentPanel','chatActions'].some(id=>by(id)?.hidden===false))return false;
   if(kind==='direct'){
@@ -323,7 +333,7 @@ window.genieIphone=(()=>{
   return formatLinkedPreview(el,text)?el.textContent:text
  }
  return {start,decorate,calls,saveDesk,saveNotes,draftChanged,openAlert,plainPreview,formatLinkedPreview,
-  readyToUpdate:()=>!draftTimer&&!pending.size&&!writes&&window.GenieWhatsApp?.readyToUpdate?.()!==false,
+  readyToUpdate:()=>!stage.hasAttribute('data-line-surface')&&!draftTimer&&!pending.size&&!writes&&window.GenieWhatsApp?.readyToUpdate?.()!==false,
   keepFile,pickPhoto:(url,file)=>{photo=file?{url,file}:null},
   keepPhoto(id,url){if(photo?.url===url)keepFile(id,photo.file);photo=null}
  }

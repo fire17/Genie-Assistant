@@ -1,5 +1,5 @@
-// The release index is a freshness hint only. Only the scoped worker can
-// offer a verified build, and only the user's tap can interrupt an open app.
+// The public index is only a hint. Only the scoped worker can offer a verified
+// build. Activate at a quiet inbox and check again before replacing a page.
 ;(()=>{
  const current=releaseNotes[0].version,page='/*WEB_PAGE*/',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
@@ -13,7 +13,9 @@
    else localStorage.setItem(lastKey,String(current))
   }
  }catch{}
- const state={current,previous:prior,installed:current,whatsNew:prior&&prior<current?current:0};
+ const state={current,previous:prior,installed:current,whatsNew:0};
+ let news=prior>0&&prior<current,autoTimer,quietAfter=0,retryAfter=0;
+ const reloadKey=lastKey+'.activating';
  lineArt.updates='M5 6a9 9 0 1 1-2 8M5 2v5H1M12 7v10m-4-4 4 4 4-4';
  const sw=navigator.serviceWorker,tracked=new WeakSet();
  let reg,offer,checking,applying=false,repairing=false,checked=0,timer,revision=0,failed=false;
@@ -22,6 +24,7 @@
   Object.assign(state,next);ui.update(state)
  }
  function read(){
+  news=false;
   state.whatsNew=0;
   try{localStorage.setItem(lastKey,String(current))}catch{}
  }
@@ -47,10 +50,54 @@
    (chatInfo.hidden||!!by('releaseSheet'))&&window.genieIphone?.readyToUpdate()
  }
  const blocked=()=>notice(inboxLabel('סיימו את הפעולה וחזרו לרשימת השיחות כדי לעדכן','Finish the current task and return to the inbox to update.'));
+ function home(){
+  const gate=stage.dataset.waScreen;
+  return idle()&&chatInfo.hidden&&menu.hidden&&!document.body.hasAttribute('data-web-modal')&&
+   !stage.matches('[data-dock-ime],[data-line-surface],[data-call-strip]')&&
+   !document.activeElement?.matches('input,textarea,select,[contenteditable=true]')&&
+   (gate==='welcome'||!gate&&mode==='inbox'&&tab==='chat'&&!glass.inert&&!by('inbox').inert&&
+    !search.value&&by('chatActions').hidden&&by('floatLayer').hidden&&by('gcLayer').hidden)
+ }
+ function announce(){
+  const note=releaseNotes[0],lang=stage.dir==='rtl'?'he':'en';
+  const card=node('aside');card.id='webUpdated';card.dir=stage.dir;
+  card.setAttribute('role','status');card.setAttribute('aria-atomic','true');
+  document.body.append(card);
+  card.append(node('strong','',inboxLabel('ג׳יני התעדכנה','Genie updated')+' · Genie Web '+current),
+   node('b','',note.title[lang]),node('span','',note.changes[lang][0]));
+  read();
+  const close=()=>{card.remove();document.removeEventListener('pointerdown',close,true)};
+  document.addEventListener('pointerdown',close,true);setTimeout(close,9500)
+ }
+ // Never reload repeatedly if the browser restored an obsolete cached page.
+ function reload(build,auto){
+  if(auto){
+   try{
+    const key=page+'/'+build;
+    if(sessionStorage.getItem(reloadKey)===key)return;
+    sessionStorage.setItem(reloadKey,key)
+   }catch{return}
+  }
+  location.reload()
+ }
+ function scheduleAuto(delay=1400){
+  clearTimeout(autoTimer);
+  if(document.hidden||(!offer&&!news))return;
+  autoTimer=setTimeout(()=>{
+   if(document.hidden)return;
+   if(!home()||checking||repairing||applying||Date.now()<quietAfter)return scheduleAuto(1700);
+   if(!offer){if(news)announce();return}
+   if(Date.now()<retryAfter)return scheduleAuto(retryAfter-Date.now());
+   install(true).catch(()=>change({phase:'error'})).finally(()=>scheduleAuto(5000))
+  },delay)
+ }
+ function interaction(){quietAfter=Date.now()+1800}
+ for(const event of ['pointerdown','keydown','input','wheel'])document.addEventListener(event,interaction,{passive:true,capture:true});
  function ready(worker,data){
   if(!Number.isSafeInteger(data?.release)||data.release<current||!data.build)throw Error('Unexpected update');
   offer={worker,build:data.build,release:data.release};
-  change({phase:'available',available:data.release,check:'current'})
+  change({phase:'available',available:data.release,check:'current'});
+  scheduleAuto()
  }
  async function observe(index,queried,response){
   if(applying||!reg)return;
@@ -161,15 +208,17 @@
  }
  function wake(event){
   clearTimeout(timer);
+  scheduleAuto();
   if(document.hidden||!checked)return;
   if(event?.type==='online'||event?.persisted||Date.now()-checked>3000)check(false);
   else schedule()
  }
- async function install(){
+ async function install(auto=false){
   if(applying||repairing||!offer)return;
-  if(!idle())return blocked();
+  const safe=()=>auto?home()&&Date.now()>=quietAfter:idle();
+  if(!safe())return auto?undefined:blocked();
   const {worker,build}=offer;
-  if(worker===reg.active&&worker.state==='activated'){location.reload();return}
+  if(worker===reg.active&&worker.state==='activated'){reload(build,auto);return}
   if(worker!==reg.waiting)return check();
   applying=true;change({phase:'installing'});
   let timeout;
@@ -181,7 +230,7 @@
   const onChange=()=>{
    if(!applying||sw.controller!==worker||worker.state!=='activated')return;
    finish();
-   if(idle()){location.reload();return}
+   if(safe()){reload(build,auto);return}
    change({phase:'available',check:'busy'});
    notice(inboxLabel('העדכון יופיע בפתיחה הבאה','The update will appear next time you open Genie.'))
   };
@@ -193,13 +242,14 @@
    if(!result.ok){
     if(result.busy){
      finish();change({phase:'available'});
+     if(auto){retryAfter=Date.now()+6000;return}
      return notice(inboxLabel('סגרו חלונות נוספים של ג׳יני ונסו שוב','Close other Genie windows and try again.'))
     }
     throw Error()
    }
    timeout=setTimeout(()=>{finish();change({phase:'error'})},20000);
    onChange()
-  }catch{if(applying){finish();change({phase:'error'})}}
+  }catch{if(applying){finish();retryAfter=Date.now()+30000;change({phase:'error'})}}
  }
  async function repair(){
   if(checking||applying||repairing)return;
@@ -240,9 +290,10 @@
    feedback==='done'?label('התיקון הושלם. אפשר לפתוח את ג׳יני מחדש.','Repair complete. Reopen Genie when ready.'):
    label('אם משהו חסר, נרענן רק את קובצי האפליקציה. השיחות והחיבורים יישמרו.','Missing something? Refresh only app files. Keep your chats and connections.')
  }
- window.genieWebRelease={check,install,read,render};
+ window.genieWebRelease={check,install:()=>install(),read,render};
  ui.mountOffer(by('waGate').querySelector('.waShell'),()=>{});
  change({});
+ scheduleAuto(650);
  if(!sw||!window.genieWebRegistration)return change({check:'offline'});
  bounded(window.genieWebRegistration).then(registration=>{
   if(registration)bind(registration);

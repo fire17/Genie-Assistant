@@ -111,9 +111,9 @@ const server=createServer((req,res)=>{
  await banner.locator('bdi').filter({hasText:'Genie Web '+latest.release}).waitFor({timeout:12000});
  assert.equal(await p.locator('#releaseGate').count(),0);
  assert.equal(await p.evaluate(()=>localStorage.preserved),'yes');
-  await banner.tap();await p.locator('#releaseGate #releaseInstall').tap();
-  await p.locator('#releaseSheet[data-fresh]').waitFor();
- assert((await p.locator('#releaseSheet .releaseCurrent').innerText()).includes('Genie Web '+latest.release));
+ await p.locator('#webUpdated').waitFor({timeout:18000});
+ assert((await p.locator('#webUpdated').innerText()).includes('Genie Web '+latest.release));
+ assert.equal(await p.locator('#releaseSheet').count(),0);
   assert.equal(await p.evaluate(()=>localStorage.preserved),'yes');
   assert.deepEqual(errors,[]);
  console.log(useWebKit?'WebKit':'Chrome','startup, failed repair, safe reopen, resume, stale CDN and superseded welcome update passed')

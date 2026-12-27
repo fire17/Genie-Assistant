@@ -1,5 +1,13 @@
 [
   {
+    "version": 18,
+    "title": {"he":"עדכונים אוטומטיים ושיפור התצוגה באייפון","en":"Automatic updates and a better iPhone layout"},
+    "changes": {
+      "he":["העדכונים מותקנים כשהתיבה פנויה. שורת הכתיבה נצמדת למקלדת והלשוניות נשארות נגישות.","בתפריט נוספו בורר שיחות, מדיה ואחסון ועיצוב בזמן אמת."],
+      "en":["Updates install when the inbox is idle. The composer stays above the keyboard and tabs stay within reach.","Find Chat selector, Media & storage and Realtime in the menu."]
+    }
+  },
+  {
     "version": 17,
     "title": {"he": "ניסוי Codex במכשיר", "en": "On-device Codex preview"},
     "changes": {

@@ -169,7 +169,7 @@ window.genieInstall = (() => {
 
     render();
   }
-  return {shouldShow, show};
+  return {standalone, shouldShow, show};
 })();
 
 ;
@@ -2487,23 +2487,30 @@ window.genieWaPush=(()=>{
   });
   // Keep the composer above Safari’s visual keyboard, including when
   // focusing an input pans the visual viewport instead of resizing layout.
-  const current=dialog,viewport=window.visualViewport;
+  const current=dialog,viewport=window.visualViewport,shell=document.getElementById('stage');
   const fit=()=>{
-    const typing=viewport.scale===1&&innerHeight-viewport.height>65;
+    const layout=shell?.deviceLayout,box=layout?.viewport;
+    const typing=layout?.typing??(viewport.scale===1&&innerHeight-viewport.height>65);
+    const height=box?.height??viewport.height;
     const stream=current.querySelector('.gdStream');
     const anchored=stream&&stream.scrollHeight-stream.scrollTop-stream.clientHeight<45;
     current.toggleAttribute('data-ime',typing);
-    current.toggleAttribute('data-compact-ime',typing&&viewport.height<240);
-    current.style.setProperty('--gdY',viewport.offsetTop+'px');
-    current.style.setProperty('--gdH',viewport.height+'px');
+    current.toggleAttribute('data-compact-ime',typing&&height<240);
+    current.style.setProperty('--gdY',box||typing?(box?.y??viewport.offsetTop)+'px':'0px');
+    current.style.setProperty('--gdH',box||typing?height+'px':'100dvh');
+    if(box)for(const side of ['Top','Right','Bottom','Left'])
+     current.style.setProperty('--gd'+side,box[side.toLowerCase()]+'px');
     if(anchored)stream.scrollTop=stream.scrollHeight
   };
-  if(viewport){
+  if(shell?.deviceLayout){
+   shell.addEventListener('deviceviewport',fit);fit()
+  }else if(viewport){
    viewport.addEventListener('resize',fit);
    viewport.addEventListener('scroll',fit);
    fit()
   }
   dispose=()=>{
+   shell?.removeEventListener('deviceviewport',fit);
    viewport?.removeEventListener('resize',fit);viewport?.removeEventListener('scroll',fit);
    keepDraft();leaveRoom?.();leaveRoom=null;
    current.remove();
@@ -3304,7 +3311,7 @@ window.genieWaPush=(()=>{
        <span class="magicBurst" aria-hidden="true" data-visual-key="v_2a62c453ada341b5ef2c"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
       </button>
       <button id="dailyKey" hidden data-i="agents" class="icon mini" aria-label="פעולות מהירות עם ג׳יני"></button>
-      <button id="chatKinds" aria-haspopup="menu" aria-controls="menu" aria-expanded="false" aria-label="שיחות עם אנשים וסוכנים"></button>
+      <div class="kindSlot"><div id="chatKinds" role="group"></div></div>
       <button id="sourceSettings" class="icon" aria-label="עריכת הראשי והחיבורים" aria-controls="chatInfo" hidden></button>
       <button data-i="more" class="icon" id="inboxMore" aria-label="אפשרויות" aria-expanded="false"></button>
      </div>
@@ -6110,7 +6117,297 @@ function syncKindTitle(button){
 }
 // The Android pack installs its continuous gesture control here. Other
 // hosts retain their menu while sharing selection, filters and counts.
-const kindGlass=null;
+// Lives in the signed page. Only a committed gesture changes the actual
+// audience. The shared inbox still owns its source, scroll and saved view.
+function makeInboxGlass(){
+ const bar=chatKinds,slot=bar.parentElement,lens=node('i','kindLens'),key='genie.inbox.selector';
+ const prefs=localRead(key,null),l=inboxLabel,rtl=()=>stage.dir==='rtl';
+ let layout=['open','compact'].includes(prefs?.layout)?prefs.layout:'auto';
+ let edge=['left','center','right'].includes(prefs?.edge)?prefs.edge:'auto';
+ let labels=prefs?.labels===true,expanded=layout==='open',selected=kindKeys.indexOf(chatKind);
+ // Use the physical titlebar centre when it fits, then clamp to the
+ // space between the other controls (notably in landscape).
+ let midpoint=96;
+ // Only the signed renderer translates the named preview values to coordinates.
+ // No remote frame writes the permanent alignment preference.
+ const gaps=new Map([['near',0],['small',8],['wide',30],['far',44]]);
+ const preview=()=>glass.getAttribute('data-rt-selectorgap');
+ let gap=preview();
+ const placement=(base=gap)=>base==='center'?'center':gaps.has(base)?'auto':edge;
+ const readShift=()=>Number(glass.getAttribute('data-rt-shift'))||0;
+ let shift=readShift();
+ function anchor(width,base){
+  const free=Math.max(0,available-width);
+  const align=placement(base);
+  if(align==='center')return Math.min(free,Math.max(0,midpoint-width/2));
+  if(align==='auto'){
+   const inset=Math.min(gaps.get(base)??18,free/2);
+   return rtl()?free-inset:inset
+  }
+  return align==='right'?free:0
+ }
+ // Store the fine adjustment relative to the chosen anchor. Clamp every
+ // frame as the selector opens, rotates or changes size. No invisible overshoot.
+ function bounded(width,base,n){
+  const x=anchor(width,base),free=Math.max(0,available-width);
+  return Math.min(256,Math.floor(free-x),Math.max(-256,Math.ceil(-x),n))
+ }
+ function offset(width){
+  return anchor(width,gap)+bounded(width,gap,shift)
+ }
+ function nudge(base,n,delta){
+  const width=expanded?total:widths[selected]+6;
+  return bounded(width,base,bounded(width,base,n)+delta)
+ }
+ const clamp=x=>Math.min(1,Math.max(0,x)),ease=t=>t*t*(3-2*t);
+ const px=x=>x+'px',index=()=>kindKeys.indexOf(chatKind);
+ let frame=0,drag=null,ignoreClick=false,lastLocale;
+ lens.setAttribute('aria-hidden','true');bar.append(lens,...kindButtons);
+ const hintBox=node('span','kindHint'),base=node('span'),withWord=node('span'),tail=node('span');
+ const words=[node('span'),node('span')];
+ hintBox.setAttribute('aria-hidden','true');tail.append(...words);
+ hintBox.append(base,withWord,tail);search.after(hintBox);
+ function hint(enabled){
+  hintBox.hidden=!enabled;
+  if(!enabled)return;
+  const prefix=l('חיפוש בשיחות','Search chats'),withText=l('עם','with');
+  const terms=[l('אנשים','people'),l('סוכנים','agents')];
+  if(base.textContent!==prefix){
+   base.textContent=prefix;withWord.textContent=withText;
+   words.forEach((word,i)=>word.textContent=terms[i])
+  }
+  search.placeholder=chatKind==='both'?prefix:prefix+' '+withText+' '+terms[index()-1]
+ }
+ // Fixed words have no animation. The two endings occupy the same grid cell.
+ function crossfade(a,b,t){
+  const departing=1-ease(clamp(t/.47)),arriving=ease(clamp((t-.25)/.65));
+  const opacity=(was,is)=>was&&is?1:was?departing:is?arriving:0;
+  withWord.style.opacity=opacity(a,b);
+  words.forEach((word,i)=>word.style.opacity=opacity(a===i+1,b===i+1))
+ }
+ let available=192,widths,left,total;
+ function measure(){
+  const rect=slot.getBoundingClientRect(),header=slot.parentElement.getBoundingClientRect();
+  if(rect.width)midpoint=(header.left+header.width/2-rect.left)*available/rect.width;
+  const room=Math.min(available,labels?222:168);
+  const first=labels?Math.max(40,(room-6)*.23):Math.min(68,room-90);
+  const rest=(room-6-first)/2;
+  widths=[first,rest,rest];total=room;
+  left=rtl()?[room-3-first,3+rest,3]:[3,3+first,3+first+rest];
+  bar.toggleAttribute('data-labels',labels);
+  bar.toggleAttribute('data-tight',room<194)
+ }
+ function gleam(el,dir,t){
+  el.style.setProperty('--sweep',dir*(150*t-75)+'%');
+  el.style.setProperty('--shine',dir&&!reduced.matches&&t>0&&t<1 ? .82*Math.sin(t*Math.PI)**1.25 : 0)
+ }
+ // openness runs from 0 to 1. The rail gleam follows the moving edge,
+ // and the lens gleam follows physical travel even across the wrap point.
+ function paint(a,b,t,openness,swipe=0,shift=0,x=null){
+  const wave=Math.sin(t*Math.PI),delta=left[b]-left[a],wrap=swipe&&Math.sign(delta)!==swipe;
+  const w=widths[a]+(widths[b]-widths[a])*t;
+  const width=w+6+(total-w-6)*openness;
+  const bend=openness*wave*wave*(swipe?4:Math.abs(delta)*.14);
+  bar.style.width=px(width);bar.style.left=px(x??offset(width));
+  bar.style.setProperty('--track',ease(openness));
+  lens.style.left=px(3+(left[a]+delta*t-3)*openness-bend/2);
+  lens.style.width=px(w+bend);
+  lens.style.transform='scaleY('+(1+(reduced.matches?0:.065*wave+.04*Math.sin(Math.PI*openness)))+')';
+  const sweep=wrap&&openness===1;
+  // Centred glass opens in both directions. A drag always follows
+  // the finger, including a swipe across the last/first boundary.
+  bar.toggleAttribute('data-split',!sweep&&placement()==='center'&&openness>0&&openness<1);
+  const towardLeft=placement()==='right'||placement()==='auto'&&rtl();
+  gleam(bar,sweep?swipe:towardLeft?-1:1,sweep?t:openness);
+  gleam(lens,sweep?0:shift||swipe||Math.sign(delta),t);
+  kindButtons.forEach((button,k)=>{
+   const origin=(width-widths[k])/2;
+   const phase=k===a?t:t-1;
+   const shown=a===b?Number(k===a):k===a?1-t:k===b?t:0;
+   button.style.width=px(widths[k]);button.style.left=px(origin+(left[k]-origin)*openness);
+   button.style.opacity=shown+(1-shown)*ease(clamp(openness*1.45));
+   button.style.transform='translateX('+px((1-openness)*swipe*phase*28)+') scale('+
+    (1-(1-shown)*(1-openness)*.15)+')'
+  });
+  crossfade(a,b,t)
+ }
+ function rest(){
+  cancelAnimationFrame(frame);frame=0;
+  paint(selected,selected,1,Number(expanded))
+ }
+ function animate(duration,fn){
+  cancelAnimationFrame(frame);
+  if(reduced.matches)return rest();
+  const start=performance.now();
+  function tick(now){
+   const t=clamp((now-start)/duration);
+   if(t===1)return rest();
+   fn(t);frame=requestAnimationFrame(tick)
+  }
+  tick(start)
+ }
+ function sync(){
+  bar.dataset.kind=chatKind;bar.setAttribute('aria-expanded',String(expanded));
+  bar.setAttribute('role',expanded?'radiogroup':'group');
+  kindButtons.forEach((b,k)=>{
+   const current=k===selected;
+   b.disabled=!current&&!expanded;b.tabIndex=current?0:-1;
+   b.setAttribute('aria-hidden',String(b.disabled));
+   if(expanded){b.setAttribute('role','radio');b.setAttribute('aria-checked',String(current));b.removeAttribute('aria-expanded')}
+   else{
+    b.removeAttribute('role');b.removeAttribute('aria-checked');
+    if(layout==='auto')b.setAttribute('aria-expanded','false');else b.removeAttribute('aria-expanded')
+   }
+  })
+ }
+ function open(value,focus=false){
+  if(expanded===value)return;
+  expanded=value;sync();
+  if(focus)kindButtons[selected].focus({preventScroll:true});
+  animate(345,t=>paint(selected,selected,1,value?ease(t):1-ease(t)))
+ }
+ function back(){
+  if(layout!=='auto'||!expanded)return false;
+  open(false);return true
+ }
+ function render(names,group){
+  const changed=lastLocale!==stage.dir;
+  if(changed){
+   lastLocale=stage.dir;bar.setAttribute('aria-label',group);
+   kindButtons.forEach((button,k)=>{
+    const type=kindKeys[k];button.setAttribute('aria-label',names[type]);
+    button.replaceChildren(...(k?[iconEl(type)]:[iconEl('people'),iconEl('agents')]),
+     node('b','',k?names[type]:l('יחד','Both')));
+    syncKindTitle(button)
+   });
+   measure()
+  }
+  if(changed||index()!==selected){
+   drag=null;selected=index();sync();rest()
+  }
+  bar.title=kindButtons[selected].title
+ }
+ function select(b){
+  const focused=bar.contains(document.activeElement);
+  selected=b;selectChatKind(kindKeys[b],true);selected=index();sync();
+  if(focused)kindButtons[selected].focus({preventScroll:true})
+ }
+ function choose(b){
+  const a=selected;
+  if(layout==='auto'&&!expanded)return open(true,true);
+  if(layout==='compact')return settle({dir:rtl()?-1:1,progress:0},true);
+  if(layout==='auto')expanded=false;
+  select(b);
+  if(a===b){if(!expanded)animate(330,t=>paint(a,a,1,1-ease(t)));else rest();return}
+  animate(expanded?350:675,t=>{
+   const slide=ease(clamp(t*(expanded?1:2)));
+   paint(a,b,slide,expanded?1:1-ease(clamp(t*2-1)))
+  })
+ }
+ const neighbor=(a,d)=>(a+(rtl()?-d:d)+3)%3;
+ function settle(d,commit){
+  const a=selected,b=neighbor(a,d.dir);
+  if(commit)select(b);
+  animate(commit?245:170,t=>paint(a,b,d.progress+((commit?1:0)-d.progress)*(1-(1-t)**3),Number(expanded),d.dir))
+ }
+ kindButtons.forEach((b,k)=>b.onclick=e=>{
+  if(ignoreClick&&e.detail){ignoreClick=false;return}
+  choose(k)
+ });
+ // While folding, the finger can land in the gap between moving buttons.
+ bar.onclick=e=>{
+  if(e.target!==bar||ignoreClick)return;
+  if(!expanded)choose(selected);else rest()
+ };
+ bar.onkeydown=e=>{
+  if(e.key==='Escape'&&back()){e.preventDefault();e.stopPropagation();return}
+  const dir={ArrowLeft:-1,ArrowRight:1}[e.key];
+  const vertical={ArrowDown:1,ArrowUp:-1,Home:0,End:0};
+  if(!dir&&!(e.key in vertical))return;
+  e.preventDefault();e.stopPropagation();
+  if(dir)return settle({dir,progress:0},true);
+  if(!expanded&&layout==='auto')return open(true,true);
+  const i=kindButtons.indexOf(e.target);
+  const next=e.key==='Home'?0:e.key==='End'?2:(i+vertical[e.key]+3)%3;
+  if(expanded)kindButtons[next].focus({preventScroll:true});
+  else {select(next);rest()}
+ };
+ bar.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  // Freeze the hit geometry under the finger. Snapping to the final
+  // width here would send a second tap during folding to the parent.
+  cancelAnimationFrame(frame);frame=0;
+  ignoreClick=false;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:performance.now(),dir:0,
+   distance:Math.min(72,Math.max(44,bar.getBoundingClientRect().width*.70))}
+ };
+ bar.onpointermove=e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const dx=e.clientX-drag.x,y=Math.abs(e.clientY-drag.y),x=Math.abs(dx);
+  if(!drag.dir){
+   if(y>8&&y>x){drag=null;ignoreClick=true;rest();return}
+   if(x<6||x<y*1.16)return;
+   ignoreClick=true;bar.setPointerCapture(e.pointerId)
+  }
+  drag.dir=Math.sign(dx)||drag.dir;drag.progress=clamp((x-4)/drag.distance);
+  if(!reduced.matches)paint(selected,neighbor(selected,drag.dir),drag.progress,Number(expanded),drag.dir)
+ };
+ function finish(e,cancel){
+  if(!drag||e.pointerId!==drag.id)return;
+  const d=drag;drag=null;
+  if(!d.dir){if(cancel)rest();return}
+  const length=Math.abs(e.clientX-d.x);
+  settle(d,!cancel&&(length>=23||(length>=13&&length/(performance.now()-d.start)>.32)))
+ }
+ bar.onpointerup=e=>finish(e,false);
+ bar.onpointercancel=bar.onlostpointercapture=e=>{if(e.type==='pointercancel'||e.target===bar)finish(e,true)};
+ document.addEventListener('pointerdown',e=>{if(expanded&&!bar.contains(e.target))back()},true);
+ bar.addEventListener('focusout',e=>{if(e.relatedTarget&&!bar.contains(e.relatedTarget))back()});
+ const resize=new ResizeObserver(()=>{
+  if(slot.offsetWidth<132)return;
+  available=slot.offsetWidth;measure();rest()
+ });
+ resize.observe(slot);resize.observe(slot.parentElement);
+ function realign(fine=false){
+  if(drag)return;
+  const from=parseFloat(bar.style.left),to=offset(parseFloat(bar.style.width));
+  if(!Number.isFinite(from+to)||Math.abs(to-from)<.1)return;
+  animate(fine?72:290,t=>paint(selected,selected,t,Number(expanded),0,Math.sign(to-from),from+(to-from)*ease(t)))
+ }
+ new MutationObserver(()=>{
+  const next=preview(),n=readShift(),fine=next===gap;
+  if(!fine||n!==shift){gap=next;shift=n;realign(fine)}
+ }).observe(glass,{attributes:true,attributeFilter:['data-rt-selectorgap','data-rt-shift']});
+ function settings(){
+  const trigger=by('inboxMore');
+  function group(title,choices,value,change){
+   const row=node('div','kindGroup'),options=node('div');
+   row.append(node('strong','',title),options);
+   options.setAttribute('role','group');options.setAttribute('aria-label',title);
+   for(const [v,text] of choices){
+    const button=btn(text,'',()=>{
+     change(v);
+     try{localStorage.setItem(key,JSON.stringify({layout,labels,edge}))}catch{}
+     for(const b of options.children)b.setAttribute('aria-pressed',String(b===button))
+    });
+    button.setAttribute('aria-pressed',String(value===v));options.append(button)
+   }
+   return row
+  }
+  popMenu(trigger,[
+   group(l('תצוגה','Appearance'),[[false,l('סמלים','Icons')],[true,l('עם טקסט','With text')]],labels,v=>{labels=v;measure();rest()}),
+   group(l('מצב הבורר','Selector mode'),[['auto',l('משתנה','Auto')],['compact',l('מכווץ','Compact')],['open',l('פתוח','Open')]],layout,v=>{
+    layout=v;open(v==='open');sync()
+   }),
+   group(l('עיגון','Alignment'),[['left',l('שמאל','Left')],['center',l('מרכז','Center')],['right',l('ימין','Right')],['auto',l('לפי שפה','Auto')]],edge,v=>{
+    edge=v;realign()
+   })
+  ])
+ }
+ return {render,back,hint,settings,nudge}
+}
+
+const kindGlass=makeInboxGlass();
 function renderChatKind(){
  const en=stage.dir==='ltr';
  const labels=en?{both:'People and agents',people:'People',agents:'Agents'}:{both:'אנשים וסוכנים',people:'אנשים',agents:'סוכנים'};
@@ -15925,7 +16222,7 @@ function showRecordings(){}
 const composer=by('composeArea'),chatInfo=by('chatInfo');
 // At rest the line is centered in the 42-unit gap above the 46-unit
 // message row. The tabs replace that row and share its navigation clearance.
-const threadGap=21,threadBottom=foot=>stage.deviceLayout?.landscape?foot+5:Math.max(31,foot+7);
+const threadGap=21,threadBottom=foot=>stage.deviceLayout?.landscape?foot+5:foot+7;
 const emptyThreadLine=(height,foot)=>height-threadBottom(foot)-46-threadGap;
 // Leave room for the active waveform and the whole touch target above the IME.
 const keyboardDock=edge=>Math.max(threadGap,edge-32);
@@ -16972,7 +17269,7 @@ if(request.has('messages'))requestAnimationFrame(()=>requestAnimationFrame(()=>{
  openMessages();const id=request.get('messages');if(id)jumpChat(id)
 }));
 
-const releaseNotes=[{"version":17,"title":{"he":"ניסוי Codex במכשיר","en":"On-device Codex preview"},"changes":{"he":["במכשירים תומכים אפשר להריץ את Codex ב־Linux דרך הדפדפן. הניסוי דורש מקור קבצים ושרת רשת מהימנים.","אפשר לשמור כמה חיבורים ולבחור ביניהם. השיחה והכניסה זמניות."],"en":["On compatible devices, try Codex in browser Linux with a trusted asset source and network relay.","Save several routes and choose one per session. Sign-in and chats are temporary."]}},{"version":16,"title":{"he":"אנשי הקשר שלך בג׳יני","en":"Your contacts in Genie"},"changes":{"he":["ייבוא כרטיסי קשר עם תצוגה מקדימה ובחירת מספר לכל פעולה.","באייפון אפשר לפתוח את Messages ולאשר שם את השליחה. תיבת ההודעות נשארת ב־Messages."],"en":["Review and save selected vCards, search by name or number and pick a line.","On iPhone, open Messages to confirm a text. Your inbox stays in Messages."]}},{"version":15,"title":{"he":"ממשיכים להקליד אחרי שליחה","en":"Keep typing after Send"},"changes":{"he":["אחרי שליחה אפשר להמשיך להקליד מיד. אישור מאוחר לא מזיז את הסמן בטיוטה הבאה.","גופן ההקלדה תואם לגופן ההודעות בשיחות עם אנשים ועם סוכנים, בעברית ובאנגלית."],"en":["Start the next message immediately. A late delivery update keeps the cursor in place in your new draft.","Typed text matches the messages in personal, group and agent chats in both Hebrew and English."]}},{"version":14,"title":{"he":"כותרת נקייה יותר","en":"A simpler header"},"changes":{"he":["כפתור הקסם הוסתר מראש המסך הראשי. פס הקסם ממשיך לפעול כרגיל."],"en":["The Magic button is hidden at the top of Main. The Magic Line still works as before."]}},{"version":13,"title":{"he":"בחירת חיווי לכל מקור","en":"Choose unread indicators by source"},"changes":{"he":["SuperLists עברו לתפריט שלוש הנקודות במסך הראשי. אפשר גם לצבוט את רשימת השיחות.","חיווי הודעות שלא נקראו בפס המקורות כבוי כברירת מחדל. בהגדרות ערוצים וחיבורים אפשר להפעיל אותו לראשי ולכל מקור בנפרד. המונים ליד השיחות וההתראות נשארים כפי שהיו."],"en":["Open SuperLists from the three-dot menu on Main, or pinch the chat list.","Unread badges in the source bar and grid are off by default. Choose Main or individual sources in Channels and connections. Chat counts and notifications stay the same."]}},{"version":12,"title":{"he":"הקלטות וקבצים בשיחות ישירות","en":"Voice and files in Direct"},"changes":{"he":["שני הצדדים יכולים להקליט, להאזין לפני השליחה ולשתף תמונות, סרטונים או קבצים עם כיתוב עד 16 מ״ב לקובץ. אפשר לחפש בשיחה לפי הודעה, כיתוב או שם קובץ.","יש לפתוח את גרסת הווב העדכנית בשני המכשירים. בשיחה נשמרות עד 100 הודעות ועד 64 מ״ב של קבצים."],"en":["Record, review and send voice messages, photos, videos and files with optional captions. Search your chat by message, caption or filename. The limit is 16 MB per file.","Open the updated web app on both devices to connect. Each chat keeps up to 100 messages and 64 MB of attachments."]}},{"version":11,"previewSetting":true,"title":{"he":"חזרה מהירה לשיחה ושמירה על טיוטות","en":"Faster return to chats and safer drafts"},"changes":{"he":["ג׳יני בודקת אם WhatsApp כבר פתוחה לפני טעינת מנוע ההתראות ומתקנת רק קבצים חסרים או פגומים.","בחזרה לאפליקציה, רשימת השיחות והשיחה הפתוחה מתאוששות בנפרד מסנכרון שנתקע.","הטיוטה בפתקים אישיים נשמרת גם במעבר מהיר לרקע ובזמן הוספת תמונה.","אם שמירת הודעה מג׳יני לג׳יני נכשלה בזמן שכתבתם הודעה נוספת, אפשר לנסות שוב בלי לאבד את הטיוטה החדשה."],"en":["Genie checks whether WhatsApp is already running before loading the notification engine and repairs only missing or damaged files.","When you return, your chat list and open conversation recover independently from stalled reads.","Personal notes save your draft when you leave the app, even while a photo is loading.","If a Genie to Genie message fails to save as you type the next one, you can retry without losing the new draft."]}},{"version":10,"previewSetting":true,"title":{"he":"התראות WhatsApp בהגדרה אחת","en":"One setup for WhatsApp alerts"},"changes":{"he":["אחרי אישור ההתראות, ג׳יני מגדירה אוטומטית גם קבלה כשהיא סגורה. שם ותוכן מוצגים כברירת מחדל בכפוף להגדרות מסך הנעילה. בחירות קודמות לכיבוי נשמרות.","ג׳יני מנסה שוב אם החיבור נקטע. אפשר לשנות כל בחירה בהרשאות והתראות.","עדכונים נבדקים שוב לפני ההתקנה. חלונות שנפתחים יחד משתפים הורדה של אותם קובצי אפליקציה."],"en":["Allow notifications once. Genie sets up WhatsApp alerts when closed, with name and message previews by default where your Lock Screen allows them. Previous opt-outs stay off.","Genie retries interrupted setup. Change your choices in Permissions and notifications.","Updates are checked again before installation. Windows that open together share app downloads."]}},{"version":9,"previewSetting":true,"title":{"he":"מי כתב גם כשג׳יני סגורה","en":"WhatsApp previews while Genie is closed"},"changes":{"he":["כשתצוגות מקדימות פעילות, האייפון יכול להתחבר ישירות ל־WhatsApp לזמן קצר כדי להציג מי כתב ומה נשלח. אין צורך במחשב.","אם הסנכרון לא מסתיים בזמן, תתקבל התראה כללית. אפשר לבדוק מה קרה בהרשאות והתראות."],"en":["With previews on, your iPhone can briefly sync directly with WhatsApp to show who wrote and what they sent. No computer needed.","If sync can’t finish in time, the alert stays generic. Check Permissions and notifications for the last result."]}},{"version":8,"title":{"he":"יומן שיחות וצ׳אט ישיר","en":"Call history and Direct chats"},"changes":{"he":["בלשונית השיחות אפשר לדפדף ביומן שסונכרן מ־WhatsApp, לסנן שיחות שלא נענו ולעבור לצ׳אט. חיוג אינו זמין בדפדפן.","שיחות ישירות בין משתמשי ג׳יני נפתחות במסך מלא בטלפון. אפשר לראות עיצוב טקסט, שעה וסימוני מסירה."],"en":["Browse synced WhatsApp calls, filter missed calls and open the related chat. Calling remains unavailable in the browser.","Direct conversations now fill the phone screen, with formatted text, inline timestamps and delivery indicators."]}},{"version":7,"previewSetting":true,"title":{"he":"מי כתב ומה נשלח","en":"See who messaged you"},"changes":{"he":["אפשר להציג שם ותוכן בהתראות WhatsApp, כולל שם השולח בקבוצה. אפשר לשנות את הבחירה גם בהרשאות והתראות.","כשהאייפון מקבל רק איתות בלי פרטי הודעה, ההתראה נשארת כללית."],"en":["Show WhatsApp names, messages and group senders in alerts. You can change this in Permissions and notifications.","If the iPhone receives only a wake signal without message details, the alert stays private."]}},{"version":6,"title":{"he":"הקלדה נוחה יותר באייפון","en":"Typing on iPhone"},"changes":{"he":["תיקנו קפיצה של השיחה בזמן פתיחת המקלדת. שדה ההודעה, הכיתוב לתמונה וכפתור השליחה נשארים מעל המקלדת."],"en":["Fixed a jump when the keyboard opens. The message field, photo caption and Send button stay above the keyboard."]}},{"version":5,"title":{"he":"עדכונים בלי להתחבר מחדש","en":"Update without signing in again"},"changes":{"he":["בפתיחה ובחזרה לג׳יני, האפליקציה בודקת אם יש עדכון ומציגה כפתור להתקנה כשהוא מוכן.","במסך גרסאות ועדכונים אפשר לתקן את קובצי האפליקציה ולפתוח אותה מחדש. השיחות והחיבורים נשמרים."],"en":["Genie checks for updates when you open or return to the app. Tap the banner when an update is ready.","In Releases, repair and reopen the app without removing chats or disconnecting accounts."]}},{"version":4,"title":{"he":"בדיקת התראות ברקע","en":"Check background delivery"},"changes":{"he":["במסך הרשאות והתראות אפשר לראות אם המכשיר קיבל התראת WhatsApp כשג׳יני הייתה ברקע. הבדיקה המקומית נפרדת.","ג׳יני שומרת במכשיר רק אם התקבלה התראה, בלי לשמור את התוכן, השעה או פרטי השולח."],"en":["Permissions and notifications shows whether this device has received WhatsApp push in the background. Local tests are separate.","Only a yes or no is saved on this device. It contains no message, timestamp or sender."]}},{"version":3,"title":{"he":"חוזרים לשיחות גם בלי קליטה","en":"Reopen chats offline"},"changes":{"he":["בעדכון הבא ג׳יני תשמור במכשיר את רכיבי WhatsApp וטלגרם שכבר הורדתם.","כשהעדכון מוכן, אפשר להתקין אותו מרשימת השיחות או לבדוק ידנית במסך הזה.","בהרשאות והתראות אפשר להפעיל התראות מטלגרם ומשיחות ג׳יני כל עוד האפליקציה פעילה."],"en":["Updates now keep previously downloaded WhatsApp and Telegram components available on this device.","Install a ready update from the inbox or check for one here.","Turn on Telegram and Genie Direct alerts in Permissions and notifications while Genie is running."]}},{"version":2,"title":{"he":"אנשי קשר והתראות","en":"Contacts and alerts"},"changes":{"he":["שמות מאנשי הקשר מתעדכנים גם אחרי שהשיחה נטענה.","אפשר להפעיל ולבדוק התראות WhatsApp דרך הרשאות והתראות."],"en":["Saved WhatsApp names refresh after a chat has loaded.","Turn on and test WhatsApp alerts in Permissions and notifications."]}},{"version":1,"title":{"he":"ג׳יני במסך הבית","en":"Genie on your Home Screen"},"changes":{"he":["הוסיפו את ג׳יני למסך הבית דרך תפריט השיתוף של Safari.","אפשר לחבר WhatsApp במכשיר הזה ולשמור הודעות לעצמכם."],"en":["Add Genie to your Home Screen from Safari’s Share menu.","Connect WhatsApp on this device and save private notes."]}}];
+const releaseNotes=[{"version":18,"title":{"he":"עדכונים אוטומטיים ושיפור התצוגה באייפון","en":"Automatic updates and a better iPhone layout"},"changes":{"he":["העדכונים מותקנים כשהתיבה פנויה. שורת הכתיבה נצמדת למקלדת והלשוניות נשארות נגישות.","בתפריט נוספו בורר שיחות, מדיה ואחסון ועיצוב בזמן אמת."],"en":["Updates install when the inbox is idle. The composer stays above the keyboard and tabs stay within reach.","Find Chat selector, Media & storage and Realtime in the menu."]}},{"version":17,"title":{"he":"ניסוי Codex במכשיר","en":"On-device Codex preview"},"changes":{"he":["במכשירים תומכים אפשר להריץ את Codex ב־Linux דרך הדפדפן. הניסוי דורש מקור קבצים ושרת רשת מהימנים.","אפשר לשמור כמה חיבורים ולבחור ביניהם. השיחה והכניסה זמניות."],"en":["On compatible devices, try Codex in browser Linux with a trusted asset source and network relay.","Save several routes and choose one per session. Sign-in and chats are temporary."]}},{"version":16,"title":{"he":"אנשי הקשר שלך בג׳יני","en":"Your contacts in Genie"},"changes":{"he":["ייבוא כרטיסי קשר עם תצוגה מקדימה ובחירת מספר לכל פעולה.","באייפון אפשר לפתוח את Messages ולאשר שם את השליחה. תיבת ההודעות נשארת ב־Messages."],"en":["Review and save selected vCards, search by name or number and pick a line.","On iPhone, open Messages to confirm a text. Your inbox stays in Messages."]}},{"version":15,"title":{"he":"ממשיכים להקליד אחרי שליחה","en":"Keep typing after Send"},"changes":{"he":["אחרי שליחה אפשר להמשיך להקליד מיד. אישור מאוחר לא מזיז את הסמן בטיוטה הבאה.","גופן ההקלדה תואם לגופן ההודעות בשיחות עם אנשים ועם סוכנים, בעברית ובאנגלית."],"en":["Start the next message immediately. A late delivery update keeps the cursor in place in your new draft.","Typed text matches the messages in personal, group and agent chats in both Hebrew and English."]}},{"version":14,"title":{"he":"כותרת נקייה יותר","en":"A simpler header"},"changes":{"he":["כפתור הקסם הוסתר מראש המסך הראשי. פס הקסם ממשיך לפעול כרגיל."],"en":["The Magic button is hidden at the top of Main. The Magic Line still works as before."]}},{"version":13,"title":{"he":"בחירת חיווי לכל מקור","en":"Choose unread indicators by source"},"changes":{"he":["SuperLists עברו לתפריט שלוש הנקודות במסך הראשי. אפשר גם לצבוט את רשימת השיחות.","חיווי הודעות שלא נקראו בפס המקורות כבוי כברירת מחדל. בהגדרות ערוצים וחיבורים אפשר להפעיל אותו לראשי ולכל מקור בנפרד. המונים ליד השיחות וההתראות נשארים כפי שהיו."],"en":["Open SuperLists from the three-dot menu on Main, or pinch the chat list.","Unread badges in the source bar and grid are off by default. Choose Main or individual sources in Channels and connections. Chat counts and notifications stay the same."]}},{"version":12,"title":{"he":"הקלטות וקבצים בשיחות ישירות","en":"Voice and files in Direct"},"changes":{"he":["שני הצדדים יכולים להקליט, להאזין לפני השליחה ולשתף תמונות, סרטונים או קבצים עם כיתוב עד 16 מ״ב לקובץ. אפשר לחפש בשיחה לפי הודעה, כיתוב או שם קובץ.","יש לפתוח את גרסת הווב העדכנית בשני המכשירים. בשיחה נשמרות עד 100 הודעות ועד 64 מ״ב של קבצים."],"en":["Record, review and send voice messages, photos, videos and files with optional captions. Search your chat by message, caption or filename. The limit is 16 MB per file.","Open the updated web app on both devices to connect. Each chat keeps up to 100 messages and 64 MB of attachments."]}},{"version":11,"previewSetting":true,"title":{"he":"חזרה מהירה לשיחה ושמירה על טיוטות","en":"Faster return to chats and safer drafts"},"changes":{"he":["ג׳יני בודקת אם WhatsApp כבר פתוחה לפני טעינת מנוע ההתראות ומתקנת רק קבצים חסרים או פגומים.","בחזרה לאפליקציה, רשימת השיחות והשיחה הפתוחה מתאוששות בנפרד מסנכרון שנתקע.","הטיוטה בפתקים אישיים נשמרת גם במעבר מהיר לרקע ובזמן הוספת תמונה.","אם שמירת הודעה מג׳יני לג׳יני נכשלה בזמן שכתבתם הודעה נוספת, אפשר לנסות שוב בלי לאבד את הטיוטה החדשה."],"en":["Genie checks whether WhatsApp is already running before loading the notification engine and repairs only missing or damaged files.","When you return, your chat list and open conversation recover independently from stalled reads.","Personal notes save your draft when you leave the app, even while a photo is loading.","If a Genie to Genie message fails to save as you type the next one, you can retry without losing the new draft."]}},{"version":10,"previewSetting":true,"title":{"he":"התראות WhatsApp בהגדרה אחת","en":"One setup for WhatsApp alerts"},"changes":{"he":["אחרי אישור ההתראות, ג׳יני מגדירה אוטומטית גם קבלה כשהיא סגורה. שם ותוכן מוצגים כברירת מחדל בכפוף להגדרות מסך הנעילה. בחירות קודמות לכיבוי נשמרות.","ג׳יני מנסה שוב אם החיבור נקטע. אפשר לשנות כל בחירה בהרשאות והתראות.","עדכונים נבדקים שוב לפני ההתקנה. חלונות שנפתחים יחד משתפים הורדה של אותם קובצי אפליקציה."],"en":["Allow notifications once. Genie sets up WhatsApp alerts when closed, with name and message previews by default where your Lock Screen allows them. Previous opt-outs stay off.","Genie retries interrupted setup. Change your choices in Permissions and notifications.","Updates are checked again before installation. Windows that open together share app downloads."]}},{"version":9,"previewSetting":true,"title":{"he":"מי כתב גם כשג׳יני סגורה","en":"WhatsApp previews while Genie is closed"},"changes":{"he":["כשתצוגות מקדימות פעילות, האייפון יכול להתחבר ישירות ל־WhatsApp לזמן קצר כדי להציג מי כתב ומה נשלח. אין צורך במחשב.","אם הסנכרון לא מסתיים בזמן, תתקבל התראה כללית. אפשר לבדוק מה קרה בהרשאות והתראות."],"en":["With previews on, your iPhone can briefly sync directly with WhatsApp to show who wrote and what they sent. No computer needed.","If sync can’t finish in time, the alert stays generic. Check Permissions and notifications for the last result."]}},{"version":8,"title":{"he":"יומן שיחות וצ׳אט ישיר","en":"Call history and Direct chats"},"changes":{"he":["בלשונית השיחות אפשר לדפדף ביומן שסונכרן מ־WhatsApp, לסנן שיחות שלא נענו ולעבור לצ׳אט. חיוג אינו זמין בדפדפן.","שיחות ישירות בין משתמשי ג׳יני נפתחות במסך מלא בטלפון. אפשר לראות עיצוב טקסט, שעה וסימוני מסירה."],"en":["Browse synced WhatsApp calls, filter missed calls and open the related chat. Calling remains unavailable in the browser.","Direct conversations now fill the phone screen, with formatted text, inline timestamps and delivery indicators."]}},{"version":7,"previewSetting":true,"title":{"he":"מי כתב ומה נשלח","en":"See who messaged you"},"changes":{"he":["אפשר להציג שם ותוכן בהתראות WhatsApp, כולל שם השולח בקבוצה. אפשר לשנות את הבחירה גם בהרשאות והתראות.","כשהאייפון מקבל רק איתות בלי פרטי הודעה, ההתראה נשארת כללית."],"en":["Show WhatsApp names, messages and group senders in alerts. You can change this in Permissions and notifications.","If the iPhone receives only a wake signal without message details, the alert stays private."]}},{"version":6,"title":{"he":"הקלדה נוחה יותר באייפון","en":"Typing on iPhone"},"changes":{"he":["תיקנו קפיצה של השיחה בזמן פתיחת המקלדת. שדה ההודעה, הכיתוב לתמונה וכפתור השליחה נשארים מעל המקלדת."],"en":["Fixed a jump when the keyboard opens. The message field, photo caption and Send button stay above the keyboard."]}},{"version":5,"title":{"he":"עדכונים בלי להתחבר מחדש","en":"Update without signing in again"},"changes":{"he":["בפתיחה ובחזרה לג׳יני, האפליקציה בודקת אם יש עדכון ומציגה כפתור להתקנה כשהוא מוכן.","במסך גרסאות ועדכונים אפשר לתקן את קובצי האפליקציה ולפתוח אותה מחדש. השיחות והחיבורים נשמרים."],"en":["Genie checks for updates when you open or return to the app. Tap the banner when an update is ready.","In Releases, repair and reopen the app without removing chats or disconnecting accounts."]}},{"version":4,"title":{"he":"בדיקת התראות ברקע","en":"Check background delivery"},"changes":{"he":["במסך הרשאות והתראות אפשר לראות אם המכשיר קיבל התראת WhatsApp כשג׳יני הייתה ברקע. הבדיקה המקומית נפרדת.","ג׳יני שומרת במכשיר רק אם התקבלה התראה, בלי לשמור את התוכן, השעה או פרטי השולח."],"en":["Permissions and notifications shows whether this device has received WhatsApp push in the background. Local tests are separate.","Only a yes or no is saved on this device. It contains no message, timestamp or sender."]}},{"version":3,"title":{"he":"חוזרים לשיחות גם בלי קליטה","en":"Reopen chats offline"},"changes":{"he":["בעדכון הבא ג׳יני תשמור במכשיר את רכיבי WhatsApp וטלגרם שכבר הורדתם.","כשהעדכון מוכן, אפשר להתקין אותו מרשימת השיחות או לבדוק ידנית במסך הזה.","בהרשאות והתראות אפשר להפעיל התראות מטלגרם ומשיחות ג׳יני כל עוד האפליקציה פעילה."],"en":["Updates now keep previously downloaded WhatsApp and Telegram components available on this device.","Install a ready update from the inbox or check for one here.","Turn on Telegram and Genie Direct alerts in Permissions and notifications while Genie is running."]}},{"version":2,"title":{"he":"אנשי קשר והתראות","en":"Contacts and alerts"},"changes":{"he":["שמות מאנשי הקשר מתעדכנים גם אחרי שהשיחה נטענה.","אפשר להפעיל ולבדוק התראות WhatsApp דרך הרשאות והתראות."],"en":["Saved WhatsApp names refresh after a chat has loaded.","Turn on and test WhatsApp alerts in Permissions and notifications."]}},{"version":1,"title":{"he":"ג׳יני במסך הבית","en":"Genie on your Home Screen"},"changes":{"he":["הוסיפו את ג׳יני למסך הבית דרך תפריט השיתוף של Safari.","אפשר לחבר WhatsApp במכשיר הזה ולשמור הודעות לעצמכם."],"en":["Add Genie to your Home Screen from Safari’s Share menu.","Connect WhatsApp on this device and save private notes."]}}];
 // The notes and the installed version always belong to the host. Films are
 // optional, independently published, display-only assets. Never load scripts.
 function createReleaseFilms(l){
@@ -48516,6 +48813,9 @@ window.genieIphone=(()=>{
    ['settings',l('הרשאות והתראות','Permissions and notifications'),()=>window.geniePermissions.open()],
    ['updates',l('גרסאות ועדכונים','Releases'),()=>window.genieReleases.open()],
    searchAppearanceItem(),
+   ['people',l('בורר שיחות','Chat selector'),kindGlass.settings],
+   ['photo',mediaStorage.name(),mediaStorage.open],
+   realtimeOption(),
    ['people',l('אנשי קשר','Contacts'),()=>window.geniePeople.open()],
    ['bubble',l('ערוצים וחיבורים','Channels and connections'),channels],
    ...window.waChat.menuItems(),
@@ -48540,24 +48840,30 @@ window.genieIphone=(()=>{
    // reveal a focused field after we've already lifted it above the IME.
    // Leave pinch zoom and the nested history, editor and list scrolls alone.
    const unzoomed=v&&Math.abs(v.scale-1)<.001;
+   if(ios&&v&&!unzoomed&&last)return;
    if(ios&&unzoomed&&window.scrollY)window.scrollTo(0,0);
    const s=getComputedStyle(probe),inset=side=>parseFloat(s['padding'+side])||0;
    const left=inset('Left'),right=inset('Right'),top=inset('Top'),bottom=inset('Bottom');
    const wide=window.genieWide.enabled();
-   // WebKit can restore all three viewport measurements short by the
-   // safe insets. Only use screen dimensions for a full-width Home Screen
-   // app, in the current orientation, and only to recover that small gap.
+   // A Home Screen app can resume short by the safe insets, or resize
+   // *all* three measurements when the keyboard opens. Keep the original
+   // canvas and lift controls just once in either viewport model.
    const fixed=ios&&unzoomed?probe.getBoundingClientRect():null;
    const viewportHeight=Math.max(innerHeight,unzoomed?v.height:0,fixed?.height||0);
+   const threshold=Math.max(55,top+bottom+1);
    let screenHeight=viewportHeight;
-   if(fixed&&!wide&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches)){
+   if(fixed&&!wide&&window.genieInstall.standalone()){
     const full=screen.width===innerWidth?screen.height:screen.height===innerWidth?screen.width:0;
-    if(full>viewportHeight&&full-viewportHeight<=top+bottom+1)screenHeight=full
+    const editing=document.activeElement?.matches('textarea:read-write,input:read-write,[contenteditable=true]');
+    // Only infer a resized keyboard on a full-width phone. A short iPad
+    // window may be intentional. Ignore stale portrait heights on rotation.
+    if(full&&Math.min(innerWidth,full)<500&&(editing||full-viewportHeight<=threshold))screenHeight=full;
+    else if(full>viewportHeight&&full-viewportHeight<=top+bottom+1)screenHeight=full
    }
    const width=innerWidth-left-right,landscape=!wide&&innerWidth>screenHeight;
    const ratio=wide?1:landscape?Math.min(1,width/W):Math.min(1.18,width/W);
    if(ratio<=0)return;
-   const typing=!!unzoomed&&viewportHeight-v.height>Math.max(55,top+bottom+1);
+   const typing=!!unzoomed&&v.height>0&&screenHeight-v.height>threshold;
    // Measure the fixed origin independently of the stage's previous offset.
    const pan=typing?Math.max(0,Math.min(v.offsetTop,screenHeight-v.height)):0;
    const y=pan-(fixed?.top||0);
@@ -48567,9 +48873,9 @@ window.genieIphone=(()=>{
    const layout=fixed&&!wide?Math.min(screenHeight,document.documentElement.clientHeight||screenHeight):screenHeight;
    // A transient visual-only obstruction can shorten the visible area.
    // Respect that edge without counting an already excluded inset twice.
-   const visible=fixed&&!wide&&screenHeight===viewportHeight?v.height+v.offsetTop:layout;
+   const visible=fixed&&!wide&&screenHeight===viewportHeight&&v.height>0?v.height+v.offsetTop:layout;
    const edge=typing?v.height:Math.min(layout-bottom,visible);
-   const signature=[innerWidth,screenHeight,top,bottom,left,right,y,edge,typing].join('/');
+   const signature=[innerWidth,screenHeight,top,bottom,left,right,y,edge,typing,wide].join('/');
    if(signature===last)return;
    last=signature;
    const pinHistory=stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
@@ -48583,7 +48889,8 @@ window.genieIphone=(()=>{
    };
    for(const [key,value] of Object.entries(values))stage.style.setProperty(key,value+'px');
    stage.style.setProperty('--ratio',ratio);
-   stage.deviceLayout={height,head,foot,typing,dock,ratio,landscape,width:width/ratio};
+   stage.deviceLayout={height,head,foot,typing,dock,ratio,landscape,width:width/ratio,
+    viewport:{y,height:typing?v.height:screenHeight,top,bottom:typing?0:screenHeight-edge,left,right}};
    window.genieWide.apply(wide);
    stage.classList.toggle('landscape',landscape);stage.toggleAttribute('data-ime',typing);
    stage.dispatchEvent(new CustomEvent('deviceviewport',{detail:{pinHistory}}))
@@ -48629,7 +48936,7 @@ window.genieIphone=(()=>{
  function openAlert(kind,jid){
   // Keep unfinished work in place, including active media and modal editors.
   if(document.hidden||voiceNote||previewURL||replyTarget||dictate?.on||glass.dataset.picking||
-   !chatInfo.hidden||glass.inert||stage.matches('[data-wa-screen],[data-peer],[data-setup],[data-ringing]')||
+   !chatInfo.hidden||glass.inert||stage.matches('[data-wa-screen],[data-peer],[data-setup],[data-ringing],[data-line-surface]')||
    document.querySelector('dialog[open]')||by('send').getAttribute('aria-busy')==='true'||
    ['waUpload','agentPanel','chatActions'].some(id=>by(id)?.hidden===false))return false;
   if(kind==='direct'){
@@ -48652,7 +48959,7 @@ window.genieIphone=(()=>{
   return formatLinkedPreview(el,text)?el.textContent:text
  }
  return {start,decorate,calls,saveDesk,saveNotes,draftChanged,openAlert,plainPreview,formatLinkedPreview,
-  readyToUpdate:()=>!draftTimer&&!pending.size&&!writes&&window.GenieWhatsApp?.readyToUpdate?.()!==false,
+  readyToUpdate:()=>!stage.hasAttribute('data-line-surface')&&!draftTimer&&!pending.size&&!writes&&window.GenieWhatsApp?.readyToUpdate?.()!==false,
   keepFile,pickPhoto:(url,file)=>{photo=file?{url,file}:null},
   keepPhoto(id,url){if(photo?.url===url)keepFile(id,photo.file);photo=null}
  }
@@ -48754,11 +49061,11 @@ window.genieWide=(()=>{
    heading.append(by('boxTitle'),by('magicButton'));
    bar.append(more,heading,compose);
    compose.replaceChildren(iconEl('plus'));
-   controls.append(toolsLabel,by('chatKinds'),by('sourceSettings'));
+   controls.append(toolsLabel,by('chatKinds').parentElement,by('sourceSettings'));
    lookup.append(toggle);shelf.prepend(lookup,controls);
    sync()
   }else{
-   more.before(by('boxTitle'),by('magicButton'),by('chatKinds'),by('sourceSettings'));
+   more.before(by('boxTitle'),by('magicButton'),by('chatKinds').parentElement,by('sourceSettings'));
    controls.remove();heading.remove();toggle.remove();
    list.classList.remove('webCompact');shelf.append(lookup);
    compose.replaceChildren(iconEl('write'));bar.after(compose);
@@ -49711,10 +50018,10 @@ function telegramAlerts(client,account,valid,local){
 })();
 
 ;window.genieIphone.start();
-// The release index is a freshness hint only. Only the scoped worker can
-// offer a verified build, and only the user's tap can interrupt an open app.
+// The public index is only a hint. Only the scoped worker can offer a verified
+// build. Activate at a quiet inbox and check again before replacing a page.
 ;(()=>{
- const current=releaseNotes[0].version,page='3b235edc1c7546827df9',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='9ff58b80ad88caca0f4b',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;
@@ -49726,7 +50033,9 @@ function telegramAlerts(client,account,valid,local){
    else localStorage.setItem(lastKey,String(current))
   }
  }catch{}
- const state={current,previous:prior,installed:current,whatsNew:prior&&prior<current?current:0};
+ const state={current,previous:prior,installed:current,whatsNew:0};
+ let news=prior>0&&prior<current,autoTimer,quietAfter=0,retryAfter=0;
+ const reloadKey=lastKey+'.activating';
  lineArt.updates='M5 6a9 9 0 1 1-2 8M5 2v5H1M12 7v10m-4-4 4 4 4-4';
  const sw=navigator.serviceWorker,tracked=new WeakSet();
  let reg,offer,checking,applying=false,repairing=false,checked=0,timer,revision=0,failed=false;
@@ -49735,6 +50044,7 @@ function telegramAlerts(client,account,valid,local){
   Object.assign(state,next);ui.update(state)
  }
  function read(){
+  news=false;
   state.whatsNew=0;
   try{localStorage.setItem(lastKey,String(current))}catch{}
  }
@@ -49760,10 +50070,54 @@ function telegramAlerts(client,account,valid,local){
    (chatInfo.hidden||!!by('releaseSheet'))&&window.genieIphone?.readyToUpdate()
  }
  const blocked=()=>notice(inboxLabel('סיימו את הפעולה וחזרו לרשימת השיחות כדי לעדכן','Finish the current task and return to the inbox to update.'));
+ function home(){
+  const gate=stage.dataset.waScreen;
+  return idle()&&chatInfo.hidden&&menu.hidden&&!document.body.hasAttribute('data-web-modal')&&
+   !stage.matches('[data-dock-ime],[data-line-surface],[data-call-strip]')&&
+   !document.activeElement?.matches('input,textarea,select,[contenteditable=true]')&&
+   (gate==='welcome'||!gate&&mode==='inbox'&&tab==='chat'&&!glass.inert&&!by('inbox').inert&&
+    !search.value&&by('chatActions').hidden&&by('floatLayer').hidden&&by('gcLayer').hidden)
+ }
+ function announce(){
+  const note=releaseNotes[0],lang=stage.dir==='rtl'?'he':'en';
+  const card=node('aside');card.id='webUpdated';card.dir=stage.dir;
+  card.setAttribute('role','status');card.setAttribute('aria-atomic','true');
+  document.body.append(card);
+  card.append(node('strong','',inboxLabel('ג׳יני התעדכנה','Genie updated')+' · Genie Web '+current),
+   node('b','',note.title[lang]),node('span','',note.changes[lang][0]));
+  read();
+  const close=()=>{card.remove();document.removeEventListener('pointerdown',close,true)};
+  document.addEventListener('pointerdown',close,true);setTimeout(close,9500)
+ }
+ // Never reload repeatedly if the browser restored an obsolete cached page.
+ function reload(build,auto){
+  if(auto){
+   try{
+    const key=page+'/'+build;
+    if(sessionStorage.getItem(reloadKey)===key)return;
+    sessionStorage.setItem(reloadKey,key)
+   }catch{return}
+  }
+  location.reload()
+ }
+ function scheduleAuto(delay=1400){
+  clearTimeout(autoTimer);
+  if(document.hidden||(!offer&&!news))return;
+  autoTimer=setTimeout(()=>{
+   if(document.hidden)return;
+   if(!home()||checking||repairing||applying||Date.now()<quietAfter)return scheduleAuto(1700);
+   if(!offer){if(news)announce();return}
+   if(Date.now()<retryAfter)return scheduleAuto(retryAfter-Date.now());
+   install(true).catch(()=>change({phase:'error'})).finally(()=>scheduleAuto(5000))
+  },delay)
+ }
+ function interaction(){quietAfter=Date.now()+1800}
+ for(const event of ['pointerdown','keydown','input','wheel'])document.addEventListener(event,interaction,{passive:true,capture:true});
  function ready(worker,data){
   if(!Number.isSafeInteger(data?.release)||data.release<current||!data.build)throw Error('Unexpected update');
   offer={worker,build:data.build,release:data.release};
-  change({phase:'available',available:data.release,check:'current'})
+  change({phase:'available',available:data.release,check:'current'});
+  scheduleAuto()
  }
  async function observe(index,queried,response){
   if(applying||!reg)return;
@@ -49874,15 +50228,17 @@ function telegramAlerts(client,account,valid,local){
  }
  function wake(event){
   clearTimeout(timer);
+  scheduleAuto();
   if(document.hidden||!checked)return;
   if(event?.type==='online'||event?.persisted||Date.now()-checked>3000)check(false);
   else schedule()
  }
- async function install(){
+ async function install(auto=false){
   if(applying||repairing||!offer)return;
-  if(!idle())return blocked();
+  const safe=()=>auto?home()&&Date.now()>=quietAfter:idle();
+  if(!safe())return auto?undefined:blocked();
   const {worker,build}=offer;
-  if(worker===reg.active&&worker.state==='activated'){location.reload();return}
+  if(worker===reg.active&&worker.state==='activated'){reload(build,auto);return}
   if(worker!==reg.waiting)return check();
   applying=true;change({phase:'installing'});
   let timeout;
@@ -49894,7 +50250,7 @@ function telegramAlerts(client,account,valid,local){
   const onChange=()=>{
    if(!applying||sw.controller!==worker||worker.state!=='activated')return;
    finish();
-   if(idle()){location.reload();return}
+   if(safe()){reload(build,auto);return}
    change({phase:'available',check:'busy'});
    notice(inboxLabel('העדכון יופיע בפתיחה הבאה','The update will appear next time you open Genie.'))
   };
@@ -49906,13 +50262,14 @@ function telegramAlerts(client,account,valid,local){
    if(!result.ok){
     if(result.busy){
      finish();change({phase:'available'});
+     if(auto){retryAfter=Date.now()+6000;return}
      return notice(inboxLabel('סגרו חלונות נוספים של ג׳יני ונסו שוב','Close other Genie windows and try again.'))
     }
     throw Error()
    }
    timeout=setTimeout(()=>{finish();change({phase:'error'})},20000);
    onChange()
-  }catch{if(applying){finish();change({phase:'error'})}}
+  }catch{if(applying){finish();retryAfter=Date.now()+30000;change({phase:'error'})}}
  }
  async function repair(){
   if(checking||applying||repairing)return;
@@ -49953,9 +50310,10 @@ function telegramAlerts(client,account,valid,local){
    feedback==='done'?label('התיקון הושלם. אפשר לפתוח את ג׳יני מחדש.','Repair complete. Reopen Genie when ready.'):
    label('אם משהו חסר, נרענן רק את קובצי האפליקציה. השיחות והחיבורים יישמרו.','Missing something? Refresh only app files. Keep your chats and connections.')
  }
- window.genieWebRelease={check,install,read,render};
+ window.genieWebRelease={check,install:()=>install(),read,render};
  ui.mountOffer(by('waGate').querySelector('.waShell'),()=>{});
  change({});
+ scheduleAuto(650);
  if(!sw||!window.genieWebRegistration)return change({check:'offline'});
  bounded(window.genieWebRegistration).then(registration=>{
   if(registration)bind(registration);

@@ -94,11 +94,11 @@ window.genieWide=(()=>{
    heading.append(by('boxTitle'),by('magicButton'));
    bar.append(more,heading,compose);
    compose.replaceChildren(iconEl('plus'));
-   controls.append(toolsLabel,by('chatKinds'),by('sourceSettings'));
+   controls.append(toolsLabel,by('chatKinds').parentElement,by('sourceSettings'));
    lookup.append(toggle);shelf.prepend(lookup,controls);
    sync()
   }else{
-   more.before(by('boxTitle'),by('magicButton'),by('chatKinds'),by('sourceSettings'));
+   more.before(by('boxTitle'),by('magicButton'),by('chatKinds').parentElement,by('sourceSettings'));
    controls.remove();heading.remove();toggle.remove();
    list.classList.remove('webCompact');shelf.append(lookup);
    compose.replaceChildren(iconEl('write'));bar.after(compose);

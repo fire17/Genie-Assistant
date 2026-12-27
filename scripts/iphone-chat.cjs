@@ -6,6 +6,15 @@ module.exports=function iphoneChat(html){
    throw Error('Expected one iPhone chat hook for '+marker)
   html=html.replace(marker,()=>value)
  }
+ // Use the handset's selector, including its gesture, accessibility and
+ // layout preferences. Only the host placement differs on a wide screen.
+ const selector=ext=>require('node:fs').readFileSync(require('node:path').join(__dirname,'../android/app/inbox-glass.'+ext),'utf8');
+ patch(/<button id="chatKinds" [^>]*><\/button>/,'<div class="kindSlot"><div id="chatKinds" role="group"></div></div>');
+ patch('const kindGlass=null;',selector('js')+'\nconst kindGlass=makeInboxGlass();');
+ patch('</style>',selector('css')+'\n</style>');
+ // The demo reserves space for a simulated gesture bar. This host already
+ // measures the actual safe area, including phones with a physical button.
+ patch('Math.max(31,foot+7)','foot+7');
  // Keep preferences and pairing independent of the preview on the same
  // origin. Do not change wire protocol identifiers or the origin itself.
  patch('const W=390,',`const iphoneStorage=kind=>{

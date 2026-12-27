@@ -137,5 +137,5 @@ window.genieInstall = (() => {
 
     render();
   }
-  return {shouldShow, show};
+  return {standalone, shouldShow, show};
 })();
