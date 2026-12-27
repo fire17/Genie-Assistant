@@ -1,0 +1,11 @@
+const fs=require('node:fs'),path=require('node:path');
+const here=path.resolve(__dirname,'..');
+const lib=fs.readFileSync(path.resolve(here,'../../docs/iphone/telegram.js'),'utf8');
+const match=lib.match(/export\{([^}]+)\};/);
+if(!match||lib.split('export{').length!==2)throw Error('Review new Telegram SDK');
+const names=Object.fromEntries(match[1].split(',').map(x=>x.trim().split(' as ').reverse()));
+for(const entry of ['app','create','draw','feed'])if(!/^[\w$]+$/.test(names[entry]||''))throw Error('Missing export');
+const install='if('+names.app+'!==null)throw Error();return {create:'+names.create+',feed:'+names.feed+',draw:'+names.draw+'};';
+const js=lib.replace(match[0],()=>install).replaceAll('import.meta.url','"about:blank"');
+const adapter=fs.readFileSync(path.join(here,'telegram.js'),'utf8');
+fs.writeFileSync(process.argv[2],'(()=>{'+adapter+'\n globalThis.genieTelegram=genieTelegram((()=>{'+js+'\n})())})()');

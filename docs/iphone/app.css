@@ -4864,6 +4864,53 @@ audio.waMedia[hidden]{display:none!important}
 #glass .numberRoutes .feedItem{padding:10px 14px}
 #glass .numberRoutes .feedItem .deviceDigits{font-size:14px;color:inherit;font-weight:450;white-space:nowrap;font-variant-numeric:tabular-nums}
 #glass .numberRoutes .feedItem[data-route=whatsapp]+[data-route=whatsapp],#glass .numberRoutes .feedItem[data-route=sms]+[data-route=sms]{margin-top:4px}
+#glass .directoryEntry,#glass .directoryActions button{display:flex;gap:10px;align-items:center;border-radius:17px;min-height:46px;padding:10px 14px;color:var(--ice);background:#8df6ec10;border:1px solid #8df6ec34;font-size:15px;font-weight:600}
+#glass .directoryEntry{width:100%;margin:6px 0 16px}
+.directoryEntry span:nth-child(2){flex:1;text-align:start}
+#glass .directoryEntry svg,#glass .directoryActions svg{width:21px;height:21px}
+#glass .directoryEntry span:last-child svg,#glass .directoryState svg{width:15px;height:15px}
+.directoryEntry:dir(rtl) span:last-child,.directoryState:dir(rtl) span{transform:scaleX(-1)}
+#chatInfo .deviceDirectory{width:100%;align-self:center;max-width:1024px;padding-bottom:calc(58px + env(safe-area-inset-bottom))}
+.directoryTabs{display:flex;background:#09152c88;border-radius:28px;border:1px solid #daeeff21;padding:4px;margin:6px auto 16px;max-width:400px}
+#glass .directoryTabs button{flex:1;min-height:40px;font-weight:550;font-size:15px;color:#d6e1ef;border-radius:23px}
+#glass .directoryTabs [aria-pressed=true]{background:#a5f4e9;color:#143a44}
+.directoryGrid{display:grid;gap:14px;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(302px,100%),1fr))}
+.directoryCard{min-width:0;background:#111e386e;border-radius:22px;border:1px solid #d3d7ff32;padding:0 14px 6px}
+.directoryHere{background:linear-gradient(136deg,#5bf6d812,#bddff708),#14243d85;border-color:#91ffeb55}
+.directoryCard .directoryHead,#glass .directoryLine{display:flex;align-items:center;width:100%;gap:10px;font-size:15px;text-align:start;justify-content:flex-start;overflow-wrap:anywhere}
+.directoryCard .directoryHead{padding:15px 0;gap:12px;text-align:start}
+.directoryCard .directoryHead>span{width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:13px;background:#d9d6ff14;color:#cccaff}
+.directoryHere .directoryHead>span{background:#68ffe71d;color:#9bffec}
+#glass .directoryCard .directoryHead :is(svg,img){width:22px;height:22px}
+.directoryCard .directoryHead>div,.directoryName{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;flex:1}
+.directoryCard .directoryHead bdi{font-size:18px;font-weight:630;line-height:1.2}
+.directoryCard .directoryHead div span,.directoryName>:not(:first-child){font-size:12px;color:#becde0;font-weight:400}
+.directoryHere .directoryHead div span{color:#99fbe7}
+#glass .directoryLine{padding:10px 0;border-top:1px solid #b8d0f91c;min-height:48px;border-radius:0}
+#glass .directoryLine>span:first-child{width:21px;flex:none;display:grid;place-items:center}
+#glass .directoryLine>span:first-child :is(svg,img){width:18px;height:18px}
+.directoryState{display:flex;align-items:center;gap:5px;max-width:43%;line-height:1.28;color:#bed0e4;font-size:12px;font-weight:550;text-align:end}
+.directoryState[data-state=active]{color:#9bf6d5}
+.directoryState[data-state=action]{color:#ffd091}
+.directoryState[data-state=syncing]{color:#acdaff}
+.directoryState[data-state=active]:before{content:"";display:block;background:currentColor;border-radius:50%;width:7px;height:7px;flex:none}
+.directoryActions{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;margin-top:16px}
+#glass .directoryActions button{font-size:14px;padding:8px 11px;flex:auto}
+#glass .directoryActions button:last-child{background:#dfe7ff0b;color:#e6efff;border-color:#c0cfff30}
+@media(prefers-reduced-motion:no-preference){
+ #glass .directoryTabs button{transition:background .15s,color .15s}
+}
+#chatInfo .directoryPair{width:100%;max-width:480px;align-self:center;padding-bottom:calc(58px + env(safe-area-inset-bottom))}
+#chatInfo .directoryPair input,#glass .directoryPair button{display:flex;width:100%;align-items:center;justify-content:center;border-radius:18px;margin-block:10px;padding:11px 14px;min-height:46px;font-size:16px;background:#93cfff12;color:var(--ice);border:1px solid #cfdaff36}
+#chatInfo .directoryPair input{color:#f6f8ff;background:#0b142651}
+#chatInfo .directoryPair input::placeholder{color:#c1cde3}
+#glass .directoryPair :is(.directoryCompare,.directoryConfirm){background:#a5f4e9;color:#143a44;font-weight:650}
+#glass .directoryPair .directoryUnlink{color:#ffbac6;overflow-wrap:anywhere}
+#glass .directoryPair button[hidden]{display:none}
+#glass .directoryPair button:disabled{opacity:.48}
+#chatInfo .directoryPair video{max-height:26vh;width:100%;object-fit:cover;border-radius:18px;background:#091023}
+.directoryDigits{display:block;text-align:center;font:650 34px/1.5 ui-monospace,monospace;letter-spacing:.12em;color:#99fbe7}
+#chatInfo .directoryStatus{color:#ffdaaa}
 .feedMark[data-source=github]{color:#e4dcff}
 .mine .feedMark[data-source=github]{color:#403660}
 #glass [data-github-pm] .ghIntro{display:flex;align-items:center;gap:12px;margin:6px;font-size:18px;overflow-wrap:anywhere}

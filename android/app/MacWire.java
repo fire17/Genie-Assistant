@@ -74,7 +74,7 @@ final class MacWire {
         String text(){return new String(bytes,StandardCharsets.UTF_8);}
     }
     Reply send(String path,byte[] data,String id)throws IOException {
-        if(!path.matches("request|confirm|pull|ack|push|unlink|sync|options|inbox|offer")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
+        if(!path.matches("request|confirm|pull|ack|push|unlink|sync|options|inbox|offer|directory")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
         if(remote()){
             if(transport==null)throw new IOException();
             byte[] packet=transport.exchange(path+(id==null?"":" "+id),data);
@@ -85,10 +85,10 @@ final class MacWire {
             boolean picture=path.equals("pull")&&header.startsWith("200");
             if(!header.matches(picture?"200 [0-9a-f]{32}":"200|204|400|403|409|412|503"))throw new IOException();
             int status=Integer.parseInt(header.substring(0,3));
-            int limit=picture?MAX:(path.equals("sync")||path.equals("inbox"))?524288:160;
+            int limit=picture?MAX:(path.equals("sync")||path.equals("inbox")||path.equals("directory"))?524288:160;
             if(packet.length-n-1>limit || status!=200&&packet.length!=n+1)throw new IOException();
             if(status==403)close();
-            return new Reply(status==412?403:status,java.util.Arrays.copyOfRange(packet,n+1,packet.length),picture?header.substring(4):null);
+            return new Reply(status==412&&!path.equals("directory")?403:status,java.util.Arrays.copyOfRange(packet,n+1,packet.length),picture?header.substring(4):null);
         }
         HttpsURLConnection c=(HttpsURLConnection)new URL("https",host,port,"/"+path).openConnection(Proxy.NO_PROXY);
         c.setSSLSocketFactory(factory);
@@ -108,7 +108,7 @@ final class MacWire {
             if(status!=200)return new Reply(status,new byte[0],null);
             String receipt=c.getHeaderField("X-Genie-Photo");
             if(path.equals("pull")&&(receipt==null||!receipt.matches("[0-9a-f]{32}")))throw new IOException();
-            int limit=path.equals("pull")?MAX:(path.equals("sync")||path.equals("inbox"))?524288:160;
+            int limit=path.equals("pull")?MAX:(path.equals("sync")||path.equals("inbox")||path.equals("directory"))?524288:160;
             try(InputStream in=c.getInputStream()){
                 ByteArrayOutputStream output=new ByteArrayOutputStream();
                 byte[] b=new byte[16384];int n;

@@ -1,0 +1,522 @@
+import SwiftUI
+import AppKit
+
+enum Panel { case start, devices, account, recovery, gmail, telegram, scanPhone, scanWA }
+enum Tab { case chats, saved, archive }
+struct OpenImage: Identifiable {
+    let id = UUID()
+    let data: Data
+    var fromPhone = false
+}
+struct FilePick: Identifiable { let id = UUID(); let data: Data }
+enum Filter: CaseIterable { case all, unread, favorites }
+
+@MainActor final class Genie: ObservableObject {
+    @Published var hebrew = UserDefaults.standard.object(forKey:"he") as? Bool ?? (Locale.preferredLanguages.first?.hasPrefix("he") == true) {
+        didSet { UserDefaults.standard.set(hebrew,forKey:"he") }
+    }
+    func l(_ en:String,_ he:String) -> String { hebrew ? he : en }
+    @Published var panel: Panel? = .start
+    @Published var tab: Tab = .chats
+    @Published var filter = Filter.all
+    @Published var query = ""
+    @Published var error = ""
+    @Published var rows = [Chat]()
+    @Published var hasRows = false
+    @Published var together=true
+    @Published var otherLoaded:String?
+    @Published var otherPosts=[Post]()
+    @Published var otherFailed=false
+    var otherJob=UUID()
+    @Published var recent = [Post]()
+    @Published var hasHistory = false
+    @Published var selected: Chat?
+    @Published var draft = ""
+    @Published var loading = false
+    @Published var sending = false
+    @Published var picked: FilePick?
+    @Published var preview: OpenImage?
+    private let arrival = PhotoPanel()
+    @Published var showArrival = UserDefaults.standard.bool(forKey:"photoPanel") {
+        didSet {
+            UserDefaults.standard.set(showArrival,forKey:"photoPanel")
+            if !showArrival { arrival.dismiss() }
+        }
+    }
+    @Published var incoming: OpenImage? {
+        didSet { if incoming == nil { arrival.dismiss() } }
+    }
+    @Published var phase = "idle"
+    var whatsappOwner:String?
+    @Published var linked = false
+    @Published var qr: Data?
+    @Published var device = Reply()
+    @Published var feedback = ""
+    @Published var unsent: [String:Post] = [:]
+    @Published var opening: String?
+    @Published var local = LocalJournal()
+    @Published var lastSent = 0
+    let mail=Worker(mail:true)
+    var mailEpoch=UUID()
+    @Published var mailPhase="idle"
+    @Published var mailStored=false
+    @Published var mailRows:[Chat]=[]
+    @Published var moreMail=false
+    @Published var mailBusy=false
+    var lastMail=Date.distantPast
+    @Published var lastMailSuccess=Date.distantPast
+    lazy var directoryID = DirectoryHost.localID()
+    // Existing photo-only links did not grant permission to publish services.
+    @Published var directoryApproved = UserDefaults.standard.bool(forKey:"directory-consent-v1") {
+        didSet {UserDefaults.standard.set(directoryApproved,forKey:"directory-consent-v1")}
+    }
+    private var previousMembers: Set<String>?
+    let telegram=TelegramRuntime()
+    @Published var telegramPhase="idle"
+    @Published var telegramStored=false
+    @Published var telegramQR:Data?
+    @Published var telegramRows:[Chat]=[]
+    @Published var moreTelegram=false
+    var telegramListing=false,telegramBusy=false
+    var telegramRevision:Int?
+    var telegramDrafts:[String:String]=[:]
+    var telegramEpoch=UUID()
+    @Published var accountBusy = false
+    @Published var profileLocked = false
+    @Published var source = "main"
+    let wa = Worker(), phone = Worker(phone:true)
+    private var version = "", attempt = UUID()
+    lazy var remote = AccountNetwork(phone)
+    @Published var scanInternet=false
+    @Published var preparingLink=false
+    var phoneChange = UUID()
+    private var waiting = false, deviceBusy = false
+    private var journalReady = false
+    var queued: [String: Post] = [:]
+    private var readJob = UUID()
+    var messageJob = UUID()
+    private var draftJob: Task<Void,Never>?
+    var lastDraftText = ""
+    var title: String { tab == .saved ? l("Saved on this Mac","שמורים במק") : selected?.name ?? "" }
+    var activeSources:[String] {
+        let order=device.genieProfile?.order ?? Sources.ids
+        return ["main"]+order.filter{ $0 == "whatsapp" && linked || $0 == "telegram" && telegramPhase=="ready" || $0=="gmail" && mailPhase=="ready" }
+    }
+    func allowedOnMain(_ sourceID:String)->Bool {
+        device.genieProfile?.flag("main."+sourceID) ?? (sourceID != "telegram")
+    }
+    var inbox:[Chat] { rows + telegramRows + mailRows }
+    func showDot(_ id:String)->Bool {
+        guard device.genieProfile?.flag("dot."+id)==true else{return false}
+        return inbox.contains {row in
+            let p=row.provider ?? "whatsapp"
+            return row.unread>0 && (id=="main" ? onMain(row):p==id)
+        }
+    }
+    var canSend:Bool { selected?.writable != false }
+    var visible:[Chat] {
+        aggregation.combine(organized(inbox)).filter { row in
+            let channel = row.provider ?? "whatsapp"
+            let scope = source=="main" ? onMain(row):channel==source
+            let matches = query.isEmpty || channel=="whatsapp" || row.name.localizedCaseInsensitiveContains(query) || row.text.localizedCaseInsensitiveContains(query)
+            return scope && matches && row.archived == (tab == .archive) && (filter == .all || (filter == .favorites ? row.fav : row.unread > 0))
+        }.sorted { a,b in a.pinned != b.pinned ? a.pinned : a.at != b.at ? a.at > b.at : a.id < b.id }
+    }
+    var posts: [Post] {
+        if tab == .saved { return local.posts }
+        var view = recent
+        if let p = queued[selected?.id ?? ""], !view.contains(where: { $0.id == p.id }) { view.append(p) }
+        return view
+    }
+    func boot() async {
+        do { local = try LocalJournal.load(); journalReady = true }
+        catch { self.error = l("Saved notes could not be read. The file was left intact.","הפתקים לא נטענו. הקובץ נשמר ללא שינוי.") }
+        if UserDefaults.standard.bool(forKey:"started") { panel = nil }
+        // A cold network link must not delay the local WhatsApp inbox.
+        async let bootstrap: Void = poll()
+        await restoreProfile()
+        if FileManager.default.fileExists(atPath:LocalJournal.folder.appendingPathComponent("phone.json").path) {
+            await checkPhone("guard")
+        } else {await checkPhone()}
+        await bootstrap
+    }
+    func proceed() {
+        UserDefaults.standard.set(true,forKey:"started")
+        panel = nil
+    }
+    func setTab(_ value:Tab) {
+        saveDraft()
+        readJobForImage = UUID(); opening = nil
+        clearOther();together=true
+        tab = value; selected = nil; draft = value == .saved ? local.draft : ""
+        lastDraftText = draft; recent = []; picked = nil; loading = false
+        filter = .all; query = ""; messageJob = UUID()
+    }
+    func journalSave() {
+        guard journalReady else { return }
+        do { try local.save() }
+        catch { self.error = l("Couldn’t save on this Mac.","השמירה במק נכשלה.") }
+    }
+    func scheduleDraft() {
+        draftJob?.cancel()
+        draftJob = Task {
+            do { try await Task.sleep(for:.milliseconds(450)) } catch { return }
+            saveDraft()
+        }
+    }
+    func saveDraft() {
+        draftJob?.cancel()
+        guard lastDraftText != draft, !loading else { return }
+        lastDraftText = draft
+        if tab == .saved { local.draft = draft; journalSave(); return }
+        guard let jid = selected?.id else { return }
+        if selected?.provider == "gmail" {return}
+        if selected?.provider == "telegram" {telegramDrafts[jid]=draft;return}
+        let snapshot = draft
+        Task {
+            let v = await wa.ask(Command("saveDraft",jid,text:snapshot))
+            if v.error != nil && selected?.id == jid && draft == snapshot { error = l("Draft wasn’t saved.","הטיוטה לא נשמרה.") }
+        }
+    }
+    func show(_ row:Chat) {
+        guard row.id != selected?.id || tab == .saved else {return}
+        saveDraft()
+        readJobForImage = UUID(); opening = nil
+        clearOther()
+        selected = inbox.first(where:{$0.id==row.id}) ?? row; draft = ""; lastDraftText = ""; recent = []; picked = nil; loading = true
+        hasHistory = false
+        Task { await loadChat(row.id, first:true) }
+    }
+    func loadChat(_ jid:String, first:Bool = false, older:Bool = false) async {
+        if let row=selected,row.id==jid,row.provider=="gmail" {await loadMail(row);return}
+        if let row=selected,row.id==jid,row.provider=="telegram" {await loadTelegram(row,first:first,older:older);return}
+        guard selected?.id == jid, linked, !loading || first else { return }
+        let job = UUID(); messageJob = job
+        let cursor = older ? recent.first?.id : nil
+        let answer = await wa.ask(Command("thread",jid,phase:older ? "page" : (first ? "recent" : "sync"),id:first || older ? nil : recent.first?.id,before:cursor))
+        guard messageJob == job, selected?.id == jid else { return }
+        loading = false
+        guard let values = answer.messages else { error = l("Couldn’t open the chat.","לא ניתן לפתוח את השיחה."); return }
+        if first { draft = answer.draft ?? ""; lastDraftText = draft }
+        var batch = Array(values.reversed())
+        if older {
+            let seen = Set(recent.map(\.id))
+            batch = batch.filter { !seen.contains($0.id) } + recent
+        } else if !first, answer.more == true, let firstItem = batch.first, let i = recent.firstIndex(where: { $0.id == firstItem.id }) {
+            batch = Array(recent[..<i]) + batch
+        }
+        recent = batch
+        if first || older || answer.more == true { hasHistory = answer.more == true }
+    }
+    func list(append:Bool = false) async {
+        guard linked else { return }
+        let stamp = UUID(); readJob = stamp
+        let offset = append ? rows.count : 0
+        let values = await wa.ask(Command("list",text:query,phase:"cached",offset:offset))
+        guard readJob == stamp, linked, let page = values.chats else { return }
+        var keys = Set<String>()
+        rows = ((append ? rows : []) + page).filter { keys.insert($0.id).inserted }
+        hasRows = values.more == true
+    }
+    func poll() async {
+        guard !waiting else { return }
+        waiting = true
+        defer { waiting = false }
+        let stamp = attempt
+        let v = await wa.ask(Command("state"))
+        guard attempt == stamp else { return }
+        guard let p = v.phase else { phase = "error"; return }
+        phase = p
+        let before = linked
+        linked = v.linked == true
+        whatsappOwner=linked ? v.account:nil
+        if linked {
+            if panel == .scanWA || panel == .start { proceed(); qr = nil }
+            let next = [v.rev,v.contactRev,v.avatarRev].map{ String($0 ?? -1) }.joined(separator:"/")
+            if !before || version != next {
+                version = next
+                await list()
+                if let row = selected,row.provider == nil { await loadChat(row.id) }
+            }
+        } else {
+            if before { clearAccount() }
+            if panel == .scanWA && phase == "qr" {
+                let result = await wa.ask(Command("qr"))
+                if attempt == stamp, panel == .scanWA, qr != result.qr { qr = result.qr }
+            } else if panel == .scanWA { qr = nil }
+        }
+    }
+    private func clearAccount() {
+        whatsappOwner=nil
+        if source=="whatsapp" {source="main"}
+        if tab != .saved && selected?.provider == nil {
+            draft = ""; lastDraftText = ""; selected = nil; recent = []; picked = nil
+            loading = false
+        }
+        clearOther()
+        rows = []; queued = queued.filter{$0.key.hasPrefix("tg.")}; unsent = unsent.filter{$0.key.hasPrefix("tg.")}; linked = false; version = ""
+        if selected?.provider == nil {messageJob=UUID();if preview?.fromPhone != true {preview=nil}}
+    }
+    func linkWhatsApp() {
+        attempt = UUID(); let stamp = attempt
+        panel = .scanWA; qr = nil; phase = "pairing"
+        Task {
+            let v = await wa.ask(Command("pairQR"))
+            if attempt == stamp { phase = v.phase ?? "error"; await poll() }
+        }
+    }
+    func disconnect() {
+        attempt = UUID()
+        Task {
+            let result = await wa.ask(Command("logout"))
+            if result.error == nil { clearAccount(); phase = "idle" }
+            else { error = l("Couldn’t unlink. Check Linked devices on your phone.","הניתוק נכשל. בדקו את המכשירים המקושרים בטלפון.") }
+        }
+    }
+    func cancel() {
+        if panel == .scanWA {
+            attempt = UUID()
+            Task { _ = await wa.ask(Command("cancel")) }
+        } else if panel == .scanPhone {
+            phoneChange = UUID()
+            previousMembers = nil
+            Task {
+                let reply = await phone.ask(Command("phone.cancel"))
+                if reply.internet != true && device.paired != true {await remote.stop()}
+            }
+        }
+        qr = nil
+        panel = UserDefaults.standard.bool(forKey:"started") ? .devices : .start
+    }
+    func checkPhone(_ action:String = "status", member:String? = nil) async {
+        if preparingLink || action == "status" && (deviceBusy || accountBusy) { return }
+        if action=="primary" || action=="revoke" {
+            guard let member, linkedDevices.contains(where:{$0.id==member}) else {return}
+        }
+        let changing=["internet","start","retry","add","revoke","primary"].contains(action)
+        if changing {preparingLink=true}
+        defer {if changing{preparingLink=false}}
+        if action != "status" { phoneChange = UUID() }
+        let stamp = phoneChange
+        deviceBusy = true
+        defer { deviceBusy = false }
+        var guarded:Reply?
+        let starting=action=="start" || action=="internet"
+        if starting || action=="guard" || action=="retry" {
+            do {
+                let key=try await Task.detached {
+                    let url=LocalJournal.folder.appendingPathComponent("phone.json")
+                    let legacy=(try? Data(contentsOf:url,options:.mappedIfSafe).first)==123
+                    return try Secrets.accountKey(create:legacy || !FileManager.default.fileExists(atPath:url.path),label:"link/v2")
+                }.value
+                guard stamp==phoneChange else{return}
+                var reply=await phone.ask(Command("phone.guard",bytes:key))
+                guard reply.error==nil else {throw CocoaError(.fileReadCorruptFile)}
+                if reply.internet==true,let secret=reply.bytes {
+                    reply.bytes=nil
+                    reply.active=(try? await remote.listen(key:secret)) != nil
+                }
+                guarded=reply
+            }catch{
+                self.error=l("Couldn’t unlock the phone link. Check Keychain access.","קישור הטלפון נעול. בדקו את הגישה לצרור המפתחות.")
+                return
+            }
+        }
+        var v:Reply
+        if let guarded,action == "guard" || guarded.paired == true {v=guarded}
+        else if action=="internet" {v=await internetPair()}
+        else if action=="status" && device.paired == true && directoryApproved {
+            v=await phone.ask(directoryCommand())
+        }
+        else {v=await phone.ask(Command("phone."+action,id:member ?? device.code))}
+        guard stamp == phoneChange else { return }
+        if v.error != nil {
+            if action=="internet" || action=="retry" && device.internet==true { error=l("Couldn’t reach the network. Check your connection and try again.","החיבור לאינטרנט לא הצליח. בדקו את הרשת ונסו שוב.") }
+            else if action != "status" { error = l("Check your local network and try again.","בדקו את החיבור לרשת המקומית ונסו שוב.") }
+            return
+        }
+        if action=="add" || (starting && v.paired != true) {
+            guard let image=v.qr else {error=l("Couldn’t create a code.","לא ניתן ליצור קוד.");return}
+            previousMembers=Set(linkedDevices.map(\.id))
+            scanInternet=action=="internet" || (action=="add" && device.internet == true)
+            device.active = true; device.code = nil; device.approved = false
+            qr = image; panel = .scanPhone; return
+        }
+        if v.internet==true { v.active=await remote.isActive() }
+        else if action=="unlink" || device.internet==true || scanInternet && panel == .scanPhone {await remote.stop()}
+        guard stamp==phoneChange else{return}
+        if panel == .scanPhone && v.adding != true {
+            // A second scan starts with an already linked phone. Finishing or
+            // expiring that QR must not silently approve or replace the first.
+            let before=previousMembers ?? []
+            if v.paired == true && (before.isEmpty || (v.devices ?? []).contains(where:{
+                $0.id != directoryID && !before.contains($0.id)
+            })) {
+                directoryApproved=true
+                previousMembers=nil;qr=nil;proceed()
+                if let fresh=await fetchDirectory(stamp:stamp) {v=fresh}
+                guard stamp==phoneChange else{return}
+            } else if v.paired == true {qr=nil}
+        }
+        if panel == .scanPhone && v.active != true { qr = nil }
+        if action=="status" && device.paired==true && v.paired != true && FileManager.default.fileExists(atPath:LocalJournal.folder.appendingPathComponent("phone.json").path) {
+            Task{await checkPhone("guard")}
+            return
+        }
+        if device.paired == true && v.paired != true {directoryApproved=false}
+        if action == "unlink" || (device.hasPhone && !v.hasPhone) { incoming = nil; if preview?.fromPhone == true { preview = nil } }
+        if device.queued == true && v.queued == false { feedback = "" }
+        if device.genieProfile != nil && v.genieProfile == nil && action != "start" {
+            profileLocked = true
+            Task{ await restoreProfile() }
+        }
+        let old=device.genieProfile
+        device = v
+        if let p=v.genieProfile, old?.revision != p.revision, source=="main",let current=selected,!onMain(current){setTab(.chats)}
+        if incoming == nil, let id = v.incoming, !id.isEmpty,
+           let data = await phone.ask(Command("phone.receive",id:id)).bytes, stamp == phoneChange {
+            let image = OpenImage(data:data,fromPhone:true)
+            if NSApp.isActive && preview == nil && panel == nil { preview = image }
+            else {
+                incoming = image
+                let id = image.id
+                if showArrival && !NSApp.isActive && panel == nil && preview == nil {
+                    arrival.show(title:l("Photo from phone","תמונה מהטלפון"),open:{ [weak self] in
+                        guard let self, self.incoming?.id == id, self.preview == nil, self.panel == nil else { return }
+                        self.preview = self.incoming
+                        self.incoming = nil
+                        NSApp.activate()
+                        if let window = NSApp.windows.first(where:{$0.canBecomeMain}) {
+                            window.deminiaturize(nil)
+                            window.makeKeyAndOrderFront(nil)
+                        }
+                    },dismissLabel:l("Dismiss","סגירה"))
+                } else { NSApp.requestUserAttention(.informationalRequest) }
+                Task { [weak self] in
+                    try? await Task.sleep(for:.seconds(120))
+                    if self?.incoming?.id == id { self?.incoming = nil }
+                }
+            }
+        }
+    }
+    private func fetchDirectory(stamp:UUID) async -> Reply? {
+        let fresh=await phone.ask(directoryCommand())
+        guard stamp==phoneChange,fresh.error==nil,fresh.paired==true else{return nil}
+        return fresh
+    }
+    func sendToPhone(_ image:OpenImage) async {
+        guard device.hasPhone, preview?.id == image.id else { return }
+        let result = await phone.ask(Command("phone.send",bytes:image.data))
+        if result.error == nil { feedback = l("Waiting for your phone · 2 min","בהמתנה לטלפון · 2 דקות"); device.queued = true }
+        else { error = l("The phone couldn’t receive this photo right now.","אי אפשר להעביר את התמונה לטלפון כרגע.") }
+    }
+    func removeLast() {
+        guard journalReady, let last = local.posts.last else { return }
+        var candidate = local
+        candidate.posts.removeLast()
+        do {
+            try candidate.save()
+            local = candidate
+            if last.kind == "photo", let path = LocalJournal.image(last.id), FileManager.default.fileExists(atPath:path.path) {
+                try FileManager.default.removeItem(at:path)
+            }
+        } catch { self.error = l("The note or photo could not be deleted.","לא ניתן היה למחוק את הפתק או את התמונה.") }
+    }
+    func photo(_ post:Post) async {
+        if tab == .saved {
+            if let data = post.localPhoto ?? LocalJournal.photo(post.id) { preview = OpenImage(data:data) }
+            else { error = l("This photo is missing.","התמונה חסרה.") }
+            return
+        }
+        if let data = post.localPhoto { preview = OpenImage(data:data); return }
+        guard let jid = selected?.id, let rev = post.thumbRev, post.kind == "photo" else { return }
+        let ticket = UUID(); readJobForImage = ticket
+        opening = post.id
+        defer { if readJobForImage == ticket { opening = nil } }
+        var raw:Data?
+        if let size = post.size, size > 0, size <= 16 << 20,
+           let token = await wa.ask(Command("openVisual",jid,id:post.id,before:rev)).token {
+            for _ in 0..<70 {
+                if readJobForImage != ticket {break}
+                let status = await wa.ask(Command("pollAudio",id:token))
+                if status.status == "ready" {
+                    raw = await wa.ask(Command("readPhoto",id:token)).bytes
+                    break
+                }
+                if status.status != "loading" {break}
+                do { try await Task.sleep(for:.milliseconds(180)) } catch { break }
+            }
+            _ = await wa.ask(Command("closeAudio",id:token))
+        }
+        if raw == nil && readJobForImage == ticket {
+            var v = await wa.ask(Command("preview",jid,id:post.id,before:rev))
+            if let upgrade = v.upgrade {
+                let detail = await wa.ask(Command("preview",jid,phase:upgrade,id:post.id,before:rev))
+                if detail.bytes != nil { v = detail }
+            }
+            raw = v.bytes
+        }
+        let source = raw
+        let rendered = await Task.detached { source.flatMap(Pictures.jpeg) }.value
+        guard readJobForImage == ticket, selected?.id == jid, recent.contains(where: { $0.id == post.id && $0.thumbRev == rev }) else { return }
+        if let data = rendered, panel == nil && preview == nil { preview = OpenImage(data:data) }
+        else { error = l("Photo unavailable on this device.","התמונה אינה זמינה במכשיר הזה.") }
+    }
+    private var readJobForImage = UUID()
+    func choose() {
+        let chooser = NSOpenPanel()
+        chooser.allowedContentTypes = [.image]
+        chooser.allowsMultipleSelection = false
+        let target = selected?.id, saved = tab == .saved
+        chooser.begin { [weak self] outcome in
+            guard let self, outcome == .OK, let url = chooser.url else { return }
+            Task {
+                let data = await Task.detached(priority:.userInitiated) {
+                    guard let size = try? url.resourceValues(forKeys:[.fileSizeKey]).fileSize, size <= 32 << 20,
+                          let bytes = try? Data(contentsOf:url) else { return Data?.none }
+                    return Pictures.jpeg(bytes)
+                }.value
+                guard self.selected?.id == target, (self.tab == .saved) == saved else { return }
+                if let data { self.picked = FilePick(data:data) }
+                else { self.error = self.l("Try a smaller photo.","נסו תמונה קטנה יותר.") }
+            }
+        }
+    }
+    func send() {
+        let message = draft.trimmingCharacters(in:.whitespacesAndNewlines)
+        let photo = picked?.data
+        guard canSend, (!message.isEmpty || photo != nil), !sending, !loading else { return }
+        var pending = Post(id:UUID().uuidString,mine:true,text:message,kind:photo == nil ? "text" : "photo",at:Date().timeIntervalSince1970*1000,localPhoto:photo)
+        if tab == .saved {
+            guard journalReady else { return }
+            var candidate = local
+            candidate.posts.append(pending); candidate.draft = ""
+            do { try candidate.save() } catch { self.error = l("Couldn’t save your note.","לא ניתן לשמור את הפתק."); return }
+            if photo != nil { candidate.posts[candidate.posts.count-1].localPhoto = nil }
+            local = candidate; picked = nil; draft = ""; lastDraftText = ""; lastSent += 1
+            return
+        }
+        if let row=selected,row.provider=="telegram" {sendTelegram(row,message,pending);return}
+        guard selected?.provider == nil, linked, let jid = selected?.id else { return }
+        let stamp = attempt
+        sending = true; pending.pending = true; queued[jid] = pending
+        draft = ""; picked = nil; lastSent += 1
+        draftJob?.cancel()
+        lastDraftText = ""
+        Task {
+            let answer = await wa.ask(Command(photo == nil ? "send":"photo",jid,text:message,bytes:photo))
+            sending = false; queued[jid] = nil
+            guard stamp == attempt, linked else { return }
+            if answer.id != nil {
+                if selected?.id != jid || draft.isEmpty { _ = await wa.ask(Command("saveDraft",jid,text:"")) }
+                if selected?.id == jid { await loadChat(jid) }
+                await list()
+            } else {
+                if selected?.id == jid && draft.isEmpty && picked == nil {
+                    draft = message; picked = photo.map { FilePick(data:$0) }
+                } else { unsent[jid] = pending }
+                error = l("Delivery unconfirmed. Check the chat before resending.","השליחה לא אושרה. בדקו בשיחה לפני שליחה נוספת.")
+            }
+        }
+    }
+}

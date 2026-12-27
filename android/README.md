@@ -10,9 +10,11 @@ Get the [current signed QA release](https://github.com/fire17/Genie-Assistant/re
 
 ## Link Genie for Mac
 
-In **Devices & accounts** on the Mac, display a fresh Android pairing code. Scan it with the Android camera and open Genie. If your camera only offers text, paste it in **Channels and connections → Genie · Mac**. Use **Get a new code** if two minutes have passed.
+In **My connections** on the Mac, display a fresh Android pairing code. Scan it with the Android camera and open Genie. If your camera only offers text, paste it in **Channels and connections → Genie · Mac**. Use **Get a new code** if two minutes have passed.
 
-Choose **Compare codes**, verify the six digits on both screens, approve on the Mac, then confirm the display name on Android. The internet option may use a relay that sees network addresses. The local option uses the same Wi-Fi network. A scan alone never approves a connection. Photos are shared individually. Profile preferences and chat organization require separate opt-ins on both devices. Sign in to messaging providers separately.
+Choose **Compare codes**, verify the six digits on both screens, approve on the Mac, then confirm the device label and service status sharing on Android. The internet option may use a relay that sees network addresses. The local option uses the same Wi-Fi network. A scan alone never approves a connection. Photos are shared individually. Profile preferences and chat organization require separate opt-ins on both devices. Sign in to messaging providers separately.
+
+**Channels and connections → My connections** shows device and service views. A linked device reports its own availability while the app is active. Old reports carry a timestamp. Existing links require separate opt-in before posting status. The phone keeps each approved Mac directory in its own encrypted record. Additional Macs and web browsers share only directory status. Profile and photo features remain tied to the primary link. Never send profile data or messages based on a directory entry alone.
 
 ## Set up your phone
 

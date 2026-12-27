@@ -529,7 +529,10 @@ window.chatFeeds=(()=>{
   const status=await ask(id,'state');
   if(!current())return;
   if(status.error==='cancelled')return;
-  if(id==='telegram'&&status.error==='connection'&&driver(id)?.paired?.())return;
+  if(id==='telegram'&&status.error==='connection'&&driver(id)?.paired?.()){state.disconnected=true;return}
+  state.disconnected=false;
+  state.viaComputer=status.viaComputer===true;
+  state.alias=directoryService({id,state:'active',account:status.alias})?.account;
   state.loaded=!!status.enabled;
   if(!status.enabled){
    // Android pauses idle connections in the background. Keep an open
@@ -573,6 +576,7 @@ window.chatFeeds=(()=>{
    if(!current())return;
    if(data.error==='cancelled')return;
    if(!Array.isArray(data.chats)){
+    state.disconnected=true;
     if(id==='sms'){
      if(data.error==='permission'){drop(id);window.smsChanged(false,false);return}
      smsProblem=true;renderSms();return

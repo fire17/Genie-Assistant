@@ -231,7 +231,15 @@ window.genieIphone=(()=>{
    const typing=!!unzoomed&&viewportHeight-v.height>Math.max(55,top+bottom+1);
    // Measure the fixed origin independently of the stage's previous offset.
    const pan=typing?Math.max(0,Math.min(v.offsetTop,screenHeight-v.height)):0;
-   const y=pan-(fixed?.top||0),edge=typing?v.height:screenHeight-bottom;
+   const y=pan-(fixed?.top||0);
+   // Recover the full backdrop independently of the space that accepts
+   // touches. A Home Screen window may exclude the status bar after resume.
+   // Fill the screen behind the dock, but keep controls inside the layout.
+   const layout=fixed&&!wide?Math.min(screenHeight,document.documentElement.clientHeight||screenHeight):screenHeight;
+   // A transient visual-only obstruction can shorten the visible area.
+   // Respect that edge without counting an already excluded inset twice.
+   const visible=fixed&&!wide&&screenHeight===viewportHeight?v.height+v.offsetTop:layout;
+   const edge=typing?v.height:Math.min(layout-bottom,visible);
    const signature=[innerWidth,screenHeight,top,bottom,left,right,y,edge,typing].join('/');
    if(signature===last)return;
    last=signature;

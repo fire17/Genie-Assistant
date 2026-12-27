@@ -103,6 +103,14 @@ final class GenieSurface extends ContextWrapper {
         }
     }
     private ToolWindow tools;
+    static void deviceServices(android.webkit.ValueCallback<String> done){
+        GenieSurface chat=chatVisible;
+        if(chat==null||!chat.foreground||chat.destroyed||!chat.chatOrigin()||!(chat.getBaseContext() instanceof GenieChat)){
+            done.onReceiveValue(null);return;
+        }
+        chat.web.evaluateJavascript("window.genieLocalServices?.()",v->done.onReceiveValue(
+            chat==chatVisible&&chat.foreground&&!chat.destroyed&&chat.chatOrigin()?v:null));
+    }
     static void macSettings(String op,String argument,android.webkit.ValueCallback<String> done){
         GenieSurface chat=chatVisible;
         if(chat==null||!chat.foreground||chat.destroyed||!chat.chatOrigin()||!(chat.getBaseContext() instanceof GenieChat)
@@ -876,7 +884,10 @@ final class GenieSurface extends ContextWrapper {
                 web.evaluateJavascript("window.genieOrbitReceive?.("+ticket+","+JSONObject.quote(json)+")",null);
             });
         }
-        @JavascriptInterface public boolean hasMacViewer(){return MacPhotos.paired();}
+        @JavascriptInterface public String deviceDirectory(){
+            return foreground&&!destroyed&&getBaseContext() instanceof GenieChat ? MacDirectory.view() : "{}";
+        }
+        @JavascriptInterface public boolean hasMacViewer(){return MacPhotos.paired()&&!MacDirectory.secondaryPhone(MacPhotos.connection());}
         @JavascriptInterface public void openMacPhoto(String jpeg){
             if(jpeg==null||jpeg.length()>5600000)return;
             runOnUiThread(()->{

@@ -2552,6 +2552,213 @@ window.genieWaPush=(()=>{
 })();
 
 ;
+// The PWA has its own outgoing-only Iroh identity per Mac and a directory-only
+// protocol. No profile, photo, messaging or provider operation is reachable.
+;(()=>{
+ if(window.genieInstall?.shouldShow()||!window.isSecureContext||!window.indexedDB||!crypto.subtle)return;
+ const ALPN='genie/directory/1',encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
+ const random=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
+ const kind=/iPhone/i.test(navigator.userAgent)?'iphone':'web';
+ const valid=id=>typeof id==='string'&&/^[0-9a-f]{32}$/.test(id);
+ const fail=()=>{throw Error('directory unavailable')};
+ const title=s=>typeof s==='string'&&s.trim()&&s.length<=48&&!/[\p{Cc}\p{Cf}@]/u.test(s);
+ const links=new Map();
+ let pending,db,opening,working=false;
+ function open(){
+  return db||=(new Promise((resolve,reject)=>{
+   const req=indexedDB.open('genie-device-directory',1);
+   req.onupgradeneeded=()=>req.result.createObjectStore('links');
+   req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(Error('storage'))
+  }))
+ }
+ async function transaction(op,write=false){
+  const database=await open();
+  return new Promise((resolve,reject)=>{
+   const tx=database.transaction('links',write?'readwrite':'readonly');
+   const req=op(tx.objectStore('links'));
+   tx.oncomplete=()=>resolve(req?.result);tx.onabort=tx.onerror=()=>reject(Error('storage'))
+  })
+ }
+ async function protect(l){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const {ref,host,seed,label,devices}=l;
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(ref)},l.key,
+   encoder.encode(JSON.stringify({host,seed,label,devices})));
+  return {iv,ref,data,key:l.key}
+ }
+ async function save(l,initial=false){
+  const item=await protect(l);
+  if(initial)return transaction(s=>s.add(item,l.ref),true);
+  // Never recreate a record deleted by another tab during an exchange.
+  return transaction(s=>{
+   const req=s.getKey(l.ref);
+   req.onsuccess=()=>{if(req.result&&links.get(l.ref)===l)s.put(item,l.ref)}
+  },true)
+ }
+ function load(){
+  return opening||=(async()=>{
+   for(const item of (await transaction(s=>s.getAll(null,8)))){
+    try{
+     const {ref,key,iv,data}=item;
+     if(!valid(ref))continue;
+     const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:encoder.encode(ref)},key,data);
+     const record=JSON.parse(decoder.decode(raw));
+     if(![record.seed,record.host].every(s=>/^[a-f0-9]{64}$/.test(s))||!title(record.label))continue;
+     links.set(ref,{...record,key,ref})
+    }catch{}
+   }
+  })()
+ }
+ function close(l){
+  const session=l?.session;if(!session)return;
+  l.session=null;
+  try{session.io?.close()}catch{}
+  try{session.ep?.close()}catch{}
+ }
+ function cancel(){
+  if(pending){close(pending);pending=null}
+ }
+ async function connect(l){
+  if(l.session?.io)return l.session.io;
+  const session={};l.session=session;
+  const mod=await import('./iphone/irohman_web.js');await mod.default();
+  if(l.session!==session)fail();
+  const ep=await mod.IrohLink.bind(l.seed,JSON.stringify({publish:false}));
+  if(l.session!==session){ep.close();fail()}
+  session.ep=ep;
+  const io=await ep.connect(l.host,ALPN);
+  if(l.session!==session||io.remoteId()!==l.host||io.alpn()!==ALPN){io.close();fail()}
+  session.io=io;
+  return io
+ }
+ async function exchange(l,op,body=''){
+  if(!['request','confirm','directory','unlink'].includes(op)||l.busy)fail();
+  let timer;l.busy=true;
+  try{
+   return await Promise.race([(async()=>{
+    const io=await connect(l),payload=encoder.encode(op+'\n'+body);
+    if(payload.length>16400||l.session?.io!==io)fail();
+    const frame=new Uint8Array(4+payload.length);
+    new DataView(frame.buffer).setUint32(0,payload.length);frame.set(payload,4);
+    await io.write(frame);
+    const header=await io.readExact(4),size=new DataView(header.buffer,header.byteOffset,4).getUint32(0);
+    if(size<4||size>(op==='directory'?524288:164))fail();
+    const reply=decoder.decode(await io.readExact(size));
+    if(!/^(200|204|400|403|409|412|503)\n/.test(reply))fail();
+    return {status:Number(reply.slice(0,3)),body:reply.slice(4)}
+   })(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),24000)})])
+  }catch{close(l);fail()}finally{clearTimeout(timer);l.busy=false}
+ }
+ function services(list){
+  if(!Array.isArray(list)||list.length>32)fail();
+  const seen=new Set(),safe=[];
+  for(const v of list){
+   if(!v||!['whatsapp','telegram','sms','gmail','messenger','instagram','github','genie','agents','chatgpt','codex'].includes(v.id)||
+      !['active','syncing','offline','dependent','action','paused'].includes(v.state))continue;
+   const item={id:v.id,state:v.state};
+   if(typeof v.account==='string'&&/^(Personal|Work|Account [1-9][0-9]?)$/.test(v.account))item.account=v.account;
+   const key=v.id+':'+(item.account||'');
+   if(!seen.has(key)){seen.add(key);safe.push(item)}
+  }
+  return safe
+ }
+ function validate(l,body){
+  const rows=JSON.parse(body)?.devices,seen=new Set();
+  if(!Array.isArray(rows)||rows.length<2||rows.length>64||rows[0].kind!=='mac')fail();
+  const clean=[];
+  for(const d of rows){
+   if(!valid(d.id)||seen.has(d.id)||!title(d.name)||!['android','iphone','mac','web'].includes(d.kind))fail();
+   seen.add(d.id);
+   if(d.id===l.ref){if(d.kind!==kind||d.primary)fail();continue}
+   const now=Date.now(),lastSeen=Number.isSafeInteger(d.lastSeen)&&d.lastSeen>=0&&d.lastSeen<now+60000?Math.min(now,d.lastSeen):0;
+   clean.push({id:d.id,name:d.name,kind:d.kind,lastSeen,services:services(d.services)})
+  }
+  if(!seen.has(l.ref))fail();
+  return clean
+ }
+ async function refresh(l){
+  if(l.refreshing){l.again=true;return}
+  if(l.busy||Date.now()<l.retry||!window.genieLocalServices)return;
+  l.refreshing=true;
+  try{
+   if(!await transaction(s=>s.getKey(l.ref))){
+    close(l);links.delete(l.ref);return
+   }
+   if(document.hidden||links.get(l.ref)!==l)return;
+   const report={id:l.ref,kind,name:l.label,services:services(window.genieLocalServices())};
+   const r=await exchange(l,'directory',JSON.stringify(report));
+   if(links.get(l.ref)!==l)return;
+   if(r.status===403||r.status===412){
+    close(l);l.devices=[];await save(l);fail()
+   }
+   if(r.status!==200)fail();
+   l.devices=validate(l,r.body);l.errors=0;l.retry=0;
+   if(!l.stored||Date.now()-l.stored>60000){await save(l);l.stored=Date.now()}
+  }catch{
+   l.errors=Math.min(5,(l.errors||0)+1);
+   l.retry=Date.now()+5000*2**l.errors
+  }finally{
+   l.refreshing=false;
+   if(l.again&&links.get(l.ref)===l&&!document.hidden){l.again=false;queueMicrotask(()=>refresh(l))}
+  }
+ }
+ function tick(){
+  if(document.hidden||navigator.onLine===false)return;
+  for(const l of links.values())refresh(l)
+ }
+ async function compare(text){
+  const match=typeof text==='string'&&text.trim().match(/^genie-mac:\/\/connect\/v2\/([a-f0-9]{64})$/);
+  if(!match||working||document.hidden)fail();
+  cancel();working=true;
+  const l={ref:random(16),seed:random(32),host:match[1],devices:[]};pending=l;
+  try{
+   await load();
+   if(links.size>=8||[...links.values()].some(x=>x.host===l.host))fail();
+   l.key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+   if(l!==pending)fail();
+   const result=await exchange(l,'request');
+   if(l!==pending||result.status!==200||!/^\d{6}$/.test(result.body))fail();
+   l.until=Date.now()+120000;
+   setTimeout(()=>{if(l===pending)cancel()},120000);
+   return result.body
+  }catch{if(l===pending)cancel();fail()}finally{working=false}
+ }
+ async function confirm(name){
+  const l=pending;
+  if(working||!l?.until||l.until<Date.now()||!title(name)||name.length>40||document.hidden)fail();
+  working=true;
+  try{
+   l.label=name.trim();
+   const r=await exchange(l,'confirm',l.label);
+   if(l!==pending||r.status!==200||r.body!=='linked')fail();
+   try{await save(l,true)}
+   catch{await exchange(l,'unlink').catch(()=>{});cancel();fail()}
+   if(l!==pending){await transaction(s=>s.delete(l.ref),true);fail()}
+   pending=null;links.set(l.ref,l);refresh(l)
+  }finally{working=false}
+ }
+ async function unlink(ref){
+  const l=links.get(ref);if(!l)fail();
+  await transaction(s=>s.delete(ref),true);
+  links.delete(ref);close(l);
+  const one={host:l.host,seed:l.seed};
+  exchange(one,'unlink').catch(()=>{}).finally(()=>close(one))
+ }
+ function state(){
+  return {devices:[...links.values()].flatMap(l=>l.devices||[]),
+   links:[...links.values()].map(l=>({ref:l.ref,name:l.devices?.[0]?.name||'Mac'})),busy:working}
+ }
+ function suspend(){cancel();for(const l of links.values())close(l)}
+ window.genieWebDirectory=Object.freeze({compare,confirm,cancel,unlink,state});
+ window.addEventListener('pagehide',suspend);
+ window.addEventListener('pageshow',tick);
+ window.addEventListener('online',()=>{for(const l of links.values()){if(!l.busy)close(l);l.retry=0}tick()});
+ document.addEventListener('visibilitychange',()=>document.hidden?suspend():tick());
+ load().then(tick).catch(()=>{});
+ setInterval(tick,15000)
+})();
+
+;
 // Installed app only. The worker is the sole owner of the local session.
 // The only UI storage hint is one bit. Pairing codes, addresses and media
 // must never be persisted here or passed through a URL.
@@ -24749,7 +24956,7 @@ const meta=(()=>{
   const result=await Promise.all(metaIDs.map(id=>native(id,'state')));
   return result.some(s=>s.enabled||s.saved)
  }
- return {drivers,logos,listed,detail,entry:{welcome,hasSaved}}
+ return {drivers,logos,listed,detail,phase,entry:{welcome,hasSaved}}
 })();
 
  function icon(id){
@@ -24848,7 +25055,10 @@ const meta=(()=>{
   const status=await ask(id,'state');
   if(!current())return;
   if(status.error==='cancelled')return;
-  if(id==='telegram'&&status.error==='connection'&&driver(id)?.paired?.())return;
+  if(id==='telegram'&&status.error==='connection'&&driver(id)?.paired?.()){state.disconnected=true;return}
+  state.disconnected=false;
+  state.viaComputer=status.viaComputer===true;
+  state.alias=directoryService({id,state:'active',account:status.alias})?.account;
   state.loaded=!!status.enabled;
   if(!status.enabled){
    // Android pauses idle connections in the background. Keep an open
@@ -24892,6 +25102,7 @@ const meta=(()=>{
    if(!current())return;
    if(data.error==='cancelled')return;
    if(!Array.isArray(data.chats)){
+    state.disconnected=true;
     if(id==='sms'){
      if(data.error==='permission'){drop(id);window.smsChanged(false,false);return}
      smsProblem=true;renderSms();return
@@ -25862,7 +26073,334 @@ const meta=(()=>{
   }
   label.append(node('bdi','',title),copy);key.append(label);body.append(key);return key
  }
- // The status button owns the connection. Only its neighbouring switch
+ // Read the already loaded adapters. Opening the directory must not start
+// a connection, request credentials or load any messages.
+const directoryLabels={...labels,chatgpt:'ChatGPT',codex:'Codex'};
+const directoryKinds=['android','iphone','mac','web'];
+const directoryStates=['active','syncing','action','paused','offline','dependent'];
+function directoryService(s){
+ if(!s||typeof s.id!=='string'||!Object.hasOwn(directoryLabels,s.id)||!directoryStates.includes(s.state))return;
+ const item={id:s.id,state:s.state};
+ // Do not derive human labels from raw service account identifiers.
+ if(typeof s.account==='string'&&/^(Personal|Work|Account [1-9][0-9]?|אישי|עבודה|חשבון [1-9][0-9]?)$/.test(s.account))item.account=s.account;
+ return item
+}
+window.genieLocalServices=()=>{
+ const result=[];
+ function add(id,state,account){
+  const item=directoryService({id,state:navigator.onLine===false&&state==='active'&&id!=='sms'?'offline':state,account});
+  if(item)result.push(item)
+ }
+ if(window.waChat?.live){
+  const phase=glass.dataset.wa;
+  add('whatsapp',phase==='online'?'active':phase==='offline'?'offline':'syncing')
+ }
+ for(const id of [...ids,'genie']){
+  const adapter=driver(id);
+  if(!adapter)continue;
+  const entry=providers.get(id);
+  if(isMeta(id)){
+   const phase=meta.phase(id);
+   if(phase==='login'||phase==='challenge'||phase==='auth'){add(id,'action');continue}
+   if(phase==='connecting'){add(id,'syncing');continue}
+   if(phase==='offline'||phase==='failed'){add(id,'offline');continue}
+  }
+  if(id==='sms'&&smsProblem){add(id,'action');continue}
+  if(entry?.disconnected){add(id,'offline');continue}
+  if(entry?.loaded){
+   if(id==='genie'&&!entry.rows.length)continue;
+   add(id,entry.viaComputer?'dependent':'active',entry.alias)
+  }else if(adapter.paired?.())add(id,entry?'syncing':'offline')
+ }
+ add('agents',window.agentPeer?.connectionState?.());
+ for(const s of window.genieLocalAI?.()||[])if(s.id==='chatgpt'||s.id==='codex')add(s.id,s.state);
+ return result
+};
+lineArt.directoryDevices='M3 16V5a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v2M1 18h11m-8 2h7M15 10h6a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Zm3 8.5h.01';
+lineArt.directoryPhone='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM10 5h4m-3 14h2';
+lineArt.directoryMac='M3 17V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12H3ZM1 19h22M10 17h4';
+function directoryTitle(){return l('החיבורים שלי','My connections')}
+function directoryEntry(){
+ const key=btn(null,'directoryEntry',()=>openDirectory());
+ key.append(iconEl('directoryDevices'),node('span','',directoryTitle()),iconEl('next'));
+ return key
+}
+function directorySnapshot(){
+ let data;
+ try{data=window.GenieHost?.deviceDirectory?JSON.parse(window.GenieHost.deviceDirectory()):window.genieWebDirectory?.state()}catch{}
+ const valid=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
+ const localKind=window.GenieHost?.deviceDirectory?'android':/iPhone/i.test(navigator.userAgent)?'iphone':'web';
+ const kinds={android:'Android',iphone:'iPhone',mac:'Mac',web:l('דפדפן','Browser')};
+ const devices=[{kind:localKind,name:kinds[localKind],here:true,services:window.genieLocalServices()}];
+ if(!Array.isArray(data?.devices))return devices;
+ const seen=new Set(valid(data.id)?[data.id]:[]);
+ for(const d of data.devices.slice(0,64)){
+  if(!valid(d?.id)||seen.has(d.id)||!directoryKinds.includes(d.kind))continue;
+  seen.add(d.id);
+  const name=typeof d.name==='string'&&!d.name.includes('@')?d.name.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,48):'';
+  const lastSeen=Number.isSafeInteger(d.lastSeen)&&d.lastSeen>0&&d.lastSeen<=Date.now()+5000?d.lastSeen:0;
+  const services=Array.isArray(d.services)?d.services.slice(0,48).map(directoryService).filter(Boolean):[];
+  devices.push({kind:d.kind,name:name||kinds[d.kind],lastSeen,services,stale:Date.now()-lastSeen>30000})
+ }
+ const count=new Map();
+ for(const d of devices){
+  if(d.here)continue;
+  const n=(count.get(d.name)||0)+1;count.set(d.name,n);
+  if(n>1)d.name+=' · '+n
+ }
+ return devices
+}
+function openDirectory(){
+ const body=panel(directoryTitle(),()=>{sources();chatInfo.querySelector('.directoryEntry')?.focus()});
+ body.classList.add('deviceDirectory');
+ const tabs=node('div','directoryTabs'),grid=node('div','directoryGrid');
+ const device=btn(l('לפי מכשיר','Devices'),'',()=>select(false));
+ const service=btn(l('לפי שירות','Services'),'',()=>select(true));
+ tabs.append(device,service);body.append(tabs,grid);
+ const footer=node('div','directoryActions');
+ if(typeof window.GenieHost?.manageMac==='function'){
+  const pair=btn(l('צימוד וניהול מק','Link or manage a Mac'),'',e=>{if(e.isTrusted&&body.isConnected)window.GenieHost.manageMac()});
+  pair.prepend(iconEl('directoryDevices'));footer.append(pair)
+ }
+ if(!window.GenieHost?.deviceDirectory&&window.genieWebDirectory){
+  const web=window.genieWebDirectory;
+  const link=btn(l('צימוד וניהול מק','Link or manage a Mac'),'directoryEntry',e=>{
+   if(e.isTrusted&&body.isConnected&&!web.state().busy)webLinkPanel(web)
+  });
+  link.prepend(iconEl('directoryDevices'));body.insertBefore(link,grid)
+ }
+ const manage=btn(l('ניהול שירותים','Manage services'),'',()=>sources());
+ footer.append(manage);body.append(footer);
+ const labels={
+  active:l('פעיל','Active'),syncing:l('מסתנכרן','Syncing'),action:l('נדרשת פעולה','Needs action'),
+  offline:l('לא מקוון','Offline'),paused:l('מושהה','Paused'),dependent:l('תלוי בטלפון','Needs phone')
+ };
+ function when(d){
+  if(d.here)return l('המכשיר הזה','This device');
+  if(!d.lastSeen)return l('אין דיווח עדכני','No recent report');
+  const date=new Date(d.lastSeen),short=date.toLocaleTimeString(l('he','en-GB'),{hour:'2-digit',minute:'2-digit'});
+  const day=date.toDateString()===new Date().toDateString()?'':date.toLocaleDateString(l('he','en-GB'))+' · ';
+  return (d.stale?l('דיווח אחרון','Last report'):l('דווח','Reported'))+' · '+day+short
+ }
+ function mark(group){
+  if(group.kind)return iconEl(['android','iphone'].includes(group.kind)?'directoryPhone':'directoryMac');
+  return icon(['chatgpt','codex'].includes(group.id)?'agents':group.id)
+ }
+ function route(e,id){
+  if(!e.isTrusted||!body.isConnected)return;
+  if(id==='chatgpt'||id==='codex')id='agents';
+  sources(id);
+  const key=chatInfo.querySelector('.feedItem[data-provider="'+id+'"]');
+  // Continue the original gesture into the existing settings handler.
+  if(key&&!key.disabled)key.onclick(e)
+ }
+ let byService=false,last;
+ function card(group,rows){
+  const box=node('section','directoryCard'),head=node('div','directoryHead'),name=node('div');
+  if(group.here)box.classList.add('directoryHere');
+  const title=group.kind?group.name:directoryLabels[group.id];
+  name.append(node('bdi','',title),node('span','',group.kind?when(group):l('מכשירים','Devices')+' · '+new Set(rows.map(r=>r.d)).size));
+  head.append(mark(group),name);box.append(head);
+  for(const {s,d} of rows){
+   const manage=d.here&&['action','offline','paused'].includes(s.state);
+   const row=manage?btn(null,'directoryLine',e=>route(e,s.id)):node('div','directoryLine');
+   const who=node('span','directoryName'),what=node('span','directoryState');
+   who.append(node('bdi','',byService?d.name:directoryLabels[s.id]));
+   if(s.account)who.append(node('bdi','',s.account==='Work'?l('עבודה','Work'):s.account==='Personal'?l('אישי','Personal'):s.account.replace('Account ',l('חשבון ','Account '))));
+   if(byService)who.append(node('span','',when(d)));
+   if(!d.here&&s.id==='sms')who.append(node('span','',l('דורש SIM בטלפון','Requires phone SIM')));
+   const caption=s.state==='dependent'&&s.id!=='sms'?l('דרך מחשב','Via computer'):labels[s.state];
+   what.textContent=d.stale?l('דווח בעבר','Last known')+' · '+caption:caption;
+   what.dataset.state=d.stale?'stale':s.state;
+   if(manage)what.append(iconEl('next'));
+   row.append(mark(byService?d:s),who,what);box.append(row)
+  }
+  if(!rows.length)box.append(node('p','',group.here?l('אין כרגע שירותים פעילים במכשיר הזה.','No services are active on this device.'):l('קיים קישור, אין דיווח על שירותים.','Linked. No services reported.')));
+  return box
+ }
+ function render(){
+  if(document.hidden)return;
+  const devices=directorySnapshot();
+  const frame=JSON.stringify(devices.map(d=>[d.name,d.kind,d.stale,when(d),d.services]));
+  if(frame===last)return;
+  last=frame;
+  const cards=[];
+  if(byService){
+   const groups=new Map();
+   for(const d of devices)for(const s of d.services){
+    if(!groups.has(s.id))groups.set(s.id,[]);
+    groups.get(s.id).push({s,d})
+   }
+   for(const [id,rows] of groups)cards.push(card({id},rows));
+   if(!cards.length)cards.push(node('p','',l('אין דיווח על שירותים.','No services reported.')))
+  }else for(const d of devices)cards.push(card(d,d.services.map(s=>({s,d}))));
+  grid.replaceChildren(...cards);
+  if(devices.length===1&&!window.GenieHost?.deviceDirectory&&!window.genieWebDirectory)
+   grid.append(node('p','',l('תצוגה מקומית. אין סנכרון מכשירים בגרסה הזו.','Local view. Device sync is unavailable on this client.')))
+ }
+ function select(mode){
+  byService=mode;
+  device.setAttribute('aria-pressed',String(!mode));service.setAttribute('aria-pressed',String(mode));
+  last=null;render();body.scrollTop=0
+ }
+ select(false);
+ // Only re-read the in-process cache while this screen is visible.
+ const timer=setInterval(()=>{if(!body.isConnected||chatInfo.hidden)clearInterval(timer);else render()},3000)
+}
+
+// The web host owns all transport and grants. The UI never puts the QR in
+// history, a URL, logs, or storage. Scanning only fills the input.
+function webLinkPanel(web){
+ let revision=0,stream,scan,expiry,video,detector,closed=false,stop;
+ const body=panel(l('צימוד מק','Link a Mac'),()=>{close();openDirectory()});
+ body.classList.add('directoryPair');
+ const alive=()=>body.isConnected&&!chatInfo.hidden&&!document.hidden&&!closed;
+ const valid=s=>typeof s==='string'&&/^genie-mac:\/\/connect\/v2\/[a-f0-9]{64}$/.test(s);
+ function stopCamera(){
+  clearTimeout(scan);if(stop)stop.hidden=true;
+  stream?.getTracks().forEach(t=>t.stop());stream=null;
+  if(video){video.srcObject=null;video.remove();video=null}
+ }
+ function reset(){
+  revision++;stopCamera();clearTimeout(expiry);web.cancel()
+ }
+ function close(){
+  if(closed)return;
+  closed=true;reset();observer.disconnect();clearInterval(timer);
+  document.removeEventListener('visibilitychange',watch);
+  window.removeEventListener('pagehide',watch);
+  body.replaceChildren()
+ }
+ function watch(event){
+  if(body.isConnected&&!chatInfo.hidden&&(document.hidden||event?.type==='pagehide')){close();closeChatInfo()}
+  else if(!alive())close()
+ }
+ const observer=new MutationObserver(watch);
+ observer.observe(chatInfo,{childList:true,attributes:true,attributeFilter:['hidden']});
+ document.addEventListener('visibilitychange',watch);
+ window.addEventListener('pagehide',watch);
+ const timer=setInterval(watch,1000);
+ function key(text,fn,cls=''){
+  const key=btn(text,cls,e=>{if(e.isTrusted&&alive()&&key.isConnected&&!key.disabled)fn(key)});
+  return key
+ }
+ const status=node('p','directoryStatus');status.setAttribute('role','status');
+ const hint=l('במק פתחו את ״מכשירים וחשבונות״ ובחרו צימוד דרך האינטרנט. השתמשו רק בקוד מהמק שלכם.','In Devices & accounts on your own Mac, choose an internet pairing code.');
+ const privacy=l('הצימוד ישתף את כינוי המכשיר ואת זמינות השירותים עם המכשירים המקושרים. תמונות וחשבונות לא יועברו. שרת ממסר עשוי לראות כתובות רשת.',
+  'Linked devices will see your device name and service availability. No photos or accounts are transferred. A relay may see network addresses.');
+ const retry=l('בדקו את החיבור והציגו קוד חדש במק.','Check the connection and get a new code on the Mac.');
+ const mismatch=l('זה אינו קוד אינטרנט של Genie למק.','Use a Genie for Mac internet code.');
+ function input(placeholder){
+  const el=node('input');
+  el.placeholder=placeholder;el.setAttribute('aria-label',placeholder);
+  el.spellcheck=false;el.autocomplete='off';el.autocapitalize='none';el.setAttribute('autocorrect','off');
+  return el
+ }
+ function entry(message=''){
+  const field=input(l('הדבקת קוד מהמק','Paste the Mac code'));
+  field.dir='ltr';
+  const compare=key(l('השוואת קודים','Compare codes'),async button=>{
+   if(!valid(field.value))return;
+   stopCamera();button.disabled=true;field.disabled=true;camera.disabled=true;
+   const attempt=++revision;
+   status.textContent=l('ממתינים למק…','Waiting for Mac…');
+   expiry=setTimeout(()=>{if(alive()&&revision===attempt){reset();entry(retry)}},120000);
+   try{
+    const pending=web.compare(field.value);field.value='';
+    const digits=await pending;
+    if(!alive()||revision!==attempt)return;
+    if(typeof digits!=='string'||!/^\d{6}$/.test(digits))throw Error();
+    verify(digits)
+   }catch{if(alive()&&revision===attempt){reset();entry(retry)}}
+  },'directoryCompare');
+  compare.disabled=true;
+  function change(){compare.disabled=!valid(field.value);status.textContent=field.value&&compare.disabled?mismatch:''}
+  function stopScan(){revision++;stopCamera();camera.hidden=false;status.textContent=''}
+  field.oninput=()=>{if(!stop.hidden)stopScan();change()};
+  stop=key(l('עצירת הסריקה','Stop scan'),stopScan);
+  stop.hidden=true;
+  const camera=key(l('סריקת קוד','Scan QR code'),async button=>{
+   const attempt=++revision;
+   button.hidden=true;stop.hidden=false;status.textContent='';
+   const fallback=()=>{stopCamera();button.hidden=false;status.textContent=l('לא ניתן לסרוק. אפשר להדביק את הקוד.','Camera unavailable. Paste the code instead.')};
+   try{
+    detector=new BarcodeDetector({formats:['qr_code']});
+    const media=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+    if(!alive()||revision!==attempt){media.getTracks().forEach(t=>t.stop());return}
+    stream=media;
+    video=node('video');video.muted=true;video.playsInline=true;video.srcObject=stream;
+    field.before(video);await video.play();
+    async function check(){
+     if(!alive()||revision!==attempt||!stream)return;
+     try{
+      const hits=await detector.detect(video);
+      if(!alive()||revision!==attempt||!stream)return;
+      const found=hits.find(hit=>valid(hit.rawValue));
+      if(found){
+       field.value=found.rawValue;stopCamera();button.hidden=false;change();compare.focus();return
+      }
+      if(hits.length)status.textContent=mismatch;
+      scan=setTimeout(check,250)
+     }catch{if(revision===attempt)fallback()}
+    }
+    check()
+   }catch{if(revision===attempt)fallback()}
+  },'directoryScan');
+  status.textContent=message;
+  body.replaceChildren(node('p','',hint),field);
+  if(typeof window.BarcodeDetector==='function'&&navigator.mediaDevices?.getUserMedia){
+   body.append(camera,stop);
+   if(BarcodeDetector.getSupportedFormats){
+    camera.hidden=true;
+    BarcodeDetector.getSupportedFormats().then(list=>{if(!stream&&list.includes('qr_code'))camera.hidden=false}).catch(()=>{})
+   }
+  }
+  body.append(node('p','',privacy),compare,status);
+  for(const link of web.state()?.links||[]){
+   if(!/^[a-f0-9]{32}$/.test(link.ref))continue;
+   const name=typeof link.name==='string'&&!/[@\p{Cc}\p{Cf}]/u.test(link.name)?link.name.slice(0,48):'Mac';
+   const unlink=key(l('ניתוק','Unlink')+' · '+name,async button=>{
+    if(!button.dataset.sure){
+     button.dataset.sure='yes';
+     button.textContent=l('הפסקת השיתוף עם ','Stop sharing with ')+name+'?';return
+    }
+    reset();button.disabled=true;
+    const attempt=revision;
+    try{
+     await web.unlink(link.ref);
+     if(alive()&&revision===attempt)entry(l('השיתוף הופסק כאן.','Sharing stopped here.'))
+    }catch{if(alive()&&revision===attempt)entry(l('לא ניתן לנתק. נסו שוב.','Could not unlink. Try again.'))}
+   },'directoryUnlink');
+   body.append(unlink)
+  }
+ }
+ function verify(digits){
+  const code=node('strong','directoryDigits',digits);code.dir='ltr';
+  const label=input(l('שם המכשיר הזה','This device’s name'));
+  label.dir='auto';
+  const confirm=key(l('הספרות זהות · צימוד','Digits match · Link'),async button=>{
+   const name=label.value.trim();
+   if(!name||name.length>40||/[@\p{Cc}\p{Cf}]/u.test(label.value))return;
+   const attempt=revision;
+   button.disabled=label.disabled=true;
+   status.textContent=l('ממתינים לאישור…','Waiting for approval…');
+   try{
+    await web.confirm(name);
+    if(alive()&&revision===attempt){close();openDirectory()}
+   }catch{
+    if(!alive()||revision!==attempt)return;
+    button.disabled=label.disabled=false;
+    status.textContent=l('אשרו קודם במק, או חזרו להתחלה עם קוד חדש.','Approve on the Mac first, or start again with a fresh code.')
+   }
+  },'directoryConfirm');
+  label.oninput=()=>{confirm.disabled=!label.value.trim()||label.value.trim().length>40||/[@\p{Cc}\p{Cf}]/u.test(label.value)};
+  confirm.disabled=true;status.textContent='';
+  body.replaceChildren(node('p','',l('אם שש הספרות תואמות, אשרו במק ואז תנו שם למכשיר הזה.','If all six digits match, approve on the Mac first, then name this device.')),code,label,node('p','',privacy),confirm,status)
+ }
+ entry()
+}
+
+// The status button owns the connection. Only its neighbouring switch
 // changes Main. Neither the preview nor changing a default opens a thread.
 function refreshSources(){
  chatInfo.querySelector('[data-source-list]')?.updateMain?.()
@@ -26062,7 +26600,7 @@ function channelCenter(body,focus){
   head.classList.toggle('hasIndicators',count>0);
   summary.textContent=!count?l('כבוי','Off'):count===ids.length?l('הכול','All'):count+' / '+ids.length
  }
- body.prepend(preview,alerts,info,list,hint,status);
+ body.prepend(directoryEntry(),preview,alerts,info,list,hint,status);
  let displayed='';
  body.updateMain=()=>{
   const enabled=[],order=inboxMain.ids;
@@ -29704,6 +30242,13 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  });
  const state=k=>states.find(s=>s.id===k);
  const ready=k=>online()&&state(k)?.status==='ready';
+ // The device directory only knows states on this device. Paired computer
+ // providers and room details must never appear as local AI accounts.
+ if(phone)window.genieLocalAI=()=>['chatgpt','codex'].flatMap(id=>{
+  const status=state(id)?.status;
+  if(!status||status==='missing')return [];
+  return [{id,state:ready(id)?'active':status==='busy'?'syncing':'action'}]
+ });
  const uncertainReplies={
   'reply-cutoff':['התשובה נקטעה. ייתכן שההודעה הגיעה ל־ChatGPT.','Reply interrupted. Your message may have reached ChatGPT.'],
   'reply-format':['לא ניתן לקרוא את התשובה של ChatGPT.','Couldn’t read ChatGPT’s reply.'],
@@ -36434,7 +36979,10 @@ window.agentPeer=(()=>{
  new MutationObserver(()=>{if(view&&!stage.classList.contains('in-chat'))close()}).observe(stage,{attributes:true,attributeFilter:['class']});
  window.genieProviders??={};
  for(const id of ['telegram','gmail'])window.genieProviders[id]??={
-  open:()=>connect(id),paired:()=>!!link.proof(id),request:(op,data)=>link.feed(id,op,data)
+  open:()=>connect(id),paired:()=>!!link.proof(id),request:(op,data)=>{
+   const answer=link.feed(id,op,data);
+   return op==='state'?answer.then(value=>({...value,viaComputer:true})):answer
+  }
  };
  let approvedWork=null;
  async function readWork(result){
@@ -36454,7 +37002,15 @@ window.agentPeer=(()=>{
   return {online:link.online(p),status:id=>p.posts.find(m=>m.mine&&m.id===id)?.status,
    submit:(file,onRow,current)=>link.send(p,{current},file,onRow)}
  }
- return {agentTrees:rows=>trees.attach(rows,link.peers),labAgent,workRuns:providers.workRuns,resumeWork:providers.resumeWork,openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
+ function connectionState(){
+  let state;
+  for(const p of link.peers.values())if(p.scope==='agent'){
+   if(link.online(p))return 'active';
+   state='offline'
+  }
+  return state
+ }
+ return {connectionState,agentTrees:rows=>trees.attach(rows,link.peers),labAgent,workRuns:providers.workRuns,resumeWork:providers.resumeWork,openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
   contacts,markRead,connect,blockedNotification,messageFull,messageBlocked:reason=>warn(toast,reason),providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
   if(window.GenieProviders?.request&&localRead('genie.chat.phoneAI',0)===1)return true;
   try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}
@@ -48004,7 +48560,15 @@ window.genieIphone=(()=>{
    const typing=!!unzoomed&&viewportHeight-v.height>Math.max(55,top+bottom+1);
    // Measure the fixed origin independently of the stage's previous offset.
    const pan=typing?Math.max(0,Math.min(v.offsetTop,screenHeight-v.height)):0;
-   const y=pan-(fixed?.top||0),edge=typing?v.height:screenHeight-bottom;
+   const y=pan-(fixed?.top||0);
+   // Recover the full backdrop independently of the space that accepts
+   // touches. A Home Screen window may exclude the status bar after resume.
+   // Fill the screen behind the dock, but keep controls inside the layout.
+   const layout=fixed&&!wide?Math.min(screenHeight,document.documentElement.clientHeight||screenHeight):screenHeight;
+   // A transient visual-only obstruction can shorten the visible area.
+   // Respect that edge without counting an already excluded inset twice.
+   const visible=fixed&&!wide&&screenHeight===viewportHeight?v.height+v.offsetTop:layout;
+   const edge=typing?v.height:Math.min(layout-bottom,visible);
    const signature=[innerWidth,screenHeight,top,bottom,left,right,y,edge,typing].join('/');
    if(signature===last)return;
    last=signature;
@@ -49150,7 +49714,7 @@ function telegramAlerts(client,account,valid,local){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='88fb25b61c5e435c641a',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='3b235edc1c7546827df9',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

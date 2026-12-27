@@ -1,0 +1,73 @@
+// Check all four tab labels, not only the synthetic full-screen canvas.
+const assert=require('node:assert/strict');
+const {chromium,webkit}=require('playwright-core');
+const {routeApp}=require('./test-iphone-chats.cjs');
+async function run(browser,locale){
+ const p=await browser.newPage({viewport:{width:390,height:844},locale,isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce'});
+ p.setDefaultTimeout(4600);
+ const errors=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ await routeApp(p);
+ await p.addInitScript(()=>{
+  Object.defineProperty(navigator,'standalone',{value:true});
+  Object.defineProperty(screen,'width',{value:390});
+  Object.defineProperty(screen,'height',{value:844});
+  localStorage.setItem('genie.iphone.welcome.v1','1')
+ });
+ await p.goto('https://test.invalid/iphone/app.html');
+ await p.locator('.iphoneWelcome').waitFor();
+ const settle=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+ async function check({h=844,top=47,bottom=34,banner=false,visible=h,event='pageshow'}={}){
+  await p.setViewportSize({width:390,height:h});
+  await p.evaluate(({top,bottom,banner,visible,event})=>{
+   document.querySelector('.iphoneInsets').style.padding=top+'px 0 '+bottom+'px';
+   Object.defineProperty(visualViewport,'height',{value:visible,configurable:true});
+   window.genieReleases.update(banner?{current:1,available:2,phase:'available'}:{current:1,phase:'idle'});
+   (event==='visibilitychange'?document:window).dispatchEvent(new Event(event));
+  },{top,bottom,banner,visible,event});
+  await settle();
+  const result=await p.evaluate(()=>{
+   const stage=document.getElementById('stage'),dock=document.getElementById('appDock');
+   const tabs=[...dock.querySelectorAll('[data-dock]')].filter(t=>t.offsetWidth);
+   const label=t=>t.querySelector('span:not(.dockLens)');
+   const rect=t=>t.getBoundingClientRect();
+   return {ime:stage.hasAttribute('data-ime'),canvas:rect(stage).bottom,dock:rect(dock).bottom,
+    line:parseFloat(stage.style.getPropertyValue('--dock-y')),
+    tabs:tabs.map(t=>{
+     const text=rect(label(t)),box=rect(t);
+     return {top:box.top,bottom:Math.max(text.bottom,box.bottom),visible:text.height>10&&t.contains(document.elementFromPoint(text.left+text.width/2,text.top+text.height/2))}
+    })};
+  });
+  const place=locale+' '+JSON.stringify({h,top,bottom,banner,visible,event,result});
+  assert(!result.ime&&result.tabs.length===4,place);
+  assert(result.canvas>=h-1&&result.dock>=h-1,place);
+  assert.equal(await p.locator('#releaseBanner').isVisible(),banner,place);
+  for(const t of result.tabs){
+   assert(t.visible&&t.top>result.line&&t.bottom<=Math.min(h-bottom,visible)+1,place)
+  }
+ }
+ await check();
+ await check({h:797});
+ await check({h:797,banner:true,event:'visibilitychange'});
+ await check({h:763,top:47,bottom:34,banner:true});
+ await check({h:844,visible:797,event:'focus'});
+ await check({h:844,top:0,bottom:0});
+ await check({h:844,top:47,bottom:34});
+ await p.locator('#searchBox').focus();
+ await p.evaluate(()=>{
+  Object.defineProperty(visualViewport,'height',{value:468,configurable:true});
+  visualViewport.dispatchEvent(new Event('resize'));
+ });
+ await settle();
+ assert(await p.locator('#appDock').isHidden());
+ await p.locator('#searchBox').blur();
+ await check({h:797,event:'visibilitychange'});
+ await check({h:844,event:'pageshow'});
+ assert.deepEqual(errors,[]);
+ await p.close();
+}
+(async()=>{
+ const b=process.env.GENIE_TEST_WEBKIT==='1'?await webkit.launch():await chromium.launch({channel:'chrome'});
+ try{for(const locale of ['en-US','he-IL'])await run(b,locale)}finally{await b.close()}
+ console.log('Home Screen tab label visibility, safe edges and return from background passed')
+})().catch(error=>{console.error(error);process.exitCode=1})

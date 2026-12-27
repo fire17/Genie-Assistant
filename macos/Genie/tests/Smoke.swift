@@ -1,0 +1,156 @@
+import SwiftUI
+import AppKit
+
+@main struct Smoke {
+    @MainActor static func main() {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.prohibited)
+        app.finishLaunching()
+        let waReply=try! JSONDecoder().decode(Reply.self,from:Data(#"{"linked":true,"phase":"online","account":"wa-owner","rev":4}"#.utf8))
+        precondition(waReply.account=="wa-owner" && waReply.genieProfile==nil)
+        let localReply=try! JSONDecoder().decode(Reply.self,from:Data(#"{"genieProfile":{"id":"owner","revision":1,"fields":{"name":"Example"}}}"#.utf8))
+        precondition(localReply.account==nil && localReply.genieProfile?.name=="Example")
+        let g = Genie()
+        let target = URL(fileURLWithPath:CommandLine.arguments[1])
+        var sdkReady=false
+        Task {
+            let runtime=TelegramRuntime()
+            do {
+                try await runtime.start(sdk:target.appendingPathComponent("Telegram.js"))
+                let idle=await runtime.ask("status")
+                let denied=await runtime.ask("send",["jid":"unknown","text":"synthetic"])
+                let closed=await runtime.close()
+                sdkReady=idle.state=="idle" && denied.error != nil && closed
+            }catch{print("WebKit did not start")}
+        }
+        let deadline=Date().addingTimeInterval(12)
+        while !sdkReady && Date()<deadline{RunLoop.current.run(until:.init(timeIntervalSinceNow:0.05))}
+        print("Telegram WebKit boot",sdkReady)
+        let frame = CGRect(x:0,y:0,width:1024,height:680)
+        let window = NSWindow(contentRect:frame,styleMask:[.borderless],backing:.buffered,defer:false)
+        window.setFrameOrigin(NSPoint(x:-20000,y:-20000))
+        window.sharingType = .none
+        let screen = NSHostingView(rootView:DesktopView(g:g))
+        screen.frame = frame
+        window.contentView = screen
+        func render(_ name:String) {
+            RunLoop.current.run(until:.init(timeIntervalSinceNow:0.32))
+            screen.layoutSubtreeIfNeeded()
+            let bitmap = screen.bitmapImageRepForCachingDisplay(in:screen.bounds)!
+            screen.cacheDisplay(in:screen.bounds,to:bitmap)
+            try! bitmap.representation(using:.png,properties:[:])!.write(to:target.appendingPathComponent(name+".png"))
+        }
+        g.hebrew = false
+        render("welcome")
+        g.hebrew = true
+        window.setContentSize(.init(width:825,height:590))
+        render("welcome-he")
+        g.panel = .account
+        render("create")
+        g.device=Reply(offer:ProposedIdentity(id:String(repeating:"a",count:32),name:"דוגמה",ticket:"fixture"),paired:true)
+        render("enroll")
+        g.device=Reply(genieProfile:Profile(id:String(repeating:"b",count:32),revision:4,fields:["name":"דוגמה","main.telegram":"1","dot.telegram":"1"]),sharing:true,lastSync:Date().timeIntervalSince1970-37,paired:true)
+        render("account")
+        let exported=try! Recovery.seal(g.device.genieProfile!)
+        let plain=try! Recovery.open(exported.0,with:exported.1)
+        let restored=try! JSONDecoder().decode(Profile.self,from:plain)
+        precondition(restored.name=="דוגמה" && restored.id==g.device.genieProfile!.id)
+        precondition((try? Recovery.open(exported.0,with:Data(repeating:0,count:32).base64EncodedString()))==nil)
+        var broken=exported.0
+        broken[broken.count-1] ^= 1
+        precondition((try? Recovery.open(broken,with:exported.1))==nil)
+        g.panel = .recovery
+        render("recovery")
+        g.panel = .gmail
+        render("gmail")
+        g.panel = .devices
+        render("devices")
+        let current=Date()
+        let phone=DirectoryDevice(id:"fixture-1",kind:"android",name:"Work phone",
+            lastSeen:Int64(current.timeIntervalSince1970*1000),primary:true,services:[
+                DirectoryService(id:"whatsapp",state:"active",account:"Work"),
+                DirectoryService(id:"sms",state:"dependent")
+            ])
+        let earlier=DirectoryDevice(id:"fixture-2",kind:"iphone",name:"Personal",
+            lastSeen:phone.lastSeen-90000,primary:false,services:[DirectoryService(id:"telegram",state:"active")])
+        precondition(phone.fresh(at:current) && !earlier.fresh(at:current) && !phone.fresh(at:current.addingTimeInterval(46)))
+        g.directoryApproved=true
+        g.device.devices=[phone,earlier]
+        g.device.hasPrimary=true
+        g.device.active=true
+        g.whatsappOwner="PRIVATE_FIXTURE"
+        g.directoryID=String(repeating:"a",count:32)
+        g.linked=true;g.phase="offline"
+        g.mailPhase="ready"
+        g.telegramPhase="ready"
+        precondition(g.macServices.map(\.state)==["offline","active","offline"])
+        g.lastMailSuccess=Date();g.phase="online"
+        precondition(g.macServices.allSatisfy{$0.state=="active"})
+        let command=g.directoryCommand()
+        precondition(command.op=="phone.directory" && g.linkedDevices.count==2 && g.device.hasPhone)
+        let report=String(decoding:command.bytes!,as:UTF8.self)
+        precondition(!report.contains("PRIVATE_FIXTURE") && !report.contains("fixture-1"))
+        render("directory-he")
+        g.hebrew=false;render("directory-en")
+        g.device.hasPrimary=false
+        precondition(!g.device.hasPhone && g.device.paired==true)
+        g.hebrew=true;g.telegramPhase="idle";g.mailPhase="idle";g.whatsappOwner=nil
+
+        g.panel = .telegram
+        render("telegram")
+        g.panel = nil
+        g.linked = true
+        g.phase = "online"
+        g.rows = [Chat(jid:"test1",name:"Maya",at:36000000,text:"הגעתי הביתה"), Chat(jid:"test2",name:"Garden",at:32200000,unread:5,text:"Saturday morning",fav:true)]
+        g.selected = g.rows[0]
+        g.recent = [Post(id:"a",mine:false,text:"שלחתי לך את התמונה",kind:"text",at:35000000),Post(id:"b",mine:true,text:"תודה!",kind:"text",at:35300000),Post(id:"c",mine:false,text:"הגעתי הביתה",kind:"text",at:36000000)]
+        precondition(g.posts.count == 3)
+        g.filter = .unread
+        precondition(g.visible.map(\.id) == ["test2"])
+        g.filter = .all
+        g.telegramPhase="ready"
+        g.telegramRows=[Chat(jid:"tg.1.2",name:"Studio",at:34300000,unread:1,text:"See you soon",provider:"telegram",writable:true)]
+        precondition(g.visible.map(\.id)==["test1","tg.1.2","test2"])
+        precondition(g.showDot("telegram"))
+        g.source="telegram";precondition(g.visible.map(\.id)==["tg.1.2"])
+        g.source="main"
+        render("thread")
+        let a=Chat(jid:"15550101234@s.whatsapp.net",name:"Demo",at:1234,unread:2)
+        let b=Chat(jid:"tg.1.3",name:"Different name",at:1235,unread:3,provider:"telegram",identityPhone:"+15550101234")
+        let extra=Chat(jid:"9@lid",name:"Demo",identityPhone:"+15550101234")
+        let pair=Aggregation(rows:[a,b],enabled:true)
+        precondition(pair.combine([a,b]).first?.unread==5 && pair.peers[b.id]?.jid==a.jid)
+        precondition(Aggregation(rows:[a,b,extra],enabled:true).peers.isEmpty)
+        precondition(Aggregation(rows:[a,b],enabled:false).peers.isEmpty)
+        var group=b;group.group=true
+        precondition(Aggregation(rows:[a,group],enabled:true).peers.isEmpty)
+        var hidden=b;hidden.archived=true
+        precondition(Aggregation(rows:[a,hidden],enabled:true).peers.isEmpty)
+        let test=Genie()
+        test.device=g.device;test.linked=true;test.telegramPhase="ready";test.rows=[a];test.telegramRows=[b]
+        test.selected=a;test.recent=[Post(id:"1",mine:true,text:"Hi",kind:"text",at:3000)]
+        test.otherLoaded=b.id;test.otherPosts=[Post(id:"1",mine:false,text:"Hey",kind:"text",at:2000)]
+        precondition(test.timeline.map(\.id)==["telegram/1","whatsapp/1"])
+        test.hasRows=true;precondition(test.timeline.count==1)
+        test.hasRows=false;test.query="Demo";precondition(test.timeline.count==1)
+        test.query="";test.source="whatsapp";precondition(test.timeline.count==1)
+        g.device = Reply(code:"000000",paired:false,active:true)
+        g.panel = .scanPhone
+        render("check")
+        g.panel = nil
+        g.hebrew = false
+        g.setTab(.saved)
+        precondition(g.posts.isEmpty && g.selected == nil)
+        render("saved")
+        precondition(sdkReady)
+        test.whatsappOwner=String(repeating:"a",count:64)
+        let route=test.organizationID(a)!
+        test.device.genieProfile?.fields["row:archive:"+route]="1"
+        precondition(test.organized([a]).first?.archived==true)
+        test.whatsappOwner=String(repeating:"b",count:64)
+        precondition(test.organized([a]).first?.archived==false)
+        test.device.genieProfile?.fields["row:main:telegram:1:tg.1.3"]="0"
+        precondition(!test.onMain(b))
+        print("Native UI smoke passed")
+    }
+}

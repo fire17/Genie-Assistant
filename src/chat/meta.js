@@ -240,5 +240,5 @@ const meta=(()=>{
   const result=await Promise.all(metaIDs.map(id=>native(id,'state')));
   return result.some(s=>s.enabled||s.saved)
  }
- return {drivers,logos,listed,detail,entry:{welcome,hasSaved}}
+ return {drivers,logos,listed,detail,phase,entry:{welcome,hasSaved}}
 })();

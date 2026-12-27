@@ -3701,7 +3701,7 @@
               "progress": 96,
               "quality": "test",
               "priority": 0,
-              "note": "A shortened viewport could leave a strip below navigation. The installed shell recovers missing inset space on a matching full-width screen. Chrome checks with synthetic viewport changes cover both orientations, Hebrew and English, navigation and composer placement, keyboard dismissal, retained drafts and the landscape search menu. Earlier WebKit checks covered safe areas and onboarding. Verify the new bottom edge on a physical iPhone after a Home Screen relaunch, rotation and keyboard use."
+              "note": "Separated the full-bleed backdrop from the usable dock edge after an iPhone Home Screen return. Packaged regression reproduced four untappable labels in a shortened layout and now passes in both directions with and without update banners, keyboard and safe areas. Verify rotation and resume on a real iPhone."
             },
             {
               "id": "R450",
@@ -4604,10 +4604,10 @@
             {
               "id": "R-ANDROID-MAC-QR",
               "request": "Open a Genie for Mac pairing QR from the Android camera, compare six digits and link only after approval on both devices.",
-              "progress": 85,
+              "progress": 89,
               "quality": "test",
               "priority": 1,
-              "note": "Android handles local and internet links, with paste in Channels and connections as a fallback. Scans cannot manage an existing link. Name sharing requires confirmation. Account settings and per-chat choices have separate opt-ins. API 35 compilation, manifest checks, synthetic URI parsing and inbox imports passed. Verify a fresh camera scan, approval and reconnect on physical devices. Provider sign-in and message history stay separate."
+              "note": "Android registers both QR types. More Macs can be approved without replacing an existing link. Settings, photo and profile rights are separate. Android 35 build, strict parsing and local pairing tests passed. Confirm on a physical phone."
             }
           ]
         },
@@ -5039,6 +5039,159 @@
               "priority": 2,
               "note": "Future edition. Test assignment changes, purpose limits, downtime and emergency review using synthetic data. No handling of clinical records in this pilot.",
               "vision": 22
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "G14",
+      "name": "Native Genie for Mac and paired devices",
+      "short": "Genie for Mac",
+      "scope": "current",
+      "rank": 14,
+      "branches": [
+        {
+          "id": "G14-1",
+          "name": "Independent Mac experience",
+          "items": [
+            {
+              "id": "R-MAC-NATIVE",
+              "request": "Make Genie a native Mac app with an independent first run, branded two-pane inbox, keyboard controls and local use without a phone.",
+              "progress": 65,
+              "quality": "test",
+              "priority": 1,
+              "note": "Native Apple Silicon build for macOS 14.5+. Offscreen English and Hebrew tests cover initial setup, Android identity import, account, providers, inbox, history and photos. Physical device and accessibility testing remain."
+            },
+            {
+              "id": "R-MAC-SOURCES",
+              "request": "Connect supported providers independently on Mac and restore their available history, with production onboarding and parity across clients.",
+              "progress": 32,
+              "quality": "test",
+              "priority": 1,
+              "note": "Three provider entry points use separate Mac sessions. WhatsApp supports text and photos. Telegram has QR, two-step verification and text. Gmail uses desktop OAuth with read-only access. Offline checks passed. Live credentials and end-to-end verification are outstanding."
+            },
+            {
+              "id": "R-MAC-AGGREGATE",
+              "request": "Present one independently usable inbox with source filters, merged timelines where identity is unambiguous and a visible, stable send route.",
+              "progress": 38,
+              "quality": "test",
+              "priority": 1,
+              "note": "Native tests exercise unambiguous WhatsApp and Telegram numbers, duplicates, conflicting archive states, identical IDs and scoped search. Android inbox, unified and feed regression tests passed with the combined changes. Full secondary paging, broader identity resolution and other provider routes remain."
+            },
+            {
+              "id": "R-MAC-PARITY",
+              "request": "Bring the complete Android connector and capability set to Mac, with clear device requirements and no accidental delivery through other services.",
+              "progress": 14,
+              "quality": "test",
+              "priority": 1,
+              "note": "Pending independent Genie Direct, agent, GitHub private message, Messenger and Instagram adapters, authorized SMS delegation, richer media, calls, notifications, offline history and capability qualification per service."
+            }
+          ]
+        },
+        {
+          "id": "G14-2",
+          "name": "Device trust and sync",
+          "items": [
+            {
+              "id": "R-MAC-PAIR",
+              "request": "Pair a phone and Mac through a scan and confirmation on both screens. Support reconnection and revocation.",
+              "progress": 84,
+              "quality": "test",
+              "priority": 0,
+              "note": "Native Mac, Android and web clients support the approved directory protocol. Android also supports LAN and optional photo and settings grants. Tested two Android peers via TLS, native Iroh browser frames against the Go engine, persistence, revocation and fake camera UI. Test physical devices and cross-network recovery."
+            },
+            {
+              "id": "R-MAC-PROFILE",
+              "request": "Load the owner’s profile and synchronize authorized data across independently usable devices.",
+              "progress": 48,
+              "quality": "test",
+              "priority": 0,
+              "note": "An optional link syncs name and 21 inbox preferences, plus independent local archive and Main overrides for active WhatsApp and Telegram accounts after separate consent. Tests cover restart, scope narrowing, owner change, tombstones, stale results and conflicting edits. Only one concurrent phone is supported."
+            },
+            {
+              "id": "R-MAC-ACCOUNT",
+              "request": "Provide an owner-controlled Genie account with durable identity, device permissions and recovery independent of each connected platform.",
+              "progress": 36,
+              "quality": "test",
+              "priority": 0,
+              "note": "Either device creates a durable local ID. Paired Android can offer its ID and name to an empty Mac for separate approval. Tests cover expiration, existing profile protection and encrypted profile recovery. A JVM test with temporary keys also rejects corruption, missing keys and cross-ID replacement. Android Keystore requires physical validation. Hosted authentication, device registry, multi-device keys, remote revocation and audited recovery remain open."
+            },
+            {
+              "id": "R-MAC-DATA",
+              "request": "Synchronize the complete authorized aggregation securely and efficiently, including multi-number contacts, drafts, pin order, archives, lists, conversation history and permitted attachments.",
+              "progress": 10,
+              "quality": "issue",
+              "priority": 0,
+              "note": "Online profile and scoped inbox decisions only. No complete history, contact, draft, pin, list or media replication. Resumable encrypted batches, offline queuing, retention, integrity checks and performance qualification remain."
+            },
+            {
+              "id": "R-MAC-DISTRIBUTION",
+              "request": "Verify the standalone Mac application for production distribution and recovery.",
+              "progress": 18,
+              "quality": "test",
+              "priority": 0,
+              "note": "Local ad hoc signature, package engine restart and native UI tests passed. Developer ID signing, notarization, updater, independent privacy review, real accounts and hardware tests remain required for distribution."
+            }
+          ]
+        },
+        {
+          "id": "G14-3",
+          "name": "Viewing on another device",
+          "items": [
+            {
+              "id": "R-MAC-PHOTO",
+              "request": "Offer View on Mac and View on phone on an open conversation photo and display that same photo on the linked target.",
+              "progress": 44,
+              "quality": "test",
+              "priority": 1,
+              "note": "Selected stills cross the local test link in both directions. Viewer tests check touch, hidden controls, stale selection and unsupported media. The phone implementation needs a matching Android build and two-device acceptance."
+            },
+            {
+              "id": "R-MAC-ARRIVAL",
+              "request": "Support arrivals while another app is active with an optional compact widget and appropriate background opening behavior.",
+              "progress": 24,
+              "quality": "test",
+              "priority": 2,
+              "note": "The Mac can show an opt-in compact alert. Android uses a short background window and a private notification when permitted. Real background, lock and suspension tests, longer wake delivery and widget sizing remain open."
+            }
+          ]
+        },
+        {
+          "id": "G14-4",
+          "name": "My connections and independent devices",
+          "items": [
+            {
+              "id": "R-CONNECTION-ROSTER",
+              "request": "Show the same My connections dashboard from Android, iPhone and Mac. Support multiple phones of each kind and multiple Macs. Distinguish a linked device from a usable service and identify the current device and account.",
+              "progress": 68,
+              "quality": "test",
+              "priority": 1,
+              "note": "The Mac hosts a bounded device list with explicit approval and per-device removal. Android and web clients can display several Mac rosters, grouped by device or service. Offline entries keep report time and available account aliases. A shared multi-Mac account registry, detailed account selection and full provider coverage are pending."
+            },
+            {
+              "id": "R-CONNECTION-SETUP",
+              "request": "After confirming a personal device, open the inbox promptly, reuse authorized local sessions, prepare supported services concurrently, and surface only required additional provider steps.",
+              "progress": 39,
+              "quality": "test",
+              "priority": 1,
+              "note": "Mac restores its own provider workers and shows actions for WhatsApp, Telegram and read-only Gmail. The directory sends no sign-in material. Automatic new-device onboarding from phone and native Mac ChatGPT and Codex support remain open."
+            },
+            {
+              "id": "R-CONNECTION-CONTINUITY",
+              "request": "Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.",
+              "progress": 42,
+              "quality": "test",
+              "priority": 1,
+              "note": "The status directory retains last reports and retries from foreground clients. Local Mac sign-ins remain independent. Full content replication, conflict preservation for drafts and SIM operations across devices are pending. Test both directions after extended disconnection."
+            },
+            {
+              "id": "R-CONNECTION-NETWORK",
+              "request": "Pair across networks without a Wi-Fi password. Keep any future Wi-Fi sharing separate and off by default.",
+              "progress": 91,
+              "quality": "test",
+              "priority": 0,
+              "note": "LAN and relayed protocols use their own device keys. Wi-Fi credentials are neither collected nor exchanged. Browser scope is restricted to service status. Local transport checks passed. Confirm over separate physical networks."
             }
           ]
         }

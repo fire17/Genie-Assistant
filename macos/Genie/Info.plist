@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Genie</string>
+<key>CFBundleDisplayName</key><string>Genie</string>
+<key>CFBundleExecutable</key><string>Genie</string>
+<key>CFBundleIdentifier</key><string>io.akeyo.genie.mac</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleIconFile</key><string>Genie.icns</string>
+<key>CFBundleShortVersionString</key><string>0.5.0</string>
+<key>CFBundleVersion</key><string>6</string>
+<key>LSMinimumSystemVersion</key><string>14.4</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSLocalNetworkUsageDescription</key><string>Link your phone to sync your chosen settings and open selected photos on another device.</string>
+<key>CFBundleLocalizations</key><array><string>en</string><string>he</string></array>
+</dict></plist>

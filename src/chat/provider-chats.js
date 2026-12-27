@@ -142,6 +142,13 @@ function createProviderSurface({t,pane,link,icon,connect,show,close,visible,list
  });
  const state=k=>states.find(s=>s.id===k);
  const ready=k=>online()&&state(k)?.status==='ready';
+ // The device directory only knows states on this device. Paired computer
+ // providers and room details must never appear as local AI accounts.
+ if(phone)window.genieLocalAI=()=>['chatgpt','codex'].flatMap(id=>{
+  const status=state(id)?.status;
+  if(!status||status==='missing')return [];
+  return [{id,state:ready(id)?'active':status==='busy'?'syncing':'action'}]
+ });
  const uncertainReplies={
   'reply-cutoff':['התשובה נקטעה. ייתכן שההודעה הגיעה ל־ChatGPT.','Reply interrupted. Your message may have reached ChatGPT.'],
   'reply-format':['לא ניתן לקרוא את התשובה של ChatGPT.','Couldn’t read ChatGPT’s reply.'],

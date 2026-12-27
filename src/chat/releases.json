@@ -1,5 +1,21 @@
 [
   {
+    "version": 334,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "החיבורים שלי מציג מכשירים ושירותים לפי מצב וזמן דיווח. אפשר לצרף מכשירים נוספים למק ולנתק כל אחד בנפרד."
+      ],
+      "en": [
+        "My connections shows devices, service availability and last reports. Link more devices to a Mac and remove them individually."
+      ]
+    }
+  },
+  {
     "version": 333,
     "stage": "development",
     "title": {

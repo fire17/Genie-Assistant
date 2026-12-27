@@ -198,7 +198,7 @@ function channelCenter(body,focus){
   head.classList.toggle('hasIndicators',count>0);
   summary.textContent=!count?l('כבוי','Off'):count===ids.length?l('הכול','All'):count+' / '+ids.length
  }
- body.prepend(preview,alerts,info,list,hint,status);
+ body.prepend(directoryEntry(),preview,alerts,info,list,hint,status);
  let displayed='';
  body.updateMain=()=>{
   const enabled=[],order=inboxMain.ids;

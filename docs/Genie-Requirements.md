@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-27 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 173/558 done · 88% complete · 280/551 good or verified
+**Current work** · 173/573 done · 87% complete · 280/566 good or verified
 
 **Future scope** · 18 requests
 
@@ -1068,7 +1068,7 @@ Rank 2 · P0 · 1/27 done · 83% complete · 7/27 good or verified
 - [ ] **R448 · P1 · #25 · 99% · Verified** — Make Genie Chat on the web comfortable on PCs with a live conversation list beside the open chat, proportionate reading and writing areas, and desktop keyboard and pointer controls in both directions.
   - Chrome and WebKit exercised the open desktop thread alongside changing unread counts, message previews and typing indicators. A failed read recovered without replacing a history node, shifting scroll or losing draft focus. Both writing directions and 900–1920 px layouts checked. Verify additional desktop zoom levels.
 - [ ] **R449 · P0 · #5 · 96% · Needs testing** — Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens. Fill the bottom edge on iPhone in the browser and from the Home Screen, including after rotation and reopening. Keep controls clear of the home indicator.
-  - A shortened viewport could leave a strip below navigation. The installed shell recovers missing inset space on a matching full-width screen. Chrome checks with synthetic viewport changes cover both orientations, Hebrew and English, navigation and composer placement, keyboard dismissal, retained drafts and the landscape search menu. Earlier WebKit checks covered safe areas and onboarding. Verify the new bottom edge on a physical iPhone after a Home Screen relaunch, rotation and keyboard use.
+  - Separated the full-bleed backdrop from the usable dock edge after an iPhone Home Screen return. Packaged regression reproduced four untappable labels in a shortened layout and now passes in both directions with and without update banners, keyboard and safe areas. Verify rotation and resume on a real iPhone.
 - [ ] **R450 · P2 · #27 · 95% · Verified** — Show a branded link preview with a clear image, title and short description when sharing the Genie web app on WhatsApp.
   - The root and both older entry pages share the static Open Graph card. Checked the 1200 × 630 JPEG and page metadata size. Confirm final rendering in WhatsApp on a phone.
 - [ ] **R451 · P1 · #26 · 98% · Verified** — Use a desktop layout with a search field and conversation list above a horizontal navigation bar, and a full-height conversation with a fixed header and composer beside it.
@@ -1217,7 +1217,7 @@ Rank 3 · P0 · 3/5 done · 95% complete · 3/5 good or verified
 
 ### Personal phone setup
 
-Rank 2 · P0 · 22/46 done · 90% complete · 26/45 good or verified
+Rank 2 · P0 · 22/46 done · 91% complete · 26/45 good or verified
 
 - [x] **R130 · P0 · #19 · 100% · Verified** — Keep the existing Chat welcome and WhatsApp onboarding first. Make assistant activation and pairing optional in Settings. Preserve Android Home.
   - Replaces the assistant-first welcome. Android 14 lab 50341109627 opened Continue with WhatsApp, reached assistant setup from the gear and selected the assistant while preserving the default Home app.
@@ -1309,8 +1309,8 @@ Rank 2 · P0 · 22/46 done · 90% complete · 26/45 good or verified
   - Android 14 lab 50341109627 exercised both settings routes, system assistant selection, both Magic line modes, temporary widgets and Genie Link. Packaged tests cover starting and stopping voice and Back. Fixed sideways scrolling and checked five screen sizes.
 - [ ] **R300 · P0 · #17 · 98% · Looks good** — Prevent a white band or the wrong page appearing during the first frames of Chat startup.
   - The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 lab 50341109627 opened the Chat welcome with no white band in 10 cold-start samples. Sampling can miss one frame. Confirm on the affected handset. Build 170 also passed 11 cold startup samples without a white band. The revised lab separates helper installation from launch. Build 183 showed no white band in 12 cold launch samples in lab 50575198282. The first two cold launches in Android 14 lab 50581577517 showed no white band across 15 and 14 samples. Both runs were later interrupted by emulator failures. The third run completed with all 12 new launch samples clear. These samples cannot rule out a single missed frame.
-- [ ] **R-ANDROID-MAC-QR · P1 · #33 · 85% · Needs testing** — Open a Genie for Mac pairing QR from the Android camera, compare six digits and link only after approval on both devices.
-  - Android handles local and internet links, with paste in Channels and connections as a fallback. Scans cannot manage an existing link. Name sharing requires confirmation. Account settings and per-chat choices have separate opt-ins. API 35 compilation, manifest checks, synthetic URI parsing and inbox imports passed. Verify a fresh camera scan, approval and reconnect on physical devices. Provider sign-in and message history stay separate.
+- [ ] **R-ANDROID-MAC-QR · P1 · #33 · 89% · Needs testing** — Open a Genie for Mac pairing QR from the Android camera, compare six digits and link only after approval on both devices.
+  - Android registers both QR types. More Macs can be approved without replacing an existing link. Settings, photo and profile rights are separate. Android 35 build, strict parsing and local pairing tests passed. Confirm on a physical phone.
 
 ### Realtime editing and personal versions
 
@@ -1456,3 +1456,57 @@ Rank 6 · P2 · 0/2 done · 0% complete · Unrated
   - Future edition. Validate class changes, guardian boundaries and shared-device privacy with synthetic fixtures before institutional review.
 - [ ] **V024 · P2 · #2 · 0% · Unrated** — Build Genie Medical for hospitals and healthcare organizations with care-team access and clinical privacy safeguards.
   - Future edition. Test assignment changes, purpose limits, downtime and emergency review using synthetic data. No handling of clinical records in this pilot.
+
+## Native Genie for Mac and paired devices
+
+Rank 14 · P0 · 0/15 done · 44% complete · 0/15 good or verified
+
+### Independent Mac experience
+
+Rank 3 · P1 · 0/4 done · 37% complete · 0/4 good or verified
+
+- [ ] **R-MAC-NATIVE · P1 · #1 · 65% · Needs testing** — Make Genie a native Mac app with an independent first run, branded two-pane inbox, keyboard controls and local use without a phone.
+  - Native Apple Silicon build for macOS 14.5+. Offscreen English and Hebrew tests cover initial setup, Android identity import, account, providers, inbox, history and photos. Physical device and accessibility testing remain.
+- [ ] **R-MAC-SOURCES · P1 · #2 · 32% · Needs testing** — Connect supported providers independently on Mac and restore their available history, with production onboarding and parity across clients.
+  - Three provider entry points use separate Mac sessions. WhatsApp supports text and photos. Telegram has QR, two-step verification and text. Gmail uses desktop OAuth with read-only access. Offline checks passed. Live credentials and end-to-end verification are outstanding.
+- [ ] **R-MAC-AGGREGATE · P1 · #3 · 38% · Needs testing** — Present one independently usable inbox with source filters, merged timelines where identity is unambiguous and a visible, stable send route.
+  - Native tests exercise unambiguous WhatsApp and Telegram numbers, duplicates, conflicting archive states, identical IDs and scoped search. Android inbox, unified and feed regression tests passed with the combined changes. Full secondary paging, broader identity resolution and other provider routes remain.
+- [ ] **R-MAC-PARITY · P1 · #4 · 14% · Needs testing** — Bring the complete Android connector and capability set to Mac, with clear device requirements and no accidental delivery through other services.
+  - Pending independent Genie Direct, agent, GitHub private message, Messenger and Instagram adapters, authorized SMS delegation, richer media, calls, notifications, offline history and capability qualification per service.
+
+### Device trust and sync
+
+Rank 1 · P0 · 0/5 done · 39% complete · 0/5 good or verified
+
+- [ ] **R-MAC-PAIR · P0 · #2 · 84% · Needs testing** — Pair a phone and Mac through a scan and confirmation on both screens. Support reconnection and revocation.
+  - Native Mac, Android and web clients support the approved directory protocol. Android also supports LAN and optional photo and settings grants. Tested two Android peers via TLS, native Iroh browser frames against the Go engine, persistence, revocation and fake camera UI. Test physical devices and cross-network recovery.
+- [ ] **R-MAC-PROFILE · P0 · #3 · 48% · Needs testing** — Load the owner’s profile and synchronize authorized data across independently usable devices.
+  - An optional link syncs name and 21 inbox preferences, plus independent local archive and Main overrides for active WhatsApp and Telegram accounts after separate consent. Tests cover restart, scope narrowing, owner change, tombstones, stale results and conflicting edits. Only one concurrent phone is supported.
+- [ ] **R-MAC-ACCOUNT · P0 · #4 · 36% · Needs testing** — Provide an owner-controlled Genie account with durable identity, device permissions and recovery independent of each connected platform.
+  - Either device creates a durable local ID. Paired Android can offer its ID and name to an empty Mac for separate approval. Tests cover expiration, existing profile protection and encrypted profile recovery. A JVM test with temporary keys also rejects corruption, missing keys and cross-ID replacement. Android Keystore requires physical validation. Hosted authentication, device registry, multi-device keys, remote revocation and audited recovery remain open.
+- [ ] **R-MAC-DATA · P0 · #1 · 10% · Needs a fix** — Synchronize the complete authorized aggregation securely and efficiently, including multi-number contacts, drafts, pin order, archives, lists, conversation history and permitted attachments.
+  - Online profile and scoped inbox decisions only. No complete history, contact, draft, pin, list or media replication. Resumable encrypted batches, offline queuing, retention, integrity checks and performance qualification remain.
+- [ ] **R-MAC-DISTRIBUTION · P0 · #5 · 18% · Needs testing** — Verify the standalone Mac application for production distribution and recovery.
+  - Local ad hoc signature, package engine restart and native UI tests passed. Developer ID signing, notarization, updater, independent privacy review, real accounts and hardware tests remain required for distribution.
+
+### Viewing on another device
+
+Rank 4 · P1 · 0/2 done · 34% complete · 0/2 good or verified
+
+- [ ] **R-MAC-PHOTO · P1 · #1 · 44% · Needs testing** — Offer View on Mac and View on phone on an open conversation photo and display that same photo on the linked target.
+  - Selected stills cross the local test link in both directions. Viewer tests check touch, hidden controls, stale selection and unsupported media. The phone implementation needs a matching Android build and two-device acceptance.
+- [ ] **R-MAC-ARRIVAL · P2 · #2 · 24% · Needs testing** — Support arrivals while another app is active with an optional compact widget and appropriate background opening behavior.
+  - The Mac can show an opt-in compact alert. Android uses a short background window and a private notification when permitted. Real background, lock and suspension tests, longer wake delivery and widget sizing remain open.
+
+### My connections and independent devices
+
+Rank 2 · P0 · 0/4 done · 60% complete · 0/4 good or verified
+
+- [ ] **R-CONNECTION-ROSTER · P1 · #2 · 68% · Needs testing** — Show the same My connections dashboard from Android, iPhone and Mac. Support multiple phones of each kind and multiple Macs. Distinguish a linked device from a usable service and identify the current device and account.
+  - The Mac hosts a bounded device list with explicit approval and per-device removal. Android and web clients can display several Mac rosters, grouped by device or service. Offline entries keep report time and available account aliases. A shared multi-Mac account registry, detailed account selection and full provider coverage are pending.
+- [ ] **R-CONNECTION-SETUP · P1 · #3 · 39% · Needs testing** — After confirming a personal device, open the inbox promptly, reuse authorized local sessions, prepare supported services concurrently, and surface only required additional provider steps.
+  - Mac restores its own provider workers and shows actions for WhatsApp, Telegram and read-only Gmail. The directory sends no sign-in material. Automatic new-device onboarding from phone and native Mac ChatGPT and Codex support remain open.
+- [ ] **R-CONNECTION-CONTINUITY · P1 · #4 · 42% · Needs testing** — Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.
+  - The status directory retains last reports and retries from foreground clients. Local Mac sign-ins remain independent. Full content replication, conflict preservation for drafts and SIM operations across devices are pending. Test both directions after extended disconnection.
+- [ ] **R-CONNECTION-NETWORK · P0 · #1 · 91% · Needs testing** — Pair across networks without a Wi-Fi password. Keep any future Wi-Fi sharing separate and off by default.
+  - LAN and relayed protocols use their own device keys. Wi-Fi credentials are neither collected nor exchanged. Browser scope is restricted to service status. Local transport checks passed. Confirm over separate physical networks.

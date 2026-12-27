@@ -1,0 +1,49 @@
+import SwiftUI
+
+@main struct GenieForMac: App {
+    @StateObject private var g = Genie()
+    var body: some Scene {
+        Window("Genie", id:"main") {
+            DesktopView(g:g)
+                .task {
+                    await g.boot()
+                    while !Task.isCancelled {
+                        do { try await Task.sleep(for:.milliseconds(g.panel == .scanWA ? 850 : NSApp.isActive ? 2500 : 12000)) } catch {return}
+                        if g.linked || g.panel == .scanWA { await g.poll() }
+                    }
+                }
+                .task {
+                    while !Task.isCancelled {
+                        do { try await Task.sleep(for:.milliseconds(g.panel == .scanPhone ? 800:2000)) } catch {return}
+                        if g.device.paired == true || g.panel == .scanPhone { await g.checkPhone() }
+                    }
+                }
+                .task {
+                    await g.startTelegram()
+                    while !Task.isCancelled {
+                        do {try await Task.sleep(for:.milliseconds(g.panel == .telegram ? 800:NSApp.isActive ? 2500:12000))} catch {return}
+                        await g.tickTelegram()
+                    }
+                }
+                .task {
+                    await g.restoreMail()
+                    while !Task.isCancelled {
+                        do {try await Task.sleep(for:.seconds(g.mailPhase=="waiting" || g.panel == .gmail ? 1:8))} catch{return}
+                        await g.tickMail()
+                    }
+                }
+                .task(id:g.query) {
+                    guard g.linked else { return }
+                    do { try await Task.sleep(for:.milliseconds(230)) } catch { return }
+                    await g.list()
+                }
+                .onReceive(NotificationCenter.default.publisher(for:NSApplication.willResignActiveNotification)) { _ in g.saveDraft() }
+                .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in g.saveDraft() }
+        }.windowStyle(.hiddenTitleBar).defaultSize(width:1080,height:712)
+        .commands {
+            CommandGroup(replacing:.newItem) {
+                Button(g.l("Saved on this Mac","שמורים במק")){g.proceed();g.setTab(.saved)}.keyboardShortcut("n",modifiers:.command).disabled(g.preview != nil || (g.panel != nil && g.panel != .start))
+            }
+        }
+    }
+}

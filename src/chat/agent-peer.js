@@ -855,7 +855,10 @@ window.agentPeer=(()=>{
  new MutationObserver(()=>{if(view&&!stage.classList.contains('in-chat'))close()}).observe(stage,{attributes:true,attributeFilter:['class']});
  window.genieProviders??={};
  for(const id of ['telegram','gmail'])window.genieProviders[id]??={
-  open:()=>connect(id),paired:()=>!!link.proof(id),request:(op,data)=>link.feed(id,op,data)
+  open:()=>connect(id),paired:()=>!!link.proof(id),request:(op,data)=>{
+   const answer=link.feed(id,op,data);
+   return op==='state'?answer.then(value=>({...value,viaComputer:true})):answer
+  }
  };
  let approvedWork=null;
  async function readWork(result){
@@ -875,7 +878,15 @@ window.agentPeer=(()=>{
   return {online:link.online(p),status:id=>p.posts.find(m=>m.mine&&m.id===id)?.status,
    submit:(file,onRow,current)=>link.send(p,{current},file,onRow)}
  }
- return {agentTrees:rows=>trees.attach(rows,link.peers),labAgent,workRuns:providers.workRuns,resumeWork:providers.resumeWork,openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
+ function connectionState(){
+  let state;
+  for(const p of link.peers.values())if(p.scope==='agent'){
+   if(link.online(p))return 'active';
+   state='offline'
+  }
+  return state
+ }
+ return {connectionState,agentTrees:rows=>trees.attach(rows,link.peers),labAgent,workRuns:providers.workRuns,resumeWork:providers.resumeWork,openWork:request=>providers.openWork(request),workFile:readWork,closeWork,
   contacts,markRead,connect,blockedNotification,messageFull,messageBlocked:reason=>warn(toast,reason),providers:providers.home,providerEntry:providers.entry,open,back,resume:link.resume,async hasSaved(){
   if(window.GenieProviders?.request&&localRead('genie.chat.phoneAI',0)===1)return true;
   try{return !!(await window.geniePeerStorage?.item('contacts'))?.length}catch{return false}

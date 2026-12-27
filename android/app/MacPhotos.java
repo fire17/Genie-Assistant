@@ -93,6 +93,7 @@ final class MacPhotos {
         MacWire old=peer;
         peer=null;pending=null;received="";MacAccount.clear(context);
         file(context).delete();
+        MacDirectory.remove(context,old);
         context.getSystemService(NotificationManager.class).cancel(NOTICE);
         if(old!=null)network.execute(()->{try{old.send("unlink",EMPTY,null);}catch(Exception ignored){}finally{old.close();}});
     }
@@ -100,18 +101,26 @@ final class MacPhotos {
         front=new WeakReference<>(a);
         stopAt=Long.MAX_VALUE;
         Context app=a.getApplicationContext();
-        if(!paired()&&!saved(app))return;
+
         if(!restoring){
             restoring=true;
             network.execute(()->{
                 try{restore(app);}catch(Exception ignored){}
-                main.post(()->{restoring=false;if(paired()){schedule(app,0);offer(a);}});
+                MacDirectory.restore(app);
+                main.post(()->{
+                    restoring=false;
+                    Activity current=front.get();
+                    if(current==null)return;
+                    MacDirectory.resume(app);
+                    if(paired()){schedule(app,0);offer(current);}
+                });
             });
         }
     }
     static void paused(Activity a){
         if(front.get()!=a)return;
         front.clear();
+        MacDirectory.stop();
         stopAt=SystemClock.elapsedRealtime()+90000L;
     }
     private static void schedule(Context app,int seconds){
@@ -120,7 +129,7 @@ final class MacPhotos {
         timer=network.schedule(()->{
             MacWire p=peer;
             try{
-                if(p!=null&&pending==null&&SystemClock.elapsedRealtime()<stopAt){
+                if(p!=null&&pending==null&&!MacDirectory.secondaryPhone(p)&&SystemClock.elapsedRealtime()<stopAt){
                     if(front.get()!=null&&MacAccount.enabled())main.post(()->{
                         if(front.get()!=null&&!app.getSystemService(KeyguardManager.class).isDeviceLocked())MacAccount.tick(app,p);
                     });
