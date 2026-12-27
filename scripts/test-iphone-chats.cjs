@@ -52,8 +52,16 @@ async function audio(p){
   const db=()=>conn;
   ${storage}
   const note={id:'one',audio:new File(['voice test'],'voice.m4a',{type:'audio/mp4'})};
-  await item('p:one',{posts:[note]});
+  const clip={id:'two',attachment:new Blob(['clip bytes'],{type:'video/mp4'})};
+  await item('p:one',{posts:[note,clip]});
+  const entries=await new Promise(resolve=>{
+   const r=conn.transaction('items').objectStore('items').getAll();
+   r.onsuccess=()=>resolve(r.result)
+  });
+  if(entries.filter(e=>e.bytes instanceof ArrayBuffer).length!==2)throw Error('Missing binary attachment');
   const peer=await item('p:one'),file=peer.posts[0].audio;
+  const video=peer.posts[1].attachment;
+  video.arrayBuffer=()=>{throw Error('Unchanged attachment read twice')};
   await item('p:one',peer);
   await Promise.all([item('p:two',{posts:[note]}),item('p:two',null)]);
   await item('p:one',{posts:[]});
@@ -62,9 +70,9 @@ async function audio(p){
    r.onsuccess=()=>resolve(r.result)
   });
   conn.close();
-  return [await file.text(),file.type,keys]
+  return [await file.text(),file.type,await video.text(),video.type,keys]
  })()`});
- assert.deepEqual(await p.evaluate(()=>window.audioTest),['voice test','audio/mp4',['p:one']])
+ assert.deepEqual(await p.evaluate(()=>window.audioTest),['voice test','audio/mp4','clip bytes','video/mp4',['p:one']])
 }
 
 // A photo read and an inbox transaction may both outlive the editing
