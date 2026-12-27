@@ -45,6 +45,10 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
   const change=p.locator('#menu button').filter({hasText:'התראות ברקע'});
   await key.click();
   assert.equal(await change.innerText(),'הפעלת התראות ברקע');
+  await p.locator('#menu button').filter({hasText:'סגנון וצלילי התראות'}).click();
+  assert.equal(await p.evaluate(()=>window.openedAlertOptions),false);
+  await p.evaluate(()=>delete window.openedAlertOptions);
+  await key.click();assert.equal(await change.innerText(),'הפעלת התראות ברקע');
   await change.click();await p.waitForTimeout(80);
   await key.click();assert.equal(await change.innerText(),'כיבוי התראות ברקע');
   await p.locator('#menu button').filter({hasText:'סגנון וצלילי התראות'}).click();

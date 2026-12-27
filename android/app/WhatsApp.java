@@ -131,7 +131,7 @@ final class WhatsApp {
     }
     @JavascriptInterface public void notificationOptions(boolean english){
         host.runOnUiThread(()->{
-            if(visible&&!destroyed&&!prompting&&alertsEnabled())ChatAlertOptions.show(host,english);
+            if(visible&&!destroyed&&!prompting)ChatAlertOptions.show(host,english);
         });
     }
     @JavascriptInterface public boolean alertsEnabled(){return ChatNotifications.enabled(host);}
@@ -148,7 +148,7 @@ final class WhatsApp {
         boolean on=!alertsEnabled();
         prompting=true;
         boolean en=ChatNotifications.english();
-        int style=ChatAlertOptions.initialStyle(host);
+        int style=ChatAlertOptions.style(host);
         android.app.AlertDialog.Builder dialog=GenieDialogs.builder(host).setTitle(on?
             (en?"Keep WhatsApp connected in the background?":"להשאיר את WhatsApp מחובר ברקע?"):
             (en?"Turn off WhatsApp alerts?":"כיבוי התראות WhatsApp"));

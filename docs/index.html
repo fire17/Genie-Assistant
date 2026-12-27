@@ -8768,12 +8768,13 @@ by('inboxMore').onclick=()=>popMenu(by('inboxMore'),mode!=='inbox'?[realtimeOpti
  ...(superLists.canOpen()?[['layer','SuperLists',()=>superLists.open(by('inboxMore'))]]:[]),
  ...receiptPrivacy.controls(),
  ['settings',inboxLabel('הגדרות ג׳יני','Settings'),inboxSettings],
+ ...(window.GenieWhatsApp?.notificationOptions?[['waAlert',inboxLabel('סגנון וצלילי התראות','Notification style and sounds'),()=>window.GenieWhatsApp.notificationOptions(stage.dir==='ltr')]]:[]),
  searchAppearanceItem(),
  ...(kindGlass?[['people',inboxLabel('בורר שיחות','Chat selector'),kindGlass.settings]]:[]),
  ...(window.genieBeta?[['people',inboxLabel('הפרופיל שלי','My profile'),()=>window.genieBeta.profiles()],['layer',inboxLabel('תוכנית בטא','Beta program'),()=>window.genieBeta.open()]]:[]),
  ...(window.genieLab?[['agents',inboxLabel('מעבדת ג׳יני','Genie Lab'),()=>window.genieLab.open()]]:[]),
  ['photo',mediaStorage.name(),mediaStorage.open],
- ...window.waChat.menuItems(),
+ ...window.waChat.menuItems(false),
  ['bubble',stage.dir==='ltr'?'Message sources':'מקורות הודעות',()=>window.chatFeeds.sources()],
  ...markReadItem(),
  ['archive',inboxLabel('ארכיון','Archive'),()=>setMode('archive')],
@@ -43839,7 +43840,7 @@ function openGroupCreator(){
  restore();load()
 }
 
- function menuItems(){
+ function menuItems(includeStyle=true){
   if(!host&&!preview&&window.GenieHost)return [];
   if(!live)return [['waPhone',inboxLabel('חיבור ל־WhatsApp','Connect WhatsApp'),()=>window.genieWelcome.open()]];
   const alerts=host?.alertsEnabled?[['waAlert',host.alertsEnabled()?inboxLabel('כיבוי התראות ברקע','Turn off background notifications'):inboxLabel('הפעלת התראות ברקע','Turn on background notifications'),async()=>{
@@ -43848,7 +43849,7 @@ function openGroupCreator(){
    notice(result.error?inboxLabel('יש לאשר התראות עבור ג׳יני בהגדרות Android','Allow Genie notifications in Android settings'):host.alertsEnabled()?inboxLabel('התראות Genie Chat פעילות','Genie Chat notifications are on'):inboxLabel('ההתראות כובו','Notifications are off'))
   }]]:[];
   if(host?.takeAlert&&window.geniePermissions)alerts.push(['waAlert',inboxLabel('התראות WhatsApp','WhatsApp alerts'),()=>window.geniePermissions.open()]);
-  if(host?.notificationOptions&&host.alertsEnabled())alerts.unshift(['waAlert',stage.dir==='ltr'?'Notification style and sounds':'סגנון וצלילי התראות',()=>host.notificationOptions(stage.dir==='ltr')]);
+  if(includeStyle&&host?.notificationOptions)alerts.unshift(['waAlert',stage.dir==='ltr'?'Notification style and sounds':'סגנון וצלילי התראות',()=>host.notificationOptions(stage.dir==='ltr')]);
   return [['search',inboxLabel('חיפוש בכל ההודעות','Search all messages'),()=>findLibrary()],['statusFeed',stage.dir==='ltr'?'Status':'סטטוס',openStatus],['waChannels',stage.dir==='ltr'?'Channels':'ערוצים',openChannels],['people',inboxLabel('קבוצה חדשה','New group'),openGroupCreator],...alerts,...(glass.dataset.wa==='offline'?[['waPhone',inboxLabel('חיבור מחדש','Reconnect'),()=>ask('retry')]]:[]),['waPhone',inboxLabel('ניתוק WhatsApp','Disconnect WhatsApp'),logout]]
  }
  function back(){
@@ -48888,7 +48889,7 @@ function telegramAlerts(client,account,valid){
 // The release index is a freshness hint only. Only the scoped worker can
 // offer a verified build, and only the user's tap can interrupt an open app.
 ;(()=>{
- const current=releaseNotes[0].version,page='a4371a58c28b3d78eea9',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='adfad2de9b9939f4eede',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;

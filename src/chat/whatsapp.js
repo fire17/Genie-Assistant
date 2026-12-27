@@ -2279,7 +2279,7 @@ window.waChat=(()=>{
  PINNED_MESSAGES
  GROUP_SURFACE
  NEW_GROUP_VIEW
- function menuItems(){
+ function menuItems(includeStyle=true){
   if(!host&&!preview&&window.GenieHost)return [];
   if(!live)return [['waPhone','Continue with WhatsApp',()=>{enabled=true;intro()}]];
   const alerts=host?.alertsEnabled?[['waAlert',host.alertsEnabled()?inboxLabel('כיבוי התראות ברקע','Turn off background notifications'):inboxLabel('הפעלת התראות ברקע','Turn on background notifications'),async()=>{
@@ -2288,7 +2288,7 @@ window.waChat=(()=>{
    notice(result.error?inboxLabel('יש לאשר התראות עבור ג׳יני בהגדרות Android','Allow Genie notifications in Android settings'):host.alertsEnabled()?inboxLabel('התראות Genie Chat פעילות','Genie Chat notifications are on'):inboxLabel('ההתראות כובו','Notifications are off'))
   }]]:[];
   if(host?.takeAlert&&window.geniePermissions)alerts.push(['waAlert',inboxLabel('התראות WhatsApp','WhatsApp alerts'),()=>window.geniePermissions.open()]);
-  if(host?.notificationOptions&&host.alertsEnabled())alerts.unshift(['waAlert',stage.dir==='ltr'?'Notification style and sounds':'סגנון וצלילי התראות',()=>host.notificationOptions(stage.dir==='ltr')]);
+  if(includeStyle&&host?.notificationOptions)alerts.unshift(['waAlert',stage.dir==='ltr'?'Notification style and sounds':'סגנון וצלילי התראות',()=>host.notificationOptions(stage.dir==='ltr')]);
   return [['search',inboxLabel('חיפוש בכל ההודעות','Search all messages'),()=>findLibrary()],['statusFeed',stage.dir==='ltr'?'Status':'סטטוס',openStatus],['waChannels',stage.dir==='ltr'?'Channels':'ערוצים',openChannels],['people',inboxLabel('קבוצה חדשה','New group'),openGroupCreator],...alerts,...(glass.dataset.wa==='offline'?[['waPhone',inboxLabel('חיבור מחדש','Reconnect'),()=>ask('retry')]]:[]),['waPhone',inboxLabel('ניתוק WhatsApp','Disconnect WhatsApp'),logout]]
  }
  function back(){

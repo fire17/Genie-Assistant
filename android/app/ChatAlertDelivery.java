@@ -16,10 +16,10 @@ final class ChatAlertDelivery {
             return true;
         }
     }
-    static String counts(int count,int chats,boolean en){
+    static String counts(String source,int count,int chats,boolean en){
         if(chats>1)return en?count+" messages in "+chats+" chats":count+" הודעות ב־"+chats+" שיחות";
-        return en?(count==1?"New WhatsApp message":count+" new WhatsApp messages"):
-            (count==1?"הודעה חדשה ב־WhatsApp":count+" הודעות חדשות ב־WhatsApp");
+        return en?(count==1?"New "+source+" message":count+" new "+source+" messages"):
+            (count==1?"הודעה חדשה ב־"+source:count+" הודעות חדשות ב־"+source);
     }
     static String content(String kind,String body,boolean en,String fallback){
         if("text".equals(kind))return body.isEmpty()?fallback:body;
@@ -28,7 +28,12 @@ final class ChatAlertDelivery {
         if(body.isEmpty()||"audio".equals(kind))return what;
         return what+" · "+body;
     }
-    // Restoring an unknown preview style must not opt anyone in to content.
+    // Only a missing preference inherits the conversation default. Explicit
+    // private (0) survives upgrades and malformed saved values fail closed.
+    static int preference(Object stored){
+        if(stored==null)return 2;
+        return stored instanceof Integer?style((Integer)stored):0;
+    }
     static int style(int saved){return saved>=1&&saved<=3?saved:0;}
     static String attachment(String kind,boolean en,String fallback){
         switch(kind){

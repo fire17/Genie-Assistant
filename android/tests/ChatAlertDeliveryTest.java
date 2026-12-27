@@ -3,7 +3,11 @@ package io.akeyo.genie.qa;
 public final class ChatAlertDeliveryTest {
     static void check(boolean ok){if(!ok)throw new AssertionError();}
     public static void main(String[] args){
-        for(int style=0;style<=3;style++)check(ChatAlertDelivery.style(style)==style);
+        check(ChatAlertDelivery.preference(null)==2);
+        for(int style=0;style<=3;style++)check(ChatAlertDelivery.preference(style)==style);
+        for(Object bad:new Object[]{"2",false,4,-1})check(ChatAlertDelivery.preference(bad)==0);
+        check(ChatAlertDelivery.counts("Telegram",1,1,true).equals("New Telegram message"));
+        check(ChatAlertDelivery.counts("SMS",3,1,false).equals("3 הודעות חדשות ב־SMS"));
         check(ChatAlertDelivery.style(-1)==0&&ChatAlertDelivery.style(4)==0);
         for(String kind:new String[]{"photo","video","audio","sticker","file","contact","location","poll"}){
             String en=ChatAlertDelivery.attachment(kind,true,""),he=ChatAlertDelivery.attachment(kind,false,"");
@@ -24,8 +28,8 @@ public final class ChatAlertDeliveryTest {
         check(receipt.visible(false,false,false));
         check(!duplicate.visible(false,false,false)&&duplicate.visible(false,true,false));
         check(!edit.visible(false,false,false)&&edit.visible(false,false,true)&&edit.visible(true,false,false));
-        check(ChatAlertDelivery.counts(218,5,true).equals("218 messages in 5 chats"));
-        check(ChatAlertDelivery.counts(1,1,false).equals("הודעה חדשה ב־WhatsApp"));
+        check(ChatAlertDelivery.counts("WhatsApp",218,5,true).equals("218 messages in 5 chats"));
+        check(ChatAlertDelivery.counts("WhatsApp",1,1,false).equals("הודעה חדשה ב־WhatsApp"));
         check(ChatAlertDelivery.content("audio","🎙 Voice message",false,"fallback").contains("הודעה קולית"));
         check(ChatAlertDelivery.content("audio","voice-note.webm",true,"fallback").equals("Audio"));
         check(ChatAlertDelivery.content("photo","Sunset",true,"fallback").equals("Photo · Sunset"));

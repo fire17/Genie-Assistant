@@ -1,5 +1,21 @@
 [
   {
+    "version": 330,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "שם השולח ותוכן ההודעה מופיעים אוטומטית גם אחרי עדכון. בחירה בהסתרת תוכן נשמרת."
+      ],
+      "en": [
+        "Sender and message previews now appear by default after updates. Your saved privacy choice is preserved."
+      ]
+    }
+  },
+  {
     "version": 329,
     "stage": "development",
     "title": {

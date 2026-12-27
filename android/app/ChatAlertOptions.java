@@ -9,17 +9,13 @@ final class ChatAlertOptions {
     private static SharedPreferences prefs(Context c){
         return c.getSharedPreferences("chat.notifications",Context.MODE_PRIVATE);
     }
-    // Existing installations were promised count-only notifications. They
-    // can upgrade directly on an unlocked alert. Never override a saved choice.
-    static boolean legacy(Context c){return !prefs(c).contains("style");}
-    static int initialStyle(Context c){return legacy(c)?2:style(c);}
     static void choose(Context c,int style){
-        if(!legacy(c)&&style==style(c))return;
+        if(prefs(c).contains("style")&&style==style(c))return;
         prefs(c).edit().putInt("style",ChatAlertDelivery.style(style)).apply();
         if(ChatNotifications.enabled(c))ChatNotificationService.styleChanged(c);
     }
     static int style(Context c){
-        return ChatAlertDelivery.style(prefs(c).getInt("style",0));
+        return ChatAlertDelivery.preference(prefs(c).getAll().get("style"));
     }
     static void show(Activity c,boolean en){
         ChatNotifications.channels(c);
@@ -29,7 +25,7 @@ final class ChatAlertOptions {
             new String[]{"תצוגה ומענה · "+styles[style(c)],"צליל ורטט להודעות","צלצול ורטט לשיחות","כל הגדרות ההתראות של Android"};
         GenieDialogs.builder(c).setTitle(en?"Notifications":"התראות").setItems(items,(dialog,i)->{
             if(i==0){
-                GenieDialogs.builder(c).setTitle(en?"Show previews to enable inline replies":"הצגת תוכן מאפשרת מענה ישיר")
+                GenieDialogs.builder(c).setTitle(en?"Message previews · all chats":"תצוגת הודעות · כל השיחות")
                     .setSingleChoiceItems(styles,style(c),(d,choice)->{
                         d.dismiss();
                         choose(c,choice);

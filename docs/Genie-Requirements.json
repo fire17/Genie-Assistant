@@ -1,5 +1,5 @@
 {
-  "reviewed": "2026-12-26",
+  "reviewed": "2026-12-27",
   "areas": [
     {
       "id": "G01",
@@ -1442,10 +1442,10 @@
             {
               "id": "R219",
               "request": "Offer opt-in background notifications that respect muted chats and privacy.",
-              "progress": 91,
+              "progress": 93,
               "quality": "test",
               "priority": 1,
-              "note": "Optional background delivery with one-time destinations. Existing count-only users keep that setting until choosing previews. Rich previews are a setup option. Turning notifications off and back on preserves the chosen privacy style. Check device sleep and battery restrictions. A deliberate notification tap now catches up the open chat while preserving the draft. Ordinary updates leave the reader in place."
+              "note": "Background delivery stays optional. New and upgraded installations show names and messages by default when allowed. A saved private choice survives disabling and re-enabling delivery. Notification taps catch up the open thread without losing its draft. Check sleep and battery restrictions on hardware."
             },
             {
               "id": "R-ANDROID-CHAT-RECOVERY",
@@ -2249,11 +2249,11 @@
             },
             {
               "id": "R340",
-              "request": "Support rich message notifications, style choices, custom sounds, buttons and inline replies. After reconnect, group recent Android conversations with real senders, useful previews and one quiet catch-up summary.",
-              "progress": 92,
+              "request": "Support rich message notifications, style choices, custom sounds, buttons and inline replies. After reconnect, group recent Android conversations with real senders, useful previews and one quiet catch-up summary. Default to sender and message for every source, including upgrades, unless the user explicitly chose to hide content.",
+              "progress": 93,
               "quality": "test",
               "priority": 1,
-              "note": "Android WhatsApp resolves recent contacts, group authors and captions in one bounded read. Five conversation cards can use cached portraits or initials and original times. Older arrivals, corrections and additional messages in a burst stay quiet. Existing count-only setups can enable previews from the combined alert. Channel sound settings, inline reply and read protections remain. Go and JVM checks cover order, stale or private content, edits and sound windows. Verify the system shade and replies on hardware and extend to other transports."
+              "note": "A shared Android preference defaults to conversation previews. A saved count-only choice and malformed settings remain private. The style menu also works without WhatsApp alerts. WhatsApp uses five recent cards with cached portraits, author, captions, timestamps, inline reply and one quiet catch-up group. JVM checks cover upgrades, privacy, edits and sound windows. Verify on hardware and complete coverage for sources without delivery."
             },
             {
               "id": "R341",

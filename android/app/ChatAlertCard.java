@@ -18,9 +18,9 @@ final class ChatAlertCard {
 
     // Called on the watcher thread. Accept only bounded thumbnails from
     // the linked account's native cache. SystemUI crops the resulting icon.
-    ChatAlertCard(JSONObject preview,String summary){
+    ChatAlertCard(String source,JSONObject preview,String summary){
         group=preview.optBoolean("group");
-        title=first(preview.optString("name"),group?label("WhatsApp group","קבוצת WhatsApp"):"WhatsApp");
+        title=first(preview.optString("name"),group?label(source+" group","קבוצת "+source):source);
         author=group?first(preview.optString("sender"),title):title;
         body=ChatAlertDelivery.content(preview.optString("kind"),preview.optString("text"),english(),summary);
         when=preview.optLong("time",System.currentTimeMillis());
@@ -59,6 +59,7 @@ final class ChatAlertCard {
         return Icon.createWithBitmap(image);
     }
     void render(Notification.Builder builder,int style,String summary){
+        if(ChatAlertDelivery.style(style)==0)return;
         String line=group&&!author.equals(title)?author+" · "+body:body;
         builder.setContentTitle(title).setContentText(line).setWhen(when).setLargeIcon(picture);
         if(style==2){

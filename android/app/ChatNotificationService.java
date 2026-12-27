@@ -91,11 +91,6 @@ public final class ChatNotificationService extends Service {
     }
     private void act(Intent intent){
         String id=intent.getIdentifier();
-        if("enable-previews".equals(id)){
-            if(unlocked()&&ChatNotifications.enabled(this)&&ChatAlertOptions.legacy(this))
-                ChatAlertOptions.choose(this,2);
-            return;
-        }
         if(id==null||!id.matches("(read|reply)[.][0-9a-f]{32}[.][0-9a-f]{32}"))return;
         String[] parts=id.split("[.]");
         String action=parts[0],tag=parts[1],version=parts[2];
@@ -142,14 +137,6 @@ public final class ChatNotificationService extends Service {
             label("Action unconfirmed. Check the conversation before retrying.","אין אישור לפעולה. בדקו את השיחה לפני ניסיון נוסף."),tag)
             .setOnlyAlertOnce(true).build());}catch(RuntimeException ignored){}
     }
-    private Notification.Action previewButton(){
-        Intent action=new Intent(this,ChatNotificationService.class).setAction(ACTION).setIdentifier("enable-previews");
-        PendingIntent tap=PendingIntent.getForegroundService(this,0,action,PendingIntent.FLAG_IMMUTABLE);
-        Notification.Action.Builder button=new Notification.Action.Builder(android.R.drawable.ic_menu_view,
-            label("Show names & messages","הצגת שמות והודעות"),tap);
-        if(Build.VERSION.SDK_INT>=31)button.setAuthenticationRequired(true);
-        return button.build();
-    }
     private Notification.Builder messageBase(String summary,String tag,int count,boolean sound,boolean grouped){
         Notification.Builder builder=base(ChatNotifications.CHANNEL,"WhatsApp",summary,tag)
             .setOnlyAlertOnce(!sound).setCategory(Notification.CATEGORY_MESSAGE).setNumber(count)
@@ -161,7 +148,7 @@ public final class ChatNotificationService extends Service {
         return builder;
     }
     private Notification message(Row row,int style,boolean sound,boolean grouped){
-        String summary=ChatAlertDelivery.counts(row.count,1,english());
+        String summary=ChatAlertDelivery.counts("WhatsApp",row.count,1,english());
         Notification.Builder b=messageBase(summary,row.tag,row.count,sound,grouped).setWhen(row.time);
         if(row.card!=null){
             row.card.render(b,style,summary);
@@ -172,7 +159,7 @@ public final class ChatNotificationService extends Service {
         return b.build();
     }
     private Notification digest(List<Row> rows,int total,boolean rich,boolean sound){
-        String text=ChatAlertDelivery.counts(total,rows.size(),english());
+        String text=ChatAlertDelivery.counts("WhatsApp",total,rows.size(),english());
         Row first=rows.get(0);
         Notification.Builder b=messageBase(text,rows.size()==1?first.tag:"",total,sound,rich).setWhen(first.time);
         if(rich){
@@ -180,7 +167,6 @@ public final class ChatNotificationService extends Service {
             for(Row row:rows)if(row.card!=null)lines.addLine(row.card.title+" · "+row.card.body);
             b.setGroupSummary(true).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN).setStyle(lines);
         }else{
-            if(ChatAlertOptions.legacy(this))b.addAction(previewButton());
             if(rows.size()==1&&ChatNotifications.receiptMode(this)==0)b.addAction(messageButton(first.tag,first.version,false));
         }
         return b.build();
@@ -323,7 +309,7 @@ public final class ChatNotificationService extends Service {
             JSONObject previews=new JSONObject(WhatsApp.alerts(this,request));
             for(Row row:visible){
                 JSONObject preview=previews.optJSONObject(row.tag);
-                if(preview!=null)row.card=new ChatAlertCard(preview,ChatAlertDelivery.counts(row.count,1,english()));
+                if(preview!=null)row.card=new ChatAlertCard("WhatsApp",preview,ChatAlertDelivery.counts("WhatsApp",row.count,1,english()));
             }
         }
         java.util.concurrent.CountDownLatch applied=new java.util.concurrent.CountDownLatch(1);
