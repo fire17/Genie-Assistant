@@ -8073,11 +8073,9 @@ html:has(#genieDirect[open]){overflow:hidden}
  #stage #glass #dockPage .pageList>.empty:only-child{min-height:100%;gap:8px}
  #stage #glass #dockPage .pageList>.empty button{min-height:44px}
 
- /* The source bar includes linked providers. Fit their names
-    beside the glyphs when the safe width permits it. */
+ /* Keep the shared handset spacing and scroll range between Main and
+    the grid. Only expand provider names when the rail has room. */
  #stage #sourceStrip{container:mobile-sources / inline-size}
- /* Give the browser sources equal space between Main and the grid toggle. */
- #stage #glass #sourceStrip .sourceRail button[aria-pressed=false]{flex:1 1 42px;min-width:39px}
  /* Use icons and the selected name through compact landscape. Equal
     widths otherwise reduce longer channel names to their first letter.
     Let names determine the width and keep the rail scrollable. */

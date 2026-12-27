@@ -89,11 +89,65 @@ async function exercise(browser,locale){
  for(const phone of phones){
   await resize(phone);
   await fit('#inbox .lookup,#magicButton,#compose,#chatKinds,#sourceSettings,#inboxMore,.iphoneWelcome button,#appDock button');
-  await fit('#sourceStrip .sourceChoice,#sourceGridKey');
+  // Off-screen channels live inside the scroller. The anchors and
+  // scroller itself must fit, including in compact landscape.
+  await fit('#sourceStrip>.sourceChoice,#sourceStrip .sourceRail,#sourceGridKey');
   await sourceFit();
   assert(await p.evaluate(()=>['#stage','#glass','#appDock'].every(sel=>
    Math.abs(document.querySelector(sel).getBoundingClientRect().bottom-innerHeight)<1)),device+' full height')
  }
+ // The compact bar must have a real swipe range, not six shrunken
+ // buttons. Exercise touch in Chrome and the shared drag path in WebKit.
+ await resize([390,844,47,34]);
+ const rail=p.locator('#sourceStrip .sourceRail');
+ const anchors=()=>p.locator('#sourceStrip>button').evaluateAll(list=>list.map(b=>b.getBoundingClientRect().x));
+ const pinned=await anchors(),box=await rail.boundingBox();
+ const bounds=await rail.evaluate(r=>{
+  const rect=r.getBoundingClientRect();
+  const inside=[...r.children].filter(b=>{
+   const t=b.getBoundingClientRect();
+   return t.left>=rect.left-1&&t.right<=rect.right+1
+  });
+  return [inside.length,r.scrollWidth-r.clientWidth,getComputedStyle(r).touchAction]
+ });
+ assert.equal(bounds[0],4,device+' first four channels');
+ assert(bounds[1]>60&&bounds[2].includes('pan-x'),device+' horizontal touch range '+bounds);
+ const cdp=browser.browserType()===chromium?await p.context().newCDPSession(p):null;
+ async function slide(end){
+  const point=t=>({x:box.x+box.width*(rtl===end ? .15+.7*t : .85-.7*t),y:box.y+box.height/2});
+  if(cdp){
+   const send=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+   await send('touchStart',[point(0)]);
+   for(let i=1;i<=7;i++)await send('touchMove',[point(i/7)]);
+   await send('touchEnd',[])
+  }else{
+   const from=point(0),to=point(1);
+   await p.mouse.move(from.x,from.y);await p.mouse.down();
+   await p.mouse.move(to.x,to.y,{steps:6});await p.mouse.up()
+  }
+  await p.waitForFunction(end=>{
+   const r=document.querySelector('.sourceRail'),offset=Math.abs(r.scrollLeft);
+   return end?offset>=r.scrollWidth-r.clientWidth-2:offset<2
+  },end);
+  await p.evaluate(()=>window.sourceStrip.render());await settle();
+  assert.deepEqual(await anchors(),pinned,device+' Main and grid moved');
+  assert.equal(await p.getAttribute('#sourceStrip>.sourceChoice','aria-pressed'),'true');
+  assert(await rail.evaluate((r,end)=>{
+   const b=end?r.lastElementChild:r.firstElementChild,t=b.getBoundingClientRect();
+   return b.contains(document.elementFromPoint(t.x+t.width/2,t.y+t.height/2))&&
+    r.classList.contains(end?'moreStart':'moreEnd')&&!r.classList.contains('sorting')
+  },end),device+' swipe endpoint unavailable')
+ }
+ await slide(true);await slide(false);
+ await slide(true);
+ if(cdp)await cdp.detach();
+ await rail.locator('button').last().tap();await settle();
+ assert(await rail.evaluate(r=>{
+  const b=r.lastElementChild,t=b.getBoundingClientRect(),bounds=r.getBoundingClientRect();
+  return b.getAttribute('aria-pressed')==='true'&&t.left>=bounds.left-1&&t.right<=bounds.right+1
+ }),device+' last selected channel must be fully visible');
+ await tap('#sourceStrip>.sourceChoice');await settle();
+ assert(await rail.evaluate(r=>Math.abs(r.scrollLeft)<2),device+' Main resets the strip');
  // Exercise actual handset controls in the installed build, including
  // touch, keyboard, reload and both languages with the rail open.
  const choose=async kind=>{

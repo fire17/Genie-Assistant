@@ -1,5 +1,13 @@
 [
   {
+    "version": 21,
+    "title": {"he":"מחליקים בין הערוצים","en":"Swipe through your channels"},
+    "changes": {
+      "he":["הגדלנו את הרווחים בין האייקונים. החליקו את השורה ימינה או שמאלה כדי להגיע לערוצים נוספים. ראשי וכפתור כל המקורות נשארים במקום."],
+      "en":["Channel icons have more space. Swipe the row left or right to see more channels. Main and the grid stay in place."]
+    }
+  },
+  {
     "version": 20,
     "title": {"he":"עוד מקום לשיחות באייפון","en":"More room for chats on iPhone"},
     "changes": {
