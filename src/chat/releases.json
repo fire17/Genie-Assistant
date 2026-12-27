@@ -1,5 +1,21 @@
 [
   {
+    "version": 331,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בדיקת השתקה ופרטיות לפני התראות מ־Messenger ומ־Instagram"
+      ],
+      "en": [
+        "Check mute and privacy settings before Messenger and Instagram alerts"
+      ]
+    }
+  },
+  {
     "version": 330,
     "stage": "development",
     "title": {

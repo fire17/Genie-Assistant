@@ -124,7 +124,7 @@ func (m *messengerClient) canonical(key int64) int64 {
 	}
 	return key
 }
-func (m *messengerClient) syncThread(row table.ThreadInfo, at, from, unread int64, text string, disabled, disappearing bool) {
+func (m *messengerClient) syncThread(row table.ThreadInfo, at, from, unread, muteUntil, groupSettings int64, text string, disabled, disappearing bool) {
 	key := row.GetThreadKey()
 	if key <= 0 || row.GetThreadType() == table.FOLDER {
 		return
@@ -134,6 +134,10 @@ func (m *messengerClient) syncThread(row table.ThreadInfo, at, from, unread int6
 	}
 	t := m.room(m.canonical(key))
 	t.verified = true
+	// Only complete thread rows carry the folder and notification settings.
+	// Unknown group settings must not bypass mention-only restrictions.
+	t.alertInbox = row.GetFolderName() == "inbox" && groupSettings == 0
+	t.muteUntil = muteUntil
 	if t.kind.IsWhatsApp() && (row.GetThreadType() == table.ENCRYPTED_OVER_WA_GROUP || row.GetThreadType() == table.GROUP_THREAD) {
 		t.kind = table.ENCRYPTED_OVER_WA_GROUP
 	}
@@ -259,15 +263,23 @@ func (m *messengerClient) apply(batch *table.LSTable) bool {
 		if r == nil {
 			continue
 		}
-		m.syncThread(r, r.LastActivityTimestampMs, r.SnippetSenderContactId, r.UnreadMessageCount, r.Snippet, r.DisableComposerInput, r.IsDisappearingMode || r.DisappearingSettingTtl > 0)
+		m.syncThread(r, r.LastActivityTimestampMs, r.SnippetSenderContactId, r.UnreadMessageCount, r.MuteExpireTimeMs, r.GroupNotificationSettings, r.Snippet, r.DisableComposerInput, r.IsDisappearingMode || r.DisappearingSettingTtl > 0)
 		changed = true
 	}
 	for _, r := range batch.LSUpdateOrInsertThread {
 		if r == nil {
 			continue
 		}
-		m.syncThread(r, r.LastActivityTimestampMs, r.SnippetSenderContactId, -1, r.Snippet, r.DisableComposerInput, r.IsDisappearingMode || r.DisappearingSettingTtl > 0)
+		m.syncThread(r, r.LastActivityTimestampMs, r.SnippetSenderContactId, -1, r.MuteExpireTimeMs, r.GroupNotificationSettings, r.Snippet, r.DisableComposerInput, r.IsDisappearingMode || r.DisappearingSettingTtl > 0)
 		changed = true
+	}
+	for _, r := range batch.LSUpdateThreadMuteSetting {
+		if r != nil {
+			if t := m.threads[m.canonical(r.ThreadKey)]; t != nil {
+				t.muteUntil = r.MuteExpireTimeMS
+				changed = true
+			}
+		}
 	}
 	for _, r := range batch.LSVerifyThreadExists {
 		if r == nil || r.ThreadKey <= 0 {
@@ -300,22 +312,31 @@ func (m *messengerClient) apply(batch *table.LSTable) bool {
 		}
 		t.add(messengerPost{Message: Message{ID: id, At: at, Mine: from == m.self, Text: text}, From: from})
 	}
-	add := func(p *table.LSInsertMessage) {
+	// ToInsert drops MessageHiddenState. Inspect it on the original upsert.
+	hidden := func(state any) bool {
+		switch state {
+		case nil, false, 0, int64(0), float64(0):
+			return false
+		default:
+			return true
+		}
+	}
+	add := func(p *table.LSInsertMessage, private bool) {
 		if p != nil {
-			insert(p.ThreadKey, p.SenderId, p.TimestampMs, p.MessageId, p.Text, p.IsUnsent || p.EphemeralDurationInSec > 0 || p.EphemeralExpirationTs > 0 || p.MsUntilExpirationTs > 0)
+			insert(p.ThreadKey, p.SenderId, p.TimestampMs, p.MessageId, p.Text, private || hidden(p.ReplyMessageHiddenState) || p.IsUnsent || p.UnsentTimestampMs > 0 || p.EphemeralDurationInSec > 0 || p.EphemeralExpirationTs > 0 || p.MsUntilExpirationTs > 0)
 		}
 	}
 	for _, p := range batch.LSUpsertMessage {
 		if p != nil {
-			add(p.ToInsert())
+			add(p.ToInsert(), hidden(p.MessageHiddenState))
 		}
 	}
 	for _, p := range batch.LSInsertMessage {
-		add(p)
+		add(p, false)
 	}
 	for _, p := range batch.LSDeleteThenInsertMessage {
 		if p != nil {
-			insert(p.ThreadKey, p.SenderId, p.TimestampMs, p.MessageId, p.Text, p.IsUnsent || p.EphemeralDurationInSec > 0 || p.EphemeralExpirationTs > 0 || p.MsUntilExpirationTs > 0)
+			insert(p.ThreadKey, p.SenderId, p.TimestampMs, p.MessageId, p.Text, hidden(p.ReplyMessageHiddenState) || p.IsUnsent || p.UnsentTimestampMs > 0 || p.EphemeralDurationInSec > 0 || p.EphemeralExpirationTs > 0 || p.MsUntilExpirationTs > 0)
 		}
 	}
 	for _, d := range batch.LSDeleteMessage {

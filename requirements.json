@@ -2256,6 +2256,14 @@
               "note": "A shared Android preference defaults to conversation previews. A saved count-only choice and malformed settings remain private. The style menu also works without WhatsApp alerts. WhatsApp uses five recent cards with cached portraits, author, captions, timestamps, inline reply and one quiet catch-up group. JVM checks cover upgrades, privacy, edits and sound windows. Verify on hardware and complete coverage for sources without delivery."
             },
             {
+              "id": "R-META-ALERT-PRIVACY",
+              "request": "Respect Messenger and Instagram chat mutes and message privacy when showing rich notifications. Keep muted conversations available in the inbox.",
+              "progress": 90,
+              "quality": "verified",
+              "priority": 0,
+              "note": "Native inbox rows carry an explicit alert decision. Offline tests cover missing metadata, Messenger mute changes, absent or stale previews, read and outgoing messages, Instagram restrictions, requests, manual unread state, and private media. Verify delivery and mute changes on linked Android accounts."
+            },
+            {
               "id": "R341",
               "request": "Provide rich incoming and ongoing call notifications with call actions and custom sounds.",
               "progress": 88,

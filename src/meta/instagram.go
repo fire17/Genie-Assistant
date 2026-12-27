@@ -318,6 +318,7 @@ func (ig *instagram) chat(t *slidetypes.ThreadInfo) Chat {
 		}
 	}
 	var last int64
+	var latest *slidetypes.Message
 	if t.SlideMessages != nil {
 		for _, edge := range t.SlideMessages.Edges {
 			m := edge.Node
@@ -327,6 +328,7 @@ func (ig *instagram) chat(t *slidetypes.ThreadInfo) Chat {
 			when := m.TimestampMS.UnixMilli()
 			if when > last || c.Text == "" {
 				last = when
+				latest = m
 				c.At = max(c.At, when)
 				c.Text = igText(m)
 				c.Mine = m.SenderFBID == ig.own
@@ -336,19 +338,40 @@ func (ig *instagram) chat(t *slidetypes.ThreadInfo) Chat {
 			}
 		}
 	}
+	// A manual unread flag or a newer thread activity is not a new message.
+	// The single-thread response can omit IsMuted. Never treat nil as false.
+	if latest != nil && c.CanSend && !c.Mine && c.Unread > 0 && last == c.At &&
+		t.IsMuted != nil && !*t.IsMuted && t.HiddenChatInfo == nil && latest.SenderFBID > 0 &&
+		!latest.IsReported && !igPrivate(latest) {
+		for _, u := range t.Users {
+			if u != nil && u.InteropMessagingUserFBID == latest.SenderFBID {
+				c.AlertAllowed = !u.FriendshipStatus.IsRestricted && (u.FriendshipStatus.Blocking == nil || !*u.FriendshipStatus.Blocking)
+				break
+			}
+		}
+	}
 	if t.MarkedAsUnread && c.Unread == 0 {
 		c.Unread = 1
 	}
 	return c
 }
 
-func igText(m *slidetypes.Message) string {
+func igPrivate(m *slidetypes.Message) bool {
 	if m.ViewExpirationTimestampMS.UnixMilli() > 0 || m.ExpirationTimestampMS.UnixMilli() > 0 {
+		return true
+	}
+	switch m.Content.Content.(type) {
+	case *slidetypes.MessageContentRavenImage, *slidetypes.MessageContentRavenVideo:
+		return true
+	}
+	return false
+}
+
+func igText(m *slidetypes.Message) string {
+	if igPrivate(m) {
 		return "◉ Instagram"
 	}
 	switch body := m.Content.Content.(type) {
-	case *slidetypes.MessageContentRavenImage, *slidetypes.MessageContentRavenVideo:
-		return "◉ Instagram"
 	case *slidetypes.MessageContentText:
 		if body != nil {
 			return cmp.Or(body.TextBody, m.TextBody, m.IGDSnippet, "Instagram")

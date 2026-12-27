@@ -46,6 +46,8 @@ type messengerThread struct {
 	kind                          table.ThreadType
 	blocked, disappearing, hidden bool
 	verified                      bool
+	alertInbox                    bool
+	muteUntil                     int64
 	lastRead                      int64
 	messages                      []messengerPost
 	fetched                       int64
@@ -205,6 +207,22 @@ func (m *messengerClient) canWrite(t *messengerThread) bool {
 	}
 }
 
+// A thread snippet can refer to a different message after a removal, edit
+// or reconnect. Authorize only the exact, visible, inbound head we indexed.
+// Verification or cached history alone gives no notification permission.
+func (m *messengerClient) alertAllowed(t *messengerThread) bool {
+	c := t.chat
+	if !t.alertInbox || t.muteUntil < 0 || t.muteUntil >= c.At || (t.muteUntil > 0 && t.muteUntil > time.Now().UnixMilli()) {
+		return false
+	}
+	if c.Mine || c.Unread <= 0 || c.At <= t.lastRead || c.Text == "" || len(t.messages) == 0 {
+		return false
+	}
+	last := t.messages[len(t.messages)-1]
+	return !last.Mine && last.From > 0 && last.From != m.self && !m.blockedContacts[last.From] &&
+		last.At == c.At && messengerTrim(last.Text, 500) == c.Text
+}
+
 func (m *messengerClient) List(ctx context.Context) ([]Chat, error) {
 	rows, _, err := m.ListBefore(ctx, 0)
 	return rows, err
@@ -226,6 +244,7 @@ func (m *messengerClient) ListBefore(ctx context.Context, before int64) ([]Chat,
 		}
 		c := t.chat
 		c.CanSend = m.canWrite(t)
+		c.AlertAllowed = c.CanSend && m.alertAllowed(t)
 		if c.Name == "" && !c.Group {
 			c.Name = m.names[id]
 		}

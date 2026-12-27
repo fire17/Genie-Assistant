@@ -13,15 +13,16 @@ type Client interface {
 	Close()
 }
 type Chat struct {
-	JID     string `json:"jid"`
-	Name    string `json:"name"`
-	Address string `json:"address"`
-	Text    string `json:"text"`
-	At      int64  `json:"at"`
-	Unread  int64  `json:"unread"`
-	Mine    bool   `json:"mine"`
-	Group   bool   `json:"group"`
-	CanSend bool   `json:"canSend"`
+	JID          string `json:"jid"`
+	Name         string `json:"name"`
+	Address      string `json:"address"`
+	Text         string `json:"text"`
+	At           int64  `json:"at"`
+	Unread       int64  `json:"unread"`
+	Mine         bool   `json:"mine"`
+	Group        bool   `json:"group"`
+	CanSend      bool   `json:"canSend"`
+	AlertAllowed bool   `json:"alertAllowed"`
 }
 type Message struct {
 	ID     string `json:"id"`

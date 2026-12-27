@@ -18,6 +18,12 @@ when you return. Live updates depend on an active connection.
 A connected inbox supports recent conversations, available history and sending
 text to writable threads. The clients do not mark a conversation read remotely.
 Unsupported media appear as descriptions. Protected content remains protected.
+Each inbox row carries an `alertAllowed` flag. Messenger checks the latest
+incoming message against the indexed preview and honors thread mute updates.
+Instagram requires explicit mute status, a known sender and a new message after
+the read watermark. A missing flag never authorizes an alert. Muting a chat
+still lets you read it in Genie.
+
 Messenger can register a device for encrypted chats. Device keys are kept
 in the private, backup-excluded account directory. Recent encrypted messages
 are cached under a wrapped account key. Restoring older PIN-protected history
