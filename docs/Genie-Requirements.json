@@ -5279,7 +5279,7 @@
               "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "Encrypted per-grant pages and resume state handled a real phone transfer through completion. Mac restart retained totals. Synthetic replay, new messages, privacy resets, interrupted transfer and offline reads passed. Further physical checks remain for revocation while offline and recovery across interrupted writes."
+              "note": "A prior phone transfer and Mac restart retained totals. Encrypted pages now update the ordered indexes after commit. Tests pass for interrupted transfer, interleaved arrivals, overlap, older pages, stale replay, newest previews, write rollback and privacy reset. Physical checks remain for revocation while offline and interrupted writes."
             },
             {
               "id": "R-MAC-PERSONAL-APPROVAL",
@@ -5304,6 +5304,14 @@
               "quality": "test",
               "priority": 1,
               "note": "On an authenticated Android capability report the Mac can confirm a reset for that pairing. It clears stored history and pending transfers, blocks further copying and retains the removal notice until that phone acknowledges. Tests cover interrupted cleanup, restart, wrong peers and stale acknowledgements after re-pairing. The independent WhatsApp account stays separate. Full device checks with a disconnected phone remain open."
+            },
+            {
+              "id": "R-MAC-HISTORY-CATCHUP",
+              "request": "Show recent conversations first on Mac while older history fills in. Keep new arrivals visible without duplicates, preserve scroll position and allow paging before the catch-up finishes.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 0,
+              "note": "The Mac accepts interleaved WhatsApp chat pages, reuses prepared queries and updates visible indexes after each commit. A separate list revision keeps page offsets valid during older-only updates. A local benchmark with 1,200 chats and 4,000 messages in the open thread checks a page plus its visible reads. Device timings, cold start on large archives and full live catch-up remain to verify."
             }
           ]
         }

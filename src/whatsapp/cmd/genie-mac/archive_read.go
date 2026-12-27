@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 )
@@ -89,16 +88,7 @@ func (a *phoneArchive) orderedHeaders() ([]archiveHeader, error) {
 	if err = rows.Err(); err != nil {
 		return nil, err
 	}
-	sort.Slice(headers, func(i, j int) bool {
-		l, r := headers[i].Chat, headers[j].Chat
-		if l.Pinned != r.Pinned {
-			return l.Pinned
-		}
-		if l.At != r.At {
-			return l.At > r.At
-		}
-		return l.ID < r.ID
-	})
+	slices.SortFunc(headers, compareHeaders)
 	a.headers = headers
 	return headers, nil
 }
@@ -111,6 +101,10 @@ func (a *phoneArchive) list(batch *archiveResult, offset int, query string) erro
 	query = strings.ToLower(strings.TrimSpace(query))
 	remaining := readBudget
 	skipped := 0
+	if query == "" {
+		headers = headers[min(offset, len(headers)):]
+		skipped = offset
+	}
 	for _, h := range headers {
 		chat := h.Chat
 		if query != "" && !strings.Contains(strings.ToLower(chat.Name), query) {
@@ -144,7 +138,7 @@ func (a *phoneArchive) message(c []byte, id string) (archiveMessage, error) {
 	var p archiveMessage
 	var raw []byte
 	k := a.tag("message"+string(c), []byte(id))
-	err := a.db.QueryRow("SELECT body FROM messages WHERE c=? AND k=?", c, k).Scan(&raw)
+	err := a.readMessage.QueryRow(c, k).Scan(&raw)
 	if err != nil {
 		return p, err
 	}
@@ -179,12 +173,7 @@ func (a *phoneArchive) orderedPosts(c []byte, id string) ([]postIndex, error) {
 	if err = rows.Err(); err != nil {
 		return nil, err
 	}
-	sort.Slice(posts, func(i, j int) bool {
-		if posts[i].At != posts[j].At {
-			return posts[i].At > posts[j].At
-		}
-		return posts[i].ID > posts[j].ID
-	})
+	slices.SortFunc(posts, comparePosts)
 	a.order = threadOrder{id, posts}
 	return posts, nil
 }

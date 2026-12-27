@@ -22,7 +22,7 @@ import (
 )
 
 type archiveState struct {
-	Source, Rev, Epoch                    string
+	Source, Rev, ListRev, Epoch           string
 	Next, At, Chats, Messages, Generation int64
 	Complete, Append, Reset               bool
 }
@@ -32,13 +32,14 @@ type archiveHeader struct {
 	Latest int64
 }
 type phoneArchive struct {
-	db       *sql.DB
-	box      cipher.AEAD
-	indexKey []byte
-	state    archiveState
-	writing  bool
-	headers  []archiveHeader
-	order    threadOrder
+	db          *sql.DB
+	readMessage *sql.Stmt
+	box         cipher.AEAD
+	indexKey    []byte
+	state       archiveState
+	writing     bool
+	headers     []archiveHeader
+	order       threadOrder
 }
 
 const archiveSchema = `
@@ -57,6 +58,7 @@ func (m *mailbox) archiveFile() string {
 
 func (m *mailbox) closeArchive(remove bool) {
 	if m.archive != nil {
+		m.archive.readMessage.Close()
 		m.archive.db.Close()
 		m.archive = nil
 	}
@@ -113,6 +115,14 @@ func (m *mailbox) openArchive() (*phoneArchive, error) {
 	} else if errors.Is(err, sql.ErrNoRows) {
 		err = nil
 	}
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	if a.state.ListRev == "" {
+		a.state.ListRev = a.state.Rev
+	} // Existing grants.
+	a.readMessage, err = db.Prepare("SELECT body FROM messages WHERE c=? AND k=?")
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -193,12 +203,20 @@ func (a *phoneArchive) ingest(page *archivePage, raw []byte) int {
 			s.Chats, s.Messages = 0, 0
 		}
 	}
-	for _, chat := range page.Chats {
-		if err = a.store(tx, &s, chat); err != nil {
+	var changes archiveChanges
+	if len(page.Chats) > 0 {
+		writer, err := prepareArchiveWriter(tx)
+		if err != nil {
 			return 503
 		}
+		for _, chat := range page.Chats {
+			if err = a.store(writer, &s, chat, &changes); err != nil {
+				return 503
+			}
+		}
 	}
-	if page.Last && !s.Append && !s.Reset {
+	prune := page.Last && !s.Append && !s.Reset
+	if prune {
 		for table, count := range map[string]*int64{"chats": &s.Chats, "messages": &s.Messages} {
 			res, err := tx.Exec("DELETE FROM "+table+" WHERE gen<>?", s.Generation)
 			if err != nil {
@@ -209,6 +227,10 @@ func (a *phoneArchive) ingest(page *archivePage, raw []byte) int {
 		}
 	}
 	s.Rev, s.Next, s.Complete, s.At = snapshotID(), page.Page+1, page.Last, time.Now().UnixMilli()
+	rebuild := fresh && !s.Append || prune
+	if rebuild || len(changes.headers) > 0 || s.ListRev == "" {
+		s.ListRev = s.Rev
+	}
 	if _, err = tx.Exec("INSERT INTO pages VALUES(?,?)", page.Page, tag); err != nil {
 		return 503
 	}
@@ -219,17 +241,41 @@ func (a *phoneArchive) ingest(page *archivePage, raw []byte) int {
 		return 503
 	}
 	a.state = s
-	a.headers = nil
-	a.order = threadOrder{}
+	if rebuild {
+		a.headers = nil
+		a.order = threadOrder{}
+	} else {
+		a.publish(changes)
+	}
 	return 204
 }
 
-func (a *phoneArchive) store(tx *sql.Tx, s *archiveState, chat archiveChat) error {
+// A page can cover hundreds of chats. Prepare each statement only once.
+// The transaction owns these handles until commit or rollback.
+type archiveWriter struct {
+	fetch, save, insert, update *sql.Stmt
+}
+
+func prepareArchiveWriter(tx *sql.Tx) (w archiveWriter, err error) {
+	if w.fetch, err = tx.Prepare("SELECT gen,body FROM chats WHERE c=?"); err != nil {
+		return
+	}
+	if w.save, err = tx.Prepare("INSERT OR REPLACE INTO chats VALUES(?,?,?)"); err != nil {
+		return
+	}
+	if w.insert, err = tx.Prepare("INSERT OR IGNORE INTO messages VALUES(?,?,?,?,?)"); err != nil {
+		return
+	}
+	w.update, err = tx.Prepare("UPDATE messages SET gen=?,stamp=?,body=? WHERE c=? AND k=?")
+	return
+}
+
+func (a *phoneArchive) store(w archiveWriter, s *archiveState, chat archiveChat, changes *archiveChanges) error {
 	c := a.tag("chat", []byte(chat.ID))
 	var previous []byte
 	var gen int64
 	var h archiveHeader
-	err := tx.QueryRow("SELECT gen,body FROM chats WHERE c=?", c).Scan(&gen, &previous)
+	err := w.fetch.QueryRow(c).Scan(&gen, &previous)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		s.Chats++
@@ -240,22 +286,33 @@ func (a *phoneArchive) store(tx *sql.Tx, s *archiveState, chat archiveChat) erro
 			return err
 		}
 	}
+	prior := h
+	topUpdated := false
 	messages := chat.Messages
 	chat.Messages = nil
 	chat.At = max(chat.At, h.Chat.At)
 	for _, msg := range messages {
 		k := a.tag("message"+string(c), []byte(msg.ID))
 		ctx := string(c) + string(k)
-		stamp := a.encode("stamp"+ctx, postIndex{ID: msg.ID, At: msg.At})
+		index := postIndex{ID: msg.ID, At: msg.At}
+		stamp := a.encode("stamp"+ctx, index)
 		body := a.encode("message"+ctx, msg)
-		result, err := tx.Exec("INSERT OR IGNORE INTO messages VALUES(?,?,?,?,?)", c, k, s.Generation, stamp, body)
+		result, err := w.insert.Exec(c, k, s.Generation, stamp, body)
 		if err != nil {
 			return err
 		}
-		if n, _ := result.RowsAffected(); n > 0 {
+		n, _ := result.RowsAffected()
+		if a.order.id == chat.ID {
+			changes.posts = append(changes.posts, index)
+			changes.overlap = changes.overlap || n == 0
+		}
+		if n > 0 {
 			s.Messages++
-		} else if _, err = tx.Exec("UPDATE messages SET gen=?,stamp=?,body=? WHERE c=? AND k=?", s.Generation, stamp, body, c, k); err != nil {
+		} else if _, err = w.update.Exec(s.Generation, stamp, body, c, k); err != nil {
 			return err
+		}
+		if msg.ID == prior.Top {
+			topUpdated = true
 		}
 		if msg.At > h.Latest || msg.At == h.Latest && msg.ID > h.Top {
 			h.Top, h.Latest = msg.ID, msg.At
@@ -263,6 +320,13 @@ func (a *phoneArchive) store(tx *sql.Tx, s *archiveState, chat archiveChat) erro
 	}
 	chat.At = max(chat.At, h.Latest)
 	h.Chat = chat
-	_, err = tx.Exec("INSERT OR REPLACE INTO chats VALUES(?,?,?)", c, s.Generation, a.encode("chat"+string(c), h))
+	if !topUpdated && samePreview(prior, h) {
+		return nil
+	}
+	if changes.headers == nil {
+		changes.headers = make(map[string]archiveHeader)
+	}
+	changes.headers[chat.ID] = h
+	_, err = w.save.Exec(c, s.Generation, a.encode("chat"+string(c), h))
 	return err
 }

@@ -139,6 +139,7 @@ func (a *phoneArchive) status(reply dict) {
 	s := a.state
 	if s.Rev != "" {
 		reply["archiveRev"] = s.Rev
+		reply["archiveListRev"] = s.ListRev
 		reply["archiveEpoch"] = s.Epoch
 		reply["archiveAt"] = s.At
 	}
