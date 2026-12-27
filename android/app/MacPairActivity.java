@@ -17,7 +17,7 @@ public class MacPairActivity extends Activity {
     public static final class Settings extends MacPairActivity {
         @Override protected void onResume(){
             super.onResume();
-            if(getIntent().getDataString()==null)MacInbox.resume(this);
+            if(getIntent().getDataString()==null)resumeSettings();
         }
         @Override protected void onPause(){MacInbox.pause(this);super.onPause();}
     }
@@ -85,6 +85,11 @@ public class MacPairActivity extends Activity {
         label(panel,l("Close","סגירה"),16,Color.WHITE).setOnClickListener(v->finish());
         address=getIntent().getDataString();
         if(this instanceof Settings&&address==null){
+            if(MacPhotos.saved(this)){
+                settingsPanel=panel;
+                action.setVisibility(View.GONE);
+                return;
+            }
             identityControls(panel);
             directoryControls(panel);
         }else{
@@ -108,36 +113,6 @@ public class MacPairActivity extends Activity {
             }
             hadPrimary=MacPhotos.saved(this);
             extra=hadPrimary||invitation!=null&&invitation.extra;
-        }
-        if(address==null&&MacPhotos.saved(this)){
-            MacWire target=MacPhotos.connection();
-            if(MacDirectory.secondaryPhone(target)){
-                info.setText(l("Linked for My connections only. Profile and photo sharing are reserved for the first phone.","מקושר להצגת החיבורים שלי בלבד. סנכרון פרופיל ותמונות זמין בטלפון הראשון."));
-                unlink(target);return;
-            }
-            info.setText(l("This phone already has a Mac link. Unlinking stops transfers here. Remove this phone on the Mac as well if it is offline.","הטלפון כבר מקושר. ניתוק עוצר את ההעברה כאן. אם המק לא זמין, הסירו את הטלפון גם שם."));
-            label(panel,l("Genie account","חשבון Genie"),20,Color.WHITE);
-            boolean enabled=MacAccount.enabled();
-            label(panel,enabled?l("Profile and layout sync is on. If edits overlap, Mac choices win. No passwords or chat content are shared by this setting.","סנכרון הפרופיל וסידור התיבה פעיל. בהתנגשות עדיפה הבחירה במק. הגדרה זו אינה מעבירה סיסמאות או תוכן שיחות."):
-                l("To sync your name, channel order, Main and unread dots, enable sync on the Mac too.","הפעילו סנכרון גם במק כדי לסנכרן שם, סדר ערוצים, תצוגה בראשי ונקודות חיווי."),15,0xffd3d8ed);
-            if(enabled&&!MacAccount.identifier().isEmpty()){
-                label(panel,"Genie · "+MacAccount.identifier().substring(0,8),15,0xff95f5e4);
-                name.setVisibility(View.VISIBLE);name.setText(MacAccount.name());
-                boolean organize=MacAccount.organizing();
-                label(panel,l("Optional · Sync local archive and Main choices, including chat IDs, for connected WhatsApp and Telegram accounts. Enable on both devices.","אפשר לסנכרן החלטות ארכיון וראשי בג׳יני, כולל מזהי שיחות בוואטסאפ ובטלגרם המחוברים. נדרש אישור בשני המכשירים."),14,0xffd3d8ed);
-                TextView layout=label(panel,organize?l("Stop syncing chat choices","הפסקת סנכרון בחירות לשיחות"):l("Sync chat choices","סנכרון בחירות לשיחות"),16,0xff95f5e4);
-                layout.setFilterTouchesWhenObscured(true);
-                layout.setOnClickListener(v->MacPhotos.network.execute(()->{
-                    try{MacAccount.organize(this,target,!organize);runOnUiThread(this::finish);}
-                    catch(Exception e){runOnUiThread(()->info.setText(l("Reopen after pairing.","פתחו שוב לאחר הצימוד.")));}
-                }));
-                label(panel,l("Save name","שמירת שם"),16,0xff95f5e4).setOnClickListener(v->saveAccount(target,name.getText().toString().trim()));
-            }else if(enabled)label(panel,l("Waiting for Mac approval","ממתין לאישור במק"),15,0xff95f5e4);
-            TextView toggle=label(panel,enabled?l("Stop account sync","הפסקת סנכרון החשבון"):l("Sync account","סנכרון החשבון"),17,0xff95f5e4);
-            toggle.setFilterTouchesWhenObscured(true);
-            toggle.setOnClickListener(v->{if(enabled){MacAccount.rememberOptOut(this);MacAccount.clear(this);finish();}else saveAccount(target,null);});
-            MacInbox.controls(this,panel,target);
-            unlink(target);return;
         }
         if(address==null){
             info.setText(l("Scan the QR on your own Mac. If your camera shows text, paste it below. A relay may see network addresses.","סרקו את הקוד במק שלכם. אם המצלמה מציגה טקסט, הדביקו אותו כאן. שרת ממסר עשוי לראות כתובות רשת."));
@@ -211,10 +186,110 @@ public class MacPairActivity extends Activity {
         panel.addView(text,panel.indexOfChild(action),new LinearLayout.LayoutParams(-1,-2));
         return text;
     }
+    // Settings can be the first activity restored after process death. A
+    // saved file alone is not a usable peer. Join the normal serial restore
+    // queue, then render only for the exact connection that was restored.
+    private LinearLayout settingsPanel;
+    private MacWire settingsPeer;
+    private int restoreAttempt;
+    private final Runnable slowRestore=()->{
+        if(resumed&&settingsPanel!=null&&!isFinishing()&&!isDestroyed())
+            retryRestore(l("Restoring the link is taking longer than usual.","שחזור החיבור למק נמשך יותר מהרגיל."));
+    };
+    private void retryRestore(String message){
+        info.setText(message);
+        action.setVisibility(View.VISIBLE);
+        action.setText(l("Try again","ניסיון נוסף"));
+        action.setOnClickListener(v->resumeSettings());
+    }
+    final void resumeSettings(){
+        if(!resumed||isFinishing()||isDestroyed())return;
+        if(settingsPanel==null){
+            if(settingsPeer!=null&&!MacPhotos.current(settingsPeer)){recreate();return;}
+            MacInbox.resume(this);
+            return;
+        }
+        if(!MacPhotos.saved(this)){recreate();return;}
+        int attempt=++restoreAttempt;
+        MacPhotos.main.removeCallbacks(slowRestore);
+        MacWire active=MacPhotos.connection();
+        if(MacPhotos.current(active)&&MacDirectory.active(active)){showSettings(active);return;}
+        action.setVisibility(View.GONE);
+        info.setText(l("Restoring your Mac link…","משחזרים את החיבור למק…"));
+        MacPhotos.main.postDelayed(slowRestore,8000);
+        android.content.Context app=getApplicationContext();
+        MacPhotos.network.execute(()->{
+            MacWire loaded=null;
+            try{
+                MacPhotos.restore(app);
+                MacWire peer=MacPhotos.connection();
+                if(MacPhotos.current(peer)){
+                    MacDirectory.restore(app);
+                    loaded=peer;
+                }
+            }catch(Exception ignored){} // Keep the saved link for retry.
+            MacWire target=loaded;
+            MacPhotos.main.post(()->{
+                if(attempt!=restoreAttempt||!resumed||isFinishing()||isDestroyed())return;
+                MacPhotos.main.removeCallbacks(slowRestore);
+                showSettings(target);
+            });
+        });
+    }
+    private void pauseSettings(){
+        restoreAttempt++;
+        MacPhotos.main.removeCallbacks(slowRestore);
+    }
+    private void showSettings(MacWire target){
+        if(settingsPanel==null)return;
+        if(!MacPhotos.current(target)){
+            if(!MacPhotos.saved(this)){recreate();return;}
+            retryRestore(l("Couldn’t restore your Mac link. Unlock the phone and retry.","לא ניתן לשחזר את החיבור למק. פתחו את נעילת הטלפון ונסו שוב."));
+            return;
+        }
+        LinearLayout panel=settingsPanel;
+        settingsPanel=null;
+        settingsPeer=target;
+        identityControls(panel);
+        directoryControls(panel);
+        linkedControls(panel,target);
+        MacInbox.resume(this);
+    }
+    private void linkedControls(LinearLayout panel,MacWire target){
+        if(MacDirectory.secondaryPhone(target)){
+            info.setText(l("Linked for My connections only. Profile and photo sharing are reserved for the first phone.","מקושר להצגת החיבורים שלי בלבד. סנכרון פרופיל ותמונות זמין בטלפון הראשון."));
+            unlink(target);return;
+        }
+        info.setText(l("This phone already has a Mac link. Unlinking stops transfers here. Remove this phone on the Mac as well if it is offline.","הטלפון כבר מקושר. ניתוק עוצר את ההעברה כאן. אם המק לא זמין, הסירו את הטלפון גם שם."));
+        label(panel,l("Genie account","חשבון Genie"),20,Color.WHITE);
+        boolean enabled=MacAccount.enabled();
+        label(panel,enabled?l("Profile and layout sync is on. If edits overlap, Mac choices win. No passwords or chat content are shared by this setting.","סנכרון הפרופיל וסידור התיבה פעיל. בהתנגשות עדיפה הבחירה במק. הגדרה זו אינה מעבירה סיסמאות או תוכן שיחות."):
+            l("To sync your name, channel order, Main and unread dots, enable sync on the Mac too.","הפעילו סנכרון גם במק כדי לסנכרן שם, סדר ערוצים, תצוגה בראשי ונקודות חיווי."),15,0xffd3d8ed);
+        if(enabled&&!MacAccount.identifier().isEmpty()){
+            label(panel,"Genie · "+MacAccount.identifier().substring(0,8),15,0xff95f5e4);
+            name.setVisibility(View.VISIBLE);name.setText(MacAccount.name());
+            boolean organize=MacAccount.organizing();
+            label(panel,l("Optional · Sync local archive and Main choices, including chat IDs, for connected WhatsApp and Telegram accounts. Enable on both devices.","אפשר לסנכרן החלטות ארכיון וראשי בג׳יני, כולל מזהי שיחות בוואטסאפ ובטלגרם המחוברים. נדרש אישור בשני המכשירים."),14,0xffd3d8ed);
+            TextView layout=label(panel,organize?l("Stop syncing chat choices","הפסקת סנכרון בחירות לשיחות"):l("Sync chat choices","סנכרון בחירות לשיחות"),16,0xff95f5e4);
+            layout.setFilterTouchesWhenObscured(true);
+            layout.setOnClickListener(v->MacPhotos.network.execute(()->{
+                try{MacAccount.organize(this,target,!organize);runOnUiThread(this::finish);}
+                catch(Exception e){runOnUiThread(()->info.setText(l("Reopen after pairing.","פתחו שוב לאחר הצימוד.")));}
+            }));
+            label(panel,l("Save name","שמירת שם"),16,0xff95f5e4).setOnClickListener(v->saveAccount(target,name.getText().toString().trim()));
+        }else if(enabled)label(panel,l("Waiting for Mac approval","ממתין לאישור במק"),15,0xff95f5e4);
+        TextView toggle=label(panel,enabled?l("Stop account sync","הפסקת סנכרון החשבון"):l("Sync account","סנכרון החשבון"),17,0xff95f5e4);
+        toggle.setFilterTouchesWhenObscured(true);
+        toggle.setOnClickListener(v->{if(enabled){MacAccount.rememberOptOut(this);MacAccount.clear(this);finish();}else saveAccount(target,null);});
+        MacInbox.controls(this,panel,target);
+        unlink(target);
+    }
     private void unlink(MacWire target){
+        if(!MacPhotos.current(target)){action.setVisibility(View.GONE);return;}
+        action.setVisibility(View.VISIBLE);
         action.setText(l("Unlink ","ניתוק ")+MacDirectory.primaryTitle(target));
         action.setOnClickListener(v->{
-            if(target==MacPhotos.connection()){MacPhotos.forget(this,target);finish();}
+            if(MacPhotos.current(target)){MacPhotos.forget(this,target);finish();}
         });
     }
     private void directoryControls(LinearLayout parent){
@@ -335,6 +410,7 @@ public class MacPairActivity extends Activity {
     }
     @Override protected void onPause(){
         resumed=false;
+        if(settingsPanel!=null)pauseSettings();
         if(approval!=null)approval.stop();
         MacPhotos.main.removeCallbacks(retry);
         MacPhotos.main.removeCallbacks(expire);

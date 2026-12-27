@@ -4698,6 +4698,14 @@
               "note": "A visible unlocked phone requests digits with an empty packet. Only an explicit phone tap on a new one-use QR can complete both sides. The saved address excludes the invitation. Older network codes keep both approvals and local network links require a deliberate tap. API 35 compilation and Java checks cover cancellation, expiry, profile opt-out, invalid links, lost replies and no replay. Verify camera handoff and a fresh pair on physical devices."
             },
             {
+              "id": "R-ANDROID-MAC-SETTINGS-RESUME",
+              "request": "When Android reopens the linked Mac settings after the app was reclaimed, show the saved link and its controls without another QR or accidentally disconnecting it.",
+              "progress": 92,
+              "quality": "test",
+              "priority": 1,
+              "note": "Restore the saved connection and directory on the serial worker, show retry after a delay and render once the same peer is ready. Null, replaced or stale connections cannot be unlinked. Java checks passed for cold and warm entry, slow completion, pause and resume, retry and removal during restore. Verify on a physical phone after Android reclaims the process."
+            },
+            {
               "id": "R-ANDROID-MAC-QR",
               "request": "Open a Genie for Mac pairing QR from the Android camera, compare six digits without typing a phone name and keep approval on both devices in either order for older codes.",
               "progress": 94,

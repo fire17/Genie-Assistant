@@ -1,5 +1,21 @@
 [
   {
+    "version": 372,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "הגדרות המק משחזרות את החיבור השמור ואת אפשרויות הניהול כשאנדרואיד פותח מחדש את ג׳יני"
+      ],
+      "en": [
+        "Mac settings restore your saved link and controls when Android reopens Genie"
+      ]
+    }
+  },
+  {
     "version": 371,
     "stage": "development",
     "title": {
