@@ -3,7 +3,15 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {webkit,chromium}=require('playwright-core'),vm=require('node:vm');
 const docs=path.join(__dirname,'../docs'),get=name=>fs.readFileSync(path.join(docs,'iphone',name),'utf8');
-assert.equal(get('app.html').match(/import\('\.\/irohman_web\.js'\)/g)?.length,2);
+// Direct messaging, My connections and agent chats each bind their own endpoint.
+for(const [file,prefix] of [['app.html','./'],['../index.html','./iphone/']]){
+ const page=get(file);
+ const loads=page.split("import('"+prefix+"irohman_web.js')").length-1;
+ assert.equal(loads,3,file);
+ for(const marker of ['genie/private-text/1','genie/directory/1','function loadChatTransport()']){
+  assert.equal(page.split(marker).length-1,1,file+' '+marker)
+ }
+}
 const manifest=JSON.parse(get('app.webmanifest'));
 assert.equal(manifest.display,'standalone');assert.equal(manifest.start_url,'./app.html');assert.equal(manifest.scope,'./');
 for(const icon of manifest.icons){
