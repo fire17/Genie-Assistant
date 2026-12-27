@@ -10,7 +10,7 @@ The first linked Android device can receive a second, optional grant for that ac
 |---|---|---|
 | ID, display name | Local profile on a Mac or phone | Name editable from either approved device. ID stays fixed. |
 | Inbox layout | Local profile plus explicit device grant | Channel order, 9 source defaults, 10 indicator switches and unified preference. An extra bilateral grant allows Main and local archive choices for WhatsApp and Telegram. |
-| Provider credentials | Individual device | Sign in separately. Each connector retains its own scope and revocation. |
+| Provider credentials | Individual device | Genie restores locally authorized services in parallel and prepares eligible linking steps after pairing. Each service approves the Mac independently and retains its own revocation. |
 | WhatsApp history | Provider and linked Mac store | Provider-supplied history, text, drafts and selected photos. No phone database import. |
 | WhatsApp texts from primary Android | Personal pairing choice, or a one-time Android upgrade on an eligible older link | Encrypted read-only history and incremental pages. Protected content and attachments excluded. |
 | Telegram | Direct client on the Mac | Text and available paged history. Active drafts in memory only. No imported sessions. |

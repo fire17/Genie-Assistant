@@ -50,6 +50,20 @@ enum Filter: CaseIterable { case all, unread, favorites }
     @Published var phase = "idle"
     var whatsappOwner:String? {didSet {if oldValue != whatsappOwner {indexLocalThreads()}}}
     @Published var linked = false
+    @Published var quickQR: Data?
+    @Published var quickLink = false
+    @Published var selfCheck: SelfCheck = .idle
+    var join = ServiceJoin()
+    var stateRetry = StateReadRetry()
+    var stateConfirmed = false
+    var canTransmit: Bool {
+        guard canSend else {return false}
+        if tab == .saved {return journalReady}
+        guard let row=selected else {return false}
+        if row.provider == "telegram" {return telegramPhase=="ready"}
+        return row.provider == nil && linked && phase=="online"
+    }
+    private var pendingDraftClear: UUID?
     @Published var qr: Data?
     @Published var byNumber = false
     @Published var requestingCode = false
@@ -215,6 +229,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
         if selected?.provider == "gmail" || selected?.provider == "phone" {return}
         if selected?.provider == "telegram" {telegramDrafts[jid]=draft;return}
         let snapshot = draft
+        if queued[jid] != nil {pendingDraftClear=nil}
         Task {
             let v = await wa.ask(Command("saveDraft",jid,text:snapshot))
             if v.error != nil && selected?.id == jid && draft == snapshot { error = l("Draft wasn’t saved.","הטיוטה לא נשמרה.") }
@@ -242,16 +257,25 @@ enum Filter: CaseIterable { case all, unread, favorites }
         Task { await loadChat(row.id, first:true) }
     }
     func loadChat(_ jid:String, first:Bool = false, older:Bool = false) async {
+        if selected?.provider == nil {
+            _ = await refreshWhatsAppThread(jid,first:first,older:older)
+            return
+        }
         if selected?.provider=="phone" {await loadHistoryThread(jid,older:older);return}
         if let row=selected,row.id==jid,row.provider=="gmail" {await loadMail(row);return}
         if let row=selected,row.id==jid,row.provider=="telegram" {await loadTelegram(row,first:first,older:older);return}
-        guard selected?.id == jid, linked, !loading || first else { return }
+    }
+    private func refreshWhatsAppThread(_ jid:String,first:Bool=false,older:Bool=false) async -> Bool {
+        guard selected?.provider == nil, selected?.id == jid, linked, !loading || first else {return false}
         let job = UUID(); messageJob = job
         let cursor = older ? recent.first?.id : nil
         let answer = await wa.ask(Command("thread",jid,phase:older ? "page" : (first ? "recent" : "sync"),id:first || older ? nil : recent.first?.id,before:cursor))
-        guard messageJob == job, selected?.id == jid else { return }
+        guard messageJob == job, selected?.id == jid else {return false}
         loading = false
-        guard let values = answer.messages else { error = l("Couldn’t open the chat.","לא ניתן לפתוח את השיחה."); return }
+        guard let values = answer.messages else {
+            if first || older {error = l("Couldn’t open the chat.","לא ניתן לפתוח את השיחה.")}
+            return false
+        }
         if first { draft = answer.draft ?? ""; lastDraftText = draft }
         var batch = Array(values.reversed())
         if older {
@@ -262,16 +286,18 @@ enum Filter: CaseIterable { case all, unread, favorites }
         }
         recent = batch
         if first || older || answer.more == true { hasHistory = answer.more == true }
+        return true
     }
-    func list(append:Bool = false) async {
-        guard linked else { return }
+    @discardableResult func list(append:Bool = false) async -> Bool {
+        guard linked else { return false }
         let stamp = UUID(); readJob = stamp
         let offset = append ? rows.count : 0
         let values = await wa.ask(Command("list",text:query,phase:"cached",offset:offset))
-        guard readJob == stamp, linked, let page = values.chats else { return }
+        guard readJob == stamp, linked, let page = values.chats else { return false }
         var keys = Set<String>()
         rows = ((append ? rows : []) + page).filter { keys.insert($0.id).inserted }
         hasRows = values.more == true
+        return true
     }
     func poll() async {
         guard !waiting else { return }
@@ -280,27 +306,46 @@ enum Filter: CaseIterable { case all, unread, favorites }
         let stamp = attempt
         let v = await wa.ask(Command("state"))
         guard attempt == stamp else { return }
-        guard let p = v.phase else {
+        guard let p = v.phase, let connected = v.linked else {
+            stateConfirmed=false
+            stateRetry.failed()
             phase = "error"
+            if quickLink {stopQuickLink()}
+            if panel == .scanWA {qr=nil}
             if byNumber {waCode=nil; requestingCode=false; numberFailed=true}
             return
         }
+        stateConfirmed=true
+        stateRetry=StateReadRetry()
         phase = p
         let before = linked
-        linked = v.linked == true
+        if before,connected, let owner=whatsappOwner,let current=v.account,owner != current {
+            clearAccount()
+        }
+        linked = connected
         whatsappOwner=linked ? v.account:nil
         if linked {
+            if quickLink && join.linkedWhatsApp() {offerTelegram()}
+            quickLink=false;quickQR=nil
             if panel == .scanWA || panel == .start { clearCode(); proceed(); qr = nil }
             let next = [v.rev,v.contactRev,v.avatarRev].map{ String($0 ?? -1) }.joined(separator:"/")
             if !before || version != next {
-                version = next
-                await list()
+                let listed = await list()
+                guard stamp == attempt,linked else {return}
                 if let copy=selected,copy.provider=="phone" {Task{await findLocalThread(copy)}}
-                if let row = selected,row.provider == nil { await loadChat(row.id) }
+                var refreshed = true
+                if let row = selected,row.provider == nil { refreshed = await refreshWhatsAppThread(row.id) }
+                if listed && refreshed && attempt==stamp && linked {version=next}
             }
         } else {
             if before { clearAccount() }
-            if panel == .scanWA && byNumber {
+            if quickLink {
+                if phase=="qr" {
+                    let image=await wa.ask(Command("qr")).qr
+                    if attempt==stamp && quickLink && image != quickQR {quickQR=image}
+                } else if !["pairing","connecting"].contains(phase) {stopQuickLink()}
+                else {quickQR=nil}
+            } else if panel == .scanWA && byNumber {
                 if phase == "code", let code=v.code, !code.isEmpty {
                     requestingCode=false
                     waCode=code
@@ -319,6 +364,9 @@ enum Filter: CaseIterable { case all, unread, favorites }
         lookupJob=UUID();matchedThread=nil
         earlier=EarlierTexts()
         whatsappOwner=nil
+        selfCheck = .idle
+        pendingDraftClear=nil
+        readJob=UUID()
         if source=="whatsapp" {source="main"}
         if tab != .saved && selected?.provider == nil {
             draft = ""; lastDraftText = ""; selected = nil; recent = []; picked = nil
@@ -328,13 +376,29 @@ enum Filter: CaseIterable { case all, unread, favorites }
         rows = []; queued = queued.filter{$0.key.hasPrefix("tg.")}; unsent = unsent.filter{$0.key.hasPrefix("tg.")}; linked = false; version = ""
         if selected?.provider == nil {messageJob=UUID();if preview?.fromPhone != true {preview=nil}}
     }
-    func linkWhatsApp(number:String? = nil) {
+    func stopQuickLink() {
+        join = ServiceJoin()
+        guard quickLink else {return}
+        quickLink=false;quickQR=nil
+        attempt=UUID()
+        let stamp=attempt
+        Task {
+            guard attempt==stamp && !linked else {return}
+            _=await wa.ask(Command("cancel"))
+            if attempt==stamp {await poll()}
+        }
+    }
+    func linkWhatsApp(number:String? = nil, inline:Bool=false) {
         guard !linked else {return}
+        if !inline {join=ServiceJoin()}
+        quickQR=nil
+        quickLink=inline
         clearCode()
         byNumber = number != nil
         requestingCode = byNumber
         attempt = UUID(); let stamp = attempt
-        panel = .scanWA; qr = nil; phase = "pairing"
+        if !inline {panel = .scanWA; qr = nil}
+        phase = "pairing"
         Task {
             guard stamp == attempt else {return}
             var command = Command(number == nil ? "pairQR":"pair")
@@ -344,6 +408,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
         }
     }
     func disconnect() {
+        join=ServiceJoin()
         attempt = UUID()
         Task {
             let result = await wa.ask(Command("logout"))
@@ -491,6 +556,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
             if v.paired == true && (before.isEmpty || (v.devices ?? []).contains(where:{
                 $0.id != directoryID && !before.contains($0.id)
             })) {
+                if before.isEmpty && device.paired != true {join.arm()}
                 directoryApproved=true
                 previousMembers=nil;qr=nil;proceed()
                 resumeSavedServices()
@@ -514,6 +580,8 @@ enum Filter: CaseIterable { case all, unread, favorites }
         let old=device.genieProfile
         device = v
         linkRestore = .idle
+        if !v.hasPhone || !directoryApproved {stopQuickLink()}
+        else {prepareDirectAccess()}
         await refreshInbox(v,stamp:stamp)
         guard stamp==phoneChange else{return}
         if let p=v.genieProfile, old?.revision != p.revision, source=="main",let current=selected,!onMain(current){setTab(.chats)}
@@ -629,7 +697,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
     func send() {
         let message = draft.trimmingCharacters(in:.whitespacesAndNewlines)
         let photo = picked?.data
-        guard canSend, (!message.isEmpty || photo != nil), !sending, !loading else { return }
+        guard canTransmit, (!message.isEmpty || photo != nil), !sending, !loading else { return }
         var pending = Post(id:UUID().uuidString,mine:true,text:message,kind:photo == nil ? "text" : "photo",at:Date().timeIntervalSince1970*1000,localPhoto:photo)
         if tab == .saved {
             guard journalReady else { return }
@@ -643,6 +711,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
         if let row=selected,row.provider=="telegram" {sendTelegram(row,message,pending);return}
         guard selected?.provider == nil, linked, let jid = selected?.id else { return }
         let stamp = attempt
+        let clear=UUID();pendingDraftClear=clear
         sending = true; pending.pending = true; queued[jid] = pending
         draft = ""; picked = nil; lastSent += 1
         draftJob?.cancel()
@@ -652,7 +721,10 @@ enum Filter: CaseIterable { case all, unread, favorites }
             sending = false; queued[jid] = nil
             guard stamp == attempt, linked else { return }
             if answer.id != nil {
-                if selected?.id != jid || draft.isEmpty { _ = await wa.ask(Command("saveDraft",jid,text:"")) }
+                if answer.cached == false {error=l("WhatsApp accepted your message. Local history hasn’t updated. Don’t resend.","ההודעה התקבלה ב־WhatsApp. ההיסטוריה המקומית טרם התעדכנה. אין לשלוח שוב.")}
+                if pendingDraftClear==clear && (selected?.id != jid || draft.isEmpty) {
+                    _ = await wa.ask(Command("saveDraft",jid,text:""))
+                }
                 if selected?.id == jid { await loadChat(jid) }
                 await list()
             } else {

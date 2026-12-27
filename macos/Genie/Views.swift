@@ -175,8 +175,8 @@ struct Devices: View {
                             VStack(alignment:.leading,spacing:5) {
                                 Toggle(g.l("Sync Genie profile and layout","סנכרון פרופיל Genie וסידור התיבה"),isOn:$includeLayout)
                                     .toggleStyle(.checkbox).font(.headline)
-                                Text(g.l("If selected on Android, use the phone’s Genie ID and name or create an ID together. Sync channel order, Main and unread dots. Service sign-ins stay separate.",
-                                         "אם נבחר גם באנדרואיד, נשתמש במזהה Genie ובשם מהטלפון או ניצור מזהה משותף. נסנכרן את סדר הערוצים, ראשי וחיוויי קריאה. הכניסה לשירותים נשארת נפרדת."))
+                                Text(g.l("If selected on Android, use the phone’s Genie ID and name or create an ID together. Sync channel order, Main and unread dots. Genie prepares WhatsApp linking when available. Confirm in WhatsApp.",
+                                         "אם נבחר גם באנדרואיד, נשתמש במזהה Genie ובשם מהטלפון או ניצור מזהה משותף. נסנכרן את סדר הערוצים, ראשי וחיוויי קריאה. כשהשירות זמין, Genie תכין קוד קישור לאישור ב־WhatsApp."))
                                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                             }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
                                 .background(mint.opacity(0.08),in:RoundedRectangle(cornerRadius:14))
@@ -391,7 +391,7 @@ struct ThreadView:View {
                 ContactIcon(row:g.selected)
                 VStack(alignment:.leading,spacing:3){
                     Text(g.title).font(.title3.bold()).lineLimit(1)
-                    Text(g.tab == .saved ? g.l("Only you · On this Mac","רק לך · במק הזה") : g.selected?.provider=="phone" ? g.l("WhatsApp · From Android","WhatsApp · מאנדרואיד") : g.selected?.provider=="gmail" ? g.l("Gmail · Read only","Gmail · קריאה בלבד") : g.selected?.provider=="telegram" ? "Telegram" : ("WhatsApp · " + (g.phase == "online" ? g.l("Connected","מחובר") : g.l("Connecting…","מתחבר…")))).font(.callout).foregroundStyle(.secondary)
+                    Text(g.tab == .saved ? g.l("Only you · On this Mac","רק לך · במק הזה") : g.selected?.provider=="phone" ? g.l("WhatsApp · From Android","WhatsApp · מאנדרואיד") : g.selected?.provider=="gmail" ? g.l("Gmail · Read only","Gmail · קריאה בלבד") : g.selected?.provider=="telegram" ? "Telegram" : ("WhatsApp · " + (g.phase == "online" ? g.l("Connected directly","מחובר ישירות") : g.phase == "connecting" ? g.l("Connecting…","מתחבר…") : g.l("Offline · Drafts available","לא מחובר · אפשר לכתוב טיוטה")))).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if g.tab == .saved && !g.local.posts.isEmpty {
@@ -489,7 +489,7 @@ struct ThreadView:View {
                     }.padding(.horizontal,16).padding(.vertical,12).frame(minHeight:44).background(.white.opacity(0.07),in:RoundedRectangle(cornerRadius:22)).overlay(RoundedRectangle(cornerRadius:22).stroke(composing ? mint.opacity(0.65):.white.opacity(0.17)))
                     Button { g.send();composing = true } label:{
                         Image(systemName:"arrow.up").font(.system(size:19,weight:.bold)).foregroundStyle(ink).frame(width:43,height:43).background(sheen,in:Circle())
-                    }.buttonStyle(.plain).disabled(g.sending || (g.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && g.picked == nil)).accessibilityLabel(g.l("Send","שליחה")).keyboardShortcut(.return,modifiers:.command)
+                    }.buttonStyle(.plain).disabled(!g.canTransmit || g.sending || (g.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && g.picked == nil)).accessibilityLabel(g.l("Send","שליחה")).keyboardShortcut(.return,modifiers:.command)
                 }.padding(17).disabled(g.loading || !g.canSend)
             }
         }.task(id:otherKey){await g.fetchOther()}
@@ -547,6 +547,7 @@ struct DesktopView:View {
                                         TimelineView(.periodic(from:.now,by:10)) {clock in
                                             let plan = g.setup(at:clock.date)
                                             VStack(spacing:14) {
+                                                if g.quickLink {QuickLinkCard(g:g).frame(maxWidth:390)}
                                                 ChatSyncCard(g:g).frame(maxWidth:390)
                                                 if !plan.actions.isEmpty {
                                                     FinishOnMac(g:g,plan:plan).frame(maxWidth:390)

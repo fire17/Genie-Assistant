@@ -1467,16 +1467,16 @@ Rank 6 · P2 · 0/2 done · 0% complete · Unrated
 
 ## Native Genie for Mac and paired devices
 
-Rank 14 · P0 · 0/23 done · 67% complete · 0/23 good or verified
+Rank 14 · P0 · 0/23 done · 68% complete · 0/23 good or verified
 
 ### Independent Mac experience
 
-Rank 1 · P0 · 0/5 done · 55% complete · 0/5 good or verified
+Rank 1 · P0 · 0/5 done · 57% complete · 0/5 good or verified
 
 - [ ] **R-MAC-NATIVE · P0 · #1 · 78% · Needs testing** — Make Genie a native Mac app with an independent first run, branded two-pane inbox, keyboard controls and local use without a phone.
   - Signed native Mac client retained pairing and immediately showed a populated two-pane inbox after a normal quit and reopen, with the same saved totals and no manual sync step. Hebrew and English UI passed. Independent live messaging and wider platform qualification remain.
-- [ ] **R-MAC-SOURCES · P0 · #2 · 43% · Needs testing** — Connect supported providers independently on Mac and restore their available history, with production onboarding and parity across clients.
-  - Saved Mac connectors restore in parallel. The dashboard opens active inboxes and distinguishes direct WhatsApp and Telegram, read-only Gmail and local Codex sign-in. Phone reports guide setup even when stale. Independent provider authorization and coverage of remaining connectors are incomplete.
+- [ ] **R-MAC-SOURCES · P0 · #2 · 49% · Needs testing** — Connect supported providers independently on Mac and restore their available history, with production onboarding and parity across clients.
+  - The native Mac client restores local services concurrently. Fresh Android pairing prepares provider approval for eligible WhatsApp and preconfigured Telegram accounts. A confirmed Mac-only test targets the signed-in WhatsApp account. Native layout, provider guard and simulated send checks pass. Independent live send and receive, remaining connectors and first-time Telegram provisioning are open.
 - [ ] **R-MAC-TELEGRAM-QR · P1 · #4 · 88% · Needs testing** — Connect Telegram on Mac with an ordinary QR scan when application details are available. Remember them separately after a successful Mac login, restore the independent session on launch and support direct reading and sending.
   - Opening Telegram uses a local or provisioned application registration and otherwise offers manual setup. The phone session is never imported. QR refresh, two-step sign-in, session restoration, isolated registration reuse, visible-window sending and read-only access passed synthetic checks. The packaged SDK loaded in WebKit. Verify login and delivery with a real Telegram account and a provisioned Mac.
 - [ ] **R-MAC-AGGREGATE · P0 · #3 · 54% · Needs testing** — Present one independently usable inbox with source filters, merged timelines where identity is unambiguous and a visible, stable send route.
@@ -1510,20 +1510,20 @@ Rank 4 · P1 · 0/2 done · 34% complete · 0/2 good or verified
 
 ### My connections and independent devices
 
-Rank 3 · P0 · 0/11 done · 85% complete · 0/11 good or verified
+Rank 3 · P0 · 0/11 done · 86% complete · 0/11 good or verified
 
 - [ ] **R-CONNECTION-ROSTER · P1 · #6 · 68% · Needs testing** — Show the same My connections dashboard from Android, iPhone and Mac. Support multiple phones of each kind and multiple Macs. Distinguish a linked device from a usable service and identify the current device and account.
   - The Mac hosts a bounded device list with explicit approval and per-device removal. Android and web clients can display several Mac rosters, grouped by device or service. Offline entries keep report time and available account aliases. A shared multi-Mac account registry, detailed account selection and full provider coverage are pending.
-- [ ] **R-CONNECTION-SETUP · P0 · #1 · 76% · Needs testing** — After confirming a personal device, open the inbox promptly, reuse authorized local sessions, prepare supported services concurrently, and surface only required additional provider steps.
-  - Existing pairing retained through two signed Mac upgrades. Authorized Android history arrived automatically without another Mac approval. Synthetic tests cover profile plus basic settings on fresh personal pairing. Must still verify fresh enrollment on hardware, provider account setup and direct messaging with the phone off.
+- [ ] **R-CONNECTION-SETUP · P0 · #1 · 81% · Needs testing** — After confirming a personal device, open the inbox promptly, reuse authorized local sessions, prepare supported services concurrently, and surface only required additional provider steps.
+  - A fresh primary Android confirmation can immediately prepare the WhatsApp QR in the inbox and continue to registered Telegram. The prompt can be skipped. Restored links, stale reports, browser records and extra devices cannot start sign-in. Paired Mac history remained available after relaunch. Verify fresh pairing and provider approval on hardware.
 - [ ] **R-CONNECTION-ANDROID-REPORT · P1 · #7 · 88% · Needs testing** — Show Android service availability promptly after approved Mac pairing or a foreground return, even if the inbox or Mac is still starting.
   - Android retries missing first reports at most three times before the normal 15-second refresh. A local Java check covered delayed and missing callbacks, pending Mac registration, independent peers, backoff, pause and lock. Confirm first report timing on a paired phone and Mac.
 - [ ] **R-ANDROID-SNAPSHOT · P1 · #8 · 83% · Needs testing** — After pairing, make recent conversations available on a personal Mac even when the Android phone is offline. Prioritize pinned and recent chats and refresh automatically without triggering reads or typing.
   - An opt-in native sender binds recent WhatsApp text to one linked account and one primary Mac. New personal pairing can include phone-approved sync. Earlier grants stay bounded until upgraded. While Genie is open and unlocked, changed snapshots replace up to 200 chats and 100 messages per chat within 512 KiB. Synthetic tests cover 27,600 messages, privacy filters, account changes, revoked grants, transport framing and unchanged unread counts. Android 340 and a personal Mac demonstrated automatic transfer during approved history sync. Physical offline access, recent-only fallback and removal still need verification. Other providers, media and two-way content reconciliation remain open.
 - [ ] **R-ANDROID-HISTORY · P0 · #2 · 95% · Needs testing** — Bring the entire available WhatsApp text history from Android to the personal Mac on approved pairing. Show recent conversations first, automatically continue older pages and recover interrupted transfers.
   - An approved primary Android phone delivered eligible WhatsApp text to a paired Mac with no further Mac action. Saved totals matched on Mac relaunch. Synthetic cases cover retry, append, replay, contact and unread updates, privacy reset and removal. Need long interruption with a real phone and source-to-copy reconciliation. Excludes unavailable provider history, media, protected entries and messages above 16 KiB.
-- [ ] **R-CONNECTION-CONTINUITY · P0 · #3 · 69% · Needs testing** — Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.
-  - Real transfer completed. Saved inbox totals matched after closing and reopening the Mac app. On incoming pages the UI refreshes the loaded conversation window and retains overlapping earlier texts. Offline reads, restart, retry, scope and revocation checked with synthetic traffic. Live provider independence, physical interruption recovery and draft reconciliation remain.
+- [ ] **R-CONNECTION-CONTINUITY · P0 · #3 · 73% · Needs testing** — Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.
+  - Real authorized history totals survived a Mac restart. Mac wake and path changes signal the WhatsApp engine. Failed initial status reads back off, revisions only advance after successful refresh and offline drafts remain editable. Synthetic transport tests cover offline recovery, account checks and ambiguous acknowledgments. Direct phone-off messaging, long interruptions and draft reconciliation remain open.
 - [ ] **R-CONNECTION-NETWORK · P0 · #4 · 91% · Needs testing** — Pair across networks without a Wi-Fi password. Keep any future Wi-Fi sharing separate and off by default.
   - LAN and relayed protocols use their own device keys. Wi-Fi credentials are neither collected nor exchanged. Browser scope is restricted to service status. Local transport checks passed. Confirm over separate physical networks.
 - [ ] **R-MAC-SNAPSHOT-WIRE · P1 · #9 · 92% · Needs testing** — Receive a read-only primary Android inbox on the personal Mac after approval on the phone without a second sync step on Mac. Support trusted local and internet links. Stop access on request or removal.

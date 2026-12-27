@@ -114,6 +114,12 @@ import CryptoKit
         precondition(!retry.due(paired:true,listening:true,now:current) && retry.failures==0)
         precondition(g.setup(at:current).actions.isEmpty && g.setup(at:current).hasSIM)
         precondition(g.setup(at:current.addingTimeInterval(60)).hasSIM==false)
+        g.whatsappOwner=String(repeating:"a",count:64)
+        g.selfCheck = .confirming(g.whatsappOwner!,g.checkText)
+        render("self-he")
+        g.selfCheck = .accepted
+        render("self-ack")
+        g.selfCheck = .idle
         render("directory-he")
         g.hebrew=false;render("directory-en")
         g.device.hasPrimary=false
@@ -137,6 +143,43 @@ import CryptoKit
         precondition(g.setup(at:current).actions.isEmpty)
         g.telegramPhase="idle";g.mailPhase="idle";g.phase="idle"
         g.device.hasPrimary=true
+        var join=ServiceJoin()
+        func allowed(_ d:DirectoryDevice?, _ at:Date, _ visible:Bool=true,_ ready:Bool=true)->Bool {
+            join.take(phone:d,now:at,foreground:visible,restored:ready)
+        }
+        precondition(!allowed(phone,current))
+        join.arm(now:current)
+        precondition(!allowed(noReport,current) && !allowed(full,current) && !allowed(earlier,current))
+        precondition(!allowed(phone,current.addingTimeInterval(50)) && !allowed(phone,current,true,false))
+        precondition(allowed(phone,current) && !allowed(phone,current))
+        join.arm(now:current)
+        precondition(!allowed(phone,current,false) && !allowed(phone,current))
+        join.arm(now:current.addingTimeInterval(-91))
+        precondition(!allowed(phone,current))
+        let both=DirectoryDevice(id:"both",kind:"android",name:"Personal",lastSeen:phone.lastSeen,primary:true,
+            services:[DirectoryService(id:"whatsapp",state:"active"),DirectoryService(id:"telegram",state:"active")])
+        join.arm(now:current)
+        precondition(join.next(phone:both,now:current,foreground:true,waReady:true,waActive:false)=="whatsapp")
+        precondition(join.linkedWhatsApp() && !join.linkedWhatsApp())
+        join.arm(now:current)
+        precondition(join.next(phone:both,now:current,foreground:true,waReady:true,waActive:true)=="telegram")
+        precondition(!join.pending)
+        join.arm(now:current)
+        precondition(join.next(phone:full,now:current,foreground:true,waReady:true,waActive:true)==nil)
+        var backoff=StateReadRetry()
+        backoff.failed(now:current)
+        precondition(backoff.after==current.addingTimeInterval(2))
+        for _ in 1...20 {backoff.failed(now:current)}
+        precondition(backoff.after==current.addingTimeInterval(60))
+        let ack=Reply(id:"accepted",cached:true,account:"fixture")
+        precondition(SelfCheck.receipt(ack,expected:"other") == .unconfirmed)
+        precondition(SelfCheck.receipt(ack,expected:"fixture") == .accepted)
+        precondition(SelfCheck.receipt(Reply(account:"fixture"),expected:"fixture") == .unconfirmed)
+        precondition(SelfCheck.receipt(Reply(id:"x",cached:false,account:"fixture"),expected:"fixture") == .cachePending)
+        g.quickLink=true;g.phase="qr";g.quickQR=NSImage(named:NSImage.applicationIconName)?.tiffRepresentation
+        render("link-he")
+        g.hebrew=false;render("link-en");g.hebrew=true
+        g.quickLink=false;g.quickQR=nil;g.phase="idle"
         render("setup-he")
         g.hebrew=false;render("setup-en")
         let grant=String(repeating:"f",count:32)
@@ -245,6 +288,10 @@ import CryptoKit
         direct.earlier=EarlierTexts(key:key)
         try! direct.earlier.prepend(first,for:key,before:nil)
         precondition(direct.timeline.map(\.id)==["phone/a","whatsapp/local"])
+        direct.phase="offline"
+        precondition(direct.canSend && !direct.canTransmit)
+        direct.phase="online"
+        precondition(direct.canTransmit)
         precondition(direct.canSend && direct.selected?.id==native.id && direct.hasEarlierTexts)
         direct.whatsappOwner=String(repeating:"a",count:64)
         precondition(direct.timeline.count==1 && !direct.hasEarlierTexts)

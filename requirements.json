@@ -5098,10 +5098,10 @@
             {
               "id": "R-MAC-SOURCES",
               "request": "Connect supported providers independently on Mac and restore their available history, with production onboarding and parity across clients.",
-              "progress": 43,
+              "progress": 49,
               "quality": "test",
               "priority": 0,
-              "note": "Saved Mac connectors restore in parallel. The dashboard opens active inboxes and distinguishes direct WhatsApp and Telegram, read-only Gmail and local Codex sign-in. Phone reports guide setup even when stale. Independent provider authorization and coverage of remaining connectors are incomplete."
+              "note": "The native Mac client restores local services concurrently. Fresh Android pairing prepares provider approval for eligible WhatsApp and preconfigured Telegram accounts. A confirmed Mac-only test targets the signed-in WhatsApp account. Native layout, provider guard and simulated send checks pass. Independent live send and receive, remaining connectors and first-time Telegram provisioning are open."
             },
             {
               "id": "R-MAC-TELEGRAM-QR",
@@ -5212,10 +5212,10 @@
             {
               "id": "R-CONNECTION-SETUP",
               "request": "After confirming a personal device, open the inbox promptly, reuse authorized local sessions, prepare supported services concurrently, and surface only required additional provider steps.",
-              "progress": 76,
+              "progress": 81,
               "quality": "test",
               "priority": 0,
-              "note": "Existing pairing retained through two signed Mac upgrades. Authorized Android history arrived automatically without another Mac approval. Synthetic tests cover profile plus basic settings on fresh personal pairing. Must still verify fresh enrollment on hardware, provider account setup and direct messaging with the phone off."
+              "note": "A fresh primary Android confirmation can immediately prepare the WhatsApp QR in the inbox and continue to registered Telegram. The prompt can be skipped. Restored links, stale reports, browser records and extra devices cannot start sign-in. Paired Mac history remained available after relaunch. Verify fresh pairing and provider approval on hardware."
             },
             {
               "id": "R-CONNECTION-ANDROID-REPORT",
@@ -5244,10 +5244,10 @@
             {
               "id": "R-CONNECTION-CONTINUITY",
               "request": "Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.",
-              "progress": 69,
+              "progress": 73,
               "quality": "test",
               "priority": 0,
-              "note": "Real transfer completed. Saved inbox totals matched after closing and reopening the Mac app. On incoming pages the UI refreshes the loaded conversation window and retains overlapping earlier texts. Offline reads, restart, retry, scope and revocation checked with synthetic traffic. Live provider independence, physical interruption recovery and draft reconciliation remain."
+              "note": "Real authorized history totals survived a Mac restart. Mac wake and path changes signal the WhatsApp engine. Failed initial status reads back off, revisions only advance after successful refresh and offline drafts remain editable. Synthetic transport tests cover offline recovery, account checks and ambiguous acknowledgments. Direct phone-off messaging, long interruptions and draft reconciliation remain open."
             },
             {
               "id": "R-CONNECTION-NETWORK",

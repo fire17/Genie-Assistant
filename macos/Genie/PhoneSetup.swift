@@ -130,7 +130,7 @@ struct FinishOnMac: View {
         switch id {
         case "whatsapp":return g.l("Scan in WhatsApp · Linked devices","סריקה ב־WhatsApp דרך מכשירים מקושרים")
         case "telegram":return g.telegramStored ? g.l("Reconnect your saved session","חיבור מחדש של החשבון השמור") :
-            g.l("Telegram app details, then QR","פרטי יישום Telegram ואז סריקת קוד")
+            g.l("Link in Telegram · Devices","קישור בטלגרם דרך מכשירים")
         default:return g.mailStored ? g.l("Reconnect your saved inbox","חיבור התיבה השמורה מחדש") :
             g.l("Google client file · Read only","קובץ לקוח של Google · קריאה בלבד")
         }
@@ -142,8 +142,8 @@ struct FinishOnMac: View {
             Text(plan.fromLastReport ?
                 g.l("Based on the phone’s last report. Sign in once to use these accounts independently.",
                     "לפי הדיווח האחרון של הטלפון. כניסה חד־פעמית תאפשר עבודה עצמאית במק.") :
-                g.l("Sign in once for direct access when the phone is off.",
-                    "כניסה חד־פעמית תאפשר חיבור ישיר גם כשהטלפון כבוי."))
+                g.l("Approve this Mac once per service to stay connected when your phone is off.",
+                    "אישור חד־פעמי בכל שירות יאפשר למק להישאר מחובר גם כשהטלפון כבוי."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             ForEach(plan.actions,id:\.self) {id in
                 Button {g.openLocalProvider(id)} label:{

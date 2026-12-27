@@ -10,8 +10,8 @@ import SwiftUI
                     // A locked phone link must not stall provider connections.
                     await g.poll()
                     while !Task.isCancelled {
-                        do { try await Task.sleep(for:.milliseconds(g.panel == .scanWA ? 850 : NSApp.isActive ? 2500 : 12000)) } catch {return}
-                        if g.linked || g.panel == .scanWA { await g.poll() }
+                        do { try await Task.sleep(for:.milliseconds((g.panel == .scanWA || g.quickLink) ? 850 : NSApp.isActive ? 2500 : 12000)) } catch {return}
+                        if g.pollWhatsApp { await g.poll() }
                     }
                 }
                 .task {
@@ -34,10 +34,15 @@ import SwiftUI
                         await g.tickMail()
                     }
                 }
+                .task {await watchWhatsAppPath(g)}
+                .onChange(of:g.panel) {_,panel in if panel != nil && g.quickLink {g.stopQuickLink()} }
+                .onChange(of:g.selected?.id) {_,id in if id != nil && g.quickLink {g.stopQuickLink()} }
+                .onChange(of:g.tab) {_,tab in if tab != .chats && g.quickLink {g.stopQuickLink()} }
                 .task {await g.refreshCodex()}
                 .task(id:g.earlierKey) {await g.loadEarlierTexts()}
                 .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.didWakeNotification)) { _ in
-                    Task {await g.pollPhone();g.resumeSavedServices()}
+                    Task {await g.transportChanged("wake")}
+                    g.resumeSavedServices();Task {await g.pollPhone()}
                 }
                 .task(id:g.query) {
                     do {try await Task.sleep(for:.milliseconds(180))} catch {return}

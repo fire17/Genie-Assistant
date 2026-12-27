@@ -222,6 +222,9 @@ struct Connections: View {
             ScrollView {
                 TimelineView(.periodic(from:.now,by:10)) {clock in
                     VStack(spacing:10) {
+                        if g.linked && (g.phase=="online" || g.selfCheck != .idle) {
+                            MacWhatsAppCheck(g:g).padding(12).background(.white.opacity(0.06),in:tile)
+                        }
                         ChatSyncCard(g:g,manage:true)
                         if byService {
                             ForEach(serviceIDs,id:\.self){serviceGroup($0,now:clock.date)}
