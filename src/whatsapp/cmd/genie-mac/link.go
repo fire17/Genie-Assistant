@@ -68,6 +68,7 @@ type mailbox struct {
 	resetLease         string
 	snapshot           inboxSnapshot
 	relay              phoneRelay
+	setup              replySetup
 	photos             phonePhotos
 	archive            *phoneArchive
 	linkKey            cipher.AEAD
@@ -297,6 +298,10 @@ func (m *mailbox) workerCommand(in input) dict {
 	switch op {
 	case "phone.photoQuery", "phone.photoRead", "phone.photoCancel":
 		return m.photoCommand(in)
+	case "phone.requestReplies":
+		if !m.offerSetup(in, now) {
+			return unavailable
+		}
 	case "phone.relaySend":
 		if !m.queueReply(in) {
 			return unavailable
@@ -477,6 +482,12 @@ func (m *mailbox) workerCommand(in input) dict {
 		}
 	}
 	m.relayStatus(response)
+	if response["relayReady"] == true {
+		m.setup = replySetup{}
+	}
+	if status := m.pendingSetup(now); status != "" {
+		response["replySetup"] = status
+	}
 	m.photoStatus(response)
 	if now.Before(m.offer.expires) && m.user == nil {
 		response["offer"] = dict{"id": m.offer.id, "name": m.offer.name, "ticket": m.offer.ticket}
@@ -632,7 +643,7 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 		switch r.URL.Path {
 		case "/pull":
 			w.WriteHeader(204)
-		case "/snapshot", "/snapshot-stop", "/snapshot-enable", "/archive", "/archive-progress", "/personal", "/reset-ack", "/relay-pull", "/relay-result", "/relay-stop", "/photo-pull", "/photo-result", "/photo-stop", "/media-pull", "/media-result", "/media-stop":
+		case "/reply-setup", "/snapshot", "/snapshot-stop", "/snapshot-enable", "/archive", "/archive-progress", "/personal", "/reset-ack", "/relay-pull", "/relay-result", "/relay-stop", "/photo-pull", "/photo-result", "/photo-stop", "/media-pull", "/media-result", "/media-stop":
 			w.WriteHeader(http.StatusPreconditionFailed)
 		default:
 			deny()
@@ -642,6 +653,8 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 	switch r.URL.Path {
 	case "/photo-pull", "/photo-result", "/photo-stop", "/media-pull", "/media-result", "/media-stop":
 		m.photoRequest(w, r, digest)
+	case "/reply-setup":
+		m.readSetup(w, r)
 	case "/relay-pull", "/relay-result", "/relay-stop":
 		m.relayRequest(w, r, digest)
 	case "/snapshot", "/snapshot-stop", "/snapshot-enable":

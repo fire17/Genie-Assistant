@@ -92,6 +92,15 @@ public final class MacConsentTest implements MacWire.Channel {
         check(!small.needsMediaNotice()&&small.afterNotice(owner,proof)==null);
         check(!restore(scope,small.withReplies(proof).withBackground(true).encode(scope)).largeMedia);
         check(small.with(Access.MEDIA,proof).largeMedia);
+        String request=proof+"\n"+other.substring(0,32);
+        MacInboxConsent paired=foreground.with(Access.MEDIA,proof);
+        check(!foreground.canOfferReplies()&&paired.canOfferReplies()&&paired.replyGrant.isEmpty());
+        check(paired.replyRequest(request,owner).equals(proof));
+        check(paired.replyRequest(request,other).isEmpty()&&paired.replyRequest(request+"1",owner).isEmpty());
+        check(paired.replyRequest(other.substring(0,32)+request.substring(32),owner).isEmpty());
+        check(paired.withReplies(proof).replyRequest(request,owner).isEmpty());
+        check(!recent.canOfferReplies()&&!none.canOfferReplies());
+        check(paired.replyGrant.isEmpty()&&paired.withReplies(proof).withReplies("").replyGrant.isEmpty());
         // No tap is needed. The notice can start after a long cold reconnect.
         Notice resumed=new Notice(15000);
         check(resumed.seconds(700000,true)==15&&resumed.seconds(701000,true)==14);

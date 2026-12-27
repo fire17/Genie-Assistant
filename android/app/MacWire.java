@@ -89,12 +89,13 @@ final class MacWire {
         return send(path,data,id,null);
     }
     Reply send(String path,byte[] data,String id,BooleanSupplier allowed)throws IOException {
-        if(!path.matches("request|confirm|confirm-v3|pull|ack|push|unlink|reset-ack|sync|options|inbox|offer|personal|directory|snapshot|snapshot-stop|snapshot-enable|archive|archive-progress|relay-pull|relay-result|relay-stop|photo-pull|photo-result|photo-stop|media-pull|media-result|media-stop")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
+        if(!path.matches("request|confirm|confirm-v3|pull|ack|push|unlink|reset-ack|sync|options|inbox|offer|personal|directory|snapshot|snapshot-stop|snapshot-enable|archive|archive-progress|reply-setup|relay-pull|relay-result|relay-stop|photo-pull|photo-result|photo-stop|media-pull|media-result|media-stop")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
         if(path.equals("confirm-v3")&&(id!=null||data.length<75||data.length>240))throw new IOException();
         boolean reset=path.equals("reset-ack");
         if(reset!=retired||reset&&(id!=null||data.length!=32||!new String(data,StandardCharsets.US_ASCII).matches("[0-9a-f]{32}")))throw new IOException();
         boolean personal=path.equals("personal");
         if(personal&&(id!=null||data.length>256||data.length!=0&&data.length<34))throw new IOException();
+        if(path.equals("reply-setup")&&(data.length!=0||id!=null))throw new IOException();
         boolean relay=path.startsWith("relay-");
         if(relay){
             if(id!=null||data.length>140)throw new IOException();

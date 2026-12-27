@@ -83,6 +83,19 @@ final class MacInboxConsent {
             return (int)((remaining+999)/1000);
         }
     }
+    // A Mac can ask for the native phone prompt but cannot grant itself
+    // permission. A request carries no chat, destination, or text.
+    boolean canOfferReplies(){
+        return mode==Mode.FULL && replyGrant.isEmpty() && !needsMediaNotice();
+    }
+    String replyRequest(String response,String current){
+        if(!canOfferReplies()||!owner.equals(current)||response==null
+            ||!response.matches("[0-9a-f]{32}\n[0-9a-f]{32}"))return "";
+        String grant=response.substring(0,32);
+        if(!photoGrant.isEmpty()&&!photoGrant.equals(grant)
+            ||!wifiGrant.isEmpty()&&!wifiGrant.equals(grant))return "";
+        return grant;
+    }
     // An explicit off survives unrelated settings changes and restarts.
     String grant(Access kind){
         if(kind==Access.REPLIES)return replyGrant;

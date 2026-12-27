@@ -65,7 +65,43 @@ enum WhatsAppApp {
 
 struct WhatsAppRouteOptions:View {
     @ObservedObject var g:Genie
+    @State private var offering=false
+    private func canAsk(_ row:Chat)->Bool {
+        g.device.hasPhone && g.device.mainPhone?.kind=="android" && g.device.mainPhone?.browser != true &&
+        row.phoneRoom != nil && g.route(for:row) == .draft && g.device.online==true &&
+        g.device.archiveComplete==true && g.device.relayReady != true &&
+        g.device.resetPending != true && g.device.archiveError != true &&
+        !g.inboxFailure && !g.history.failed && !g.preparingLink && !g.restartingPair &&
+        !g.loading && g.localRoute(for:row)==nil
+    }
     var body:some View {
+        if let row=g.selected, canAsk(row),
+           let grant=g.inboxGrant, grant==g.device.snapshotGrant,
+           let epoch=g.history.epoch, epoch==g.device.archiveEpoch {
+            if let state=g.device.replySetup {
+                Text(state=="phone" ? g.l("Check phone for approval","בדקו את האישור בטלפון") :
+                     g.l("Open Genie on Android","פתחו את ג׳יני באנדרואיד"))
+                    .font(.callout).foregroundStyle(.secondary)
+            } else {
+                Button(g.l("Enable replies","הפעלת שליחה")) {
+                    guard !offering, g.selected?.id==row.id, canAsk(row), g.device.replySetup==nil,
+                          grant==g.inboxGrant, grant==g.device.snapshotGrant,
+                          epoch==g.history.epoch, epoch==g.device.archiveEpoch else{return}
+                    offering=true
+                    Task {
+                        defer { offering=false }
+                        let result=await g.phone.ask(Command("phone.requestReplies",phase:epoch,id:grant))
+                        if result.error != nil && g.device.snapshotGrant==grant && g.device.archiveEpoch==epoch {
+                            g.error=g.l("Open Genie on Android and try again.","פתחו את ג׳יני באנדרואיד ונסו שוב.")
+                        }
+                    }
+                }
+                .buttonStyle(.bordered).controlSize(.small)
+                .disabled(offering || g.replyBox.busy || g.sending)
+                .help(g.l("Ask your unlocked Android phone to allow replies through its WhatsApp connection.","בקשת אישור מהטלפון לשלוח דרך חיבור ה־WhatsApp הקיים."))
+                .accessibilityIdentifier("genie.whatsapp.requestReplies")
+            }
+        }
         Menu {
             if WhatsAppApp.url != nil {
                 Button(g.l("Open WhatsApp for Mac","פתיחת WhatsApp למק")) {g.openWhatsAppApp()}

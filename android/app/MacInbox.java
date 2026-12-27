@@ -44,7 +44,8 @@ final class MacInbox {
         private long lastRevision=Long.MIN_VALUE;
         private volatile long changes;
         private volatile boolean historyReady;
-        private boolean previewCheck;
+        private boolean previewCheck, checkingRequest;
+        private long requestAfter;
         Grant(MacWire target,MacInboxConsent choice){
             this.target=target;this.choice=choice;
             transfer=choice.sending()?new MacInboxTransfer(choice.mode==FULL,choice.photoGrant):null;
@@ -85,6 +86,7 @@ final class MacInbox {
         if(photoTimer!=null)photoTimer.cancel(false);
         approved=null;cold=null;enabling=null;
         file(app).delete();
+        app.getSharedPreferences("mac.requests",Context.MODE_PRIVATE).edit().clear().apply();
     }
     static synchronized void restore(Context app,MacWire target){
         String saved=null;
@@ -354,6 +356,8 @@ final class MacInbox {
         }
         Context app=activity.getApplicationContext();
         if(!send.isChecked()){
+            if(kind==Access.REPLIES)app.getSharedPreferences("mac.requests",Context.MODE_PRIVATE).edit()
+                .putBoolean(g.target.snapshotScope,true).apply();
             replace(app,g,target,g.choice.with(kind,""));
             refresh(kind==Access.WIFI?l("Wi-Fi updates off","עדכונים ברקע ב־Wi-Fi כבויים"):
                 kind==Access.MEDIA?l("Mac media previews off","תצוגת המדיה במק כבויה"):
@@ -426,12 +430,86 @@ final class MacInbox {
         if(MacPhotos.current(target)&&a!=null)resume(a);
     }
     private static boolean noticeAllowed(Activity a,Grant g){
+        return g.choice.needsMediaNotice() && inboxReady(a,g);
+    }
+    private static boolean inboxReady(Activity a,Grant g){
         if(a==null||foreground.get()!=a||a.isFinishing()||a.isDestroyed()
-            ||!g.choice.needsMediaNotice()||!canAccess(a,g)
+            ||!canAccess(a,g)
             ||WhatsApp.Sound.talking()||!CallRecCapture.playbackAllowed())return false;
         if(!(a instanceof GenieChat))return false;
         GenieChat chat=(GenieChat)a;
         return chat.surface!=null&&chat.surface.idleInbox();
+    }
+    // Handle setup only on the unlocked primary inbox. Older Macs that
+    // lack the route are probed infrequently. Declining silences requests
+    // for this pairing until re-enabled from the phone's own settings.
+    private static boolean replySetupAllowed(Activity a,Grant g){
+        return g.choice.canOfferReplies()&&inboxReady(a,g)&&
+            !a.getSharedPreferences("mac.requests",Context.MODE_PRIVATE).getBoolean(g.target.snapshotScope,false);
+    }
+    private static void checkReplyRequest(Activity a,Grant g){
+        if(g.checkingRequest||SystemClock.elapsedRealtime()<g.requestAfter||dialog.get()!=null||
+           !replySetupAllowed(a,g)||!a.hasWindowFocus())return;
+        g.requestAfter=SystemClock.elapsedRealtime()+12000;
+        g.checkingRequest=true;
+        long run=consentEpoch;
+        Context app=a.getApplicationContext();
+        replyWorker.execute(()->{
+            MacWire.Reply answer=null;
+            try{
+                if(run==consentEpoch&&canAccess(app,g))
+                    answer=g.target.send("reply-setup",MacPhotos.EMPTY,null,()->run==consentEpoch&&canAccess(app,g));
+            }catch(Exception ignored){}
+            MacWire.Reply packet=answer;
+            MacPhotos.main.post(()->{
+                g.checkingRequest=false;
+                if(run!=consentEpoch||!replySetupAllowed(a,g)||dialog.get()!=null||!a.hasWindowFocus())return;
+                if(packet==null||packet.status!=200){
+                    if(packet==null||packet.status!=204)g.requestAfter=SystemClock.elapsedRealtime()+60000;
+                    return;
+                }
+                String grant=g.choice.replyRequest(packet.text(),owner(app));
+                if(!grant.isEmpty())showReplyRequest(a,g,run,grant);
+            });
+        });
+    }
+    private static void showReplyRequest(Activity a,Grant g,long run,String grant){
+        long expiry=SystemClock.elapsedRealtime()+60000;
+        Runnable decline=()->{
+            if(approved==g)a.getSharedPreferences("mac.requests",Context.MODE_PRIVATE).edit()
+                .putBoolean(g.target.snapshotScope,true).apply();
+        };
+        AlertDialog prompt=GenieDialogs.builder(a)
+            .setTitle(l("Allow replies from your Mac?","לאפשר שליחה מהמק?"))
+            .setMessage(MacDirectory.primaryTitle(g.target)+"\n\n"+replyScope()+"\n\n"+
+                l("This sends no message. No additional WhatsApp device is linked.",
+                "האישור לא שולח הודעה ולא מוסיף מכשיר ל־WhatsApp."))
+            .setNegativeButton(l("Keep read-only","להשאיר לקריאה בלבד"),(d,b)->decline.run())
+            .setOnCancelListener(d->decline.run())
+            .setPositiveButton(l("Allow replies","לאפשר שליחה"),(d,b)->{
+                if(SystemClock.elapsedRealtime()>=expiry||run!=consentEpoch||!replySetupAllowed(a,g))return;
+                replyWorker.execute(()->{
+                    String actual=run==consentEpoch&&canAccess(a,g)?archiveGrant(g.target):"";
+                    MacPhotos.main.post(()->{
+                        if(run!=consentEpoch||!replySetupAllowed(a,g)||SystemClock.elapsedRealtime()>=expiry)return;
+                        if(grant.equals(actual)&&replace(a,g,g.target,g.choice.withReplies(grant))!=null)
+                            refresh(l("Mac replies on","שליחה מהמק פעילה"));
+                        else refresh(l("Check Mac sync and try again.","בדקו את הסנכרון עם המק ונסו שוב."));
+                    });
+                });
+            }).create();
+        prompt.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        prompt.setCanceledOnTouchOutside(false);
+        Runnable expire=prompt::dismiss;
+        prompt.setOnDismissListener(d->{
+            MacPhotos.main.removeCallbacks(expire);
+            if(dialog.get()==prompt)dialog.clear();
+        });
+        dialog=new WeakReference<>(prompt);
+        prompt.show();
+        prompt.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
+        prompt.getButton(AlertDialog.BUTTON_NEGATIVE).setFilterTouchesWhenObscured(true);
+        MacPhotos.main.postDelayed(expire,60000);
     }
     private static void checkPreviewDefault(Activity a,Grant g,String disclosed){
         if(a==null||g.previewCheck)return;
@@ -797,6 +875,7 @@ final class MacInbox {
                 ?l("Sync paused · Unlock or leave incognito mode","הסנכרון מושהה · פתחו את הנעילה או צאו מגלישה בסתר"):status);
             g.historyReady=sleep;
             if(sleep&&g.choice.needsMediaNotice())checkPreviewDefault(foreground.get(),g,null);
+            else if(sleep&&g.choice.canOfferReplies())checkReplyRequest(foreground.get(),g);
             idleEpoch=sleep?run:-1;
             retryEpoch=next>0?run:-1;
             int wait=sleep&&changes!=g.changes?35:millis;

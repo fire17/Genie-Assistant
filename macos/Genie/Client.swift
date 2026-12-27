@@ -43,6 +43,7 @@ struct Reply: Decodable {
     var mediaReady:Bool?, mime:String?
     var mediaMaxBytes:Int?, photoReceived:Int?
     var photoReady:Bool?, photoRequest:String?, photoState:String?, photoChat:String?
+    var replySetup:String?
     var relayReady:Bool?, relayNonce:String?, relayID:String?, relayChat:String?, relayState:String?
     var personalReady: Bool?, personalPending: Bool?
     var snapshotGrant: String?, snapshotRev: String?, snapshotBlocked: Bool?

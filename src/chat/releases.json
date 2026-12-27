@@ -1,5 +1,21 @@
 [
   {
+    "version": 375,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "אפשר לבקש מהטלפון לאפשר שליחת הודעות WhatsApp מהמק בלי לבצע צימוד מחדש."
+      ],
+      "en": [
+        "Ask to enable WhatsApp replies from a linked Mac without pairing again."
+      ]
+    }
+  },
+  {
     "version": 374,
     "stage": "development",
     "title": {
