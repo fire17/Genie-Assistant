@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-27 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 174/602 done · 87% complete · 283/595 good or verified
+**Current work** · 174/603 done · 87% complete · 283/596 good or verified
 
 **Future scope** · 18 requests
 
@@ -1479,7 +1479,7 @@ Rank 6 · P2 · 0/2 done · 0% complete · Unrated
 
 ## Native Genie for Mac and paired devices
 
-Rank 14 · P0 · 1/34 done · 75% complete · 2/34 good or verified
+Rank 14 · P0 · 1/35 done · 75% complete · 2/35 good or verified
 
 ### Independent Mac experience
 
@@ -1498,10 +1498,10 @@ Rank 1 · P0 · 0/5 done · 57% complete · 0/5 good or verified
 
 ### Device trust and sync
 
-Rank 2 · P0 · 0/5 done · 53% complete · 0/5 good or verified
+Rank 2 · P0 · 0/5 done · 54% complete · 0/5 good or verified
 
-- [ ] **R-MAC-PAIR · P0 · #1 · 94% · Needs testing** — Scan to show matching digits immediately and approve a new Android link on the phone only. Keep both-screen approval for older flows, reconnection and revocation.
-  - A short-lived private Mac invitation opens the digit comparison on Android. One approval on Android finishes pairing. Compatible two-screen flows remain separate. Six Java to Go integration cases cover scope, cancellation, replay, expiry and restart. Signed Mac UI smoke checks passed in English and Hebrew. Verify a fresh physical single-approval scan and recovery across networks.
+- [ ] **R-MAC-PAIR · P0 · #1 · 97% · Needs testing** — Compare digits and confirm on the mobile device only for new Android, iPhone and web pairings. Keep the Mac free of approval buttons. Support reconnection and revocation.
+  - The earlier two-sided flow is superseded. New private invitations show time remaining at scan and digit comparison. Observed the countdown on a signed Mac. Native tests and a local iPhone-protocol client consumed a QR without desktop approval. Verify physical confirmation on mobile and reconnection.
 - [ ] **R-MAC-PROFILE · P0 · #2 · 65% · Needs testing** — Load the owner’s profile and synchronize authorized data across independently usable devices.
   - New, empty personal Mac and primary Android can opt into Genie ID, name and preference sync during digit comparison. The existing account, per-chat choices and text history grants stay separate. Transport checks cover pause, restart and stale approvals. Real enrollment, interrupted setup and multi-device convergence need validation.
 - [ ] **R-MAC-ACCOUNT · P0 · #3 · 36% · Needs testing** — Provide an owner-controlled Genie account with durable identity, device permissions and recovery independent of each connected platform.
@@ -1522,12 +1522,12 @@ Rank 4 · P1 · 0/2 done · 34% complete · 0/2 good or verified
 
 ### My connections and independent devices
 
-Rank 3 · P0 · 1/22 done · 87% complete · 2/22 good or verified
+Rank 3 · P0 · 1/23 done · 87% complete · 2/23 good or verified
 
 - [ ] **R-CONNECTION-ROSTER · P1 · #14 · 68% · Needs testing** — Show the same My connections dashboard from Android, iPhone and Mac. Support multiple phones of each kind and multiple Macs. Distinguish a linked device from a usable service and identify the current device and account.
   - The Mac hosts a bounded device list with explicit approval and per-device removal. Android and web clients can display several Mac rosters, grouped by device or service. Offline entries keep report time and available account aliases. A shared multi-Mac account registry, detailed account selection and full provider coverage are pending.
-- [ ] **R-CONNECTION-SETUP · P0 · #1 · 81% · Needs testing** — After confirming a personal device, open the inbox promptly, reuse authorized local sessions, prepare supported services concurrently, and surface only required additional provider steps.
-  - A fresh primary Android confirmation can immediately prepare the WhatsApp QR in the inbox and continue to registered Telegram. The prompt can be skipped. Restored links, stale reports, browser records and extra devices cannot start sign-in. Paired Mac history remained available after relaunch. Verify fresh pairing and provider approval on hardware.
+- [ ] **R-CONNECTION-SETUP · P0 · #1 · 86% · Needs testing** — Open the inbox after pairing and reuse signed-in accounts. Keep independent logins optional. Use the existing phone connection where authorized without adding a provider slot, while making offline limitations clear.
+  - The inbox no longer opens WhatsApp or Telegram setup on pairing. Existing local sessions resume independently. WhatsApp replies through a primary Android phone require an explicit sending grant and a live, unlocked Genie client. Tested with synthetic handoffs only. Telegram relay, other connectors and phone-off verification remain open.
 - [ ] **R-CONNECTION-ANDROID-REPORT · P1 · #15 · 88% · Needs testing** — Show Android service availability promptly after approved Mac pairing or a foreground return, even if the inbox or Mac is still starting.
   - Android retries missing first reports at most three times before the normal 15-second refresh. A local Java check covered delayed and missing callbacks, pending Mac registration, independent peers, backoff, pause and lock. Confirm first report timing on a paired phone and Mac.
 - [ ] **R-ANDROID-SNAPSHOT · P1 · #16 · 83% · Needs testing** — After pairing, make recent conversations available on a personal Mac even when the Android phone is offline. Prioritize pinned and recent chats and refresh automatically without triggering reads or typing.
@@ -1564,7 +1564,9 @@ Rank 3 · P0 · 1/22 done · 87% complete · 2/22 good or verified
   - Committed interleaved WhatsApp pages update visible indexes. Stable list revisions preserve paging during older-only updates. Deep chats use a bounded encrypted index of recent positions, with authenticated history fallback. Tests cover migration, restart, damaged index, timestamp ties, update overlap, full paging and reset. Local benchmarks exercise 1,200 chats and opening a 20,000-message room. End-to-end device timings and live catch-up remain to verify.
 - [ ] **R-MAC-START-OVER · P0 · #13 · 96% · Looks good** — Start setup again from My connections, clear the old synced copy and return to pairing without duplicate local chat history or loss of independent data.
   - A signed Mac on hardware and an updated primary Android phone completed the reset. The Mac removed the copied inbox, waited for the phone, returned to Welcome with zero members and displayed a fresh pairing QR. The next scan and convergence after a new grant still require owner approval.
-- [ ] **R-MAC-SYNC-JOURNEY · P0 · #10 · 92% · Needs testing** — Explain sync visually, including the user flow, work in parallel, protocol, local availability, the first visible list, outgoing text previews, completion time and pending provider steps.
-  - Native sync view separates an online phone from recent archive writes, charts saved text and reports timing from durable pairing to the list, rendered outgoing preview and completion during this run. Tests cover resets, stalls and timing. Observed physical first list and partial transfer, awaiting a full timed transfer and rendered outgoing comparison.
+- [ ] **R-MAC-SYNC-JOURNEY · P0 · #10 · 94% · Needs testing** — Explain the sync flow visually. Show committed message counts, progress and remaining eligible texts during history transfer, time to first list, outgoing previews and completion.
+  - The sidebar keeps progress visible with a chat open. It uses exact totals when supported, handles new arrivals, pauses and unknown counts, and waits for the completion signal. Native English and Hebrew checks passed. Hardware observation covered the first list and partial transfer only. Verify a fresh full import and outgoing preview timing.
 - [ ] **R-MAC-LAZY-INBOX · P0 · #11 · 82% · Needs testing** — Show recently active chats quickly, prioritize the open conversation, page older messages on demand and continue catch-up without holding new arrivals behind history.
   - The reader separates list and thread revisions, refreshes the selected thread first and rebases once when rows move during paging. Successful local Swift tests and encrypted receiver tests. Validate deep scroll, message latency and background transitions on paired hardware.
+- [ ] **R-MAC-DEFER-MEDIA · P1 · #23 · 68% · Needs testing** — Load messages before media. Fetch attachments lazily for recent or opened chats without mirroring the whole library.
+  - After authorized text catch-up, a selected eligible chat can request up to thirty recent photo dates. Selecting a single item fetches an in-memory preview. Fixtures cover scope, revocation and the index. Verify on paired hardware. Other media types remain open.

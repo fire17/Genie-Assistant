@@ -64,10 +64,6 @@ enum Sources {
 }
 
 extension Genie {
-    var canEnrollProfile: Bool {
-        panel == .scanPhone && device.personalReady == true && device.genieProfile == nil &&
-            !profileLocked && !accountBusy && device.paired != true && device.approved != true
-    }
     func restoreProfile() async {
         let present = FileManager.default.fileExists(atPath:LocalJournal.folder.appendingPathComponent("account.v1").path)
         guard present else {return}
@@ -182,7 +178,7 @@ struct AccountPane:View {
                         } else {
                             Button(g.l("Link across networks","צימוד בין רשתות")){Task{await g.checkPhone("internetQuick")}}.controlSize(.large)
                             Text(g.l("Both devices must be online. Encrypted traffic can use a relay that sees network addresses.","שני המכשירים צריכים להיות מחוברים. התעבורה המוצפנת עשויה לעבור דרך שרת ממסר שרואה כתובות רשת.")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-                            Button(g.l("Local Wi-Fi only","רשת מקומית בלבד")){Task{await g.checkPhone("start")}}
+                            Button(g.l("Local Wi-Fi only","רשת מקומית בלבד")){Task{await g.checkPhone("startQuick")}}
                         }
                         Button(g.l("Back up profile","גיבוי פרופיל")){g.panel = .recovery}.buttonStyle(.plain).foregroundStyle(accent)
                     }.padding(18).background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:18))

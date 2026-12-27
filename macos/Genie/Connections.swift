@@ -117,7 +117,7 @@ struct Connections: View {
                 Spacer()
                 lastSeen(d,now:now).font(.callout)
                 Menu {
-                    if !g.device.hasPhone && d.browser != true && d.kind == "android" {
+                    if !g.device.hasPhone && d.browser != true && d.directoryOnly != true && d.kind == "android" {
                         Button(g.l("Use as primary phone","הגדרה כטלפון הראשי")){
                             Task{await g.checkPhone("primary",member:d.id)}
                         }
@@ -205,11 +205,11 @@ struct Connections: View {
                     Button(g.l("Reconnect","חיבור מחדש")) {Task{await g.checkPhone("retry")}}
                 } else {
                     Text(g.device.internet==true ? g.l("Across networks","בין רשתות") : g.l("Local Wi-Fi","רשת מקומית")).font(.caption).foregroundStyle(.secondary)
-                    Button(g.l("Add phone","הוספת טלפון")){Task{await g.checkPhone("add")}}.buttonStyle(.borderedProminent)
+                    Button(g.l("Add phone","הוספת טלפון")){Task{await g.checkPhone("addQuick")}}.buttonStyle(.borderedProminent)
                 }
             } else {
-                Button(g.l("Local Wi-Fi only","רשת מקומית בלבד")){Task{await g.checkPhone("start")}}
-                Button(g.l("Link Android","צימוד אנדרואיד")){Task{await g.checkPhone("internetQuick")}}.buttonStyle(.borderedProminent)
+                Button(g.l("Local Wi-Fi only","רשת מקומית בלבד")){Task{await g.checkPhone("startQuick")}}
+                Button(g.l("Link phone","צימוד טלפון")){Task{await g.checkPhone("internetQuick")}}.buttonStyle(.borderedProminent)
             }
         }.controlSize(.large)
     }
@@ -229,6 +229,8 @@ struct Connections: View {
                         if !g.restartingPair && g.device.resetPending != true {
                             ChatSyncCard(g:g,manage:true)
                             SyncJourney(g:g)
+                            let plan=g.setup(at:clock.date)
+                            if !plan.actions.isEmpty { IndependentConnections(g:g,plan:plan) }
                         }
                         if byService {
                             ForEach(serviceIDs,id:\.self){serviceGroup($0,now:clock.date)}

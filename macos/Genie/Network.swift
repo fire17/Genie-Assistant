@@ -157,11 +157,12 @@ enum BrowserWire {
         withUnsafeBytes(of:UInt32(payload.count).bigEndian){ Data($0) } + payload
     }
     static func parse(_ data:Data) -> (String,Data)? {
-        guard data.count<=maxRequest,let end=data.prefix(10).firstIndex(of:10),
+        guard data.count<=maxRequest,let end=data.prefix(11).firstIndex(of:10),
               let path=String(data:data[..<end],encoding:.ascii) else{return nil}
         let body=Data(data[data.index(after:end)...])
         switch path {
         case "request", "unlink":guard body.isEmpty else{return nil}
+        case "confirm-v3":guard (75...240).contains(body.count) else{return nil}
         case "confirm":guard !body.isEmpty,body.count<=160 else{return nil}
         case "directory":guard !body.isEmpty,body.count<=16384 else{return nil}
         default:return nil
@@ -171,13 +172,13 @@ enum BrowserWire {
 }
 
 extension Genie {
-    func internetPair(quick:Bool=false,profile:Bool=false) async ->Reply {
+    func internetPair(browser:Bool,profile:Bool) async ->Reply {
         let secret=SecretKey.generate()
         do {
             let key=secret.toBytes()
             let id=try await remote.listen(key:key)
-            let result=await phone.ask(Command(quick ? "phone.internetQuick":"phone.internet",
-                                               text:quick && profile ? "personal":nil,id:id,bytes:key))
+            let result=await phone.ask(Command(browser ? "phone.internetBrowserQuick":"phone.internetQuick",
+                                               text:!browser && profile ? "personal":nil,id:id,bytes:key))
             if result.error != nil {await remote.stop()}
             return result
         }catch{return Reply(error:"unavailable")}

@@ -1,42 +1,6 @@
 import SwiftUI
 import Network
 
-// Arm only at the local transition from no phone to a newly confirmed primary.
-// Neither a restored link nor a directory update alone can start sign-in.
-struct ServiceJoin {
-    private var until: Date?
-    private var wantsTelegram=false
-    var pending:Bool {until != nil || wantsTelegram}
-    mutating func arm(now:Date=Date()) {until=now.addingTimeInterval(90)}
-    mutating func next(phone:DirectoryDevice?,now:Date,foreground:Bool,waReady:Bool,waActive:Bool) -> String? {
-        guard let until else {return nil}
-        guard now<until, foreground else {self=Self();return nil}
-        guard let phone,phone.primary==true,phone.kind=="android",phone.browser != true,phone.fresh(at:now),
-              let services=phone.services,!services.isEmpty else {return nil}
-        let active=Set(services.filter{$0.state=="active"}.map(\.id))
-        if !waActive && active.contains("whatsapp") {
-            guard take(phone:phone,now:now,foreground:foreground,restored:waReady) else {return nil}
-            wantsTelegram=active.contains("telegram")
-            return "whatsapp"
-        }
-        if active.contains("telegram") {self=Self();return "telegram"}
-        return nil
-    }
-    mutating func linkedWhatsApp() -> Bool {
-        defer {self=Self()}
-        return wantsTelegram
-    }
-    mutating func take(phone:DirectoryDevice?,now:Date,foreground:Bool,restored:Bool) -> Bool {
-        guard let until else {return false}
-        guard now<until, foreground else {self=Self();return false}
-        guard restored, let phone, phone.primary==true, phone.browser != true,
-              phone.kind=="android",phone.fresh(at:now),
-              phone.services?.contains(where:{$0.id=="whatsapp" && $0.state=="active"})==true else {return false}
-        self=Self()
-        return true
-    }
-}
-
 // This retries a local state read, never a send or a login.
 struct StateReadRetry {
     private(set) var after=Date.distantPast
@@ -50,33 +14,8 @@ enum SelfCheck:Equatable {
     case idle, confirming(String,String), sending, accepted, cachePending, unavailable, unconfirmed
 }
 extension Genie {
-    func prepareDirectAccess() {
-        guard join.pending && !quickLink && device.hasPhone && directoryApproved else {return}
-        switch join.next(phone:device.mainPhone,now:Date(),foreground:canOfferLogin,
-                         waReady:stateConfirmed && phase=="idle",waActive:linked) {
-        case "whatsapp":linkWhatsApp(inline:true)
-        case "telegram":offerTelegram()
-        default:break
-        }
-    }
-    var canOfferLogin:Bool {
-        NSApp.isActive && panel==nil && preview==nil && selected==nil && tab == .chats && query.isEmpty
-    }
-    func offerTelegram() {
-        guard canOfferLogin, !telegramStored,telegramPhase=="idle",
-              let primary=device.mainPhone,primary.fresh(at:Date()) else {return}
-        let epoch=telegramEpoch
-        Task {
-            guard await TelegramVault.shared.configured() != nil,telegramEpoch==epoch,
-                  canOfferLogin,telegramPhase=="idle",!telegramStored,directoryApproved,device.hasPhone,
-                  let current=device.mainPhone,current.id==primary.id,current.fresh(at:Date()),
-                  current.kind=="android",current.browser != true,
-                  current.services?.contains(where:{$0.id=="telegram" && $0.state=="active"})==true else {return}
-            panel = .telegram
-        }
-    }
     var pollWhatsApp:Bool {
-        if quickLink || panel == .scanWA {return true}
+        if panel == .scanWA {return true}
         return stateConfirmed ? linked : Date()>=stateRetry.after
     }
     func transportChanged(_ event:String) async {
@@ -140,27 +79,6 @@ struct MacWhatsAppCheck:View {
             }
         }.frame(maxWidth:.infinity,alignment:.leading)
          .onDisappear {if case .confirming = g.selfCheck {g.selfCheck = .idle}}
-    }
-}
-
-struct QuickLinkCard:View {
-    @ObservedObject var g:Genie
-    var body:some View {
-        VStack(spacing:10) {
-            HStack {
-                Label("WhatsApp",systemImage:"qrcode.viewfinder").foregroundStyle(.mint).font(.headline)
-                Spacer()
-                Button(g.l("Later","אחר כך")){g.stopQuickLink()}.buttonStyle(.borderless)
-            }
-            if let data=g.quickQR, let image=NSImage(data:data) {
-                Image(nsImage:image).resizable().interpolation(.none).frame(width:208,height:208)
-                    .padding(8).background(.white,in:RoundedRectangle(cornerRadius:14))
-                    .accessibilityLabel(g.l("Scan in WhatsApp","סריקה ב־WhatsApp"))
-            } else { ProgressView().frame(height:96) }
-            Text(g.l("On your phone, open WhatsApp → Linked devices → Link a device. Scan once to use this Mac with your phone off.",
-                     "בטלפון פתחו WhatsApp ← מכשירים מקושרים ← קישור מכשיר. סרקו פעם אחת כדי להשתמש במק גם כשהטלפון כבוי."))
-              .foregroundStyle(.secondary).font(.callout).fixedSize(horizontal:false,vertical:true)
-        }.padding(16).background(.white.opacity(0.075),in:RoundedRectangle(cornerRadius:18))
     }
 }
 

@@ -29,7 +29,7 @@ struct DirectoryDevice: Decodable, Identifiable {
     let name: String
     let lastSeen: Int64
     let primary: Bool?
-    var browser: Bool?
+    var browser: Bool?, directoryOnly:Bool?
     let services: [DirectoryService]?
     var seen: Date? {
         lastSeen > 0 ? Date(timeIntervalSince1970:Double(lastSeen)/1000) : nil

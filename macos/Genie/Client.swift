@@ -37,10 +37,13 @@ struct Post: Codable, Identifiable {
 }
 struct ProposedIdentity:Decodable {let id:String,name:String,ticket:String}
 struct Reply: Decodable {
-    var quickActive:Bool?, pairElapsedMs:Int?
+    var quickActive:Bool?, pairElapsedMs:Int?, quickRemainingMs:Int?
+    var photoReady:Bool?, photoRequest:String?, photoState:String?, photoChat:String?
+    var relayReady:Bool?, relayNonce:String?, relayID:String?, relayChat:String?, relayState:String?
     var personalReady: Bool?, personalPending: Bool?
     var snapshotGrant: String?, snapshotRev: String?, snapshotBlocked: Bool?
     var resetSupported:Bool?, resetPending:Bool?, resetLease:String?
+    var archiveTotal:Int?
     var archiveListRev:String?
     var archiveRev: String?, archiveEpoch: String?, archiveError: Bool?, archiveComplete: Bool?, archiveCount: Int?, archiveMessages: Int?, archiveAt: Double?
     var devices: [DirectoryDevice]?

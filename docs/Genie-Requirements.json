@@ -5183,11 +5183,11 @@
           "items": [
             {
               "id": "R-MAC-PAIR",
-              "request": "Scan to show matching digits immediately and approve a new Android link on the phone only. Keep both-screen approval for older flows, reconnection and revocation.",
-              "progress": 94,
+              "request": "Compare digits and confirm on the mobile device only for new Android, iPhone and web pairings. Keep the Mac free of approval buttons. Support reconnection and revocation.",
+              "progress": 97,
               "quality": "test",
               "priority": 0,
-              "note": "A short-lived private Mac invitation opens the digit comparison on Android. One approval on Android finishes pairing. Compatible two-screen flows remain separate. Six Java to Go integration cases cover scope, cancellation, replay, expiry and restart. Signed Mac UI smoke checks passed in English and Hebrew. Verify a fresh physical single-approval scan and recovery across networks."
+              "note": "The earlier two-sided flow is superseded. New private invitations show time remaining at scan and digit comparison. Observed the countdown on a signed Mac. Native tests and a local iPhone-protocol client consumed a QR without desktop approval. Verify physical confirmation on mobile and reconnection."
             },
             {
               "id": "R-MAC-PROFILE",
@@ -5259,11 +5259,11 @@
             },
             {
               "id": "R-CONNECTION-SETUP",
-              "request": "After confirming a personal device, open the inbox promptly, reuse authorized local sessions, prepare supported services concurrently, and surface only required additional provider steps.",
-              "progress": 81,
+              "request": "Open the inbox after pairing and reuse signed-in accounts. Keep independent logins optional. Use the existing phone connection where authorized without adding a provider slot, while making offline limitations clear.",
+              "progress": 86,
               "quality": "test",
               "priority": 0,
-              "note": "A fresh primary Android confirmation can immediately prepare the WhatsApp QR in the inbox and continue to registered Telegram. The prompt can be skipped. Restored links, stale reports, browser records and extra devices cannot start sign-in. Paired Mac history remained available after relaunch. Verify fresh pairing and provider approval on hardware."
+              "note": "The inbox no longer opens WhatsApp or Telegram setup on pairing. Existing local sessions resume independently. WhatsApp replies through a primary Android phone require an explicit sending grant and a live, unlocked Genie client. Tested with synthetic handoffs only. Telegram relay, other connectors and phone-off verification remain open."
             },
             {
               "id": "R-CONNECTION-ANDROID-REPORT",
@@ -5411,11 +5411,11 @@
             },
             {
               "id": "R-MAC-SYNC-JOURNEY",
-              "request": "Explain sync visually, including the user flow, work in parallel, protocol, local availability, the first visible list, outgoing text previews, completion time and pending provider steps.",
-              "progress": 92,
+              "request": "Explain the sync flow visually. Show committed message counts, progress and remaining eligible texts during history transfer, time to first list, outgoing previews and completion.",
+              "progress": 94,
               "quality": "test",
               "priority": 0,
-              "note": "Native sync view separates an online phone from recent archive writes, charts saved text and reports timing from durable pairing to the list, rendered outgoing preview and completion during this run. Tests cover resets, stalls and timing. Observed physical first list and partial transfer, awaiting a full timed transfer and rendered outgoing comparison."
+              "note": "The sidebar keeps progress visible with a chat open. It uses exact totals when supported, handles new arrivals, pauses and unknown counts, and waits for the completion signal. Native English and Hebrew checks passed. Hardware observation covered the first list and partial transfer only. Verify a fresh full import and outgoing preview timing."
             },
             {
               "id": "R-MAC-LAZY-INBOX",
@@ -5424,6 +5424,14 @@
               "quality": "test",
               "priority": 0,
               "note": "The reader separates list and thread revisions, refreshes the selected thread first and rebases once when rows move during paging. Successful local Swift tests and encrypted receiver tests. Validate deep scroll, message latency and background transitions on paired hardware."
+            },
+            {
+              "id": "R-MAC-DEFER-MEDIA",
+              "request": "Load messages before media. Fetch attachments lazily for recent or opened chats without mirroring the whole library.",
+              "progress": 68,
+              "quality": "test",
+              "priority": 1,
+              "note": "After authorized text catch-up, a selected eligible chat can request up to thirty recent photo dates. Selecting a single item fetches an in-memory preview. Fixtures cover scope, revocation and the index. Verify on paired hardware. Other media types remain open."
             }
           ]
         }

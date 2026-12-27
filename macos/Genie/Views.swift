@@ -124,34 +124,6 @@ struct Welcome: View {
 }
 struct Devices: View {
     @ObservedObject var g:Genie
-    @State private var copied = false
-    @State private var includeLayout = true
-
-    // Clipboard is used only on an explicit tap. Clear this copy after 90
-    // seconds, never a later clipboard item. Only the public routing address
-    // is present, never the six-digit challenge or a device credential.
-    private func copyEndpoint() {
-        let current = g.phoneChange
-        Task { @MainActor in
-            guard let value=await g.remote.publicLink(),g.phoneChange==current,
-                  g.canCopyRoutingLink else{return}
-            let board=NSPasteboard.general
-            let item=NSPasteboardItem()
-            item.setString(value,forType:.string)
-            item.setData(Data(),forType:NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
-            board.clearContents()
-            guard board.writeObjects([item]) else{return}
-            let change=board.changeCount
-            copied=true
-            Task { @MainActor in
-                try? await Task.sleep(for:.seconds(90))
-                if board.changeCount==change {board.clearContents()}
-            }
-            try? await Task.sleep(for:.seconds(3))
-            copied=false
-        }
-    }
-
     var body: some View {
         let wa = g.panel == .scanWA
         VStack(alignment:.leading,spacing:g.panel == .devices ? 20:14) {
@@ -167,39 +139,19 @@ struct Devices: View {
                 Connections(g:g)
             } else {
                 Text(wa ? g.l("Connect WhatsApp","חיבור WhatsApp") : g.scanInternet ? g.l("Link your phone","צימוד טלפון") : g.l("Link your Android phone","צימוד טלפון אנדרואיד")).font(.system(size:24,weight:.semibold))
-                if !wa && g.phoneOnly {
+                if !wa {
                     PhoneOnlyCode(g:g)
                 } else if wa && g.byNumber {
                     WhatsAppNumberPane(g:g)
-                } else if !wa, let code = g.device.code, !code.isEmpty {
-                    Text(g.l("Confirm matching digits. Linked devices share service status. This Mac will save the primary Android phone’s available WhatsApp text history if enabled during pairing.", "אשרו רק אם הספרות תואמות. המכשירים ישתפו את מצב השירותים. אם האפשרות נבחרה בצימוד, המק ישמור את היסטוריית הטקסט הזמינה של WhatsApp מהטלפון הראשי."))
-                    Text(code).font(.system(size:42,weight:.medium,design:.monospaced)).tracking(6).foregroundStyle(mint).environment(\.layoutDirection,.leftToRight)
-                    if g.device.approved == true {
-                        Text(g.l("Finish linking on your phone.","השלימו את הצימוד בטלפון."))
-                    } else {
-                        if g.canEnrollProfile {
-                            VStack(alignment:.leading,spacing:5) {
-                                Toggle(g.l("Sync Genie profile and layout","סנכרון פרופיל Genie וסידור התיבה"),isOn:$includeLayout)
-                                    .toggleStyle(.checkbox).font(.headline)
-                                Text(g.l("If selected on Android, use the phone’s Genie ID and name or create an ID together. Sync channel order, Main and unread dots. Genie prepares WhatsApp linking when available. Confirm in WhatsApp.",
-                                         "אם נבחר גם באנדרואיד, נשתמש במזהה Genie ובשם מהטלפון או ניצור מזהה משותף. נסנכרן את סדר הערוצים, ראשי וחיוויי קריאה. כשהשירות זמין, Genie תכין קוד קישור לאישור ב־WhatsApp."))
-                                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-                            }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
-                                .background(mint.opacity(0.08),in:RoundedRectangle(cornerRadius:14))
-                        }
-                        Button(g.l("Codes match","הקודים זהים")) {
-                            let action = includeLayout && g.canEnrollProfile ? "approvePersonal":"approve"
-                            Task{await g.checkPhone(action,member:code)}
-                        }.controlSize(.large).buttonStyle(.borderedProminent)
-                    }
                 } else {
-                    Text(wa ? g.l("On your phone, open WhatsApp → Linked devices → Link a device and scan this code.","פתחו בטלפון את WhatsApp, בחרו מכשירים מקושרים ואז קישור מכשיר וסרקו את הקוד.") : g.scanInternet ? g.l("Scan with your phone. If the camera shows text, paste the link in My connections → Link or manage a Mac. A relay may see network addresses.","סרקו במצלמה. אם מוצג טקסט, הדביקו את הקישור ב״החיבורים שלי״ ← ״צימוד וניהול מק״. שרת ממסר עשוי לראות כתובות רשת.") : g.l("On the same Wi-Fi, scan with your camera. If you get text, paste it in My connections → Link or manage a Mac.","התחברו לאותה רשת אלחוטית וסרקו. אם מוצג טקסט, הדביקו אותו ב״החיבורים שלי״ ← ״צימוד וניהול מק״.")).font(.body).lineSpacing(3).fixedSize(horizontal:false,vertical:true)
+                    Text(g.l("In WhatsApp, open Linked devices → Link a device and scan this code.",
+                             "ב־WhatsApp פתחו את מכשירים מקושרים ← קישור מכשיר וסרקו את הקוד."))
                     Group {
                         if let data = g.qr, let image = NSImage(data:data) {
                             Image(nsImage:image).resizable().interpolation(.none).frame(width:208,height:208).padding(8).background(.white,in:tile).accessibilityLabel(g.l("Scan with your phone","סריקה בטלפון"))
-                        } else if !wa || ["expired","error","idle","offline"].contains(g.phase) {
+                        } else if ["expired","error","idle","offline"].contains(g.phase) {
                             VStack { Text(g.l("This code isn’t available.","הקוד לא זמין."))
-                                Button(g.l("Get a new code","קוד חדש")){ if wa { g.linkWhatsApp() } else { Task {await g.checkPhone(g.device.paired == true ? "add" : g.scanInternet ? "internet":"start")} } }
+                                Button(g.l("Get a new code","קוד חדש")){g.linkWhatsApp()}
                             }.frame(height:156)
                         } else { ProgressView().frame(height:164) }
                     }.frame(maxWidth:.infinity)
@@ -207,12 +159,7 @@ struct Devices: View {
                         Button(g.l("Link with a phone number","קישור באמצעות מספר טלפון")){g.selectPhoneNumber()}
                             .buttonStyle(.borderless).foregroundStyle(mint)
                     }
-                    if !wa && g.canCopyRoutingLink {
-                        Button {copyEndpoint()} label:{
-                            Label(copied ? g.l("Copied","הועתק") : g.l("Copy phone link","העתקת קישור לטלפון"),systemImage:copied ? "checkmark":"doc.on.doc")
-                        }.buttonStyle(.borderless).foregroundStyle(mint).disabled(copied)
-                    }
-                    Label(wa ? g.l("Keep the code private.","שמרו על הקוד פרטי.") : g.l("Valid for 2 minutes. Linked devices see names, account labels and service status. Web links are directory only.","הקוד תקף לשתי דקות. מכשירים מקושרים רואים שמות, תוויות חשבון ומצב שירותים. בדפדפן מוצג הלוח בלבד."),systemImage:"lock").font(.callout).foregroundStyle(.secondary)
+                    Label(g.l("Keep the code private.","שמרו על הקוד פרטי."),systemImage:"lock").font(.callout).foregroundStyle(.secondary)
                 }
             }
         }.disabled(g.preparingLink).overlay { if g.preparingLink { LinkProgress(g:g) } }.padding(30).frame(width:g.panel == .devices ? 620:455).background(Aurora()).clipShape(RoundedRectangle(cornerRadius:24)).overlay(RoundedRectangle(cornerRadius:24).stroke(.white.opacity(0.16))).shadow(radius:32)
@@ -274,6 +221,9 @@ struct Sidebar:View {
                     }
                     Spacer(minLength:0)
                 }.padding(.horizontal,15)
+                if g.device.hasPhone && g.device.snapshotGrant != nil && !g.restartingPair && g.device.archiveComplete != true {
+                    HistoryProgress(g:g,compact:true).padding(.horizontal,16)
+                }
             }
             ScrollView {
                 LazyVStack(spacing:3) {
@@ -407,6 +357,9 @@ struct ThreadView:View {
                     Text(g.tab == .saved ? g.l("Only you · On this Mac","רק לך · במק הזה") : g.selected?.provider=="phone" ? g.l("WhatsApp · From Android","WhatsApp · מאנדרואיד") : g.selected?.provider=="gmail" ? g.l("Gmail · Read only","Gmail · קריאה בלבד") : g.selected?.provider=="telegram" ? "Telegram" : ("WhatsApp · " + (g.phase == "online" ? g.l("Connected directly","מחובר ישירות") : g.phase == "connecting" ? g.l("Connecting…","מתחבר…") : g.l("Offline · Drafts available","לא מחובר · אפשר לכתוב טיוטה")))).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
+                if let row=g.selected,let src=PhotoSource(row,device:g.device),src.grant==g.inboxGrant {
+                    PhonePhotos(g:g,source:src).id(src.grant+src.epoch+src.room)
+                }
                 if g.tab == .saved && !g.local.posts.isEmpty {
                     Menu { Button(g.l("Delete last note","מחיקת הפתק האחרון"),role:.destructive) {g.removeLast()} } label:{ Image(systemName:"ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize()
                 }
@@ -560,15 +513,12 @@ struct DesktopView:View {
                                         TimelineView(.periodic(from:.now,by:10)) {clock in
                                             let plan = g.setup(at:clock.date)
                                             VStack(spacing:14) {
-                                                if g.quickLink {QuickLinkCard(g:g).frame(maxWidth:390)}
                                                 if g.restartingPair {RestartPairing(g:g).frame(maxWidth:390)}
                                                 else {
                                                     ChatSyncCard(g:g).frame(maxWidth:390)
                                                     SyncJourney(g:g).frame(maxWidth:390)
                                                 }
-                                                if !plan.actions.isEmpty {
-                                                    FinishOnMac(g:g,plan:plan).frame(maxWidth:390)
-                                                } else if plan.waiting {
+                                                if plan.waiting {
                                                     Label(g.l("Phone linked · Waiting for service status","הטלפון מקושר · ממתינים למצב השירותים"),systemImage:"iphone").foregroundStyle(mint)
                                                 } else {
                                                     Text(g.l("Choose a chat or open Saved to keep a note.","בחרו שיחה או פתחו את השמורים כדי לכתוב פתק.")).foregroundStyle(.secondary)

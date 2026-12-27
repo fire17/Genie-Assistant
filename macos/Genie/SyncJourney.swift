@@ -57,12 +57,13 @@ extension Genie {
     }
     var canRestartPairing:Bool {
         panel == .devices && linkRestore == .idle && device.resetTarget != nil &&
-        !restartingPair && !preparingLink && !accountBusy && !sending && !quickLink &&
+        !restartingPair && !preparingLink && !accountBusy && !sending && !replyBox.busy &&
         preview==nil && picked==nil && selfCheck != .sending && !loading
     }
     func syncInterval(foreground:Bool)->Int {
         if restartingPair || device.resetPending==true {return device.online==true ? 500:2000}
         if panel == .scanPhone {return 750}
+        if foreground && replyBox.busy {return 450}
         if foreground && device.hasPhone && device.online==true && device.snapshotGrant != nil && device.archiveComplete != true {
             return phoneInbox.rows.isEmpty ? 400:950
         }
@@ -157,7 +158,7 @@ struct SyncJourney:View {
                     Divider()
                     ForEach(g.macServices.filter{$0.id != "gmail"},id:\.id) {service in
                         let direct=service.state=="active"
-                        stage(Sources.icon(service.id),Sources.name(service.id),direct ? g.l("Direct","חיבור ישיר"):service.state=="syncing" ? g.l("Connecting","מתחבר"):service.state=="offline" ? g.l("Offline","מנותק"):g.l("Needs sign-in","נדרש אישור"),direct,.purple)
+                        stage(Sources.icon(service.id),Sources.name(service.id),direct ? g.l("Direct","חיבור ישיר"):service.state=="syncing" ? g.l("Connecting","מתחבר"):service.state=="offline" ? g.l("Offline","מנותק"):g.l("No direct link","אין חיבור ישיר"),direct,.purple)
                     }
                     Text(g.l("Browse saved text while history fills in. Sending and receiving with the phone off requires a direct account connection.",
                              "אפשר לקרוא את מה שכבר נשמר בזמן שההיסטוריה נטענת. שליחה וקבלה כשהטלפון כבוי דורשות חיבור ישיר לחשבון."))

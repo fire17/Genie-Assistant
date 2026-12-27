@@ -47,6 +47,7 @@ struct ChatSyncCard: View {
                 }
             }.padding(15).background(accent.opacity(0.08),in:RoundedRectangle(cornerRadius:16))
         } else if let phone = g.device.mainPhone, phone.kind=="android", phone.browser != true, g.device.hasPhone {
+            VStack(alignment:.leading,spacing:12) {
             HStack(spacing:12) {
                 Image(systemName:g.device.archiveComplete==true ? "checkmark.circle.fill":enabled ? "arrow.triangle.2.circlepath":"iphone.and.arrow.forward")
                     .font(.system(size:21)).foregroundStyle(accent)
@@ -67,6 +68,8 @@ struct ChatSyncCard: View {
                         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                         .accessibilityLabel(g.l("Manage chat sync","ניהול סנכרון שיחות"))
                 }
+            }
+            if enabled && manage && g.device.archiveComplete != true {HistoryProgress(g:g)}
             }.disabled(g.preparingLink).padding(15)
             .background(accent.opacity(0.08),in:RoundedRectangle(cornerRadius:16))
             .overlay(RoundedRectangle(cornerRadius:16).stroke(accent.opacity(0.24)))
@@ -82,10 +85,19 @@ struct CopiedThreadFooter: View {
     @ObservedObject var g: Genie
     let row: Chat
     var body: some View {
+        if let room=row.phoneRoom,let grant=g.inboxGrant,grant==g.device.snapshotGrant,g.localRoute(for:row)==nil,
+           g.replyBox.permitted(g.device) || g.replyBox.attempt?.room==room || g.replyBox.drafts[room] != nil {
+            PhoneReplyField(g:g,row:row,room:room,grant:grant).id(grant+room)
+        } else {
         HStack(spacing:12) {
             Image(systemName:"lock.fill").foregroundStyle(.secondary)
             VStack(alignment:.leading,spacing:3) {
-                Text(g.l("Offline copy · Read only","עותק מקומי · קריאה בלבד")).font(.headline)
+                Text(g.l("Saved on this Mac","נשמר במק")).font(.headline)
+                if g.localRoute(for:row)==nil {
+                    Text(g.l("For replies, enable Mac replies and keep Genie open on Android.",
+                             "למענה, אפשרו שליחה מהמק והשאירו את ג׳יני פתוחה באנדרואיד."))
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                }
                 if let date = g.phoneInbox.received {
                     Text(date.formatted(date:.abbreviated,time:.shortened)).foregroundStyle(.secondary)
                 }
@@ -94,12 +106,11 @@ struct CopiedThreadFooter: View {
             if g.history.threadBusy {ProgressView().controlSize(.small)}
             if g.localRoute(for:row) != nil {
                 Button(g.l("Reply in WhatsApp","מענה ב־WhatsApp")){g.useLocalThread(row)}
-            } else if !g.linked {
-                Button(g.l("Connect WhatsApp on Mac","חיבור WhatsApp במק")) {g.openLocalProvider("whatsapp")}
             } else {
                 Button(g.l("My connections","החיבורים שלי")){g.panel = .devices}
             }
         }.controlSize(.large).padding(18)
+        }
     }
 }
 

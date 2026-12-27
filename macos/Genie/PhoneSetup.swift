@@ -122,7 +122,7 @@ extension Genie {
     }
 }
 
-struct FinishOnMac: View {
+struct IndependentConnections: View {
     @ObservedObject var g: Genie
     let plan: PhoneSetup
 
@@ -137,13 +137,10 @@ struct FinishOnMac: View {
     }
     var body: some View {
         VStack(alignment:.leading,spacing:10) {
-            Label(g.l("Finish on this Mac","השלמת החיבור במק"),systemImage:"laptopcomputer.and.iphone")
+            Label(g.l("Optional direct connections","חיבור ישיר לפי בחירה"),systemImage:"laptopcomputer")
                 .font(.headline).foregroundStyle(Color(red:0.53,green:0.97,blue:0.91))
-            Text(plan.fromLastReport ?
-                g.l("Based on the phone’s last report. Sign in once to use these accounts independently.",
-                    "לפי הדיווח האחרון של הטלפון. כניסה חד־פעמית תאפשר עבודה עצמאית במק.") :
-                g.l("Approve this Mac once per service to stay connected when your phone is off.",
-                    "אישור חד־פעמי בכל שירות יאפשר למק להישאר מחובר גם כשהטלפון כבוי."))
+            Text(g.l("For use when your phone is off. Connecting WhatsApp here uses a linked device slot. Telegram opens a separate session.",
+                     "לשימוש כשהטלפון כבוי. חיבור WhatsApp כאן יתפוס מקום במכשירים המקושרים. טלגרם תפתח חיבור נפרד."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             ForEach(plan.actions,id:\.self) {id in
                 Button {g.openLocalProvider(id)} label:{

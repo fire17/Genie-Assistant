@@ -1,4 +1,5 @@
 import Foundation
+import CoreImage
 import IrohLib
 
 // Synthetic client, real directory transport, isolated loopback only.
@@ -19,8 +20,12 @@ import IrohLib
         let code=await network.publicLink()
         precondition(code=="genie-mac://connect/v2/"+own)
         let guardLink=await worker.ask(Command("phone.guard",bytes:SecretKey.generate().toBytes()))
-        let issued=await worker.ask(Command("phone.internet",id:own,bytes:key))
+        let issued=await worker.ask(Command("phone.internetBrowserQuick",id:own,bytes:key))
         precondition(guardLink.error==nil && issued.qr != nil)
+        let detector=CIDetector(ofType:CIDetectorTypeQRCode,context:nil,options:[CIDetectorAccuracy:CIDetectorAccuracyHigh])
+        let symbol=detector?.features(in:CIImage(data:issued.qr!)!).first as? CIQRCodeFeature
+        guard let fields=symbol?.messageString?.split(separator:" "),fields.count==3,
+              fields[0]=="GENIE-MAC-V3",fields[1]==own,fields[2].count==64 else {fatalError("private QR")}
         let host=DirectoryHost(id:String(repeating:"a",count:32),services:[DirectoryService(id:"gmail",state:"active")])
         let record=try JSONEncoder().encode(host)
         let status=await worker.ask(Command("phone.directory",bytes:record))
@@ -47,9 +52,10 @@ import IrohLib
         let challenge=try await ask("request")
         precondition(challenge.count==10 && challenge.starts(with:Data("200\n".utf8)))
         let digits=String(decoding:challenge.dropFirst(4),as:UTF8.self)
-        let ok=await worker.ask(Command("phone.approve",id:digits))
-        precondition(ok.approved==true)
-        let accepted=try await ask("confirm","Test phone")
+        let pending=await worker.ask(Command("phone.status"))
+        precondition(pending.quickActive==true && pending.code==digits && pending.approved != true)
+        precondition((pending.quickRemainingMs ?? 0)>0 && pending.quickRemainingMs!<=issued.quickRemainingMs!)
+        let accepted=try await ask("confirm-v3","\(fields[2])\n\(digits)\n0\nTest phone")
         precondition(accepted==Data("200\nlinked".utf8))
         let info=#"{"id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","name":"Test iPhone","kind":"iphone","services":[]}"#
         let list=try await ask("directory",info)
@@ -57,7 +63,7 @@ import IrohLib
         let rows=try JSONDecoder().decode(Reply.self,from:list.dropFirst(4))
         precondition(rows.devices?.count==2 && rows.devices?.last?.browser==true)
         let state=await worker.ask(Command("phone.status"))
-        precondition(state.paired==true && !state.hasPhone)
+        precondition(state.paired==true && !state.hasPhone && state.quickRemainingMs==nil)
         let unlinked=try await ask("unlink")
         precondition(unlinked.starts(with:Data("204\n".utf8)))
         let clean=await worker.ask(Command("phone.status"))

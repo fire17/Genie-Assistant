@@ -143,29 +143,8 @@ import CryptoKit
         precondition(g.setup(at:current).actions.isEmpty)
         g.telegramPhase="idle";g.mailPhase="idle";g.phase="idle"
         g.device.hasPrimary=true
-        var join=ServiceJoin()
-        func allowed(_ d:DirectoryDevice?, _ at:Date, _ visible:Bool=true,_ ready:Bool=true)->Bool {
-            join.take(phone:d,now:at,foreground:visible,restored:ready)
-        }
-        precondition(!allowed(phone,current))
-        join.arm(now:current)
-        precondition(!allowed(noReport,current) && !allowed(full,current) && !allowed(earlier,current))
-        precondition(!allowed(phone,current.addingTimeInterval(50)) && !allowed(phone,current,true,false))
-        precondition(allowed(phone,current) && !allowed(phone,current))
-        join.arm(now:current)
-        precondition(!allowed(phone,current,false) && !allowed(phone,current))
-        join.arm(now:current.addingTimeInterval(-91))
-        precondition(!allowed(phone,current))
-        let both=DirectoryDevice(id:"both",kind:"android",name:"Personal",lastSeen:phone.lastSeen,primary:true,
-            services:[DirectoryService(id:"whatsapp",state:"active"),DirectoryService(id:"telegram",state:"active")])
-        join.arm(now:current)
-        precondition(join.next(phone:both,now:current,foreground:true,waReady:true,waActive:false)=="whatsapp")
-        precondition(join.linkedWhatsApp() && !join.linkedWhatsApp())
-        join.arm(now:current)
-        precondition(join.next(phone:both,now:current,foreground:true,waReady:true,waActive:true)=="telegram")
-        precondition(!join.pending)
-        join.arm(now:current)
-        precondition(join.next(phone:full,now:current,foreground:true,waReady:true,waActive:true)==nil)
+        precondition(!g.pollWhatsApp || !g.stateConfirmed)
+        precondition(g.panel==nil && g.phase=="idle" && g.telegramPhase=="idle")
         var backoff=StateReadRetry()
         backoff.failed(now:current)
         precondition(backoff.after==current.addingTimeInterval(2))
@@ -176,10 +155,6 @@ import CryptoKit
         precondition(SelfCheck.receipt(ack,expected:"fixture") == .accepted)
         precondition(SelfCheck.receipt(Reply(account:"fixture"),expected:"fixture") == .unconfirmed)
         precondition(SelfCheck.receipt(Reply(id:"x",cached:false,account:"fixture"),expected:"fixture") == .cachePending)
-        g.quickLink=true;g.phase="qr";g.quickQR=NSImage(named:NSImage.applicationIconName)?.tiffRepresentation
-        render("link-he")
-        g.hebrew=false;render("link-en");g.hebrew=true
-        g.quickLink=false;g.quickQR=nil;g.phase="idle"
         render("setup-he")
         g.hebrew=false;render("setup-en")
         let grant=String(repeating:"f",count:32)
@@ -327,6 +302,23 @@ import CryptoKit
         awake.archiveComplete=true
         precondition(!awake.receivingHistory(at:Date(timeIntervalSince1970:13)))
         let reported=g.device
+        precondition(HistoryMeter(reported).fraction==nil)
+        g.device.online=true
+        g.device.archiveAt=current.timeIntervalSince1970*1000
+        g.device.archiveTotal=16001
+        let progress=HistoryMeter(g.device,now:current)
+        precondition(progress.saved==10901 && progress.remaining==5100 && progress.moving)
+        precondition(progress.fraction==10901.0/16001)
+        precondition(!HistoryMeter(g.device,now:current.addingTimeInterval(11)).moving)
+        render("progress-en")
+        g.hebrew=true;render("progress-he");g.hebrew=false
+        g.device.archiveTotal=6
+        precondition(HistoryMeter(g.device).fraction==nil)
+        g.device.archiveTotal=10901
+        precondition(!HistoryMeter(g.device).done)
+        g.device.archiveComplete=true
+        precondition(HistoryMeter(g.device).done && HistoryMeter(g.device).remaining==0)
+        g.device=reported
         g.device.resetSupported=true;g.device.resetLease="one"
         g.device.archiveListRev="preview"
         precondition(g.device.listRevision=="preview")
@@ -369,6 +361,43 @@ import CryptoKit
         render("inbox-en")
         g.hebrew=true
         render("inbox-he")
+        let beforeReply=g.device
+        var phoneStatus=g.device
+        phoneStatus.relayNonce=grant;phoneStatus.relayReady=true;phoneStatus.online=true
+        g.device=phoneStatus;g.replyBox.update(phoneStatus)
+        g.replyBox.edit("Hello",room:opaque,grant:grant)
+        precondition(g.replyBox.permitted(phoneStatus))
+        var photoStatus=phoneStatus
+        photoStatus.archiveEpoch="one";photoStatus.archiveComplete=false;photoStatus.photoReady=true
+        precondition(PhotoSource(copy.rows[0],device:photoStatus)==nil)
+        photoStatus.archiveComplete=true
+        let pictures=PhotoSource(copy.rows[0],device:photoStatus)!
+        precondition(pictures.command("Query",grant).id==opaque)
+        let item=#"{"id":"\#(opaque)","at":123,"mine":true}"#
+        precondition(PhonePhoto.read(Data("[\(item)]".utf8))?.count==1)
+        precondition(PhonePhoto.read(Data("[\(item),\(item)]".utf8))==nil)
+        photoStatus.photoRequest=grant;photoStatus.photoChat=opaque;photoStatus.bytes=body
+        precondition(pictures.bytes(photoStatus,grant)==body && pictures.bytes(photoStatus,otherGrant)==nil)
+        g.device=photoStatus
+        g.replyBox.update(photoStatus)
+        g.replyBox.edit("Hello",room:opaque,grant:grant)
+        render("reply-he")
+        g.device=phoneStatus;g.replyBox.update(phoneStatus);g.replyBox.edit("Hello",room:opaque,grant:grant)
+        var testBox=g.replyBox
+        let outbound=testBox.begin(phoneStatus,row:copy.rows[0])
+        precondition(outbound?.transfer==grant && outbound?.phase==grant && outbound?.id==opaque && outbound?.jid==nil)
+        precondition(testBox.begin(phoneStatus,row:copy.rows[0])==nil)
+        var unknown=testBox
+        unknown.resolve(Reply(error:"unavailable"),nonce:grant)
+        precondition(unknown.drafts[opaque]==nil && unknown.attempt?.state=="unknown" && !unknown.permitted(phoneStatus))
+        testBox.edit("New draft",room:opaque,grant:grant)
+        phoneStatus.relayID=grant;phoneStatus.relayState="sent";phoneStatus.relayChat=opaque
+        testBox.update(phoneStatus)
+        precondition(!testBox.busy && testBox.drafts[opaque]=="New draft")
+        phoneStatus.snapshotGrant=otherGrant
+        testBox.update(phoneStatus)
+        precondition(testBox.drafts.isEmpty && testBox.attempt==nil)
+        g.device=beforeReply;g.replyBox=PhoneReplyBox()
         g.linked=true;g.whatsappOwner=String(repeating:"a",count:64);g.rows=[native]
         g.source="main";precondition(g.visible.count==3 && g.localThreads.isEmpty)
         g.whatsappOwner=owner
@@ -444,36 +473,29 @@ import CryptoKit
         g.panel = .scanPhone
         g.qr = Mark.brand.tiffRepresentation
         g.scanInternet=true
+        let t=Date()
+        var invite=PhoneInvitation(remaining:120000,now:t)
+        precondition(invite.seconds(t)==120 && invite.seconds(t.addingTimeInterval(60))==60)
+        invite.refresh(120000,now:t.addingTimeInterval(90))
+        precondition(invite.seconds(t.addingTimeInterval(119.99))==1 && invite.seconds(t.addingTimeInterval(120))==0)
+        invite.refresh(nil,now:t)
+        precondition(invite.seconds(t)==0)
+        precondition(BrowserWire.parse(Data(("confirm-v3\n"+String(repeating:"a",count:78)).utf8))?.0=="confirm-v3")
+        precondition(BrowserWire.parse(Data(("confirm-v3\n"+String(repeating:"a",count:241)).utf8))==nil)
+        g.invitation=PhoneInvitation(action:"internetBrowserQuick",remaining:90000)
+        precondition(g.invitation.browser && g.invitation.alternate=="internetQuick")
         render("scan-test")
-        precondition(g.canCopyRoutingLink)
-        g.phoneOnly=true
-        precondition(!g.canCopyRoutingLink)
-        g.hebrew=true
-        render("quick-qr-he")
+        g.invitation=PhoneInvitation(remaining:115000)
+        g.hebrew=true;render("quick-qr-he")
         g.device.code="000000"
         render("quick-match-he")
-        g.hebrew=false
-        render("quick-match-en")
-        g.qr=nil;g.device.code=nil;render("quick-expired")
-        g.phoneOnly=false
-        g.hebrew=true
-        g.scanInternet=false
-        g.qr=nil
-        g.device = Reply(code:"000000",paired:false,active:true)
-        g.panel = .scanPhone
-        precondition(!g.canEnrollProfile)
-        render("check")
-        g.device.personalReady=true
-        precondition(g.canEnrollProfile)
-        render("personal-he")
-        g.hebrew=false;render("personal-en")
-        g.profileLocked=true;precondition(!g.canEnrollProfile);g.profileLocked=false
-        g.device.paired=true;precondition(!g.canEnrollProfile);g.device.paired=false
-        g.device.approved=true;precondition(!g.canEnrollProfile);g.device.approved=false
-        g.device.genieProfile=Profile(id:grant,revision:1,fields:[:])
-        precondition(!g.canEnrollProfile)
-        g.device.personalReady=nil;g.device.genieProfile=nil
-        g.hebrew=true
+        g.hebrew=false;render("quick-match-en")
+        g.invitation=PhoneInvitation(action:"addQuick",remaining:9000)
+        precondition(g.invitation.additional && g.invitation.alternate=="addBrowserQuick")
+        render("extra-match")
+        g.invitation.refresh(nil)
+        render("quick-expired")
+        g.scanInternet=false;g.qr=nil;g.device.code=nil;g.hebrew=true
         precondition(WhatsAppNumberPane.normalized("+1 (555) 010-4444")=="+15550104444")
         for bad in ["--","0","555","1234+567","012345678","1234567890123456","12345abc"] {
             precondition(WhatsAppNumberPane.normalized(bad)==nil)
