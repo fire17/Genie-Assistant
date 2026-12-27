@@ -5248,6 +5248,14 @@
               "quality": "test",
               "priority": 1,
               "note": "Native Mac storage seals messages, labels, timestamps and resume state under a per-grant key. Pages have size and item limits with no total row cap. Synthetic sender checks across restarts covered 235 chats, 489 messages, duplicate retries, append and privacy resets. Local checks covered search, paging, tamper rejection and revocation. Verify paired hardware, live metadata changes and large histories. Attachments and provider sign-in remain separate."
+            },
+            {
+              "id": "R-MAC-PERSONAL-APPROVAL",
+              "request": "Allow profile and layout sync at personal pairing without extra setup taps when an Android phone has a profile and the Mac is empty. Respect opt-outs and existing accounts. Keep WhatsApp history and per-chat organization separate.",
+              "progress": 91,
+              "quality": "test",
+              "priority": 1,
+              "note": "The native Mac worker permits the new primary phone to submit a profile after explicit pairing approval. Synthetic checks covered eligibility probes, first settings exchange, approval retries, cancellation, absent keys, restart, expired windows, identity conflicts, paused accounts, browsers and additional devices. Confirm both native clients and Keychain interaction on paired hardware."
             }
           ]
         }

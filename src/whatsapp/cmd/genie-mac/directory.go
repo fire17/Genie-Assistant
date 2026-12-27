@@ -220,10 +220,12 @@ func (m *mailbox) cancelInvitation() {
 		m.timer = nil
 	}
 	m.pending, m.code, m.approved = "", "", false
+	m.personal = personalApproval{}
 	m.until = time.Time{}
 }
 func (m *mailbox) clearPrimary() {
 	m.snapshot = inboxSnapshot{}
+	m.personal = personalApproval{}
 	m.lastSeen = time.Time{}
 	m.lastSync = 0
 	m.incoming, m.outgoing = photo{}, photo{}

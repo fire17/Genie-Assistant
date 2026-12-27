@@ -62,6 +62,7 @@ type mailbox struct {
 	hostSeen int64
 	vault
 	offer              identityOffer
+	personal           personalApproval
 	grantEpoch         uint64
 	snapshot           inboxSnapshot
 	archive            *phoneArchive
@@ -342,6 +343,10 @@ func (m *mailbox) command(op, id string, data []byte) dict {
 			return unavailable
 		}
 		if op == "phone.pause" {
+			if m.personal.digest != "" && !m.shared() {
+				m.personal = personalApproval{}
+				break
+			}
 			id = ""
 		}
 		if !m.grant(id) {
@@ -371,9 +376,13 @@ func (m *mailbox) command(op, id string, data []byte) dict {
 		} else {
 			m.stop()
 		}
-	case "phone.approve":
+	case "phone.approve", "phone.approvePersonal":
 		if m.pending == "" || !now.Before(m.until) || id != m.code {
 			return unavailable
+		}
+		// Repeated taps or a retry cannot alter the original choice.
+		if op == "phone.approvePersonal" && m.personalReady(now) && m.key != nil {
+			m.personal = personalApproval{m.pending, m.until}
 		}
 		m.approved = true
 	case "phone.unlink":
@@ -409,6 +418,8 @@ func (m *mailbox) command(op, id string, data []byte) dict {
 		m.incoming = photo{}
 	}
 	response := dict{"organize": m.shared() && m.state.Organize, "internet": m.state.Internet, "genieProfile": m.user, "conflicts": conflicts, "sharing": m.shared(), "lastSync": m.lastSync, "paired": m.state.linked(), "hasPrimary": m.state.DeviceHash != "", "adding": m.state.linked() && now.Before(m.until), "devices": m.roster(true), "profile": m.state.Name, "active": m.server != nil || m.state.Internet, "online": now.Sub(m.lastSeen) < 25*time.Second, "code": m.code, "approved": m.approved, "incoming": m.incoming.id, "queued": m.outgoing.id != ""}
+	response["personalReady"] = m.personalReady(now)
+	response["personalPending"] = m.personalPending(now)
 	response["snapshotBlocked"] = m.state.SnapshotBlocked
 	if m.state.SnapshotGrant != "" && m.state.androidID() != "" {
 		response["snapshotGrant"] = m.state.SnapshotGrant
@@ -536,7 +547,11 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 				return
 			}
 			m.state = p
+			approved := m.personal
 			m.cancelInvitation()
+			if approved.digest == digest && time.Now().Before(approved.until) && m.state.androidID() != "" && m.vacant() {
+				m.personal = personalApproval{digest, time.Now().Add(2 * time.Minute)}
+			}
 			if digest == m.state.DeviceHash {
 				m.lastSeen = time.Now()
 			}
@@ -571,7 +586,7 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 		switch r.URL.Path {
 		case "/pull":
 			w.WriteHeader(204)
-		case "/snapshot", "/snapshot-stop", "/snapshot-enable", "/archive", "/archive-progress":
+		case "/snapshot", "/snapshot-stop", "/snapshot-enable", "/archive", "/archive-progress", "/personal":
 			w.WriteHeader(http.StatusPreconditionFailed)
 		default:
 			deny()
@@ -583,6 +598,8 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 		m.syncSnapshot(w, r, digest)
 	case "/archive", "/archive-progress":
 		m.syncArchive(w, r, digest)
+	case "/personal":
+		m.acceptPersonal(w, r, digest)
 	case "/offer":
 		m.propose(w, r, digest)
 	case "/options":

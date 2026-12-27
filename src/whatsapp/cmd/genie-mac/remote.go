@@ -61,7 +61,7 @@ func (m *mailbox) remote(in input) dict {
 		if len(in.Bytes) > maxReport {
 			return denied
 		}
-	case "offer":
+	case "offer", "personal":
 		if len(in.Bytes) > 256 {
 			return denied
 		}
