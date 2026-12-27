@@ -1463,7 +1463,7 @@ Rank 6 · P2 · 0/2 done · 0% complete · Unrated
 
 ## Native Genie for Mac and paired devices
 
-Rank 14 · P0 · 0/20 done · 59% complete · 0/20 good or verified
+Rank 14 · P0 · 0/20 done · 60% complete · 0/20 good or verified
 
 ### Independent Mac experience
 
@@ -1504,7 +1504,7 @@ Rank 4 · P1 · 0/2 done · 34% complete · 0/2 good or verified
 
 ### My connections and independent devices
 
-Rank 3 · P0 · 0/9 done · 78% complete · 0/9 good or verified
+Rank 3 · P0 · 0/9 done · 79% complete · 0/9 good or verified
 
 - [ ] **R-CONNECTION-ROSTER · P1 · #4 · 68% · Needs testing** — Show the same My connections dashboard from Android, iPhone and Mac. Support multiple phones of each kind and multiple Macs. Distinguish a linked device from a usable service and identify the current device and account.
   - The Mac hosts a bounded device list with explicit approval and per-device removal. Android and web clients can display several Mac rosters, grouped by device or service. Offline entries keep report time and available account aliases. A shared multi-Mac account registry, detailed account selection and full provider coverage are pending.
@@ -1513,9 +1513,9 @@ Rank 3 · P0 · 0/9 done · 78% complete · 0/9 good or verified
 - [ ] **R-CONNECTION-ANDROID-REPORT · P1 · #5 · 88% · Needs testing** — Show Android service availability promptly after approved Mac pairing or a foreground return, even if the inbox or Mac is still starting.
   - Android retries missing first reports at most three times before the normal 15-second refresh. A local Java check covered delayed and missing callbacks, pending Mac registration, independent peers, backoff, pause and lock. Confirm first report timing on a paired phone and Mac.
 - [ ] **R-ANDROID-SNAPSHOT · P1 · #6 · 63% · Needs testing** — After pairing, make recent conversations available on a personal Mac even when the Android phone is offline. Prioritize pinned and recent chats and refresh automatically without triggering reads or typing.
-  - An opt-in native sender binds recent WhatsApp text to one linked account and one primary Mac. Both devices approve. While Genie is open and unlocked, changed snapshots replace up to 200 chats and 100 messages per chat within 512 KiB. Synthetic tests cover 27,600 messages, privacy filters, account changes, revoked grants, transport framing and unchanged unread counts. Verify offline access and removal on a paired phone and Mac. Other providers, full history, media and two-way content reconciliation remain open.
-- [ ] **R-ANDROID-HISTORY · P1 · #7 · 78% · Needs testing** — Bring the entire available WhatsApp text history from Android to the personal Mac on approved pairing. Show recent conversations first, automatically continue older pages and recover interrupted transfers.
-  - The native exporter has no overall chat or message count cap. It retains local cursors, prioritizes pinned and unread chats, appends new rows, and resets after hiding, edits or deletion. Synthetic tests cover paging, escaped sizes, restart, lost acknowledgements and recent-only grants. A separate pairing flow must enable full history. Real paired-device verification is pending. Media, provider history missing on the phone, protected entries and text above 16 KiB are outside this transfer.
+  - An opt-in native sender binds recent WhatsApp text to one linked account and one primary Mac. Both devices approve. While Genie is open and unlocked, changed snapshots replace up to 200 chats and 100 messages per chat within 512 KiB. Synthetic tests cover 27,600 messages, privacy filters, account changes, revoked grants, transport framing and unchanged unread counts. Verify offline access and removal on a paired phone and Mac. This path stays bounded for earlier grants. Full text history uses a separate approved path. Other providers, media and two-way content reconciliation remain open.
+- [ ] **R-ANDROID-HISTORY · P1 · #7 · 87% · Needs testing** — Bring the entire available WhatsApp text history from Android to the personal Mac on approved pairing. Show recent conversations first, automatically continue older pages and recover interrupted transfers.
+  - The approved Android exporter has no overall chat or message count cap. It sends pinned and recent chats first, resumes from persisted cursors and refreshes unread counts, pins, favorites, archive choices and late contact names for exported chats without sending text again. Ten synthetic Android packets passed Mac ingestion, restart, repeated-page, append, offline and removal checks across 235 chats. Android metadata tests cover restricted chats and late names. Confirm on paired devices. Media, provider history missing on the phone, protected entries and text above 16 KiB are outside this transfer.
 - [ ] **R-CONNECTION-CONTINUITY · P0 · #2 · 62% · Needs testing** — Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.
   - Approved WhatsApp text history can be paged on the Mac without a phone. Synthetic transfer across restarts verified retry, append, edit, hide and deletion. Direct Mac sessions have independent lifetimes. Still need real offline send and receive, media and bidirectional draft reconciliation.
 - [ ] **R-CONNECTION-NETWORK · P0 · #3 · 91% · Needs testing** — Pair across networks without a Wi-Fi password. Keep any future Wi-Fi sharing separate and off by default.

@@ -15,11 +15,24 @@ import (
 )
 
 // Keep only an ordered list of local conversation row numbers and the most
-// recent two cursors. A committed privacy change invalidates the cursor
+// recent two cursors, plus label hashes for chats already exported.
+// A committed privacy change invalidates the cursor
 // even across process death. No content, grant or credential is copied here.
 const macArchiveSchema = `
 CREATE TABLE IF NOT EXISTS mac_archive_cursor(id INTEGER PRIMARY KEY, state BLOB, stale INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS mac_archive_chats(pos INTEGER PRIMARY KEY, source INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS mac_archive_known(
+ source INTEGER PRIMARY KEY, at INTEGER NOT NULL, label TEXT NOT NULL, rev TEXT NOT NULL, dirty INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS mac_archive_dirty ON mac_archive_known(source) WHERE dirty=1;
+CREATE TRIGGER IF NOT EXISTS mac_metadata AFTER UPDATE OF name,unread,archived,fav ON conversations
+ WHEN OLD.name!=NEW.name OR OLD.unread!=NEW.unread OR OLD.archived!=NEW.archived OR OLD.fav!=NEW.fav
+ BEGIN UPDATE mac_archive_known SET dirty=1 WHERE source=NEW.rowid AND dirty=0; END;
+CREATE TRIGGER IF NOT EXISTS mac_pin_insert AFTER INSERT ON chat_flags WHEN NEW.pinned=1
+ BEGIN UPDATE mac_archive_known SET dirty=1 WHERE source=(SELECT rowid FROM conversations WHERE jid=NEW.jid) AND dirty=0; END;
+CREATE TRIGGER IF NOT EXISTS mac_pin_change AFTER UPDATE OF pinned ON chat_flags WHEN NEW.pinned!=OLD.pinned
+ BEGIN UPDATE mac_archive_known SET dirty=1 WHERE source=(SELECT rowid FROM conversations WHERE jid=NEW.jid) AND dirty=0; END;
+CREATE TRIGGER IF NOT EXISTS mac_pin_delete AFTER DELETE ON chat_flags WHEN OLD.pinned=1
+ BEGIN UPDATE mac_archive_known SET dirty=1 WHERE source=(SELECT rowid FROM conversations WHERE jid=OLD.jid) AND dirty=0; END;
 CREATE TRIGGER IF NOT EXISTS mac_changed AFTER UPDATE OF kind,body,id,jid,ts ON messages
  WHEN OLD.kind='text' OR NEW.kind='text' BEGIN UPDATE mac_archive_cursor SET stale=1 WHERE stale=0; END;
 CREATE TRIGGER IF NOT EXISTS mac_deleted AFTER DELETE ON messages
@@ -37,6 +50,8 @@ type archivePosition struct {
 	Done               bool
 }
 type archiveState struct {
+	Metadata          bool
+	Contacts          uint64
 	Binding, Revision string
 	Floor, Ceiling    int64
 	Prev, Next        archivePosition
@@ -67,7 +82,7 @@ func (e *Engine) macArchive(s *session, owner, device, command string) []byte {
 		return nil
 	}
 	defer tx.Rollback()
-	a, err := loadArchive(tx, binding, progress[0], next, progress[2] == "1")
+	a, err := loadArchive(tx, binding, progress[0], next, progress[2] == "1", s.contactRev.Load())
 	if err != nil {
 		return nil
 	}
@@ -98,7 +113,7 @@ func (e *Engine) macArchive(s *session, owner, device, command string) []byte {
 
 // Rows appended by an incoming history replay can be much older than the
 // visible latest message. Page by stable chat and (ts,id), fence by rowid.
-func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool) (archiveState, error) {
+func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, contacts uint64) (archiveState, error) {
 	var a archiveState
 	var encoded []byte
 	err := tx.QueryRow("SELECT state FROM mac_archive_cursor WHERE id=1 AND stale=0").Scan(&encoded)
@@ -106,17 +121,28 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool) (a
 		return a, err
 	}
 	var ceiling, floor int64
+	var refresh bool
 	if err = tx.QueryRow("SELECT coalesce(max(rowid),0) FROM messages").Scan(&ceiling); err != nil {
 		return a, err
 	}
-	if len(encoded) > 0 && json.Unmarshal(encoded, &a) == nil && a.Binding == binding && a.Revision == revision && ceiling >= a.Ceiling {
+	if len(encoded) > 0 && json.Unmarshal(encoded, &a) == nil && a.Metadata && a.Binding == binding && a.Revision == revision && ceiling >= a.Ceiling {
 		switch {
 		case !done && next == a.Prev.Page:
 			a.Next = a.Prev
 			return a, nil
 		case next == a.Next.Page && done == a.Next.Done:
-			if !done || ceiling == a.Ceiling {
+			if !done {
 				return a, nil
+			}
+			refresh = a.Contacts != contacts
+			if !refresh && ceiling == a.Ceiling {
+				var changed bool
+				if err = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM mac_archive_known WHERE dirty=1)").Scan(&changed); err != nil {
+					return a, err
+				}
+				if !changed {
+					return a, nil
+				}
 			}
 			floor = a.Ceiling
 		}
@@ -126,18 +152,23 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool) (a
 	if _, err = rand.Read(nonce[:]); err != nil {
 		return a, err
 	}
-	a = archiveState{Binding: binding, Revision: hex.EncodeToString(nonce[:]), Floor: floor, Ceiling: ceiling}
+	a = archiveState{Metadata: true, Contacts: contacts, Binding: binding, Revision: hex.EncodeToString(nonce[:]), Floor: floor, Ceiling: ceiling}
 	if _, err = tx.Exec("DELETE FROM mac_archive_chats"); err != nil {
 		return a, err
+	}
+	if floor == 0 {
+		if _, err = tx.Exec("DELETE FROM mac_archive_known"); err != nil {
+			return a, err
+		}
 	}
 	query := `INSERT INTO mac_archive_chats(source) SELECT c.rowid FROM conversations c
  LEFT JOIN chat_flags f ON f.jid=c.jid `
 	if floor > 0 {
-		query += `WHERE c.jid IN (SELECT jid FROM messages WHERE rowid>?1 AND rowid<=?2 AND kind='text') `
+		query += `WHERE c.jid IN (SELECT jid FROM messages WHERE rowid>?1 AND rowid<=?2 AND kind='text') OR c.rowid IN (SELECT source FROM mac_archive_known WHERE dirty=1 OR ?3) `
 	}
 	query += `ORDER BY coalesce(f.pinned,0) DESC,c.archived,(c.unread>0) DESC,c.ts DESC,c.jid`
 	if floor > 0 {
-		_, err = tx.Exec(query, floor, ceiling)
+		_, err = tx.Exec(query, floor, ceiling, refresh)
 	} else {
 		_, err = tx.Exec(query)
 	}
@@ -157,8 +188,8 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string) ([]byte, er
 		}
 	}
 	used := 256
-	lookup, err := tx.Prepare(`SELECT i.pos,c.jid,coalesce(f.pinned,0),c.archived,c.fav,c.unread,` + contactSQL("c.jid", "c.name") + `
- FROM mac_archive_chats i JOIN conversations c ON c.rowid=i.source LEFT JOIN chat_flags f ON f.jid=c.jid
+	lookup, err := tx.Prepare(`SELECT i.pos,i.source,coalesce(k.at,0),coalesce(k.label,''),coalesce(k.rev,''),coalesce(k.dirty,0),c.jid,coalesce(f.pinned,0),c.archived,c.fav,c.unread,` + contactSQL("c.jid", "c.name") + `
+ FROM mac_archive_chats i JOIN conversations c ON c.rowid=i.source LEFT JOIN mac_archive_known k ON k.source=i.source LEFT JOIN chat_flags f ON f.jid=c.jid
  WHERE i.pos>?2 ORDER BY i.pos LIMIT 1`)
 	if err != nil {
 		return nil, err
@@ -176,8 +207,10 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string) ([]byte, er
 	defer query.Close()
 	for scanned := 0; scanned < 200; scanned++ {
 		var c snapshotChat
-		var pos int64
-		err = lookup.QueryRow(device, n.Chat).Scan(&pos, &c.jid, &c.Pinned, &c.Archived, &c.Fav, &c.Unread, &c.Name)
+		var pos, source, at int64
+		var label, sent string
+		var dirty bool
+		err = lookup.QueryRow(device, n.Chat).Scan(&pos, &source, &at, &label, &sent, &dirty, &c.jid, &c.Pinned, &c.Archived, &c.Fav, &c.Unread, &c.Name)
 		if err == sql.ErrNoRows {
 			n.Done = true
 			break
@@ -192,11 +225,29 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string) ([]byte, er
 		if n.Before == 0 {
 			n.Before = 253402300800
 		}
-		partial, err := a.readChat(query, &c, device, &used)
+		partial := false
+		if a.Floor != a.Ceiling {
+			partial, err = a.readChat(query, &c, device, &used)
+		}
 		if err != nil {
 			return nil, err
 		}
-		if len(c.Messages) > 0 {
+		// Only a chat with a previously copied eligible message may be
+		// refreshed without content. Keep this revision replayable until ack.
+		hash := snapshotID(c.Name)
+		if !partial && len(c.Messages) == 0 && a.Floor > 0 && at > 0 && (dirty || hash != label || sent == a.Revision) {
+			c.At, c.Messages = at, []json.RawMessage{}
+			header, _ := json.Marshal(c)
+			if used+len(header)+1 > snapshotLimit {
+				break
+			}
+			used += len(header) + 1
+		}
+		if c.Messages != nil {
+			_, err = tx.Exec("INSERT OR REPLACE INTO mac_archive_known(source,at,label,rev) VALUES(?,?,?,?)", source, max(at, c.At), hash, a.Revision)
+			if err != nil {
+				return nil, err
+			}
 			slices.Reverse(c.Messages)
 			chats = append(chats, c)
 		}

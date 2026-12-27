@@ -1,5 +1,21 @@
 [
   {
+    "version": 340,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "עדכון מצב קריאה, שמות ונעיצות במק בלי להעתיק שוב את תוכן השיחות"
+      ],
+      "en": [
+        "Refresh names, unread counts and pins on Mac without copying chats again"
+      ]
+    }
+  },
+  {
     "version": 339,
     "stage": "development",
     "title": {

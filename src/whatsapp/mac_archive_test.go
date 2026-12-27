@@ -140,3 +140,68 @@ func TestMacArchiveLargeRows(t *testing.T) {
 		t.Fatal("expected all escaped messages")
 	}
 }
+
+func TestMacArchiveMetadata(t *testing.T) {
+	e, s := local(t)
+	self := types.NewJID("222", types.DefaultUserServer)
+	s.client.Store.ID = &self
+	s.linked = true
+	owner, _ := s.friendAccount()
+	prefix := "archive/" + owner + "/" + strings.Repeat("a", 64) + "/" + snapshotTestGrant + "/"
+	cursor := "- 0 0"
+	run := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := s.db.Exec(sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(`INSERT INTO whatsmeow_device(jid,registration_id,noise_key,identity_key,signed_pre_key,signed_pre_key_id,signed_pre_key_sig,adv_key,adv_details,adv_account_sig,adv_account_sig_key,adv_device_sig)
+ VALUES(?,1,zeroblob(32),zeroblob(32),zeroblob(32),1,zeroblob(64),zeroblob(32),zeroblob(32),zeroblob(64),zeroblob(32),zeroblob(64))`, self.String())
+	run(`INSERT INTO conversations(jid,name,ts,unread) VALUES('77@lid','Sample',100,2),('111@g.us','OMIT',200,4);
+ INSERT INTO messages(jid,id,ts,mine,sender,body,kind) VALUES('77@lid','a',100,0,'','one','text'),('111@g.us','b',200,0,'','OMIT','masked');`)
+	read := func(initial bool) snapshotChat {
+		t.Helper()
+		h, b, ok := bytes.Cut(e.MacSnapshot([]byte(prefix+cursor)), []byte("\n"))
+		var p historyPage
+		if !ok || json.Unmarshal(b, &p) != nil || !p.Last || p.Append == initial || p.Reset != initial || len(p.Chats) != 1 || bytes.Contains(b, []byte("OMIT")) {
+			t.Fatal("metadata packet")
+		}
+		c := p.Chats[0]
+		if c.At != 100000 || (!initial && (c.Messages == nil || len(c.Messages) != 0)) {
+			t.Fatal("metadata retransmitted text or reset timestamp")
+		}
+		cursor = string(h)
+		return c
+	}
+	current := func() {
+		t.Helper()
+		if string(e.MacSnapshot([]byte(prefix+cursor))) != "current" {
+			t.Fatal("unexpected change")
+		}
+	}
+	if read(true).Unread != 2 {
+		t.Fatal("initial unread")
+	}
+	run("UPDATE conversations SET unread=1,name='OMIT CHANGED' WHERE jid='111@g.us'")
+	current()
+	run("UPDATE conversations SET unread=0,archived=1,fav=1 WHERE jid='77@lid'")
+	updated := read(false)
+	if updated.Unread != 0 || !updated.Archived || !updated.Fav {
+		t.Fatal("inbox flags")
+	}
+	current()
+	run("INSERT INTO chat_flags(jid,pinned) VALUES('77@lid',1)")
+	if !read(false).Pinned {
+		t.Fatal("pin")
+	}
+	run("UPDATE chat_flags SET pinned=0")
+	if read(false).Pinned {
+		t.Fatal("unpin")
+	}
+	run("INSERT INTO whatsmeow_contacts(our_jid,their_jid,full_name) VALUES(?,'77@lid','משפחה 🪴')", self.String())
+	s.contactRev.Add(1)
+	if read(false).Name != "משפחה 🪴" {
+		t.Fatal("late name")
+	}
+	current()
+}
