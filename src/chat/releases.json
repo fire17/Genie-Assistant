@@ -1,5 +1,21 @@
 [
   {
+    "version": 349,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בזמן סנכרון טקסטים עם מק תומך, ג׳יני סופרת כמה הודעות ניתן להעביר אחרי שהשיחות האחרונות כבר נשלחו."
+      ],
+      "en": [
+        "See how many WhatsApp texts can sync on a compatible Mac. Recent conversations arrive first."
+      ]
+    }
+  },
+  {
     "version": 348,
     "stage": "development",
     "title": {

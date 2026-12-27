@@ -14,7 +14,8 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     private int pages,probes,snapshots,reads,revision=1;
     private boolean changeDuringRead,stopDuringRead,revoked,conflict;
     private long now=1000;
-    private int probeFailure;
+    private int probeFailure,featureProbes,plainProbes;
+    private boolean oldMac,cancelNegotiation;
 
     private MacHistoryTransferTest()throws Exception{
         wire=new MacWire("genie-mac://connect/v2/"+"1".repeat(64),MacWire.newKey());
@@ -28,7 +29,7 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         if(!op.startsWith("archive/")){reads++;return bytes("{}");}
         if(changeDuringRead)revision++;
         if(stopDuringRead)active=false;
-        check(!recentOnly&&op.equals("archive/"+owner+"/"+wire.snapshotScope+"/"+grant+"/"+cursor));
+        check(!recentOnly&&op.equals("archive/"+owner+"/"+wire.snapshotScope+"/"+grant+"/"+cursor+(oldMac?"":"/total")));
         if(pages==3)return bytes("current");
         return bytes(generation+" "+(pages+1)+(pages==2?" 1":" 0")+"\n{}");
     }
@@ -41,7 +42,13 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
             return bytes(pages==0?"204\n":"200\n"+cursor);
         }
         check(path.equals("archive"));
-        if(body.length==0){
+        boolean feature=new String(body,StandardCharsets.UTF_8).equals("{\"v\":1,\"feature\":\"total\"}");
+        if(feature||body.length==0){
+            if(feature){
+                featureProbes++;
+                if(cancelNegotiation)active=false;
+                if(oldMac)return bytes("400\n");
+            }else plainProbes++;
             if(probeFailure<0)throw new IOException();
             if(probeFailure>0)return bytes(probeFailure+"\n");
             return bytes(recentOnly?"412\n":"200\n"+grant);
@@ -62,7 +69,18 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     }
     public static void main(String[] args)throws Exception{
         MacHistoryTransferTest f=new MacHistoryTransferTest();
-        check(f.advance()==PROGRESS&&f.sender.confirmed==1);
+        f.oldMac=true;
+        check(f.advance()==PROGRESS&&f.featureProbes==1&&f.plainProbes==1);
+        f.now=30000;
+        check(f.advance()==PROGRESS&&f.featureProbes==1&&f.plainProbes==2);
+        f.now=90000;
+        f.oldMac=false;
+        check(f.advance()==READY&&f.featureProbes==2&&f.plainProbes==2);
+        f=new MacHistoryTransferTest();
+        f.oldMac=f.cancelNegotiation=true;
+        check(f.advance()==CANCELLED&&f.plainProbes==0&&f.pages==0);
+        f=new MacHistoryTransferTest();
+        check(f.advance()==PROGRESS&&f.sender.confirmed==1&&f.featureProbes==1&&f.plainProbes==0);
         f.conflict=true;
         check(f.advance()==RETRY&&f.sender.stage==MacInboxTransfer.Stage.SEND&&f.sender.reply==409&&f.sender.confirmed==1);
         f.conflict=false;

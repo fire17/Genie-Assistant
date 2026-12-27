@@ -5266,6 +5266,14 @@
               "note": "A physical transfer previously persisted through Mac relaunch. The revised Android sender uses the archive directly with a recent-only fallback. An isolated sample showed 64 chats in the first page and delivered live incoming and outgoing text on the next page. All 1,505 eligible texts arrived once across interrupted acknowledgements. Warm returns resume without waiting for photo polling. Android’s linked Mac panel shows confirmed pages, retry stage and delay. Isolated checks covered 76,801 distinct texts across 98 pages, interrupted acknowledgements, grant rechecks, conflict recovery, metadata, removals and re-pair reset. Verify warm return, first-screen latency and full convergence on devices. Limited to eligible local text up to 16 KiB per message. Background support remains separate."
             },
             {
+              "id": "R-MAC-TEXT-TOTAL",
+              "request": "Report the exact total of transferable WhatsApp texts to the paired Mac alongside unique messages received, so remaining work is visible without delaying the first conversations.",
+              "progress": 100,
+              "quality": "test",
+              "priority": 0,
+              "note": "The approved Android sender counts eligible texts in bounded slices after the first page. The Mac persists exact totals with each page. Unknown totals stay absent, and only the final page signals completion. Legacy pairs keep their previous wire format. An isolated transfer of 76,801 messages over 98 pages covered interruption and live arrivals. Checks included hidden and restricted content, incremental updates, reset, restart, replay and consent withdrawal. Verify physical display and timing on a large account."
+            },
+            {
               "id": "R-ANDROID-BACKFILL",
               "request": "Optionally continue an active transfer of WhatsApp history to an approved personal Mac after leaving Android Genie. Preserve existing foreground-only choices and protect privacy, data and battery.",
               "progress": 86,

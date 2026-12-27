@@ -134,10 +134,21 @@ func (s *session) snapshotRows(ctx context.Context, device, owner string) ([]sna
 	return chats, rows.Err()
 }
 
-func (c *snapshotChat) message(id string, sec int64, mine bool, body, sender string) []byte {
+// The transfer and its count use exactly the same visibility predicates.
+const snapshotTextSQL = `m.kind='text' AND length(CAST(m.body AS BLOB)) BETWEEN 1 AND 16384
+ AND NOT EXISTS(SELECT 1 FROM post_flags f WHERE f.jid=m.jid AND f.id=m.id AND f.hidden=1)`
+
+func snapshotTextEligible(id string, sec int64, body string) bool {
 	if sec <= 0 || sec > 253402300799 || id == "" || !utf8.ValidString(body) || strings.TrimSpace(body) == "" ||
 		strings.Contains(body, "GCF1.") || strings.Contains(body, "GENIE-ASSISTANT") ||
 		strings.IndexFunc(body, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' }) >= 0 {
+		return false
+	}
+	return true
+}
+
+func (c *snapshotChat) message(id string, sec int64, mine bool, body, sender string) []byte {
+	if !snapshotTextEligible(id, sec, body) {
 		return nil
 	}
 	item := object{"id": snapshotID(c.ID + ":" + id), "at": sec * 1000, "mine": mine, "text": body}
@@ -191,8 +202,7 @@ func (s *session) snapshotPacket(ctx context.Context, device, owner, grant strin
 	q, err := s.db.PrepareContext(ctx, `SELECT m.id,m.ts,m.mine,m.body,coalesce(`+contactSQL("p.peer", "m.sender")+`,'')
  FROM (SELECT id,jid,ts,mine,sender,body,kind FROM messages WHERE jid=?2 ORDER BY ts DESC,id DESC LIMIT ?3) m
  LEFT JOIN message_peers p ON p.jid=m.jid AND p.id=m.id
- WHERE m.kind='text' AND length(CAST(m.body AS BLOB)) BETWEEN 1 AND 16384
- AND NOT EXISTS(SELECT 1 FROM post_flags f WHERE f.jid=m.jid AND f.id=m.id AND f.hidden=1)
+ WHERE `+snapshotTextSQL+`
  ORDER BY m.ts DESC,m.id DESC`)
 	if err != nil {
 		return nil, err

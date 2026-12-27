@@ -10,9 +10,14 @@ import (
 	"net/http"
 )
 
+// Old receivers reject unknown JSON fields. A read-only feature probe
+// returns the existing grant only to a phone already approved for history.
+const archiveTotalsProbe = `{"v":1,"feature":"total"}`
+
 type archivePage struct {
 	Grant, Revision     string
 	Page                int64
+	Total               *int64
 	Last, Reset, Append bool
 	Chats               []archiveChat
 }
@@ -43,14 +48,14 @@ func parseArchive(raw []byte) (*archivePage, bool) {
 	}
 	s := snapshotJSON{json.NewDecoder(bytes.NewReader(raw))}
 	s.UseNumber()
-	ok := s.object(6, "reset append", func(key string) bool {
+	ok := s.object(6, "reset append total", func(key string) bool {
 		switch key {
 		case "v":
 			return s.next() == json.Number("1")
 		case "grant", "revision":
 			id, _ := s.next().(string)
 			return deviceID.MatchString(id)
-		case "page":
+		case "page", "total":
 			return s.integer(1<<53 - 1)
 		case "last", "reset", "append":
 			_, ok := s.next().(bool)
@@ -114,7 +119,11 @@ func (m *mailbox) syncArchive(w http.ResponseWriter, r *http.Request, digest str
 	switch {
 	case m.archive != a || m.state.DeviceHash != digest || !m.hasArchive():
 		w.WriteHeader(412)
-	case e != nil || !ok || int64(len(raw)) != r.ContentLength:
+	case e != nil || int64(len(raw)) != r.ContentLength:
+		w.WriteHeader(400)
+	case string(raw) == archiveTotalsProbe:
+		io.WriteString(w, m.state.SnapshotGrant)
+	case !ok:
 		w.WriteHeader(400)
 	case page.Grant != m.state.SnapshotGrant:
 		w.WriteHeader(412)
@@ -146,4 +155,11 @@ func (a *phoneArchive) status(reply dict) {
 	reply["archiveCount"] = s.Chats
 	reply["archiveMessages"] = s.Messages
 	reply["archiveComplete"] = s.Complete
+	if s.Complete {
+		// The committed unique row count is authoritative, even with an
+		// older phone or an archive that fitted in the first page.
+		reply["archiveTotal"] = s.Messages
+	} else if s.Total != nil && *s.Total >= s.Messages {
+		reply["archiveTotal"] = *s.Total
+	}
 }

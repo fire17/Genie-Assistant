@@ -46,6 +46,8 @@ CREATE TRIGGER IF NOT EXISTS mac_hidden_insert AFTER INSERT ON post_flags
  WHEN NEW.hidden=1 BEGIN UPDATE mac_archive_cursor SET stale=1 WHERE stale=0; END;
 CREATE TRIGGER IF NOT EXISTS mac_hidden_update AFTER UPDATE OF hidden ON post_flags
  WHEN OLD.hidden!=NEW.hidden BEGIN UPDATE mac_archive_cursor SET stale=1 WHERE stale=0; END;
+CREATE TRIGGER IF NOT EXISTS mac_hidden_delete AFTER DELETE ON post_flags
+ WHEN OLD.hidden=1 BEGIN UPDATE mac_archive_cursor SET stale=1 WHERE stale=0; END;
 CREATE TRIGGER IF NOT EXISTS mac_removed AFTER DELETE ON conversations
  BEGIN UPDATE mac_archive_cursor SET stale=1 WHERE stale=0; END;`
 
@@ -65,6 +67,8 @@ type archiveState struct {
 	Contacts          uint64
 	Binding, Revision string
 	Floor, Ceiling    int64
+	Counted, Eligible int64
+	replay            bool
 	Prev, Next        archivePosition
 }
 
@@ -73,6 +77,7 @@ var archiveKey = regexp.MustCompile(`^[a-f0-9]{64}$`)
 // Native wrapper receives "<revision> <next> <done>\n<packet>". Only
 // <packet> can leave the phone. An empty result signals a retry.
 func (e *Engine) macArchive(s *session, owner, device, command string) []byte {
+	command, totals := strings.CutSuffix(command, "/total")
 	parts := strings.Split(command, "/")
 	if len(parts) != 5 || parts[1] != owner || !archiveKey.MatchString(parts[2]) || !snapshotGrant.MatchString(parts[3]) {
 		return nil
@@ -100,7 +105,7 @@ func (e *Engine) macArchive(s *session, owner, device, command string) []byte {
 	if a.Next.Done {
 		return []byte("current")
 	}
-	packet, err := a.page(tx, device, owner, parts[3])
+	packet, err := a.page(tx, device, owner, parts[3], totals)
 	if err != nil || len(packet) > snapshotLimit {
 		return nil
 	}
@@ -140,6 +145,7 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, co
 		switch {
 		case !done && next == a.Prev.Page:
 			a.Next = a.Prev
+			a.replay = true
 			// Only an old sender may have advanced its cursor before this upgrade.
 			if !a.Queued {
 				err = a.resume(tx, a.Ceiling)
@@ -171,7 +177,11 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, co
 	if _, err = rand.Read(nonce[:]); err != nil {
 		return a, err
 	}
+	counted, eligible := a.Counted, a.Eligible
 	a = archiveState{Queued: true, Metadata: true, Contacts: contacts, Binding: binding, Revision: hex.EncodeToString(nonce[:]), Floor: floor, Ceiling: ceiling}
+	if floor > 0 {
+		a.Counted, a.Eligible = counted, eligible
+	}
 	if _, err = tx.Exec("DELETE FROM mac_archive_chats; DELETE FROM mac_archive_queue"); err != nil {
 		return a, err
 	}
@@ -246,7 +256,52 @@ func (a *archiveState) resume(tx *sql.Tx, ceiling int64) error {
 	return nil
 }
 
-func (a *archiveState) page(tx *sql.Tx, device, owner, grant string) ([]byte, error) {
+// Count after the first visible page, in bounded rowid slices under the
+// same snapshot as the outgoing packet. The watermark and count commit
+// with its resume cursor. New arrivals extend the range, privacy resets
+// invalidate it. A count is never estimated or used as a completion signal.
+func (a *archiveState) countText(tx *sql.Tx) {
+	const chunk = 8192
+	until := a.Counted + min(a.Ceiling-a.Counted, int64(chunk))
+	eligible := a.Eligible
+	rows, err := tx.Query(`SELECT m.rowid,m.jid,m.id,m.ts,m.body FROM messages m NOT INDEXED
+ WHERE m.rowid>?1 AND m.rowid<=?2 AND m.ts>0 AND m.ts<=253402300799 AND m.id!=''
+ AND `+snapshotTextSQL+`
+ AND EXISTS(SELECT 1 FROM conversations c WHERE c.jid=m.jid)
+ ORDER BY m.rowid`, a.Counted, until)
+	if err != nil {
+		return
+	}
+	defer rows.Close()
+	deadline := time.Now().Add(20 * time.Millisecond)
+	var jid string
+	var linked bool
+	for i := 1; rows.Next(); i++ {
+		var row, sec int64
+		var chat, id, text string
+		if err = rows.Scan(&row, &chat, &id, &sec, &text); err != nil {
+			return
+		}
+		if chat != jid {
+			jid, linked = chat, snapshotJID.MatchString(chat)
+		}
+		if linked && snapshotTextEligible(id, sec, text) {
+			eligible++
+		}
+		if i%128 == 0 && time.Now().After(deadline) {
+			until = row
+			break
+		}
+	}
+	if err = rows.Err(); err != nil {
+		return
+	}
+	// Commit only a successful scan. An unavailable count must never
+	// abort a valid page or expose a partial result.
+	a.Counted, a.Eligible = until, eligible
+}
+
+func (a *archiveState) page(tx *sql.Tx, device, owner, grant string, totals bool) ([]byte, error) {
 	a.Prev = a.Next
 	n := &a.Next
 	chats := []snapshotChat{}
@@ -304,8 +359,7 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string) ([]byte, er
 	chatQuery := `SELECT m.id,m.ts,m.mine,m.body,coalesce(` + contactSQL("p.peer", "m.sender") + `,'')
  FROM messages m LEFT JOIN message_peers p ON p.jid=m.jid AND p.id=m.id
  WHERE m.jid=?2 AND (m.ts,m.id)<(?3,?4) AND m.rowid>?5 AND m.rowid<=?6
- AND m.kind='text' AND length(CAST(m.body AS BLOB)) BETWEEN 1 AND 16384
- AND NOT EXISTS(SELECT 1 FROM post_flags f WHERE f.jid=m.jid AND f.id=m.id AND f.hidden=1)
+ AND ` + snapshotTextSQL + `
  ORDER BY m.ts DESC,m.id DESC LIMIT ?7`
 	query, err := tx.Prepare(chatQuery)
 	if err != nil {
@@ -380,6 +434,14 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string) ([]byte, er
 			}
 		}
 		a.Moves = append(a.Moves, move)
+	}
+	if totals && (n.Page > 0 || a.Floor > 0) {
+		if !a.replay && a.Counted < a.Ceiling && !n.Done {
+			a.countText(tx)
+		}
+		if a.Counted == a.Ceiling {
+			packet["total"] = a.Eligible
+		}
 	}
 	n.Page++
 	packet["chats"], packet["last"] = chats, n.Done

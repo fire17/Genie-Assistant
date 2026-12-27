@@ -24,6 +24,7 @@ import (
 type archiveState struct {
 	Source, Rev, ListRev, Epoch           string
 	Next, At, Chats, Messages, Generation int64
+	Total                                 *int64 `json:",omitempty"`
 	Complete, Append, Reset               bool
 }
 type archiveHeader struct {
@@ -231,6 +232,9 @@ func (a *phoneArchive) ingest(page *archivePage, raw []byte) int {
 			*count -= n
 		}
 	}
+	// Each page describes the current source range. If it has grown
+	// beyond a partial count, never present the earlier total as current.
+	s.Total = page.Total
 	s.Rev, s.Next, s.Complete, s.At = snapshotID(), page.Page+1, page.Last, time.Now().UnixMilli()
 	rebuild := fresh && !s.Append || prune
 	if rebuild || len(changes.headers) > 0 || s.ListRev == "" {

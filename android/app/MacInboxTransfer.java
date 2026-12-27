@@ -26,6 +26,9 @@ final class MacInboxTransfer {
     MacInboxTransfer(boolean archive){this.archive=archive;}
     interface Source {byte[] read(byte[] input);}
     private static final byte[] EMPTY=new byte[0];
+    private static final byte[] TOTALS="{\"v\":1,\"feature\":\"total\"}".getBytes(StandardCharsets.US_ASCII);
+    private boolean totals;
+    private long legacyUntil;
     private String acknowledged="",lastGrant="";
     private long recheck,archiveCheck;
     private String progress,archiveGrant,archiveScope,archiveOwner;
@@ -93,7 +96,18 @@ final class MacInboxTransfer {
         if(!continuation&&(progress==null||now>=archiveCheck)){
             begin(Stage.GRANT);
             MacWire.Reply probe;
-            try{probe=target.send("archive",EMPTY,null);}
+            boolean legacy=now<legacyUntil;
+            try{
+                // New Macs answer with the existing grant. Older versions
+                // reject this probe and must receive the original payload.
+                probe=target.send("archive",legacy?EMPTY:TOTALS,null);
+                if(!legacy&&probe.status==400){
+                    if(!active.getAsBoolean())return Status.CANCELLED;
+                    legacy=true;
+                    legacyUntil=now+60000; // discover a Mac update without re-pairing
+                    probe=target.send("archive",EMPTY,null);
+                }
+            }
             catch(IOException unavailable){
                 // Never start a second transfer on a transient failure of
                 // an already negotiated archive (including its timed check).
@@ -117,6 +131,7 @@ final class MacInboxTransfer {
             if(saved.status==204)position(FIRST);
             else if(saved.status==200&&saved.text().matches(CURSOR))position(saved.text());
             else return Status.RETRY;
+            totals=!legacy;
             archiveGrant=grant;
             archiveScope=target.snapshotScope;
             archiveOwner=owner;
@@ -126,7 +141,7 @@ final class MacInboxTransfer {
         String before=stamp(source);
         if(before.isEmpty())return Status.RETRY;
         if(!before.startsWith(owner+":"))return Status.CHANGED;
-        String request="archive/"+owner+"/"+target.snapshotScope+"/"+archiveGrant+"/"+progress;
+        String request="archive/"+owner+"/"+target.snapshotScope+"/"+archiveGrant+"/"+progress+(totals?"/total":"");
         byte[] packet=source.read(request.getBytes(StandardCharsets.US_ASCII));
         if(!active.getAsBoolean()||!before.equals(stamp(source)))return Status.CANCELLED;
         if(packet==null||packet.length==0)return Status.RETRY;
