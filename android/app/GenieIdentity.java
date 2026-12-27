@@ -34,11 +34,15 @@ final class GenieIdentity {
         if(text.indexOf('\n')!=32)throw new IOException();
         return new GenieIdentity(text.substring(0,32),text.substring(33));
     }
-    static synchronized void create(Context c,String name)throws Exception{
+    static GenieIdentity propose(String name)throws IOException{
         byte[] id=new byte[16];
         new SecureRandom().nextBytes(id);
+        return new GenieIdentity(MacWire.hex(id),name);
+    }
+    static synchronized void create(Context c,String name)throws Exception{
         if(read(c)!=null||MacAccount.enabled())throw new IOException();
-        keep(c,MacWire.hex(id),name);
+        GenieIdentity next=propose(name);
+        keep(c,next.id,next.name);
     }
     static synchronized void keep(Context c,String id,String name)throws Exception{
         GenieIdentity previous=read(c);

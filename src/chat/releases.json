@@ -1,5 +1,21 @@
 [
   {
+    "version": 341,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בצימוד ראשון למק ללא פרופיל אפשר לסנכרן את השם וסידור התיבה במסך אישור הספרות. סנכרון היסטוריית WhatsApp נשאר בחירה נפרדת."
+      ],
+      "en": [
+        "Sync your Genie name and inbox layout when confirming a new personal Mac with no profile. WhatsApp history stays a separate choice."
+      ]
+    }
+  },
+  {
     "version": 340,
     "stage": "development",
     "title": {

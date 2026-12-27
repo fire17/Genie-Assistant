@@ -28,9 +28,10 @@ public class MacPairActivity extends Activity {
     private boolean extra;
     private ProgressBar progress;
     private TextView phoneLabel;
-    private CheckBox copy;
-    private TextView scope;
-    private boolean include,choiceOffered;
+    private CheckBox copy,profile;
+    private TextView scope,profileScope;
+    private boolean include,choiceOffered,profileOffered,includeProfile;
+    private MacPersonal personal;
     private String phoneOwner="";
     private MacPairApproval approval;
     private boolean waiting;
@@ -99,8 +100,9 @@ public class MacPairActivity extends Activity {
             }
             info.setText(l("This phone already has a Mac link. Unlinking stops transfers here. Remove this phone on the Mac as well if it is offline.","הטלפון כבר מקושר. ניתוק עוצר את ההעברה כאן. אם המק לא זמין, הסירו את הטלפון גם שם."));
             label(panel,l("Genie account","חשבון Genie"),20,Color.WHITE);
-            label(panel,l("To sync your name, channel order, Main and unread dots, enable sync on the Mac too. Existing Mac choices win simultaneous changes. These settings don’t copy messages or passwords.","הפעילו סנכרון גם במק כדי לסנכרן שם, סדר ערוצים, תצוגה בראשי ונקודות חיווי. בהתנגשות עדיפה הבחירה במק. סנכרון ההגדרות אינו מעתיק הודעות או סיסמאות."),15,0xffd3d8ed);
             boolean enabled=MacAccount.enabled();
+            label(panel,enabled?l("Profile and layout sync is on. If edits overlap, Mac choices win. No passwords or chat content are shared by this setting.","סנכרון הפרופיל וסידור התיבה פעיל. בהתנגשות עדיפה הבחירה במק. הגדרה זו אינה מעבירה סיסמאות או תוכן שיחות."):
+                l("To sync your name, channel order, Main and unread dots, enable sync on the Mac too.","הפעילו סנכרון גם במק כדי לסנכרן שם, סדר ערוצים, תצוגה בראשי ונקודות חיווי."),15,0xffd3d8ed);
             if(enabled&&!MacAccount.identifier().isEmpty()){
                 label(panel,"Genie · "+MacAccount.identifier().substring(0,8),15,0xff95f5e4);
                 name.setVisibility(View.VISIBLE);name.setText(MacAccount.name());
@@ -116,7 +118,7 @@ public class MacPairActivity extends Activity {
             }else if(enabled)label(panel,l("Waiting for Mac approval","ממתין לאישור במק"),15,0xff95f5e4);
             TextView toggle=label(panel,enabled?l("Stop account sync","הפסקת סנכרון החשבון"):l("Sync account","סנכרון החשבון"),17,0xff95f5e4);
             toggle.setFilterTouchesWhenObscured(true);
-            toggle.setOnClickListener(v->{if(enabled){MacAccount.clear(this);finish();}else saveAccount(target,null);});
+            toggle.setOnClickListener(v->{if(enabled){MacAccount.rememberOptOut(this);MacAccount.clear(this);finish();}else saveAccount(target,null);});
             MacInbox.controls(this,panel,target);
             unlink(target);return;
         }
@@ -143,16 +145,10 @@ public class MacPairActivity extends Activity {
         progress.setVisibility(View.GONE);
         panel.addView(progress,panel.indexOfChild(code),new LinearLayout.LayoutParams(dp(32),dp(32)));
         if(!extra){
-            copy=new CheckBox(this);
-            copy.setText(l("Sync WhatsApp with my Mac","סנכרון WhatsApp עם המק שלי"));
-            copy.setTextSize(16);copy.setTextColor(0xff95f5e4);copy.setMinHeight(dp(48));
-            copy.setFilterTouchesWhenObscured(true);
-            copy.setOnCheckedChangeListener((button,checked)->updateAction());
-            copy.setVisibility(View.GONE);
-            panel.addView(copy,panel.indexOfChild(action),new LinearLayout.LayoutParams(-1,-2));
-            scope=new TextView(this);scope.setTextSize(14);scope.setTextColor(0xffd3d8ed);
-            scope.setPadding(0,0,0,dp(16));scope.setVisibility(View.GONE);
-            panel.addView(scope,panel.indexOfChild(action),new LinearLayout.LayoutParams(-1,-2));
+            profile=option(panel,l("Sync Genie profile & layout","סנכרון פרופיל Genie וסידור התיבה"));
+            profileScope=explanation(panel);
+            copy=option(panel,l("Sync WhatsApp with my Mac","סנכרון WhatsApp עם המק שלי"));
+            scope=explanation(panel);
         }
         name.setHint("Android");
         name.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
@@ -164,6 +160,22 @@ public class MacPairActivity extends Activity {
         action.setText(l("Compare codes","השוואת קודים"));action.setOnClickListener(v->step());
         // Only a deliberate paste in non-exported settings can skip the first tap.
         if(this instanceof Settings&&state==null)step();
+    }
+    private CheckBox option(LinearLayout panel,String title){
+        CheckBox option=new CheckBox(this);
+        option.setText(title);
+        option.setTextSize(16);option.setTextColor(0xff95f5e4);option.setMinHeight(dp(48));
+        option.setFilterTouchesWhenObscured(true);option.setSaveEnabled(false);
+        option.setOnCheckedChangeListener((button,checked)->updateAction());
+        option.setVisibility(View.GONE);
+        panel.addView(option,panel.indexOfChild(action),new LinearLayout.LayoutParams(-1,-2));
+        return option;
+    }
+    private TextView explanation(LinearLayout panel){
+        TextView text=new TextView(this);text.setTextSize(14);text.setTextColor(0xffd3d8ed);
+        text.setPadding(0,0,0,dp(10));text.setVisibility(View.GONE);
+        panel.addView(text,panel.indexOfChild(action),new LinearLayout.LayoutParams(-1,-2));
+        return text;
     }
     private void unlink(MacWire target){
         action.setText(l("Unlink ","ניתוק ")+MacDirectory.primaryTitle(target));
@@ -284,7 +296,10 @@ public class MacPairActivity extends Activity {
         progress.setVisibility(active?View.VISIBLE:View.GONE);
         action.setEnabled(!active);
         name.setEnabled(!active);
-        if(copy!=null)copy.setEnabled(!active&&MacInbox.unlocked(this));
+        if(copy!=null){
+            boolean open=!active&&MacInbox.unlocked(this);
+            copy.setEnabled(open);profile.setEnabled(open&&personal!=null);
+        }
         action.setAlpha(active?.78f:1f);
     }
     private void step(){
@@ -295,7 +310,8 @@ public class MacPairActivity extends Activity {
             catch(IllegalArgumentException e){
                 name.requestFocus();name.setError(l("Enter a short name without an email address","יש להזין שם קצר ללא כתובת דוא״ל"));return;
             }
-            include=copy!=null&&copy.isEnabled()&&copy.isChecked()&&copy.getVisibility()==View.VISIBLE;
+            include=selected(copy);
+            includeProfile=personal!=null&&selected(profile);
             getSystemService(InputMethodManager.class).hideSoftInputFromWindow(name.getWindowToken(),0);
             name.clearFocus();
         }
@@ -309,21 +325,39 @@ public class MacPairActivity extends Activity {
         if(isFinishing()||isDestroyed())return;
         busy(false);
         phoneLabel.setVisibility(View.GONE);name.setVisibility(View.GONE);code.setVisibility(View.GONE);
-        if(copy!=null){copy.setVisibility(View.GONE);scope.setVisibility(View.GONE);}
+        if(copy!=null){
+            personal=null;
+            copy.setVisibility(View.GONE);scope.setVisibility(View.GONE);
+            profile.setVisibility(View.GONE);profileScope.setVisibility(View.GONE);
+        }
         info.setText(l("Linking stopped. Compare again or scan a new code if it expired.","הצימוד נעצר. השוו שוב או סרקו קוד חדש אם פג תוקפו."));
         action.setText(l("Compare again","השוואה חוזרת"));
     }
+    private boolean selected(CheckBox option){
+        return option!=null&&option.isChecked()&&option.isEnabled()&&option.getVisibility()==View.VISIBLE;
+    }
     private void updateAction(){
-        action.setText(copy!=null&&copy.isChecked()?l("Digits match · Link and sync","הספרות תואמות · צימוד וסנכרון"):
+        action.setText(selected(copy)||selected(profile)?l("Digits match · Link and sync","הספרות תואמות · צימוד וסנכרון"):
             l("Digits match · Link","הספרות תואמות · צימוד"));
     }
-    private void showDigits(String digits){
+    private void showDigits(String digits,MacPersonal prepared){
         if(isFinishing()||isDestroyed())return;
         code.setText(digits);code.setVisibility(View.VISIBLE);
         info.setText(l("Check both screens and confirm in either order. Linked devices see your phone label and service status.","השוו את הספרות ואשרו בכל סדר. מכשירים מקושרים יראו את שם הטלפון וזמינות השירותים."));
         if(copy!=null){
             phoneOwner=MacInbox.owner(this);
             boolean open=MacInbox.unlocked(this);
+            personal=open?prepared:null;
+            if(personal!=null){
+                if(!profileOffered)profile.setChecked(personal.defaultOn);
+                profileOffered=true;
+                profile.setVisibility(View.VISIBLE);
+                String account=personal.creating()?
+                    l("If your Mac has no profile, create a Genie ID on both devices using this phone’s label.","אם במק אין פרופיל, ייווצר מזהה Genie בשני המכשירים עם שם הטלפון הזה."):
+                    l("Copy this phone’s Genie ID and name only to a Mac with no profile.","השם ומזהה Genie מהטלפון יועברו רק למק ללא פרופיל.");
+                profileScope.setText(account+" "+l("Sync channel order, Main, unified view and unread dots. No passwords or chat IDs.","סנכרון סדר הערוצים, התצוגה בראשי, איחוד שיחות ונקודות חיווי. ללא סיסמאות או מזהי שיחות."));
+                profileScope.setVisibility(View.VISIBLE);
+            }
             if(!open||!choiceOffered)copy.setChecked(open);
             choiceOffered=true;
             copy.setVisibility(View.VISIBLE);
@@ -331,8 +365,8 @@ public class MacPairActivity extends Activity {
             scope.setVisibility(View.VISIBLE);
         }
         phoneLabel.setVisibility(View.VISIBLE);name.setVisibility(View.VISIBLE);
-        updateAction();
         busy(false);
+        updateAction();
     }
     private void exchange(MacPairApproval tap){
         MacPhotos.network.execute(()->{
@@ -343,7 +377,8 @@ public class MacPairActivity extends Activity {
                 MacDirectory.checkNew(this,candidate);
                 if(tap==null){
                     String digits=MacPairApproval.request(candidate);
-                    runOnUiThread(()->showDigits(digits));return;
+                    MacPersonal prepared=extra?null:MacPersonal.prepare(getApplicationContext(),candidate);
+                    runOnUiThread(()->showDigits(digits,prepared));return;
                 }
                 MacPairApproval.Result result=tap.attempt();
                 if(result!=MacPairApproval.Result.LINKED){
@@ -358,7 +393,22 @@ public class MacPairActivity extends Activity {
                 }
                 if(!extra)MacPhotos.remember(this,address,token,candidate);
                 MacDirectory.allow(this,candidate,tap.label,extra?address:"",extra?token:"");
-                if(!extra)MacInbox.paired(getApplicationContext(),candidate,include,phoneOwner);
+                if(!extra){
+                    android.content.Context app=getApplicationContext();
+                    MacInbox.paired(app,candidate,include,phoneOwner);
+                    MacPersonal consent=personal;
+                    if(consent!=null&&includeProfile&&tap.active()){
+                        MacWire target=candidate;
+                        long generation=MacAccount.generation(),expires=SystemClock.elapsedRealtime()+110000;
+                        MacPhotos.network.execute(()->{
+                            if(!consent.send(app,tap.label,generation,expires))
+                                MacPhotos.main.post(()->{
+                                    if(MacPhotos.current(target)&&MacInbox.unlocked(app)&&!MacAccount.enabled())
+                                        Toast.makeText(app,l("Mac linked. Check profile sync in My connections.","המק קושר. בדקו את סנכרון הפרופיל בחיבורים שלי."),Toast.LENGTH_LONG).show();
+                                });
+                        });
+                    }else if(consent!=null&&!includeProfile)MacAccount.rememberOptOut(app);
+                }
                 runOnUiThread(()->{
                     if(isFinishing()||isDestroyed())return;
                     if(hasWindowFocus()){

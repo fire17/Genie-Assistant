@@ -25,6 +25,20 @@ final class MacAccount {
         }
     }
     static boolean enabled(){return grant!=null;}
+    private static long generation;
+    static synchronized long generation(){return generation;}
+    static synchronized boolean available(long expected){return generation==expected&&grant==null;}
+    private static File optOut(Context c){return new File(c.getNoBackupFilesDir(),"mac-profile-opt-out");}
+    static boolean personalDefault(Context c){return !optOut(c).exists();}
+    static void rememberOptOut(Context c){
+        try{optOut(c).createNewFile();}catch(IOException ignored){}
+    }
+    static synchronized void acceptPersonal(Context c,MacWire w,GenieIdentity own)throws Exception{
+        if(grant!=null||!MacPhotos.current(w))throw new IOException();
+        store(c,new Grant(w.pin,UUID.randomUUID().toString(),own.id,own.name,"",0,false));
+        retryAt=0;
+        optOut(c).delete();
+    }
     static String name(){Grant g=grant;return g==null?"":g.rename.isEmpty()?g.name:g.rename;}
     static String identifier(){Grant g=grant;return g==null?"":g.id;}
     private static AtomicFile file(Context c){return new AtomicFile(new File(c.getNoBackupFilesDir(),"genie-mac-grant.v1"));}
@@ -71,6 +85,7 @@ final class MacAccount {
         retryAt=0;
     }
     static synchronized void clear(Context c){
+        generation++;
         grant=null;
         file(c).delete();
     }

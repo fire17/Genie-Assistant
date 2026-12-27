@@ -4610,6 +4610,14 @@
               "note": "The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 lab 50341109627 opened the Chat welcome with no white band in 10 cold-start samples. Sampling can miss one frame. Confirm on the affected handset. Build 170 also passed 11 cold startup samples without a white band. The revised lab separates helper installation from launch. Build 183 showed no white band in 12 cold launch samples in lab 50575198282. The first two cold launches in Android 14 lab 50581577517 showed no white band across 15 and 14 samples. Both runs were later interrupted by emulator failures. The third run completed with all 12 new launch samples clear. These samples cannot rule out a single missed frame."
             },
             {
+              "id": "R-ANDROID-MAC-PERSONAL",
+              "request": "Let the primary Android phone and an empty personal Mac share a Genie profile and inbox preferences during pairing. Offer a separate opt-out at digit confirmation without changing existing links.",
+              "progress": 90,
+              "quality": "test",
+              "priority": 1,
+              "note": "The phone first checks that the Mac has an empty profile and approved this new link. It saves a new Genie ID only after acceptance. Existing IDs stay intact. Name and 21 layout preferences sync independently from text history. Credentials and per-chat settings remain excluded. Offline checks cover existing profiles, changed IDs, secondary phones, expiry, stop and lost acknowledgements. Confirm the end-to-end flow and layout on paired hardware."
+            },
+            {
               "id": "R-ANDROID-MAC-SYNC-CONSENT",
               "request": "Offer offline WhatsApp text history and continuing updates on the primary personal Mac in the Android pairing confirmation, selected by default with an opt-out. Let existing phone links approve a scope upgrade once without another scan.",
               "progress": 88,
