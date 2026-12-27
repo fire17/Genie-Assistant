@@ -1,5 +1,21 @@
 [
   {
+    "version": 344,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "הודעות WhatsApp אחרונות והודעות ששלחתם עכשיו מגיעות למק בזמן ששיחות ישנות ממשיכות להסתנכרן."
+      ],
+      "en": [
+        "See recent and newly sent WhatsApp messages on your Mac while older chats keep syncing."
+      ]
+    }
+  },
+  {
     "version": 343,
     "stage": "development",
     "title": {

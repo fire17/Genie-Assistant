@@ -11,7 +11,8 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     private MacInboxTransfer sender=new MacInboxTransfer(true);
     private String cursor="- 0 0";
     private boolean recentOnly,missed,active=true;
-    private int pages,probes;
+    private int pages,probes,snapshots,reads,revision=1;
+    private boolean changeDuringRead;
 
     private MacHistoryTransferTest()throws Exception{
         wire=new MacWire("genie-mac://connect/v2/"+"1".repeat(64),MacWire.newKey());
@@ -21,8 +22,9 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     private static byte[] bytes(String s){return s.getBytes(StandardCharsets.UTF_8);}
     public byte[] read(byte[] request){
         String op=new String(request,StandardCharsets.UTF_8);
-        if(op.isEmpty())return bytes(owner+":1:0:0");
-        if(!op.startsWith("archive/"))return bytes("{}");
+        if(op.isEmpty())return bytes(owner+":"+revision+":0:0");
+        if(!op.startsWith("archive/")){reads++;return bytes("{}");}
+        if(changeDuringRead)revision++;
         check(!recentOnly&&op.equals("archive/"+owner+"/"+wire.snapshotScope+"/"+grant+"/"+cursor));
         if(pages==3)return bytes("current");
         return bytes(generation+" "+(pages+1)+(pages==2?" 1":" 0")+"\n{}");
@@ -30,7 +32,7 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     public void stop(){throw new AssertionError();}
     public byte[] exchange(String path,byte[] body)throws IOException{
         check(active);
-        if(path.equals("snapshot"))return bytes(body.length==0?"200\n"+grant:"204\n");
+        if(path.equals("snapshot")){snapshots++;return bytes(body.length==0?"200\n"+grant:"204\n");}
         if(path.equals("archive-progress")){
             probes++;
             return bytes(pages==0?"204\n":"200\n"+cursor);
@@ -48,8 +50,16 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     }
     public static void main(String[] args)throws Exception{
         MacHistoryTransferTest f=new MacHistoryTransferTest();
+        f.changeDuringRead=true;
+        check(f.advance()==CANCELLED&&f.pages==0);
+        f.changeDuringRead=false;
+        check(f.advance()==PROGRESS&&f.pages==1);
+        f.revision++;
+        check(f.advance()==PROGRESS&&f.pages==2);
+        check(f.snapshots==0&&f.reads==0&&f.probes==1);
+        f=new MacHistoryTransferTest();
         f.recentOnly=true;
-        check(f.advance()==RECENT_ONLY&&f.pages==0&&f.probes==0);
+        check(f.advance()==RECENT_ONLY&&f.pages==0&&f.probes==0&&f.snapshots==2&&f.reads==1);
         f.recentOnly=false;
         check(f.advance()==PROGRESS&&f.pages==1&&f.probes==1);
         f.active=false;

@@ -44,13 +44,13 @@ func TestMacArchive(t *testing.T) {
 		return string(header), p
 	}
 	cursor, p := read(first)
-	if !p.Reset || p.Page != 0 || p.Last || p.Chats[0].Name != "Room1" || len(p.Chats[0].Messages) != 100 {
+	if !p.Reset || p.Page != 0 || p.Last || len(p.Chats) != 64 || p.Chats[0].Name != "Room235" || p.Chats[1].Name != "Room1" || !p.Chats[1].Pinned || len(p.Chats[1].Messages) != 3 {
 		t.Fatal("first priority")
 	}
 	previous := cursor
 	cursor, p = read(cursor)
 	reread, repeated := read(previous)
-	if cursor != reread || p.Page != 1 || p.Revision != repeated.Revision || len(repeated.Chats[0].Messages) != 100 {
+	if cursor != reread || p.Page != 1 || p.Revision != repeated.Revision || len(repeated.Chats[0].Messages) != 16 || repeated.Chats[0].Name != "Room1" {
 		t.Fatal("lost ack resume")
 	}
 	for i := 2; !p.Last && i < 9; i++ {
@@ -204,4 +204,147 @@ func TestMacArchiveMetadata(t *testing.T) {
 		t.Fatal("late name")
 	}
 	current()
+}
+
+// A busy pinned room, an old unread backlog and an entirely new message
+// sent mid-copy must not force a wait for the last page or cause duplicates.
+func TestMacArchiveRealtime(t *testing.T) {
+	e, s := local(t)
+	self := types.NewJID("222", types.DefaultUserServer)
+	s.client.Store.ID = &self
+	s.linked = true
+	owner, _ := s.friendAccount()
+	prefix := "archive/" + owner + "/" + strings.Repeat("a", 64) + "/" + snapshotTestGrant + "/"
+	if _, err := s.db.Exec(`WITH RECURSIVE t(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM t WHERE n<300)
+ INSERT INTO conversations(jid,name,ts,unread) SELECT n||'@g.us','Room'||n,1000+n,1 FROM t;
+ INSERT INTO chat_flags(jid,pinned) VALUES('1@g.us',1);
+ INSERT INTO messages(jid,id,ts,mine,sender,body,kind) SELECT jid,'base',ts,0,'','base','text' FROM conversations;
+ WITH RECURSIVE t(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM t WHERE n<1200)
+ INSERT INTO messages(jid,id,ts,mine,sender,body,kind) SELECT '1@g.us','b'||n,1+n/2,0,'','history','text' FROM t;
+ INSERT INTO conversations(jid,name,ts,unread) VALUES('991@g.us','Latest',5000,0);
+ INSERT INTO messages(jid,id,ts,mine,sender,body,kind) VALUES('991@g.us','out',5000,1,'','שלחתי','text')`); err != nil {
+		t.Fatal(err)
+	}
+	read := func(in string) (string, historyPage, []byte) {
+		t.Helper()
+		h, b, ok := bytes.Cut(e.MacSnapshot([]byte(prefix+in)), []byte("\n"))
+		var p historyPage
+		if !ok || len(b) > snapshotLimit || json.Unmarshal(b, &p) != nil || bytes.Contains(b, []byte("OMIT")) {
+			t.Fatal("archive")
+		}
+		return string(h), p, b
+	}
+	cursor, p, first := read("- 0 0")
+	if p.Last || len(p.Chats) != 64 || p.Chats[0].Name != "Latest" || !bytes.Contains(first, []byte("שלחתי")) || !p.Chats[1].Pinned {
+		t.Fatal("first page buried recent outgoing or pins")
+	}
+	t.Logf("initial %d chats in %d bytes", len(p.Chats), len(first))
+	seen := map[string]bool{}
+	check := func(p historyPage) {
+		t.Helper()
+		chats := map[string]bool{}
+		for _, c := range p.Chats {
+			if chats[c.ID] || len(c.Messages) > 100 {
+				t.Fatal("duplicate chat")
+			}
+			chats[c.ID] = true
+			var at int64
+			for _, raw := range c.Messages {
+				var m struct {
+					ID string
+					At int64
+				}
+				if json.Unmarshal(raw, &m) != nil || m.ID == "" || seen[m.ID] || m.At < at {
+					t.Fatal("bad message ordering or duplicate")
+				}
+				seen[m.ID] = true
+				at = m.At
+			}
+		}
+	}
+	check(p)
+	for _, m := range []struct {
+		id         string
+		at         int64
+		mine       bool
+		body, kind string
+	}{
+		{"late", 34, false, "late history", "text"},
+		{"private", 15000, false, "OMIT", "ephemeral"},
+		{"token", 16000, false, "GENIE-ASSISTANT OMIT", "text"},
+		{"new", 7500, false, "incoming", "text"},
+		{"out", 9000, true, "live outgoing", "text"},
+	} {
+		if err := s.save("1@g.us", m.id, m.at, m.mine, "", m.body, m.kind, nil, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := cursor
+	cursor, p, live := read(old)
+	if p.Page != 1 || p.Reset || p.Last || !p.Chats[0].Pinned || !bytes.Contains(live, []byte("live outgoing")) || !bytes.Contains(live, []byte("incoming")) {
+		t.Fatal("late live message")
+	}
+	check(p)
+	if err := s.save("2@g.us", "during-retry", 9500, true, "", "newest", "text", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	again, _, body := read(old)
+	if again != cursor || !bytes.Equal(live, body) {
+		t.Fatal("lost ack changed the committed page")
+	}
+	cursor, p, body = read(cursor)
+	if !bytes.Contains(body, []byte("newest")) || p.Page != 2 {
+		t.Fatal("no preemption")
+	}
+	check(p)
+	for i := 3; !p.Last && i < 80; i++ {
+		cursor, p, _ = read(cursor)
+		if p.Page != i {
+			t.Fatal("page gap")
+		}
+		check(p)
+	}
+	if !p.Last || len(seen) != 1505 || string(e.MacSnapshot([]byte(prefix+cursor))) != "current" {
+		t.Fatalf("backfill did not converge: %d", len(seen))
+	}
+	// Re-pairing with another grant must not reuse a previous receiver's cursor.
+	prefix = strings.Replace(prefix, snapshotTestGrant, strings.Repeat("d", 32), 1)
+	_, reset, _ := read(cursor)
+	if !reset.Reset || reset.Page != 0 || reset.Revision == p.Revision {
+		t.Fatal("re-pair failed to reset")
+	}
+}
+
+func TestMacArchiveResumeLegacy(t *testing.T) {
+	e, s := local(t)
+	self := types.NewJID("222", types.DefaultUserServer)
+	s.client.Store.ID = &self
+	s.linked = true
+	owner, _ := s.friendAccount()
+	peer := strings.Repeat("c", 64)
+	prefix := "archive/" + owner + "/" + peer + "/" + snapshotTestGrant + "/"
+	original := archiveState{Metadata: true, Binding: snapshotID(owner + ":" + peer + ":" + snapshotTestGrant),
+		Revision: strings.Repeat("e", 32), Ceiling: 3, Next: archivePosition{Page: 1, Chat: 1, Before: 333, ID: "original"}}
+	body, err := json.Marshal(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.db.Exec(`INSERT INTO conversations(jid,name,ts,unread) VALUES('10@g.us','finished',111,0),('12@g.us','partial',333,0);
+        INSERT INTO messages(jid,id,ts,mine,sender,body,kind) VALUES
+        ('10@g.us','done',111,0,'','OMIT','text'),('12@g.us','older',222,0,'','older','text'),
+        ('12@g.us','original',333,0,'','OMIT','text'),('12@g.us','sent',444,1,'','new','text');
+        INSERT INTO mac_archive_chats(source) SELECT rowid FROM conversations ORDER BY ts;
+        INSERT INTO mac_archive_cursor(id,state,stale) VALUES(1,?,0)`, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursor := original.Revision + " 1 0"
+	for i, want := range []string{"new", "older"} {
+		h, b, ok := bytes.Cut(e.MacSnapshot([]byte(prefix+cursor)), []byte("\n"))
+		var p historyPage
+		if !ok || json.Unmarshal(b, &p) != nil || p.Reset || p.Revision != original.Revision || p.Page != i+1 || p.Last != (i == 1) || len(p.Chats) != 1 || len(p.Chats[0].Messages) != 1 || !bytes.Contains(b, []byte(want)) || bytes.Contains(b, []byte("OMIT")) {
+			t.Fatal("legacy cursor lost", i)
+		}
+		cursor = string(h)
+	}
 }

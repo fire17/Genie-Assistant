@@ -14,13 +14,18 @@ import (
 	"time"
 )
 
-// Keep only an ordered list of local conversation row numbers and the most
-// recent two cursors, plus label hashes for chats already exported.
+// Store local conversation and message cursors, plus label hashes for chats
+// already exported. mac_archive_chats is retained for in-flight upgrades.
 // A committed privacy change invalidates the cursor
 // even across process death. No content, grant or credential is copied here.
 const macArchiveSchema = `
 CREATE TABLE IF NOT EXISTS mac_archive_cursor(id INTEGER PRIMARY KEY, state BLOB, stale INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS mac_archive_chats(pos INTEGER PRIMARY KEY, source INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS mac_archive_queue(
+ source INTEGER NOT NULL, lo INTEGER NOT NULL, hi INTEGER NOT NULL,
+ priority INTEGER NOT NULL, ts INTEGER NOT NULL, before_ts INTEGER NOT NULL DEFAULT 253402300800,
+ before_id TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS mac_archive_order ON mac_archive_queue(priority DESC,ts DESC,hi DESC,source DESC);
 CREATE TABLE IF NOT EXISTS mac_archive_known(
  source INTEGER PRIMARY KEY, at INTEGER NOT NULL, label TEXT NOT NULL, rev TEXT NOT NULL, dirty INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS mac_archive_dirty ON mac_archive_known(source) WHERE dirty=1;
@@ -49,7 +54,13 @@ type archivePosition struct {
 	ID                 string
 	Done               bool
 }
+type archiveMove struct {
+	Row, Before, At int64
+	ID              string
+}
 type archiveState struct {
+	Queued            bool
+	Moves             []archiveMove
 	Metadata          bool
 	Contacts          uint64
 	Binding, Revision string
@@ -129,9 +140,17 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, co
 		switch {
 		case !done && next == a.Prev.Page:
 			a.Next = a.Prev
+			// Only an old sender may have advanced its cursor before this upgrade.
+			if !a.Queued {
+				err = a.resume(tx, a.Ceiling)
+				return a, err
+			}
 			return a, nil
 		case next == a.Next.Page && done == a.Next.Done:
 			if !done {
+				if err = a.resume(tx, ceiling); err != nil {
+					return a, err
+				}
 				return a, nil
 			}
 			refresh = a.Contacts != contacts
@@ -152,8 +171,8 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, co
 	if _, err = rand.Read(nonce[:]); err != nil {
 		return a, err
 	}
-	a = archiveState{Metadata: true, Contacts: contacts, Binding: binding, Revision: hex.EncodeToString(nonce[:]), Floor: floor, Ceiling: ceiling}
-	if _, err = tx.Exec("DELETE FROM mac_archive_chats"); err != nil {
+	a = archiveState{Queued: true, Metadata: true, Contacts: contacts, Binding: binding, Revision: hex.EncodeToString(nonce[:]), Floor: floor, Ceiling: ceiling}
+	if _, err = tx.Exec("DELETE FROM mac_archive_chats; DELETE FROM mac_archive_queue"); err != nil {
 		return a, err
 	}
 	if floor == 0 {
@@ -161,18 +180,70 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, co
 			return a, err
 		}
 	}
-	query := `INSERT INTO mac_archive_chats(source) SELECT c.rowid FROM conversations c
- LEFT JOIN chat_flags f ON f.jid=c.jid `
-	if floor > 0 {
-		query += `WHERE c.jid IN (SELECT jid FROM messages WHERE rowid>?1 AND rowid<=?2 AND kind='text') OR c.rowid IN (SELECT source FROM mac_archive_known WHERE dirty=1 OR ?3) `
-	}
-	query += `ORDER BY coalesce(f.pinned,0) DESC,c.archived,(c.unread>0) DESC,c.ts DESC,c.jid`
-	if floor > 0 {
-		_, err = tx.Exec(query, floor, ceiling, refresh)
+	// Give the newest activity first place even on an outgoing, read or
+	// archived chat. Reserve a few slots for pins without draining their past.
+	if floor == 0 {
+		_, err = tx.Exec(`INSERT INTO mac_archive_queue(source,lo,hi,priority,ts)
+ SELECT c.rowid,0,?1,CASE WHEN c.ts=(SELECT max(ts) FROM conversations) THEN 2
+ WHEN c.jid IN (SELECT f.jid FROM chat_flags f LEFT JOIN chat_setting pin
+ ON pin.jid=f.jid AND pin.kind='pin' AND pin.id='' WHERE f.pinned=1
+ ORDER BY coalesce(nullif(pin.stamp,0),pin.until,0) DESC,f.jid LIMIT 4) THEN 1 ELSE 0 END,c.ts
+ FROM conversations c`, ceiling)
 	} else {
-		_, err = tx.Exec(query)
+		err = queueArrivals(tx, floor, ceiling)
+		if err == nil {
+			_, err = tx.Exec(`INSERT INTO mac_archive_queue(source,lo,hi,priority,ts)
+ SELECT k.source,?1,?1,0,k.at/1000 FROM mac_archive_known k
+ WHERE (dirty=1 OR ?2) AND k.source NOT IN (SELECT source FROM mac_archive_queue)`, ceiling, refresh)
+		}
 	}
 	return a, err
+}
+
+// New rows get a disjoint range. A provider history replay can insert old
+// texts, so sort the new work by message time, never by unread count.
+func queueArrivals(tx *sql.Tx, lo, hi int64) error {
+	if lo == hi {
+		return nil
+	}
+	_, err := tx.Exec(`INSERT INTO mac_archive_queue(source,lo,hi,priority,ts)
+ SELECT c.rowid,?1,?2,3,max(m.ts) FROM messages m CROSS JOIN conversations c ON c.jid=m.jid
+ WHERE m.rowid>?1 AND m.rowid<=?2 AND m.kind='text' GROUP BY c.rowid`, lo, hi)
+	return err
+}
+
+// Move a thread only after the receiver confirms the previous page. A lost
+// acknowledgement leaves the same ordered page available after restart.
+func (a *archiveState) resume(tx *sql.Tx, ceiling int64) error {
+	if !a.Queued {
+		// Import a partially completed legacy traversal without starting over.
+		if _, err := tx.Exec("DELETE FROM mac_archive_queue"); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT INTO mac_archive_queue(source,lo,hi,priority,ts,before_ts,before_id)
+ SELECT i.source,?1,?2,0,c.ts,CASE WHEN i.pos=?3+1 AND ?4>0 THEN ?4 ELSE 253402300800 END,
+ CASE WHEN i.pos=?3+1 THEN ?5 ELSE '' END FROM mac_archive_chats i JOIN conversations c ON c.rowid=i.source WHERE i.pos>?3`,
+			a.Floor, a.Ceiling, a.Next.Chat, a.Next.Before, a.Next.ID); err != nil {
+			return err
+		}
+		a.Queued = true
+	}
+	for _, m := range a.Moves {
+		var err error
+		if m.At < 0 {
+			_, err = tx.Exec("DELETE FROM mac_archive_queue WHERE rowid=?", m.Row)
+		} else {
+			_, err = tx.Exec("UPDATE mac_archive_queue SET priority=0,ts=?,before_ts=?,before_id=? WHERE rowid=?", m.At, m.Before, m.ID, m.Row)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if err := queueArrivals(tx, a.Ceiling, ceiling); err != nil {
+		return err
+	}
+	a.Ceiling = ceiling
+	return nil
 }
 
 func (a *archiveState) page(tx *sql.Tx, device, owner, grant string) ([]byte, error) {
@@ -187,96 +258,150 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string) ([]byte, er
 			packet["reset"] = true
 		}
 	}
-	used := 256
-	lookup, err := tx.Prepare(`SELECT i.pos,i.source,coalesce(k.at,0),coalesce(k.label,''),coalesce(k.rev,''),coalesce(k.dirty,0),c.jid,coalesce(f.pinned,0),c.archived,c.fav,c.unread,` + contactSQL("c.jid", "c.name") + `
- FROM mac_archive_chats i JOIN conversations c ON c.rowid=i.source LEFT JOIN mac_archive_known k ON k.source=i.source LEFT JOIN chat_flags f ON f.jid=c.jid
- WHERE i.pos>?2 ORDER BY i.pos LIMIT 1`)
+	// A small broad first page gets the inbox on screen promptly. Subsequent
+	// pages rotate threads by their next eligible timestamp, not pin rank.
+	type work struct {
+		row, source, lo, hi, before int64
+		id                          string
+	}
+	rows, err := tx.Query(`SELECT rowid,source,lo,hi,before_ts,before_id FROM mac_archive_queue
+ ORDER BY priority DESC,ts DESC,hi DESC,source DESC LIMIT 201`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var tasks []work
+	for rows.Next() {
+		var w work
+		if err = rows.Scan(&w.row, &w.source, &w.lo, &w.hi, &w.before, &w.id); err != nil {
+			return nil, err
+		}
+		tasks = append(tasks, w)
+	}
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	if err = rows.Close(); err != nil {
+		return nil, err
+	}
+
+	used, depth, limit, budget := 256, 100, 200, snapshotLimit
+	if len(tasks) > 1 {
+		if n.Page == 0 && a.Floor == 0 {
+			depth, limit, budget = 3, 64, 96<<10
+		} else if len(tasks) > 12 {
+			depth = 16
+		}
+	}
+	lookup, err := tx.Prepare(`SELECT coalesce(k.at,0),coalesce(k.label,''),coalesce(k.rev,''),coalesce(k.dirty,0),c.jid,coalesce(f.pinned,0),c.archived,c.fav,c.unread,` + contactSQL("c.jid", "c.name") + `
+ FROM conversations c LEFT JOIN mac_archive_known k ON k.source=c.rowid LEFT JOIN chat_flags f ON f.jid=c.jid
+ WHERE c.rowid=?2`)
 	if err != nil {
 		return nil, err
 	}
 	defer lookup.Close()
-	query, err := tx.Prepare(`SELECT m.id,m.ts,m.mine,m.body,coalesce(` + contactSQL("p.peer", "m.sender") + `,'')
+	const recentWindow = 128
+	chatQuery := `SELECT m.id,m.ts,m.mine,m.body,coalesce(` + contactSQL("p.peer", "m.sender") + `,'')
  FROM messages m LEFT JOIN message_peers p ON p.jid=m.jid AND p.id=m.id
  WHERE m.jid=?2 AND (m.ts,m.id)<(?3,?4) AND m.rowid>?5 AND m.rowid<=?6
  AND m.kind='text' AND length(CAST(m.body AS BLOB)) BETWEEN 1 AND 16384
  AND NOT EXISTS(SELECT 1 FROM post_flags f WHERE f.jid=m.jid AND f.id=m.id AND f.hidden=1)
- ORDER BY m.ts DESC,m.id DESC LIMIT 101`)
+ ORDER BY m.ts DESC,m.id DESC LIMIT ?7`
+	query, err := tx.Prepare(chatQuery)
 	if err != nil {
 		return nil, err
 	}
 	defer query.Close()
-	for scanned := 0; scanned < 200; scanned++ {
-		var c snapshotChat
-		var pos, source, at int64
-		var label, sent string
-		var dirty bool
-		err = lookup.QueryRow(device, n.Chat).Scan(&pos, &source, &at, &label, &sent, &dirty, &c.jid, &c.Pinned, &c.Archived, &c.Fav, &c.Unread, &c.Name)
-		if err == sql.ErrNoRows {
-			n.Done = true
+	// One new text in a long thread must never scan all of that thread
+	// to find the end of a tiny rowid window.
+	delta, err := tx.Prepare(strings.Replace(chatQuery, "FROM messages m ", "FROM messages m NOT INDEXED ", 1))
+	if err != nil {
+		return nil, err
+	}
+	defer delta.Close()
+	a.Moves = nil
+	n.Done = true
+	seen := map[int64]bool{}
+	for i, w := range tasks {
+		if i >= limit || used >= budget {
+			n.Done = false
 			break
 		}
-		if err != nil {
-			return nil, err
-		}
-		if !c.identify(owner) {
-			n.Chat = pos
+		// A new live range may share a chat with a much older history range.
+		if seen[w.source] {
+			n.Done = false
 			continue
 		}
-		if n.Before == 0 {
-			n.Before = 253402300800
-		}
-		partial := false
-		if a.Floor != a.Ceiling {
-			partial, err = a.readChat(query, &c, device, &used)
-		}
+		seen[w.source] = true
+		var c snapshotChat
+		var at int64
+		var label, sent string
+		var dirty bool
+		err = lookup.QueryRow(device, w.source).Scan(&at, &label, &sent, &dirty, &c.jid, &c.Pinned, &c.Archived, &c.Fav, &c.Unread, &c.Name)
 		if err != nil {
 			return nil, err
 		}
-		// Only a chat with a previously copied eligible message may be
-		// refreshed without content. Keep this revision replayable until ack.
-		hash := snapshotID(c.Name)
-		if !partial && len(c.Messages) == 0 && a.Floor > 0 && at > 0 && (dirty || hash != label || sent == a.Revision) {
-			c.At, c.Messages = at, []json.RawMessage{}
-			header, _ := json.Marshal(c)
-			if used+len(header)+1 > snapshotLimit {
-				break
+		move := archiveMove{Row: w.row, Before: w.before, ID: w.id, At: -1}
+		if c.identify(owner) {
+			if w.lo != w.hi {
+				stmt := query
+				if w.lo > 0 && w.hi-w.lo <= recentWindow {
+					stmt = delta
+				}
+				if err = move.readChat(stmt, &c, device, &used, w.lo, w.hi, depth, budget); err != nil {
+					return nil, err
+				}
+				if move.At >= 0 {
+					n.Done = false
+					// If the first item cannot fit, leave this cursor intact.
+					if move.Before == w.before && move.ID == w.id {
+						break
+					}
+				}
 			}
-			used += len(header) + 1
-		}
-		if c.Messages != nil {
-			_, err = tx.Exec("INSERT OR REPLACE INTO mac_archive_known(source,at,label,rev) VALUES(?,?,?,?)", source, max(at, c.At), hash, a.Revision)
-			if err != nil {
-				return nil, err
+			hash := snapshotID(c.Name)
+			// Send metadata alone only for a previously eligible chat.
+			if move.At < 0 && len(c.Messages) == 0 && a.Floor > 0 && at > 0 && (dirty || hash != label || sent == a.Revision) {
+				c.At, c.Messages = at, []json.RawMessage{}
+				header, _ := json.Marshal(c)
+				if used+len(header)+1 > snapshotLimit {
+					n.Done = false
+					break
+				}
+				used += len(header) + 1
 			}
-			slices.Reverse(c.Messages)
-			chats = append(chats, c)
+			if c.Messages != nil {
+				_, err = tx.Exec("INSERT OR REPLACE INTO mac_archive_known(source,at,label,rev) VALUES(?,?,?,?)", w.source, max(at, c.At), hash, a.Revision)
+				if err != nil {
+					return nil, err
+				}
+				slices.Reverse(c.Messages)
+				chats = append(chats, c)
+			}
 		}
-		if partial {
-			break
-		}
-		n.Chat, n.Before, n.ID = pos, 0, ""
+		a.Moves = append(a.Moves, move)
 	}
 	n.Page++
 	packet["chats"], packet["last"] = chats, n.Done
 	return json.Marshal(packet)
 }
 
-func (a *archiveState) readChat(query *sql.Stmt, c *snapshotChat, device string, used *int) (bool, error) {
-	n := &a.Next
-	rows, err := query.Query(device, c.jid, n.Before, n.ID, a.Floor, a.Ceiling)
+func (m *archiveMove) readChat(query *sql.Stmt, c *snapshotChat, device string, used *int, lo, hi int64, depth, budget int) error {
+	rows, err := query.Query(device, c.jid, m.Before, m.ID, lo, hi, depth+1)
 	if err != nil {
-		return false, err
+		return err
 	}
 	defer rows.Close()
 	for i := 0; rows.Next(); i++ {
-		if i == 100 {
-			return true, nil
-		}
 		var id, body, sender string
 		var sec int64
 		var mine bool
 		if err = rows.Scan(&id, &sec, &mine, &body, &sender); err != nil {
-			return false, err
+			return err
+		}
+		if i == depth || *used >= budget {
+			m.At = sec
+			return nil
 		}
 		if data := c.message(id, sec, mine, body, sender); data != nil {
 			cost := len(data) + 1
@@ -286,12 +411,13 @@ func (a *archiveState) readChat(query *sql.Stmt, c *snapshotChat, device string,
 				cost += len(header) + 1
 			}
 			if *used+cost > snapshotLimit {
-				return true, nil
+				m.At = sec
+				return nil
 			}
 			*used += cost
 			c.Messages = append(c.Messages, data)
 		}
-		n.Before, n.ID = sec, id
+		m.Before, m.ID = sec, id
 	}
-	return false, rows.Err()
+	return rows.Err()
 }

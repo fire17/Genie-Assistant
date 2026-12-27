@@ -31,8 +31,15 @@ final class MacInboxTransfer {
         String revision=stamp(source);
         if(revision.isEmpty())return Status.RETRY;
         if(!revision.startsWith(owner+":"))return Status.CHANGED;
+        // A full receiver reads the paged archive exclusively. Sending a
+        // separate recent snapshot first delays the first visible messages.
+        if(archive){
+            Status result=advance(target,owner,source,active,now);
+            if(result!=Status.RECENT_ONLY)return result;
+        }
+        Status fallback=archive?Status.RECENT_ONLY:Status.READY;
         boolean fresh=revision.equals(acknowledged);
-        if(fresh&&now<recheck)return advance(target,owner,source,active,now);
+        if(fresh&&now<recheck)return fallback;
         if(!active.getAsBoolean())return Status.CANCELLED;
         MacWire.Reply probe=target.send("snapshot",EMPTY,null);
         if(!active.getAsBoolean())return Status.CANCELLED;
@@ -51,33 +58,37 @@ final class MacInboxTransfer {
             lastGrant=grant;
         }
         recheck=now+20000;
-        return advance(target,owner,source,active,now);
+        return fallback;
     }
 
     // Only an explicit history consent reaches here. A read-only probe
     // never enables sharing. Resume from the receiver after lost acks,
     // while keeping previous senders and Macs on their recent-only path.
     private Status advance(MacWire target,String owner,Source source,BooleanSupplier active,long now)throws IOException{
-        if(!archive)return Status.READY;
         if(!active.getAsBoolean())return Status.CANCELLED;
-        if(progress==null||now>=archiveCheck||!lastGrant.equals(archiveGrant)){
+        if(progress==null||now>=archiveCheck){
             MacWire.Reply probe;
             try{probe=target.send("archive",EMPTY,null);}
             catch(IOException unsupported){return Status.RECENT_ONLY;}
             if(!active.getAsBoolean())return Status.CANCELLED;
-            if(probe.status!=200||!lastGrant.equals(probe.text()))return Status.RECENT_ONLY;
+            if(probe.status!=200)return Status.RECENT_ONLY;
+            String grant=probe.text();
+            if(!grant.matches("[0-9a-f]{32}"))return Status.RETRY;
             MacWire.Reply saved=target.send("archive-progress",EMPTY,null);
             if(!active.getAsBoolean())return Status.CANCELLED;
             if(saved.status==412)return Status.WAITING;
             if(saved.status==204)progress=FIRST;
             else if(saved.status==200&&saved.text().matches(CURSOR))progress=saved.text();
             else return Status.RETRY;
-            archiveGrant=lastGrant;
+            archiveGrant=grant;
             archiveCheck=now+20000;
         }
+        String before=stamp(source);
+        if(before.isEmpty())return Status.RETRY;
+        if(!before.startsWith(owner+":"))return Status.CHANGED;
         String request="archive/"+owner+"/"+target.snapshotScope+"/"+archiveGrant+"/"+progress;
         byte[] packet=source.read(request.getBytes(StandardCharsets.US_ASCII));
-        if(!active.getAsBoolean()||!acknowledged.equals(stamp(source)))return Status.CANCELLED;
+        if(!active.getAsBoolean()||!before.equals(stamp(source)))return Status.CANCELLED;
         if(packet==null||packet.length==0)return Status.RETRY;
         if(packet.length==7&&new String(packet,StandardCharsets.US_ASCII).equals("current"))return Status.READY;
         int n=0;

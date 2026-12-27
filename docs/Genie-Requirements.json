@@ -5243,11 +5243,11 @@
             },
             {
               "id": "R-ANDROID-HISTORY",
-              "request": "Bring the entire available WhatsApp text history from Android to the personal Mac on approved pairing. Show recent conversations first, automatically continue older pages and recover interrupted transfers.",
+              "request": "Bring available WhatsApp text history to a paired personal Mac. Show a broad first screen including the most recent outgoing message, keep pins, prioritize new activity during backfill, then progressively load older messages and resume after interruption.",
               "progress": 95,
               "quality": "test",
               "priority": 0,
-              "note": "An approved primary Android phone delivered eligible WhatsApp text to a paired Mac with no further Mac action. Saved totals matched on Mac relaunch. Synthetic cases cover retry, append, replay, contact and unread updates, privacy reset and removal. Need long interruption with a real phone and source-to-copy reconciliation. Excludes unavailable provider history, media, protected entries and messages above 16 KiB."
+              "note": "A physical transfer previously persisted through Mac relaunch. The revised Android sender uses the archive directly with a recent-only fallback. An isolated sample showed 64 chats in the first page and delivered live incoming and outgoing text on the next page. All 1,505 eligible texts arrived once across interrupted acknowledgements. Checked prior cursor migration, metadata, private removals and re-pair reset. Verify first-screen latency and convergence on devices. Limited to eligible local text up to 16 KiB per message. Background support remains separate."
             },
             {
               "id": "R-CONNECTION-CONTINUITY",

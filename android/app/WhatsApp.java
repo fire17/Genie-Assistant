@@ -997,12 +997,14 @@ final class WhatsApp {
             "list".equals(op)?inboxReads:"thread".equals(op)||"state".equals(op)?roomReads:tasks;
         executor.execute(()->{
             String rawResult="preview".equals(op)?preview(r):invoke(r.toString());
+            if("send".equals(op))MacInbox.changed(-1);
             if("state".equals(op)||"logout".equals(op)){
                 try{
                     JSONObject state=new JSONObject(rawResult);
                     if(!state.has("error")&&(state.has("linked")||"logout".equals(op))){
                         FriendLink.accountChanged(state.optString("account",""));
                         MacInbox.accountChanged(host.getApplicationContext(),state.optString("account",""));
+                        if(state.has("rev"))MacInbox.changed(state.optLong("rev"));
                     }
                 }catch(org.json.JSONException ignored){}
             }

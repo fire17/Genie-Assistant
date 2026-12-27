@@ -49,7 +49,7 @@ func identifyCompanion(props *waCompanionReg.DeviceProps, agent *waWa6.ClientPay
 
 // Discard every account-specific cursor and pending receipt with its messages.
 const clearChatData = `
- DELETE FROM mac_archive_cursor; DELETE FROM mac_archive_chats; DELETE FROM mac_archive_known;
+ DELETE FROM mac_archive_cursor; DELETE FROM mac_archive_chats; DELETE FROM mac_archive_queue; DELETE FROM mac_archive_known;
  DELETE FROM chat_drafts; DELETE FROM poll_votes; DELETE FROM sticker_favorites;
  DELETE FROM chat_receipts; DELETE FROM chat_receipt_audiences; DELETE FROM read_out;
  DELETE FROM pending_self_reads; DELETE FROM incoming_played;

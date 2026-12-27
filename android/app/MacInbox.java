@@ -31,6 +31,8 @@ final class MacInbox {
         final MacWire target;
         final MacInboxConsent choice;
         final MacInboxTransfer transfer;
+        private long lastRevision=Long.MIN_VALUE;
+        private volatile long changes;
         Grant(MacWire target,MacInboxConsent choice){
             this.target=target;this.choice=choice;
             transfer=choice.sending()?new MacInboxTransfer(choice.mode==FULL):null;
@@ -43,6 +45,7 @@ final class MacInbox {
     private static WeakReference<AlertDialog> dialog=new WeakReference<>(null);
     private static ScheduledFuture<?> timer;
     private static volatile long epoch;
+    private static long idleEpoch=-1;
     private static volatile Grant approved;
     private static volatile Grant enabling;
     // A cold camera launch may precede the very first WhatsApp state.
@@ -270,8 +273,29 @@ final class MacInbox {
     private static boolean current(Grant g,long run){
         return run==epoch&&approved==g&&MacPhotos.current(g.target);
     }
+    // Reuse the foreground WhatsApp state observer. Wake only a healthy
+    // sleeping transfer. Never interrupt an upload or bypass a retry delay.
+    static void changed(long revision){
+        Grant g=approved;
+        if(g==null||g.choice.mode!=FULL)return;
+        synchronized(g){
+            if(revision>=0&&revision==g.lastRevision)return;
+            if(revision>=0)g.lastRevision=revision;
+            g.changes++;
+        }
+        MacPhotos.main.post(()->{
+            Activity a=foreground.get();
+            if(a==null||!current(g,idleEpoch)||timer==null||timer.getDelay(TimeUnit.MILLISECONDS)<=40)return;
+            timer.cancel(false);
+            long run=++epoch;
+            Context app=a.getApplicationContext();
+            timer=worker.schedule(()->tick(app,g,run,0),35,TimeUnit.MILLISECONDS);
+        });
+    }
     private static void tick(Context app,Grant g,long run,int failures){
         if(!current(g,run))return;
+        long changes=g.changes;
+        boolean ready=false;
         String message=l("Waiting for the Mac · Retrying automatically","ממתינים למק · ננסה שוב אוטומטית");
         int delay=Math.min(60,5<<Math.min(4,failures))*1000;
         boolean retry=true;
@@ -292,24 +316,27 @@ final class MacInbox {
                     SystemClock.elapsedRealtime());
                 retry=result==MacInboxTransfer.Status.RETRY;
                 switch(result){
-                    case READY: message=l("Last transfer confirmed","ההעברה האחרונה אושרה");break;
+                    case READY: ready=true;message=l("Last transfer confirmed","ההעברה האחרונה אושרה");break;
                     case WAITING: message=l("Check your primary phone and Mac sync settings.","בדקו את הטלפון הראשי והגדרות הסנכרון במק.");break;
                     case CHANGED:
                         if(current(g,run))accountChanged(app,"");
                         return;
-                    case PROGRESS: message=l("Copying chat history…","מעתיקים את היסטוריית השיחות…");delay=100;break;
+                    case PROGRESS: message=l("Copying chat history…","מעתיקים את היסטוריית השיחות…");delay=35;break;
                     case RECENT_ONLY: message=l("Recent messages only · Update your Mac","הודעות אחרונות בלבד · עדכנו את המק");break;
-                    case CANCELLED: message=l("Refreshing…","מתבצע רענון…");break;
+                    case CANCELLED: message=l("Refreshing…","מתבצע רענון…");delay=100;break;
                     default:break;
                 }
             }
         }catch(Exception ignored){} // No exception text or packet data in logs.
         String status=message;
-        int next=retry?failures+1:0,millis=retry||delay==100?delay:4000;
+        boolean sleep=ready&&g.choice.mode==FULL;
+        int next=retry?failures+1:0,millis=retry||delay<=100?delay:4000;
         MacPhotos.main.post(()->{
             if(!current(g,run))return;
             render(status);
-            timer=worker.schedule(()->tick(app,g,run,next),millis,TimeUnit.MILLISECONDS);
+            idleEpoch=sleep?run:-1;
+            int wait=sleep&&changes!=g.changes?35:millis;
+            timer=worker.schedule(()->tick(app,g,run,next),wait,TimeUnit.MILLISECONDS);
         });
     }
 }
