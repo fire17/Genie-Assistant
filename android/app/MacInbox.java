@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.KeyguardManager;
 import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
+import android.os.BatteryManager;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.AtomicFile;
 import android.view.Gravity;
@@ -12,6 +16,7 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Switch;
 import android.widget.Toast;
 import java.io.FileOutputStream;
 import java.lang.ref.WeakReference;
@@ -41,6 +46,7 @@ final class MacInbox {
     private static final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor();
     private static WeakReference<Activity> foreground=new WeakReference<>(null);
     private static WeakReference<Button> toggle=new WeakReference<>(null),stopRecent=new WeakReference<>(null);
+    private static WeakReference<Switch> backfill=new WeakReference<>(null);
     private static WeakReference<TextView> detail=new WeakReference<>(null);
     private static WeakReference<AlertDialog> dialog=new WeakReference<>(null);
     private static ScheduledFuture<?> timer;
@@ -72,7 +78,8 @@ final class MacInbox {
         if(expected!=approved||!MacPhotos.current(target))return null;
         Grant next=new Grant(target,choice);
         AtomicFile store=file(app);
-        if(choice.mode==STOP||choice.mode==OFF){
+        // Fail closed on opt-out even if saving the replacement fails.
+        if(choice.mode==STOP||choice.mode==OFF||expected!=null&&expected.choice.background&&!choice.background){
             approved=next;
             store.delete();
         }
@@ -94,8 +101,8 @@ final class MacInbox {
         return stamp.isEmpty()?"":stamp.substring(0,64);
     }
     static String scope(){
-        return l("Copy all available WhatsApp text history, including groups, names and unread counts, to this personal Mac for offline use. New messages sync while Genie is open. Primary phone only. Media and login sessions stay on your phone.",
-            "כל היסטוריית הטקסט הזמינה ב־WhatsApp, כולל קבוצות, שמות ומספר הודעות שלא נקראו, תישמר במק האישי לקריאה ללא חיבור. הודעות חדשות יסונכרנו כשג׳יני פתוחה. מהטלפון הראשי בלבד. קובצי מדיה והרשאות כניסה יישארו בטלפון.");
+        return l("Copy all available WhatsApp text history, including groups, names and unread counts, to this personal Mac for offline use. By default, sync runs only while Genie is open. Primary phone only. Media and login sessions stay on your phone.",
+            "כל היסטוריית הטקסט הזמינה ב־WhatsApp, כולל קבוצות, שמות ומספר הודעות שלא נקראו, תישמר במק האישי לקריאה ללא חיבור. כברירת מחדל הסנכרון פועל רק כשג׳יני פתוחה. מהטלפון הראשי בלבד. קובצי מדיה והרשאות כניסה יישארו בטלפון.");
     }
     // Called once after both parties confirmed, never on launch or restore.
     static void paired(Context app,MacWire target,boolean include,String expectedOwner){
@@ -171,6 +178,30 @@ final class MacInbox {
             l("If offline when stopping, remove the copy on the Mac.","אם עוצרים ללא רשת, הסירו את העותק גם במק."));
         description.setGravity(Gravity.CENTER);description.setTextSize(15);description.setTextColor(0xffd3d8ed);
         panel.addView(description,-1,-2);
+        Switch background=new Switch(a);
+        background.setText(l("Continue an active sync in the background for up to 90 seconds, including new messages. Only while unlocked on unmetered Wi-Fi. Up to 12 MiB.",
+            "המשך סנכרון פעיל ברקע עד 90 שניות, כולל הודעות חדשות. רק כשהטלפון פתוח ברשת Wi-Fi ללא הגבלת נתונים. עד 12 MiB."));
+        background.setTextSize(14);
+        background.setTextColor(0xffd3d8ed);
+        background.setFilterTouchesWhenObscured(true);
+        background.setMinHeight(Math.round(56*a.getResources().getDisplayMetrics().density));
+        panel.addView(background,-1,-2);
+        backfill=new WeakReference<>(background);
+        background.setOnClickListener(v->{
+            Grant g=approved;
+            if(g==null||g.target!=target||g.choice.mode!=FULL||foreground.get()!=a||!MacPhotos.current(target)){
+                render("");return;
+            }
+            Context app=a.getApplicationContext();
+            boolean on=background.isChecked();
+            if(on&&(!available(app,target)||!MacDirectory.primaryPhone(target)||!g.choice.owner.equals(owner(app)))){
+                render(l("Unlock, leave incognito and connect the primary phone.","פתחו את הנעילה, צאו ממצב גלישה בסתר וחברו את הטלפון הראשי."));return;
+            }
+            Grant next=replace(app,g,target,g.choice.withBackground(on));
+            refresh(next==null?l("Couldn’t save this choice.","שמירת הבחירה נכשלה."):
+                on?l("Background history enabled for this Mac.","המשך העברת היסטוריה ברקע הופעל למק הזה."):
+                l("History syncs only while Genie is open.","ההיסטוריה תסתנכרן רק כשג׳יני פתוחה."));
+        });
         Button button=control(a,panel),stop=control(a,panel);
         TextView state=new TextView(a);
         state.setGravity(Gravity.CENTER);state.setTextSize(14);state.setTextColor(0xffd3d8ed);
@@ -204,6 +235,11 @@ final class MacInbox {
         if(button==null||stop==null||state==null)return;
         Grant g=approved;
         Mode mode=g==null?OFF:g.choice.mode;
+        Switch background=backfill.get();
+        if(background!=null){
+            background.setVisibility(mode==FULL&&g!=enabling?View.VISIBLE:View.GONE);
+            background.setChecked(g!=null&&g.choice.background);
+        }
         String stopLabel=l("Stop syncing WhatsApp texts","הפסקת סנכרון הודעות WhatsApp");
         button.setText(mode==STOP?l("Retry removal","ניסיון הסרה נוסף"):
             mode==FULL||g!=null&&g==enabling?stopLabel:mode==RETRY?l("Retry sync with my Mac","ניסיון סנכרון נוסף עם המק שלי"):title());
@@ -261,6 +297,39 @@ final class MacInbox {
         if(timer!=null)timer.cancel(false);
         AlertDialog current=dialog.get();
         if(current!=null)current.dismiss();
+        Grant g=approved;
+        if(g==null||!g.choice.background||g==enabling||a.isFinishing()||a.isChangingConfigurations())return;
+        long run=epoch;
+        Context app=a.getApplicationContext();
+        MacInboxConsent.Backfill window=new MacInboxConsent.Backfill(SystemClock.elapsedRealtime(),MacPhotos.backgroundDeadline());
+        timer=worker.schedule(()->continueHistory(app,g,run,window,0),350,TimeUnit.MILLISECONDS);
+    }
+    private static boolean allowed(Context app,Grant g,long run,MacInboxConsent.Backfill window,int sent){
+        if(!current(g,run)||!g.choice.background||MacPhotos.backgroundDeadline()!=window.deadline
+            ||!available(app,g.target)||!MacDirectory.primaryPhone(g.target))return false;
+        ConnectivityManager net=app.getSystemService(ConnectivityManager.class);
+        BatteryManager battery=app.getSystemService(BatteryManager.class);
+        PowerManager power=app.getSystemService(PowerManager.class);
+        if(net==null||battery==null||power==null)return false;
+        NetworkCapabilities caps=net.getNetworkCapabilities(net.getActiveNetwork());
+        boolean wifi=caps!=null&&caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+            &&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)&&!net.isActiveNetworkMetered();
+        boolean saver=power.isDeviceIdleMode()||power.isPowerSaveMode()
+            ||net.getRestrictBackgroundStatus()==ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED;
+        return window.allows(SystemClock.elapsedRealtime(),sent,wifi,saver,battery.isCharging(),
+            battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
+    }
+    // Reuse only the already-running link. No wake lock, restart, or idle
+    // poll. Any timeout, refusal, pause or missing capability ends this run.
+    private static void continueHistory(Context app,Grant g,long run,MacInboxConsent.Backfill window,int sent){
+        try{
+            MacInboxTransfer.Status result=g.transfer.continueHistory(g.target,g.choice,
+                input->WhatsApp.macSnapshot(app,input),()->allowed(app,g,run,window,sent),SystemClock.elapsedRealtime());
+            if(result!=MacInboxTransfer.Status.PROGRESS||!allowed(app,g,run,window,sent+1))return;
+            MacPhotos.main.post(()->{
+                if(current(g,run))timer=worker.schedule(()->continueHistory(app,g,run,window,sent+1),250,TimeUnit.MILLISECONDS);
+            });
+        }catch(Exception ignored){} // Foreground sync resumes from the receiver.
     }
     private static boolean primary(MacWire target){
         // A pre-directory pair publishes no status. It remains a local first

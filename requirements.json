@@ -5250,6 +5250,14 @@
               "note": "A physical transfer previously persisted through Mac relaunch. The revised Android sender uses the archive directly with a recent-only fallback. An isolated sample showed 64 chats in the first page and delivered live incoming and outgoing text on the next page. All 1,505 eligible texts arrived once across interrupted acknowledgements. Checked prior cursor migration, metadata, private removals and re-pair reset. Verify first-screen latency and convergence on devices. Limited to eligible local text up to 16 KiB per message. Background support remains separate."
             },
             {
+              "id": "R-ANDROID-BACKFILL",
+              "request": "Optionally continue an active transfer of WhatsApp history to an approved personal Mac after leaving Android Genie. Preserve existing foreground-only choices and protect privacy, data and battery.",
+              "progress": 86,
+              "quality": "test",
+              "priority": 1,
+              "note": "A default-off switch is bound to one account and primary Mac. Reuse the existing link for up to 90 seconds and 24 pending pages including new texts, only while unlocked on unmetered Wi-Fi with adequate power. No new service or permission. Isolated checks cover activation, stale or different links, expiry, opt-out, network and battery policy, access lost during a read, remote refusal and no automatic restart. Check Android lifecycle, real lock and network transitions and energy on hardware."
+            },
+            {
               "id": "R-CONNECTION-CONTINUITY",
               "request": "Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.",
               "progress": 73,

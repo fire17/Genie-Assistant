@@ -1,5 +1,21 @@
 [
   {
+    "version": 345,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "אפשר להמשיך סנכרון פעיל למק עד 90 שניות אחרי יציאה מג׳יני, כשהטלפון פתוח ברשת Wi-Fi ללא הגבלת נתונים."
+      ],
+      "en": [
+        "Choose whether an active Mac history sync can continue for up to 90 seconds after leaving Genie on unlocked, unmetered Wi-Fi."
+      ]
+    }
+  },
+  {
     "version": 344,
     "stage": "development",
     "title": {

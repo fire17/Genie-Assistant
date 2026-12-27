@@ -12,7 +12,7 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     private String cursor="- 0 0";
     private boolean recentOnly,missed,active=true;
     private int pages,probes,snapshots,reads,revision=1;
-    private boolean changeDuringRead;
+    private boolean changeDuringRead,stopDuringRead,revoked;
 
     private MacHistoryTransferTest()throws Exception{
         wire=new MacWire("genie-mac://connect/v2/"+"1".repeat(64),MacWire.newKey());
@@ -25,6 +25,7 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         if(op.isEmpty())return bytes(owner+":"+revision+":0:0");
         if(!op.startsWith("archive/")){reads++;return bytes("{}");}
         if(changeDuringRead)revision++;
+        if(stopDuringRead)active=false;
         check(!recentOnly&&op.equals("archive/"+owner+"/"+wire.snapshotScope+"/"+grant+"/"+cursor));
         if(pages==3)return bytes("current");
         return bytes(generation+" "+(pages+1)+(pages==2?" 1":" 0")+"\n{}");
@@ -40,6 +41,7 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         check(path.equals("archive"));
         if(body.length==0)return bytes(recentOnly?"412\n":"200\n"+grant);
         check(new String(body,StandardCharsets.UTF_8).equals("{}"));
+        if(revoked)return bytes("412\n");
         pages++;
         cursor=generation+" "+pages+(pages==3?" 1":" 0");
         if(missed)throw new IOException();
@@ -48,8 +50,31 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     private MacInboxTransfer.Status advance()throws IOException{
         return sender.sync(wire,owner,this,()->active,1000);
     }
+    private MacInboxTransfer.Status background(MacInboxConsent consent)throws IOException{
+        return sender.continueHistory(wire,consent,this,()->active,60000);
+    }
     public static void main(String[] args)throws Exception{
         MacHistoryTransferTest f=new MacHistoryTransferTest();
+        MacInboxConsent foreground=new MacInboxConsent(MacInboxConsent.Mode.FULL,f.owner);
+        MacInboxConsent approved=foreground.withBackground(true);
+        check(f.background(approved)==CANCELLED&&f.probes==0);
+        check(f.advance()==PROGRESS&&f.pages==1);
+        check(f.background(foreground)==CANCELLED);
+        check(f.background(new MacInboxConsent(MacInboxConsent.Mode.FULL,"d".repeat(64)).withBackground(true))==CANCELLED);
+        check(f.sender.continueHistory(new MacHistoryTransferTest().wire,approved,f,()->true,9000)==CANCELLED);
+        check(f.pages==1&&f.snapshots==0);
+        f.stopDuringRead=true;
+        check(f.background(approved)==CANCELLED&&f.pages==1);
+        f.stopDuringRead=false;f.active=true;
+        check(f.background(approved)==PROGRESS&&f.pages==2);
+        check(f.background(approved)==READY&&f.pages==3);
+        check(f.background(approved)==CANCELLED&&f.probes==1&&f.snapshots==0);
+        f=new MacHistoryTransferTest();
+        check(f.advance()==PROGRESS);
+        f.revoked=true;
+        check(f.background(approved)==WAITING&&f.pages==1);
+        check(f.background(approved)==CANCELLED&&f.probes==1&&f.snapshots==0);
+        f=new MacHistoryTransferTest();
         f.changeDuringRead=true;
         check(f.advance()==CANCELLED&&f.pages==0);
         f.changeDuringRead=false;

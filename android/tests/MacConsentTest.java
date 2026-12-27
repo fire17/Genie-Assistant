@@ -37,6 +37,29 @@ public final class MacConsentTest implements MacWire.Channel {
             check(reopened.sending()==(mode==FULL||mode==RECENT));
             check(restore(MacWire.newKey(),encoded).mode==OFF);
         }
+        MacInboxConsent foreground=new MacInboxConsent(FULL,owner);
+        check(!restore(scope,foreground.encode(scope)).background&&!recent.background);
+        MacInboxConsent extra=foreground.withBackground(true);
+        String enabled=extra.encode(scope);
+        check(restore(scope,enabled).background&&restore(scope,enabled).owner.equals(owner));
+        check(!restore(MacWire.newKey(),enabled).background&&!restore(scope,enabled+"/").background);
+        check(!restore(scope,extra.withBackground(false).encode(scope)).background);
+        for(Mode mode:Mode.values()){
+            if(mode==FULL)continue;
+            String who=mode==RETRY||mode==RECENT||mode==OFFER_RECENT?owner:"";
+            MacInboxConsent no=new MacInboxConsent(mode,who);
+            try{no.withBackground(true);throw new AssertionError();}catch(IllegalArgumentException expected){}
+        }
+        Backfill window=new Backfill(1000,200000);
+        check(window.allows(90999,23,true,false,false,20));
+        check(!window.allows(91000,23,true,false,false,20));
+        check(!window.allows(90001,24,true,false,false,20));
+        check(!window.allows(1400,0,false,false,true,50));
+        check(!window.allows(1400,0,true,true,true,50));
+        check(!window.allows(1400,0,true,false,false,19));
+        check(!window.allows(1400,0,true,false,false,Integer.MIN_VALUE));
+        check(window.allows(1400,0,true,false,true,19));
+        check(!new Backfill(1000,1500).allows(1500,0,true,false,true,50));
         FirstAccount cold=new FirstAccount(400);
         check(!cold.accept(420,"")&&!cold.accept(430,owner));
         cold=new FirstAccount(400);

@@ -171,9 +171,10 @@ final class MacPhotos {
         if(front.get()!=a)return;
         front.clear();
         MacDirectory.stop();
-        MacInbox.pause(a);
         stopAt=SystemClock.elapsedRealtime()+90000L;
+        MacInbox.pause(a);
     }
+    static long backgroundDeadline(){return stopAt==Long.MAX_VALUE?0:stopAt;}
     private static void schedule(Context app,int seconds){
         if(timer!=null)timer.cancel(false);
         if(SystemClock.elapsedRealtime()>=stopAt||peer==null)return;

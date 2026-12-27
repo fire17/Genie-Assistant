@@ -45,6 +45,7 @@ public class MacCameraTest {
 ''', encoding='utf-8')
     subprocess.run(['javac', '-d', out, str(android/'app/MacWire.java'),
                     str(android/'app/MacPairApproval.java'),
+                    str(android/'app/MacInboxConsent.java'),
                     str(android/'app/MacInboxTransfer.java'),
                     str(android/'tests/MacInboxTransferTest.java'),
                     str(android/'tests/MacHistoryTransferTest.java'),
