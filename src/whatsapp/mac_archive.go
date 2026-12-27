@@ -38,10 +38,35 @@ CREATE TRIGGER IF NOT EXISTS mac_pin_change AFTER UPDATE OF pinned ON chat_flags
  BEGIN UPDATE mac_archive_known SET dirty=1 WHERE source=(SELECT rowid FROM conversations WHERE jid=NEW.jid) AND dirty=0; END;
 CREATE TRIGGER IF NOT EXISTS mac_pin_delete AFTER DELETE ON chat_flags WHEN OLD.pinned=1
  BEGIN UPDATE mac_archive_known SET dirty=1 WHERE source=(SELECT rowid FROM conversations WHERE jid=OLD.jid) AND dirty=0; END;
+CREATE TRIGGER IF NOT EXISTS mac_pin_rank_insert AFTER INSERT ON chat_setting WHEN NEW.kind='pin' AND NEW.id=''
+ BEGIN UPDATE mac_archive_known SET dirty=1 WHERE source=(SELECT rowid FROM conversations WHERE jid=NEW.jid) AND dirty=0; END;
+CREATE TRIGGER IF NOT EXISTS mac_pin_rank_update AFTER UPDATE OF stamp,until ON chat_setting WHEN NEW.kind='pin' AND NEW.id=''
+ AND (OLD.stamp IS NOT NEW.stamp OR OLD.until IS NOT NEW.until)
+ BEGIN UPDATE mac_archive_known SET dirty=1 WHERE source=(SELECT rowid FROM conversations WHERE jid=NEW.jid) AND dirty=0; END;
+CREATE TRIGGER IF NOT EXISTS mac_pin_rank_delete AFTER DELETE ON chat_setting WHEN OLD.kind='pin' AND OLD.id=''
+ BEGIN UPDATE mac_archive_known SET dirty=1 WHERE source=(SELECT rowid FROM conversations WHERE jid=OLD.jid) AND dirty=0; END;
 CREATE TRIGGER IF NOT EXISTS mac_changed AFTER UPDATE OF kind,body,id,jid,ts ON messages
  WHEN OLD.kind='text' OR NEW.kind='text' BEGIN UPDATE mac_archive_cursor SET stale=1 WHERE stale=0; END;
 CREATE TRIGGER IF NOT EXISTS mac_deleted AFTER DELETE ON messages
  WHEN OLD.kind='text' BEGIN UPDATE mac_archive_cursor SET stale=1 WHERE stale=0; END;
+-- SQLite reuses the highest rowid after deletion. The next text can
+-- otherwise occupy exactly the previous high water mark and disappear.
+CREATE TRIGGER IF NOT EXISTS mac_reclaimed AFTER DELETE ON messages
+ WHEN OLD.kind IS NOT 'text' AND OLD.rowid>coalesce((SELECT max(rowid) FROM messages),0)
+ BEGIN UPDATE mac_archive_cursor SET stale=1 WHERE stale=0; END;
+-- A conversation can be learned after its first provider history rows.
+CREATE TRIGGER IF NOT EXISTS mac_late_chat AFTER INSERT ON conversations
+ WHEN EXISTS(SELECT 1 FROM messages WHERE jid=NEW.jid AND kind='text')
+ BEGIN UPDATE mac_archive_cursor SET stale=1 WHERE stale=0; END;
+CREATE TRIGGER IF NOT EXISTS mac_direction AFTER UPDATE OF mine,sender ON messages
+ WHEN NEW.kind='text' AND (NEW.mine IS NOT OLD.mine OR NEW.sender IS NOT OLD.sender)
+ BEGIN UPDATE mac_archive_cursor SET stale=1 WHERE stale=0; END;
+CREATE TRIGGER IF NOT EXISTS mac_tail_change AFTER UPDATE OF kind,media,ts,mine ON messages
+ WHEN OLD.kind IN ('photo','video','audio','file','sticker') OR NEW.kind IN ('photo','video','audio','file','sticker')
+ BEGIN UPDATE mac_archive_known SET dirty=1 WHERE source=(SELECT rowid FROM conversations WHERE jid=OLD.jid) AND dirty=0; END;
+CREATE TRIGGER IF NOT EXISTS mac_tail_delete AFTER DELETE ON messages
+ WHEN OLD.kind IN ('photo','video','audio','file','sticker')
+ BEGIN UPDATE mac_archive_known SET dirty=1 WHERE source=(SELECT rowid FROM conversations WHERE jid=OLD.jid) AND dirty=0; END;
 CREATE TRIGGER IF NOT EXISTS mac_hidden_insert AFTER INSERT ON post_flags
  WHEN NEW.hidden=1 BEGIN UPDATE mac_archive_cursor SET stale=1 WHERE stale=0; END;
 CREATE TRIGGER IF NOT EXISTS mac_hidden_update AFTER UPDATE OF hidden ON post_flags
@@ -66,6 +91,10 @@ type archiveState struct {
 	Metadata          bool
 	Contacts          uint64
 	Binding, Revision string
+	BaseRevision      string
+	BasePage          int64
+	Tail, Photos      bool
+	RepairTies        bool
 	Floor, Ceiling    int64
 	Counted, Eligible int64
 	replay            bool
@@ -77,6 +106,11 @@ var archiveKey = regexp.MustCompile(`^[a-f0-9]{64}$`)
 // Native wrapper receives "<revision> <next> <done>\n<packet>". Only
 // <packet> can leave the phone. An empty result signals a retry.
 func (e *Engine) macArchive(s *session, owner, device, command string) []byte {
+	command, photos := strings.CutSuffix(command, "/photos")
+	command, tail := strings.CutSuffix(command, "/tail")
+	if photos && !tail {
+		return nil
+	}
 	command, totals := strings.CutSuffix(command, "/total")
 	parts := strings.Split(command, "/")
 	if len(parts) != 5 || parts[1] != owner || !archiveKey.MatchString(parts[2]) || !snapshotGrant.MatchString(parts[3]) {
@@ -98,7 +132,7 @@ func (e *Engine) macArchive(s *session, owner, device, command string) []byte {
 		return nil
 	}
 	defer tx.Rollback()
-	a, err := loadArchive(tx, binding, progress[0], next, progress[2] == "1", s.contactRev.Load())
+	a, err := loadArchive(tx, binding, progress[0], next, progress[2] == "1", s.contactRev.Load(), tail, photos)
 	if err != nil {
 		return nil
 	}
@@ -129,7 +163,7 @@ func (e *Engine) macArchive(s *session, owner, device, command string) []byte {
 
 // Rows appended by an incoming history replay can be much older than the
 // visible latest message. Page by stable chat and (ts,id), fence by rowid.
-func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, contacts uint64) (archiveState, error) {
+func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, contacts uint64, tail, photos bool) (archiveState, error) {
 	var a archiveState
 	var encoded []byte
 	err := tx.QueryRow("SELECT state FROM mac_archive_cursor WHERE id=1 AND stale=0").Scan(&encoded)
@@ -141,9 +175,18 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, co
 	if err = tx.QueryRow("SELECT coalesce(max(rowid),0) FROM messages").Scan(&ceiling); err != nil {
 		return a, err
 	}
-	if len(encoded) > 0 && json.Unmarshal(encoded, &a) == nil && a.Metadata && a.Binding == binding && a.Revision == revision && ceiling >= a.Ceiling {
+	if len(encoded) > 0 && json.Unmarshal(encoded, &a) == nil && a.Metadata && a.Binding == binding && ceiling >= a.Ceiling {
+		// The first incremental page is committed locally before handoff to
+		// Android. If canceled before delivery the receiver still reports the
+		// previous complete generation. Replay that page, not a full reset.
+		sameMode := a.Tail == tail && a.Photos == photos
+		if done && sameMode && a.Floor > 0 && a.Prev.Page == 0 && revision == a.BaseRevision && next == a.BasePage {
+			a.Next = a.Prev
+			a.replay = true
+			return a, nil
+		}
 		switch {
-		case !done && next == a.Prev.Page:
+		case sameMode && a.Revision == revision && !done && next == a.Prev.Page:
 			a.Next = a.Prev
 			a.replay = true
 			// Only an old sender may have advanced its cursor before this upgrade.
@@ -152,14 +195,14 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, co
 				return a, err
 			}
 			return a, nil
-		case next == a.Next.Page && done == a.Next.Done:
+		case (sameMode || done) && a.Revision == revision && next == a.Next.Page && done == a.Next.Done:
 			if !done {
 				if err = a.resume(tx, ceiling); err != nil {
 					return a, err
 				}
 				return a, nil
 			}
-			refresh = a.Contacts != contacts
+			refresh = !sameMode || a.Contacts != contacts
 			if !refresh && ceiling == a.Ceiling {
 				var changed bool
 				if err = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM mac_archive_known WHERE dirty=1)").Scan(&changed); err != nil {
@@ -178,9 +221,11 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, co
 		return a, err
 	}
 	counted, eligible := a.Counted, a.Eligible
-	a = archiveState{Queued: true, Metadata: true, Contacts: contacts, Binding: binding, Revision: hex.EncodeToString(nonce[:]), Floor: floor, Ceiling: ceiling}
+	repairTies := tail && !a.Tail && floor > 0
+	a = archiveState{Queued: true, Metadata: true, RepairTies: repairTies, Tail: tail, Photos: photos, Contacts: contacts, Binding: binding, Revision: hex.EncodeToString(nonce[:]), Floor: floor, Ceiling: ceiling}
 	if floor > 0 {
 		a.Counted, a.Eligible = counted, eligible
+		a.BaseRevision, a.BasePage = revision, next
 	}
 	if _, err = tx.Exec("DELETE FROM mac_archive_chats; DELETE FROM mac_archive_queue"); err != nil {
 		return a, err
@@ -200,7 +245,7 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, co
  ORDER BY coalesce(nullif(pin.stamp,0),pin.until,0) DESC,f.jid LIMIT 4) THEN 1 ELSE 0 END,c.ts
  FROM conversations c`, ceiling)
 	} else {
-		err = queueArrivals(tx, floor, ceiling)
+		err = a.queueArrivals(tx, floor, ceiling)
 		if err == nil {
 			_, err = tx.Exec(`INSERT INTO mac_archive_queue(source,lo,hi,priority,ts)
  SELECT k.source,?1,?1,0,k.at/1000 FROM mac_archive_known k
@@ -212,13 +257,14 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, co
 
 // New rows get a disjoint range. A provider history replay can insert old
 // texts, so sort the new work by message time, never by unread count.
-func queueArrivals(tx *sql.Tx, lo, hi int64) error {
+func (a *archiveState) queueArrivals(tx *sql.Tx, lo, hi int64) error {
 	if lo == hi {
 		return nil
 	}
 	_, err := tx.Exec(`INSERT INTO mac_archive_queue(source,lo,hi,priority,ts)
  SELECT c.rowid,?1,?2,3,max(m.ts) FROM messages m CROSS JOIN conversations c ON c.jid=m.jid
- WHERE m.rowid>?1 AND m.rowid<=?2 AND m.kind='text' GROUP BY c.rowid`, lo, hi)
+ WHERE m.rowid>?1 AND m.rowid<=?2 AND (m.kind='text' OR (?3 AND m.kind IN ('photo','video','audio','file','sticker')
+ AND EXISTS (SELECT 1 FROM mac_archive_known WHERE source=c.rowid))) GROUP BY c.rowid`, lo, hi, a.Tail)
 	return err
 }
 
@@ -249,7 +295,7 @@ func (a *archiveState) resume(tx *sql.Tx, ceiling int64) error {
 			return err
 		}
 	}
-	if err := queueArrivals(tx, a.Ceiling, ceiling); err != nil {
+	if err := a.queueArrivals(tx, a.Ceiling, ceiling); err != nil {
 		return err
 	}
 	a.Ceiling = ceiling
@@ -348,9 +394,10 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string, totals bool
 			depth = 16
 		}
 	}
-	lookup, err := tx.Prepare(`SELECT coalesce(k.at,0),coalesce(k.label,''),coalesce(k.rev,''),coalesce(k.dirty,0),c.jid,coalesce(f.pinned,0),c.archived,c.fav,c.unread,` + contactSQL("c.jid", "c.name") + `
+	lookup, err := tx.Prepare(`SELECT coalesce(k.at,0),coalesce(k.label,''),coalesce(k.rev,''),coalesce(k.dirty,0),c.jid,coalesce(f.pinned,0),c.archived,c.fav,c.unread,
+ CASE WHEN f.pinned AND ?3 THEN max(0,min(9007199254740991,coalesce(nullif(pin.stamp,0),pin.until,0))) ELSE 0 END,` + contactSQL("c.jid", "c.name") + `
  FROM conversations c LEFT JOIN mac_archive_known k ON k.source=c.rowid LEFT JOIN chat_flags f ON f.jid=c.jid
- WHERE c.rowid=?2`)
+ LEFT JOIN chat_setting pin ON pin.jid=c.jid AND pin.id='' AND pin.kind='pin' WHERE c.rowid=?2`)
 	if err != nil {
 		return nil, err
 	}
@@ -361,6 +408,15 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string, totals bool
  WHERE m.jid=?2 AND (m.ts,m.id)<(?3,?4) AND m.rowid>?5 AND m.rowid<=?6
  AND ` + snapshotTextSQL + `
  ORDER BY m.ts DESC,m.id DESC LIMIT ?7`
+	var tail *sql.Stmt
+	if a.Tail {
+		tail, err = tx.Prepare(archiveTailQuery)
+		if err != nil {
+			return nil, err
+		}
+		defer tail.Close()
+	}
+	chatQuery = orderedArchiveQuery(chatQuery, a.Tail)
 	query, err := tx.Prepare(chatQuery)
 	if err != nil {
 		return nil, err
@@ -368,11 +424,22 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string, totals bool
 	defer query.Close()
 	// One new text in a long thread must never scan all of that thread
 	// to find the end of a tiny rowid window.
-	delta, err := tx.Prepare(strings.Replace(chatQuery, "FROM messages m ", "FROM messages m NOT INDEXED ", 1))
+	delta, err := tx.Prepare(deltaArchiveQuery(chatQuery, a.Tail))
 	if err != nil {
 		return nil, err
 	}
 	defer delta.Close()
+	// Upgraded links need the order of existing tied previews, but not
+	// another transfer of all their history.
+	var repair *sql.Stmt
+	if a.RepairTies {
+		repair, err = tx.Prepare(strings.Replace(chatQuery, "m.rowid>?5", `m.ts=?5 AND EXISTS(
+  SELECT 1 FROM messages x WHERE x.jid=?2 AND x.ts=?5 AND x.kind='text' LIMIT 1 OFFSET 1)`, 1))
+		if err != nil {
+			return nil, err
+		}
+		defer repair.Close()
+	}
 	a.Moves = nil
 	n.Done = true
 	seen := map[int64]bool{}
@@ -391,16 +458,25 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string, totals bool
 		var at int64
 		var label, sent string
 		var dirty bool
-		err = lookup.QueryRow(device, w.source).Scan(&at, &label, &sent, &dirty, &c.jid, &c.Pinned, &c.Archived, &c.Fav, &c.Unread, &c.Name)
+		err = lookup.QueryRow(device, w.source, a.Tail).Scan(&at, &label, &sent, &dirty, &c.jid, &c.Pinned, &c.Archived, &c.Fav, &c.Unread, &c.PinRank, &c.Name)
 		if err != nil {
 			return nil, err
 		}
 		move := archiveMove{Row: w.row, Before: w.before, ID: w.id, At: -1}
 		if c.identify(owner) {
-			if w.lo != w.hi {
+			if tail != nil {
+				if err = c.archiveTail(tail, a.Photos); err != nil {
+					return nil, err
+				}
+			}
+			if w.lo != w.hi || repair != nil && at > 0 {
 				stmt := query
-				if w.lo > 0 && w.hi-w.lo <= recentWindow {
+				if w.lo > 0 && (a.Tail || w.hi-w.lo <= recentWindow) {
 					stmt = delta
+				}
+				if w.lo == w.hi {
+					stmt = repair
+					w.lo = at / 1000
 				}
 				if err = move.readChat(stmt, &c, device, &used, w.lo, w.hi, depth, budget); err != nil {
 					return nil, err
@@ -414,8 +490,12 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string, totals bool
 				}
 			}
 			hash := snapshotID(c.Name)
+			if a.Tail {
+				preview, _ := json.Marshal(c.Preview)
+				hash = snapshotID(c.Name + "\x00" + string(preview))
+			}
 			// Send metadata alone only for a previously eligible chat.
-			if move.At < 0 && len(c.Messages) == 0 && a.Floor > 0 && at > 0 && (dirty || hash != label || sent == a.Revision) {
+			if move.At < 0 && len(c.Messages) == 0 && (a.Floor > 0 || w.lo > 0) && at > 0 && (dirty || hash != label || sent == a.Revision) {
 				c.At, c.Messages = at, []json.RawMessage{}
 				header, _ := json.Marshal(c)
 				if used+len(header)+1 > snapshotLimit {
@@ -456,16 +536,16 @@ func (m *archiveMove) readChat(query *sql.Stmt, c *snapshotChat, device string, 
 	defer rows.Close()
 	for i := 0; rows.Next(); i++ {
 		var id, body, sender string
-		var sec int64
+		var sec, order int64
 		var mine bool
-		if err = rows.Scan(&id, &sec, &mine, &body, &sender); err != nil {
+		if err = rows.Scan(&id, &sec, &mine, &body, &sender, &order); err != nil {
 			return err
 		}
 		if i == depth || *used >= budget {
 			m.At = sec
 			return nil
 		}
-		if data := c.message(id, sec, mine, body, sender); data != nil {
+		if data := c.orderedMessage(id, sec, mine, body, sender, order); data != nil {
 			cost := len(data) + 1
 			if len(c.Messages) == 0 {
 				c.At = sec * 1000

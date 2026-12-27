@@ -53,7 +53,7 @@ func (a *phoneArchive) updateHead(tx *sql.Tx, c []byte, h *archiveHeader, incomi
 		return a.saveHead(tx, c, h, posts)
 	}
 	if !overlap && !slices.ContainsFunc(incoming, func(m archiveMessage) bool {
-		return comparePosts(postIndex{m.ID, m.At}, h.Head.Floor) < 0
+		return comparePosts(postIndex{m.ID, m.At, m.Order}, h.Head.Floor) < 0
 	}) {
 		return nil
 	}
@@ -64,12 +64,12 @@ func (a *phoneArchive) updateHead(tx *sql.Tx, c []byte, h *archiveHeader, incomi
 	}
 	add := make(map[string]postIndex, len(incoming))
 	for _, m := range incoming {
-		add[m.ID] = postIndex{m.ID, m.At}
+		add[m.ID] = postIndex{m.ID, m.At, m.Order}
 	}
 	for _, p := range posts {
 		if updated, ok := add[p.ID]; ok {
 			// A changed timestamp could expose a row outside the cached page.
-			if updated.At != p.At {
+			if updated != p {
 				h.Head = nil
 				return nil
 			}

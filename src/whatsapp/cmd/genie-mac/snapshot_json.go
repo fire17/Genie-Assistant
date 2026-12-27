@@ -147,7 +147,15 @@ func (s snapshotJSON) integer(max int64) bool {
 const lastMillis = 253402300799999
 
 func (s snapshotJSON) chat(ids map[string]bool) bool {
-	return s.object(9, "", func(key string) bool {
+	return s.chatFields(ids, false)
+}
+
+func (s snapshotJSON) archiveChat(ids map[string]bool) bool {
+	return s.chatFields(ids, true)
+}
+
+func (s snapshotJSON) chatFields(ids map[string]bool, archive bool) bool {
+	return s.object(9, "group preview pinRank", func(key string) bool {
 		switch key {
 		case "id":
 			return s.id(ids)
@@ -162,15 +170,34 @@ func (s snapshotJSON) chat(ids map[string]bool) bool {
 		case "pinned", "archived", "fav":
 			_, ok := s.next().(bool)
 			return ok
+		case "pinRank":
+			return archive && s.integer(1<<53-1)
+		case "group":
+			_, ok := s.next().(bool)
+			return archive && ok
+		case "preview":
+			return archive && s.object(3, "", func(field string) bool {
+				switch field {
+				case "at":
+					return s.integer(lastMillis)
+				case "mine":
+					_, ok := s.next().(bool)
+					return ok
+				case "kind":
+					kind, _ := s.next().(string)
+					return kind == "other" || kind == "photo"
+				}
+				return false
+			})
 		case "messages":
-			return s.list(100, s.message)
+			return s.list(100, func(set map[string]bool) bool { return s.message(set, archive) })
 		}
 		return false
 	})
 }
 
-func (s snapshotJSON) message(ids map[string]bool) bool {
-	return s.object(4, "sender", func(key string) bool {
+func (s snapshotJSON) message(ids map[string]bool, archive bool) bool {
+	return s.object(4, "sender order", func(key string) bool {
 		switch key {
 		case "id":
 			return s.id(ids)
@@ -179,6 +206,8 @@ func (s snapshotJSON) message(ids map[string]bool) bool {
 		case "mine":
 			_, ok := s.next().(bool)
 			return ok
+		case "order":
+			return archive && s.integer(2147483647)
 		case "text", "sender":
 			return s.text(key)
 		}

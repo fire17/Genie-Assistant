@@ -22,6 +22,9 @@ func compareHeaders(a, b archiveHeader) int {
 		}
 		return 1
 	}
+	if x.Pinned && x.PinRank != y.PinRank {
+		return cmp.Compare(y.PinRank, x.PinRank)
+	}
 	if x.At != y.At {
 		return cmp.Compare(y.At, x.At)
 	}
@@ -32,15 +35,22 @@ func comparePosts(a, b postIndex) int {
 	if a.At != b.At {
 		return cmp.Compare(b.At, a.At)
 	}
+	if a.Order != b.Order {
+		return cmp.Compare(b.Order, a.Order)
+	}
 	return cmp.Compare(b.ID, a.ID)
+}
+
+func sameOptional[T comparable](a, b *T) bool {
+	return a == b || a != nil && b != nil && *a == *b
 }
 
 // Neither list order nor content changes when filling in older messages.
 // A replacement of the top message always refreshes the preview separately.
 func samePreview(a, b archiveHeader) bool {
 	x, y := a.Chat, b.Chat
-	return a.Top == b.Top && a.Latest == b.Latest && x.ID == y.ID && x.Source == y.Source &&
-		x.Name == y.Name && x.At == y.At && x.Unread == y.Unread && x.Pinned == y.Pinned && x.Archived == y.Archived && x.Fav == y.Fav
+	return a.Top == b.Top && a.Latest == b.Latest && a.TopOrder == b.TopOrder && sameOptional(x.Group, y.Group) && sameOptional(x.Preview, y.Preview) && x.ID == y.ID && x.Source == y.Source &&
+		x.Name == y.Name && x.At == y.At && x.Unread == y.Unread && x.Pinned == y.Pinned && x.PinRank == y.PinRank && x.Archived == y.Archived && x.Fav == y.Fav
 }
 
 func (a *phoneArchive) publish(c archiveChanges) {

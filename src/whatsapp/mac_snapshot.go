@@ -77,9 +77,12 @@ type snapshotChat struct {
 	At       int64             `json:"at"`
 	Unread   int64             `json:"unread"`
 	Pinned   bool              `json:"pinned"`
+	PinRank  int64             `json:"pinRank,omitempty"`
 	Archived bool              `json:"archived"`
 	Fav      bool              `json:"fav"`
 	Messages []json.RawMessage `json:"messages"`
+	Group    *bool             `json:"group,omitempty"`
+	Preview  *archivePreview   `json:"preview,omitempty"`
 }
 
 func snapshotLabel(label string) string {
@@ -148,10 +151,17 @@ func snapshotTextEligible(id string, sec int64, body string) bool {
 }
 
 func (c *snapshotChat) message(id string, sec int64, mine bool, body, sender string) []byte {
+	return c.orderedMessage(id, sec, mine, body, sender, 0)
+}
+
+func (c *snapshotChat) orderedMessage(id string, sec int64, mine bool, body, sender string, order int64) []byte {
 	if !snapshotTextEligible(id, sec, body) {
 		return nil
 	}
 	item := object{"id": snapshotID(c.ID + ":" + id), "at": sec * 1000, "mine": mine, "text": body}
+	if order > 0 {
+		item["order"] = order
+	}
 	if label := snapshotLabel(sender); !mine && label != "" {
 		item["sender"] = label
 	}

@@ -13,8 +13,9 @@ import (
 )
 
 type postIndex struct {
-	ID string
-	At int64
+	ID    string
+	At    int64
+	Order int64 `json:",omitempty"`
 }
 
 type threadOrder struct {

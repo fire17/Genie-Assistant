@@ -14,6 +14,14 @@ import (
 // returns the existing grant only to a phone already approved for history.
 const archiveTotalsProbe = `{"v":1,"feature":"total"}`
 
+const archiveTailProbe = `{"v":1,"feature":"tail"}`
+
+type archivePreview struct {
+	At   int64  `json:"at"`
+	Kind string `json:"kind"`
+	Mine bool   `json:"mine"`
+}
+
 type archivePage struct {
 	Grant, Revision     string
 	Page                int64
@@ -29,8 +37,11 @@ type archiveChat struct {
 	At       int64            `json:"at"`
 	Unread   int64            `json:"unread"`
 	Pinned   bool             `json:"pinned"`
+	PinRank  int64            `json:"pinRank,omitempty"`
 	Archived bool             `json:"archived"`
 	Fav      bool             `json:"fav"`
+	Group    *bool            `json:"group,omitempty"`
+	Preview  *archivePreview  `json:"preview,omitempty"`
 	Messages []archiveMessage `json:"messages"`
 }
 
@@ -40,6 +51,7 @@ type archiveMessage struct {
 	Mine   bool   `json:"mine"`
 	Text   string `json:"text"`
 	Sender string `json:"sender,omitempty"`
+	Order  int64  `json:"order,omitempty"`
 }
 
 func parseArchive(raw []byte) (*archivePage, bool) {
@@ -61,7 +73,7 @@ func parseArchive(raw []byte) (*archivePage, bool) {
 			_, ok := s.next().(bool)
 			return ok
 		case "chats":
-			return s.list(200, s.chat)
+			return s.list(200, s.archiveChat)
 		}
 		return false
 	})
@@ -121,7 +133,7 @@ func (m *mailbox) syncArchive(w http.ResponseWriter, r *http.Request, digest str
 		w.WriteHeader(412)
 	case e != nil || int64(len(raw)) != r.ContentLength:
 		w.WriteHeader(400)
-	case string(raw) == archiveTotalsProbe:
+	case string(raw) == archiveTotalsProbe || string(raw) == archiveTailProbe:
 		io.WriteString(w, m.state.SnapshotGrant)
 	case !ok:
 		w.WriteHeader(400)

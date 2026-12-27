@@ -28,10 +28,11 @@ type archiveState struct {
 	Complete, Append, Reset               bool
 }
 type archiveHeader struct {
-	Chat   archiveChat
-	Top    string
-	Latest int64
-	Head   *archiveBoundary `json:",omitempty"`
+	Chat     archiveChat
+	Top      string
+	Latest   int64
+	TopOrder int64            `json:",omitempty"`
+	Head     *archiveBoundary `json:",omitempty"`
 }
 type phoneArchive struct {
 	db          *sql.DB
@@ -302,11 +303,16 @@ func (a *phoneArchive) store(w archiveWriter, s *archiveState, chat archiveChat,
 	overlap := false
 	messages := chat.Messages
 	chat.Messages = nil
-	chat.At = max(chat.At, h.Chat.At)
+	if chat.Group == nil {
+		chat.At = max(chat.At, h.Chat.At)
+	}
+	if chat.Preview != nil {
+		chat.At = max(chat.At, chat.Preview.At)
+	}
 	for _, msg := range messages {
 		k := a.tag("message"+string(c), []byte(msg.ID))
 		ctx := string(c) + string(k)
-		index := postIndex{ID: msg.ID, At: msg.At}
+		index := postIndex{ID: msg.ID, At: msg.At, Order: msg.Order}
 		stamp := a.encode("stamp"+ctx, index)
 		body := a.encode("message"+ctx, msg)
 		result, err := w.insert.Exec(c, k, s.Generation, stamp, body)
@@ -327,8 +333,8 @@ func (a *phoneArchive) store(w archiveWriter, s *archiveState, chat archiveChat,
 		if msg.ID == prior.Top {
 			topUpdated = true
 		}
-		if msg.At > h.Latest || msg.At == h.Latest && msg.ID > h.Top {
-			h.Top, h.Latest = msg.ID, msg.At
+		if msg.ID == h.Top || comparePosts(index, postIndex{ID: h.Top, At: h.Latest, Order: h.TopOrder}) < 0 {
+			h.Top, h.Latest, h.TopOrder = msg.ID, msg.At, msg.Order
 		}
 	}
 	chat.At = max(chat.At, h.Latest)

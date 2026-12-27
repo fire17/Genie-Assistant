@@ -5370,6 +5370,14 @@
               "note": "The native scanner or an optional local decoder reads the code. A fresh one-time proof is bound to the Mac and sent only after confirmation. Tests cover both scanner routes, a synthetic QR image, wrong identity, expired or consumed invitations, cancellation, restart, unlink and automatic updates for both browser scopes. A physical iPhone scan is pending."
             },
             {
+              "id": "R-MAC-LIVE-TAIL",
+              "request": "Keep the Mac inbox current with the paired phone after initial WhatsApp history, including new messages in either direction, same-second order, explicit pin order and the latest activity in a shared conversation.",
+              "progress": 89,
+              "quality": "test",
+              "priority": 0,
+              "note": "Native checks cover canceled first updates, reused database rows, pinned group metadata, restored message order and filtered latest activity. A generic marker in eligible text chats carries no media or caption. Photo identification requires a separate grant. Media-only chats remain outside text sharing. Verify consent changes, background arrivals, pin order and fresh previews on paired hardware."
+            },
+            {
               "id": "R-MAC-QUICK-RECEIVER",
               "request": "Pair a Mac with a single phone confirmation for Android, iPhone or browser, including additional devices. Expire and rotate private QR invitations, show an accurate countdown and preserve existing profile choices.",
               "progress": 97,

@@ -1,5 +1,21 @@
 [
   {
+    "version": 357,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "סנכרון וואטסאפ למק ממשיך אחרי ניתוק ושומר על סדר ההודעות האחרונות והשיחות הנעוצות בטלפון."
+      ],
+      "en": [
+        "Resume interrupted WhatsApp sync on Mac and keep latest messages and pinned conversations in phone order."
+      ]
+    }
+  },
+  {
     "version": 356,
     "stage": "development",
     "title": {
