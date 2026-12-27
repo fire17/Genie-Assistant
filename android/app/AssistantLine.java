@@ -23,11 +23,14 @@ final class AssistantLine {
     }
     static Request direct(Context context,BooleanSupplier active) throws IOException {
         if(!active.getAsBoolean())throw new IOException("cancelled");
-        Request r=PhoneChatGPT.lineRequest(context,active,owner->approved(context,owner));
-        String source="line_chatgpt";
+        // The plan login can open a session yet fail to process a committed
+        // turn. Prefer the signed-in Codex subscription used by the direct
+        // voice bench. Only an absent binding yields to the approved plan.
+        Request r=PhoneCodex.lineRequest(context,active);
+        String source="line_codex";
         if(r==null && active.getAsBoolean()){
-            r=PhoneCodex.lineRequest(context,active);
-            source="line_codex";
+            r=PhoneChatGPT.lineRequest(context,active,owner->approved(context,owner));
+            source="line_chatgpt";
         }
         if(!active.getAsBoolean())throw new IOException("cancelled");
         if(r==null)return null;

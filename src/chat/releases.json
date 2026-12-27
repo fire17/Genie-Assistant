@@ -1,5 +1,21 @@
 [
   {
+    "version": 380,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "הקו הקולי של אנדרואיד משתמש בחיבור Codex הקיים ל־Realtime 2.1"
+      ],
+      "en": [
+        "Use the connected Codex subscription for Realtime 2.1 on the Android assistant line"
+      ]
+    }
+  },
+  {
     "version": 379,
     "stage": "development",
     "title": {

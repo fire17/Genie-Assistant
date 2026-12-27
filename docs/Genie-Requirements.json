@@ -4315,11 +4315,11 @@
             },
             {
               "id": "R-ANDROID-LINE-DIRECT",
-              "request": "Keep the Android assistant outside Genie on Realtime 2.1 with the existing approved ChatGPT account first, or the signed-in on-phone Codex account. Preserve the separate in-app Live session and phone tools.",
-              "progress": 85,
+              "request": "Keep the external Android assistant on Realtime 2.1 with an existing approved phone subscription. Prefer ChatGPT when it can return voice. Use the connected Codex account when that path fails. Preserve the separate in-app Live session and phone tools.",
+              "progress": 82,
               "quality": "test",
               "priority": 0,
-              "note": "Select one local account before streaming. Keep the configured route for devices without a connected plan. Preserve the local tool policy and report the failing stage without voice or account data. Direct benchmark returned audible correct replies in Hebrew and English in the same session. Verify both login paths, stop during connection, phone actions and a second spoken reply on hardware. The existing local assistant setup is still required."
+              "note": "Direct ChatGPT sessions accepted speech but failed during reply processing on a phone. Use the signed-in Codex subscription first for the external line. Keep the approved ChatGPT route when Codex is absent. Choose once before audio, without timed preferences or replay. Checked selection, cancellation, error scoping and two direct voice benchmark replies. Verify the selected Codex path, two spoken replies and tools on the device. Existing local assistant setup is required."
             },
             {
               "id": "R135",

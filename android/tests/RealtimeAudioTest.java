@@ -95,26 +95,44 @@ public final class RealtimeAudioTest {
         String url="https://api.openai.com/v1/realtime?model=gpt-realtime-2.1";
         PhoneChatGPT.plan=new okhttp3.Request(url);
         PhoneCodex.plan=new okhttp3.Request(url);
-        check(AssistantLine.direct(null,()->true)==PhoneChatGPT.plan&&PhoneCodex.attempts==0,"prefer ChatGPT");
         PhoneChatGPT.fail=true;
-        try{AssistantLine.direct(null,()->true);errors.add("retried failed account");}
-        catch(java.io.IOException expected){check(PhoneCodex.attempts==0,"switched on failure");}
-        PhoneChatGPT.fail=false;
+        check(AssistantLine.direct(null,()->true)==PhoneCodex.plan&&PhoneCodex.attempts==1
+            &&DebugStory.signals.contains("line_codex"),"prefer connected Codex without opening ChatGPT");
         int[] checks={0};
         try{AssistantLine.direct(null,()->++checks[0]==1);errors.add("late call after stop");}
-        catch(java.io.IOException expected){check(PhoneCodex.attempts==0,"switched after stop");}
-        PhoneChatGPT.plan=new okhttp3.Request(url.replace("api.openai.com","example.invalid"));
+        catch(java.io.IOException expected){check("cancelled".equals(expected.getMessage()),"switched after stop");}
+        PhoneChatGPT.fail=false;
+        PhoneCodex.plan=new okhttp3.Request(url.replace("api.openai.com","example.invalid"));
         try{AssistantLine.direct(null,()->true);errors.add("untrusted host");}
-        catch(java.io.IOException expected){check(PhoneCodex.attempts==0,"switched after unsafe url");}
-        PhoneChatGPT.plan=null;
-        check(AssistantLine.direct(null,()->true)==PhoneCodex.plan&&PhoneCodex.attempts==1,"reuse Codex");
+        catch(java.io.IOException expected){check("unsafe".equals(expected.getMessage()),"switched after unsafe url");}
         PhoneCodex.plan=null;
+        check(AssistantLine.direct(null,()->true)==PhoneChatGPT.plan&&DebugStory.signals.contains("line_chatgpt"),
+            "use approved ChatGPT when Codex is absent");
+        PhoneChatGPT.fail=true;
+        try{AssistantLine.direct(null,()->true);errors.add("retried failed account");}
+        catch(java.io.IOException expected){check("account".equals(expected.getMessage()),"masked plan error");}
+        PhoneChatGPT.fail=false;
+        PhoneChatGPT.plan=null;
         check(AssistantLine.direct(null,()->true)==null,"preserve configured line without either plan");
+    }
+    void lateError()throws Exception{
+        field("external").set(live,true);
+        event("input_audio_buffer.committed",new JSONObject().put("item_id","first"));
+        event("conversation.item.input_audio_transcription.failed",new JSONObject().put("item_id","first")
+            .put("error",new JSONObject().put("code","missing_compute_residency_info")));
+        event("response.done",new JSONObject().put("response",new JSONObject().put("status","completed")));
+        check(events.stream().noneMatch(x->x.startsWith("failure/")),"transcription alone stopped voice");
+        event("input_audio_buffer.committed",new JSONObject().put("item_id","second"));
+        event("conversation.item.input_audio_transcription.failed",new JSONObject().put("item_id","first")
+            .put("error",new JSONObject().put("code","missing_compute_residency_info")));
+        event("response.done",new JSONObject().put("response",new JSONObject().put("status","failed")
+            .put("status_details",new JSONObject().put("error",new JSONObject().put("type","server_error")))));
+        check(events.contains("failure/voice_reply"),"stale item changed failure reason");
     }
     void lineFailure()throws Exception{
         field("external").set(live,true);
         event("input_audio_buffer.committed",new JSONObject().put("item_id","synthetic"));
-        event("conversation.item.input_audio_transcription.failed",new JSONObject()
+        event("conversation.item.input_audio_transcription.failed",new JSONObject().put("item_id","synthetic")
             .put("error",new JSONObject().put("message","missing_compute_residency_info")));
         event("response.done",new JSONObject().put("response",new JSONObject().put("status","failed")
             .put("status_details",new JSONObject().put("error",new JSONObject().put("type","server_error")
@@ -275,6 +293,7 @@ public final class RealtimeAudioTest {
     }
     public static void main(String[] args)throws Exception{
         personalRoute();
+        new RealtimeAudioTest().lateError();
         new RealtimeAudioTest().lineFailure();
         new RealtimeAudioTest(true).immediatePointer();
         new RealtimeAudioTest(true).replayedSpeech();

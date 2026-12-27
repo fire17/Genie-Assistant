@@ -18,6 +18,7 @@ final class Realtime extends WebSocketListener {
     private final Context context;
     private boolean capturing;
     private boolean external,directAccount,missingRegion;
+    private String committedItem="";
     private volatile int playState;
     synchronized void prime(){
         if(stopped||capturing)return;
@@ -112,11 +113,11 @@ final class Realtime extends WebSocketListener {
     }
     private String voiceFailure(JSONObject error){
         String code=error==null?"":error.optString("code");
-        if(missingRegion||"missing_compute_residency_info".equals(code)
-            ||error!=null&&"missing_compute_residency_info".equals(error.optString("message")))return "voice_region";
         if("invalid_api_key".equals(code)||"token_expired".equals(code)||"unauthorized".equals(code))
             return directAccount?"voice_account":"auth";
         if(code.contains("rate_limit")||code.contains("quota"))return "voice_limit";
+        if(missingRegion||"missing_compute_residency_info".equals(code)
+            ||error!=null&&"missing_compute_residency_info".equals(error.optString("message")))return "voice_region";
         return ready?"voice_reply":"voice_setup";
     }
     @Override public synchronized void onMessage(WebSocket ws,String raw){
@@ -145,10 +146,12 @@ final class Realtime extends WebSocketListener {
             }else if(ready){
                 if(external&&!writing&&!layoutMode){
                     if(type.equals("conversation.item.input_audio_transcription.failed")){
-                        missingRegion="voice_region".equals(voiceFailure(evt.optJSONObject("error")));
+                        if(!committedItem.isEmpty()&&committedItem.equals(inputId(evt)))
+                            missingRegion="voice_region".equals(voiceFailure(evt.optJSONObject("error")));
                     }else if(type.equals("input_audio_buffer.speech_started")){
-                        missingRegion=false;playState=0;
+                        committedItem="";missingRegion=false;playState=0;
                     }else if(type.equals("input_audio_buffer.committed")){
+                        committedItem=inputId(evt);missingRegion=false;
                         DebugStory.event("line_commit");
                     }else if(type.equals("response.done")){
                         JSONObject response=evt.getJSONObject("response");
@@ -157,6 +160,7 @@ final class Realtime extends WebSocketListener {
                             fail(voiceFailure(details==null?null:details.optJSONObject("error")));
                             return;
                         }
+                        if("completed".equals(response.optString("status"))){committedItem="";missingRegion=false;}
                     }
                 }
                 if(type.equals("input_audio_buffer.speech_started")){

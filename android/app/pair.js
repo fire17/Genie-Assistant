@@ -73,7 +73,7 @@ function failDevice(code){
   const message={unavailable:'Speech recognition unavailable. Pair in Genie Link for Realtime voice.',auth:'Voice access expired. Reconnect in Genie Link.',pair:'Voice access needs a new Genie Link.',mic:'Allow microphone access in Android settings.'};
   const he=document.documentElement.lang==='he'||document.documentElement.dir==='rtl';
   const detail={
-   voice_region:he?'עיבוד הקול אינו זמין בחיבור הנוכחי. בדקו את חיבור ChatGPT בג׳יני.':'Voice processing is unavailable on this connection. Check ChatGPT in Genie.',
+   voice_region:he?'עיבוד הקול נכשל. אם ביקשתם פעולה, בדקו אם בוצעה לפני ניסיון נוסף.':'Voice processing failed. Check any requested action before trying again.',
    voice_account:he?'בדקו את החיבור ל־ChatGPT או ל־Codex בג׳יני.':'Check your ChatGPT or Codex sign-in in Genie.',
    voice_limit:he?'בדקו את מגבלות השימוש במינוי ChatGPT.':'Check your ChatGPT plan and usage limits.',
    voice_reply:he?'שירות הקול לא הצליח להשלים תשובה. הקישו על הקו לניסיון נוסף.':'The voice service could not finish its reply. Tap the line to try again.',
