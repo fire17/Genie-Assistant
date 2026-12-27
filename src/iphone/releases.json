@@ -1,5 +1,13 @@
 [
   {
+    "version": 23,
+    "title": {"he":"Liquid Glass באייפון","en":"Liquid Glass on iPhone"},
+    "changes": {
+      "he":["סרגל צף, כותרת שמתכווצת בגלילה ומעבר בין לשוניות בגרירה. בתפריט שלוש הנקודות אפשר לחזור למראה הקלאסי."],
+      "en":["A floating tab bar, a collapsing header and a swipeable selection. Choose Classic in the three-dot menu to switch back."]
+    }
+  },
+  {
     "version": 22,
     "title": {"he":"תצוגה מלאה כבר בפתיחה","en":"Full height from launch"},
     "changes": {

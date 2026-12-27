@@ -8735,3 +8735,213 @@ html[data-genie-install] body > :not(#genie-install) {display:none!important}
   #genie-install .gi-guide {grid-column:2;grid-row:1/3;margin:0}
   #genie-install .gi-launch {max-width:none}
 }
+
+/* Only a handset that opted into this appearance receives these rules.
+   The menu remains available in both styles and uses native buttons. */
+#stage #glass #menu .iphoneLook{
+ display:grid;grid-template-columns:1.35fr 1fr;gap:3px;margin:5px 5px 9px;
+ padding:3px;border-radius:24px;background:#03050766;box-shadow:inset 0 0 0 1px #eee1
+}
+#stage #glass #menu .iphoneLook button{
+ font:600 14px/1.1 -apple-system,system-ui,sans-serif;min-height:41px;
+ border-radius:22px;color:#dedee4;text-align:center;letter-spacing:-.02em;padding:0 5px;
+ display:flex;align-items:center;justify-content:center;white-space:nowrap
+}
+#stage #glass #menu .iphoneLook button[aria-pressed=true]{
+ background:linear-gradient(155deg,#ffffff3d,#ffffff20);color:white;
+ box-shadow:inset 0 1px 1px #fff6,inset 0 -1px 1px #fff2,0 3px 8px #0003
+}
+#stage[data-liquid]{
+ --lg-system:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+ --lg-edge:inset 0 1px .7px #ffffff42,inset 0 -1px .8px #ffffff18,inset 1px 0 1px #ffffff23,inset -1px 0 1px #ffffff16,0 3px 9px #0002;
+ --lg-film:linear-gradient(154deg,#ffffff13,transparent 40%,#ffffff07 94%),rgba(44,44,47,.77);
+ --lg-spring:cubic-bezier(.22,.94,.3,1.18);
+ --lg-accent:#54e1bc
+}
+#stage[data-liquid] #glass{
+ --quiet:#c7c7cc;--dim:#a2a2a7;--ice:#f5f5f7;--pane:#fff;
+ background:#0c0c0e;color:#f8f8fa;font-family:var(--lg-system)
+}
+#stage[data-liquid] #glass :is(button,input,textarea,select){font-family:var(--lg-system)}
+#stage[data-liquid] #glass .refracted{background:#0c0c0e}
+#stage[data-liquid] #glass .refracted:before,
+#stage[data-liquid] #glass .refracted:after{display:none}
+#stage[data-liquid]:not([data-line-surface],[data-ringing],[data-peer],[data-setup],:has(#floatLayer:not([hidden]))) :is(#stripe,#voiceStrip){opacity:0}
+#stage[data-liquid] #glass #appDock{background:transparent}
+#stage[data-liquid] #glass #appDock .dockTabs{
+ --lg-side:15px;pointer-events:none;touch-action:pan-y;
+ -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;
+ padding-inline:calc(var(--lg-side) + 5px)
+}
+#stage[data-liquid] #glass #appDock:before,
+#stage[data-liquid] #glass #appDock .dockTabs:after{
+ content:'';position:absolute;pointer-events:none;border-radius:999px
+}
+#stage[data-liquid] #glass #appDock:before{
+ top:calc(15px * var(--ratio));height:calc(62px * var(--ratio));
+ left:calc(var(--device-left) + 15px * var(--ratio));right:calc(var(--device-right) + 15px * var(--ratio));
+ background:var(--lg-film);box-shadow:var(--lg-edge),0 5px 19px #0005;
+ -webkit-backdrop-filter:blur(10px) saturate(170%);backdrop-filter:blur(10px) saturate(170%)
+}
+#stage[data-liquid] #glass #appDock .dockTabs:after{
+ top:-2px;bottom:-2px;left:0;width:var(--lens-width,0px);z-index:-1;
+ transform:translate3d(var(--lens-x,0px),0,0);
+ background:linear-gradient(155deg,#fff1,transparent 65%),#07070ab8;
+ box-shadow:inset 0 1px 1px #fff2;
+ transition:transform .34s var(--lg-spring),width .25s ease,background .2s,box-shadow .19s
+}
+#stage[data-liquid] #glass #appDock .dockTabs[data-sliding]:after{
+ transform:translate3d(var(--lens-x),0,0) scale(1.07,1.16);
+ background:radial-gradient(ellipse at 26% -32%,#fff8,transparent 52%),linear-gradient(155deg,#b6d9ff33,#ffffff1a);
+ box-shadow:var(--lg-edge),inset 0 0 0 1px #ffffff40,0 6px 20px #0004;
+ transition:box-shadow .16s
+}
+#stage[data-liquid] #glass #appDock .dockLens{display:none}
+#stage[data-liquid] #glass #appDock button{
+ touch-action:pan-y;height:48px;gap:2px;padding:3px 0 1px;color:#e2e2e7;
+ font:500 11px/14px var(--lg-system);letter-spacing:-.01em;
+ transition:transform .22s var(--lg-spring),color .18s
+}
+#stage[data-liquid] #glass #appDock button:is([aria-current=page],[data-hovered]){color:white;font-weight:700}
+#stage[data-liquid] #glass #appDock button:is([data-hovered],:active){transform:scale(1.085)}
+#stage[data-liquid] #glass #appDock button svg{width:25px;height:25px}
+#stage[data-liquid].landscape #glass #appDock:before{top:calc(6px * var(--ratio));height:calc(56px * var(--ratio))}
+#stage[data-liquid].landscape #glass #appDock button{font-size:14px}
+#stage[data-liquid] #glass .glass-content:has(#veil:not([hidden]),#chatActions:not([hidden])){z-index:5}
+#stage[data-liquid] #glass:has(#veil:not([hidden]),#chatActions:not([hidden])) #appDock{opacity:.38}
+#stage[data-liquid] #glass:has(#veil:not([hidden]),#chatActions:not([hidden])) #appDock button{pointer-events:none}
+
+/* The actual scrolling content continues under the material. Reserve
+   clearance for the last row and keep ordinary sheets out of the dock. */
+#stage[data-liquid]:not(.landscape,[data-ime],[data-dock-ime],[data-line-surface]) #glass:not(.thread,[data-picking]):has(#chatInfo[hidden]) .glass-content:has(#inbox[data-flow]:not([hidden])),
+#stage[data-liquid]:not(.landscape,[data-ime],[data-dock-ime],[data-line-surface]) #glass:not(.thread,[data-picking]):has(#chatInfo[hidden]) .glass-content:has(#dockPage:not([hidden])>.pageList):not(:has(#dockPage .workForm,#dockPage .empty:only-child)),
+#stage[data-liquid]:not(.landscape,[data-ime],[data-dock-ime],[data-line-surface]) #glass:not(.thread,[data-picking]):has(#chatInfo[hidden]) #inbox[data-flow]{
+ height:var(--view-height)
+}
+#stage[data-liquid]:not(.landscape,[data-ime],[data-dock-ime],[data-line-surface]) #glass #dockPage>.pageList:not(:has(.workForm,.empty:only-child)){
+ padding-block-end:calc(var(--dock-space) + 10px);scroll-padding-block-end:calc(var(--dock-space) + 12px)
+}
+#stage[data-liquid] #glass #inbox[data-flow] #contacts{
+ margin-top:calc(-1 * var(--list-top,0px));padding-top:var(--list-top,0px);
+ padding-bottom:calc(var(--dock-space) + 10px);scroll-padding-block:calc(var(--content-top) + 60px) calc(var(--dock-space) + 12px);
+ mask-image:none;flex:1 1 auto;min-height:0;z-index:0
+}
+#stage[data-liquid] #glass #inbox[data-flow] .titlebar{
+ z-index:3;padding:3px 65px 8px 15px;gap:3px
+}
+#stage[data-liquid][dir=rtl] #glass #inbox[data-flow] .titlebar{padding-inline:15px 65px}
+#stage[data-liquid] #glass #inbox[data-flow] .titlebar:before{
+ content:'';position:absolute;inset:calc(-1 * var(--content-top)) 0 0;pointer-events:none;z-index:-1;
+ background:linear-gradient(#0c0c0ef7,#0c0c0eeb);
+ -webkit-backdrop-filter:blur(16px) saturate(130%);backdrop-filter:blur(16px) saturate(130%);
+ mask-image:linear-gradient(#000 94%,transparent)
+}
+#stage[data-liquid] #glass #inbox[data-flow] #boxTitle{
+ position:absolute;top:51px;inset-inline-start:15px;
+ font:730 34px/48px var(--lg-system);letter-spacing:-1.2px;pointer-events:none;
+ transform-origin:left center;opacity:var(--title-alpha,1);
+ transform:translate3d(0,var(--title-y,0px),0)
+}
+#stage[data-liquid] #glass #inbox[data-flow][data-compact-title] #boxTitle{
+ transform:translate3d(var(--title-x),var(--title-y),0) scale(.52)
+}
+#stage[data-liquid][dir=rtl] #glass #inbox[data-flow] #boxTitle{transform-origin:right center;letter-spacing:0}
+#stage[data-liquid] #glass #inbox[data-compact-title]:has(#chatKinds[aria-expanded=true]) #boxTitle{opacity:0}
+#stage[data-liquid] #glass #inbox[data-flow] #inboxMore{order:-1}
+#stage[data-liquid] #glass #inbox[data-flow] #inboxMore>svg{transform:none}
+#stage[data-liquid] #glass #inbox[data-flow] .kindSlot{margin-inline-end:auto}
+#stage[data-liquid] #glass #inbox[data-flow] #compose{
+ top:calc(var(--content-top) + 3px);bottom:auto;left:auto;right:15px;z-index:4;
+ width:44px;height:44px;background:#fafafc;color:#111;border-radius:50%;box-shadow:0 2px 7px #0002
+}
+#stage[data-liquid][dir=rtl] #glass #inbox[data-flow] #compose{right:auto;left:15px}
+#stage[data-liquid] #glass #inbox[data-flow] #compose svg{display:none}
+#stage[data-liquid] #glass #inbox[data-flow] #compose:before{
+ content:'';width:20px;height:20px;background:linear-gradient(currentColor 0 0) center/2px 100% no-repeat,linear-gradient(currentColor 0 0) center/100% 2px no-repeat
+}
+#stage[data-liquid] #glass #inbox[data-flow] .sourceShelf{
+ position:relative;display:flex;flex-direction:column;flex:none;z-index:2;margin-top:46px;
+ transform:translate3d(0,var(--shelf-shift,0px),0);opacity:var(--shelf-alpha,1)
+}
+#stage[data-liquid] #glass #inbox[data-flow][data-folded] .sourceShelf{pointer-events:none}
+#stage[data-liquid] #glass #inbox[data-flow] #sourceStrip{margin-inline:14px}
+#stage[data-liquid] #glass #inbox[data-flow] .lookup{margin-inline:15px}
+#stage[data-liquid] #glass #inbox .lookup:not([data-search-look]){
+ border-radius:24px;background:#ffffff17;box-shadow:inset 0 1px 1px #fff1;color:#a3a3a9
+}
+#stage[data-liquid] #glass #inbox .lookup input::placeholder{color:#a3a3a9}
+#stage[data-liquid] #glass #inbox .filters button{
+ background:#ffffff13;box-shadow:none;color:#b6b6bb;font-weight:550
+}
+#stage[data-liquid] #glass #inbox .filters button[aria-pressed=true]{
+ background:#eeeef031;color:#fff
+}
+#stage[data-liquid] #glass #sourceStrip button[aria-pressed=true]{background:#ffffff1c;color:white;box-shadow:inset 0 0 0 1px #fff2}
+#stage[data-liquid] #glass .contact .about .summary small{color:#a7a7ad;font-weight:400}
+#stage[data-liquid] #glass .contact .meta time{color:#a0a0a7;font-weight:400}
+#stage[data-liquid] #glass .contact.unseen .meta time{color:var(--lg-accent)}
+#stage[data-liquid] #glass .contact .count{background:var(--lg-accent);color:#081d16}
+#stage[data-liquid] #glass #inbox .contact{padding-inline:15px}
+#stage[data-liquid] #glass #inbox .contact strong{font-weight:620;letter-spacing:-.2px}
+#stage[data-liquid] #glass #inbox .contact .meta{margin-block-end:2px}
+
+/* Glass controls float above a matte reading surface. */
+#stage[data-liquid] #glass :is(.titlebar .icon,.roomHead .icon,#menu,#messageField,.choiceMenu,.filterBox),
+#stage[data-liquid] #glass #inbox #chatKinds:not([aria-expanded=true]){
+ background:var(--lg-film);box-shadow:var(--lg-edge);
+ -webkit-backdrop-filter:blur(20px) saturate(165%);backdrop-filter:blur(20px) saturate(165%)
+}
+#stage[data-liquid] #glass #menu{border-radius:26px;color:#fff;border:0;background-color:#222228eb}
+#stage[data-liquid] #glass #menu:has(.iphoneLook){inset-inline-start:14px;inset-inline-end:auto}
+#stage[data-liquid] #glass #menu>button{min-height:46px;font-size:16px;font-weight:460}
+#stage[data-liquid] #glass #menu>button:active{background:#ffffff20}
+#stage[data-liquid] #glass #room{background:#09090b}
+#stage[data-liquid] #glass #room .roomHead{background:transparent}
+#stage[data-liquid]:not(.landscape) #glass #room .waHeader{padding-inline:10px}
+#stage[data-liquid] #glass #room .waHeader :is(#waVideoDial,#waDial,#waGroupDial,#roomMore){
+ width:44px;background:#2a2a2d;box-shadow:inset 0 1px 1px #fff2,inset 0 -1px 1px #fff1
+}
+#stage[data-liquid] #glass #room .waHeader #roomMore{margin-inline-start:6px}
+#stage[data-liquid] #glass #room .waHeader:has(:is(#waDial,#waGroupDial):not([hidden])) #waVideoDial{
+ border-start-end-radius:0;border-end-end-radius:0
+}
+#stage[data-liquid] #glass #room .waHeader:has(#waVideoDial:not([hidden])) :is(#waDial,#waGroupDial){
+ border-start-start-radius:0;border-end-start-radius:0
+}
+#stage[data-liquid] #glass #messageField{background-color:#232327;border-radius:27px}
+#stage[data-liquid] #glass #sendForm .pearl{background:#f6f6f9;color:#0d0d10}
+#stage[data-liquid] #glass #chatActions .selPane{
+ background:var(--lg-film);border-radius:26px;box-shadow:var(--lg-edge);
+ -webkit-backdrop-filter:blur(25px);backdrop-filter:blur(25px)
+}
+/* Genie Direct uses a top-layer dialog outside the stage on the phone. */
+body:has(#stage[data-liquid]) #genieDirect:not([data-pane]){
+ background:#0c0c0e;color:#f8f8fa;font-family:-apple-system,system-ui,sans-serif
+}
+body:has(#stage[data-liquid]) #genieDirect .gdHead{border:0}
+body:has(#stage[data-liquid]) #genieDirect .gdCompose{background:none;border:0}
+body:has(#stage[data-liquid]) #genieDirect :is(.gdHead .gdRound,.gdCompose textarea,.gdTheirs){
+ background:linear-gradient(156deg,#333336,#242426);box-shadow:inset 0 1px .8px #ffffff30,inset 0 -1px .6px #ffffff10
+}
+#stage[data-liquid] #glass .iphoneWelcome .iphonePrimary{background:#f7f7fa;color:#09090a}
+#stage[data-liquid] #glass .iphoneWelcome .iphoneMark{background:var(--lg-film);box-shadow:var(--lg-edge)}
+#stage[data-liquid] #glass :is(.icon,#compose,.sourceChoice,.filters button){
+ transition:transform .26s var(--lg-spring),background-color .15s
+}
+#stage[data-liquid] #glass :is(.titlebar .icon,#compose,.roomHead .icon,.filters button):active{transform:scale(.93)}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #stage[data-liquid]{--lg-film:#303034}
+ #stage[data-liquid] #glass #appDock:before,
+ #stage[data-liquid] #glass :is(.titlebar .icon,.roomHead .icon,#menu,#messageField,.choiceMenu,.filterBox),
+ #stage[data-liquid] #glass #inbox #chatKinds:not([aria-expanded=true]){-webkit-backdrop-filter:none;backdrop-filter:none}
+ #stage[data-liquid] #glass #appDock .dockTabs:after{background:#55555c}
+ #stage[data-liquid] #glass #inbox[data-flow] .titlebar:before{background:#0c0c0e;backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ #stage[data-liquid]{--lg-film:#303034}
+}
+@media(prefers-reduced-motion:reduce){
+ #stage[data-liquid] #glass #appDock button,#stage[data-liquid] #glass #appDock .dockTabs:after,
+ #stage[data-liquid] #glass :is(.icon,#compose,.sourceChoice,.filters button){transition:none;animation:none}
+ #stage[data-liquid] #glass #appDock button:is([data-hovered],:active){transform:none}
+}

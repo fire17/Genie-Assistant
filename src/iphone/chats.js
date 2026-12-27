@@ -184,6 +184,7 @@ window.genieIphone=(()=>{
  }
  function options(){
   popMenu(by('inboxMore'),[
+   ...iphoneAppearance.options(),
    ['settings',l('הרשאות והתראות','Permissions and notifications'),()=>window.geniePermissions.open()],
    ['updates',l('גרסאות ועדכונים','Releases'),()=>window.genieReleases.open()],
    searchAppearanceItem(),

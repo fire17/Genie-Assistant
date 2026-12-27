@@ -3704,6 +3704,14 @@
               "note": "Web 22 handles a status-bar-short viewport on cold portrait launch and rechecks after startup. At 393 × 852, WebKit and Chrome found all four tabs 18 CSS pixels from the bottom before and after rotation. The editor keeps its full inset. Checks include genuinely shorter windows, keyboard changes, updates and both web entry points. Verify cold launch and resume on physical iPhones."
             },
             {
+              "id": "R-IOS-LIQUID",
+              "request": "Use Liquid Glass by default on iPhone, with a persistent Classic option. Match the dark iPhone reference with a floating glass tab bar, drag selection, a collapsing title, scrolling beneath the controls and consistent conversation and menu styling.",
+              "progress": 94,
+              "quality": "test",
+              "priority": 1,
+              "note": "Web 23. Local appearance choice in the inbox menu. WebKit and Chrome checked both directions, tab alignment and cancellation, last-row clearance, rotation, reduced motion and Classic restoration. Both installed paths upgraded from Web 22 in WebKit with a single change notice. Check visual fidelity and touch response on physical iPhones. The PWA uses web compositing."
+            },
+            {
               "id": "R450",
               "request": "Show a branded link preview with a clear image, title and short description when sharing the Genie web app on WhatsApp.",
               "progress": 95,

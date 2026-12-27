@@ -1,0 +1,143 @@
+// The handset keeps its own appearance. Neither a paired desktop nor
+// changes to account preferences should change another device's chrome.
+const iphoneAppearance=(()=>{
+ const phone=/iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='iPhone'||
+  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1&&Math.min(screen.width,screen.height)<500);
+ if(!phone)return {options:()=>[]};
+ const key='genie.iphone.appearance.v1',tabs=by('appDock').querySelector('.dockTabs');
+ const inbox=by('inbox'),title=by('boxTitle'),shelf=inbox.querySelector('.sourceShelf');
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+ let enabled=true,frame=0,drag=null,ignoreClick=false;
+ try{enabled=localStorage.getItem(key)!=='classic'}catch{}
+ function select(on){
+  enabled=on;
+  try{localStorage.setItem(key,on?'liquid':'classic')}
+  catch{notice(inboxLabel('המראה הוחל לפתיחה זו בלבד','Appearance changed for this session only'))}
+  hideMenu();apply();by('inboxMore').focus({preventScroll:true})
+ }
+ function options(){
+  const group=node('div','iphoneLook');
+  group.setAttribute('role','group');
+  group.setAttribute('aria-label',inboxLabel('מראה','Appearance'));
+  for(const [id,name] of [['liquid','Liquid Glass'],['classic',inboxLabel('קלאסי','Classic')]]){
+   const on=id==='liquid',button=btn(name,'',()=>select(on));
+   button.dataset.look=id;
+   button.setAttribute('aria-pressed',enabled===on);
+   group.append(button)
+  }
+  return [group]
+ }
+ // The tab under the lens changes visually during a drag. Commit only on
+ // release through the original button so the existing navigation owns state.
+ const items=()=>[...tabs.querySelectorAll('button[data-dock]')].filter(b=>b.offsetWidth);
+ function highlight(button,x=button.offsetLeft){
+  tabs.style.setProperty('--lens-x',x+'px');
+  tabs.style.setProperty('--lens-width',button.offsetWidth+'px')
+ }
+ function snap(){
+  if(!enabled||drag)return;
+  const current=tabs.querySelector('button[aria-current=page]');
+  if(current?.offsetWidth)highlight(current)
+ }
+ function clear(){
+  const d=drag;if(!d)return;
+  drag=null;
+  delete tabs.dataset.sliding;
+  for(const el of d.keys)el.removeAttribute('data-hovered');
+  if(d.key.hasPointerCapture(d.id))d.key.releasePointerCapture(d.id);
+  snap()
+ }
+ tabs.addEventListener('pointerdown',e=>{
+  if(!enabled||!e.isPrimary||e.button!==0||drag||!menu.hidden)return;
+  const key=e.target.closest('button[data-dock]');if(!key)return;
+  ignoreClick=false;
+  const keys=items(),rect=tabs.getBoundingClientRect(),scale=rect.width/tabs.offsetWidth;
+  const slots=keys.map(b=>b.offsetLeft+b.offsetWidth/2);
+  drag={keys,key,slots,rect,scale,x:e.clientX,y:e.clientY,id:e.pointerId,over:key,sliding:false};
+  key.setPointerCapture(e.pointerId)
+ });
+ tabs.addEventListener('pointermove',e=>{
+  const d=drag;if(!d||d.id!==e.pointerId)return;
+  const dx=e.clientX-d.x,dy=e.clientY-d.y;
+  if(!d.sliding&&Math.abs(dx)<7&&Math.abs(dy)<9)return;
+  ignoreClick=true;
+  if(Math.abs(dy)>d.rect.height||!d.sliding&&Math.abs(dy)>Math.abs(dx))return clear();
+  d.sliding=true;tabs.dataset.sliding='';
+  const x=Math.max(Math.min(...d.slots),Math.min(Math.max(...d.slots),(e.clientX-d.rect.left)/d.scale));
+  const closest=d.slots.reduce((best,v,i)=>Math.abs(v-x)<Math.abs(d.slots[best]-x)?i:best,0);
+  d.over=d.keys[closest];
+  d.keys.forEach(el=>el.toggleAttribute('data-hovered',el===d.over));
+  highlight(d.over,reduce.matches?d.over.offsetLeft:x-d.over.offsetWidth/2)
+ });
+ tabs.addEventListener('pointerup',e=>{
+  const d=drag;if(!d||d.id!==e.pointerId)return;
+  const target=d.sliding&&d.over!==tabs.querySelector('[aria-current=page]')?d.over:null;
+  const inside=e.clientY>=d.rect.top-14&&e.clientY<=d.rect.bottom+14;
+  clear();
+  if(target&&inside&&menu.hidden)target.click()
+ });
+ for(const event of ['pointercancel','lostpointercapture'])tabs.addEventListener(event,e=>{
+  if(drag?.id===e.pointerId)clear()
+ });
+ tabs.addEventListener('click',e=>{
+  if(ignoreClick&&e.detail){ignoreClick=false;e.preventDefault();e.stopImmediatePropagation()}
+ },true);
+ // Read geometry outside the scroll path. Hand off at zero opacity so the
+ // heading never travels through the conversation selector while shrinking.
+ let depth=0,lastY=-1;
+ function scroll(){
+  if(!enabled||!inbox.hasAttribute('data-flow'))return;
+  const y=Math.max(0,Math.min(box.scrollTop,depth));
+  if(lastY===y)return;
+  lastY=y;
+  const compact=y>=21;
+  const alpha=compact?Math.min(1,(y-21)/29):1-y/21;
+  inbox.style.setProperty('--shelf-shift',-y+'px');
+  inbox.style.setProperty('--shelf-alpha',Math.min(1,(depth-y)/38));
+  inbox.style.setProperty('--title-alpha',alpha);
+  inbox.style.setProperty('--title-y',(compact?-51+5*(1-alpha):-y)+'px');
+  inbox.toggleAttribute('data-compact-title',compact);
+  inbox.toggleAttribute('data-folded',depth-y<2)
+ }
+ function sync(){
+  frame=0;
+  if(!enabled)return;
+  snap();
+  const flow=mode==='inbox'&&!stage.matches('.landscape,.webWide,[data-ime],[data-dock-ime],[data-line-surface]')&&
+   !glass.hasAttribute('data-picking')&&stage.deviceLayout?.height>=640;
+  inbox.toggleAttribute('data-flow',flow);
+  if(!flow||!inbox.offsetWidth)return;
+  const top=shelf.offsetTop+shelf.offsetHeight;
+  depth=Math.max(1,top-inbox.querySelector('.titlebar').offsetTop-55);
+  const travel=(stage.dir==='rtl'?-1:1)*((inbox.clientWidth-title.offsetWidth*.52)/2-15);
+  inbox.style.setProperty('--title-x',travel+'px');
+  inbox.style.setProperty('--list-top',top+'px');
+  lastY=-1;
+  scroll()
+ }
+ function schedule(){if(enabled&&!frame)frame=requestAnimationFrame(sync)}
+ function apply(){
+  clear();stage.toggleAttribute('data-liquid',enabled);
+  if(enabled)schedule();
+  else{
+   inbox.removeAttribute('data-flow');inbox.removeAttribute('data-compact-title');inbox.removeAttribute('data-folded');
+   tabs.style.removeProperty('--lens-x');tabs.style.removeProperty('--lens-width')
+  }
+ }
+ const size=new ResizeObserver(schedule);
+ for(const el of [tabs,title,shelf,by('sourceStrip'),inbox])size.observe(el);
+ shelf.addEventListener('focusin',()=>{
+  if(enabled&&inbox.hasAttribute('data-folded'))box.scrollTop=0
+ });
+ const change=new MutationObserver(schedule);
+ change.observe(glass,{attributes:true,attributeFilter:['data-page','data-picking','class']});
+ change.observe(stage,{attributes:true,attributeFilter:['dir','data-line-surface','data-ime','data-dock-ime','class']});
+ change.observe(by('exitChat'),{attributes:true,attributeFilter:['hidden']});
+ change.observe(tabs,{subtree:true,attributes:true,attributeFilter:['aria-current','hidden']});
+ box.addEventListener('scroll',scroll,{passive:true});
+ stage.addEventListener('deviceviewport',()=>{clear();schedule()});
+ document.addEventListener('visibilitychange',()=>{clear();schedule()});
+ document.fonts?.ready.then(schedule);
+ apply();
+ return {options}
+})();
