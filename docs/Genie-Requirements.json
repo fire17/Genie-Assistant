@@ -5332,10 +5332,10 @@
             {
               "id": "R-MAC-SYNC-JOURNEY",
               "request": "Explain sync visually, including the user flow, work in parallel, protocol, local availability and pending provider steps.",
-              "progress": 85,
+              "progress": 88,
               "quality": "test",
               "priority": 0,
-              "note": "Signed Mac build showed the live distinction between offline phone, available inbox, paused history and direct sign-in. Pair-to-list and completion timing use a monotonic clock. The interactive flow was reviewed at two sizes. Real fresh pairing measurements remain."
+              "note": "How sync works separates local reading, pending history and provider authorization. A bounded graph shows saved text counts over elapsed time, including pauses, from existing reports. It stores no content and resets with the grant. Native Hebrew and English render checks, reset, compaction, first-list timing and reconnect tests passed. Verify rates and timing during a fresh hardware pairing."
             },
             {
               "id": "R-MAC-LAZY-INBOX",

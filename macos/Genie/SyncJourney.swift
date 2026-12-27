@@ -119,6 +119,7 @@ struct SyncJourney:View {
                     stage("iphone",g.l("Phone link","קישור לטלפון"),online ? g.l("Online","מחובר"):g.l("Offline","לא מקוון"),online,.mint)
                     stage("tray.full",g.l("Inbox","תיבת השיחות"),ready ? g.l("Available now","זמינה עכשיו"):done ? g.l("Empty","ריקה"):g.l("Waiting","בהמתנה"),ready,.mint)
                     stage("clock.arrow.circlepath",g.l("History","היסטוריה"),busy ? g.l("Check sync","נדרשת בדיקה"):done ? g.l("Saved","נשמרה"):online ? g.l("In the background","ברקע"):g.l("Paused","מושהית"),busy || done || online,busy ? .orange:done ? .mint:.cyan)
+                    TransferPlot(trace:g.transferTrace,hebrew:g.hebrew)
                     if let first=g.importTiming.first {
                         stage("timer",g.l("Pair to first list","מצימוד עד לתיבה"),String(format:"%.1f s",first),true,.mint)
                     }

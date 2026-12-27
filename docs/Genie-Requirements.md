@@ -1512,7 +1512,7 @@ Rank 4 · P1 · 0/2 done · 34% complete · 0/2 good or verified
 
 ### My connections and independent devices
 
-Rank 3 · P0 · 0/17 done · 85% complete · 0/17 good or verified
+Rank 3 · P0 · 0/17 done · 86% complete · 0/17 good or verified
 
 - [ ] **R-CONNECTION-ROSTER · P1 · #11 · 68% · Needs testing** — Show the same My connections dashboard from Android, iPhone and Mac. Support multiple phones of each kind and multiple Macs. Distinguish a linked device from a usable service and identify the current device and account.
   - The Mac hosts a bounded device list with explicit approval and per-device removal. Android and web clients can display several Mac rosters, grouped by device or service. Offline entries keep report time and available account aliases. A shared multi-Mac account registry, detailed account selection and full provider coverage are pending.
@@ -1544,7 +1544,7 @@ Rank 3 · P0 · 0/17 done · 85% complete · 0/17 good or verified
   - Committed interleaved WhatsApp pages update visible indexes. Stable list revisions preserve paging during older-only updates. Deep chats use a bounded encrypted index of recent positions, with authenticated history fallback. Tests cover migration, restart, damaged index, timestamp ties, update overlap, full paging and reset. Local benchmarks exercise 1,200 chats and opening a 20,000-message room. End-to-end device timings and live catch-up remain to verify.
 - [ ] **R-MAC-START-OVER · P0 · #8 · 84% · Needs testing** — Start setup again from My connections, clear the old synced copy and return to pairing without duplicate local chat history or loss of independent data.
   - Native reset control is bound to the primary pairing and a current worker lease. The Mac waits for Android acknowledgement, closes the copied view and returns to Welcome or keeps remaining links. Bilingual layouts and capability checks passed. Physical reset, fresh pairing and convergence remain.
-- [ ] **R-MAC-SYNC-JOURNEY · P0 · #9 · 85% · Needs testing** — Explain sync visually, including the user flow, work in parallel, protocol, local availability and pending provider steps.
-  - Signed Mac build showed the live distinction between offline phone, available inbox, paused history and direct sign-in. Pair-to-list and completion timing use a monotonic clock. The interactive flow was reviewed at two sizes. Real fresh pairing measurements remain.
+- [ ] **R-MAC-SYNC-JOURNEY · P0 · #9 · 88% · Needs testing** — Explain sync visually, including the user flow, work in parallel, protocol, local availability and pending provider steps.
+  - How sync works separates local reading, pending history and provider authorization. A bounded graph shows saved text counts over elapsed time, including pauses, from existing reports. It stores no content and resets with the grant. Native Hebrew and English render checks, reset, compaction, first-list timing and reconnect tests passed. Verify rates and timing during a fresh hardware pairing.
 - [ ] **R-MAC-LAZY-INBOX · P0 · #10 · 82% · Needs testing** — Show recently active chats quickly, prioritize the open conversation, page older messages on demand and continue catch-up without holding new arrivals behind history.
   - The reader separates list and thread revisions, refreshes the selected thread first and rebases once when rows move during paging. Successful local Swift tests and encrypted receiver tests. Validate deep scroll, message latency and background transitions on paired hardware.

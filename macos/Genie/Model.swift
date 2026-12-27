@@ -96,6 +96,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
     var localThreads = [String:Chat]()
     @Published var inboxFailure = false
     var importTiming=ImportTiming()
+    var transferTrace=TransferTrace()
     @Published var history = ChatHistory()
     @Published var earlier = EarlierTexts()
     @Published var matchedThread:Chat?
@@ -598,6 +599,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
         let old=device.genieProfile
         let resetting=action=="resetLink" || device.resetPending==true || v.resetPending==true || restartingPair
         if resetting {restartingPair=true}
+        transferTrace.observe(previous:device,current:v)
         device = v
         linkRestore = .idle
         if resetting || !v.hasPhone || !directoryApproved {stopQuickLink()}

@@ -256,6 +256,43 @@ import CryptoKit
         g.device.snapshotGrant=grant;g.inboxGrant=grant
         g.device.archiveCount=327;g.device.archiveMessages=10901;g.device.archiveComplete=false
         g.device.archiveRev="first";g.applyInbox(copy)
+        var trace=TransferTrace()
+        var sample=g.device
+        sample.archiveEpoch="test-series"
+        sample.archiveComplete=true
+        trace.observe(previous:sample,current:sample,at:0)
+        precondition(trace.points.isEmpty)
+        sample.archiveComplete=false
+        for t in 1...250 {
+            trace.observe(previous:sample,current:sample,at:Double(t))
+            if t<60 || t>110 {sample.archiveMessages! += t%10}
+        }
+        sample.archiveComplete=true
+        trace.observe(previous:sample,current:sample,at:251)
+        precondition(trace.points.count<=96 && trace.span==250 && trace.finished && trace.added==sample.archiveMessages!-10901)
+        trace.observe(previous:sample,current:sample,at:300)
+        precondition(trace.span==250)
+        for rtl in [true,false] {
+            let plot=TransferPlot(trace:trace,hebrew:rtl).padding().frame(width:340)
+                .background(Color(red:0.08,green:0.13,blue:0.23)).environment(\.colorScheme,.dark)
+                .environment(\.layoutDirection,rtl ? .rightToLeft:.leftToRight)
+            let image=ImageRenderer(content:plot)
+            image.scale=2
+            let png=NSBitmapImageRep(cgImage:image.cgImage!).representation(using:.png,properties:[:])!
+            try! png.write(to:target.appendingPathComponent(rtl ? "progress-he.png":"progress-en.png"))
+        }
+        var next=sample
+        next.snapshotGrant="new"
+        trace.observe(previous:sample,current:next,at:301)
+        precondition(trace.points.isEmpty)
+        next.archiveComplete=false
+        trace.observe(previous:next,current:next,at:302)
+        trace.observe(previous:next,current:next,at:304)
+        trace.observe(previous:next,current:next,at:308)
+        precondition(trace.points.count==2 && trace.span==6 && trace.added==0)
+        next.resetPending=true
+        trace.observe(previous:next,current:next,at:309)
+        precondition(trace.points.isEmpty)
         var times=ImportTiming()
         times.observe(ready:true,done:true,at:1)
         precondition(times.first==nil)
