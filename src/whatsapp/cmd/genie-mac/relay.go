@@ -24,6 +24,7 @@ const (
 // field. A pause ends the lease but cannot authorize a different owner.
 type phoneRelay struct {
 	owner, epoch, nonce   string
+	selfOnly              bool
 	lastPull              time.Time
 	serial                uint64
 	id, chat, state, text string
@@ -118,6 +119,10 @@ func (m *mailbox) relayStatus(out dict) {
 // Check the same authenticated row at enqueue AND handoff. A replacement
 // can hide a room while the previous generation is still on disk.
 func (a *phoneArchive) hasPhoneChat(id string, allowArchived bool) bool {
+	return a.matchesPhoneChat(id, allowArchived, nil)
+}
+
+func (a *phoneArchive) matchesPhoneChat(id string, allowArchived bool, selfOnly *bool) bool {
 	if !validEndpoint(id) {
 		return false
 	}
@@ -127,7 +132,7 @@ func (a *phoneArchive) hasPhoneChat(id string, allowArchived bool) bool {
 	var h archiveHeader
 	return a.db.QueryRow("SELECT gen,body FROM chats WHERE c=?", c).Scan(&gen, &old) == nil &&
 		(a.state.Append || gen == a.state.Generation) && a.decode("chat"+string(c), old, &h) == nil &&
-		h.Chat.Source == "whatsapp" && h.Chat.ID == id && h.Top != "" && (allowArchived || !h.Chat.Archived)
+		(selfOnly == nil || h.Chat.IsSelf == *selfOnly) && h.Chat.Source == "whatsapp" && h.Chat.ID == id && h.Top != "" && (allowArchived || !h.Chat.Archived)
 }
 
 func validReplyText(s string) bool {
@@ -139,15 +144,19 @@ func validReplyText(s string) bool {
 func (m *mailbox) queueReply(in input) bool {
 	m.refreshRelay(time.Now())
 	r := &m.relay
-	if in.JID != "" || in.Phone != "" || in.Before != "" || in.Offset != 0 || in.Bytes != nil ||
+	// Older workers reject a non-empty discriminator. A self-only
+	// gesture must never be interpreted as an ordinary contact reply.
+	selfOnly := in.Before == "self"
+	if in.JID != "" || in.Phone != "" || in.Before != "" && !selfOnly || in.Offset != 0 || in.Bytes != nil ||
 		r.nonce == "" || r.nonce != in.Transfer || in.Phase != m.state.SnapshotGrant ||
-		!validReplyText(in.Text) || !m.archive.hasPhoneChat(in.ID, true) {
+		!validReplyText(in.Text) || !m.archive.matchesPhoneChat(in.ID, true, &selfOnly) {
 		return false
 	}
 	now := time.Now()
 	if remainingRelayTime(now, r.lastPull, relayPresence) <= 0 {
 		return false
 	}
+	r.selfOnly = selfOnly
 	r.id, r.chat, r.state, r.text, r.since = r.nonce, in.ID, "queued", in.Text, now
 	r.nonce = ""
 	id := r.id
@@ -238,7 +247,7 @@ func (m *mailbox) relayRequest(w http.ResponseWriter, req *http.Request, digest 
 		w.WriteHeader(204)
 		return
 	}
-	if !a.hasPhoneChat(r.chat, true) {
+	if !a.matchesPhoneChat(r.chat, true, &r.selfOnly) {
 		r.finish("failed")
 		w.WriteHeader(204)
 		return
@@ -250,7 +259,11 @@ func (m *mailbox) relayRequest(w http.ResponseWriter, req *http.Request, digest 
 		w.WriteHeader(204)
 		return
 	}
-	payload, _ := json.Marshal(dict{"v": 1, "id": r.id, "chat": r.chat, "text": r.text, "ttlMs": ttl})
+	envelope := dict{"v": 1, "id": r.id, "chat": r.chat, "text": r.text, "ttlMs": ttl}
+	if r.selfOnly {
+		envelope["selfOnly"] = true
+	}
+	payload, _ := json.Marshal(envelope)
 	// Consume before writing. An interrupted write has an unknown outcome.
 	r.finish("handed")
 	r.since = now

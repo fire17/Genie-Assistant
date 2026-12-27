@@ -627,6 +627,26 @@ private actor LocalMediaFixture:MediaReader {
         g.replyBox.edit("Hello",room:opaque,grant:grant)
         render("reply-he")
         g.device=phoneStatus;g.replyBox.update(phoneStatus);g.replyBox.edit("Hello",room:opaque,grant:grant)
+        do {
+            let packet=String(decoding:body,as:UTF8.self).replacingOccurrences(of:"מאיה\"",with:"Note to self\",\"group\":false,\"isSelf\":true")
+            let note=try! PhoneInbox.decode(Data(packet.utf8),grant:grant,at:current).rows[0]
+            var box=g.replyBox
+            precondition(note.ownPhoneConversation && !copy.rows[0].ownPhoneConversation)
+            precondition(box.begin(phoneStatus,row:note)?.before=="self")
+            let invalid=packet.replacingOccurrences(of:"\"group\":false",with:"\"group\":true")
+            precondition((try? PhoneInbox.decode(Data(invalid.utf8),grant:grant,at:current))==nil)
+            let account=Genie()
+            account.device=phoneStatus;account.replyBox=g.replyBox;account.history.epoch=phoneStatus.archiveEpoch
+            account.panel=nil;account.linked=true;account.selected=note;account.phase="online";account.whatsappOwner=owner
+            var direct=native;direct.at=note.at+1
+            account.inboxGrant=grant;account.rows=[direct];account.phoneInbox=copy
+            account.phoneInbox.rows=[note];account.query="פתק לעצמי"
+            precondition(account.preferredInbox(for:"whatsapp").map(\.id)==[note.id])
+            precondition(account.route(for:note) == .phone && account.activeDestination(note)==nil)
+            precondition(account.route(for:copy.rows[0]) == .draft && account.activeDestination(copy.rows[0])==nil)
+            account.device.relayReady=false
+            precondition(account.route(for:note) == .draft)
+        }
         var testBox=g.replyBox
         let outbound=testBox.begin(phoneStatus,row:copy.rows[0])
         precondition(outbound?.transfer==grant && outbound?.phase==grant && outbound?.id==opaque && outbound?.jid==nil)

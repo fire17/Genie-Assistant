@@ -19,6 +19,7 @@ const macReplySchema = "CREATE TABLE IF NOT EXISTS mac_reply_seen(id TEXT PRIMAR
 
 type macReplyPermit struct {
 	digest     string
+	self       archiveSelf
 	jid        types.JID
 	transition <-chan struct{}
 	privacy    uint64
@@ -32,6 +33,7 @@ type macReplyClient interface {
 
 type macReplyPacket struct {
 	version, ttl   int
+	selfOnly       bool
 	id, chat, text string
 }
 
@@ -50,6 +52,12 @@ func decodeMacReply(body []byte) (macReplyPacket, bool) {
 	for d.More() {
 		k, err := d.Token()
 		key, ok := k.(string)
+		if key == "selfOnly" && !p.selfOnly {
+			if err != nil || d.Decode(&p.selfOnly) != nil || !p.selfOnly {
+				return p, false
+			}
+			continue
+		}
 		if err != nil || !ok || fields[key] == nil || d.Decode(fields[key]) != nil {
 			return p, false
 		}
@@ -118,7 +126,14 @@ func (e *Engine) macReply(s *session, client macReplyClient, input []byte) []byt
 		privacy := s.privacyRev.Load()
 		ctx, cancel := context.WithDeadline(s.ctx, deadline)
 		defer cancel()
-		jid, duplicate, err := s.reserveReply(ctx, owner, parts[2], p)
+		var self archiveSelf
+		if p.selfOnly {
+			self = s.archiveIdentity(owner, "")
+			if self.transition != transition {
+				return answer("failed")
+			}
+		}
+		jid, duplicate, err := s.reserveReply(ctx, owner, parts[2], p, self)
 		if duplicate {
 			return answer("unknown")
 		}
@@ -126,7 +141,7 @@ func (e *Engine) macReply(s *session, client macReplyClient, input []byte) []byt
 			return answer("failed")
 		}
 		s.mu.Lock()
-		s.macReply = &macReplyPermit{digest, jid, transition, privacy, deadline}
+		s.macReply = &macReplyPermit{digest, self, jid, transition, privacy, deadline}
 		s.mu.Unlock()
 		return answer("ready")
 	}
@@ -146,9 +161,18 @@ func (e *Engine) macReply(s *session, client macReplyClient, input []byte) []byt
 		return answer("failed")
 	default:
 	}
+	to := permit.jid
+	if p.selfOnly {
+		// A contact lookup can remap a phone number. Deliver only to our
+		// current authenticated LID, retaining the original local thread.
+		if !permit.self.matches(permit.jid.String()) || permit.self != s.archiveIdentity(owner, "") {
+			return answer("failed")
+		}
+		to = permit.self.lid
+	}
 	ctx, cancel := context.WithDeadline(s.ctx, permit.until)
 	defer cancel()
-	result, err := s.deliverText(ctx, client, permit.jid, request{JID: permit.jid.String(), Text: p.text})
+	result, err := s.deliverText(ctx, client, to, request{JID: permit.jid.String(), Text: p.text})
 	if err != nil || result["id"] == "" {
 		return answer("unknown")
 	}
@@ -157,7 +181,7 @@ func (e *Engine) macReply(s *session, client macReplyClient, input []byte) []byt
 
 // Resolve exclusively from this account's current export. A name, partial
 // phone number, newly discovered thread or another grant cannot be a route.
-func (s *session) reserveReply(ctx context.Context, owner, binding string, p macReplyPacket) (types.JID, bool, error) {
+func (s *session) reserveReply(ctx context.Context, owner, binding string, p macReplyPacket, self archiveSelf) (types.JID, bool, error) {
 	var none types.JID
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -170,18 +194,23 @@ func (s *session) reserveReply(ctx context.Context, owner, binding string, p mac
 		json.Unmarshal(raw, &archive) != nil || archive.Binding != binding {
 		return none, false, invalid
 	}
-	rows, err := tx.Query("SELECT c.jid FROM mac_archive_known k JOIN conversations c ON c.rowid=k.source WHERE k.at>0")
+	rows, err := tx.Query("SELECT c.jid,k.label FROM mac_archive_known k JOIN conversations c ON c.rowid=k.source WHERE k.at>0")
 	if err != nil {
 		return none, false, err
 	}
 	defer rows.Close()
 	var address string
 	for rows.Next() {
-		var jid string
-		if rows.Scan(&jid) != nil {
+		var jid, label string
+		if rows.Scan(&jid, &label) != nil {
 			return none, false, invalid
 		}
 		if snapshotID("wa:"+owner+":"+jid) == p.chat {
+			// A stale UI may neither drop nor assert the guard on a
+			// different recipient. Repeat the identity check at dispatch.
+			if strings.HasPrefix(label, "self:") != p.selfOnly || p.selfOnly && (!self.matches(jid) || archive.SelfScope != self.scope()) {
+				return none, false, invalid
+			}
 			address = jid
 			break
 		}

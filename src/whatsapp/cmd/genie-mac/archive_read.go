@@ -108,7 +108,8 @@ func (a *phoneArchive) list(batch *archiveResult, offset int, query string) erro
 	}
 	for _, h := range headers {
 		chat := h.Chat
-		if query != "" && !strings.Contains(strings.ToLower(chat.Name), query) {
+		if query != "" && !strings.Contains(strings.ToLower(chat.Name), query) &&
+			!(chat.IsSelf && (query == "you" || query == "note to self" || query == "אני" || query == "פתק לעצמי")) {
 			continue
 		}
 		if skipped < offset {

@@ -50,7 +50,7 @@ func sameOptional[T comparable](a, b *T) bool {
 func samePreview(a, b archiveHeader) bool {
 	x, y := a.Chat, b.Chat
 	return a.Top == b.Top && a.Latest == b.Latest && a.TopOrder == b.TopOrder && sameOptional(x.Group, y.Group) && sameOptional(x.Preview, y.Preview) && x.ID == y.ID && x.Source == y.Source &&
-		x.Name == y.Name && x.At == y.At && x.Unread == y.Unread && x.Pinned == y.Pinned && x.PinRank == y.PinRank && x.Archived == y.Archived && x.Fav == y.Fav
+		x.IsSelf == y.IsSelf && x.Name == y.Name && x.At == y.At && x.Unread == y.Unread && x.Pinned == y.Pinned && x.PinRank == y.PinRank && x.Archived == y.Archived && x.Fav == y.Fav
 }
 
 func (a *phoneArchive) publish(c archiveChanges) {

@@ -14,6 +14,12 @@ extension Genie {
               let grant=inboxGrant,grant==device.snapshotGrant,device.hasPhone,history.epoch==device.archiveEpoch,
               !preparingLink,!restartingPair,!inboxFailure,!history.failed,!loading,
               device.resetPending != true,device.archiveError != true else{return .draft}
+        guard selected?.isSelf==row.isSelf else{return .draft}
+        if row.isSelf != nil {
+            guard row.ownPhoneConversation,selected?.ownPhoneConversation==true,
+                  localRoute(for:row)?.writable != false else{return .draft}
+            return replyBox.permitted(device) ? .phone:.draft
+        }
         if let target=destination(row),phase=="online" {return .direct(target)}
         // A local read-only conversation cannot be made writable by routing
         // through the phone. A stale Mac lookup also cannot pick a phone route.

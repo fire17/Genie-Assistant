@@ -5498,6 +5498,14 @@
               "note": "A matching local account and conversation can send directly while online. If disconnected, a new explicit reply may use the authorized phone, with the selected route displayed and rechecked at Send. A non-writable or stale match cannot grant access. No fallback after dispatch. Native tests exercise account changes, missing acknowledgements and offline conditions. Live delivery remains open."
             },
             {
+              "id": "R-MAC-WA-SELF-MARKER",
+              "request": "Recognize a synced WhatsApp conversation with yourself on Mac and use it to verify an existing authorized Android reply route without contacting anyone else.",
+              "progress": 90,
+              "quality": "test",
+              "priority": 0,
+              "note": "Only exact personal addresses from the linked Android account can mark an already eligible conversation. The Mac receives a flag, shows a separate label and keeps this action on the phone route. Synthetic checks cover same-name contacts, groups, legacy receivers, stale grants, changed identity, replay and a provider stub. Verify delivery from a paired Mac to the owner’s own account with permission."
+            },
+            {
               "id": "R-MAC-WA-INDEPENDENT",
               "request": "Keep an independently linked WhatsApp account working on Mac when the phone is unavailable. Resume after network loss and support an explicit message to the signed-in account for verification.",
               "progress": 89,

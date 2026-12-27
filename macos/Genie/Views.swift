@@ -6,6 +6,17 @@ private let ink = Color(red:0.06,green:0.09,blue:0.17)
 private let sheen = LinearGradient(colors:[mint,Color(red:0.66,green:0.84,blue:1),lilac,Color(red:1,green:0.83,blue:0.91)],startPoint:.leading,endPoint:.trailing)
 private let tile = RoundedRectangle(cornerRadius:16,style:.continuous)
 
+private struct OwnPhoneBadge: View {
+    let label:String
+    var body:some View {
+        Label(label,systemImage:"person.crop.circle.badge.checkmark")
+            .font(.caption.weight(.semibold)).lineLimit(1).fixedSize()
+            .foregroundStyle(mint).padding(.horizontal,7).padding(.vertical,3)
+            .background(mint.opacity(0.1),in:Capsule())
+            .accessibilityIdentifier("genie.whatsapp.self")
+    }
+}
+
 struct Aurora: View {
     var body: some View {
         ZStack {
@@ -215,7 +226,10 @@ struct Sidebar:View {
                                 HStack(spacing:11) {
                                     ContactIcon(row:row)
                                     VStack(alignment:.leading,spacing:5) {
-                                        HStack {Text(row.name).font(.system(size:15,weight:.semibold)).lineLimit(1);Spacer()
+                                        HStack {
+                                            Text(row.name).font(.system(size:15,weight:.semibold)).lineLimit(1)
+                                            if row.ownPhoneConversation {OwnPhoneBadge(label:g.l("You","אני"))}
+                                            Spacer()
                                             InboxDate(at:row.at,hebrew:g.hebrew).font(.caption).foregroundStyle(row.unread>0 ? mint:Color.secondary)
                                         }
                                         HStack {
@@ -325,8 +339,11 @@ struct ThreadView:View {
             HStack(spacing:12) {
                 ContactIcon(row:g.selected)
                 VStack(alignment:.leading,spacing:3){
-                    Text(g.title).font(.title3.bold()).lineLimit(1)
-                    Text(g.tab == .saved ? g.l("Only you · On this Mac","רק לך · במק הזה") : g.selected?.provider=="phone" && g.selected.flatMap({g.destination($0)})==nil ? g.l("WhatsApp · From Android","WhatsApp · מאנדרואיד") : g.selected?.provider=="gmail" ? g.l("Gmail · Read only","Gmail · קריאה בלבד") : g.selected?.provider=="telegram" ? "Telegram" : ("WhatsApp · " + (g.phase == "online" ? g.l("Connected directly","מחובר ישירות") : g.phase == "connecting" ? g.l("Connecting…","מתחבר…") : g.l("Offline · Drafts available","לא מחובר · אפשר לכתוב טיוטה")))).font(.callout).foregroundStyle(.secondary)
+                    HStack {
+                        Text(g.title).font(.title3.bold()).lineLimit(1)
+                        if g.selected?.ownPhoneConversation==true {OwnPhoneBadge(label:g.l("Note to self","פתק לעצמי"))}
+                    }
+                    Text(g.tab == .saved ? g.l("Only you · On this Mac","רק לך · במק הזה") : g.selected?.provider=="phone" && (g.selected?.ownPhoneConversation==true || g.selected.flatMap({g.destination($0)})==nil) ? g.l("WhatsApp · From Android","WhatsApp · מאנדרואיד") : g.selected?.provider=="gmail" ? g.l("Gmail · Read only","Gmail · קריאה בלבד") : g.selected?.provider=="telegram" ? "Telegram" : ("WhatsApp · " + (g.phase == "online" ? g.l("Connected directly","מחובר ישירות") : g.phase == "connecting" ? g.l("Connecting…","מתחבר…") : g.l("Offline · Drafts available","לא מחובר · אפשר לכתוב טיוטה")))).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if media.reading {ProgressView().controlSize(.small)}

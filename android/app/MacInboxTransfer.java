@@ -29,9 +29,10 @@ final class MacInboxTransfer {
     interface Source {byte[] read(byte[] input);}
     private static final byte[] EMPTY=new byte[0];
     private static final byte[] TOTALS="{\"v\":1,\"feature\":\"total\"}".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] SELF="{\"v\":1,\"feature\":\"self\"}".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] TAIL="{\"v\":1,\"feature\":\"tail\"}".getBytes(StandardCharsets.US_ASCII);
-    private boolean totals,tail;
-    private long legacyUntil,totalsOnlyUntil;
+    private boolean totals,tail,self;
+    private long legacyUntil,totalsOnlyUntil,tailOnlyUntil;
     private String acknowledged="",lastGrant="";
     private long recheck,archiveCheck,scanAt;
     private String settled="";
@@ -126,10 +127,17 @@ final class MacInboxTransfer {
             MacWire.Reply probe;
             boolean legacy=now<legacyUntil;
             boolean latest=!legacy&&now>=totalsOnlyUntil;
+            boolean own=latest&&now>=tailOnlyUntil;
             try{
                 // New Macs answer with the existing grant. Older versions
                 // reject this probe and must receive the original payload.
-                probe=target.send("archive",latest?TAIL:legacy?EMPTY:TOTALS,null);
+                probe=target.send("archive",own?SELF:latest?TAIL:legacy?EMPTY:TOTALS,null);
+                if(own&&probe.status==400){
+                    if(!active.getAsBoolean())return Status.CANCELLED;
+                    own=false;
+                    tailOnlyUntil=now+60000;
+                    probe=target.send("archive",TAIL,null);
+                }
                 if(latest&&probe.status==400){
                     if(!active.getAsBoolean())return Status.CANCELLED;
                     latest=false;
@@ -166,7 +174,7 @@ final class MacInboxTransfer {
             if(saved.status==204)position(FIRST);
             else if(saved.status==200&&saved.text().matches(CURSOR))position(saved.text());
             else return Status.RETRY;
-            totals=!legacy;tail=latest;
+            totals=!legacy;tail=latest;self=own;
             archiveGrant=grant;
             archiveScope=target.snapshotScope;
             archiveOwner=owner;
@@ -177,7 +185,7 @@ final class MacInboxTransfer {
         if(before.isEmpty())return Status.RETRY;
         if(!before.startsWith(owner+":"))return Status.CHANGED;
         // Authorize photo labels only under the exact grant the owner chose.
-        String opts=tail?"/total/tail"+(archiveGrant.equals(photoGrant)?"/photos":""):totals?"/total":"";
+        String opts=tail?"/total/tail"+(archiveGrant.equals(photoGrant)?"/photos":"")+(self?"/self":""):totals?"/total":"";
         String request="archive/"+owner+"/"+target.snapshotScope+"/"+archiveGrant+"/"+progress+opts;
         byte[] packet=source.read(request.getBytes(StandardCharsets.US_ASCII));
         if(!active.getAsBoolean()||!before.equals(stamp(source)))return Status.CANCELLED;

@@ -17,7 +17,7 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     private int probeFailure,featureProbes,plainProbes;
     private boolean oldMac,cancelNegotiation,delta,reset;
     private int archiveReads,tailProbes;
-    private boolean tail,photos,lockedDuringConnect,arriveDuringAck,late;
+    private boolean self,tail,photos,lockedDuringConnect,arriveDuringAck,late;
     private final String latest="c".repeat(32),afterReplay="e".repeat(32);
 
     private MacHistoryTransferTest()throws Exception{
@@ -32,7 +32,7 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         if(!op.startsWith("archive/")){reads++;return bytes("{}");}
         if(changeDuringRead)revision++;
         if(stopDuringRead)active=false;
-        check(!recentOnly&&op.equals("archive/"+owner+"/"+wire.snapshotScope+"/"+grant+"/"+cursor+(oldMac?"":tail?"/total/tail"+(photos?"/photos":""):"/total")));
+        check(!recentOnly&&op.equals("archive/"+owner+"/"+wire.snapshotScope+"/"+grant+"/"+cursor+(oldMac?"":tail?"/total/tail"+(photos?"/photos":"")+(self?"/self":""):"/total")));
         archiveReads++;
         if(pages==3&&delta)return bytes(latest+" 1 1\n"+(reset?"{\"reset\":true,\"page\":0}":"{\"append\":true,\"page\":0}"));
         if(pages==4&&late)return bytes(afterReplay+" 1 1\n{\"append\":true,\"page\":0}");
@@ -57,6 +57,9 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
             return bytes(pages==0?"204\n":"200\n"+cursor);
         }
         check(path.equals("archive"));
+        if(new String(body,StandardCharsets.UTF_8).equals("{\"v\":1,\"feature\":\"self\"}")){
+            return bytes(self?"200\n"+grant:"400\n");
+        }
         if(new String(body,StandardCharsets.UTF_8).equals("{\"v\":1,\"feature\":\"tail\"}")){
             tailProbes++;
             return bytes(tail?"200\n"+grant:"400\n");
@@ -98,6 +101,9 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     }
     public static void main(String[] args)throws Exception{
         MacHistoryTransferTest f=new MacHistoryTransferTest();
+        f.self=true;f.tail=true;f.photos=true;f.sender=new MacInboxTransfer(true,f.grant);
+        check(f.advance()==PROGRESS&&f.tailProbes==0&&f.featureProbes==0&&f.plainProbes==0);
+        f=new MacHistoryTransferTest();
         f.tail=true;
         check(f.advance()==PROGRESS&&f.tailProbes==1&&f.featureProbes==0&&f.plainProbes==0);
         f=new MacHistoryTransferTest();

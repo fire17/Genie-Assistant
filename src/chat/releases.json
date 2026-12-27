@@ -1,5 +1,21 @@
 [
   {
+    "version": 374,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "סימון שיחת WhatsApp עם עצמך במק ואימות הנמען באנדרואיד לפני שליחה"
+      ],
+      "en": [
+        "Identify your own synced WhatsApp chat on Mac and verify the recipient on Android before sending"
+      ]
+    }
+  },
+  {
     "version": 373,
     "stage": "development",
     "title": {

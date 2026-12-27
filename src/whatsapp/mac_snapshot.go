@@ -81,6 +81,7 @@ type snapshotChat struct {
 	Archived bool              `json:"archived"`
 	Fav      bool              `json:"fav"`
 	Messages []json.RawMessage `json:"messages"`
+	IsSelf   bool              `json:"isSelf,omitempty"`
 	Group    *bool             `json:"group,omitempty"`
 	Preview  *archivePreview   `json:"preview,omitempty"`
 }

@@ -11,7 +11,7 @@ struct PhoneInbox {
             let id, source, name: String
             let at: Int64, unread: Int, pinned, archived, fav: Bool
             let messages: [Message]
-            let group:Bool?, preview:Preview?, pinRank:Int64?
+            let group:Bool?, preview:Preview?, pinRank:Int64?, isSelf:Bool?
         }
         struct Preview: Decodable {
             let kind:String, at:Int64, mine:Bool
@@ -59,9 +59,11 @@ struct PhoneInbox {
                 kind=marker.kind
             }
             result.posts[jid] = posts
-            result.rows.append(Chat(jid:jid,name:thread.name,at:stamp,unread:thread.unread,
+            let row=Chat(jid:jid,name:thread.name,at:stamp,unread:thread.unread,
                 text:kind=="text" ? (posts.last?.text ?? ""):"",kind:kind,fav:thread.fav,pinned:thread.pinned,
-                archived:thread.archived,pinRank:thread.pinRank,provider:"phone",writable:false,group:thread.group))
+                archived:thread.archived,pinRank:thread.pinRank,provider:"phone",writable:false,group:thread.group,isSelf:thread.isSelf)
+            if row.isSelf != nil && !row.ownPhoneConversation {throw invalid}
+            result.rows.append(row)
         }
         return result
     }

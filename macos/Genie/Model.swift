@@ -228,7 +228,7 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
             for copy in phoneInbox.rows {
                 guard let local=localThreads[copy.id] else {continue}
                 let usePhone=phase != "online" && local.writable != false && replyBox.permitted(device)
-                hidden.insert(copy.at>local.at || (usePhone && copy.at==local.at) ? local.id:copy.id)
+                hidden.insert(copy.matchesSelfLabel(query) || copy.at>local.at || (usePhone && copy.at==local.at) ? local.id:copy.id)
             }
         }
         return organized(inbox.filter{!hidden.contains($0.id)})
@@ -238,7 +238,7 @@ enum Filter: CaseIterable { case all, unread, favorites, groups }
         return aggregation(for:preferred).combine(preferred).filter { row in
             let channel = row.provider ?? "whatsapp"
             let scope = source=="main" ? onMain(row) : (channel==source || source=="whatsapp" && channel=="phone")
-            let matches = query.isEmpty || channel=="whatsapp"
+            let matches = query.isEmpty || channel=="whatsapp" || row.matchesSelfLabel(query)
                 || (channel=="phone" && history.listQuery==query && history.list.posts[row.id] != nil) || row.name.localizedCaseInsensitiveContains(query)
                 || row.text.localizedCaseInsensitiveContains(query)
                 || (channel=="phone" && phoneInbox.posts[row.id]?.contains(where:{$0.text.localizedCaseInsensitiveContains(query)}) == true)

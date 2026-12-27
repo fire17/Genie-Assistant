@@ -29,6 +29,7 @@ struct Chat: Codable, Identifiable {
     var fav: Bool = false, pinned: Bool = false, archived: Bool = false
     var draftPreview: String?, avatar: Picture?, pinRank:Int64?
     var provider:String?, writable:Bool?, group:Bool?, identityPhone:String?, combined:Bool?
+    var isSelf:Bool?
     var id: String { jid }
 }
 struct Post: Codable, Identifiable {

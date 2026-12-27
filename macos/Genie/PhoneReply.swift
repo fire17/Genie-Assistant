@@ -1,6 +1,10 @@
 import SwiftUI
 
 extension Chat {
+    var ownPhoneConversation:Bool {isSelf==true && group==false && phoneRoom != nil}
+    func matchesSelfLabel(_ query:String)->Bool {
+        ownPhoneConversation && ["you","note to self","אני","פתק לעצמי"].contains(query.trimmingCharacters(in:.whitespacesAndNewlines).lowercased())
+    }
     var phoneRoom:String? {
         guard provider=="phone",id.hasPrefix(ChatHistory.prefix) else{return nil}
         let value=String(id.dropFirst(ChatHistory.prefix.count))
@@ -41,9 +45,12 @@ struct PhoneReplyBox {
         return !busy && device.relayNonce != attempt?.nonce
     }
     mutating func begin(_ device:Reply,row:Chat)->Command? {
-        guard permitted(device),let grant=scope,let room=row.phoneRoom,let nonce=device.relayNonce,
+        guard row.isSelf==nil || row.ownPhoneConversation,permitted(device),let grant=scope,let room=row.phoneRoom,let nonce=device.relayNonce,
               let text=drafts[room],text.utf8.count<=4096,!text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{return nil}
         var command=Command("phone.relaySend",text:text,phase:grant,id:room)
+        // Reuse a discriminator that older workers reject. An unrecognized
+        // optional flag on its own could silently become an ordinary reply.
+        if row.ownPhoneConversation {command.before="self"}
         command.transfer=nonce
         attempt=Attempt(grant:grant,room:room,nonce:nonce,text:text)
         return command
@@ -104,6 +111,7 @@ struct PhoneReplyField:View {
         switch route {
         case .direct: return g.l("WhatsApp on this Mac","WhatsApp במק")
         case .draft:
+            if row.ownPhoneConversation {return g.l("Note to self · Waiting for Android","פתק לעצמי · בהמתנה לאנדרואיד")}
             if g.device.archiveComplete==false {return g.l("Syncing · You can draft a reply","מסנכרנים · אפשר לכתוב טיוטה")}
             if g.destination(row) != nil {return g.l("Reconnecting WhatsApp on this Mac…","מתחברים מחדש ל־WhatsApp במק…")}
             if g.device.online != true {return g.l("Phone offline · Draft only","הטלפון לא מחובר · טיוטה בלבד")}
@@ -113,6 +121,7 @@ struct PhoneReplyField:View {
         if g.replyBox.attempt?.room==room && g.replyBox.attempt?.state=="sent" && value.isEmpty {
             return g.l("Sent from Android","נשלח מאנדרואיד")
         }
+        if row.ownPhoneConversation {return g.l("Note to self · Via Android","פתק לעצמי · דרך אנדרואיד")}
         return g.l("WhatsApp via Android · No extra device","WhatsApp דרך אנדרואיד · בלי מכשיר נוסף")
     }
     private var canSend:Bool {
@@ -154,7 +163,9 @@ struct PhoneReplyField:View {
                 Button {send(shown);focus=true} label:{
                     Image(systemName:"arrow.up").font(.system(size:19,weight:.bold)).foregroundStyle(.black)
                         .frame(width:43,height:43).background(.mint,in:Circle())
-                }.buttonStyle(.plain).disabled(!canSend).accessibilityLabel(direct ? g.l("Send from this Mac","שליחה מהמק"):g.l("Send via Android","שליחה דרך אנדרואיד"))
+                }.buttonStyle(.plain).disabled(!canSend)
+                    .accessibilityIdentifier(row.ownPhoneConversation ? "genie.whatsapp.self.send":"genie.whatsapp.reply")
+                    .accessibilityLabel(row.ownPhoneConversation ? g.l("Send note to self via Android","שליחת פתק לעצמי דרך אנדרואיד"):direct ? g.l("Send from this Mac","שליחה מהמק"):g.l("Send via Android","שליחה דרך אנדרואיד"))
             }
         }.padding(16)
     }

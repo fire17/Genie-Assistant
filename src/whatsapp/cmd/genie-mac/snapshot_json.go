@@ -155,7 +155,7 @@ func (s snapshotJSON) archiveChat(ids map[string]bool) bool {
 }
 
 func (s snapshotJSON) chatFields(ids map[string]bool, archive bool) bool {
-	return s.object(9, "group preview pinRank", func(key string) bool {
+	return s.object(9, "group preview pinRank isSelf", func(key string) bool {
 		switch key {
 		case "id":
 			return s.id(ids)
@@ -170,6 +170,8 @@ func (s snapshotJSON) chatFields(ids map[string]bool, archive bool) bool {
 		case "pinned", "archived", "fav":
 			_, ok := s.next().(bool)
 			return ok
+		case "isSelf":
+			return archive && s.next() == true
 		case "pinRank":
 			return archive && s.integer(1<<53-1)
 		case "group":

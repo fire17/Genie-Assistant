@@ -16,6 +16,7 @@ const archiveTotalsProbe = `{"v":1,"feature":"total"}`
 
 const archiveClipProbe = `{"v":1,"feature":"clip16"}`
 const archiveMediaProbe = `{"v":1,"feature":"media"}`
+const archiveSelfProbe = `{"v":1,"feature":"self"}`
 const archiveTailProbe = `{"v":1,"feature":"tail"}`
 
 type archivePreview struct {
@@ -42,6 +43,7 @@ type archiveChat struct {
 	PinRank  int64            `json:"pinRank,omitempty"`
 	Archived bool             `json:"archived"`
 	Fav      bool             `json:"fav"`
+	IsSelf   bool             `json:"isSelf,omitempty"`
 	Group    *bool            `json:"group,omitempty"`
 	Preview  *archivePreview  `json:"preview,omitempty"`
 	Messages []archiveMessage `json:"messages"`
@@ -82,6 +84,11 @@ func parseArchive(raw []byte) (*archivePage, bool) {
 	var page archivePage
 	if !ok || json.Unmarshal(raw, &page) != nil || page.Reset && page.Append || page.Page != 0 && (page.Reset || page.Append) {
 		return nil, false
+	}
+	for _, chat := range page.Chats {
+		if chat.IsSelf && (!validEndpoint(chat.ID) || chat.Group == nil || *chat.Group) {
+			return nil, false
+		}
 	}
 	return &page, true
 }
@@ -135,7 +142,7 @@ func (m *mailbox) syncArchive(w http.ResponseWriter, r *http.Request, digest str
 		w.WriteHeader(412)
 	case e != nil || int64(len(raw)) != r.ContentLength:
 		w.WriteHeader(400)
-	case string(raw) == archiveTotalsProbe || string(raw) == archiveTailProbe || string(raw) == archiveMediaProbe || string(raw) == archiveClipProbe:
+	case string(raw) == archiveSelfProbe || string(raw) == archiveTotalsProbe || string(raw) == archiveTailProbe || string(raw) == archiveMediaProbe || string(raw) == archiveClipProbe:
 		io.WriteString(w, m.state.SnapshotGrant)
 	case !ok:
 		w.WriteHeader(400)

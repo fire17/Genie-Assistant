@@ -99,6 +99,7 @@ type archiveState struct {
 	BaseRevision      string
 	BasePage          int64
 	Tail, Photos      bool
+	SelfScope         string `json:"selfScope,omitempty"`
 	RepairTies        bool
 	CheckedHeads      bool
 	Floor, Ceiling    int64
@@ -112,9 +113,10 @@ var archiveKey = regexp.MustCompile(`^[a-f0-9]{64}$`)
 // Native wrapper receives "<revision> <next> <done>\n<packet>". Only
 // <packet> can leave the phone. An empty result signals a retry.
 func (e *Engine) macArchive(s *session, owner, device, command string) []byte {
+	command, own := strings.CutSuffix(command, "/self")
 	command, photos := strings.CutSuffix(command, "/photos")
 	command, tail := strings.CutSuffix(command, "/tail")
-	if photos && !tail {
+	if (own || photos) && !tail {
 		return nil
 	}
 	command, totals := strings.CutSuffix(command, "/total")
@@ -130,6 +132,10 @@ func (e *Engine) macArchive(s *session, owner, device, command string) []byte {
 	if err != nil || next < 0 {
 		return nil
 	}
+	var identity archiveSelf
+	if own {
+		identity = s.archiveIdentity(owner, device)
+	}
 	binding := snapshotID(owner + ":" + parts[2] + ":" + parts[3])
 	ctx, cancel := context.WithTimeout(s.ctx, 3*time.Second)
 	defer cancel()
@@ -138,14 +144,14 @@ func (e *Engine) macArchive(s *session, owner, device, command string) []byte {
 		return nil
 	}
 	defer tx.Rollback()
-	a, err := loadArchive(tx, binding, progress[0], next, progress[2] == "1", s.contactRev.Load(), tail, photos)
+	a, err := loadArchive(tx, binding, progress[0], next, progress[2] == "1", s.contactRev.Load(), tail, photos, identity)
 	if err != nil {
 		return nil
 	}
 	if a.Next.Done {
 		return []byte("current")
 	}
-	packet, err := a.page(tx, device, owner, parts[3], totals)
+	packet, err := a.page(tx, device, owner, parts[3], totals, identity)
 	if err != nil || len(packet) > snapshotLimit {
 		return nil
 	}
@@ -157,7 +163,7 @@ func (e *Engine) macArchive(s *session, owner, device, command string) []byte {
 		return nil
 	}
 	current, now := s.snapshotStamp()
-	if ctx.Err() != nil || e.current.Load() != s || !strings.HasPrefix(current, owner+":") || now != device {
+	if ctx.Err() != nil || e.current.Load() != s || !strings.HasPrefix(current, owner+":") || now != device || own && identity != s.archiveIdentity(owner, device) {
 		return nil
 	}
 	done := 0
@@ -169,7 +175,7 @@ func (e *Engine) macArchive(s *session, owner, device, command string) []byte {
 
 // Rows appended by an incoming history replay can be much older than the
 // visible latest message. Page by stable chat and (ts,id), fence by rowid.
-func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, contacts uint64, tail, photos bool) (archiveState, error) {
+func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, contacts uint64, tail, photos bool, identity archiveSelf) (archiveState, error) {
 	var a archiveState
 	var encoded []byte
 	err := tx.QueryRow("SELECT state FROM mac_archive_cursor WHERE id=1 AND stale=0").Scan(&encoded)
@@ -202,14 +208,28 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, co
 			}
 			return a, nil
 		case (sameMode || done) && a.Revision == revision && next == a.Next.Page && done == a.Next.Done:
+			// Correct only previously eligible rows, including during a long
+			// backfill. A header does not disturb an unfinished text cursor.
+			const ownRows = `label LIKE 'self:%' OR source IN (SELECT rowid FROM conversations WHERE jid IN (?,?))`
 			if !done {
 				if err = a.resume(tx, ceiling); err != nil {
 					return a, err
 				}
-				return a, nil
+				if a.SelfScope != identity.scope() {
+					a.SelfScope = identity.scope()
+					_, err = tx.Exec(`INSERT INTO mac_archive_queue(source,lo,hi,priority,ts)
+ SELECT source,?1,?1,2,at/1000 FROM mac_archive_known WHERE `+ownRows, ceiling, identity.pn.String(), identity.lid.String())
+				}
+				return a, err
 			}
 			refresh = !sameMode || a.Contacts != contacts
-			if !refresh && ceiling == a.Ceiling && (!tail || a.CheckedHeads) {
+			if a.SelfScope != identity.scope() {
+				_, err = tx.Exec("UPDATE mac_archive_known SET dirty=1 WHERE "+ownRows, identity.pn.String(), identity.lid.String())
+				if err != nil {
+					return a, err
+				}
+			}
+			if !refresh && a.SelfScope == identity.scope() && ceiling == a.Ceiling && (!tail || a.CheckedHeads) {
 				var changed bool
 				if err = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM mac_archive_known WHERE dirty=1)").Scan(&changed); err != nil {
 					return a, err
@@ -229,7 +249,7 @@ func loadArchive(tx *sql.Tx, binding, revision string, next int64, done bool, co
 	counted, eligible := a.Counted, a.Eligible
 	recheck := tail && !a.CheckedHeads && floor > 0
 	repairTies := tail && !a.Tail && floor > 0
-	a = archiveState{Queued: true, Metadata: true, CheckedHeads: true, RepairTies: repairTies, Tail: tail, Photos: photos, Contacts: contacts, Binding: binding, Revision: hex.EncodeToString(nonce[:]), Floor: floor, Ceiling: ceiling}
+	a = archiveState{SelfScope: identity.scope(), Queued: true, Metadata: true, CheckedHeads: true, RepairTies: repairTies, Tail: tail, Photos: photos, Contacts: contacts, Binding: binding, Revision: hex.EncodeToString(nonce[:]), Floor: floor, Ceiling: ceiling}
 	if floor > 0 {
 		a.Counted, a.Eligible = counted, eligible
 		a.BaseRevision, a.BasePage = revision, next
@@ -362,7 +382,7 @@ func (a *archiveState) countText(tx *sql.Tx) {
 	a.Counted, a.Eligible = until, eligible
 }
 
-func (a *archiveState) page(tx *sql.Tx, device, owner, grant string, totals bool) ([]byte, error) {
+func (a *archiveState) page(tx *sql.Tx, device, owner, grant string, totals bool, identity archiveSelf) ([]byte, error) {
 	a.Prev = a.Next
 	n := &a.Next
 	chats := []snapshotChat{}
@@ -490,6 +510,7 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string, totals bool
 		}
 		move := archiveMove{Row: w.row, Before: w.before, ID: w.id, At: -1}
 		if c.identify(owner) {
+			c.IsSelf = identity.matches(c.jid)
 			if tail != nil {
 				if err = c.archiveTail(tail, a.Photos); err != nil {
 					return nil, err
@@ -536,6 +557,9 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string, totals bool
 			if a.Tail {
 				preview, _ := json.Marshal(c.Preview)
 				hash = snapshotID(c.Name + "\x00" + string(preview))
+			}
+			if c.IsSelf {
+				hash = "self:" + hash
 			}
 			// Send metadata alone only for a previously eligible chat.
 			if move.At < 0 && len(c.Messages) == 0 && (a.Floor > 0 || w.lo > 0) && at > 0 && (dirty || hash != label || sent == a.Revision) {

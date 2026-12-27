@@ -76,7 +76,8 @@ extension Genie {
     func localReadTarget(_ row:Chat)->CopyDestination? {localCopy(row,forSend:false)}
     func destination(_ row:Chat)->CopyDestination? {localCopy(row,forSend:true)}
     func activeDestination(_ row:Chat)->CopyDestination? {
-        guard panel==nil,selected?.id==row.id,tab != .saved,phase=="online",!loading,
+        guard row.isSelf==nil,selected?.isSelf==nil,
+              panel==nil,selected?.id==row.id,tab != .saved,phase=="online",!loading,
               !replyBox.busy,!inboxFailure,!history.failed else{return nil}
         return destination(row)
     }
