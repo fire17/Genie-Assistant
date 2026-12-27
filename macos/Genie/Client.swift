@@ -39,6 +39,8 @@ struct ProposedIdentity:Decodable {let id:String,name:String,ticket:String}
 struct Reply: Decodable {
     var personalReady: Bool?, personalPending: Bool?
     var snapshotGrant: String?, snapshotRev: String?, snapshotBlocked: Bool?
+    var resetSupported:Bool?, resetPending:Bool?, resetLease:String?
+    var archiveListRev:String?
     var archiveRev: String?, archiveEpoch: String?, archiveError: Bool?, archiveComplete: Bool?, archiveCount: Int?, archiveMessages: Int?, archiveAt: Double?
     var devices: [DirectoryDevice]?
     var adding: Bool?, hasPrimary: Bool?

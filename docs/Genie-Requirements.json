@@ -5312,6 +5312,30 @@
               "quality": "test",
               "priority": 0,
               "note": "The Mac accepts interleaved WhatsApp chat pages, reuses prepared queries and updates visible indexes after each commit. A separate list revision keeps page offsets valid during older-only updates. A local benchmark with 1,200 chats and 4,000 messages in the open thread checks a page plus its visible reads. Device timings, cold start on large archives and full live catch-up remain to verify."
+            },
+            {
+              "id": "R-MAC-START-OVER",
+              "request": "Start setup again from My connections, clear the old synced copy and return to pairing without duplicate local chat history or loss of independent data.",
+              "progress": 84,
+              "quality": "test",
+              "priority": 0,
+              "note": "Native reset control is bound to the primary pairing and a current worker lease. The Mac waits for Android acknowledgement, closes the copied view and returns to Welcome or keeps remaining links. Bilingual layouts and capability checks passed. Physical reset, fresh pairing and convergence remain."
+            },
+            {
+              "id": "R-MAC-SYNC-JOURNEY",
+              "request": "Explain sync visually, including the user flow, work in parallel, protocol, local availability and pending provider steps.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 0,
+              "note": "Signed Mac build showed the live distinction between offline phone, available inbox, paused history and direct sign-in. Pair-to-list and completion timing use a monotonic clock. The interactive flow was reviewed at two sizes. Real fresh pairing measurements remain."
+            },
+            {
+              "id": "R-MAC-LAZY-INBOX",
+              "request": "Show recently active chats quickly, prioritize the open conversation, page older messages on demand and continue catch-up without holding new arrivals behind history.",
+              "progress": 82,
+              "quality": "test",
+              "priority": 0,
+              "note": "The reader separates list and thread revisions, refreshes the selected thread first and rebases once when rows move during paging. Successful local Swift tests and encrypted receiver tests. Validate deep scroll, message latency and background transitions on paired hardware."
             }
           ]
         }

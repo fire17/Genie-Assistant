@@ -107,9 +107,13 @@ struct Welcome: View {
                 Spacer()
                 Text(g.l("Welcome to Genie","ברוכים הבאים לג׳יני")).font(.system(size:33,weight:.bold,design:.rounded))
                 Text(g.l("Start here, or bring your phone along.","אפשר להתחיל כאן או לקשר את הטלפון.")).font(.system(size:16)).foregroundStyle(.secondary).padding(.bottom,12)
-                ActionRow(symbol:"person.crop.circle",title:g.l("Genie account","חשבון Genie"),detail:g.l("Set up your profile and sync","פרופיל אישי וסנכרון"),primary:true){g.panel = .account}
-                ActionRow(symbol:"bubble.left.and.bubble.right",title:g.l("Connect WhatsApp","חיבור WhatsApp"),detail:g.l("Use a linked device on this Mac","התחברות כמכשיר מקושר עצמאי")){g.linkWhatsApp()}
-                ActionRow(symbol:"iphone.and.arrow.forward",title:g.l("Link my phone","צימוד הטלפון שלי"),detail:g.l("Android or iPhone · Choose a connection","אנדרואיד או אייפון · בחירת חיבור")){ g.panel = .devices }
+                ActionRow(symbol:"iphone.and.arrow.forward",title:g.l("Link my phone","צימוד הטלפון שלי"),detail:g.l("Scan a QR code to bring your chats here","סריקת קוד QR לסנכרון השיחות למק"),primary:true){
+                    Task{await g.checkPhone("internet")}
+                }
+                ActionRow(symbol:"person.crop.circle",title:g.l("Genie account","חשבון Genie"),detail:g.l("Profile and other connection options","פרופיל ואפשרויות חיבור נוספות")){g.panel = .devices}
+                if !g.linked {
+                    ActionRow(symbol:"bubble.left.and.bubble.right",title:g.l("Connect WhatsApp","חיבור WhatsApp"),detail:g.l("Use a linked device on this Mac","התחברות כמכשיר מקושר עצמאי")){g.linkWhatsApp()}
+                }
                 Button { g.proceed(); g.setTab(.saved) } label: {
                     Text(g.l("Start on this Mac only","התחלה במק בלבד")).foregroundStyle(mint).padding(10).frame(maxWidth:.infinity)
                 }.buttonStyle(.plain).font(.system(size:14,weight:.medium))
@@ -314,7 +318,11 @@ struct Sidebar:View {
                         if g.moreMail && (g.source=="gmail" || g.source=="main" && g.allowedOnMain("gmail")) {Button(g.l("More email","עוד הודעות דואר")){Task{await g.listMail(append:true)}}.foregroundStyle(mint).padding(10)}
                         if g.moreTelegram && (g.source=="telegram" || g.source=="main" && g.allowedOnMain("telegram")) {Button(g.l("More Telegram chats","עוד שיחות מטלגרם")){Task{_=await g.listTelegram(append:true)}}.foregroundStyle(mint).padding(10)}
                         if g.hasRows && (g.source=="whatsapp" || g.source=="main" && g.allowedOnMain("whatsapp")) { Button(g.l("Load more","עוד שיחות")) {Task{await g.list(append:true)}}.foregroundStyle(mint).padding(10) }
-                        if g.visible.isEmpty { Text(g.l("No chats here yet","אין כאן שיחות עדיין")).foregroundStyle(.secondary).padding() }
+                        if g.visible.isEmpty {
+                            if g.device.snapshotGrant != nil && g.device.archiveComplete != true && g.phoneInbox.rows.isEmpty && g.query.isEmpty && (g.source=="main" || g.source=="phone") {
+                                Label(g.device.online==true ? g.l("Loading recent chats…","טוענים שיחות אחרונות…"):g.l("Waiting for phone","ממתינים לטלפון"),systemImage:"arrow.triangle.2.circlepath").foregroundStyle(.secondary).padding()
+                            } else {Text(g.l("No chats here yet","אין כאן שיחות עדיין")).foregroundStyle(.secondary).padding()}
+                        }
                     }
                 }.padding(.horizontal,8)
             }
@@ -532,7 +540,7 @@ struct DesktopView:View {
     var body:some View {
         ZStack {
             Aurora()
-            if g.panel == .start {Welcome(g:g)}
+            if g.panel == .start {Welcome(g:g).disabled(g.preparingLink || g.restartingPair || g.linkRestore != .idle).overlay {if g.preparingLink {LinkProgress(g:g)}}}
             else {
                 HSplitView {
                     Sidebar(g:g)
@@ -548,7 +556,11 @@ struct DesktopView:View {
                                             let plan = g.setup(at:clock.date)
                                             VStack(spacing:14) {
                                                 if g.quickLink {QuickLinkCard(g:g).frame(maxWidth:390)}
-                                                ChatSyncCard(g:g).frame(maxWidth:390)
+                                                if g.restartingPair {RestartPairing(g:g).frame(maxWidth:390)}
+                                                else {
+                                                    ChatSyncCard(g:g).frame(maxWidth:390)
+                                                    SyncJourney(g:g).frame(maxWidth:390)
+                                                }
                                                 if !plan.actions.isEmpty {
                                                     FinishOnMac(g:g,plan:plan).frame(maxWidth:390)
                                                 } else if plan.waiting {

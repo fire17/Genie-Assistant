@@ -16,7 +16,7 @@ import SwiftUI
                 }
                 .task {
                     while !Task.isCancelled {
-                        do { try await Task.sleep(for:.milliseconds(g.panel == .scanPhone ? 800:2000)) } catch {return}
+                        do { try await Task.sleep(for:.milliseconds(g.syncInterval(foreground:NSApp.isActive))) } catch {return}
                         await g.pollPhone()
                     }
                 }

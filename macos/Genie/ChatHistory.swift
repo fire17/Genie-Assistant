@@ -15,6 +15,7 @@ struct ChatHistory {
     var more: Int?
     var fetching = false
     var threadBusy = false
+    var threadRevision:String?
     var failed = false
     var listQuery = ""
 
@@ -58,11 +59,24 @@ struct ChatHistory {
 
 }
 
+extension Reply {
+    // A history page may add thousands of older texts without changing a
+    // single conversation preview. Older workers only return archiveRev.
+    var listRevision:String? { archiveListRev ?? archiveRev }
+}
+
 extension Genie {
     func refreshHistory(force:Bool = false, append:Bool = false) async {
         guard let grant = inboxGrant, device.snapshotGrant == grant,
-              let rev = device.archiveRev, let epoch=history.epoch, epoch==device.archiveEpoch,
+              let rev = device.listRevision, let epoch=history.epoch, epoch==device.archiveEpoch,
               !rev.isEmpty, !history.fetching else {return}
+        // Give the open thread its own revision. It can grow even if there
+        // are no new previews, and must not wait for a deep list reload.
+        if !append,let current=selected,current.provider=="phone",!history.threadBusy,
+           (force || device.archiveRev != history.threadRevision) {
+            await loadHistoryThread(current.id)
+            guard !history.fetching,grant==inboxGrant,epoch==history.epoch,epoch==device.archiveEpoch else {return}
+        }
         let term = query
         let extending = append && history.listQuery==term && rev==history.revision
         if extending && history.more==nil {return}
@@ -77,6 +91,7 @@ extension Genie {
         // while the user is in the middle of a conversation.
         var window=history
         let depth=window.listQuery==term ? window.list.rows.count:0
+        var retries=0
         var offset = extending ? (window.more ?? 0):0
         var expected:String?=extending ? rev:nil
         do {
@@ -86,10 +101,17 @@ extension Genie {
                       epoch==device.archiveEpoch, term==query, !Task.isCancelled else {return}
                 let at = Date(timeIntervalSince1970:(reply.archiveAt ?? device.archiveAt ?? 0)/1000)
                 let page = try ChatHistory.page(reply:reply,grant:grant,epoch:epoch,at:at)
-                guard let actual=reply.archiveRev else {return}
-                if let expected, expected != actual {return}
+                guard let actual=reply.listRevision else {return}
+                if let previous=expected,previous != actual {
+                    // A pinned chat or live arrival moved the boundary while
+                    // scrolling. Immediately rebase once without mixing offsets.
+                    guard retries==0 else {return}
+                    retries+=1
+                    offset=0;expected=nil
+                    continue
+                }
                 try window.acceptList(page,offset:offset,rev:actual)
-                guard !extending, let next=window.more, next<depth else {break}
+                guard let next=window.more, next < depth + (extending ? 1:0) else {break}
                 expected=actual
                 offset=next
             }
@@ -102,9 +124,7 @@ extension Genie {
             history.failed = false
             applyInbox(history.list,preserveThread:true)
             history.fetching=false
-            if let current=selected, current.provider=="phone", !extending, !history.threadBusy {
-                await loadHistoryThread(current.id)
-            }
+
         } catch {history.failed = true}
     }
 
@@ -131,6 +151,7 @@ extension Genie {
             let pagePosts=try ChatHistory.thread(page,id:id,before:cursor,existing:recent)
             let joined=ChatHistory.reconcile(current:recent,incoming:pagePosts,
                 atHead:cursor==nil && page.more,previous:history.cursor,next:page.next)
+            if cursor==nil {history.threadRevision=answer.archiveRev}
             recent=joined.posts
             history.cursor=joined.cursor
             hasHistory=joined.cursor != nil

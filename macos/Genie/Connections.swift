@@ -225,7 +225,11 @@ struct Connections: View {
                         if g.linked && (g.phase=="online" || g.selfCheck != .idle) {
                             MacWhatsAppCheck(g:g).padding(12).background(.white.opacity(0.06),in:tile)
                         }
-                        ChatSyncCard(g:g,manage:true)
+                        RestartPairing(g:g)
+                        if !g.restartingPair && g.device.resetPending != true {
+                            ChatSyncCard(g:g,manage:true)
+                            SyncJourney(g:g)
+                        }
                         if byService {
                             ForEach(serviceIDs,id:\.self){serviceGroup($0,now:clock.date)}
                         } else {
@@ -247,7 +251,7 @@ struct Connections: View {
                 }
             }.frame(height:292)
             Divider()
-            footer
+            footer.disabled(g.restartingPair || g.device.resetPending==true)
         }
         .alert(g.l("Unlink this device?","לנתק את המכשיר?"),isPresented:Binding(get:{revoke != nil},set:{if !$0 {revoke=nil}}),presenting:revoke){device in
             Button(g.l("Cancel","ביטול"),role:.cancel){}

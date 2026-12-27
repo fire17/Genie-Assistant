@@ -88,10 +88,14 @@ enum Filter: CaseIterable { case all, unread, favorites }
         }
     }
     @Published var device = Reply()
+    @Published var restartingPair=UserDefaults.standard.bool(forKey:"mac-restarting-phone") {
+        didSet {if oldValue != restartingPair {UserDefaults.standard.set(restartingPair,forKey:"mac-restarting-phone")}}
+    }
     @Published var linkRestore = LinkRestore.idle
     @Published var phoneInbox = PhoneInbox() {didSet {indexLocalThreads()}}
     var localThreads = [String:Chat]()
     @Published var inboxFailure = false
+    var importTiming=ImportTiming()
     @Published var history = ChatHistory()
     @Published var earlier = EarlierTexts()
     @Published var matchedThread:Chat?
@@ -200,7 +204,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
     func setTab(_ value:Tab) {
         saveDraft()
         earlier=EarlierTexts()
-        history.threadJob=UUID();history.threadBusy=false;history.cursor=nil
+        history.threadJob=UUID();history.threadBusy=false;history.cursor=nil;history.threadRevision=nil
         lookupJob=UUID();matchedThread=nil
         readJobForImage = UUID(); opening = nil
         clearOther();together=true
@@ -240,7 +244,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
         guard row.id != selected?.id || tab == .saved else {return}
         saveDraft()
         earlier=EarlierTexts()
-        history.threadJob=UUID();history.threadBusy=false;history.cursor=nil
+        history.threadJob=UUID();history.threadBusy=false;history.cursor=nil;history.threadRevision=nil
         lookupJob=UUID();matchedThread=nil
         readJobForImage = UUID(); opening = nil
         clearOther()
@@ -327,7 +331,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
         if linked {
             if quickLink && join.linkedWhatsApp() {offerTelegram()}
             quickLink=false;quickQR=nil
-            if panel == .scanWA || panel == .start { clearCode(); proceed(); qr = nil }
+            if panel == .scanWA || (panel == .start && !before && !restartingPair) { clearCode(); proceed(); qr = nil }
             let next = [v.rev,v.contactRev,v.avatarRev].map{ String($0 ?? -1) }.joined(separator:"/")
             if !before || version != next {
                 let listed = await list()
@@ -437,10 +441,11 @@ enum Filter: CaseIterable { case all, unread, favorites }
         let paired = device.paired == true
         if paired && panel != .scanPhone && linkRetry.due(paired:paired,listening:device.active == true,now:now) {
             await checkPhone("retry",automatic:true)
-        } else if paired || panel == .scanPhone { await checkPhone() }
+        } else if paired || restartingPair || panel == .scanPhone { await checkPhone() }
     }
-    func checkPhone(_ action:String = "status", member:String? = nil, automatic:Bool = false) async {
+    func checkPhone(_ action:String = "status", member:String? = nil, automatic:Bool = false, reset:ResetTarget?=nil) async {
         if preparingLink || action == "status" && (deviceBusy || accountBusy) { return }
+        if restartingPair && !["status","guard","retry"].contains(action) {return}
         if action=="guard" {
             guard !deviceBusy else {return}
             linkRestore = .opening
@@ -451,13 +456,19 @@ enum Filter: CaseIterable { case all, unread, favorites }
         if action=="snapshotOff" {
             guard let member, member==device.mainPhone?.id else {return}
         }
+        if action=="resetLink" {
+            guard let reset,reset==device.resetTarget,reset.id==member,canRestartPairing else {
+                error=l("The link changed. Open My connections again.","הקישור השתנה. פתחו שוב את החיבורים שלי.")
+                return
+            }
+        }
         let profileApproval=action=="approvePersonal"
         if action=="approve" || profileApproval {
             // A stale click must never approve a different QR challenge.
             guard panel == .scanPhone, let member, device.code==member, !member.isEmpty,
                   device.approved != true, !profileApproval || canEnrollProfile else {return}
         }
-        let changing=["approvePersonal","approve","snapshotOff","internet","start","retry","add","revoke","primary"].contains(action)
+        let changing=["resetLink","approvePersonal","approve","snapshotOff","internet","start","retry","add","revoke","primary"].contains(action)
         if changing && !automatic {preparingLink=true}
         defer {if changing && !automatic {preparingLink=false}}
         if action != "status" { phoneChange = UUID() }
@@ -518,6 +529,9 @@ enum Filter: CaseIterable { case all, unread, favorites }
         }
         var v:Reply
         if let guarded,action == "guard" || guarded.paired == true {v=guarded}
+        else if action=="resetLink",let reset {
+            v=await phone.ask(Command("phone.resetLink",id:reset.id,bytes:Data(reset.lease.utf8)))
+        }
         else if action=="internet" {v=await internetPair()}
         else if action=="status" && device.paired == true && directoryApproved {
             v=await phone.ask(directoryCommand())
@@ -526,6 +540,10 @@ enum Filter: CaseIterable { case all, unread, favorites }
         guard stamp == phoneChange else { return }
         if v.error != nil {
             if automatic {return}
+            if action=="resetLink" {
+                error=l("Couldn’t confirm the reset. Check both devices before retrying.","לא התקבל אישור לאיפוס. בדקו את שני המכשירים לפני ניסיון נוסף.")
+                return
+            }
             if action=="approve" || profileApproval {
                 error=l("The code changed. Compare the current digits on both devices.",
                         "הקוד השתנה. השוו מחדש את הספרות בשני המכשירים.")
@@ -556,7 +574,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
             if v.paired == true && (before.isEmpty || (v.devices ?? []).contains(where:{
                 $0.id != directoryID && !before.contains($0.id)
             })) {
-                if before.isEmpty && device.paired != true {join.arm()}
+                if before.isEmpty && device.paired != true {join.arm();importTiming.begin()}
                 directoryApproved=true
                 previousMembers=nil;qr=nil;proceed()
                 resumeSavedServices()
@@ -578,12 +596,33 @@ enum Filter: CaseIterable { case all, unread, favorites }
             Task{ await restoreProfile() }
         }
         let old=device.genieProfile
+        let resetting=action=="resetLink" || device.resetPending==true || v.resetPending==true || restartingPair
+        if resetting {restartingPair=true}
         device = v
         linkRestore = .idle
-        if !v.hasPhone || !directoryApproved {stopQuickLink()}
+        if resetting || !v.hasPhone || !directoryApproved {stopQuickLink()}
         else {prepareDirectAccess()}
         await refreshInbox(v,stamp:stamp)
         guard stamp==phoneChange else{return}
+        if v.hasPhone && v.snapshotGrant != nil && !resetting {
+            importTiming.observe(ready:!phoneInbox.rows.isEmpty,done:v.archiveComplete==true && !history.failed && !inboxFailure)
+        } else if resetting || !v.hasPhone {importTiming=ImportTiming()}
+        if resetting {
+            incoming=nil;feedback="";arrival.dismiss()
+            if preview?.fromPhone==true {preview=nil}
+            if v.hasPhone && v.resetPending != true {
+                // The previous link was replaced outside this window.
+                restartingPair=false
+            } else if !v.hasPhone && v.resetPending != true && inboxChecked && inboxGrant==nil {
+                restartingPair=false
+                if v.paired != true {
+                    directoryApproved=false
+                    UserDefaults.standard.set(false,forKey:"started")
+                    setTab(.chats);source="main";panel = .start
+                } else {panel = .devices}
+            }
+            return
+        }
         if let p=v.genieProfile, old?.revision != p.revision, source=="main",let current=selected,!onMain(current){setTab(.chats)}
         if incoming == nil, let id = v.incoming, !id.isEmpty,
            let data = await phone.ask(Command("phone.receive",id:id)).bytes, stamp == phoneChange {

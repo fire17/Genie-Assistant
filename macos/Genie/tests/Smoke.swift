@@ -256,6 +256,43 @@ import CryptoKit
         g.device.snapshotGrant=grant;g.inboxGrant=grant
         g.device.archiveCount=327;g.device.archiveMessages=10901;g.device.archiveComplete=false
         g.device.archiveRev="first";g.applyInbox(copy)
+        var times=ImportTiming()
+        times.observe(ready:true,done:true,at:1)
+        precondition(times.first==nil)
+        times.begin(at:3)
+        times.observe(ready:true,done:false,at:4)
+        times.observe(ready:true,done:true,at:16)
+        times.observe(ready:true,done:true,at:30)
+        precondition(times.first==1 && times.complete==13)
+        times.begin(at:32)
+        precondition(times.first==nil && times.complete==nil)
+        let reported=g.device
+        g.device.resetSupported=true;g.device.resetLease="one"
+        g.device.archiveListRev="preview"
+        precondition(g.device.listRevision=="preview")
+        g.device.archiveRev="second"
+        precondition(g.device.listRevision=="preview")
+        g.device.archiveListRev=nil
+        precondition(g.device.listRevision=="second")
+        g.device.online=true
+        precondition(g.syncInterval(foreground:true)==950 && g.syncInterval(foreground:false)==4000)
+        let pairingTarget=g.device.resetTarget
+        precondition(pairingTarget != nil && !g.canRestartPairing)
+        g.panel = .devices
+        precondition(g.canRestartPairing)
+        render("reset-en")
+        g.hebrew=true;render("reset-he")
+        g.device.resetLease="changed"
+        precondition(pairingTarget != g.device.resetTarget)
+        g.device.resetSupported=false
+        precondition(g.device.resetTarget==nil)
+        g.device.resetSupported=true;g.device.resetPending=true
+        precondition(g.device.resetTarget==nil && g.syncInterval(foreground:true)==500)
+        render("reset-wait")
+        g.device.resetPending=false
+        g.device.devices=[full]
+        precondition(g.device.resetTarget==nil)
+        g.device=reported;g.panel=nil;g.hebrew=false
         render("sync-en")
         g.device.archiveComplete=true
         g.hebrew=true;render("saved-he");g.hebrew=false

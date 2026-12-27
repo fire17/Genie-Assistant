@@ -116,7 +116,7 @@ extension Genie {
     // Reconcile only successful authoritative link replies. A provider
     // timeout or an offline phone is never a request to destroy a local copy.
     func refreshInbox(_ reply: Reply, stamp: UUID) async {
-        let grant = reply.hasPhone ? reply.snapshotGrant : nil
+        let grant = reply.hasPhone && reply.resetPending != true ? reply.snapshotGrant : nil
         if inboxGrant != grant || !inboxChecked {
             let reset = inboxGrant != nil || grant == nil
             if inboxGrant != nil {query = ""}
