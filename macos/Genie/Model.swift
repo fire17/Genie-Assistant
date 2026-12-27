@@ -79,6 +79,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
     var localThreads = [String:Chat]()
     @Published var inboxFailure = false
     @Published var history = ChatHistory()
+    @Published var earlier = EarlierTexts()
     @Published var matchedThread:Chat?
     var lookupJob=UUID()
     let inboxStore = PhoneInboxStore()
@@ -184,6 +185,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
     }
     func setTab(_ value:Tab) {
         saveDraft()
+        earlier=EarlierTexts()
         history.threadJob=UUID();history.threadBusy=false;history.cursor=nil
         lookupJob=UUID();matchedThread=nil
         readJobForImage = UUID(); opening = nil
@@ -222,6 +224,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
         if row.provider == "phone" && phoneInbox.posts[row.id] == nil {return}
         guard row.id != selected?.id || tab == .saved else {return}
         saveDraft()
+        earlier=EarlierTexts()
         history.threadJob=UUID();history.threadBusy=false;history.cursor=nil
         lookupJob=UUID();matchedThread=nil
         readJobForImage = UUID(); opening = nil
@@ -314,6 +317,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
     }
     private func clearAccount() {
         lookupJob=UUID();matchedThread=nil
+        earlier=EarlierTexts()
         whatsappOwner=nil
         if source=="whatsapp" {source="main"}
         if tab != .saved && selected?.provider == nil {
@@ -382,7 +386,13 @@ enum Filter: CaseIterable { case all, unread, favorites }
         if action=="snapshotOff" {
             guard let member, member==device.mainPhone?.id else {return}
         }
-        let changing=["snapshotOff","internet","start","retry","add","revoke","primary"].contains(action)
+        let profileApproval=action=="approvePersonal"
+        if action=="approve" || profileApproval {
+            // A stale click must never approve a different QR challenge.
+            guard panel == .scanPhone, let member, device.code==member, !member.isEmpty,
+                  device.approved != true, !profileApproval || canEnrollProfile else {return}
+        }
+        let changing=["approvePersonal","approve","snapshotOff","internet","start","retry","add","revoke","primary"].contains(action)
         if changing && !automatic {preparingLink=true}
         defer {if changing && !automatic {preparingLink=false}}
         if action != "status" { phoneChange = UUID() }
@@ -391,6 +401,24 @@ enum Filter: CaseIterable { case all, unread, favorites }
         defer {
             deviceBusy = false
             if action=="guard" && linkRestore == .opening {linkRestore = .locked}
+        }
+        if profileApproval {
+            do {
+                let key=try await Task.detached {
+                    let file=LocalJournal.folder.appendingPathComponent("account.v1")
+                    guard !FileManager.default.fileExists(atPath:file.path) else {throw CocoaError(.fileWriteFileExists)}
+                    return try Secrets.accountKey(create:true)
+                }.value
+                guard phoneChange==stamp, member==device.code, canEnrollProfile else {return}
+                let result=await phone.ask(Command("phone.unlock",bytes:key))
+                guard phoneChange==stamp, member==device.code, canEnrollProfile else {return}
+                guard result.error==nil, result.genieProfile==nil else {throw CocoaError(.fileWriteNoPermission)}
+            } catch {
+                guard phoneChange==stamp else {return}
+                self.error=l("Keychain access is needed to save a profile. Retry or deselect profile sync to link only.",
+                        "נדרשת גישה לצרור המפתחות לשמירת פרופיל. נסו שוב או בטלו סנכרון פרופיל כדי להמשיך בצימוד.")
+                return
+            }
         }
         var guarded:Reply?
         let starting=action=="start" || action=="internet"
@@ -433,6 +461,11 @@ enum Filter: CaseIterable { case all, unread, favorites }
         guard stamp == phoneChange else { return }
         if v.error != nil {
             if automatic {return}
+            if action=="approve" || profileApproval {
+                error=l("The code changed. Compare the current digits on both devices.",
+                        "הקוד השתנה. השוו מחדש את הספרות בשני המכשירים.")
+                return
+            }
             if action=="snapshotOff" {
                 error=l("Couldn’t change chat sync. Check the primary phone and try again.","לא ניתן לשנות את הסנכרון. בדקו את הטלפון הראשי ונסו שוב.")
                 return

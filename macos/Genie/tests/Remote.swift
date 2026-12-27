@@ -34,6 +34,10 @@ import IrohLib
             if ["archiveList","archiveThread","snapshotRead"].contains(action) {id=current.snapshotGrant}
             let v=await worker.ask(Command("phone."+action,action=="archiveThread" ? "thread":nil,id:id))
             if v.error != nil { print("denied") }
+            else if action=="approvePersonal" {
+                precondition(current.personalReady==true && v.personalPending==true)
+                print("ok")
+            }
             else if action=="snapshotRead" {
                 let copy=try PhoneInbox.decode(v.bytes!,grant:current.snapshotGrant!,at:Date())
                 let row=copy.rows.first!

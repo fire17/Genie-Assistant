@@ -64,6 +64,10 @@ enum Sources {
 }
 
 extension Genie {
+    var canEnrollProfile: Bool {
+        panel == .scanPhone && device.personalReady == true && device.genieProfile == nil &&
+            !profileLocked && !accountBusy && device.paired != true && device.approved != true
+    }
     func restoreProfile() async {
         let present = FileManager.default.fileExists(atPath:LocalJournal.folder.appendingPathComponent("account.v1").path)
         guard present else {return}
@@ -170,7 +174,7 @@ struct AccountPane:View {
                                 if let t=g.device.lastSync,t>0 {
                                     HStack {Text(g.l("Last sync","סנכרון אחרון"));Text(Date(timeIntervalSince1970:t),style:.time)}.font(.callout).foregroundStyle(accent)
                                 } else {
-                                    Text(g.l("On Android, open Channels and connections → Genie · Mac and enable account sync.","באנדרואיד, פתחו ערוצים וחיבורים ← Genie · Mac והפעילו סנכרון חשבון.")).foregroundStyle(accent).fixedSize(horizontal:false,vertical:true)
+                                    Text(g.l("Waiting for settings from Android. If sync is paused, check the Mac link on the phone.","ממתינים להגדרות מאנדרואיד. אם הסנכרון מושהה, בדקו את החיבור למק בטלפון.")).foregroundStyle(accent).fixedSize(horizontal:false,vertical:true)
                                 }
                             }
                         } else if g.device.paired == true {

@@ -39,9 +39,27 @@ public final class Remote {
             check(a.send("confirm",utf("Test"),null).status==403);
             check(a.send("request",EMPTY,null).text().equals(digits));
             check(command("approve 0000000").equals("denied"));
-            check(command("approve "+digits).equals("ok"));
+            boolean personal=args.length>3&&args[3].equals("personal");
+            check(command((personal?"approvePersonal ":"approve ")+digits).equals("ok"));
             check(a.send("confirm",utf("Test"),null).text().equals("linked"));
             System.out.println("Scanned identity and two-sided approval passed");
+            if(personal){
+                check(a.send("personal",EMPTY,null).status==204);
+                check(a.send("sync",EMPTY,null).status==403);
+                check(a.send("personal",utf(id+"\nבדיקה"),null).status==204);
+                check(a.send("personal",EMPTY,null).status==412);
+                check(a.send("sync",EMPTY,null).text().contains(id));
+                check(a.send("inbox",EMPTY,null).status==403);
+                check(a.send("snapshot",EMPTY,null).status==412);
+                check(a.send("sync",utf("{\"id\":\""+id+"\",\"base\":1,\"set\":{\"main.telegram\":\"1\"}}"),null).status==200);
+                check(command("status").equals("2 1 true"));
+                check(command("pause").equals("ok"));
+                check(a.send("sync",EMPTY,null).status==403);
+                check(a.send("personal",utf(id+"\nבדיקה"),null).status==412);
+                System.out.println("Personal approval, settings, scope separation and pause passed");
+                return;
+            }
+            check(a.send("personal",EMPTY,null).status==412);
             check(a.send("snapshot",EMPTY,null).status==412);
             check(a.send("snapshot-enable",EMPTY,null).status==200);
             String grant=a.send("snapshot",EMPTY,null).text();

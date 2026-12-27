@@ -35,6 +35,7 @@ import SwiftUI
                     }
                 }
                 .task {await g.refreshCodex()}
+                .task(id:g.earlierKey) {await g.loadEarlierTexts()}
                 .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.didWakeNotification)) { _ in
                     Task {await g.pollPhone();g.resumeSavedServices()}
                 }

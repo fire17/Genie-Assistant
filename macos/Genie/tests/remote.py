@@ -19,3 +19,7 @@ with tempfile.TemporaryDirectory() as tmp:
  subprocess.run(['java','-cp',cp,'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-no-stdlib','-no-reflect','-jvm-target','1.8','-classpath',cp,'-d',t,'android/app/MacNetwork.kt'],check=True,timeout=80)
  subprocess.run(['javac','-cp',cp,'-d',t,'android/app/MacWire.java','macos/Genie/tests/Remote.java'],check=True)
  subprocess.run(['java','-cp',cp,'-Djna.library.path='+str(Path(iroh.__file__).parent),'-Djava.io.tmpdir='+tmp,'io.akeyo.genie.qa.Remote',driver,home,mode],check=True,timeout=115)
+ if mode=='--local':
+  second=t/'personal'
+  second.mkdir()
+  subprocess.run(['java','-cp',cp,'-Djna.library.path='+str(Path(iroh.__file__).parent),'-Djava.io.tmpdir='+tmp,'io.akeyo.genie.qa.Remote',driver,second,mode,"personal"],check=True,timeout=115)

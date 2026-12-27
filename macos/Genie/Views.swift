@@ -121,6 +121,7 @@ struct Welcome: View {
 struct Devices: View {
     @ObservedObject var g:Genie
     @State private var copied = false
+    @State private var includeLayout = true
 
     // Clipboard is used only on an explicit tap. Clear this copy after 90
     // seconds, never a later clipboard item. Only the public routing address
@@ -170,7 +171,20 @@ struct Devices: View {
                     if g.device.approved == true {
                         Text(g.l("Finish linking on your phone.","השלימו את הצימוד בטלפון."))
                     } else {
-                        Button(g.l("Codes match","הקודים זהים")) {Task{await g.checkPhone("approve")}}.controlSize(.large).buttonStyle(.borderedProminent)
+                        if g.canEnrollProfile {
+                            VStack(alignment:.leading,spacing:5) {
+                                Toggle(g.l("Sync Genie profile and layout","סנכרון פרופיל Genie וסידור התיבה"),isOn:$includeLayout)
+                                    .toggleStyle(.checkbox).font(.headline)
+                                Text(g.l("If selected on Android, use the phone’s Genie ID and name or create an ID together. Sync channel order, Main and unread dots. Service sign-ins stay separate.",
+                                         "אם נבחר גם באנדרואיד, נשתמש במזהה Genie ובשם מהטלפון או ניצור מזהה משותף. נסנכרן את סדר הערוצים, ראשי וחיוויי קריאה. הכניסה לשירותים נשארת נפרדת."))
+                                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                            }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
+                                .background(mint.opacity(0.08),in:RoundedRectangle(cornerRadius:14))
+                        }
+                        Button(g.l("Codes match","הקודים זהים")) {
+                            let action = includeLayout && g.canEnrollProfile ? "approvePersonal":"approve"
+                            Task{await g.checkPhone(action,member:code)}
+                        }.controlSize(.large).buttonStyle(.borderedProminent)
                     }
                 } else {
                     Text(wa ? g.l("On your phone, open WhatsApp → Linked devices → Link a device and scan this code.","פתחו בטלפון את WhatsApp, בחרו מכשירים מקושרים ואז קישור מכשיר וסרקו את הקוד.") : g.scanInternet ? g.l("Scan with your phone. If the camera shows text, paste the link in My connections → Link or manage a Mac. A relay may see network addresses.","סרקו במצלמה. אם מוצג טקסט, הדביקו את הקישור ב״החיבורים שלי״ ← ״צימוד וניהול מק״. שרת ממסר עשוי לראות כתובות רשת.") : g.l("On the same Wi-Fi, scan with your camera. If you get text, paste it in My connections → Link or manage a Mac.","התחברו לאותה רשת אלחוטית וסרקו. אם מוצג טקסט, הדביקו אותו ב״החיבורים שלי״ ← ״צימוד וניהול מק״.")).font(.body).lineSpacing(3).fixedSize(horizontal:false,vertical:true)
@@ -413,7 +427,20 @@ struct ThreadView:View {
                                     }
                                 }.disabled(g.history.threadBusy)
                             }
+                            if g.hasEarlierTexts {
+                                Button(g.l("Earlier messages from Android","הודעות קודמות מאנדרואיד")) {
+                                    let anchor=sequence.first?.id
+                                    let key=g.earlierKey
+                                    Task {
+                                        await g.loadEarlierTexts(older:true)
+                                        if let anchor,key==g.earlierKey {scroll.scrollTo(anchor,anchor:.top)}
+                                    }
+                                }.disabled(g.earlier.busy)
+                            }
                             ForEach(sequence) { entry in
+                                if entry.channel=="phone", g.selected?.provider==nil, entry.post.id==g.earlier.items.first?.id {
+                                    Label(g.l("Earlier texts · Saved from Android","הודעות קודמות · נשמרו מאנדרואיד"),systemImage:"iphone").font(.caption).foregroundStyle(.secondary)
+                                }
                                 VStack(alignment:entry.post.mine ? .trailing:.leading,spacing:3){
                                     if both {
                                         Label(Sources.name(entry.channel),systemImage:Sources.icon(entry.channel)).font(.caption2).foregroundStyle(.secondary)

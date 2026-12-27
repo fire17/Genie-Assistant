@@ -124,6 +124,7 @@ extension Genie {
             inboxChecked = true
             inboxRev = nil
             inboxFailure = false
+            earlier=EarlierTexts()
             history = ChatHistory()
             matchedThread=nil
             lookupJob=UUID()
@@ -138,6 +139,7 @@ extension Genie {
         // thumbnail cache must never revive a hidden or removed conversation.
         if reply.archiveError==true {
             if history.epoch != nil {
+                earlier=EarlierTexts()
                 history=ChatHistory()
                 applyInbox(PhoneInbox())
             }
@@ -147,6 +149,7 @@ extension Genie {
         if let epoch=reply.archiveEpoch, reply.archiveRev != nil {
             if history.epoch != epoch {
                 let replacing = history.epoch != nil
+                earlier=EarlierTexts()
                 history = ChatHistory(epoch:epoch)
                 inboxFailure = false
                 if replacing || reply.archiveCount==0 {applyInbox(PhoneInbox())}

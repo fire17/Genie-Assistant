@@ -5098,10 +5098,10 @@
             {
               "id": "R-MAC-AGGREGATE",
               "request": "Present one independently usable inbox with source filters, merged timelines where identity is unambiguous and a visible, stable send route.",
-              "progress": 50,
+              "progress": 54,
               "quality": "test",
               "priority": 0,
-              "note": "Main prefers an exact same-account WhatsApp route over its imported duplicate. The phone view retains the separate read-only source. Native tests cover a mismatched account, duplicate previews and a blocked send. Cross-source identity parity and real account validation remain."
+              "note": "The direct WhatsApp conversation can show older text from the same account and thread while sending stays on its original route. Swift checks cover changes of account, revoked grants, equal timestamps and replacement generations. Full cross-provider identity and physical-device verification remain."
             },
             {
               "id": "R-MAC-PARITY",
@@ -5128,10 +5128,10 @@
             {
               "id": "R-MAC-PROFILE",
               "request": "Load the owner’s profile and synchronize authorized data across independently usable devices.",
-              "progress": 48,
+              "progress": 65,
               "quality": "test",
               "priority": 0,
-              "note": "An optional link syncs name and 21 inbox preferences, plus independent local archive and Main overrides for active WhatsApp and Telegram accounts after separate consent. Tests cover restart, scope narrowing, owner change, tombstones, stale results and conflicting edits. Only one concurrent phone is supported."
+              "note": "New, empty personal Mac and primary Android can opt into Genie ID, name and preference sync during digit comparison. The existing account, per-chat choices and text history grants stay separate. Transport checks cover pause, restart and stale approvals. Real enrollment, interrupted setup and multi-device convergence need validation."
             },
             {
               "id": "R-MAC-ACCOUNT",
@@ -5196,10 +5196,10 @@
             {
               "id": "R-CONNECTION-SETUP",
               "request": "After confirming a personal device, open the inbox promptly, reuse authorized local sessions, prepare supported services concurrently, and surface only required additional provider steps.",
-              "progress": 68,
+              "progress": 74,
               "quality": "test",
               "priority": 0,
-              "note": "Personal pairing starts eligible primary Android history from the approval screen. A legacy scope needs one Android approval. No matching Mac switch. Existing stops persist. Real Mac retained pairing after upgrade. Automatic preference enrollment, remaining provider approvals and live verification are pending."
+              "note": "On new personal links, approved basic layout sync and eligible Android WhatsApp text transfer start from pairing. An existing chat link upgrades on Android only. Previously authorized Mac providers restore independently. Native pairing tests cover both choices. A real Mac upgrade retained pairing. Additional provider enrollment and real phone sync remain."
             },
             {
               "id": "R-CONNECTION-ANDROID-REPORT",
@@ -5228,10 +5228,10 @@
             {
               "id": "R-CONNECTION-CONTINUITY",
               "request": "Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.",
-              "progress": 62,
+              "progress": 65,
               "quality": "test",
               "priority": 0,
-              "note": "Approved WhatsApp text history can be paged on the Mac without a phone. Synthetic transfer across restarts verified retry, append, edit, hide and deletion. Direct Mac sessions have independent lifetimes. Still need real offline send and receive, media and bidirectional draft reconciliation."
+              "note": "Offline history and provider sessions have separate lifetimes. Reconnect, interrupted transfer, idempotence and scope checks passed on synthetic traffic. Physical phone installation confirmed for the initial history path. Need real activation, disconnected send and receive, drafts and media reconciliation."
             },
             {
               "id": "R-CONNECTION-NETWORK",

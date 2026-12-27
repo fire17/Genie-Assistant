@@ -228,6 +228,25 @@ import CryptoKit
         precondition(g.visible.count==2 && g.localThreads[id]?.jid==native.jid)
         precondition(g.localRoute(for:copy.rows[0])?.jid==native.jid)
         g.source="phone";precondition(g.visible.count==2)
+        let direct=Genie()
+        direct.device=Reply(snapshotGrant:grant,archiveEpoch:"first",archiveComplete:true)
+        direct.history.epoch="first";direct.inboxGrant=grant
+        direct.linked=true;direct.whatsappOwner=owner;direct.selected=native
+        direct.recent=[Post(id:"local",mine:false,text:"New message",kind:"text",at:36000000)]
+        let key=direct.earlierKey!
+        precondition(key.opaque==opaque && key.messageID("local").utf8.count==64)
+        direct.earlier=EarlierTexts(key:key)
+        try! direct.earlier.prepend(first,for:key,before:nil)
+        precondition(direct.timeline.map(\.id)==["phone/a","whatsapp/local"])
+        precondition(direct.canSend && direct.selected?.id==native.id && direct.hasEarlierTexts)
+        direct.whatsappOwner=String(repeating:"a",count:64)
+        precondition(direct.timeline.count==1 && !direct.hasEarlierTexts)
+        direct.whatsappOwner=owner;direct.device.archiveEpoch="reset"
+        precondition(direct.timeline.count==1 && direct.earlierKey==nil)
+        direct.device.archiveEpoch="first";direct.hasHistory=true
+        precondition(direct.timeline.count==1)
+        direct.hasHistory=false;direct.device.snapshotGrant=nil
+        precondition(direct.timeline.count==1)
         g.applyInbox(PhoneInbox())
         precondition(g.selected==nil && g.recent.isEmpty && g.source=="main")
         g.inboxGrant=nil;g.device.snapshotGrant=nil;g.rows=[];g.whatsappOwner=nil;g.linked=false
@@ -279,7 +298,19 @@ import CryptoKit
         g.qr=nil
         g.device = Reply(code:"000000",paired:false,active:true)
         g.panel = .scanPhone
+        precondition(!g.canEnrollProfile)
         render("check")
+        g.device.personalReady=true
+        precondition(g.canEnrollProfile)
+        render("personal-he")
+        g.hebrew=false;render("personal-en")
+        g.profileLocked=true;precondition(!g.canEnrollProfile);g.profileLocked=false
+        g.device.paired=true;precondition(!g.canEnrollProfile);g.device.paired=false
+        g.device.approved=true;precondition(!g.canEnrollProfile);g.device.approved=false
+        g.device.genieProfile=Profile(id:grant,revision:1,fields:[:])
+        precondition(!g.canEnrollProfile)
+        g.device.personalReady=nil;g.device.genieProfile=nil
+        g.hebrew=true
         precondition(WhatsAppNumberPane.normalized("+1 (555) 010-4444")=="+15550104444")
         for bad in ["--","0","555","1234+567","012345678","1234567890123456","12345abc"] {
             precondition(WhatsAppNumberPane.normalized(bad)==nil)

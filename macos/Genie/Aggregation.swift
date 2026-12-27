@@ -69,7 +69,9 @@ extension Genie {
     }
     var timeline:[DisplayPost] {
         let channel=selected?.channel ?? "saved"
-        let primary=posts.map{DisplayPost(post:$0,channel:channel,secondary:false)}
+        let copied = earlierKey != nil && earlier.key == earlierKey ? earlier.items : []
+        let primary=copied.map{DisplayPost(post:$0,channel:"phone",secondary:false)} +
+            posts.map{DisplayPost(post:$0,channel:channel,secondary:false)}
         guard together,let other=otherRoute,other.id==otherLoaded else{return primary}
         return (primary + otherPosts.map{DisplayPost(post:$0,channel:other.channel,secondary:true)}).sorted{
             $0.post.at != $1.post.at ? $0.post.at<$1.post.at : $0.id<$1.id
