@@ -1,5 +1,21 @@
 [
   {
+    "version": 378,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "שמירה על הרשאת השליחה מהמק בזמן תקלה זמנית בחיבור ובדיקה חוזרת לפני חידוש השליחה"
+      ],
+      "en": [
+        "Keep approved Mac replies through temporary interruptions and recheck access before resuming"
+      ]
+    }
+  },
+  {
     "version": 377,
     "stage": "development",
     "title": {

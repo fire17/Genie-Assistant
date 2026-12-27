@@ -11,7 +11,8 @@ public class MacRepliesTest implements MacWire.Channel,MacReplies.Native {
     private final MacWire wire;
     private final MacInboxConsent full=new MacInboxConsent(FULL,owner),allowed=full.withReplies(grant);
     private String phase="",lease="",result="";
-    private int pulls,commits;
+    private final MacReplies relay=new MacReplies();
+    private int pulls,commits,probes;
     private boolean active=true;
     private long clock;
     MacRepliesTest()throws Exception{
@@ -23,12 +24,22 @@ public class MacRepliesTest implements MacWire.Channel,MacReplies.Native {
     public void stop(){}
     public byte[] exchange(String path,byte[] data)throws IOException{
         String raw=new String(data,StandardCharsets.US_ASCII);
+        if(path.equals("archive")){
+            probes++;
+            check(data.length==0);
+            if(phase.equals("newGrant"))return bytes("200\n"+MacWire.newKey().substring(0,32));
+            if(phase.equals("grantError"))throw new IOException();
+            if(phase.equals("grantPause"))active=false;
+            if(phase.equals("grantOwner"))phase="owner";
+            return bytes("200\n"+grant);
+        }
         if(path.equals("relay-pull")){
             pulls++;
             check(raw.matches(grant+"\n[0-9a-f]{64}")&&!raw.contains(owner));
             lease=raw;
             if(phase.equals("idle"))return bytes("204\n");
             if(phase.equals("denied"))return bytes("412\n");
+            if(phase.equals("forbidden"))return bytes("403\n");
             if(phase.equals("late"))clock+=10000;
             if(phase.equals("pause"))active=false;
             return bytes("200\n"+new String(new char[6000]).replace('\0','x'));
@@ -53,8 +64,8 @@ public class MacRepliesTest implements MacWire.Channel,MacReplies.Native {
         return bytes(id+"\n"+(phase.equals("ambiguous")?"unknown":"sent"));
     }
     MacReplies.Status poll(String test,MacInboxConsent c)throws Exception{
-        phase=test;active=true;result="";clock=0;
-        return MacReplies.poll(wire,c,()->active,()->clock,this);
+        phase=test;active=true;result="";
+        return relay.poll(wire,c,()->active,()->clock,this);
     }
     void run()throws Exception{
         String scoped=allowed.withBackground(true).encode(wire.snapshotScope);
@@ -67,6 +78,21 @@ public class MacRepliesTest implements MacWire.Channel,MacReplies.Native {
             check(poll("",MacInboxConsent.restore(wire.snapshotScope,saved.encode(wire.snapshotScope)))==PAUSED);
         check(poll("owner",allowed)==PAUSED&&pulls==0);
         check(poll("idle",allowed)==IDLE&&poll("denied",allowed)==STOPPED);
+        check(relay.suspended()&&probes==0&&pulls==2&&commits==0);
+        check(poll("idle",full)==PAUSED&&poll("owner",allowed)==PAUSED&&probes==0);
+        check(poll("newGrant",allowed)==STOPPED&&relay.suspended()&&probes==1);
+        check(poll("idle",allowed)==STOPPED&&probes==1);
+        clock+=15000;
+        check(poll("grantPause",allowed)==PAUSED&&relay.suspended());
+        clock+=15000;
+        check(poll("grantOwner",allowed)==PAUSED&&relay.suspended());
+        clock+=15000;
+        try{poll("grantError",allowed);throw new AssertionError();}catch(IOException expected){}
+        check(relay.suspended()&&pulls==2&&commits==0);
+        clock+=15000;
+        check(poll("idle",allowed)==IDLE&&!relay.suspended()&&probes==5&&pulls==3);
+        check(poll("forbidden",allowed)==STOPPED&&relay.suspended());
+        check(poll("idle",allowed)==IDLE&&!relay.suspended()&&probes==6&&commits==0);
         check(poll("pause",allowed)==PAUSED&&poll("late",allowed)==PAUSED);
         check(poll("lock",allowed)==FAILED&&result.equals("failed"));
         check(poll("expire",allowed)==FAILED&&commits==0);

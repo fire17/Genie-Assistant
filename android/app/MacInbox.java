@@ -40,6 +40,7 @@ final class MacInbox {
         final MacWire target;
         final MacInboxConsent choice;
         final MacInboxTransfer transfer;
+        final MacReplies replies=new MacReplies();
         MacPhotoQuery.Preview preview=new MacPhotoQuery.Preview(); // serial preview worker only
         volatile MacPhotoQuery.Status previewStatus;
         private long lastRevision=Long.MIN_VALUE;
@@ -335,6 +336,8 @@ final class MacInbox {
             mode==FULL||g!=null&&g==enabling?stopLabel:mode==RETRY?l("Retry sync with my Mac","ניסיון סנכרון נוסף עם המק שלי"):title());
         stop.setText(stopLabel);
         stop.setVisibility(g!=null&&g.choice.sending()&&mode!=FULL&&g!=enabling?View.VISIBLE:View.GONE);
+        if(mode==FULL&&g.replies.suspended())
+            status+="\n"+l("Replies paused · Checking Mac access","השליחה מהמק מושהית · בודקים גישה למק");
         if(mode==FULL&&!g.choice.photoGrant.isEmpty())status+="\n"+previewLabel(g);
         state.setText(status);
     }
@@ -417,14 +420,10 @@ final class MacInbox {
     }
     private static void pollReplies(Context app,Grant g,long run){
         try{
-            MacReplies.Status state=MacReplies.poll(g.target,g.choice,
+            MacReplies.Status state=g.replies.poll(g.target,g.choice,
                 ()->run==replyEpoch&&canAccess(app,g),SystemClock::elapsedRealtime,
                 input->WhatsApp.macReply(app,input));
             if(state==MacReplies.Status.SENT)changed(-1);
-            if(state==MacReplies.Status.STOPPED&&run==replyEpoch&&approved==g){
-                replace(app,g,g.target,g.choice.withReplies(""));
-                refresh(l("Mac replies stopped. Check the connection.","השליחה מהמק נעצרה. בדקו את החיבור."));
-            }
         }catch(Exception ignored){} // A lost response is never a reason to send twice.
     }
     private static void pollPhotos(Context app,Grant g,long run,boolean followUp){

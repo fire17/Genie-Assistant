@@ -4684,10 +4684,10 @@
             {
               "id": "R-ANDROID-MAC-REPLIES",
               "request": "Include replies in the primary personal pairing by default. Restore approved sending across updates without more switches. Bring an existing Mac online with as few actions as possible and respect any explicit refusal.",
-              "progress": 90,
+              "progress": 92,
               "quality": "test",
               "priority": 0,
-              "note": "New resolved personal links can approve text replies and history together. Prior read-only links can ask the unlocked primary Android phone for permission from the composer. The request expires and conveys no sending authority. Approval checks the current account and archive again. Synthetic tests cover expired, duplicate, revoked and wrong-device requests. Older read-only links still need one phone decision. Verify an authorized self-message on both devices."
+              "note": "New personal links can approve replies with history. A rejected connection pauses replies without erasing approval. Only a fresh check of the same Mac archive grant and live WhatsApp account can resume that session. No text is queued for replay. Automated tests cover denial, changed grants, account change, lock, revocation and lost acknowledgements. Older read-only links can request a single phone decision from the composer. Verify recovery and an authorized self-message on both devices."
             },
             {
               "id": "R-ANDROID-MAC-ALL-QR",
