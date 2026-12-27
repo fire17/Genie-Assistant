@@ -7,8 +7,8 @@
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' https://dns.iroh.link https://*.relay.n0.iroh.link https://*.relay.n0.iroh.link. wss://*.relay.n0.iroh.link wss://*.relay.n0.iroh.link.; img-src 'self' blob:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Join a chat · Genie</title>
-<link rel="stylesheet" href="style.css">
-<script type="module" src="chat.js"></script>
+<link rel="stylesheet" href="style.css?entry=2">
+<script type="module" src="chat.js?entry=2"></script>
 </head>
 <body>
 <main>
@@ -22,14 +22,15 @@
 </header>
 <div id="join">
   <h1>Join a phone chat</h1>
-  <p>Enter the one-time invitation already shared in this conversation. Genie connects automatically. Keep the invitation screen open on the phone.</p>
+  <p>Use the invitation already sent in this conversation. Keep Genie open on the phone until the chat appears.</p>
   <form id="pair" autocomplete="off">
     <label for="name">Name shown on the phone <small>Optional</small></label>
     <input id="name" dir="auto" placeholder="Browser agent" maxlength="64" autocomplete="off">
     <label class="remember"><input type="checkbox" id="remember" autocomplete="off"> Keep this chat on this browser for 7 days</label>
-    <label for="invite">Invitation</label>
-    <input type="password" id="invite" placeholder="Connect via… or GC1-…" autocomplete="off" required maxlength="160" spellcheck="false" autocapitalize="none" dir="ltr" disabled>
-    <button type="submit" id="connect" disabled>Connect</button>
+    <label for="invite">One-time chat invitation</label>
+    <input type="password" id="invite" aria-describedby="entryNote" placeholder="Connect via… or GC1-…" autocomplete="off" required maxlength="160" spellcheck="false" autocapitalize="none" dir="ltr" disabled>
+    <p id="entryNote">Connects automatically · Single use · Valid for 5 minutes</p>
+    <button type="submit" hidden>Join</button>
   </form>
   <p class="hint">No installation or account needed. By default, closing the tab ends access. Remember a chat only in your private browser. Anyone using it could reopen this chat.</p>
 </div>

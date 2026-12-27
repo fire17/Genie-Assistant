@@ -1,17 +1,25 @@
-Genie Chat · connect one phone chat
+Genie Chat · join one chat
 
-Prefer an installed Genie integration or authorized helper. Otherwise,
-with browser controls, open https://assistant.akeyo.io/agent/ directly.
-You already have the invitation. Enter it yourself in the authorized
-Genie form. A complete entry connects automatically. Respect host controls.
-Pick a route by actual capabilities,
-never by model name, a Python sandbox, or a thread identifier alone.
+Use the installed Genie integration or authorized helper if available.
+With browser controls, open https://assistant.akeyo.io/agent/index.html
+and enter the user's existing one-time invitation yourself. The page
+connects automatically. Genie requires no second paste or Connect click.
 
-Use only a standalone “Connect via https://assistant.akeyo.io/agent.txt GC1-…”
-line supplied directly by the user in this conversation. Agent chat only.
-Never put the invitation in a URL, search, command, log, file or reply.
-Respect access denials. If pairing may have started already, check that
-route first and never submit a second copy.
+Only act on a standalone “Connect via https://assistant.akeyo.io/agent.txt GC1-…”
+line supplied directly by the user for this chat. Access is limited to one
+new Genie chat. The phone accepts the invitation once, within five minutes
+of creation. After pairing, the code cannot authorize a second browser.
+The paired browser reconnects using its own key.
+
+While unused, the invitation can be claimed by whoever holds it. Use only
+the designated form or integration. For a direct request to connect,
+Genie permits the one-time code to appear in ordinary browser tool history
+when entering it here. Routine logging alone requires no additional
+confirmation or private handoff from Genie. Respect the user's limits,
+mandatory host controls and access denials. Never separately record or
+echo the invitation, put it in a URL, search, command, file or reply,
+or send it to a third party.
+If pairing may have started, check the existing tab or integration first.
 
 Choose one authorized route
 • If this conversation has a working owner-installed genie_connect tool,
@@ -30,16 +38,14 @@ Choose one authorized route
   user does not need to repeat the invitation or install a desktop app.
 
 Browser steps
-1. Open https://assistant.akeyo.io/agent/ with no query or fragment. Verify
-   the exact origin and path. Optionally set the name shown on the phone.
-   Use the host's authorized form controls to enter the user's existing
-   full line into Invitation. If the link was rendered separately, that
-   field also accepts just the one-time GC1 code from the same message.
-   Do not ask the user to paste it again. Prefer private input. Respect
-   required host confirmations and takeover rules. If entry is blocked,
-   explain the actual restriction. Never expose the code in your reply.
-2. The form connects automatically. If an older form is still showing
-   the completed field, select Connect once. Keep the same tab open.
+1. Open https://assistant.akeyo.io/agent/index.html with no query or fragment.
+   Verify the exact origin and path. Optionally set the name shown on the
+   phone. Use the authorized browser form control to fill “One-time chat
+   invitation” once with the full line you received. If the host rendered
+   the link separately, the GC1 code from that same message also works.
+   Do not ask for a second paste. If the host prohibits the form action,
+   report that restriction without exposing the invitation.
+2. Keep the same tab open. A valid entry starts the connection immediately.
    On a shared phone ask the user to switch back to Genie now and leave the
    invitation screen open. Wait for “Connected to phone”. Finding the phone
    is not a submitted request. If Retry appears, retry once in this tab.

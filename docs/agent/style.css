@@ -17,7 +17,7 @@ button{cursor:pointer;padding:10px 19px;background:linear-gradient(110deg,var(--
 button:disabled{cursor:default;opacity:.56}
 button:enabled:hover{filter:brightness(1.09)}
 :focus-visible{outline:3px solid var(--mint);outline-offset:3px}
-#connect{margin-top:24px;width:100%;min-height:52px;border-radius:28px;font-size:17px}
+#entryNote{font-size:14px;color:var(--mint);line-height:1.45}
 .quiet{background:#e0f1ff0b;color:var(--mint);font-size:14px;padding:8px 13px;border-color:var(--rule);white-space:nowrap}
 #leave{margin-left:auto;color:#e7ebf8}
 .hint{font-size:14px;margin-top:19px}

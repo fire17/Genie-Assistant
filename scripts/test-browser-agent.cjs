@@ -124,7 +124,11 @@ async function test(){
     guest.on('request',r=>{if(r.url().includes('GC1-')||r.postData()?.includes('GC1-'))leaked=true})
     guest.on('console',m=>{if(m.text().includes('GC1-'))leaked=true})
     const guideText=fs.readFileSync(path.join(root,'docs/agent.txt'),'utf8')
-    assert.ok(guideText.slice(0,200).includes('https://assistant.akeyo.io/agent/'))
+    const entry='/agent/index.html'
+    assert.ok(guideText.slice(0,200).includes('https://assistant.akeyo.io'+entry))
+    assert.match(guideText,/ordinary browser tool history/)
+    assert.match(guideText,/cannot authorize a second browser/)
+    assert.doesNotMatch(guideText,/let the user take over|select Connect once/i)
     assert.doesNotMatch(guideText,/codex|Mac setup|app-server|uv run|curl -|genie pair/i)
     const localText=fs.readFileSync(path.join(root,'docs/agent/local.txt'),'utf8')
     assert.ok(localText.includes('genie doctor --monitor')&&localText.includes('genie pair --monitor'))
@@ -142,8 +146,10 @@ async function test(){
     assert.ok(await guest.isDisabled('#invite'))
     assert.match(await guest.innerText('#status'),/original Genie browser page/)
     phase='page'
-    await guest.goto(site+'/agent/')
-    assert.equal(guest.url(),site+'/agent/')
+    await guest.goto(site+entry)
+    assert.equal(guest.url(),site+entry)
+    assert.equal(await guest.getByRole('button',{name:'Connect',exact:true}).count(),0)
+    await guest.getByLabel('One-time chat invitation').waitFor()
     const click=id=>guest.locator('#'+id).click()
     const enter=async line=>{
       await guest.fill('#invite',line)
@@ -154,7 +160,7 @@ async function test(){
     if(process.env.GENIE_TEST_SHOTS)await guest.screenshot({path:path.join(process.env.GENIE_TEST_SHOTS,'join.png')})
     await guest.fill('#invite','Connect via https://example.org/agent.txt GC1-'+'a'.repeat(64))
     assert.equal(await guest.isVisible('#join'),true)
-    await click('connect')
+    await guest.press('#invite','Enter')
     assert.match(await guest.innerText('#status'),/complete invitation/)
     if(!relay){
       phase='wrong scope'
@@ -179,6 +185,20 @@ async function test(){
     }
     await connected()
     assert.equal(await phone.evaluate(()=>peer().name),'Nova')
+    if(relay){
+      phase='independent browser cannot replay a used invitation'
+      const other=await browser.newPage()
+      try{
+        await other.goto(site+entry)
+        await other.fill('#invite',line)
+        await other.locator('#retry').waitFor({timeout:45000})
+        assert.match(await other.innerText('#status'),/Pairing unconfirmed/)
+        assert.equal(await other.inputValue('#invite'),'')
+        assert.equal(await other.isVisible('#chat'),false)
+        assert.equal(await other.locator('#messages article').count(),0)
+        assert.equal(await phone.evaluate(()=>link.peers.size===1&&link.online(peer())),true)
+      }finally{await other.context().close()}
+    }
     const incoming='שלום! אפשר להמשיך כאן? 💜'
     phase='incoming'
     await phone.evaluate(async text=>{window.replay=true;await link.send(peer(),{kind:'text',text})},incoming)

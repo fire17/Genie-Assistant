@@ -77,7 +77,7 @@ function reset(text,leaving=false){
   $('messages').replaceChildren()
   $('invite').value=$('name').value=$('reply').value=''
   editor()
-  $('connect').disabled=$('invite').disabled=!permitted
+  $('invite').disabled=!permitted
   $('chat').hidden=$('session').hidden=$('leave').hidden=true
   $('join').hidden=false
   status(text)
@@ -223,10 +223,11 @@ function enteredTicket(){
   return invitation(/^GC1-[A-Za-z0-9_-]{64}$/.test(line)?
     'Connect via https://assistant.akeyo.io/agent.txt '+line:line)
 }
-$('invite').addEventListener('input',event=>{
+function joinOnEntry(event){
   if(!permitted||active||event.isComposing||$('invite').disabled)return
   if(enteredTicket())$('pair').requestSubmit()
-})
+}
+for(const event of ['input','change','compositionend'])$('invite').addEventListener(event,joinOnEntry)
 $('pair').onsubmit=e=>{
   e.preventDefault()
   if(!permitted||active)return
@@ -271,7 +272,7 @@ addEventListener('pagehide',()=>reset('Session ended.',true))
 async function boot(){
   reset(permitted?'':'Open the original Genie browser page directly in a secure browser with WebAssembly and WebSockets.')
   if(!permitted)return
-  $('connect').disabled=$('invite').disabled=true
+  $('invite').disabled=true
   try{
     const saved=await restore(()=>reset('Browser access expired. Use a fresh invitation.'))
     if(saved){
@@ -283,7 +284,7 @@ async function boot(){
   }catch{
     status('Saved chat unavailable. Check other open Genie tabs before pairing.',true)
   }
-  $('connect').disabled=$('invite').disabled=false
+  $('invite').disabled=false
 }
 addEventListener('pageshow',event=>{if(event.persisted)boot()})
 boot()
