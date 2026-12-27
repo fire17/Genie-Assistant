@@ -41,12 +41,12 @@ func TestMacArchiveLiveTail(t *testing.T) {
 		t.Fatal("legacy fields")
 	}
 	c, p := f.tail(first, mode)
-	if !p.Append || !p.Last || len(p.Chats) != 1 || p.Chats[0].Group == nil || !*p.Chats[0].Group || p.Chats[0].PinRank != 200 {
+	if !p.Append || !p.Last || len(p.Chats) != 1 || p.Chats[0].Group == nil || !*p.Chats[0].Group || p.Chats[0].PinRank != 1000200 {
 		t.Fatal("upgrade missing", p)
 	}
 	f.change("UPDATE chat_setting SET stamp=600 WHERE kind='pin'")
 	c, p = f.tail(c, mode)
-	if len(p.Chats) != 1 || p.Chats[0].PinRank != 600 {
+	if len(p.Chats) != 1 || p.Chats[0].PinRank != 1000600 {
 		t.Fatal("pin order stale")
 	}
 	for _, id := range []string{"z", "f"} {

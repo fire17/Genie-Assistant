@@ -29,6 +29,11 @@ CREATE INDEX IF NOT EXISTS mac_archive_order ON mac_archive_queue(priority DESC,
 CREATE TABLE IF NOT EXISTS mac_archive_known(
  source INTEGER PRIMARY KEY, at INTEGER NOT NULL, label TEXT NOT NULL, rev TEXT NOT NULL, dirty INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS mac_archive_dirty ON mac_archive_known(source) WHERE dirty=1;
+-- The original unsigned export collapsed compact pin ranks. Refresh
+-- only approved pin headers once on upgrade, without replacing history.
+UPDATE mac_archive_known SET dirty=1 WHERE NOT EXISTS(SELECT 1 FROM chat_migrations WHERE version=3)
+ AND source IN (SELECT c.rowid FROM chat_flags f JOIN conversations c USING(jid) WHERE f.pinned=1);
+INSERT OR IGNORE INTO chat_migrations(version) VALUES(3);
 CREATE TRIGGER IF NOT EXISTS mac_metadata AFTER UPDATE OF name,unread,archived,fav ON conversations
  WHEN OLD.name!=NEW.name OR OLD.unread!=NEW.unread OR OLD.archived!=NEW.archived OR OLD.fav!=NEW.fav
  BEGIN UPDATE mac_archive_known SET dirty=1 WHERE source=NEW.rowid AND dirty=0; END;
@@ -395,7 +400,9 @@ func (a *archiveState) page(tx *sql.Tx, device, owner, grant string, totals bool
 		}
 	}
 	lookup, err := tx.Prepare(`SELECT coalesce(k.at,0),coalesce(k.label,''),coalesce(k.rev,''),coalesce(k.dirty,0),c.jid,coalesce(f.pinned,0),c.archived,c.fav,c.unread,
- CASE WHEN f.pinned AND ?3 THEN max(0,min(9007199254740991,coalesce(nullif(pin.stamp,0),pin.until,0))) ELSE 0 END,` + contactSQL("c.jid", "c.name") + `
+ -- WhatsApp history ordinals are stored as -1 to -999999. Translate
+ -- every signed pin sort key to the non-negative range of old receivers.
+ CASE WHEN f.pinned AND ?3 THEN 1000000+max(-999999,min(9007199253740991,coalesce(nullif(pin.stamp,0),pin.until,0))) ELSE 0 END,` + contactSQL("c.jid", "c.name") + `
  FROM conversations c LEFT JOIN mac_archive_known k ON k.source=c.rowid LEFT JOIN chat_flags f ON f.jid=c.jid
  LEFT JOIN chat_setting pin ON pin.jid=c.jid AND pin.id='' AND pin.kind='pin' WHERE c.rowid=?2`)
 	if err != nil {

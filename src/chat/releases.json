@@ -1,5 +1,21 @@
 [
   {
+    "version": 359,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "סדר שיחות וואטסאפ הנעוצות במק תואם עכשיו לסדר בטלפון."
+      ],
+      "en": [
+        "Keep pinned WhatsApp conversations in phone order on your Mac."
+      ]
+    }
+  },
+  {
     "version": 358,
     "stage": "development",
     "title": {

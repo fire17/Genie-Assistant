@@ -5386,6 +5386,14 @@
               "note": "Initial text import succeeded, but newer activity differed while the paired link was offline. Native checks cover resumed deltas, group flags, pin rank, same-second order, generic attachment hints and newer text. Media-only chats are outside this text grant. Repeat the live arrival check after both endpoints support the new metadata."
             },
             {
+              "id": "R-MAC-PIN-ORDER",
+              "request": "Preserve the phone's WhatsApp pin order on Mac for both historical and newly pinned conversations, even when recent activity is in a different order.",
+              "progress": 94,
+              "quality": "test",
+              "priority": 1,
+              "note": "The exporter preserves compact ordinal pins, clock-based pins and missing ranks on the existing wire format. A synthetic six-chat test compares actual phone list order with exported ranks and verifies that an upgrade sends only pin headers once. Check live ordering after both endpoints update."
+            },
+            {
               "id": "R-MAC-QUICK-RECEIVER",
               "request": "Pair a Mac with a single phone confirmation for Android, iPhone or browser, including additional devices. Expire and rotate private QR invitations, show an accurate countdown and preserve existing profile choices.",
               "progress": 97,
