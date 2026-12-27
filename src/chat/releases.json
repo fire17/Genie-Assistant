@@ -1,5 +1,21 @@
 [
   {
+    "version": 360,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בדיקה מיידית של הודעות חדשות שהתקבלו בזמן סיום הסנכרון למק"
+      ],
+      "en": [
+        "Catch new WhatsApp texts arriving as your Mac finishes syncing"
+      ]
+    }
+  },
+  {
     "version": 359,
     "stage": "development",
     "title": {

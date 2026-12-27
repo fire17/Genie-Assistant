@@ -5316,10 +5316,10 @@
             {
               "id": "R-ANDROID-MAC-REFRESH",
               "request": "Keep incoming and outgoing WhatsApp texts current on the paired Mac after initial history finishes, while Android Genie is open or within an explicitly enabled background window.",
-              "progress": 84,
+              "progress": 86,
               "quality": "test",
               "priority": 0,
-              "note": "Native notification changes and outgoing sends wake an approved foreground transfer. Reopening Genie rechecks the last page and a restored network wakes a sleeping retry. Within the optional 90-second window, a completed archive can append new messages without another grant. Synthetic Android tests cover idle after catch-up, new activity, interruption, revocation, stale scope and restart. A compatible Mac can now request recent activity markers and original message ordering. A photo label needs the same separately approved photo grant. Android tests cover agreement and fallback to both previous formats. Confirm live updates on a physical pair."
+              "note": "Native notification changes and outgoing sends wake an approved foreground transfer. Reopening Genie rechecks the last page and a restored network wakes a sleeping retry. Within the optional 90-second window, a completed archive can append new messages without another grant. Synthetic Android tests cover idle after catch-up, new activity, interruption, revocation, stale scope and restart. A compatible Mac can now request recent activity markers and original message ordering. A photo label needs the same separately approved photo grant. Android tests cover agreement and fallback to both previous formats. After each final page Android now checks the confirmed position before reporting the copy is current. Synthetic tests cover an arrival during acknowledgment and an interrupted append replayed under the newer revision, with no extra notification, idle network traffic or bypass of a phone lock. Verify fresh messages on a physical pair."
             },
             {
               "id": "R-ANDROID-BACKFILL",

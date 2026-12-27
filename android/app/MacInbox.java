@@ -505,7 +505,7 @@ final class MacInbox {
                 &&powerAndWifi(app,window,sent);
             MacInboxTransfer.Status result=g.transfer.wifiUpdate(g.target,g.choice,
                 input->WhatsApp.macSnapshot(app,input),active,SystemClock.elapsedRealtime(),sent==0);
-            more=result==MacInboxTransfer.Status.PROGRESS;
+            more=result==MacInboxTransfer.Status.PROGRESS||result==MacInboxTransfer.Status.VERIFY;
             // A newer committed revision can cancel the in-flight read. Only a
             // distinct notification event may request its replacement.
             done=result==MacInboxTransfer.Status.READY||result==MacInboxTransfer.Status.IDLE
@@ -530,7 +530,8 @@ final class MacInbox {
                 input->WhatsApp.macSnapshot(app,input),()->allowed(app,g,run,window,sent),SystemClock.elapsedRealtime());
             boolean more=result==MacInboxTransfer.Status.PROGRESS;
             boolean idle=result==MacInboxTransfer.Status.IDLE;
-            if(!more&&!idle&&result!=MacInboxTransfer.Status.READY)return;
+            boolean verify=result==MacInboxTransfer.Status.VERIFY;
+            if(!more&&!idle&&!verify&&result!=MacInboxTransfer.Status.READY)return;
             if(!more&&current(g,run))g.historyReady=true;
             int count=idle?sent:sent+1;
             if(!allowed(app,g,run,window,count))return;
@@ -540,7 +541,7 @@ final class MacInbox {
                     if(current(g,run)&&SystemClock.elapsedRealtime()<window.deadline)
                         timer=worker.schedule(()->continueHistory(app,g,run,window,count),more?250:50,TimeUnit.MILLISECONDS);
                 };
-                if(more||changes!=g.changes)next.run();
+                if(more||verify||changes!=g.changes)next.run();
                 else wakeBackground=next;
             });
         }catch(Exception ignored){} // Foreground sync resumes from the receiver.
@@ -636,6 +637,7 @@ final class MacInbox {
                     SystemClock.elapsedRealtime());
                 retry=result==MacInboxTransfer.Status.RETRY;
                 switch(result){
+                    case VERIFY: ready=true;delay=35;message=l("Checking for new messages…","בודקים אם יש הודעות חדשות…");break;
                     case READY: ready=true;message=l("Last transfer confirmed","ההעברה האחרונה אושרה");break;
                     case WAITING: message=l("Check your primary phone and Mac sync settings.","בדקו את הטלפון הראשי והגדרות הסנכרון במק.");break;
                     case CHANGED:

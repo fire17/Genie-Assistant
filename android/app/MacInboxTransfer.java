@@ -8,7 +8,7 @@ import java.util.function.BooleanSupplier;
 /** Sender for an active foreground transfer or its time-limited continuation. Keep only revision stamps and the last acknowledgement.
  * No snapshot data is retained, logged, or passed to the page. */
 final class MacInboxTransfer {
-    enum Status {WAITING, READY, IDLE, CHANGED, CANCELLED, RETRY, PROGRESS, RECENT_ONLY}
+    enum Status {WAITING, VERIFY, READY, IDLE, CHANGED, CANCELLED, RETRY, PROGRESS, RECENT_ONLY}
     enum Stage {ACCOUNT, GRANT, POSITION, PREPARE, SEND}
     // Process-local diagnostics only. Never expose a cursor, identity or
     // exception text. The page count belongs to the current revision.
@@ -214,8 +214,10 @@ final class MacInboxTransfer {
         // probe decides the resume position, even if the old ACK was lost.
         if(reply!=204)return Status.RETRY;
         position(cursor);
-        if(!cursor.endsWith(" 1"))return Status.PROGRESS;
-        settled=before;scanAt=now+4000;
-        return Status.READY;
+        // The Mac acknowledged this page, not the current phone revision.
+        // A replayed final page may predate even the stamp we read above.
+        // Re-enter once from the acknowledged cursor, under the same limits.
+        // Only a stable native "current" response may settle this revision.
+        return cursor.endsWith(" 1")?Status.VERIFY:Status.PROGRESS;
     }
 }

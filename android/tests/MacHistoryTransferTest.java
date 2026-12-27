@@ -17,8 +17,8 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
     private int probeFailure,featureProbes,plainProbes;
     private boolean oldMac,cancelNegotiation,delta,reset;
     private int archiveReads,tailProbes;
-    private boolean tail,photos,lockedDuringConnect;
-    private final String latest="c".repeat(32);
+    private boolean tail,photos,lockedDuringConnect,arriveDuringAck,late;
+    private final String latest="c".repeat(32),afterReplay="e".repeat(32);
 
     private MacHistoryTransferTest()throws Exception{
         wire=new MacWire("genie-mac://connect/v2/"+"1".repeat(64),MacWire.newKey());
@@ -35,6 +35,7 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         check(!recentOnly&&op.equals("archive/"+owner+"/"+wire.snapshotScope+"/"+grant+"/"+cursor+(oldMac?"":tail?"/total/tail"+(photos?"/photos":""):"/total")));
         archiveReads++;
         if(pages==3&&delta)return bytes(latest+" 1 1\n"+(reset?"{\"reset\":true,\"page\":0}":"{\"append\":true,\"page\":0}"));
+        if(pages==4&&late)return bytes(afterReplay+" 1 1\n{\"append\":true,\"page\":0}");
         if(pages>=3)return bytes("current");
         return bytes(generation+" "+(pages+1)+(pages==2?" 1":" 0")+"\n{}");
     }
@@ -72,10 +73,11 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
             return bytes(recentOnly?"412\n":"200\n"+grant);
         }
         if(conflict)return bytes("409\n");
-        if(delta&&pages==3){
+        if(delta&&pages==3||late&&pages==4){
             check(new String(body,StandardCharsets.UTF_8).equals("{\"append\":true,\"page\":0}"));
             pages++;
-            cursor=latest+" 1 1";
+            cursor=(pages==4?latest:afterReplay)+" 1 1";
+            if(arriveDuringAck){late=true;revision++;}
             return bytes("204\n");
         }
         check(new String(body,StandardCharsets.UTF_8).equals("{}"));
@@ -111,7 +113,7 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         check(f.advance()==PROGRESS&&f.featureProbes==1&&f.plainProbes==2&&f.tailProbes==1);
         f.now=90000;
         f.oldMac=false;
-        check(f.advance()==READY&&f.featureProbes==2&&f.plainProbes==2);
+        check(f.advance()==VERIFY&&f.advance()==READY&&f.featureProbes==2&&f.plainProbes==2);
         f=new MacHistoryTransferTest();
         f.oldMac=f.cancelNegotiation=true;
         check(f.advance()==CANCELLED&&f.plainProbes==0&&f.pages==0);
@@ -129,7 +131,7 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         f.probeFailure=412;
         check(f.advance()==WAITING&&f.snapshots==0&&f.sender.confirmed==2);
         f.probeFailure=0;
-        check(f.advance()==READY&&f.pages==3&&f.sender.confirmed==3&&f.probes==3&&f.snapshots==0);
+        check(f.advance()==VERIFY&&f.advance()==READY&&f.pages==3&&f.sender.confirmed==3&&f.probes==3&&f.snapshots==0);
         f=new MacHistoryTransferTest();
         MacInboxConsent foreground=new MacInboxConsent(MacInboxConsent.Mode.FULL,f.owner);
         MacInboxConsent approved=foreground.withBackground(true);
@@ -143,9 +145,9 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         check(f.background(approved)==CANCELLED&&f.pages==1);
         f.stopDuringRead=false;f.active=true;
         check(f.background(approved)==PROGRESS&&f.pages==2);
-        check(f.background(approved)==READY&&f.pages==3);
-        int reads=f.archiveReads;
+        check(f.background(approved)==VERIFY&&f.pages==3);
         check(f.background(approved)==IDLE&&f.probes==1&&f.snapshots==0);
+        int reads=f.archiveReads;
         for(int i=0;i<12;i++)check(f.background(approved)==IDLE);
         check(f.archiveReads==reads&&f.pages==3&&f.probes==1);
         f.delta=true;f.revision++;
@@ -155,16 +157,16 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         f.active=true;f.reset=true;
         check(f.background(approved)==CANCELLED&&f.pages==3);
         f.reset=false;
-        check(f.background(approved)==READY&&f.pages==4&&f.probes==1&&f.snapshots==0);
+        check(f.background(approved)==VERIFY&&f.pages==4&&f.probes==1&&f.snapshots==0);
         check(f.background(approved)==IDLE&&f.pages==4);
         f.sender.reconnect();
         check(f.advance()==READY&&f.pages==4&&f.probes==2);
         f=new MacHistoryTransferTest();
-        check(f.advance()==PROGRESS&&f.advance()==PROGRESS&&f.advance()==READY);
+        check(f.advance()==PROGRESS&&f.advance()==PROGRESS&&f.advance()==VERIFY&&f.advance()==READY);
         reads=f.archiveReads;
         check(f.advance()==READY&&f.archiveReads==reads);
         f.delta=true;f.revision++;
-        check(f.advance()==READY&&f.pages==4&&f.probes==1);
+        check(f.advance()==VERIFY&&f.advance()==READY&&f.pages==4&&f.probes==1);
         f.sender.reconnect();
         check(f.advance()==READY&&f.pages==4&&f.probes==2);
         f=new MacHistoryTransferTest();
@@ -176,23 +178,23 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         MacInboxConsent wifi=foreground.with(MacInboxConsent.Access.WIFI,f.grant);
         check(f.wifi(wifi)==CANCELLED&&f.probes==0);
         check(f.advance()==PROGRESS&&f.wifi(wifi)==CANCELLED&&f.pages==1);
-        check(f.advance()==PROGRESS&&f.advance()==READY);
+        check(f.advance()==PROGRESS&&f.advance()==VERIFY&&f.advance()==READY);
         check(f.wifi(wifi)==IDLE&&f.wifi(approved)==CANCELLED);
         f.delta=true;f.revision++;
         check(f.wifi(foreground.with(MacInboxConsent.Access.WIFI,"9".repeat(32)))==CANCELLED&&f.pages==3);
         f.active=false;
         check(f.wifi(wifi)==CANCELLED&&f.pages==3);
         f.active=true;
-        check(f.wifi(wifi)==READY&&f.pages==4&&f.probes==1&&f.snapshots==0);
+        check(f.wifi(wifi)==VERIFY&&f.pages==4&&f.probes==1&&f.snapshots==0);
         check(f.wifi(wifi)==IDLE&&f.pages==4);
         f=new MacHistoryTransferTest();
-        check(f.advance()==PROGRESS&&f.advance()==PROGRESS&&f.advance()==READY);
+        check(f.advance()==PROGRESS&&f.advance()==PROGRESS&&f.advance()==VERIFY&&f.advance()==READY);
         f.revision++;f.delta=true;f.lockedDuringConnect=true;
         check(f.wifi(wifi)==CANCELLED&&f.pages==3);
         f.lockedDuringConnect=false;f.active=true;
         check(f.wifi(wifi)==CANCELLED&&f.pages==3&&f.probes==1);
         f.sender.reconnect();
-        check(f.advance()==READY&&f.pages==4&&f.probes==2);
+        check(f.advance()==VERIFY&&f.advance()==READY&&f.pages==4&&f.probes==2);
         f=new MacHistoryTransferTest();
         f.changeDuringRead=true;
         check(f.advance()==CANCELLED&&f.pages==0);
@@ -212,11 +214,39 @@ final class MacHistoryTransferTest implements MacWire.Channel, MacInboxTransfer.
         f.missed=true;
         try{f.advance();throw new AssertionError();}catch(IOException expected){}
         f.missed=false;
-        check(f.advance()==READY&&f.pages==3&&f.probes==2);
+        check(f.advance()==VERIFY&&f.advance()==READY&&f.pages==3&&f.probes==2);
         f.sender=new MacInboxTransfer(true);
         check(f.advance()==READY&&f.pages==3&&f.probes==3);
         f.sender=new MacInboxTransfer();
         check(f.advance()==READY&&f.pages==3&&f.probes==3);
+        // A prepared append can be abandoned before delivery. The retry
+        // replays that append under a stamp already reflecting a later text.
+        // Time stands still and there is no further wake or new revision.
+        f=new MacHistoryTransferTest();
+        check(f.advance()==PROGRESS&&f.advance()==PROGRESS&&f.advance()==VERIFY&&f.advance()==READY);
+        f.delta=true;f.revision++;f.changeDuringRead=true;
+        check(f.advance()==CANCELLED&&f.pages==3);
+        f.changeDuringRead=false;f.late=true;
+        int replayRevision=f.revision;
+        check(f.advance()==VERIFY&&f.pages==4);
+        check(f.advance()==VERIFY&&f.pages==5&&f.revision==replayRevision);
+        check(f.advance()==READY&&f.probes==1);
+        reads=f.archiveReads;
+        for(int i=0;i<12;i++)check(f.advance()==READY);
+        check(f.pages==5&&f.archiveReads==reads&&f.probes==1);
+        f.now+=4000;
+        check(f.advance()==READY&&f.archiveReads==reads+1);
+        // The same race during the ACK in a bounded background transfer.
+        // A lock before the check blocks it, and no idle heartbeat is needed.
+        f=new MacHistoryTransferTest();
+        check(f.advance()==PROGRESS&&f.advance()==PROGRESS&&f.advance()==VERIFY&&f.advance()==READY);
+        f.revision++;f.delta=true;f.arriveDuringAck=true;
+        check(f.background(approved)==VERIFY&&f.pages==4);
+        f.active=false;reads=f.archiveReads;
+        check(f.background(approved)==CANCELLED&&f.archiveReads==reads&&f.pages==4);
+        f.active=true;f.arriveDuringAck=false;
+        check(f.background(approved)==VERIFY&&f.pages==5);
+        check(f.background(approved)==IDLE&&f.probes==1);
         for(String path:new String[]{"snapshot-enable","archive-progress"}){
             try{f.wire.send(path,new byte[]{1},null);throw new AssertionError();}
             catch(IOException expected){}
