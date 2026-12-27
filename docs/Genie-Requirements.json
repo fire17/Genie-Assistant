@@ -2145,11 +2145,11 @@
             },
             {
               "id": "R293",
-              "request": "Support connecting from a chat-only host when it provides an authorized messaging integration. Explain when the environment cannot receive phone messages.",
-              "progress": 48,
-              "quality": "issue",
+              "request": "Prefer the authorized agent connector and support an interactive browser without installation for the same invitation. Explain when a host cannot receive phone messages.",
+              "progress": 80,
+              "quality": "test",
               "priority": 1,
-              "note": "The guide detects host tools first. A web reader without a connector, session route or approved runtime cannot act as a receiver. Verify tool availability in the intended chat-only client."
+              "note": "Browser candidate supports text and tab-scoped reconnect. Chrome exchanged messages over the bundled WebAssembly relay with the phone chat code. Offline checks covered wrong scope and lost confirmations. Verify publication, browser host permissions, actual agent and physical phone. Search alone cannot pair or wake an idle session."
             },
             {
               "id": "R301",

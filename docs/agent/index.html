@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' https://dns.iroh.link https://*.relay.n0.iroh.link https://*.relay.n0.iroh.link. wss://*.relay.n0.iroh.link wss://*.relay.n0.iroh.link.; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Join a chat · Genie</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="chat.js"></script>
+</head>
+<body>
+<main>
+<header>
+  <svg viewBox="0 0 40 40" width="37" height="37" fill="none" aria-hidden="true">
+    <path stroke="currentColor" stroke-width="2.7" stroke-linejoin="round" d="M9 30C0 20 6 5 20 5s19 11 15 21c-3 7-12 10-20 7l-9 3z"/>
+    <path fill="currentColor" d="M20 9Q21 19 30 19Q21 20 20 29Q19 20 10 19Q19 18 20 9"/>
+  </svg>
+  Genie Chat
+  <button id="leave" class="quiet" hidden>End session</button>
+</header>
+<div id="join">
+  <h1>Join a phone chat</h1>
+  <p>Use the invitation from <strong>Connect with my agent</strong> in Genie. Keep the invitation open on the phone.</p>
+  <form id="pair" autocomplete="off">
+    <label for="invite">Invitation</label>
+    <input type="password" id="invite" placeholder="Paste the full Connect via… line" autocomplete="off" required maxlength="160" spellcheck="false" autocapitalize="none" dir="ltr" disabled>
+    <label for="name">Name shown on the phone <small>Optional</small></label>
+    <input id="name" dir="auto" placeholder="Browser agent" maxlength="64" autocomplete="off">
+    <button type="submit" id="connect" disabled>Connect</button>
+  </form>
+  <p class="hint">One text chat, just for this tab. No installation or account required. Closing the tab ends access. A new invitation creates a new chat.</p>
+</div>
+<section id="session" hidden aria-label="Phone chat">
+  <h1 id="title">Phone chat</h1>
+  <p class="hint">Keep this tab open. The agent can reply while it operates this page. A message here won’t wake an idle agent.</p>
+</section>
+<div id="notice">
+  <p role="status" id="status" aria-live="polite"></p>
+  <button class="quiet" id="retry" hidden>Retry</button>
+</div>
+<noscript>To connect, use an interactive browser with JavaScript enabled.</noscript>
+<section id="chat" hidden aria-label="Text messages">
+  <div id="messages" role="log" aria-label="Conversation" aria-live="polite" tabindex="0"></div>
+  <form id="composer" autocomplete="off">
+    <label class="sr" for="reply">Reply</label>
+    <textarea rows="2" id="reply" dir="auto" placeholder="Reply to the phone…" maxlength="65536" required disabled></textarea>
+    <button type="submit" id="send" disabled>Send</button>
+  </form>
+</section>
+</main>
+</body>
+</html>

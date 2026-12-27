@@ -58,13 +58,15 @@ Tap the provider in a chat’s header to switch for the next message. Each provi
 
 ## Codex connector
 
-In Genie Chat, choose **New conversation → Connect with my agent**. Paste the single invitation line as its own message in the intended Codex thread. Keep the invitation private. If the host already exposes `genie_connect`, the agent can pair without sending the code as a tool argument.
+In Genie Chat, choose **New conversation → Connect with my agent**. Paste the single invitation line as its own message in the intended agent conversation. Keep the invitation private. If the host already exposes `genie_connect`, the agent can pair without sending the code as a tool argument.
 
 For one-time setup on a Mac, review and open [enable-genie.command](scripts/enable-genie.command) from a local checkout. It needs the Codex CLI, Python 3.11 or later, `iroh==1.1.0` and `websockets==13.1`. Run it with `--check` for a local preflight without installation. On approval the installer copies the connector and worker to Application Support, registers a local stdio tool with Codex, and enables login recovery for newly paired channels. It leaves the shell sandbox and tool approval policy unchanged. Reopen Codex if needed.
 
 The connector uses host-supplied thread and turn identifiers and checks the latest user input locally. It handles only the paired agent channel. It retains the channel and messages locally, and shares a device label and short session identifier with the paired phone. It can send a reply or reaction only for a recognized event in the current turn. An idle session can queue messages. Test both directions with a phone message and a visible reply. A paired phone, a queued event and an event visible in the thread are distinct outcomes.
 
-If the host cannot expose this tool or authorize the exact local session, the connector cannot pair there. A browser-only agent needs a supported host integration. See [the agent instructions](docs/agent.txt) for direct or monitored routes. Unlink on the phone to revoke the channel. To remove the host tool run `codex mcp remove genie_chat`. Removing the tool alone does not revoke existing channels.
+**Browser agents.** If there is no compatible local integration, an agent with an interactive browser can open [Genie Chat for browser agents](https://assistant.akeyo.io/agent/), enter the same invitation privately and choose **Connect**. Keep the invitation out of the web address. If confidential input is unavailable, paste the invitation in the page yourself. The tab connects to the phone through the existing Iroh relay with WebAssembly and WebSockets. It creates one text chat and keeps the session identity in memory. Keep that tab open. A browser delivery confirms arrival at the page. The host must still operate it to read and reply, and a search-only session cannot do so. **End session** clears the page and leaves the history on the phone. A new tab needs a fresh invitation.
+
+See [the agent instructions](docs/agent.txt) for direct, browser and monitored routes. Unlink on the phone to revoke the channel. To remove the host tool run `codex mcp remove genie_chat`. Removing the tool alone does not revoke existing channels.
 
 ### Live subagents
 
