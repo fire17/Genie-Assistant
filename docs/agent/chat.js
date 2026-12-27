@@ -1,8 +1,20 @@
+import {setup} from './compose.js'
+import {restore,remember,forget,persist,suspend} from './remember.js'
 import {invitation,channel} from './transport.js'
 
 const $=id=>document.getElementById(id)
 const rows=new Map()
-let active
+let active,keep=false
+function note(text){
+  $('fileNote').textContent=text
+  $('fileNote').hidden=!text
+}
+const composer=setup($,()=>active,note)
+function commit(){
+  if(!keep)return
+  const data=[...rows.values()].map(r=>r.data)
+  return persist(data).catch(()=>note('Could not save recent messages in this browser.'))
+}
 const permitted=window===top&&isSecureContext&&!location.search&&!location.hash&&
   (location.origin==='https://assistant.akeyo.io'||['localhost','127.0.0.1'].includes(location.hostname))&&
   typeof WebAssembly==='object'&&typeof WebSocket==='function'
@@ -12,8 +24,16 @@ function status(text,failed=false){
   $('status').toggleAttribute('data-error',failed)
   $('retry').hidden=!failed||!active
   $('send').disabled=true
+  composer.toggle(false)
 }
-function reset(text){
+function reset(text,leaving=false){
+  composer.clear()
+  note('')
+  if(leaving)suspend()
+  else if(keep)forget().catch(()=>status('Clear site data to finish removing this browser session.',true))
+  keep=false
+  $('remember').checked=false
+  for(const entry of rows.values())entry.preview?.dispose()
   active?.close()
   active=null
   rows.clear()
@@ -24,7 +44,8 @@ function reset(text){
   $('join').hidden=false
   status(text)
 }
-function add(key,text,mine){
+function add(key,text,mine,blob,saved){
+  if(rows.has(key))return
   const log=$('messages')
   const stick=mine||log.scrollHeight-log.clientHeight-log.scrollTop<48
   const row=document.createElement('article'),label=document.createElement('small'),body=document.createElement('p')
@@ -33,7 +54,13 @@ function add(key,text,mine){
   body.dir='auto'
   body.textContent=text
   row.append(label,body)
-  if(!mine){
+  let preview
+  if(saved&&mine)label.textContent='You · '+saved
+  if(blob){
+    body.remove()
+    preview=globalThis.GenieAgentFiles.render(row,blob,text)
+  }
+  if(!mine&&!blob){
     const copy=document.createElement('button')
     copy.type='button'
     copy.className='copy'
@@ -54,9 +81,12 @@ function add(key,text,mine){
     row.prepend(copy)
   }
   log.append(row)
-  rows.set(key,{row,label})
-  if(rows.size>150){
+  rows.set(key,{row,label,preview,data:{key,text,mine,blob,saved}})
+  let bytes=[...rows.values()].reduce((sum,entry)=>sum+(entry.data.blob?.size||0),0)
+  while(rows.size>150||bytes>128*1024*1024){
     const oldest=rows.keys().next().value
+    bytes-=rows.get(oldest).data.blob?.size||0
+    rows.get(oldest).preview?.dispose()
     rows.get(oldest).row.remove()
     rows.delete(oldest)
   }
@@ -64,17 +94,38 @@ function add(key,text,mine){
 }
 function mark(key,text){
   const entry=rows.get(key)
-  if(entry)entry.label.textContent='You · '+text
+  if(!entry)return
+  entry.label.textContent='You · '+text
+  entry.data.saved=text
+  commit()
 }
 const ui={
-  status,end:reset,
-  ready(){
+  status,end:reset,commit,
+  async ready(media,identity){
+    const session=active
+    if(keep){
+      try{await remember(identity,()=>session===active)}
+      catch{
+        if(session!==active)return
+        keep=false
+        note('Could not remember this chat. Keep this tab open.')
+      }
+    }
+    if(session!==active)return
+    $('access').textContent=keep?'Remembered for up to 7 days on this browser. End session to remove it.':'Keep the tab open. An idle agent needs an active session to reply.'
+    if(!media)note('Update Genie on the phone to send files from here. You can still receive them.')
     status('Connected to phone')
+    composer.toggle(media)
     $('chat').hidden=$('reply').disabled=$('send').disabled=false
     $('reply').focus()
   },
-  text:(key,text)=>add(key,text,false),
-  outgoing:(key,text)=>add(key,text,true),
+  text:(key,text,blob)=>add(key,text,false,blob),
+  outgoing:(key,text,blob)=>{add(key,text,true,blob);commit()},
+  progress(key,value){
+    const entry=rows.get(key)
+    if(entry)entry.label.textContent='You · '+value+'%'
+  },
+  declined:key=>mark(key,'File declined by phone'),
   reaction(key,emoji){
     const entry=rows.get(key)
     if(!entry)return
@@ -101,9 +152,13 @@ $('pair').onsubmit=e=>{
   }
   const name=$('name').value.trim()||'Browser agent'
   $('name').value=''
+  keep=$('remember').checked
+  launch(ticket,name)
+}
+function launch(ticket,name,saved){
   $('join').hidden=true
   $('leave').hidden=$('session').hidden=false
-  active=channel(ticket,name,ui)
+  active=channel(ticket,name,ui,saved)
   active.start()
 }
 $('retry').onclick=()=>active?.start()
@@ -121,5 +176,24 @@ $('reply').onkeydown=e=>{
     $('composer').requestSubmit()
   }
 }
-addEventListener('pagehide',()=>reset('Session ended.'))
-reset(permitted?'':'Open the original Genie browser page directly in a secure browser with WebAssembly and WebSockets.')
+addEventListener('online',()=>active?.start())
+addEventListener('pagehide',()=>reset('Session ended.',true))
+async function boot(){
+  reset(permitted?'':'Open the original Genie browser page directly in a secure browser with WebAssembly and WebSockets.')
+  if(!permitted)return
+  $('connect').disabled=$('invite').disabled=true
+  try{
+    const saved=await restore(()=>reset('Browser access expired. Use a fresh invitation.'))
+    if(saved){
+      keep=true
+      launch({node:saved.node},saved.name,{secret:saved.secret,seen:saved.rows.map(r=>r.key)})
+      for(const r of saved.rows)add(r.key,r.text,r.mine,r.blob,r.saved||'Previous delivery unconfirmed')
+      return
+    }
+  }catch{
+    status('Saved chat unavailable. Check other open Genie tabs before pairing.',true)
+  }
+  $('connect').disabled=$('invite').disabled=false
+}
+addEventListener('pageshow',event=>{if(event.persisted)boot()})
+boot()

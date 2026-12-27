@@ -79,8 +79,9 @@ function createChatLink(events){
     if(!publicKey(key))continue;
     const p=await item('p:'+key);
     if(p?.key!==key||!Array.isArray(p.posts))continue;
-    // Plain attachment streams do not survive a restart. A queued recording
-    // reuses the single replay Blob already stored with its message.
+    // Queued files and recordings reuse their original stored Blob.
+    if(p.outbox)p.outbox=p.outbox.filter(x=>x.kind!=='media'||canQueueVoice()&&
+     p.posts.some(m=>m.id===x.id&&m.mine&&m.attachment instanceof Blob&&m.attachment.size));
     if(p.outbox)p.outbox=p.outbox.filter(x=>x.kind!=='voice'||canQueueVoice()&&
      p.posts.some(m=>m.id===x.id&&m.mine&&m.voice&&m.audio instanceof Blob&&m.audio.size));
     for(const m of p.posts)if(m.status==='sending'&&!p.outbox?.some(x=>x.id===m.id))m.status='unknown';
@@ -360,6 +361,32 @@ function createChatLink(events){
   }
   await conn.write({kind:'received',id:m.id})
  }
+ // Files arrive only over the negotiated agent stream. Never execute or
+ // retrieve a remote URL. The final receipt follows the IndexedDB commit.
+ async function attachmentFrame(peer,conn,m){
+  const api=globalThis.GenieAgentFiles;
+  if(m.kind==='begin'){
+   if(conn.file)throw Error('overlap');
+   if(peer.posts.some(row=>row.id===m.id))return conn.write({kind:'received',id:m.id});
+   const file=api.begin(m);
+   if(!file)return conn.write({kind:'declined',id:m.id});
+   conn.file=file;
+   return conn.write({kind:'ready',id:m.id})
+  }
+  if(m.kind==='part')return api.append(conn.file,m);
+  const file=conn.file,blob=api.finish(file,m);
+  conn.file=null;
+  await edit(peer,async()=>{
+   if(sessions.get(peer.key)!==conn)throw Error('offline');
+   if(peer.posts.some(row=>row.id===m.id))return;
+   const row={id:m.id,at:Date.now(),text:file.title};
+   if(file.voice){row.voice=true;row.audio=blob}
+   else row.attachment=blob;
+   await publish(peer,row)
+  });
+  events.changed(peer,'media');
+  await conn.write({kind:'received',id:m.id})
+ }
  const prMonitor=(p,m)=>p.scope==='agent'&&p.via==='monitor'&&m.presence===true;
  async function serve(io,ep){
   const key=io.remoteId();
@@ -386,12 +413,13 @@ function createChatLink(events){
   }finally{waiting--}
   if(peers.get(key)!==peer||ep!==endpoint)return;
   const presence=prMonitor(peer,greeting),receipts=peer.scope==='agent'&&greeting.receipts===true;
+  const media=peer.scope==='agent'&&greeting.media===1&&canQueueVoice()&&!!globalThis.GenieAgentFiles;
   const voice=peer.scope==='agent'&&greeting.voice===true&&canQueueVoice();
   const inbox=greeting.inbox===true&&inboxes.has(peer);
   const address=inbox&&inboxes.get(peer).address;
   const tree=peer.scope==='agent'&&greeting.subagents===true;
   const design=peer.scope==='agent'&&peer.via==='codex'&&greeting.design===1;
-  const conn={io,inbox,address,tree,design,views:design&&greeting.views===1,listening:presence?greeting.listening===true:null,watch:tree||peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
+  const conn={io,media,inbox,address,tree,design,views:design&&greeting.views===1,listening:presence?greeting.listening===true:null,watch:tree||peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
    return this.tail=this.tail.then(()=>{
     if(sessions.get(key)!==this&&m.kind!=='unlink')throw Error('offline');
     // A prior write may have stalled. Never send a late provider action
@@ -408,13 +436,17 @@ function createChatLink(events){
   cancelDial(peer);
   sessions.set(key,conn);
   try{
-   await conn.write({kind:'welcome',v:1,...(design?{design:1}:{}),...(tree?{subagents:true}:{}),...(voice?{voice:true}:{}),...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{}),...(address?{inbox:address}:{})});
+   await conn.write({kind:'welcome',v:1,...(media?{media:1}:{}),...(design?{design:1}:{}),...(tree?{subagents:true}:{}),...(voice?{voice:true}:{}),...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{}),...(address?{inbox:address}:{})});
    if(sessions.get(key)!==conn)return;
    conn.last=Date.now();conn.ready=true;
    if(inbox&&inboxes.get(peer)?.address!==address)allow(peer);
    drain(peer);
    await edit(peer,()=>flush(peer));
    if(conn.watch&&foreground())await conn.write({kind:'foreground',enabled:true});
+   if(peer.scope==='agent'&&!!peer.media!==media){
+    peer.media=media;
+    await edit(peer,()=>save(peer))
+   }
    events.changed(peer,first?'paired':'online');
    while(sessions.get(key)===conn){
     const m=await deadline(read(io),60000);
@@ -453,6 +485,9 @@ function createChatLink(events){
      requests.delete(m.id);request.resolve(m);continue
     }
     if(peer.scope!=='agent')continue;
+    if(media&&['begin','part','finish'].includes(m.kind)){
+     await attachmentFrame(peer,conn,m);continue
+    }
     if(voice&&['voiceStart','voicePart','voiceEnd'].includes(m.kind)){
      await voiceFrame(peer,conn,m);continue
     }
@@ -569,7 +604,8 @@ function createChatLink(events){
   // Older peers resolve voice IDs but do not retain an index of sent text.
   if(m.kind==='text'&&row.replyTitle&&row.replyVoice===false)message.text='↪ '+row.replyTitle+'\n'+row.text;
   if(m.kind==='text'&&c.live?.events.has(m.id)&&foreground())message.design=c.live.sid;
-  const sending=m.kind==='voice'?upload(c,()=>streamFile(c,row,row.audio,true)):c.write(message);
+  const sending=m.kind==='voice'||m.kind==='media'?
+   upload(c,()=>streamFile(c,row,m.kind==='voice'?row.audio:row.attachment,true)):c.write(message);
   sending.then(()=>{
    if(sessions.get(p.key)!==c||c.inflight!==m.id)return;
    c.resend=setTimeout(()=>{
@@ -655,6 +691,20 @@ function createChatLink(events){
    row={id:mid,mine:true,at:Date.now(),text:file?field(file.name,180):text,status:'sending',...quote}
   }
   if(file){
+   if(!data.voice&&peer.media&&canQueueVoice()&&file instanceof Blob){
+    if(!file.size||file.size>globalThis.GenieAgentFiles.limit)throw Error('media-size');
+    row.attachment=file.slice(0,file.size,file.type);
+    preview?.(row);
+    await edit(peer,async()=>{
+     recheck(data.current);
+     const queue=peer.outbox??=[];
+     const waiting=new Set(queue.filter(x=>x.kind==='media').map(x=>x.id));
+     if(peer.posts.reduce((sum,m)=>sum+(waiting.has(m.id)?m.attachment?.size||0:0),file.size)>128*1024*1024)throw Error('media-full');
+     queue.push({kind:'media',id:mid});
+     try{await publish(peer,row)}catch(e){queue.pop();throw e}
+    });
+    events.changed(peer,'sending');flush(peer);return
+   }
    if(data.voice===true){
     row.voice=true;
     if(Number.isFinite(data.seconds)&&data.seconds>0)row.seconds=data.seconds
@@ -720,6 +770,7 @@ function createChatLink(events){
   const id=row.id;
   if(queued&&conn.inflight!==id)return;
   const msg={kind:'begin',id,name:row.text,size:file.size,voice:!!row.voice};
+  if(conn.media)msg.mime=file.type;
   if(row.replyTo)msg.replyTo=row.replyTo;
   if(conn.live?.events.has(id)&&foreground())msg.design=conn.live.sid;
   if((await ask(conn,msg,'ready',20000)).kind==='receipt')return;

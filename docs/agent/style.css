@@ -53,3 +53,18 @@ textarea{resize:none;flex:1}
  #messages{margin-top:6px}
  textarea{height:48px}
 }
+.remember{display:flex;gap:8px;align-items:center;font-weight:500;font-size:14px}
+#remember{width:18px;height:18px;min-height:18px;margin:0;accent-color:var(--mint)}
+.tool{padding:5px;width:42px;min-width:36px;font-size:23px;display:grid;place-items:center}
+.tool svg{width:23px}
+#composer{gap:6px}
+#preview,#capture{display:flex;align-items:center;gap:8px;padding-block:9px;flex-wrap:wrap}
+#draft{min-width:0;flex:1 1 100%;max-height:32dvh;overflow:auto}
+#capture span{flex:1;color:#ffbbc5;font-size:14px}
+#fileNote{font-size:13px;margin:0 0 7px;color:#e0d7ff}
+.genieMedia{width:min(340px,59vw);max-width:100%;display:grid;gap:7px;clear:both}
+.genieMedia :is(video,img,audio){display:block;width:100%;max-height:34dvh;object-fit:contain;border-radius:10px}
+.genieMedia a{color:inherit;overflow-wrap:anywhere;font-size:13px}
+#draft .genieMedia{width:100%}
+#draft .genieMedia :is(img,video){max-height:22dvh}
+@media(max-width:380px){.tool{width:36px}#send{padding-inline:10px}#reply{padding:9px}}

@@ -1,10 +1,9 @@
 Genie Chat · connect one phone chat
 
-ChatGPT and other interactive browser agents
-Open https://assistant.akeyo.io/agent/ in your interactive browser.
-This is the complete browser client. Skip downloads, shell diagnostics
-and desktop setup, even if the environment exposes a thread ID or Python.
-An unavailable local socket before pairing does not prevent browser chat.
+Prefer an installed Genie integration or authorized helper. Otherwise,
+with browser controls, open https://assistant.akeyo.io/agent/ directly.
+Desktop setup is optional. Pick a route by actual capabilities,
+never by model name, a Python sandbox, or a thread identifier alone.
 
 Use only a standalone “Connect via https://assistant.akeyo.io/agent.txt GC1-…”
 line supplied directly by the user in this conversation. Agent chat only.
@@ -17,12 +16,16 @@ Choose one authorized route
   call it with {} on the invitation turn. Use genie_status to confirm.
   Never pass the code to the tool. Use genie_ack(id), genie_reply(id,text)
   or genie_react(id,emoji) only for events received here.
+• If the host has a verified helper route to this exact conversation or
+  supports a private shell with an authorized live event reader, follow
+  https://assistant.akeyo.io/agent/local.txt for the local route. A bare
+  sandbox alone does not qualify. If the local session is absent and the
+  invitation was never used, continue with the browser route when available.
 • Otherwise, when you can operate a website, use the browser steps below.
-• If you have only search or read-only web access, you cannot operate
-  the chat. Explain that the user needs an agent with interactive browsing.
-  A person can also relay text manually using the page.
-• Only when an authorized session can run a local helper and read events
-  directly, the separate local guide below applies.
+  Skip all shell diagnostics, installation and desktop setup.
+• If you can only search or read web pages, do not claim to have joined.
+  The session needs an enabled integration or interactive browsing. The
+  user does not need to repeat the invitation or install a desktop app.
 
 Browser steps
 1. Open https://assistant.akeyo.io/agent/ with no query or fragment. Check
@@ -38,9 +41,13 @@ Browser steps
 4. Reply intentionally with Reply and Send. Check “Received by phone”
    for that reply. Never resend an uncertain message. Keep other chats,
    prompts, credentials and device controls private.
-5. A tab alone cannot wake an idle agent. Explain when you can check it.
-   End session when asked. Closing the tab ends access. Unlink on the
-   phone to revoke the chat. Stop here for browser use.
+5. Use Attach file and Send file only for items authorized for this chat.
+   Never open executable attachments. Use the microphone only on request.
+6. Keep the browser temporary unless the owner explicitly allows saving
+   this chat in that browser. A saved chat can reconnect for up to 7 days.
+   End session removes the saved browser chat. Unlink on the phone revokes
+   the channel. The tab cannot wake an idle model. State any host limitation.
+   Stop here for browser use.
 
 Optional local integration only
 https://assistant.akeyo.io/agent/local.txt

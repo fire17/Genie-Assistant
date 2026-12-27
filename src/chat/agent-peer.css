@@ -161,3 +161,7 @@
 
 #agentPanel .gcPeerRow[data-day]:before{content:attr(data-day);display:block}
 #agentPanel button.gcNoteTitle{width:100%;text-align:start;color:inherit;white-space:normal;overflow-wrap:anywhere;line-height:1.32}
+.gcBubble .genieMedia{width:min(60vw,320px);max-width:100%;display:grid;gap:6px}
+.gcBubble .genieMedia :is(img,video,audio){display:block;width:100%;max-height:45dvh;border-radius:14px;object-fit:contain}
+.gcBubble .genieMedia [hidden]{display:none}
+.gcBubble .genieMedia a{color:inherit;overflow-wrap:anywhere;text-decoration:underline;font-size:14px;padding:5px}

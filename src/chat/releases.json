@@ -1,5 +1,21 @@
 [
   {
+    "version": 356,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "הזמנת סוכן אחת עם תמונות, סרטונים, הקלטות וחזרה לשיחה בדפדפן פרטי"
+      ],
+      "en": [
+        "Share photos, videos and voice notes in browser agent chats and resume on a trusted browser"
+      ]
+    }
+  },
+  {
     "version": 355,
     "stage": "development",
     "title": {

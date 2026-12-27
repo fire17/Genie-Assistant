@@ -6,9 +6,10 @@ const path=require('node:path'),fs=require('node:fs'),http=require('node:http')
 const assert=require('node:assert/strict')
 const root=path.resolve(__dirname,'..')
 const published=process.argv.includes('--published')
+const remember=process.argv.includes('--remember')
 const relay=published||process.argv.includes('--relay')
 const apple=process.argv.includes('--webkit')
-const files=['agent/index.html','agent/chat.js','agent/style.css','agent/transport.js','device/irohman_web.js','device/irohman_web_bg.wasm']
+const files=['agent/index.html','agent/chat.js','agent/style.css','agent/transport.js','agent/media.js','agent/remember.js','agent/compose.js','device/irohman_web.js','device/irohman_web_bg.wasm']
 const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
 const server=http.createServer((req,res)=>{
   const pathname=req.url.split('?')[0]
@@ -16,7 +17,7 @@ const server=http.createServer((req,res)=>{
   res.setHeader('Cache-Control','no-store')
   if(req.url==='/phone'){
     res.setHeader('Content-Type','text/html')
-    return res.end('<body><script src="/phone.js"></script><script>const stage=document.body;const link=createChatLink({changed(){},reading(){return false},expired(){},failed(){}});const peer=()=>link.proof("agent")</script></body>')
+    return res.end('<body><script src="/agent/media.js"></script><script src="/phone.js"></script><script>const stage=document.body;const link=createChatLink({changed(){},reading(){return false},expired(){},failed(){}});const peer=()=>link.proof("agent")</script></body>')
   }
   if(req.url==='/phone.js'){
     res.setHeader('Content-Type','text/javascript')
@@ -68,6 +69,7 @@ export class IrohLink{
     return {nodeId:()=>key,accept:()=>new Promise(resolve=>{accept=resolve}),
       async connect(node,alpn){
         if(listener)throw Error()
+        if(window.missOnce){window.missOnce=false;throw Error('synthetic discovery delay')}
         const {port1,port2}=new MessageChannel()
         window.opener.postMessage({node,remote:key,alpn},location.origin,[port2])
         return stream(port1,node,alpn)
@@ -81,7 +83,7 @@ async function test(){
   await listen(server)
   const origin='http://127.0.0.1:'+server.address().port
   const site=published?'https://assistant.akeyo.io':origin
-  const browser=await (apple?webkit:chromium).launch(apple?{}:{channel:process.env.CHROMIUM_CHANNEL||'chrome'})
+  const browser=await (apple?webkit:chromium).launch(apple?{}:{channel:process.env.CHROMIUM_CHANNEL||'chrome',args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
   let phase='page',guest,leaked=false,errors=0
   try{
     const phone=await browser.newPage()
@@ -100,7 +102,7 @@ async function test(){
       guest=await opened
     }
     await guest.setViewportSize({width:375,height:720})
-    guest.setDefaultTimeout(relay?45000:6000)
+    guest.setDefaultTimeout(relay?95000:10000)
     guest.on('pageerror',()=>errors++)
     // No local host service or downloadable helper is available to this page.
     await guest.route('**/*',route=>{
@@ -156,6 +158,8 @@ async function test(){
     phase='invite'
     const line=await phone.evaluate(()=>link.create('agent'))
     await guest.fill('#name','Nova')
+    if(remember)await guest.check('#remember')
+    if(!relay)await guest.evaluate(()=>window.missOnce=true)
     phase='connect'
     await enter(line)
     const connected=()=>guest.getByText('Connected to phone',{exact:true}).waitFor()
@@ -181,6 +185,88 @@ async function test(){
       await guest.setViewportSize({width,height})
       await fits()
     }
+    phase='bidirectional files'
+    await guest.setViewportSize({width:375,height:740})
+    await guest.bringToFront()
+    const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN+cAAAAASUVORK5CYII=','base64')
+    const file=async(name,mimeType,buffer)=>{
+      const before=await phone.evaluate(()=>peer().posts.length)
+      await guest.setInputFiles('#pick',{name,mimeType,buffer})
+      await guest.locator('#preview').waitFor()
+      assert.equal(await phone.evaluate(()=>peer().posts.length),before)
+      await click('share')
+      await phone.waitForFunction(n=>peer().posts.length===n+1,before)
+      await guest.locator('article.mine').last().getByText('You · Received by phone').waitFor()
+      assert.deepEqual(await phone.evaluate(async()=>{
+        const blob=peer().posts.at(-1).attachment
+        const bytes=new Uint8Array(await blob.arrayBuffer())
+        return [blob.size,blob.type,bytes[0],bytes.at(-1)]
+      }),[buffer.length,mimeType,buffer[0],buffer.at(-1)])
+    }
+    await file('pixel.png','image/png',png)
+    await file('test.bin','application/octet-stream',Buffer.alloc(131073,51))
+    await phone.evaluate(async data=>{
+      await link.send(peer(),{kind:'file'},new File([Uint8Array.from(data)],'תמונה.png',{type:'image/png'}))
+    },Array.from(png))
+    await guest.waitForFunction(()=>document.querySelector('article:not(.mine) img')?.naturalWidth===1)
+    await phone.waitForFunction(()=>peer().posts.at(-1).status==='monitor')
+    phase='video'
+    if(!apple){
+      // Capture only generated pixels, never the screen, camera or microphone.
+      const clip=await phone.evaluate(async()=>{
+        const canvas=document.createElement('canvas')
+        canvas.width=64;canvas.height=64
+        const ctx=canvas.getContext('2d'),stream=canvas.captureStream(10)
+        const recorder=new MediaRecorder(stream,{mimeType:'video/webm'})
+        const chunks=[]
+        recorder.ondataavailable=e=>chunks.push(e.data)
+        const done=new Promise(ok=>recorder.onstop=ok)
+        recorder.start()
+        for(const color of ['#072c37','#aaf7ee','#9476aa']){
+          ctx.fillStyle=color;ctx.fillRect(0,0,64,64)
+          await new Promise(ok=>setTimeout(ok,130))
+        }
+        recorder.stop();await done
+        stream.getTracks().forEach(t=>t.stop())
+        const movie=new File(chunks,'clip.webm',{type:'video/webm'})
+        await link.send(peer(),{kind:'file'},movie)
+        return Array.from(new Uint8Array(await movie.arrayBuffer()))
+      })
+      await guest.waitForFunction(()=>document.querySelector('article:not(.mine) video')?.videoWidth===64)
+      await phone.waitForFunction(()=>peer().posts.at(-1).status==='monitor')
+      await file('return.webm','video/webm',Buffer.from(clip))
+    }
+    await fits()
+    if(process.env.GENIE_TEST_SHOTS)await guest.screenshot({path:path.join(process.env.GENIE_TEST_SHOTS,'files.png')})
+    if(!apple&&!published){
+      phase='synthetic voice'
+      await click('mic')
+      await guest.locator('#capture').waitFor()
+      await guest.waitForFunction(()=>document.querySelector('#elapsed').textContent.includes(':01'))
+      await click('finishRecord')
+      await guest.locator('#preview audio').waitFor()
+      await click('share')
+      await phone.waitForFunction(()=>peer().posts.at(-1).voice===true)
+      assert.ok(await phone.evaluate(()=>peer().posts.at(-1).audio.size>0))
+      await phone.evaluate(()=>link.send(peer(),{kind:'file',voice:true},new File([peer().posts.at(-1).audio],'Voice.webm',{type:'audio/webm'})))
+      await guest.locator('article:not(.mine) audio').waitFor()
+    }
+    if(remember){
+      phase='offline queue and resume'
+      await guest.goto('about:blank')
+      await phone.waitForFunction(()=>!link.online(peer()),null,{timeout:70000})
+      await phone.evaluate(async data=>{
+        await link.send(peer(),{kind:'text',text:'since last visit'})
+        await link.send(peer(),{kind:'file'},new File([Uint8Array.from(data)],'queued.png',{type:'image/png'}))
+      },Array.from(png))
+      await guest.goto(site+'/agent/')
+      await connected()
+      await guest.getByText('since last visit',{exact:true}).waitFor()
+      await guest.locator('a[download="queued.png"]').waitFor()
+      await phone.waitForFunction(()=>peer().outbox?.length===0)
+      assert.equal(await phone.evaluate(()=>link.peers.size),1)
+      assert.equal(await guest.getByText(incoming,{exact:true}).count(),1)
+    }
     if(!relay){
       phase='lost confirmation'
       await phone.evaluate(()=>window.dropAck=true)
@@ -197,7 +283,8 @@ async function test(){
     assert.equal(await guest.inputValue('#reply'),'')
     assert.equal(leaked,false)
     assert.equal(errors,0)
-    if(relay)assert.deepEqual(await guest.evaluate(async()=>[localStorage.length,sessionStorage.length,(await indexedDB.databases()).length]),[0,0,0])
+    if(remember)await guest.waitForFunction(()=>!localStorage.getItem('genie.browser.agent.v1'))
+    if(relay&&!remember)assert.deepEqual(await guest.evaluate(async()=>[localStorage.length,sessionStorage.length,(await indexedDB.databases()).length]),[0,0,0])
     console.log(apple?'WebKit':'Chrome',published?'published Iroh WASM relay':relay?'Iroh WASM relay':'offline','browser agent ↔ phone chat passed')
   }catch{
     const status=await guest?.locator('#status').textContent({timeout:1000}).catch(()=>'')

@@ -668,7 +668,9 @@ window.agentPeer=(()=>{
     emoji.setAttribute('aria-label',t('תגובה','React'));
     const quote=m.replyTitle&&quotation(m,stream);
     if(quote)b.append(quote);
-    if(m.audio instanceof Blob){
+    if(m.attachment instanceof Blob){
+     players.set(b,globalThis.GenieAgentFiles.render(b,m.attachment,m.text))
+    }else if(m.audio instanceof Blob){
      if(!m.mine&&window.peerBubble.voiceCaption(m.text)){
       if(formatLinkedPreview(text,m.text))text.classList.remove('waFormatPreview');
       b.append(text)
@@ -726,7 +728,9 @@ window.agentPeer=(()=>{
    await link.send(p,data,file,preview);return true
   }catch(error){
    rollback=true;
-   if(p===person)warn(target,error?.message==='voice-queue-full'?
+   if(p===person)warn(target,error?.message==='media-size'?
+    t('יש לבחור קובץ עד 64 מ״ב','Choose a file up to 64 MB.'):error?.message==='media-full'?
+    t('קבצים קודמים ממתינים למסירה','Earlier files are waiting for delivery.'):error?.message==='voice-queue-full'?
     t('הקלטות קודמות ממתינות למסירה. אפשר לנסות שוב כשהחיבור יחזור.','Earlier recordings are waiting for delivery. Try again after reconnecting.'):
     t('המסירה לא אושרה. כדאי לבדוק את החיבור.','Delivery unconfirmed. Check the connection.'));
    // An unconfirmed one-shot transfer already owns a timeline row. Don't
@@ -748,7 +752,7 @@ window.agentPeer=(()=>{
   const edit=pane.querySelector('.gcEdit');if(edit)edit.hidden=false
  }
  function previewState(p,button){
-  const online=link.online(p),queued=button.hasAttribute('data-voice')&&link.canQueueVoice();
+  const online=link.online(p),queued=(button.hasAttribute('data-voice')||p.media)&&link.canQueueVoice();
   button.disabled=!online&&!queued;
   button.setAttribute('aria-label',online?t('שליחה','Send'):queued?
    t('שליחה בחיבור מחדש','Send when reconnected'):t('ממתינים לחיבור מחדש','Waiting to reconnect'))

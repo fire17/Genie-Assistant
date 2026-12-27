@@ -12,7 +12,7 @@ function check(file){
  const stat=fs.lstatSync(path.join(docs,file));assert(stat.isFile()&&stat.size>0,file);
  files.add(file)
 }
-deviceFiles.push(...['index.html','chat.js','style.css','transport.js','local.txt'].map(name=>'agent/'+name));
+deviceFiles.push(...['index.html','chat.js','style.css','transport.js','media.js','remember.js','compose.js','local.txt'].map(name=>'agent/'+name));
 deviceFiles.forEach(check);
 previewFiles.forEach(check);
 // An agent must be able to verify the exact helper published alongside its instructions.

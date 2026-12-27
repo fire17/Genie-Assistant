@@ -1,4 +1,5 @@
-// Dial-only, per-tab client for the same agent channel as the installed helper.
+import './media.js'
+const media=globalThis.GenieAgentFiles
 const protocol='genie/chat/1', encoder=new TextEncoder(), decoder=new TextDecoder('utf-8',{fatal:true})
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')
 const id=()=>hex(crypto.getRandomValues(new Uint8Array(16)))
@@ -42,12 +43,19 @@ async function load(){
   return mod
 }
 
-export function channel(ticket,name,ui){
+export function channel(ticket,name,ui,resume=null){
   const hello=id(),seen=new Set(),pending=new Map()
-  let secret,ep,current,reconnect,expires,closed=false,paired=false,failures=0
+  let secret=resume?.secret,ep,current,reconnect,expires,closed=false,paired=!!resume,failures=0
+  for(const key of resume?.seen||[])if(valid(key))seen.add(key)
   function disconnect(c){
     if(current!==c)return
     current=null
+    if(c.upload){
+      clearTimeout(c.upload.timer)
+      ui.unknown(c.upload.id)
+      c.upload=null
+    }
+    c.file=null
     clearInterval(c.heartbeat)
     c.io?.close()
     for(const [key,timer] of pending){
@@ -68,9 +76,12 @@ export function channel(ticket,name,ui){
   function lost(c){
     if(current!==c)return
     disconnect(c)
-    if(paired&&failures<3){
-      reconnect=setTimeout(start,1500*2**failures++)
-      ui.status('Phone disconnected. Reconnecting…')
+    // Discovery can race the phone publishing its relay. Retry only
+    // before hello, or once the phone has confirmed this exact identity.
+    if(c.dialing&&ep){ep.close();ep=null}
+    if((paired&&failures<8)||(!paired&&!c.sent&&c.dialing&&failures<2)){
+      reconnect=setTimeout(start,Math.min(120000,1500*2**failures++))
+      ui.status(paired?'Phone disconnected. Reconnecting…':'Looking for the phone again…')
     }else{
       ui.status(paired?'Connection lost. Reopen Genie on the phone, then retry.':
         c.sent?'Pairing unconfirmed. Check the phone for an existing chat and retry in this tab.':
@@ -83,6 +94,26 @@ export function channel(ticket,name,ui){
       return write(c.io,m)
     })
   }
+  async function upload(c,job){
+    clearTimeout(job.timer)
+    for(let offset=0;offset<job.file.size;offset+=media.chunk){
+      const bytes=new Uint8Array(await job.file.slice(offset,offset+media.chunk).arrayBuffer())
+      if(c.upload!==job||current!==c)return
+      await send(c,{kind:'part',id:job.id,data:media.encode(bytes)})
+      ui.progress(job.id,Math.floor(100*(offset+bytes.length)/job.file.size))
+    }
+    job.timer=setTimeout(()=>lost(c),30000)
+    await send(c,{kind:'finish',id:job.id})
+  }
+  function attach(file,voice=false){
+    const c=current
+    if(!c?.ready||!c.media||c.upload||!file.size||file.size>media.limit)return false
+    const key=id()
+    c.upload={id:key,file,timer:setTimeout(()=>lost(c),20000)}
+    ui.outgoing(key,file.name,file)
+    send(c,{kind:'begin',id:key,name:file.name.slice(0,180),size:file.size,mime:file.type,voice}).catch(()=>lost(c))
+    return true
+  }
   async function receive(c,m){
     if(m.kind==='unlink'){
       close()
@@ -92,6 +123,22 @@ export function channel(ticket,name,ui){
     if(m.kind==='ping')return send(c,{kind:'pong'})
     if(m.kind==='pong')return
     if(!valid(m.id))throw Error('id')
+    if(c.upload?.id===m.id){
+      const job=c.upload
+      if(m.kind==='ready'&&!job.started){
+        job.started=true
+        // Don't block incoming pings or the file travelling the other way.
+        upload(c,job).catch(()=>lost(c))
+        return
+      }
+      if(m.kind==='received'||m.kind==='declined'){
+        clearTimeout(job.timer)
+        c.upload=null
+        if(m.kind==='received')ui.saved(m.id)
+        else ui.declined(m.id)
+        return
+      }
+    }
     if(m.kind==='received'){
       if(pending.has(m.id)){
         clearTimeout(pending.get(m.id))
@@ -103,7 +150,17 @@ export function channel(ticket,name,ui){
     // A visible browser message does not prove that a model read it.
     const receipt={kind:'receipt',id:m.id,status:'monitor'}
     if(m.kind==='begin'){
-      receipt.status='unknown'
+      if(c.file)throw Error('overlap')
+      if(seen.has(m.id))return send(c,receipt)
+      c.file=media.begin(m)
+      if(!c.file)return send(c,{...receipt,status:'no-space'})
+      return send(c,{kind:'ready',id:m.id})
+    }
+    if(m.kind==='part')return media.append(c.file,m)
+    if(m.kind==='finish'){
+      const blob=media.finish(c.file,m)
+      ui.text(m.id,c.file.title,blob)
+      c.file=null
     }else if(m.kind==='text'&&typeof m.text==='string'&&m.text.length<=131072){
       if(!seen.has(m.id))ui.text(m.id,m.text)
     }else if(m.kind==='reaction'&&valid(m.target)&&typeof m.emoji==='string'){
@@ -111,6 +168,7 @@ export function channel(ticket,name,ui){
     }else throw Error('unexpected')
     seen.add(m.id)
     if(seen.size>500)seen.delete(seen.values().next().value)
+    await ui.commit()
     await send(c,receipt)
   }
   async function start(){
@@ -127,21 +185,25 @@ export function channel(ticket,name,ui){
         if(current!==c){bound.close();return}
         ep=bound
       }
+      c.dialing=true
       const io=await bounded(ep.connect(ticket.node,protocol),20000,true)
       if(current!==c){io.close();return}
+      c.dialing=false
       c.io=io
       if(io.remoteId()!==ticket.node||io.alpn()!==protocol)throw Error('peer')
       c.sent=true
-      await send(c,{kind:'hello',v:1,id:hello,claim:ticket.claim,
+      await send(c,{kind:'hello',v:1,media:1,id:hello,claim:ticket.claim,
         greeting:'Connected in a browser tab. I can reply here while my session is active.',
-        profile:{name,scope:'agent',via:'monitor',harness:'Browser',device:'Browser tab',about:'Text chat while this tab is open.'}})
+        profile:{name,scope:'agent',via:'monitor',harness:'Browser',device:'Browser tab',about:'Browser chat while this session is active.'}})
       const first=await bounded(read(io),12000)
       if(current!==c)return
       if(first.kind!=='welcome'||first.v!==1)throw Error('welcome')
       delete ticket.claim
       clearTimeout(expires)
       paired=c.ready=true
-      ui.ready()
+      c.media=first.media===1
+      await ui.ready(c.media,{secret,node:ticket.node,name})
+      if(current!==c)return
       c.heartbeat=setInterval(()=>send(c,{kind:'ping'}).catch(()=>lost(c)),20000)
       while(current===c){
         const m=await bounded(read(io),55000)
@@ -151,11 +213,11 @@ export function channel(ticket,name,ui){
       }
     }catch{lost(c)}
   }
-  expires=setTimeout(()=>{
+  if(!resume)expires=setTimeout(()=>{
     close()
     ui.end('Pairing timed out. Check your phone before creating another invitation.')
   },300000)
-  return {start,close,reply(text){
+  return {start,close,attach,reply(text){
     const c=current
     if(!c?.ready||!text.trim()||text.length>65536||pending.size>=16)return false
     const key=id()

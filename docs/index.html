@@ -29207,6 +29207,76 @@ window.telegramPortrait=(()=>{
  return portrait
 })();
 
+// Shared by the browser peer and the phone. One bounded stream in each direction.
+;(()=>{
+ const limit=64*1024*1024,chunk=49152
+ const types=new Map(Object.entries({
+  jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',avif:'image/avif',
+  mp4:'video/mp4',mov:'video/quicktime',webm:'video/webm',m4v:'video/mp4',
+  mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',oga:'audio/ogg',opus:'audio/ogg',m4a:'audio/mp4',weba:'audio/webm',aac:'audio/aac'
+ }))
+ const allowed=new Set(types.values())
+ function describe(name,mime,voice){
+  const title=String(name||'Attachment').replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069/\\]/g,' ').trim().slice(0,180)||'Attachment'
+  const ext=title.split('.').pop().toLowerCase()
+  const hinted=String(mime||'').split(';')[0].toLowerCase()
+  let type=allowed.has(hinted)?hinted:types.get(ext)||'application/octet-stream'
+  if(voice&&ext==='webm')type='audio/webm'
+  if(voice&&ext==='mp4')type='audio/mp4'
+  return {title,type,voice:voice===true&&type.startsWith('audio/')}
+ }
+ function begin(m){
+  if(!Number.isSafeInteger(m.size)||m.size<1||m.size>limit)return null
+  return {...describe(m.name,m.mime,m.voice),id:m.id,size:m.size,parts:[],bytes:0}
+ }
+ function append(file,m){
+  if(!file||m.id!==file.id||typeof m.data!=='string'||m.data.length>65536)throw Error('unexpected part')
+  const s=atob(m.data)
+  if(s.length!==Math.min(chunk,file.size-file.bytes)||!s.length)throw Error('bad part')
+  const part=new Uint8Array(s.length)
+  for(let i=0;i<s.length;i++)part[i]=s.charCodeAt(i)
+  file.bytes+=part.length
+  file.parts.push(part)
+  if(file.parts.length===64)file.parts=[new Blob(file.parts)]
+ }
+ function finish(file,m){
+  if(!file||file.id!==m.id||file.bytes!==file.size)throw Error('incomplete')
+  return new Blob(file.parts,{type:file.type})
+ }
+ function encode(bytes){
+  let s=''
+  for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192))
+  return btoa(s)
+ }
+ function render(parent,blob,name){
+  const {title,type}=describe(name,blob.type,false)
+  const url=URL.createObjectURL(blob.slice(0,blob.size,type))
+  const kind=type.split('/')[0],box=document.createElement('div')
+  box.className='genieMedia'
+  let player
+  if(allowed.has(type)){
+   player=document.createElement(kind==='image'?'img':kind)
+   if(kind==='image'){player.alt=title;player.loading='lazy'}
+   else{player.controls=true;player.preload='metadata';player.playsInline=true}
+   player.addEventListener('error',()=>player.hidden=true,{once:true})
+   player.src=url
+   box.append(player)
+  }
+  const link=document.createElement('a')
+  link.href=url
+  link.download=types.has(title.split('.').pop().toLowerCase())||/\.(pdf|txt|csv|zip)$/i.test(title)?title:title+'.bin'
+  link.textContent='↓ '+title+' · '+(blob.size<1048576?Math.ceil(blob.size/1024)+' KB':(blob.size/1048576).toFixed(1)+' MB')
+  link.dir='auto'
+  box.append(link)
+  parent.append(box)
+  return {dispose(){
+   if(player){player.pause?.();player.removeAttribute('src');player.load?.()}
+   URL.revokeObjectURL(url)
+  }}
+ }
+ globalThis.GenieAgentFiles=Object.freeze({begin,append,finish,encode,render,chunk,limit,describe})
+})();
+
 // Chat transport has no access to Genie Link credentials, device controls or
 // any inbox. Only the pairing window can authorize a new endpoint and scope.
 function loadChatTransport(){
@@ -29343,8 +29413,9 @@ function item(key,value){
     if(!publicKey(key))continue;
     const p=await item('p:'+key);
     if(p?.key!==key||!Array.isArray(p.posts))continue;
-    // Plain attachment streams do not survive a restart. A queued recording
-    // reuses the single replay Blob already stored with its message.
+    // Queued files and recordings reuse their original stored Blob.
+    if(p.outbox)p.outbox=p.outbox.filter(x=>x.kind!=='media'||canQueueVoice()&&
+     p.posts.some(m=>m.id===x.id&&m.mine&&m.attachment instanceof Blob&&m.attachment.size));
     if(p.outbox)p.outbox=p.outbox.filter(x=>x.kind!=='voice'||canQueueVoice()&&
      p.posts.some(m=>m.id===x.id&&m.mine&&m.voice&&m.audio instanceof Blob&&m.audio.size));
     for(const m of p.posts)if(m.status==='sending'&&!p.outbox?.some(x=>x.id===m.id))m.status='unknown';
@@ -29626,6 +29697,32 @@ function item(key,value){
   }
   await conn.write({kind:'received',id:m.id})
  }
+ // Files arrive only over the negotiated agent stream. Never execute or
+ // retrieve a remote URL. The final receipt follows the IndexedDB commit.
+ async function attachmentFrame(peer,conn,m){
+  const api=globalThis.GenieAgentFiles;
+  if(m.kind==='begin'){
+   if(conn.file)throw Error('overlap');
+   if(peer.posts.some(row=>row.id===m.id))return conn.write({kind:'received',id:m.id});
+   const file=api.begin(m);
+   if(!file)return conn.write({kind:'declined',id:m.id});
+   conn.file=file;
+   return conn.write({kind:'ready',id:m.id})
+  }
+  if(m.kind==='part')return api.append(conn.file,m);
+  const file=conn.file,blob=api.finish(file,m);
+  conn.file=null;
+  await edit(peer,async()=>{
+   if(sessions.get(peer.key)!==conn)throw Error('offline');
+   if(peer.posts.some(row=>row.id===m.id))return;
+   const row={id:m.id,at:Date.now(),text:file.title};
+   if(file.voice){row.voice=true;row.audio=blob}
+   else row.attachment=blob;
+   await publish(peer,row)
+  });
+  events.changed(peer,'media');
+  await conn.write({kind:'received',id:m.id})
+ }
  const prMonitor=(p,m)=>p.scope==='agent'&&p.via==='monitor'&&m.presence===true;
  async function serve(io,ep){
   const key=io.remoteId();
@@ -29652,12 +29749,13 @@ function item(key,value){
   }finally{waiting--}
   if(peers.get(key)!==peer||ep!==endpoint)return;
   const presence=prMonitor(peer,greeting),receipts=peer.scope==='agent'&&greeting.receipts===true;
+  const media=peer.scope==='agent'&&greeting.media===1&&canQueueVoice()&&!!globalThis.GenieAgentFiles;
   const voice=peer.scope==='agent'&&greeting.voice===true&&canQueueVoice();
   const inbox=greeting.inbox===true&&inboxes.has(peer);
   const address=inbox&&inboxes.get(peer).address;
   const tree=peer.scope==='agent'&&greeting.subagents===true;
   const design=peer.scope==='agent'&&peer.via==='codex'&&greeting.design===1;
-  const conn={io,inbox,address,tree,design,views:design&&greeting.views===1,listening:presence?greeting.listening===true:null,watch:tree||peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
+  const conn={io,media,inbox,address,tree,design,views:design&&greeting.views===1,listening:presence?greeting.listening===true:null,watch:tree||peer.scope!=='agent'&&greeting.watch===true,calls:0,pending:new Map(),tail:Promise.resolve(),write(m){
    return this.tail=this.tail.then(()=>{
     if(sessions.get(key)!==this&&m.kind!=='unlink')throw Error('offline');
     // A prior write may have stalled. Never send a late provider action
@@ -29674,13 +29772,17 @@ function item(key,value){
   cancelDial(peer);
   sessions.set(key,conn);
   try{
-   await conn.write({kind:'welcome',v:1,...(peer.scope==='agent'&&greeting.webPush===true&&window.geniePush.supported()?{webPush:true}:{}),...(design?{design:1}:{}),...(tree?{subagents:true}:{}),...(voice?{voice:true}:{}),...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{}),...(address?{inbox:address}:{})});
+   await conn.write({kind:'welcome',v:1,...(peer.scope==='agent'&&greeting.webPush===true&&window.geniePush.supported()?{webPush:true}:{}),...(media?{media:1}:{}),...(design?{design:1}:{}),...(tree?{subagents:true}:{}),...(voice?{voice:true}:{}),...(presence?{presence:true}:{}),...(receipts?{receipts:true}:{}),...(address?{inbox:address}:{})});
    if(sessions.get(key)!==conn)return;
    conn.last=Date.now();conn.ready=true;
    if(inbox&&inboxes.get(peer)?.address!==address)allow(peer);
    drain(peer);
    await edit(peer,()=>flush(peer));
    if(conn.watch&&foreground())await conn.write({kind:'foreground',enabled:true});
+   if(peer.scope==='agent'&&!!peer.media!==media){
+    peer.media=media;
+    await edit(peer,()=>save(peer))
+   }
    events.changed(peer,first?'paired':'online');
    while(sessions.get(key)===conn){
     const m=await deadline(read(io),60000);
@@ -29720,6 +29822,9 @@ function item(key,value){
      requests.delete(m.id);request.resolve(m);continue
     }
     if(peer.scope!=='agent')continue;
+    if(media&&['begin','part','finish'].includes(m.kind)){
+     await attachmentFrame(peer,conn,m);continue
+    }
     if(voice&&['voiceStart','voicePart','voiceEnd'].includes(m.kind)){
      await voiceFrame(peer,conn,m);continue
     }
@@ -29836,7 +29941,8 @@ function item(key,value){
   // Older peers resolve voice IDs but do not retain an index of sent text.
   if(m.kind==='text'&&row.replyTitle&&row.replyVoice===false)message.text='↪ '+row.replyTitle+'\n'+row.text;
   if(m.kind==='text'&&c.live?.events.has(m.id)&&foreground())message.design=c.live.sid;
-  const sending=m.kind==='voice'?upload(c,()=>streamFile(c,row,row.audio,true)):c.write(message);
+  const sending=m.kind==='voice'||m.kind==='media'?
+   upload(c,()=>streamFile(c,row,m.kind==='voice'?row.audio:row.attachment,true)):c.write(message);
   sending.then(()=>{
    if(sessions.get(p.key)!==c||c.inflight!==m.id)return;
    c.resend=setTimeout(()=>{
@@ -29922,6 +30028,20 @@ function item(key,value){
    row={id:mid,mine:true,at:Date.now(),text:file?field(file.name,180):text,status:'sending',...quote}
   }
   if(file){
+   if(!data.voice&&peer.media&&canQueueVoice()&&file instanceof Blob){
+    if(!file.size||file.size>globalThis.GenieAgentFiles.limit)throw Error('media-size');
+    row.attachment=file.slice(0,file.size,file.type);
+    preview?.(row);
+    await edit(peer,async()=>{
+     recheck(data.current);
+     const queue=peer.outbox??=[];
+     const waiting=new Set(queue.filter(x=>x.kind==='media').map(x=>x.id));
+     if(peer.posts.reduce((sum,m)=>sum+(waiting.has(m.id)?m.attachment?.size||0:0),file.size)>128*1024*1024)throw Error('media-full');
+     queue.push({kind:'media',id:mid});
+     try{await publish(peer,row)}catch(e){queue.pop();throw e}
+    });
+    events.changed(peer,'sending');flush(peer);return
+   }
    if(data.voice===true){
     row.voice=true;
     if(Number.isFinite(data.seconds)&&data.seconds>0)row.seconds=data.seconds
@@ -29987,6 +30107,7 @@ function item(key,value){
   const id=row.id;
   if(queued&&conn.inflight!==id)return;
   const msg={kind:'begin',id,name:row.text,size:file.size,voice:!!row.voice};
+  if(conn.media)msg.mime=file.type;
   if(row.replyTo)msg.replyTo=row.replyTo;
   if(conn.live?.events.has(id)&&foreground())msg.design=conn.live.sid;
   if((await ask(conn,msg,'ready',20000)).kind==='receipt')return;
@@ -38054,7 +38175,9 @@ window.agentPeer=(()=>{
     emoji.setAttribute('aria-label',t('תגובה','React'));
     const quote=m.replyTitle&&quotation(m,stream);
     if(quote)b.append(quote);
-    if(m.audio instanceof Blob){
+    if(m.attachment instanceof Blob){
+     players.set(b,globalThis.GenieAgentFiles.render(b,m.attachment,m.text))
+    }else if(m.audio instanceof Blob){
      if(!m.mine&&window.peerBubble.voiceCaption(m.text)){
       if(formatLinkedPreview(text,m.text))text.classList.remove('waFormatPreview');
       b.append(text)
@@ -38112,7 +38235,9 @@ window.agentPeer=(()=>{
    await link.send(p,data,file,preview);return true
   }catch(error){
    rollback=true;
-   if(p===person)warn(target,error?.message==='voice-queue-full'?
+   if(p===person)warn(target,error?.message==='media-size'?
+    t('יש לבחור קובץ עד 64 מ״ב','Choose a file up to 64 MB.'):error?.message==='media-full'?
+    t('קבצים קודמים ממתינים למסירה','Earlier files are waiting for delivery.'):error?.message==='voice-queue-full'?
     t('הקלטות קודמות ממתינות למסירה. אפשר לנסות שוב כשהחיבור יחזור.','Earlier recordings are waiting for delivery. Try again after reconnecting.'):
     t('המסירה לא אושרה. כדאי לבדוק את החיבור.','Delivery unconfirmed. Check the connection.'));
    // An unconfirmed one-shot transfer already owns a timeline row. Don't
@@ -38134,7 +38259,7 @@ window.agentPeer=(()=>{
   const edit=pane.querySelector('.gcEdit');if(edit)edit.hidden=false
  }
  function previewState(p,button){
-  const online=link.online(p),queued=button.hasAttribute('data-voice')&&link.canQueueVoice();
+  const online=link.online(p),queued=(button.hasAttribute('data-voice')||p.media)&&link.canQueueVoice();
   button.disabled=!online&&!queued;
   button.setAttribute('aria-label',online?t('שליחה','Send'):queued?
    t('שליחה בחיבור מחדש','Send when reconnected'):t('ממתינים לחיבור מחדש','Waiting to reconnect'))
@@ -51162,7 +51287,7 @@ function telegramAlerts(client,account,valid,local){
 // The public index is only a hint. Only the scoped worker can offer a verified
 // build. Activate at a quiet inbox and check again before replacing a page.
 ;(()=>{
- const current=releaseNotes[0].version,page='377e6be9b087f6d4d1c0',ui=window.genieReleases;
+ const current=releaseNotes[0].version,page='d65eff2ad49bcece0e48',ui=window.genieReleases;
  const root=document.documentElement.dataset.iphone==='root';
  const lastKey='genie.iphone.release.'+location.pathname;
  let prior=0;
