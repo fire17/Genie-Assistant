@@ -1,5 +1,21 @@
 [
   {
+    "version": 343,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "איפוס במק מסיר את הקישור המתאים בג׳יני כשהטלפון חוזר לאפליקציה. שאר החיבורים והנתונים בטלפון נשמרים."
+      ],
+      "en": [
+        "Resetting a linked Mac now removes its matching link when Genie is open on your primary phone. Other connections and phone data stay in place."
+      ]
+    }
+  },
+  {
     "version": 342,
     "stage": "development",
     "title": {

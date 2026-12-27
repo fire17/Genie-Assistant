@@ -81,21 +81,69 @@ final class MacPhotos {
         }catch(Exception e){store.failWrite(out);throw e;}
         MacAccount.clear(c);MacInbox.clear(c);peer=connection;
     }
-    static synchronized void restore(Context context)throws Exception{
-        if(peer!=null||!saved(context))return;
-        byte[] data=file(context).readFully();
+    private static MacWire readWire(AtomicFile link)throws Exception{
+        byte[] data=link.readFully();
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
         c.init(Cipher.DECRYPT_MODE,secret(false),new GCMParameterSpec(128,data,0,12));
         String[] pair=new String(c.doFinal(data,12,data.length-12),"UTF-8").split("\n",-1);
-        peer=wire(pair[0],pair[1]);MacAccount.restore(context,peer);MacInbox.restore(context,peer);
+        return wire(pair[0],pair[1]);
     }
-    static synchronized void forget(Context context){
-        MacWire old=peer;
+    static synchronized void restore(Context context)throws Exception{
+        if(peer!=null||!saved(context))return;
+        peer=readWire(file(context));MacAccount.restore(context,peer);MacInbox.restore(context,peer);
+    }
+    private static void clearLink(Context context,MacWire old){
         peer=null;pending=null;received="";MacAccount.clear(context);MacInbox.clear(context);
-        file(context).delete();
         MacDirectory.remove(context,old);
         context.getSystemService(NotificationManager.class).cancel(NOTICE);
+    }
+    static synchronized void forget(Context context,MacWire old){
+        if(old!=peer)return;
+        file(context).delete();
+        clearLink(context,old);
         if(old!=null)network.execute(()->{try{old.send("unlink",EMPTY,null);}catch(Exception ignored){}finally{old.close();}});
+    }
+    private static final java.util.Set<File> receipts=ConcurrentHashMap.newKeySet();
+    static synchronized void remoteReset(Context app,MacWire old,String id,String nonce)throws IOException{
+        if(!current(old)||!MacDirectory.primaryPhone(old))return;
+        MacReset reset=MacReset.park(file(app).getBaseFile(),id,nonce);
+        old.retire();
+        clearLink(app,old);
+        queue(reset,old);
+        main.post(()->{
+            if(front.get()!=null&&!paired()&&!app.getSystemService(KeyguardManager.class).isDeviceLocked())
+                Toast.makeText(app,l("Mac unlinked. Data on your phone is unchanged.","המק נותק. הנתונים בטלפון נשמרו."),Toast.LENGTH_SHORT).show();
+        });
+    }
+    // Process death after parking must never restore the old link, even if a replacement
+    // has already paired with the same Mac. Directory IDs are unique to one approval.
+    private static synchronized void recoverResets(Context app){
+        File[] files=app.getNoBackupFilesDir().listFiles((d,n)->n.startsWith("mac-reset-"));
+        if(files==null)return;
+        for(File parked:files){
+            MacReset reset=MacReset.pending(parked);
+            if(reset==null)continue;
+            MacDirectory.cleanupReset(app,reset.directoryId);
+            if(peer==null&&!saved(app)){MacAccount.clear(app);MacInbox.clear(app);}
+            queue(reset,null);
+        }
+    }
+    private static void queue(MacReset reset,MacWire wire){
+        if(receipts.add(reset.parked))MacDirectory.retryReset(()->receipt(reset,wire,0),0);
+    }
+    private static void receipt(MacReset reset,MacWire wire,int attempt){
+        boolean done=false;
+        try{
+            if(!reset.parked.isFile()){done=true;return;}
+            if(wire==null)wire=readWire(new AtomicFile(reset.parked));
+            wire.retire();
+            done=reset.complete(wire);
+        }catch(Exception ignored){}
+        finally{
+            if(wire!=null)wire.close();
+            if(done||attempt>=3)receipts.remove(reset.parked);
+            else MacDirectory.retryReset(()->receipt(reset,null,attempt+1),1<<(2*attempt));
+        }
     }
     static void resumed(Activity a){
         front=new WeakReference<>(a);
@@ -105,6 +153,7 @@ final class MacPhotos {
         if(!restoring){
             restoring=true;
             network.execute(()->{
+                recoverResets(app);
                 try{restore(app);}catch(Exception ignored){}
                 MacDirectory.restore(app);
                 main.post(()->{

@@ -4618,6 +4618,14 @@
               "note": "The dark launch theme and native cover wait for the Chat layout and a committed WebView frame. Android 14 lab 50341109627 opened the Chat welcome with no white band in 10 cold-start samples. Sampling can miss one frame. Confirm on the affected handset. Build 170 also passed 11 cold startup samples without a white band. The revised lab separates helper installation from launch. Build 183 showed no white band in 12 cold launch samples in lab 50575198282. The first two cold launches in Android 14 lab 50581577517 showed no white band across 15 and 14 samples. Both runs were later interrupted by emulator failures. The third run completed with all 12 new launch samples clear. These samples cannot rule out a single missed frame."
             },
             {
+              "id": "R-ANDROID-MAC-REMOTE-RESET",
+              "request": "When I reset a paired Mac for a clean sync, remove its matching primary Android link as well. Keep my phone data, account sign-ins and other Macs, and protect a replacement link from late replies.",
+              "progress": 88,
+              "quality": "test",
+              "priority": 1,
+              "note": "A capable Android phone checks its authenticated device directory while Genie is open. It sets aside the encrypted old link before acknowledging a single-use Mac reset. Old Macs can still use the original directory report. Java checks covered secondary links, malformed instructions, interrupted acknowledgements and replacement pair isolation. Verify reset, restart and fresh QR on a real Mac and Android phone."
+            },
+            {
               "id": "R-ANDROID-MAC-PERSONAL",
               "request": "Let the primary Android phone and an empty personal Mac share a Genie profile and inbox preferences during pairing. Offer a separate opt-out at digit confirmation without changing existing links.",
               "progress": 90,

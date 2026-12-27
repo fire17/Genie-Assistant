@@ -18,6 +18,8 @@ final class MacWire {
         void stop();
     }
     private Channel transport;
+    private volatile boolean retired;
+    void retire(){retired=true;}
     boolean remote(){return host.isEmpty();}
     void use(Channel channel){if(!remote()||transport!=null)throw new IllegalStateException();transport=channel;}
     void close(){if(transport!=null)transport.stop();}
@@ -78,7 +80,9 @@ final class MacWire {
         String text(){return new String(bytes,StandardCharsets.UTF_8);}
     }
     Reply send(String path,byte[] data,String id)throws IOException {
-        if(!path.matches("request|confirm|pull|ack|push|unlink|sync|options|inbox|offer|personal|directory|snapshot|snapshot-stop|snapshot-enable|archive|archive-progress")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
+        if(!path.matches("request|confirm|pull|ack|push|unlink|reset-ack|sync|options|inbox|offer|personal|directory|snapshot|snapshot-stop|snapshot-enable|archive|archive-progress")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
+        boolean reset=path.equals("reset-ack");
+        if(reset!=retired||reset&&(id!=null||data.length!=32||!new String(data,StandardCharsets.US_ASCII).matches("[0-9a-f]{32}")))throw new IOException();
         boolean personal=path.equals("personal");
         if(personal&&(id!=null||data.length>256||data.length!=0&&data.length<34))throw new IOException();
         boolean snapshot=path.startsWith("snapshot")||path.startsWith("archive");
@@ -97,7 +101,7 @@ final class MacWire {
             if(packet.length-n-1>limit || status!=200&&packet.length!=n+1)throw new IOException();
             if(status==403)close();
             if(status==412&&path.equals("confirm"))throw new IOException();
-            return new Reply(status==412&&!path.equals("directory")&&!snapshot&&!personal?403:status,java.util.Arrays.copyOfRange(packet,n+1,packet.length),picture?header.substring(4):null);
+            return new Reply(status==412&&!path.equals("directory")&&!snapshot&&!personal&&!reset?403:status,java.util.Arrays.copyOfRange(packet,n+1,packet.length),picture?header.substring(4):null);
         }
         HttpsURLConnection c=(HttpsURLConnection)new URL("https",host,port,"/"+path).openConnection(Proxy.NO_PROXY);
         c.setSSLSocketFactory(factory);

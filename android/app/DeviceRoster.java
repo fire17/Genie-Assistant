@@ -39,7 +39,10 @@ final class DeviceRoster {
         return new JSONObject().put("id",id).put("kind","android").put("name",label(name)).put("services",services(services));
     }
     static JSONObject validate(String text,String own,long now)throws Exception{
-        JSONArray devices=new JSONObject(text).getJSONArray("devices"),out=new JSONArray();
+        return validate(new JSONObject(text),own,now);
+    }
+    static JSONObject validate(JSONObject data,String own,long now)throws Exception{
+        JSONArray devices=data.getJSONArray("devices"),out=new JSONArray();
         if(devices.length()<2||devices.length()>64)throw new IOException();
         Set<String> seen=new HashSet<>();
         boolean primary=false;
@@ -51,7 +54,7 @@ final class DeviceRoster {
                 (i==0&&!kind.equals("mac"))||last<0)throw new IOException();
             if(id.equals(own)){
                 if(!kind.equals("android"))throw new IOException();
-                primary=row.optBoolean("primary",false);
+                primary=Boolean.TRUE.equals(row.opt("primary"));
                 continue;
             }
             // An incorrect remote clock must not turn a stale record into a permanent live presence.

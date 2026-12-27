@@ -180,7 +180,7 @@ public class MacPairActivity extends Activity {
     private void unlink(MacWire target){
         action.setText(l("Unlink ","ניתוק ")+MacDirectory.primaryTitle(target));
         action.setOnClickListener(v->{
-            if(target==MacPhotos.connection()){MacPhotos.forget(this);finish();}
+            if(target==MacPhotos.connection()){MacPhotos.forget(this,target);finish();}
         });
     }
     private void directoryControls(LinearLayout parent){

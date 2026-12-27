@@ -31,7 +31,7 @@ final class MacDirectory {
         final MacWire wire;
         boolean busy;
         int failures,reported;
-        long retry,stored;
+        long retry,stored,legacyUntil;
         JSONObject cache;
         Link(String id,String name,String address,String token,MacWire wire,JSONObject cache){
             this.id=id;this.name=name;this.address=address;this.token=token;this.wire=wire;this.cache=cache;
@@ -122,6 +122,11 @@ final class MacDirectory {
         file(c,link.id).delete();
         render();
     }
+    static void retryReset(Runnable task,int seconds){io.schedule(task,seconds,TimeUnit.SECONDS);}
+    static synchronized void cleanupReset(Context c,String id){
+        for(Link l:links.values())if(l.id.equals(id))return;
+        file(c,id).delete();
+    }
     static synchronized void forgetExtra(Context c,String id){
         for(Link l:new ArrayList<>(links.values()))if(l.extra()&&l.id.equals(id)){
             remove(c,l.wire);
@@ -197,8 +202,19 @@ final class MacDirectory {
         try{
             synchronized(MacDirectory.class){if(generation!=run||!owns(l.wire))return;}
             if(app.getSystemService(KeyguardManager.class).isDeviceLocked())return;
-            byte[] packet=DeviceRoster.report(l.id,l.name,services).toString().getBytes(StandardCharsets.UTF_8);
-            MacWire.Reply r=l.wire.send("directory",packet,null);
+            JSONObject report=DeviceRoster.report(l.id,l.name,services);
+            boolean capable=!l.extra()&&MacPhotos.current(l.wire)&&SystemClock.elapsedRealtime()>=l.legacyUntil;
+            if(capable)report.put("resetSupported",true);
+            MacWire.Reply r=l.wire.send("directory",report.toString().getBytes(StandardCharsets.UTF_8),null);
+            if(capable&&r.status==400){
+                // Older Macs reject new keys. Probe again later in case the Mac was upgraded.
+                synchronized(MacDirectory.class){if(generation!=run||!owns(l.wire))return;}
+                capable=false;
+                report.remove("resetSupported");
+                r=l.wire.send("directory",report.toString().getBytes(StandardCharsets.UTF_8),null);
+                if(r.status==200)l.legacyUntil=SystemClock.elapsedRealtime()+60000;
+            }
+            String nonce;
             synchronized(MacDirectory.class){
                 if(!owns(l.wire))return;
                 if(r.status==403||r.status==412){
@@ -208,12 +224,19 @@ final class MacDirectory {
                 }
                 if(r.status!=200)throw new IOException();
                 boolean previous=primaryPhone(l.wire);
-                l.cache=DeviceRoster.validate(r.text(),l.id,System.currentTimeMillis());
-                if(!l.extra()&&(previous!=primaryPhone(l.wire)||l.reported!=run))
-                    MacPhotos.main.post(()->MacInbox.directoryReady(l.wire));
-                l.reported=run;l.retry=0;l.failures=0;render();
-                if(l.stored==0||SystemClock.elapsedRealtime()-l.stored>=60000)save(app,l);
+                JSONObject reply=new JSONObject(r.text());
+                JSONObject cache=DeviceRoster.validate(reply,l.id,System.currentTimeMillis());
+                nonce=MacReset.requested(reply,cache,capable);
+                l.cache=cache;
+                if(nonce==null){
+                    if(!l.extra()&&(previous!=primaryPhone(l.wire)||l.reported!=run))
+                        MacPhotos.main.post(()->MacInbox.directoryReady(l.wire));
+                    l.reported=run;l.retry=0;l.failures=0;render();
+                    if(l.stored==0||SystemClock.elapsedRealtime()-l.stored>=60000)save(app,l);
+                }
             }
+            // Respect the MacPhotos -> MacDirectory lock order, even on manual unlink races.
+            if(nonce!=null)MacPhotos.remoteReset(app,l.wire,l.id,nonce);
         }catch(Exception ignored){
             synchronized(MacDirectory.class){
                 l.retry=SystemClock.elapsedRealtime()+Math.min(180000L,5000L<<Math.min(6,++l.failures));

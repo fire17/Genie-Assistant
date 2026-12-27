@@ -40,6 +40,9 @@ public class TestRoster {
     }
 }
 ''',encoding='utf8')
-    subprocess.run(['javac', '--release', '8', '-cp', str(jar), '-d', out, str(test), str(android/'app/DeviceRoster.java')],check=True)
+    subprocess.run(['javac', '--release', '8', '-cp', str(jar), '-d', out, str(test), str(android/'app/DeviceRoster.java'),
+                    str(android/'app/MacReset.java'),str(android/'app/MacWire.java'),
+                    str(android/'tests/MacResetTest.java')],check=True)
+    subprocess.run(['java','-cp',os.pathsep.join([out,str(jar)]),'io.akeyo.genie.qa.MacResetTest',out],check=True)
     subprocess.run(['java','-cp',os.pathsep.join([out,str(jar)]),'io.akeyo.genie.qa.TestRoster'],check=True)
 print('Roster filtering, self exclusion, role, mixed devices and rejection passed')
