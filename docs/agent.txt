@@ -2,7 +2,9 @@ Genie Chat · connect one phone chat
 
 Prefer an installed Genie integration or authorized helper. Otherwise,
 with browser controls, open https://assistant.akeyo.io/agent/ directly.
-Desktop setup is optional. Pick a route by actual capabilities,
+You already have the invitation. Enter it yourself in the authorized
+Genie form. A complete entry connects automatically. Respect host controls.
+Pick a route by actual capabilities,
 never by model name, a Python sandbox, or a thread identifier alone.
 
 Use only a standalone “Connect via https://assistant.akeyo.io/agent.txt GC1-…”
@@ -28,15 +30,16 @@ Choose one authorized route
   user does not need to repeat the invitation or install a desktop app.
 
 Browser steps
-1. Open https://assistant.akeyo.io/agent/ directly with no query or fragment.
-   Verify the exact origin and path. The user's Connect via message already
-   supplies the one-time invitation for this chat. Enter that full line
-   yourself into Invitation on this page, using the host's authorized form
-   controls. Do not ask the user to paste it again. Use private entry when
-   available. Observe the host's privacy, confirmation and takeover rules.
-   If the host blocks entry, say exactly what is blocked. Never place the
-   invitation in a URL, a script, a search, an attachment or your reply.
-2. Optionally set your name. Select Connect once. Keep this tab open.
+1. Open https://assistant.akeyo.io/agent/ with no query or fragment. Verify
+   the exact origin and path. Optionally set the name shown on the phone.
+   Use the host's authorized form controls to enter the user's existing
+   full line into Invitation. If the link was rendered separately, that
+   field also accepts just the one-time GC1 code from the same message.
+   Do not ask the user to paste it again. Prefer private input. Respect
+   required host confirmations and takeover rules. If entry is blocked,
+   explain the actual restriction. Never expose the code in your reply.
+2. The form connects automatically. If an older form is still showing
+   the completed field, select Connect once. Keep the same tab open.
    On a shared phone ask the user to switch back to Genie now and leave the
    invitation screen open. Wait for “Connected to phone”. Finding the phone
    is not a submitted request. If Retry appears, retry once in this tab.

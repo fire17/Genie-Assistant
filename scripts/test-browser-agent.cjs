@@ -147,13 +147,14 @@ async function test(){
     const click=id=>guest.locator('#'+id).click()
     const enter=async line=>{
       await guest.fill('#invite',line)
-      await click('connect')
       assert.equal(await guest.inputValue('#invite'),'')
     }
     const fits=async()=>assert.ok(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     await fits()
     if(process.env.GENIE_TEST_SHOTS)await guest.screenshot({path:path.join(process.env.GENIE_TEST_SHOTS,'join.png')})
-    await enter('Connect via https://example.org/agent.txt GC1-'+'a'.repeat(64))
+    await guest.fill('#invite','Connect via https://example.org/agent.txt GC1-'+'a'.repeat(64))
+    assert.equal(await guest.isVisible('#join'),true)
+    await click('connect')
     assert.match(await guest.innerText('#status'),/complete invitation/)
     if(!relay){
       phase='wrong scope'
@@ -168,7 +169,9 @@ async function test(){
     if(remember)await guest.check('#remember')
     if(!relay)await guest.evaluate(()=>window.misses=3)
     phase='connect'
-    await enter(line)
+    await guest.fill('#invite',line.slice(0,-1))
+    assert.equal(await guest.isVisible('#join'),true)
+    await enter(expiry?line.split(' ').at(-1):line)
     const connected=()=>guest.getByText('Connected to phone',{exact:true}).waitFor()
     if(!relay){
       await guest.getByText('Phone not reached yet · retrying in 4s',{exact:true}).waitFor()

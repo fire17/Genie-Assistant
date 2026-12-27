@@ -216,13 +216,24 @@ const ui={
   saved:key=>mark(key,'Received by phone')
 }
 
+// The agent already has the invitation. Start only on a complete entry
+// into this form. Never inspect the clipboard, URL or another window.
+function enteredTicket(){
+  const line=$('invite').value.trim()
+  return invitation(/^GC1-[A-Za-z0-9_-]{64}$/.test(line)?
+    'Connect via https://assistant.akeyo.io/agent.txt '+line:line)
+}
+$('invite').addEventListener('input',event=>{
+  if(!permitted||active||event.isComposing||$('invite').disabled)return
+  if(enteredTicket())$('pair').requestSubmit()
+})
 $('pair').onsubmit=e=>{
   e.preventDefault()
   if(!permitted||active)return
-  const ticket=invitation($('invite').value)
+  const ticket=enteredTicket()
   $('invite').value=''
   if(!ticket){
-    status('Paste only the complete invitation line from Genie Chat.',true)
+    status('Enter the complete invitation from Genie Chat.',true)
     $('invite').focus()
     return
   }

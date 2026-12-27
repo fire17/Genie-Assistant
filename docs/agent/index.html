@@ -22,13 +22,13 @@
 </header>
 <div id="join">
   <h1>Join a phone chat</h1>
-  <p>Use the invitation from <strong>Connect with my agent</strong> in Genie. After sending it, switch back to Genie on the phone.</p>
+  <p>Enter the one-time invitation already shared in this conversation. Genie connects automatically. Keep the invitation screen open on the phone.</p>
   <form id="pair" autocomplete="off">
-    <label for="invite">Invitation</label>
-    <input type="password" id="invite" placeholder="Paste the full Connect via… line" autocomplete="off" required maxlength="160" spellcheck="false" autocapitalize="none" dir="ltr" disabled>
     <label for="name">Name shown on the phone <small>Optional</small></label>
     <input id="name" dir="auto" placeholder="Browser agent" maxlength="64" autocomplete="off">
     <label class="remember"><input type="checkbox" id="remember" autocomplete="off"> Keep this chat on this browser for 7 days</label>
+    <label for="invite">Invitation</label>
+    <input type="password" id="invite" placeholder="Connect via… or GC1-…" autocomplete="off" required maxlength="160" spellcheck="false" autocapitalize="none" dir="ltr" disabled>
     <button type="submit" id="connect" disabled>Connect</button>
   </form>
   <p class="hint">No installation or account needed. By default, closing the tab ends access. Remember a chat only in your private browser. Anyone using it could reopen this chat.</p>
