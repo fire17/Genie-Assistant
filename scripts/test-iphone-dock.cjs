@@ -43,13 +43,16 @@ async function run(browser,locale){
   assert(!result.ime&&result.tabs.length===4,place);
   assert(result.canvas>=h-1&&result.dock>=h-1,place);
   assert.equal(await p.locator('#releaseBanner').isVisible(),banner,place);
-  const usable=Math.min(h,844-bottom,visible<layout?visible:h);
+  const usable=Math.min(h,844-Math.min(16,bottom),visible<layout?visible:h);
+  assert.equal(await p.evaluate(()=>document.getElementById('stage').deviceLayout.viewport.bottom),844-Math.min(h,844-bottom,visible<layout?visible:h),place+' editor inset');
   for(const t of result.tabs){
    assert(t.visible&&t.top>result.line&&t.bottom<=usable+1,place);
    assert(t.bottom>=usable-(bottom?4:12),place)
   }
  }
  await check();
+ await check({bottom:21});
+ await check({bottom:12});
  // Full touch surface with status-bar-short root and visual measurements.
  await check({top:59,layout:785});
  await check({top:62,layout:782,banner:true,event:'visibilitychange'});

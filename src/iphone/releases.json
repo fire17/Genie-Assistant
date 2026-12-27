@@ -1,5 +1,13 @@
 [
   {
+    "version": 20,
+    "title": {"he":"עוד מקום לשיחות באייפון","en":"More room for chats on iPhone"},
+    "changes": {
+      "he":["צמצמנו את השוליים מתחת ללשוניות כשהאייפון עומד. מרווח המקלדת ושורת הכתיבה נשמרו."],
+      "en":["The tabs sit lower in portrait. The keyboard and message bar keep their usual spacing."]
+    }
+  },
+  {
     "version": 19,
     "title": {"he":"הלשוניות בתחתית המסך","en":"Tabs at the bottom of the screen"},
     "changes": {

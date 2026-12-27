@@ -53,9 +53,11 @@ async function exercise(browser,locale){
    const nodes=[...document.querySelectorAll(selector)].filter(el=>el.getClientRects().length);
    const rects=nodes.map(el=>el.getBoundingClientRect()),issues=[];
    const view=visualViewport,safe=getComputedStyle(document.querySelector('.iphoneInsets'));
-   const bottom=view.offsetTop+view.height-(document.querySelector('#stage[data-ime]')?0:parseFloat(safe.paddingBottom));
+   const inset=document.querySelector('#stage[data-ime]')?0:parseFloat(safe.paddingBottom);
    const title=node=>node.id||node.className||node.tagName;
    rects.forEach((rect,i)=>{
+    const tabs=nodes[i].closest('#appDock')&&innerWidth<500&&innerHeight>innerWidth;
+    const bottom=view.offsetTop+view.height-(tabs?Math.min(16,inset):inset);
     if(rect.top<view.offsetTop+parseFloat(safe.paddingTop)-1||rect.bottom>bottom+1||
        rect.left<parseFloat(safe.paddingLeft)-1||rect.right>innerWidth-parseFloat(safe.paddingRight)+1||
        !rect.width||!rect.height)issues.push('outside '+title(nodes[i]));
@@ -152,7 +154,8 @@ async function exercise(browser,locale){
   const edge=await p.evaluate(()=>['#stage','#glass','#appDock','.dockTabs'].map(sel=>
    Math.round(document.querySelector(sel).getBoundingClientRect().bottom)));
   assert.deepEqual(edge.slice(0,3),[height,height,height],device+' restored edge');
-  assert(edge[3]<=height-bottom+1&&edge[3]>height-bottom-18,device+' duplicate safe inset');
+  const inset=height>width?Math.min(16,bottom):bottom;
+  assert(edge[3]<=height-inset+1&&edge[3]>=height-inset-(bottom?4:12),device+' unexpected space below tabs');
   await p.evaluate(()=>{
    window.restoreHeight();delete window.restoreHeight;delete visualViewport.height;delete screen.width;delete screen.height;
    const probe=document.querySelector('.iphoneInsets');

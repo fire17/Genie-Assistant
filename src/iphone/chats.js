@@ -226,7 +226,8 @@ window.genieIphone=(()=>{
    const viewportHeight=Math.max(innerHeight,unzoomed?v.height:0,fixed?.height||0);
    const threshold=Math.max(55,top+bottom+1);
    let screenHeight=viewportHeight,fullPhone=false;
-   if(fixed&&!wide&&window.genieInstall.standalone()){
+   const installed=fixed&&!wide&&window.genieInstall.standalone();
+   if(installed){
     const full=screen.width===innerWidth?screen.height:screen.height===innerWidth?screen.width:0;
     const editing=document.activeElement?.matches('textarea:read-write,input:read-write,[contenteditable=true]');
     // Only infer a resized keyboard on a full-width phone. A short iPad
@@ -244,21 +245,26 @@ window.genieIphone=(()=>{
    const y=pan-(fixed?.top||0);
    const layout=fixed&&!wide?Math.min(screenHeight,document.documentElement.clientHeight||screenHeight):screenHeight;
    const visible=fixed&&!wide&&screenHeight===viewportHeight&&v.height>0?v.height+v.offsetTop:layout;
-   let edge=typing?v.height:Math.min(layout-bottom,visible);
    // On Home Screen the root can report the screen minus the status bar
-   // even when fixed controls reach the bottom. Reserve the home indicator
-   // from the screen once. Never place a tab outside the touch surface.
-   if(fullPhone&&!typing&&layout<screenHeight&&screenHeight-layout<=threshold){
-    const limit=screenHeight-bottom;
+   // even when fixed controls reach the bottom. Keep genuinely short
+   // windows inside their touch surface.
+   function usableEdge(inset){
+    if(typing)return v.height;
+    if(!fullPhone||layout===screenHeight||screenHeight-layout>threshold)return Math.min(layout-inset,visible);
+    const limit=screenHeight-inset;
     const reachable=layout>=limit||document.elementFromPoint(innerWidth/2,limit-1);
-    edge=Math.min(reachable?limit:layout,visible<layout?visible:limit)
+    return Math.min(reachable?limit:layout,visible<layout?visible:limit)
    }
-   const signature=[innerWidth,screenHeight,top,bottom,left,right,y,edge,typing,wide].join('/');
+   const edge=usableEdge(bottom);
+   // Only portrait tabs use the compact margin. The row adds 2px
+   // below the labels. Editors keep the full safe inset.
+   const tabs=installed&&!landscape&&innerWidth<500&&bottom>16?usableEdge(16):edge;
+   const signature=[innerWidth,screenHeight,top,bottom,left,right,y,edge,tabs,typing,wide].join('/');
    if(signature===last)return;
    last=signature;
    const pinHistory=stream.scrollHeight-stream.scrollTop-stream.clientHeight<4;
    const height=screenHeight/ratio,head=top/ratio,foot=(screenHeight-edge)/ratio;
-   const dock=wide?edge:typing?edge/ratio:edge/ratio-(landscape?60:bottom?72:80);
+   const dock=wide?edge:typing?edge/ratio:tabs/ratio-(landscape?60:bottom?72:80);
    const values={
     '--iphone-screen':screenHeight,'--view-width':width/ratio,'--device-left':left,'--device-right':right,'--device-width':width,
     '--view-height':height,'--content-top':head+(landscape?3:7),'--safe-head':head,

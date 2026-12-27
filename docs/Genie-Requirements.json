@@ -3697,11 +3697,11 @@
             },
             {
               "id": "R449",
-              "request": "Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens. Fill the bottom edge on iPhone in the browser and from the Home Screen, including after rotation and reopening. Place the tab labels immediately above the home gesture area without a second empty strip.",
-              "progress": 95,
+              "request": "Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens. Fill the bottom edge on iPhone in the browser and from the Home Screen, including after rotation and reopening. Keep the portrait margin below the tabs compact independently of the message editor and home gesture.",
+              "progress": 96,
               "quality": "test",
               "priority": 0,
-              "note": "Reopened for excess space under the tabs. Web 19 reserves the gesture inset once and checks the reachable bottom. WebKit and Chrome verify label position and hit targets with a short root, a genuinely shorter window, updates, rotation and keyboard changes. Verify on a physical iPhone after lock and resume."
+              "note": "Web 20 reduces the portrait tab margin from 36 to 18 CSS pixels at 393 × 852 with a 34px bottom inset. The editor keeps the full inset. Checks cover all four hit targets, a short root, a shorter window, rotation, keyboard changes and updates in both directions. Verify home gestures and resume on physical iPhones."
             },
             {
               "id": "R450",
