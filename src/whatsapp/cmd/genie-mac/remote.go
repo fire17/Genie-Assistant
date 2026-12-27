@@ -69,6 +69,10 @@ func (m *mailbox) remote(in input) dict {
 		if len(in.Bytes) > 256 {
 			return denied
 		}
+	case "confirm-v3":
+		if in.Op != "phone.frame" || len(in.Bytes) > 240 {
+			return denied
+		}
 	case "confirm":
 		if len(in.Bytes) > 160 {
 			return denied
@@ -101,6 +105,12 @@ func (m *mailbox) remote(in input) dict {
 		return denied
 	}
 	peer := hash([]byte(in.JID))
+	if path == "confirm-v3" {
+		if !m.confirmQuick(peer, in.Bytes) {
+			return denied
+		}
+		return dict{"bytes": []byte("200\nlinked")}
+	}
 	m.exchange(&res, req, peer, browser)
 	// Refuse this capability without tearing down other authorized streams.
 	// A revoked or unknown peer always gets a terminal rejection.

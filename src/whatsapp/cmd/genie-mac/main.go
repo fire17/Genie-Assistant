@@ -122,7 +122,7 @@ func run(dir string, phone bool) {
 			} else if phone && (in.Op == "phone.archiveList" || in.Op == "phone.archiveThread") {
 				result = m.archiveRead(in)
 			} else if phone && strings.HasPrefix(in.Op, "phone.") {
-				result = m.command(in.Op, in.ID, in.Bytes)
+				result = m.workerCommand(in)
 			} else if !phone {
 				result = provider(engine, in)
 			}

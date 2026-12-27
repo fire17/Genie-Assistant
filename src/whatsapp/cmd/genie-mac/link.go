@@ -76,6 +76,8 @@ type mailbox struct {
 	timer              *time.Timer
 	pending, code      string
 	pendingBrowser     bool
+	quick              *quickInvitation
+	pairedAt           time.Time
 	approved           bool
 	until, lastSeen    time.Time
 	incoming, outgoing photo
@@ -210,15 +212,11 @@ func (m *mailbox) listen() error {
 	return nil
 }
 func (m *mailbox) stop() {
-	if m.timer != nil {
-		m.timer.Stop()
-	}
+	m.cancelInvitation()
 	if m.server != nil {
 		_ = m.server.Close()
 		m.server = nil
 	}
-	m.pending, m.code, m.approved = "", "", false
-	m.until, m.lastSeen = time.Time{}, time.Time{}
 	m.grantEpoch++
 	m.closeArchive(false)
 	m.state = pairing{}
@@ -280,7 +278,8 @@ func (m *mailbox) showCode(uri string) dict {
 	})
 	return dict{"qr": qrCode.PNG()}
 }
-func (m *mailbox) command(op, id string, data []byte) dict {
+func (m *mailbox) workerCommand(in input) dict {
+	op, id, data := in.Op, in.ID, in.Bytes
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	now := time.Now()
@@ -367,12 +366,24 @@ func (m *mailbox) command(op, id string, data []byte) dict {
 		if conflicts, ok = m.update(e); !ok {
 			return unavailable
 		}
-	case "phone.internet":
+	case "phone.internet", "phone.internetQuick":
+		quick := op == "phone.internetQuick"
+		if quick && in.Text != "" && in.Text != "personal" {
+			return unavailable
+		}
 		if !validEndpoint(id) || len(data) != 32 || m.linkKey == nil || m.state.linked() {
 			return unavailable
 		}
 		m.stop()
 		m.state = pairing{Internet: true, Address: id, Private: bytes.Clone(data)}
+		if quick {
+			var token [32]byte
+			if _, err := rand.Read(token[:]); err != nil {
+				m.stop()
+				return unavailable
+			}
+			return m.quickCode(token, in.Text == "personal")
+		}
 		return m.showCode("genie-mac://connect/v2/" + id)
 	case "phone.start":
 		return m.start(localIP())
@@ -383,7 +394,7 @@ func (m *mailbox) command(op, id string, data []byte) dict {
 			m.stop()
 		}
 	case "phone.approve", "phone.approvePersonal":
-		if m.pending == "" || !now.Before(m.until) || id != m.code {
+		if m.quick != nil || m.pending == "" || !now.Before(m.until) || id != m.code {
 			return unavailable
 		}
 		// Repeated taps or a retry cannot alter the original choice.
@@ -424,12 +435,16 @@ func (m *mailbox) command(op, id string, data []byte) dict {
 		m.incoming = photo{}
 	}
 	response := dict{"organize": m.shared() && m.state.Organize, "internet": m.state.Internet, "genieProfile": m.user, "conflicts": conflicts, "sharing": m.shared(), "lastSync": m.lastSync, "paired": m.state.linked(), "hasPrimary": m.state.DeviceHash != "", "adding": m.state.linked() && now.Before(m.until), "devices": m.roster(true), "profile": m.state.Name, "active": m.server != nil || m.state.Internet, "online": now.Sub(m.lastSeen) < 25*time.Second, "code": m.code, "approved": m.approved, "incoming": m.incoming.id, "queued": m.outgoing.id != ""}
+	if !m.pairedAt.IsZero() {
+		response["pairElapsedMs"] = now.Sub(m.pairedAt).Milliseconds()
+	}
+	response["quickActive"] = m.quick != nil && now.Before(m.until)
 	response["resetPending"] = m.state.ResetLink != ""
 	response["resetSupported"] = m.resetLease != ""
 	if m.resetLease != "" {
 		response["resetLease"] = m.resetLease
 	}
-	response["personalReady"] = m.personalReady(now)
+	response["personalReady"] = m.quick == nil && m.personalReady(now)
 	response["personalPending"] = m.personalPending(now)
 	response["snapshotBlocked"] = m.state.SnapshotBlocked
 	if m.state.SnapshotGrant != "" && m.state.androidID() != "" {
@@ -503,7 +518,7 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 		return
 	}
 	if idx < 0 && !primary {
-		if !time.Now().Before(m.until) || m.pending != "" && (m.pending != digest || m.pendingBrowser != browser) {
+		if m.quick != nil && (browser || !m.state.Internet) || !time.Now().Before(m.until) || m.pending != "" && (m.pending != digest || m.pendingBrowser != browser) {
 			deny()
 			return
 		}
@@ -533,38 +548,9 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 			m.mu.Unlock()
 			b, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 160))
 			m.mu.Lock()
-			name := strings.TrimSpace(string(b))
-			if e != nil || !m.until.Equal(deadline) || !utf8.Valid(b) || len([]rune(name)) > 48 || name == "" || strings.IndexFunc(name, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }) != -1 || !m.approved || m.pending != digest || !time.Now().Before(m.until) {
+			if e != nil || !m.until.Equal(deadline) || m.quick != nil || !m.approved || !m.finishPair(digest, b, browser, m.personal.digest == digest && time.Now().Before(m.personal.until)) {
 				deny()
 				return
-			}
-			p := m.state
-			if len(p.Members) >= maxMembers {
-				deny()
-				return
-			}
-			if p.DeviceHash == "" && !browser {
-				p.DeviceHash = digest
-				p.Name = name
-			}
-			entry := newMember(digest, name, time.Now().UnixMilli())
-			if browser {
-				entry.Browser = true
-				entry.Summary.Kind = "web"
-			}
-			p.Members = append(slices.Clone(p.Members), entry)
-			if m.save(p) != nil {
-				deny()
-				return
-			}
-			m.state = p
-			approved := m.personal
-			m.cancelInvitation()
-			if approved.digest == digest && time.Now().Before(approved.until) && m.state.androidID() != "" && m.vacant() {
-				m.personal = personalApproval{digest, time.Now().Add(2 * time.Minute)}
-			}
-			if digest == m.state.DeviceHash {
-				m.lastSeen = time.Now()
 			}
 			io.WriteString(w, "linked")
 		default:
@@ -667,4 +653,40 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 	default:
 		deny()
 	}
+}
+
+// finishPair runs under the transport lock after the corresponding approval.
+// Only a successful durable write consumes the invitation and starts timing.
+func (m *mailbox) finishPair(digest string, label []byte, browser, personal bool) bool {
+	name := strings.TrimSpace(string(label))
+	if !utf8.Valid(label) || len([]rune(name)) > 48 || name == "" || strings.IndexFunc(name, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }) != -1 || m.pending != digest || m.pendingBrowser != browser || !time.Now().Before(m.until) {
+		return false
+	}
+	p := m.state
+	if len(p.Members) >= maxMembers {
+		return false
+	}
+	if p.DeviceHash == "" && !browser {
+		p.DeviceHash = digest
+		p.Name = name
+	}
+	entry := newMember(digest, name, time.Now().UnixMilli())
+	if browser {
+		entry.Browser = true
+		entry.Summary.Kind = "web"
+	}
+	p.Members = append(slices.Clone(p.Members), entry)
+	if m.save(p) != nil {
+		return false
+	}
+	now := time.Now()
+	m.state = p
+	m.cancelInvitation()
+	if digest == m.state.DeviceHash {
+		m.lastSeen, m.pairedAt = now, now
+		if personal && m.key != nil && m.state.androidID() != "" && m.vacant() {
+			m.personal = personalApproval{digest, now.Add(2 * time.Minute)}
+		}
+	}
+	return true
 }

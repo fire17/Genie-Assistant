@@ -18,6 +18,10 @@ import (
 	wa "genie/whatsapp"
 )
 
+func (m *mailbox) command(op, id string, data []byte) dict {
+	return m.workerCommand(input{Op: op, ID: id, Bytes: data})
+}
+
 func TestNativeRoutes(t *testing.T) {
 	e := wa.OpenMac(t.TempDir())
 	defer e.Close()

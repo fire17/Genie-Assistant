@@ -5306,6 +5306,14 @@
               "note": "A prior phone transfer and Mac restart retained totals. Encrypted pages now update the ordered indexes after commit. Tests pass for interrupted transfer, interleaved arrivals, overlap, older pages, stale replay, newest previews, write rollback and privacy reset. Physical checks remain for revocation while offline and interrupted writes."
             },
             {
+              "id": "R-MAC-QUICK-RECEIVER",
+              "request": "Pair an unlinked Mac with a single confirmation on Android. Expire and rotate private QR invitations, keep the previous flow for additional devices and preserve profile choices.",
+              "progress": 90,
+              "quality": "test",
+              "priority": 0,
+              "note": "The Mac receiver accepts a one-time proof from the native phone that requested the matching digits. Local tests cover rotation, expiry, competing devices, simultaneous replay, browser rejection, opt-outs, existing profiles, restart and legacy secondary links. Six isolated Android-to-worker checks passed, including both profile opt-outs. The worker measures elapsed time from the saved primary pairing. Verify the fresh scan and first visible chats on paired hardware."
+            },
+            {
               "id": "R-MAC-PERSONAL-APPROVAL",
               "request": "Allow profile and layout sync at personal pairing without extra setup taps when an Android phone has a profile and the Mac is empty. Respect opt-outs and existing accounts. Keep WhatsApp history and per-chat organization separate.",
               "progress": 91,
