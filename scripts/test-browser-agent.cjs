@@ -1,13 +1,16 @@
 // Synthetic chat endpoints only. --relay uses the shipped Iroh WebAssembly
 // with fresh random identities and a public relay. --published also checks
 // the deployed guide and runs against the public page. Default runs offline.
+// --expiry runs the offline resume checks with simulated days and a competing tab.
 const {chromium,webkit}=require('playwright-core')
 const path=require('node:path'),fs=require('node:fs'),http=require('node:http')
 const assert=require('node:assert/strict')
 const root=path.resolve(__dirname,'..')
 const published=process.argv.includes('--published')
-const remember=process.argv.includes('--remember')
+const expiry=process.argv.includes('--expiry')
+const remember=expiry||process.argv.includes('--remember')
 const relay=published||process.argv.includes('--relay')
+if(expiry&&relay)throw Error('Use --expiry with the offline fixture only')
 const apple=process.argv.includes('--webkit')
 const files=['agent/index.html','agent/chat.js','agent/style.css','agent/transport.js','agent/media.js','agent/remember.js','agent/compose.js','device/irohman_web.js','device/irohman_web_bg.wasm']
 const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
@@ -259,13 +262,23 @@ async function test(){
         await link.send(peer(),{kind:'text',text:'since last visit'})
         await link.send(peer(),{kind:'file'},new File([Uint8Array.from(data)],'queued.png',{type:'image/png'}))
       },Array.from(png))
+      if(expiry)await guest.clock.setFixedTime(Date.now()+6*86400000)
       await guest.goto(site+'/agent/')
       await connected()
       await guest.getByText('since last visit',{exact:true}).waitFor()
       await guest.locator('a[download="queued.png"]').waitFor()
       await phone.waitForFunction(()=>peer().outbox?.length===0)
       assert.equal(await phone.evaluate(()=>link.peers.size),1)
-      assert.equal(await guest.getByText(incoming,{exact:true}).count(),1)
+      const prior=guest.getByText(incoming,{exact:true})
+      assert.equal(await prior.count(),1)
+      assert.equal(await prior.isVisible(),false)
+      assert.equal(await guest.locator('details .genieMedia').count(),0)
+      const summary=guest.locator('summary')
+      await summary.click()
+      await prior.waitFor()
+      await guest.locator('details img').first().waitFor()
+      await summary.click()
+      await guest.locator('details .genieMedia').first().waitFor({state:'detached'})
     }
     if(!relay){
       phase='lost confirmation'
@@ -275,6 +288,31 @@ async function test(){
       await guest.getByText(/Delivery unconfirmed/).waitFor()
       await connected()
       assert.deepEqual(await phone.evaluate(()=>[link.peers.size,peer().posts.filter(r=>r.text==='Never resend on lost confirmation').length]),[1,1])
+    }
+    if(expiry){
+      phase='second tab'
+      const opened=phone.waitForEvent('popup')
+      await phone.evaluate(()=>void open('about:blank'))
+      const second=await opened
+      await second.goto(site+'/agent/')
+      await second.getByText(/Saved chat unavailable/).waitFor({timeout:5000})
+      assert.equal(await second.locator('article').count(),0)
+      await second.close()
+      phase='saved browser session expiry'
+      await guest.goto('about:blank')
+      await guest.clock.setFixedTime(Date.now()+8*86400000)
+      await guest.goto(site+'/agent/')
+      await guest.waitForFunction(()=>!document.querySelector('#invite').disabled&&!localStorage.getItem('genie.browser.agent.v1'))
+      assert.equal(await guest.locator('article').count(),0)
+      assert.equal(await guest.evaluate(()=>new Promise((ok,no)=>{
+        const open=indexedDB.open('genie.browser.agent.v1')
+        open.onsuccess=()=>{
+          const db=open.result,count=db.transaction('room').objectStore('room').count()
+          count.onsuccess=()=>{db.close();ok(count.result)}
+          count.onerror=no
+        }
+        open.onerror=no
+      })),0)
     }
     phase='unlink'
     await phone.evaluate(()=>link.unlink(peer()))

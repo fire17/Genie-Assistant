@@ -2157,7 +2157,7 @@
               "progress": 62,
               "quality": "test",
               "priority": 1,
-              "note": "A private browser can opt in to a seven-day local identity and bounded chat history. Synthetic tests cover one room after tab closure with queued text and photo. No model polling. A host still needs an active reader or an approved integration to deliver into an ordinary AI conversation. Provider wake-up, long idle periods on actual devices and browser storage eviction remain open."
+              "note": "A private browser can opt in to a seven-day local identity and bounded chat history. One room resumed with queued text and photo after six simulated days. Earlier messages and players stay collapsed until requested. Another tab was excluded and expired data cleared on a later visit. No model polling. A host still needs an active reader or an approved integration to deliver into an ordinary AI conversation. Provider wake-up, long idle periods on actual devices and browser storage eviction remain open."
             },
             {
               "id": "R301",

@@ -68,3 +68,5 @@ textarea{resize:none;flex:1}
 #draft .genieMedia{width:100%}
 #draft .genieMedia :is(img,video){max-height:22dvh}
 @media(max-width:380px){.tool{width:36px}#send{padding-inline:10px}#reply{padding:9px}}
+#messages summary{color:var(--mint);font-size:14px;cursor:pointer;padding:11px 4px}
+#messages details[open]{border-bottom:1px solid var(--rule);padding-bottom:15px}

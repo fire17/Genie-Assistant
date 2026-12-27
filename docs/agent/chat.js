@@ -44,7 +44,28 @@ function reset(text,leaving=false){
   $('join').hidden=false
   status(text)
 }
-function add(key,text,mine,blob,saved){
+function previous(saved){
+  if(!saved.length)return
+  // Keep earlier deliveries out of the live log and the agent's default
+  // accessibility snapshot. Restore media players only on explicit expansion.
+  const list=document.createElement('details'),label=document.createElement('summary')
+  label.textContent='Earlier messages in this browser'
+  list.append(label)
+  $('messages').append(list)
+  for(const r of saved)add(r.key,r.text,r.mine,r.blob,r.saved||'Previous delivery unconfirmed',list)
+  list.ontoggle=()=>{
+    for(const entry of rows.values()){
+      if(!entry.data.blob||entry.row.parentNode!==list)continue
+      if(list.open)entry.preview??=globalThis.GenieAgentFiles.render(entry.row,entry.data.blob,entry.data.text)
+      else if(entry.preview){
+        entry.preview.dispose()
+        entry.preview=null
+        entry.row.querySelector('.genieMedia')?.remove()
+      }
+    }
+  }
+}
+function add(key,text,mine,blob,saved,earlier){
   if(rows.has(key))return
   const log=$('messages')
   const stick=mine||log.scrollHeight-log.clientHeight-log.scrollTop<48
@@ -58,7 +79,7 @@ function add(key,text,mine,blob,saved){
   if(saved&&mine)label.textContent='You · '+saved
   if(blob){
     body.remove()
-    preview=globalThis.GenieAgentFiles.render(row,blob,text)
+    if(!earlier)preview=globalThis.GenieAgentFiles.render(row,blob,text)
   }
   if(!mine&&!blob){
     const copy=document.createElement('button')
@@ -80,17 +101,20 @@ function add(key,text,mine,blob,saved){
     }
     row.prepend(copy)
   }
-  log.append(row)
+  const target=earlier||log
+  target.append(row)
   rows.set(key,{row,label,preview,data:{key,text,mine,blob,saved}})
   let bytes=[...rows.values()].reduce((sum,entry)=>sum+(entry.data.blob?.size||0),0)
   while(rows.size>150||bytes>128*1024*1024){
     const oldest=rows.keys().next().value
     bytes-=rows.get(oldest).data.blob?.size||0
     rows.get(oldest).preview?.dispose()
-    rows.get(oldest).row.remove()
+    const row=rows.get(oldest).row,group=row.parentNode
+    row.remove()
+    if(group?.tagName==='DETAILS'&&group.childElementCount===1)group.remove()
     rows.delete(oldest)
   }
-  if(stick)log.scrollTop=log.scrollHeight
+  if(stick&&!earlier)log.scrollTop=log.scrollHeight
 }
 function mark(key,text){
   const entry=rows.get(key)
@@ -187,7 +211,7 @@ async function boot(){
     if(saved){
       keep=true
       launch({node:saved.node},saved.name,{secret:saved.secret,seen:saved.rows.map(r=>r.key)})
-      for(const r of saved.rows)add(r.key,r.text,r.mine,r.blob,r.saved||'Previous delivery unconfirmed')
+      previous(saved.rows)
       return
     }
   }catch{
