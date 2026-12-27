@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-27 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 173/579 done · 87% complete · 280/572 good or verified
+**Current work** · 173/580 done · 87% complete · 280/573 good or verified
 
 **Future scope** · 18 requests
 
@@ -1463,7 +1463,7 @@ Rank 6 · P2 · 0/2 done · 0% complete · Unrated
 
 ## Native Genie for Mac and paired devices
 
-Rank 14 · P0 · 0/19 done · 56% complete · 0/19 good or verified
+Rank 14 · P0 · 0/20 done · 57% complete · 0/20 good or verified
 
 ### Independent Mac experience
 
@@ -1504,7 +1504,7 @@ Rank 4 · P1 · 0/2 done · 34% complete · 0/2 good or verified
 
 ### My connections and independent devices
 
-Rank 2 · P0 · 0/8 done · 74% complete · 0/8 good or verified
+Rank 2 · P0 · 0/9 done · 76% complete · 0/9 good or verified
 
 - [ ] **R-CONNECTION-ROSTER · P1 · #2 · 68% · Needs testing** — Show the same My connections dashboard from Android, iPhone and Mac. Support multiple phones of each kind and multiple Macs. Distinguish a linked device from a usable service and identify the current device and account.
   - The Mac hosts a bounded device list with explicit approval and per-device removal. Android and web clients can display several Mac rosters, grouped by device or service. Offline entries keep report time and available account aliases. A shared multi-Mac account registry, detailed account selection and full provider coverage are pending.
@@ -1522,3 +1522,5 @@ Rank 2 · P0 · 0/8 done · 74% complete · 0/8 good or verified
   - LAN and relayed protocols use their own device keys. Wi-Fi credentials are neither collected nor exchanged. Browser scope is restricted to service status. Local transport checks passed. Confirm over separate physical networks.
 - [ ] **R-MAC-SNAPSHOT-WIRE · P1 · #8 · 92% · Needs testing** — Receive a read-only primary Android inbox on the personal Mac after approval on the phone without a second sync step on Mac. Support trusted local and internet links. Stop access on request or removal.
   - The Mac worker accepts explicit primary phone approval during pairing or on an older link. Ordinary probes cannot grant access. Approval for recent text alone cannot silently expand to history. Synthetic checks cover restart, stale probes, secondary and browser denial, reapproval and stop during upload. Confirm the approval flow and offline viewing on paired hardware.
+- [ ] **R-MAC-ARCHIVE-WIRE · P1 · #9 · 91% · Needs testing** — Read available WhatsApp text history from the approved Android phone on a personal Mac. Start with the first page, resume interrupted transfers, add older or newer messages, and keep local history available offline until revoked.
+  - Native Mac storage seals messages, labels, timestamps and resume state under a per-grant key. Pages have size and item limits with no total row cap. Synthetic sender checks across restarts covered 235 chats, 489 messages, duplicate retries, append and privacy resets. Local checks covered search, paging, tamper rejection and revocation. Verify paired hardware, live metadata changes and large histories. Attachments and provider sign-in remain separate.

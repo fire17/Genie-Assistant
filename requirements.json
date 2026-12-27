@@ -5240,6 +5240,14 @@
               "quality": "test",
               "priority": 1,
               "note": "The Mac worker accepts explicit primary phone approval during pairing or on an older link. Ordinary probes cannot grant access. Approval for recent text alone cannot silently expand to history. Synthetic checks cover restart, stale probes, secondary and browser denial, reapproval and stop during upload. Confirm the approval flow and offline viewing on paired hardware."
+            },
+            {
+              "id": "R-MAC-ARCHIVE-WIRE",
+              "request": "Read available WhatsApp text history from the approved Android phone on a personal Mac. Start with the first page, resume interrupted transfers, add older or newer messages, and keep local history available offline until revoked.",
+              "progress": 91,
+              "quality": "test",
+              "priority": 1,
+              "note": "Native Mac storage seals messages, labels, timestamps and resume state under a per-grant key. Pages have size and item limits with no total row cap. Synthetic sender checks across restarts covered 235 chats, 489 messages, duplicate retries, append and privacy resets. Local checks covered search, paging, tamper rejection and revocation. Verify paired hardware, live metadata changes and large histories. Attachments and provider sign-in remain separate."
             }
           ]
         }

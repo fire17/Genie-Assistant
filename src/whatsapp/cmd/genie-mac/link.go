@@ -64,6 +64,7 @@ type mailbox struct {
 	offer              identityOffer
 	grantEpoch         uint64
 	snapshot           inboxSnapshot
+	archive            *phoneArchive
 	linkKey            cipher.AEAD
 	mu                 sync.Mutex
 	state              pairing
@@ -216,6 +217,7 @@ func (m *mailbox) stop() {
 	m.pending, m.code, m.approved = "", "", false
 	m.until, m.lastSeen = time.Time{}, time.Time{}
 	m.grantEpoch++
+	m.closeArchive(false)
 	m.state = pairing{}
 	m.clearPrimary()
 }
@@ -378,6 +380,7 @@ func (m *mailbox) command(op, id string, data []byte) dict {
 		if e := os.Remove(m.file); e != nil && !os.IsNotExist(e) {
 			return unavailable
 		}
+		m.closeArchive(true)
 		m.stop()
 	case "phone.retry":
 		if !m.state.Internet && m.state.linked() && m.server == nil && m.listen() != nil {
@@ -409,6 +412,7 @@ func (m *mailbox) command(op, id string, data []byte) dict {
 	response["snapshotBlocked"] = m.state.SnapshotBlocked
 	if m.state.SnapshotGrant != "" && m.state.androidID() != "" {
 		response["snapshotGrant"] = m.state.SnapshotGrant
+		m.archiveStatus(response)
 		if m.snapshot.rev != "" {
 			response["snapshotRev"] = m.snapshot.rev
 		}
@@ -567,7 +571,7 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 		switch r.URL.Path {
 		case "/pull":
 			w.WriteHeader(204)
-		case "/snapshot", "/snapshot-stop", "/snapshot-enable":
+		case "/snapshot", "/snapshot-stop", "/snapshot-enable", "/archive", "/archive-progress":
 			w.WriteHeader(http.StatusPreconditionFailed)
 		default:
 			deny()
@@ -577,6 +581,8 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 	switch r.URL.Path {
 	case "/snapshot", "/snapshot-stop", "/snapshot-enable":
 		m.syncSnapshot(w, r, digest)
+	case "/archive", "/archive-progress":
+		m.syncArchive(w, r, digest)
 	case "/offer":
 		m.propose(w, r, digest)
 	case "/options":

@@ -250,6 +250,7 @@ func (m *mailbox) changeMember(id string, promote bool) bool {
 		if e := os.Remove(m.file); e != nil && !os.IsNotExist(e) {
 			return false
 		}
+		m.closeArchive(true)
 		srv := m.server
 		m.server = nil
 		m.stop()
@@ -268,6 +269,9 @@ func (m *mailbox) changeMember(id string, promote bool) bool {
 	}
 	if m.save(p) != nil {
 		return false
+	}
+	if primary || promote {
+		m.closeArchive(true)
 	}
 	m.state = p
 	m.grantEpoch++

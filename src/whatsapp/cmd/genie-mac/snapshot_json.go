@@ -14,8 +14,11 @@ import (
 // and bounds. Struct decoding can silently merge duplicate or mixed-case keys.
 type snapshotJSON struct{ *json.Decoder }
 
+func validSnapshotEncoding(raw []byte) bool {
+	return len(raw) <= maxSnapshot && utf8.Valid(raw) && validSurrogates(raw)
+}
 func parseSnapshot(raw []byte) (string, bool) {
-	if len(raw) > maxSnapshot || !utf8.Valid(raw) || !validSurrogates(raw) {
+	if !validSnapshotEncoding(raw) {
 		return "", false
 	}
 	s := snapshotJSON{json.NewDecoder(bytes.NewReader(raw))}
@@ -93,7 +96,9 @@ func (s snapshotJSON) object(required int, optional string, field func(string) b
 		}
 		seen[key] = true
 	}
-	delete(seen, optional)
+	for _, name := range strings.Fields(optional) {
+		delete(seen, name)
+	}
 	return len(seen) == required && s.next() == json.Delim('}')
 }
 

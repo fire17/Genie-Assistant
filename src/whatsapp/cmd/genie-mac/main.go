@@ -104,6 +104,8 @@ func run(dir string, phone bool) {
 				result = mail.command(in)
 			} else if phone && (in.Op == "phone.frame" || in.Op == "phone.browserFrame") {
 				result = m.remote(in)
+			} else if phone && (in.Op == "phone.archiveList" || in.Op == "phone.archiveThread") {
+				result = m.archiveRead(in)
 			} else if phone && strings.HasPrefix(in.Op, "phone.") {
 				result = m.command(in.Op, in.ID, in.Bytes)
 			} else if !phone {
