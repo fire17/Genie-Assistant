@@ -1,5 +1,21 @@
 [
   {
+    "version": 369,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "תצוגת מדיה מ־WhatsApp מופעלת כברירת מחדל במק אישי עם סנכרון מלא. בקישור ישן תופיע בג׳יני הודעה עם אפשרות להשאיר את התצוגה כבויה."
+      ],
+      "en": [
+        "WhatsApp media previews default on for personal Macs with full sync. For older links, review the notice in Genie and choose Keep off to opt out."
+      ]
+    }
+  },
+  {
     "version": 368,
     "stage": "development",
     "title": {

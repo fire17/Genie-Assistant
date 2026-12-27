@@ -48,14 +48,20 @@ public final class GenieChat extends Genie {
         if(action==android.view.MotionEvent.ACTION_DOWN){obscured=false;released=0;}
         obscured|=(e.getFlags()&(android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED|
             android.view.MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED))!=0;
-        if(action==android.view.MotionEvent.ACTION_UP&&!obscured)released=android.os.SystemClock.uptimeMillis();
+        if(action==android.view.MotionEvent.ACTION_UP&&!obscured){
+            released=android.os.SystemClock.uptimeMillis();
+            if(e.getDeviceId()>0)MacInbox.interacted(this);
+        }
         return super.dispatchTouchEvent(e);
     }
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e){
         int key=e.getKeyCode();
         if(e.getAction()==android.view.KeyEvent.ACTION_UP&&!e.isCanceled()&&
            (key==android.view.KeyEvent.KEYCODE_ENTER||key==android.view.KeyEvent.KEYCODE_DPAD_CENTER||
-            key==android.view.KeyEvent.KEYCODE_SPACE))released=android.os.SystemClock.uptimeMillis();
+            key==android.view.KeyEvent.KEYCODE_SPACE)){
+            released=android.os.SystemClock.uptimeMillis();
+            if(e.getDeviceId()>0)MacInbox.interacted(this);
+        }
         return super.dispatchKeyEvent(e);
     }
     boolean consumeSmsGesture(){

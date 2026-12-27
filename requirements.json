@@ -4663,15 +4663,15 @@
               "progress": 89,
               "quality": "test",
               "priority": 1,
-              "note": "New personal links offer previews at the matching digits step for an active account. Existing permissions remain unchanged. My connections retains a photos-only choice. Only available after history sync while the correct account is online and Genie is unlocked in the foreground outside incognito. Android and Mac synthetic checks cover selection, revoked access, lock during connection, expiry and a single JPEG without a disk cache. Verify a real photo on both devices. No archived, hidden, disappearing or view-once photos."
+              "note": "New personal links offer previews at the matching digits step for an active account. Recorded photo-only choices stay photo-only. My connections retains a photos-only choice. Only available after history sync while the correct account is online and Genie is unlocked in the foreground outside incognito. Android and Mac synthetic checks cover selection, revoked access, lock during connection, expiry and a single JPEG without a disk cache. Verify a real photo on both devices. No archived, hidden, disappearing or view-once photos."
             },
             {
               "id": "R-ANDROID-MAC-MEDIA-PREVIEWS",
-              "request": "At new personal Mac pairing, include on-demand previews of recent WhatsApp photos, voice notes, audio and videos alongside text sync. Let me opt out before linking or revoke later. Keep earlier permissions unchanged.",
-              "progress": 81,
+              "request": "Include on-demand WhatsApp photo, voice note, audio and video previews by default for new and existing personal Macs with full text sync. Keep recorded opt-outs and narrower permissions. Let me disable previews at pairing or later.",
+              "progress": 87,
               "quality": "test",
               "priority": 0,
-              "note": "Primary phone only, matched account, unlocked foreground and completed history required. Photo-only links keep the original endpoint. A separate media grant uses a negotiated endpoint for one item at a time, up to 2 MiB per clip. Synthetic Android tests cover consent storage, opt-out, wrong account and grant, legacy fallback, cancellation, size and cleanup. Check real inline playback and permission removal on the physical pair. Larger clips still need support."
+              "note": "Earlier permission preservation now applies to all distinguishable choices. Old full-sync records without a preview grant did not distinguish never selected from disabled. Show a foreground disclosure after genuine interaction, with Keep off, Back and at least 15 focused seconds before applying the default. Verify primary role, matching account and archive grant again. Persist explicit off going forward. Preserve photo-only and prior 2 MiB grants, with a separate upgrade for 16 MiB on supported versions. Synthetic checks cover record migration, opt-out, timeout, stale permissions, lock, and four formats across Java and Go. Verify the disclosure, permission removal and playback on the physical pair."
             },
             {
               "id": "R-ANDROID-MAC-REPLIES",

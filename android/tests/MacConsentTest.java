@@ -65,6 +65,40 @@ public final class MacConsentTest implements MacWire.Channel {
             try{no.withBackground(true);throw new AssertionError();}catch(IllegalArgumentException expected){}
         }
         String proof=owner.substring(0,32);
+        // Historical v2/3/4/6 had no marker for disabled previews. Limit
+        // disclosure to these authenticated, full, unmarked personal links.
+        for(MacInboxConsent prior:new MacInboxConsent[]{foreground,extra,foreground.withReplies(proof),extra.with(Access.WIFI,proof)}){
+            MacInboxConsent old=restore(scope,prior.encode(scope));
+            check(old.needsMediaNotice()&&!old.media&&old.photoGrant.isEmpty());
+            check(old.afterNotice(other,proof)==null&&old.afterNotice(owner,"")==null);
+            if(!old.wifiGrant.isEmpty()||!old.replyGrant.isEmpty())check(old.afterNotice(owner,other.substring(0,32))==null);
+            MacInboxConsent allowed=restore(scope,old.afterNotice(owner,proof).encode(scope));
+            check(allowed.media&&allowed.largeMedia&&!allowed.needsMediaNotice()&&allowed.photoGrant.equals(proof));
+            check(allowed.replyGrant.equals(old.replyGrant)&&allowed.wifiGrant.equals(old.wifiGrant)&&allowed.background==old.background);
+            for(MacInboxConsent optedOut:new MacInboxConsent[]{old.with(Access.MEDIA,""),allowed.withPhotos(""),old.withPhotos(proof).withPhotos("")}){
+                String off=optedOut.withBackground(true).withReplies(proof).with(Access.WIFI,proof).encode(scope);
+                MacInboxConsent restored=restore(scope,off);
+                check(!restored.needsMediaNotice()&&restored.afterNotice(owner,proof)==null&&restored.photoGrant.isEmpty());
+                check(restore(scope,off.replace("/OFF","/MEDIA")).mode==OFF);
+                check(restore(scope,off+"/").mode==OFF&&restore(other,off).mode==OFF);
+            }
+        }
+        for(MacInboxConsent old:new MacInboxConsent[]{none,recent,recent.declined(),none.declined(),new MacInboxConsent(STOP,""),new MacInboxConsent(RETRY,owner),foreground.withPhotos(proof)}){
+            check(!old.needsMediaNotice()&&old.afterNotice(owner,proof)==null);
+        }
+        String capped="snapshot/7/"+scope+"/0/"+owner+"//"+proof+"/";
+        MacInboxConsent small=restore(scope,capped);
+        check(small.media&&!small.largeMedia&&small.encode(scope).equals(capped));
+        check(!small.needsMediaNotice()&&small.afterNotice(owner,proof)==null);
+        check(!restore(scope,small.withReplies(proof).withBackground(true).encode(scope)).largeMedia);
+        check(small.with(Access.MEDIA,proof).largeMedia);
+        check(!Notice.recent(0,4000)&&!Notice.recent(1,5002)&&!Notice.recent(1,0)&&Notice.recent(1,5001));
+        Notice notice=new Notice(0);
+        check(notice.seconds(50,false)==15&&notice.seconds(100000,true)==15);
+        check(notice.seconds(101000,true)==14&&notice.seconds(101002,false)==15);
+        check(notice.seconds(102000,true)==15&&notice.seconds(106000,true)==15);
+        for(int step=1;step<=15;step++)check(notice.seconds(106000+step*1000,true)==15-step);
+        check(new Notice(90000).seconds(1,true)==90);
         MacInboxConsent all=extra.withPhotos(proof).withReplies(proof);
         for(MacInboxConsent old:new MacInboxConsent[]{recent,foreground,extra,all,all.withPhotos("")})
             check(restore(scope,old.encode(scope)).wifiGrant.isEmpty());

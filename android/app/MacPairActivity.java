@@ -485,8 +485,8 @@ public class MacPairActivity extends Activity {
             replies.setChecked(replyChoice.offer(!extra&&open,phoneOwner));
             media.setChecked(mediaChoice.offer(!extra&&open,phoneOwner));
             String detail=MacInbox.scope();
-            if(phoneOwner.isEmpty())detail+=" "+l("WhatsApp hasn’t loaded yet. Replies and media previews are off. You can allow them in My connections.",
-                "WhatsApp עדיין לא נטען. שליחה ותצוגת מדיה כבויות. ניתן לאשר אותן ב״חיבורים שלי״.");
+            if(phoneOwner.isEmpty())detail+=" "+l("Once WhatsApp loads, Genie will show a notice before enabling media previews. You can keep them off. Replies stay off.",
+                "לאחר טעינת WhatsApp תופיע הודעה לפני הפעלת תצוגת המדיה, ואפשר להשאיר אותה כבויה. שליחה מהמק תישאר כבויה.");
             scope.setText(open?detail:l("Leave incognito mode and unlock to enable sync later.","לסנכרון בהמשך, צאו ממצב גלישה בסתר ופתחו את הנעילה."));
             scope.setVisibility(View.VISIBLE);
         }
