@@ -45,7 +45,6 @@ final class MacInbox {
         private volatile long changes;
         private volatile boolean historyReady;
         private boolean previewCheck;
-        private long lastInput;
         Grant(MacWire target,MacInboxConsent choice){
             this.target=target;this.choice=choice;
             transfer=choice.sending()?new MacInboxTransfer(choice.mode==FULL,choice.photoGrant):null;
@@ -59,6 +58,9 @@ final class MacInbox {
     private static final ScheduledExecutorService replyWorker=Executors.newSingleThreadScheduledExecutor();
     private static final ScheduledExecutorService photoWorker=Executors.newSingleThreadScheduledExecutor();
     private static ScheduledFuture<?> replyTimer,photoTimer;
+    // A directory refresh can reschedule transport timers, but does not end
+    // the foreground session that owns a pending permission check.
+    private static volatile long consentEpoch;
     private static volatile long replyEpoch;
     private static WeakReference<TextView> detail=new WeakReference<>(null);
     private static WeakReference<AlertDialog> dialog=new WeakReference<>(null);
@@ -188,7 +190,7 @@ final class MacInbox {
     }
     // A response lost in transit cannot authorize an automatic second enable.
     private static void enable(Context app,Grant before,String account){
-        enable(app,before,account,false,false);
+        enable(app,before,account,false,null);
     }
     // Null is a cold pairing: the account was still unknown at confirmation.
     // Require the same visible notice as an existing unmarked full link.
@@ -371,13 +373,13 @@ final class MacInbox {
         if(larger!=null&&larger!=send&&larger.isEnabled()){larger.setEnabled(false);disabled.add(larger);}
         send.setChecked(false);send.setEnabled(false);
         render(l("Checking the Mac…","בדיקת המק…"));
-        long run=replyEpoch;
+        long run=consentEpoch;
         replyWorker.execute(()->{
-            String accepted=run==replyEpoch&&canAccess(app,g)?archiveGrant(target):"";
+            String accepted=run==consentEpoch&&canAccess(app,g)?archiveGrant(target):"";
             MacPhotos.main.post(()->{
                 send.setEnabled(true);
                 for(Switch sibling:disabled)sibling.setEnabled(true);
-                if(run!=replyEpoch||foreground.get()!=activity||approved!=g)return;
+                if(run!=consentEpoch||foreground.get()!=activity||approved!=g)return;
                 MacInboxConsent next=null;
                 if(!accepted.isEmpty())try{next=g.choice.with(kind,accepted);}catch(IllegalArgumentException stale){}
                 if(next==null||!canAccess(app,g)||replace(app,g,target,next)==null)
@@ -423,14 +425,6 @@ final class MacInbox {
         Activity a=foreground.get();
         if(MacPhotos.current(target)&&a!=null)resume(a);
     }
-    // An update or the development keep-awake flag alone never starts a
-    // disclosure. Only observe physical releases. Do not consume the event
-    // used for explicit actions elsewhere, or store any coordinates or keys.
-    static void interacted(GenieChat a){
-        Grant g=approved;
-        if(g!=null&&foreground.get()==a&&g.choice.needsMediaNotice()&&a.hasWindowFocus())
-            g.lastInput=SystemClock.elapsedRealtime();
-    }
     private static boolean noticeAllowed(Activity a,Grant g){
         if(a==null||foreground.get()!=a||a.isFinishing()||a.isDestroyed()
             ||!g.choice.needsMediaNotice()||!canAccess(a,g)
@@ -441,22 +435,20 @@ final class MacInbox {
     }
     private static void checkPreviewDefault(Activity a,Grant g,String disclosed){
         if(a==null||g.previewCheck)return;
-        if(disclosed==null&&(dialog.get()!=null||!a.hasWindowFocus()
-            ||!MacInboxConsent.Notice.recent(g.lastInput,SystemClock.elapsedRealtime())))return;
+        if(disclosed==null&&(dialog.get()!=null||!a.hasWindowFocus()))return;
         if(!noticeAllowed(a,g))return;
         Context app=a.getApplicationContext();
-        long run=replyEpoch;
+        long run=consentEpoch;
         g.previewCheck=true;
         replyWorker.execute(()->{
-            String grant=run==replyEpoch&&canAccess(app,g)?archiveGrant(g.target):"";
+            String grant=run==consentEpoch&&canAccess(app,g)?archiveGrant(g.target):"";
             MacPhotos.main.post(()->{
                 g.previewCheck=false;
-                if(run!=replyEpoch||!noticeAllowed(a,g))return;
+                if(run!=consentEpoch||!noticeAllowed(a,g))return;
                 MacInboxConsent next=g.choice.afterNotice(owner(app),grant);
                 if(next==null)return;
                 if(disclosed==null){
-                    if(dialog.get()==null&&a.hasWindowFocus()&&MacInboxConsent.Notice.recent(g.lastInput,SystemClock.elapsedRealtime())){
-                        g.lastInput=0;
+                    if(dialog.get()==null&&a.hasWindowFocus()){
                         previewNotice(a,g,grant);
                     }
                 }else if(disclosed.equals(grant)&&replace(app,g,g.target,next)!=null){
@@ -558,6 +550,7 @@ final class MacInbox {
     }
     static void resume(Activity a){
         wakeBackground=null;
+        if(foreground.get()!=a)consentEpoch++;
         foreground=new WeakReference<>(a);
         long relayRun=++replyEpoch;
         if(replyTimer!=null)replyTimer.cancel(false);
@@ -583,11 +576,10 @@ final class MacInbox {
     }
     static void pause(Activity a){
         if(foreground.get()!=a)return;
-        wakeBackground=null;foreground.clear();epoch++;replyEpoch++;
+        wakeBackground=null;foreground.clear();epoch++;replyEpoch++;consentEpoch++;
         if(replyTimer!=null)replyTimer.cancel(false);
         if(photoTimer!=null)photoTimer.cancel(false);
         Grant previous=approved;
-        if(previous!=null)previous.lastInput=0;
         if(previous!=null&&!previous.choice.replyGrant.isEmpty())replyWorker.execute(()->stopReplies(previous.target));
         if(previous!=null&&!previous.choice.photoGrant.isEmpty())photoWorker.execute(()->stopPreview(previous));
         if(a instanceof GenieChat)synchronized(MacInbox.class){cold=null;}

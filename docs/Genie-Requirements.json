@@ -4667,11 +4667,11 @@
             },
             {
               "id": "R-ANDROID-MAC-MEDIA-PREVIEWS",
-              "request": "Include on-demand WhatsApp photo, voice note, audio and video previews by default for new and existing personal Macs with full text sync. Keep recorded opt-outs and narrower permissions. Let me disable previews at pairing or later.",
-              "progress": 87,
+              "request": "Include on-demand WhatsApp photo, voice note, audio and video previews by default for new and existing personal Macs with full text sync. Show the one-time disclosure automatically when the primary inbox is ready, even after a slow reconnect without a touch. Keep recorded opt-outs and narrower permissions. Let me disable previews at pairing or later.",
+              "progress": 90,
               "quality": "test",
               "priority": 0,
-              "note": "Earlier permission preservation now applies to all distinguishable choices. Old full-sync records without a preview grant did not distinguish never selected from disabled. Show a foreground disclosure after genuine interaction, with Keep off, Back and at least 15 focused seconds before applying the default. Verify primary role, matching account and archive grant again. Persist explicit off going forward. Preserve photo-only and prior 2 MiB grants, with a separate upgrade for 16 MiB on supported versions. Synthetic checks cover record migration, opt-out, timeout, stale permissions, lock, and four formats across Java and Go. Verify the disclosure, permission removal and playback on the physical pair."
+              "note": "An unmarked full link receives a visible disclosure in the foreground without tapping or scrolling. Back and Keep off persist the choice. The 15-second minimum resets on loss of focus. A roster refresh no longer invalidates the foreground check. Revalidate the primary, account and grant before activation. Older records did not distinguish disabled and untouched. Preserve recorded opt-outs, photo-only and prior 2 MiB scope. Java tests cover a late reconnect, interrupted disclosure, opt-out, scope, lock and clip transfers. Verify on a physical older pairing."
             },
             {
               "id": "R-ANDROID-MAC-REPLIES",

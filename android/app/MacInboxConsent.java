@@ -76,7 +76,6 @@ final class MacInboxConsent {
         private final long duration;
         private long remaining,last=-1;
         Notice(int recommendedMs){remaining=duration=Math.max(15000,recommendedMs);}
-        static boolean recent(long release,long now){return release>0&&now>=release&&now-release<=5000;}
         int seconds(long now,boolean visible){
             if(!visible||last<0||now<last||now-last>2000)remaining=duration;
             else remaining=Math.max(0,remaining-(now-last));

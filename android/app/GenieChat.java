@@ -50,7 +50,6 @@ public final class GenieChat extends Genie {
             android.view.MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED))!=0;
         if(action==android.view.MotionEvent.ACTION_UP&&!obscured){
             released=android.os.SystemClock.uptimeMillis();
-            if(e.getDeviceId()>0)MacInbox.interacted(this);
         }
         return super.dispatchTouchEvent(e);
     }
@@ -60,7 +59,6 @@ public final class GenieChat extends Genie {
            (key==android.view.KeyEvent.KEYCODE_ENTER||key==android.view.KeyEvent.KEYCODE_DPAD_CENTER||
             key==android.view.KeyEvent.KEYCODE_SPACE)){
             released=android.os.SystemClock.uptimeMillis();
-            if(e.getDeviceId()>0)MacInbox.interacted(this);
         }
         return super.dispatchKeyEvent(e);
     }

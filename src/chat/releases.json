@@ -1,5 +1,21 @@
 [
   {
+    "version": 373,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "מדיה במק מתחילה אוטומטית אחרי סנכרון התיבה, גם בחיבור חוזר איטי. בחירות קיימות נשמרות."
+      ],
+      "en": [
+        "Start Mac previews after sync on legacy full links, even after a slow reconnect. Keep saved choices."
+      ]
+    }
+  },
+  {
     "version": 372,
     "stage": "development",
     "title": {
