@@ -375,9 +375,20 @@ async function checkSearchAppearance(page,dir){
 async function checkInboxScroll(page,native){
  // Scroll through the former 50px collapse threshold and back. Neither
  // header should jump, resize or drift under the stationary search box.
- const at=async y=>page.evaluate(([y,native])=>{
+ const at=async y=>page.evaluate(async([y,native])=>{
   const box=document.querySelector('#contacts');
-  if(native)panelClient.action(layer('contacts').id,'scroll',y);else box.scrollTop=y;
+  if(native){
+   // Archive and banner changes can retire the scroll layer even between
+   // two Playwright calls. Resolve and dispatch in the same browser turn.
+   const deadline=performance.now()+5000;
+   let contacts=layer('contacts');
+   while(contacts?.id==null){
+    if(performance.now()>=deadline)throw Error('Missing contacts layer for scroll to '+y);
+    await new Promise(requestAnimationFrame);
+    contacts=layer('contacts')
+   }
+   panelClient.action(contacts.id,'scroll',y)
+  }else box.scrollTop=y;
   return new Promise(done=>requestAnimationFrame(()=>{
    const rect=selector=>document.querySelector(selector).getBoundingClientRect();
    const rail=rect('#inbox .filters'),list=box.getBoundingClientRect();
@@ -414,9 +425,6 @@ async function checkInboxScroll(page,native){
   await page.evaluate(flag=>syncArchive(flag),!archived);
   await page.locator('#archiveEntry').waitFor({state:archived?'hidden':'visible'});
   assert.equal((await page.locator('#chatRows .contact').first().boundingBox()).y,before.row);
-  // syncArchive publishes the DOM before the replacement native scroll
-  // layer. Check the anchor immediately above, then address the new layer.
-  if(native)await page.waitForFunction(()=>layer('contacts')?.id!=null);
   await at(0)
  }
 }
