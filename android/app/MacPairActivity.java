@@ -25,7 +25,7 @@ public class MacPairActivity extends Activity {
     private MacWire candidate;
     private TextView info,code,action;
     private EditText name;
-    private boolean extra;
+    private boolean extra,hadPrimary;
     private ProgressBar progress;
     private TextView phoneLabel;
     private CheckBox copy,profile,replies;
@@ -86,7 +86,7 @@ public class MacPairActivity extends Activity {
             identityControls(panel);
             directoryControls(panel);
         }else{
-            if(!android.content.Intent.ACTION_VIEW.equals(getIntent().getAction())||address==null||address.length()>160){
+            if(!android.content.Intent.ACTION_VIEW.equals(getIntent().getAction())||address==null||address.length()>192){
                 finish();return;
             }
             try{
@@ -96,12 +96,6 @@ public class MacPairActivity extends Activity {
                     address=invitation.address;
                     getIntent().setData(android.net.Uri.EMPTY);
                     if(state!=null||fromHistory())throw new java.io.IOException();
-                    if(MacPhotos.saved(this)||MacPhotos.paired()){
-                        invitation.discard();
-                        action.setVisibility(View.GONE);
-                        info.setText(l("This phone already has a primary Mac. Use the additional-device code in My connections instead.","לטלפון הזה כבר יש מק ראשי. השתמשו בקוד להוספת מכשיר ב״חיבורים שלי״."));
-                        return;
-                    }
                 }
                 token=MacWire.newKey();candidate=MacPhotos.wire(address,token);
             }catch(Exception e){
@@ -110,7 +104,8 @@ public class MacPairActivity extends Activity {
                 info.setText(l("Invalid link. Scan a new code in Genie on your Mac.","קישור לא תקין. סרקו קוד חדש מג׳יני במק."));
                 return;
             }
-            extra=MacPhotos.saved(this);
+            hadPrimary=MacPhotos.saved(this);
+            extra=hadPrimary||invitation!=null&&invitation.extra;
         }
         if(address==null&&MacPhotos.saved(this)){
             MacWire target=MacPhotos.connection();
@@ -146,7 +141,7 @@ public class MacPairActivity extends Activity {
             info.setText(l("Scan the QR on your own Mac. If your camera shows text, paste it below. A relay may see network addresses.","סרקו את הקוד במק שלכם. אם המצלמה מציגה טקסט, הדביקו אותו כאן. שרת ממסר עשוי לראות כתובות רשת."));
             name.setHint(l("Paste the scanned text","הדבקת הטקסט מהסריקה"));
             name.setVisibility(View.VISIBLE);
-            name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(160)});
+            name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(192)});
             name.setTextDirection(View.TEXT_DIRECTION_LTR);
             name.setSaveEnabled(false);
             name.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
@@ -184,9 +179,9 @@ public class MacPairActivity extends Activity {
         name.setGravity(Gravity.CENTER);
         name.setContentDescription(phoneLabel.getText());
         label(panel,candidate.remote()?l("Only link your own Mac. A relay may see network addresses.","קשרו רק מק ששייך לכם. שרת ממסר עשוי לראות כתובות רשת."):l("Only link your own Mac on this network.","קשרו רק מק שלכם ברשת הזו."),14,0xffd3d8ed);
-        if(extra)label(panel,l("This adds another Mac for connection status. Your current Mac stays linked.","המק הנוסף יציג את מצב החיבורים. המק הנוכחי יישאר מקושר."),15,0xffd3d8ed);
+        if(extra)label(panel,l("Device status only. No messages, photos or profile sync. Other links stay unchanged.","מצב המכשירים בלבד. ללא הודעות, תמונות או סנכרון פרופיל. חיבורים אחרים יישמרו."),15,0xffd3d8ed);
         action.setOnClickListener(v->step());
-        // Exported LAN URLs always need a tap. A fresh v2 link has no host or port.
+        // Exported LAN URLs always need a tap. Internet links have no host or port.
         automatic=MacPairApproval.Probe.automatic(candidate,this instanceof Settings,state==null,fromHistory())
             &&MacInbox.unlocked(this);
         if(automatic)connecting();
@@ -393,7 +388,7 @@ public class MacPairActivity extends Activity {
         include=unlocked&&selected(copy);
         includeReplies=include&&!phoneOwner.isEmpty()&&selected(replies);
         includeProfile=unlocked&&personal!=null&&selected(profile);
-        try{approval=new MacPairApproval(candidate,code.getText().toString(),name.getText().toString(),SystemClock::elapsedRealtime,invitation,includeProfile);}
+        try{approval=new MacPairApproval(candidate,code.getText().toString(),name.getText().toString(),SystemClock::elapsedRealtime,invitation,includeProfile,extra);}
         catch(IllegalArgumentException e){
             name.requestFocus();name.setError(l("Enter a short name without an email address","יש להזין שם קצר ללא כתובת דוא״ל"));return;
         }
@@ -485,8 +480,8 @@ public class MacPairActivity extends Activity {
         MacPhotos.network.execute(()->{
             try{
                 if(isFinishing()||isDestroyed())return;
-                if(extra!=MacPhotos.saved(this)||invitation!=null&&(extra||MacPhotos.paired()))throw new Exception();
-                if(extra&&MacPhotos.connection()==null)MacPhotos.restore(this);
+                if(hadPrimary!=MacPhotos.saved(this)||!hadPrimary&&MacPhotos.paired())throw new Exception();
+                if(hadPrimary&&MacPhotos.connection()==null)MacPhotos.restore(this);
                 MacDirectory.checkNew(this,candidate);
                 MacPairApproval.Result result=tap.attempt();
                 if(result!=MacPairApproval.Result.LINKED){

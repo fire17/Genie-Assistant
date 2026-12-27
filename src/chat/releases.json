@@ -1,5 +1,21 @@
 [
   {
+    "version": 351,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "בקוד חדש מאשרים בטלפון גם בחיבור מקומי ובהוספת מכשיר. חיבורים נוספים מציגים מצב בלבד ואינם מחליפים את הצימוד הראשי."
+      ],
+      "en": [
+        "Confirm new local network and additional-device codes on your phone. Status-only links leave the primary connection intact."
+      ]
+    }
+  },
+  {
     "version": 350,
     "stage": "development",
     "title": {

@@ -4658,6 +4658,14 @@
               "note": "The phone offers a separate opt-in with a known WhatsApp account during pairing or in the linked Mac settings after full history is enabled. Replies require the authorized Mac, current archive grant, active account, exact exported thread and an unlocked foreground phone outside incognito. Native tests covered opt-outs, lock, expiry, duplicate requests, lost acknowledgements, groups and linked IDs. Synthetic Mac transport tests passed. Verify with an owner-approved recipient on physical devices. No offline sending or media."
             },
             {
+              "id": "R-ANDROID-MAC-ALL-QR",
+              "request": "Confirm a new Mac pairing once on Android, including additional phones and a local network connection. Preserve my existing primary and grant no additional access to a status-only device.",
+              "progress": 88,
+              "quality": "test",
+              "priority": 1,
+              "note": "New local network codes bind the private address, port and Mac certificate. A camera link requires a phone tap before reaching the LAN. One-use codes distinguish status-only links from primary pairing without changing an existing Mac. API 35 compilation and Java tests cover both extra roles, mismatched endpoints, invalid hosts and opt-ins. Verify both QR paths on physical devices."
+            },
+            {
               "id": "R-ANDROID-MAC-DIRECT",
               "request": "Show the matching digits immediately when scanning a fresh personal Mac QR. Confirm once on the primary Android phone, with clear sync choices. Preserve manual paste and older two-device pairing.",
               "progress": 88,

@@ -21,6 +21,7 @@ final class MacWire {
     private volatile boolean retired;
     void retire(){retired=true;}
     boolean remote(){return host.isEmpty();}
+    String endpoint(){return "genie-mac://connect/"+(remote()?"v2/":"v1/"+host+"/"+port+"/")+pin;}
     void use(Channel channel){if(!remote()||transport!=null)throw new IllegalStateException();transport=channel;}
     void close(){if(transport!=null)transport.stop();}
     final String host,pin;
@@ -81,7 +82,7 @@ final class MacWire {
     }
     Reply send(String path,byte[] data,String id)throws IOException {
         if(!path.matches("request|confirm|confirm-v3|pull|ack|push|unlink|reset-ack|sync|options|inbox|offer|personal|directory|snapshot|snapshot-stop|snapshot-enable|archive|archive-progress|relay-pull|relay-result|relay-stop")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
-        if(path.equals("confirm-v3")&&(!remote()||id!=null||data.length<75||data.length>240))throw new IOException();
+        if(path.equals("confirm-v3")&&(id!=null||data.length<75||data.length>240))throw new IOException();
         boolean reset=path.equals("reset-ack");
         if(reset!=retired||reset&&(id!=null||data.length!=32||!new String(data,StandardCharsets.US_ASCII).matches("[0-9a-f]{32}")))throw new IOException();
         boolean personal=path.equals("personal");

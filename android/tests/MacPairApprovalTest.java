@@ -116,7 +116,37 @@ public final class MacPairApprovalTest implements MacWire.Channel {
             }
         }
     }
+    private void additionalLinks()throws Exception{
+        String secret=MacWire.newKey(),prefix="genie-mac://connect/v3/";
+        String base=prefix+wire.pin+"/"+secret;
+        for(String suffix:new String[]{"","/extra"}){
+            MacPairApproval.Invitation invite=MacPairApproval.Invitation.parse(base+suffix);
+            check(invite.extra==!suffix.isEmpty()&&invite.address.equals(wire.endpoint()));
+            MacPairApproval tap=new MacPairApproval(wire,code,"",()->now,invite,false,true);
+            expected=secret+"\n"+code+"\n"+(invite.extra?"0":"2")+"\nAndroid";
+            reply="200\nlinked";
+            check(tap.attempt()==LINKED&&tap.attempt()==STOPPED);
+            MacPairApproval.Invitation lan=MacPairApproval.Invitation.parse(prefix+"192.168.255.255/65535/"+wire.pin+"/"+secret+suffix);
+            MacWire local=new MacWire(lan.address,MacWire.newKey());
+            check(lan.address.equals(local.endpoint())&&lan.extra==invite.extra&&!local.remote());
+            check(!MacPairApproval.Probe.automatic(local,false,true,false));
+            check(MacPairApproval.Probe.automatic(local,true,true,false));
+            try{new MacPairApproval(wire,code,"",()->now,lan,false,true).attempt();throw new AssertionError();}
+            catch(IOException wrongEndpoint){}
+            try{new MacPairApproval(wire,code,"",()->now,MacPairApproval.Invitation.parse(base+suffix),true,true).attempt();throw new AssertionError();}
+            catch(IOException invalidScope){}
+        }
+        check(direct==2&&confirms==0);
+        for(String endpoint:new String[]{"127.0.0.1/54321","8.8.8.8/54321","192.168.1.4/1234/extra","192.168.1.4/65536","192.168.1.4/80"}){
+            try{
+                MacPairApproval.Invitation lan=MacPairApproval.Invitation.parse(prefix+endpoint+"/"+wire.pin+"/"+secret);
+                new MacWire(lan.address,MacWire.newKey());
+                throw new AssertionError();
+            }catch(IOException rejected){}
+        }
+    }
     public static void main(String[] args)throws Exception{
+        new MacPairApprovalTest().additionalLinks();
         new MacPairApprovalTest().preview();
         new MacPairApprovalTest().singleApproval();
         MacPairApprovalTest macFirst=new MacPairApprovalTest();

@@ -19,16 +19,19 @@ final class MacPairApproval {
     private volatile boolean stopped;
     private boolean retry,completed;
     private final Invitation invitation;
-    private final boolean profile;
+    private final boolean profile,statusOnly;
 
     /** A one-use invitation never becomes part of the saved connection address. */
     static final class Invitation {
-        private static final Pattern FORMAT=Pattern.compile("genie-mac://connect/v3/([0-9a-f]{64})/([0-9a-f]{64})");
+        private static final Pattern FORMAT=Pattern.compile("genie-mac://connect/v3/([0-9.]{7,15}/[1-9][0-9]{3,4}/)?([0-9a-f]{64})/([0-9a-f]{64})(/extra)?");
         final String address;
+        final boolean extra;
         private byte[] secret;
         private Invitation(Matcher m){
-            address="genie-mac://connect/v2/"+m.group(1);
-            secret=m.group(2).getBytes(StandardCharsets.US_ASCII);
+            // MacWire rechecks the private IP, port and certificate pin before any request.
+            address="genie-mac://connect/"+(m.group(1)==null?"v2/":"v1/"+m.group(1))+m.group(2);
+            extra=m.group(4)!=null;
+            secret=m.group(3).getBytes(StandardCharsets.US_ASCII);
         }
         static Invitation parse(String uri)throws IOException{
             // v1/v2 go through the original strict MacWire parser.
@@ -41,9 +44,12 @@ final class MacPairApproval {
             if(secret!=null)Arrays.fill(secret,(byte)0);
             secret=null;
         }
-        private synchronized byte[] consume(MacWire target,String digits,boolean profile,String label)throws IOException{
-            if(secret==null||!target.remote()||!address.equals("genie-mac://connect/v2/"+target.pin))throw new IOException();
-            byte[] fields=("\n"+digits+"\n"+(profile?"1":"0")+"\n"+label).getBytes(StandardCharsets.UTF_8);
+        private synchronized byte[] consume(MacWire target,String digits,boolean profile,boolean statusOnly,String label)throws IOException{
+            if(secret==null||!address.equals(target.endpoint())||profile&&(extra||statusOnly))throw new IOException();
+            // An extra invitation is already status-only. An Android with an existing
+            // primary can also explicitly decline primary on a fresh personal Mac.
+            String mode=statusOnly&&!extra?"2":profile?"1":"0";
+            byte[] fields=("\n"+digits+"\n"+mode+"\n"+label).getBytes(StandardCharsets.UTF_8);
             byte[] body=Arrays.copyOf(secret,secret.length+fields.length);
             System.arraycopy(fields,0,body,secret.length,fields.length);
             discard();
@@ -85,8 +91,11 @@ final class MacPairApproval {
         this(candidate,digits,label,clock,null,false);
     }
     MacPairApproval(MacWire candidate,String digits,String label,LongSupplier clock,Invitation invitation,boolean profile){
+        this(candidate,digits,label,clock,invitation,profile,false);
+    }
+    MacPairApproval(MacWire candidate,String digits,String label,LongSupplier clock,Invitation invitation,boolean profile,boolean statusOnly){
         this.candidate=candidate;this.digits=digits;this.clock=clock;
-        this.invitation=invitation;this.profile=profile;
+        this.invitation=invitation;this.profile=profile;this.statusOnly=statusOnly;
         this.label=label.trim().isEmpty()?"Android":label.trim();
         if(!digits.matches("[0-9]{6}")||this.label.length()>40||this.label.matches("(?s).*[\\p{Cc}\\p{Cf}@].*"))
             throw new IllegalArgumentException();
@@ -101,7 +110,7 @@ final class MacPairApproval {
         if(completed||!active())return Result.STOPPED;
         completed=true; // terminal on any I/O exception or malformed response
         if(invitation!=null){
-            byte[] body=invitation.consume(candidate,digits,profile,label);
+            byte[] body=invitation.consume(candidate,digits,profile,statusOnly,label);
             try{
                 if(!active())return Result.STOPPED;
                 MacWire.Reply response=candidate.send("confirm-v3",body,null);
