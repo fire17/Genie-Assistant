@@ -129,6 +129,13 @@ final class WhatsApp {
             return exchange(path,16,request);
         }catch(LinkageError|RuntimeException unavailable){return null;}
     }
+    // Native only. Never create or reconnect a WhatsApp account from a Mac request.
+    static byte[] macReply(android.content.Context c,byte[] request){
+        try{
+            String path=new File(c.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
+            return exchange(path,17,request);
+        }catch(LinkageError|RuntimeException unavailable){return null;}
+    }
     static String alerts(android.content.Context c,String op){
         try{
             System.loadLibrary("geniewa");

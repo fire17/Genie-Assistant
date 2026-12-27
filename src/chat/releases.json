@@ -1,5 +1,21 @@
 [
   {
+    "version": 350,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "שליחת הודעות WhatsApp מהמק דרך הטלפון זמינה בהרשאה נפרדת. היא פועלת כשהטלפון פתוח, ג׳יני בחזית ומצב גלישה בסתר כבוי."
+      ],
+      "en": [
+        "Allow WhatsApp text replies from your Mac in linked Mac settings. Requires Genie open on your unlocked phone with incognito off."
+      ]
+    }
+  },
+  {
     "version": 349,
     "stage": "development",
     "title": {

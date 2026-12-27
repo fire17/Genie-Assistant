@@ -80,12 +80,20 @@ final class MacWire {
         String text(){return new String(bytes,StandardCharsets.UTF_8);}
     }
     Reply send(String path,byte[] data,String id)throws IOException {
-        if(!path.matches("request|confirm|confirm-v3|pull|ack|push|unlink|reset-ack|sync|options|inbox|offer|personal|directory|snapshot|snapshot-stop|snapshot-enable|archive|archive-progress")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
+        if(!path.matches("request|confirm|confirm-v3|pull|ack|push|unlink|reset-ack|sync|options|inbox|offer|personal|directory|snapshot|snapshot-stop|snapshot-enable|archive|archive-progress|relay-pull|relay-result|relay-stop")||data.length>MAX||id!=null&&!id.matches("[0-9a-f]{32}"))throw new IOException();
         if(path.equals("confirm-v3")&&(!remote()||id!=null||data.length<75||data.length>240))throw new IOException();
         boolean reset=path.equals("reset-ack");
         if(reset!=retired||reset&&(id!=null||data.length!=32||!new String(data,StandardCharsets.US_ASCII).matches("[0-9a-f]{32}")))throw new IOException();
         boolean personal=path.equals("personal");
         if(personal&&(id!=null||data.length>256||data.length!=0&&data.length<34))throw new IOException();
+        boolean relay=path.startsWith("relay-");
+        if(relay){
+            if(id!=null||data.length>140)throw new IOException();
+            String body=new String(data,StandardCharsets.US_ASCII);
+            String scope="[0-9a-f]{32}\n[0-9a-f]{64}";
+            if(path.equals("relay-stop")?data.length!=0:
+                !body.matches(scope+(path.equals("relay-pull")?"":"\n[0-9a-f]{32}\n(sent|failed|unknown)")))throw new IOException();
+        }
         boolean snapshot=path.startsWith("snapshot")||path.startsWith("archive");
         if(snapshot&&(id!=null||data.length>524288||(!path.equals("snapshot")&&!path.equals("archive")&&data.length!=0)))throw new IOException();
         if(remote()){
@@ -98,11 +106,11 @@ final class MacWire {
             boolean picture=path.equals("pull")&&header.startsWith("200");
             if(!header.matches(picture?"200 [0-9a-f]{32}":"200|204|400|403|409|412|503"))throw new IOException();
             int status=Integer.parseInt(header.substring(0,3));
-            int limit=picture?MAX:(path.equals("sync")||path.equals("inbox")||path.equals("directory"))?524288:160;
+            int limit=picture?MAX:(path.equals("sync")||path.equals("inbox")||path.equals("directory"))?524288:path.equals("relay-pull")?32768:160;
             if(packet.length-n-1>limit || status!=200&&packet.length!=n+1)throw new IOException();
             if(status==403)close();
             if(status==412&&path.equals("confirm"))throw new IOException();
-            return new Reply(status==412&&!path.equals("directory")&&!snapshot&&!personal&&!reset?403:status,java.util.Arrays.copyOfRange(packet,n+1,packet.length),picture?header.substring(4):null);
+            return new Reply(status==412&&!path.equals("directory")&&!snapshot&&!personal&&!reset&&!relay?403:status,java.util.Arrays.copyOfRange(packet,n+1,packet.length),picture?header.substring(4):null);
         }
         HttpsURLConnection c=(HttpsURLConnection)new URL("https",host,port,"/"+path).openConnection(Proxy.NO_PROXY);
         c.setSSLSocketFactory(factory);
@@ -122,7 +130,7 @@ final class MacWire {
             if(status!=200)return new Reply(status,new byte[0],null);
             String receipt=c.getHeaderField("X-Genie-Photo");
             if(path.equals("pull")&&(receipt==null||!receipt.matches("[0-9a-f]{32}")))throw new IOException();
-            int limit=path.equals("pull")?MAX:(path.equals("sync")||path.equals("inbox")||path.equals("directory"))?524288:160;
+            int limit=path.equals("pull")?MAX:(path.equals("sync")||path.equals("inbox")||path.equals("directory"))?524288:path.equals("relay-pull")?32768:160;
             try(InputStream in=c.getInputStream()){
                 ByteArrayOutputStream output=new ByteArrayOutputStream();
                 byte[] b=new byte[16384];int n;

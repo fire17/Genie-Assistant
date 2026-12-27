@@ -9,10 +9,16 @@ final class MacInboxConsent {
     final Mode mode;
     final String owner;
     final boolean background;
+    final String replyGrant;
 
     MacInboxConsent(Mode mode,String owner){this(mode,owner,false);}
     private MacInboxConsent(Mode mode,String owner,boolean background){
-        if(background&&mode!=Mode.FULL)throw new IllegalArgumentException();
+        this(mode,owner,background,"");
+    }
+    private MacInboxConsent(Mode mode,String owner,boolean background,String replyGrant){
+        if(background&&mode!=Mode.FULL||!replyGrant.isEmpty()&&(mode!=Mode.FULL||!replyGrant.matches("[a-f0-9]{32}")))
+            throw new IllegalArgumentException();
+        this.replyGrant=replyGrant;
         this.background=background;
         this.mode=mode;
         this.owner=owner;
@@ -26,14 +32,25 @@ final class MacInboxConsent {
         return new MacInboxConsent(mode==Mode.OFFER_RECENT?Mode.RECENT:Mode.OFF,owner);
     }
     MacInboxConsent withBackground(boolean on){
-        return new MacInboxConsent(mode,owner,on);
+        return new MacInboxConsent(mode,owner,on,replyGrant);
+    }
+    MacInboxConsent withReplies(String grant){
+        return new MacInboxConsent(mode,owner,background,grant);
     }
     String encode(String scope){
+        if(!replyGrant.isEmpty())return "snapshot/4/"+scope+"/"+(background?"1":"0")+"/"+owner+"/"+replyGrant;
         if(background)return "snapshot/3/"+scope+"/backfill/"+owner;
         return "snapshot/2/"+scope+"/"+mode.name()+"/"+owner;
     }
     static MacInboxConsent restore(String scope,String saved){
         if(saved==null)return new MacInboxConsent(Mode.OFFER,"");
+        String replies="snapshot/4/"+scope+"/";
+        if(saved.startsWith(replies)){
+            String[] fields=saved.substring(replies.length()).split("/",-1);
+            if(fields.length==3&&fields[0].matches("[01]")&&fields[1].matches("[a-f0-9]{64}")&&fields[2].matches("[a-f0-9]{32}"))
+                return new MacInboxConsent(Mode.FULL,fields[1],fields[0].equals("1"),fields[2]);
+            return new MacInboxConsent(Mode.OFF,"");
+        }
         String legacy="snapshot/1/"+scope+"/";
         if(saved.equals(legacy+"stop"))return new MacInboxConsent(Mode.STOP,"");
         if(saved.startsWith(legacy)){
@@ -83,12 +100,14 @@ final class MacInboxConsent {
     /** Only a fresh local gesture can create an Enable. No timer or restore retains one. */
     static final class Enable {
         private boolean used;
+        String grant="";
         synchronized boolean request(MacWire wire,BooleanSupplier valid)throws IOException{
             if(used)return false;
             used=true;
             if(!valid.getAsBoolean())return false;
             MacWire.Reply r=wire.send("snapshot-enable",new byte[0],null);
-            return r.status==200&&r.text().matches("[0-9a-f]{32}")&&valid.getAsBoolean();
+            if(r.status!=200||!r.text().matches("[0-9a-f]{32}")||!valid.getAsBoolean())return false;
+            grant=r.text();return true;
         }
     }
 }

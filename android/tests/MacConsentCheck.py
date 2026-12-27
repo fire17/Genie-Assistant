@@ -6,5 +6,7 @@ import subprocess
 android = Path(__file__).resolve().parents[1]
 with TemporaryDirectory() as out:
     subprocess.run(['javac', '--release', '8', '-d', out, str(android/'app/MacWire.java'),
-                    str(android/'app/MacInboxConsent.java'), str(android/'tests/MacConsentTest.java')], check=True)
+                    str(android/'app/MacInboxConsent.java'), str(android/'app/MacReplies.java'),
+                    str(android/'tests/MacRepliesTest.java'), str(android/'tests/MacConsentTest.java')], check=True)
     subprocess.run(['java', '-cp', out, 'io.akeyo.genie.qa.MacConsentTest'], check=True)
+    subprocess.run(['java', '-cp', out, 'io.akeyo.genie.qa.MacRepliesTest'], check=True)

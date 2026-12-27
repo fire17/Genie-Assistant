@@ -4650,6 +4650,14 @@
               "note": "Only a fresh Android approval requests history. A legacy grant stays recent-only until upgraded. The encrypted choice binds the Mac and WhatsApp account. Checks cover scope migration, opt-out, invalid grants, cold account resolution, lost responses and a single enable operation. Verify on physical devices, including a secondary phone and an offline Mac."
             },
             {
+              "id": "R-ANDROID-MAC-REPLIES",
+              "request": "Allow a personal Mac to send explicitly requested text replies in synced WhatsApp chats through my connected primary Android phone. Grant sending separately and leave existing read-only links unchanged.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 1,
+              "note": "The phone offers a separate opt-in with a known WhatsApp account during pairing or in the linked Mac settings after full history is enabled. Replies require the authorized Mac, current archive grant, active account, exact exported thread and an unlocked foreground phone outside incognito. Native tests covered opt-outs, lock, expiry, duplicate requests, lost acknowledgements, groups and linked IDs. Synthetic Mac transport tests passed. Verify with an owner-approved recipient on physical devices. No offline sending or media."
+            },
+            {
               "id": "R-ANDROID-MAC-DIRECT",
               "request": "Show the matching digits immediately when scanning a fresh personal Mac QR. Confirm once on the primary Android phone, with clear sync choices. Preserve manual paste and older two-device pairing.",
               "progress": 88,

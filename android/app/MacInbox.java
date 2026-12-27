@@ -47,6 +47,10 @@ final class MacInbox {
     private static WeakReference<Activity> foreground=new WeakReference<>(null);
     private static WeakReference<Button> toggle=new WeakReference<>(null),stopRecent=new WeakReference<>(null);
     private static WeakReference<Switch> backfill=new WeakReference<>(null);
+    private static WeakReference<Switch> replies=new WeakReference<>(null);
+    private static final ScheduledExecutorService replyWorker=Executors.newSingleThreadScheduledExecutor();
+    private static ScheduledFuture<?> replyTimer;
+    private static volatile long replyEpoch;
     private static WeakReference<TextView> detail=new WeakReference<>(null);
     private static WeakReference<AlertDialog> dialog=new WeakReference<>(null);
     private static ScheduledFuture<?> timer;
@@ -62,6 +66,8 @@ final class MacInbox {
         return new AtomicFile(new java.io.File(app.getNoBackupFilesDir(),"mac-inbox-v1"));
     }
     static synchronized void clear(Context app){
+        replyEpoch++;
+        if(replyTimer!=null)replyTimer.cancel(false);
         approved=null;cold=null;enabling=null;
         file(app).delete();
     }
@@ -79,9 +85,11 @@ final class MacInbox {
         Grant next=new Grant(target,choice);
         AtomicFile store=file(app);
         // Fail closed on opt-out even if saving the replacement fails.
-        if(choice.mode==STOP||choice.mode==OFF||expected!=null&&expected.choice.background&&!choice.background){
+        boolean revoke=expected!=null&&!expected.choice.replyGrant.isEmpty()&&!expected.choice.replyGrant.equals(choice.replyGrant);
+        if(choice.mode==STOP||choice.mode==OFF||revoke||expected!=null&&expected.choice.background&&!choice.background){
             approved=next;
             store.delete();
+            if(revoke)replyWorker.execute(()->stopLease(target));
         }
         try{
             byte[] bytes=MacPhotos.seal(choice.encode(target.snapshotScope).getBytes(StandardCharsets.UTF_8));
@@ -104,13 +112,17 @@ final class MacInbox {
         return l("Copy all available WhatsApp text history, including groups, names and unread counts, to this personal Mac for offline use. By default, sync runs only while Genie is open. Primary phone only. Media and login sessions stay on your phone.",
             "כל היסטוריית הטקסט הזמינה ב־WhatsApp, כולל קבוצות, שמות ומספר הודעות שלא נקראו, תישמר במק האישי לקריאה ללא חיבור. כברירת מחדל הסנכרון פועל רק כשג׳יני פתוחה. מהטלפון הראשי בלבד. קובצי מדיה והרשאות כניסה יישארו בטלפון.");
     }
-    // Called once after both parties confirmed, never on launch or restore.
-    static void paired(Context app,MacWire target,boolean include,String expectedOwner){
+    static String replyScope(){
+        return l("Allow this Mac to send WhatsApp texts to synced chats through this phone while Genie is open and unlocked.",
+            "לאפשר למק הזה לשלוח הודעות WhatsApp לשיחות מסונכרנות דרך הטלפון, רק כשג׳יני פתוחה והטלפון לא נעול.");
+    }
+    // Called once after confirmation, never on launch or restore.
+    static void paired(Context app,MacWire target,boolean include,String expectedOwner,boolean replies){
         Grant off=replace(app,null,target,new MacInboxConsent(OFF,""));
         if(off==null||!include||!unlocked(app))return;
         String current=owner(app);
         if(!expectedOwner.isEmpty()&&!current.equals(expectedOwner))return;
-        if(!current.isEmpty()){enable(app,off,current);return;}
+        if(!current.isEmpty()){enable(app,off,current,replies&&current.equals(expectedOwner));return;}
         synchronized(MacInbox.class){
             if(approved==off){cold=off;firstAccount=new MacInboxConsent.FirstAccount(SystemClock.elapsedRealtime());}
         }
@@ -139,6 +151,9 @@ final class MacInbox {
     }
     // A response lost in transit cannot authorize an automatic second enable.
     private static void enable(Context app,Grant before,String account){
+        enable(app,before,account,false);
+    }
+    private static void enable(Context app,Grant before,String account,boolean allowReplies){
         if(before==null||before!=approved||before==enabling||account.isEmpty()||!unlocked(app)
             ||!account.equals(owner(app))||MacDirectory.secondaryPhone(before.target))return;
         MacWire target=before.target;
@@ -156,7 +171,9 @@ final class MacInbox {
             }catch(Exception ignored){}
             if(enabling==pending)enabling=null;
             if(approved!=pending)return;
-            if(ok&&replace(app,pending,target,new MacInboxConsent(FULL,account))!=null){
+            MacInboxConsent full=new MacInboxConsent(FULL,account);
+            if(ok&&allowReplies)full=full.withReplies(gesture.grant);
+            if(ok&&replace(app,pending,target,full)!=null){
                 refresh(l("Syncing WhatsApp…","מסנכרנים את WhatsApp…"));
             }else{
                 String error=l("Update or reconnect your Mac and retry in My connections.","עדכנו את המק או חברו אותו שוב ונסו דרך ״החיבורים שלי״.");
@@ -202,6 +219,12 @@ final class MacInbox {
                 on?l("Background history enabled for this Mac.","המשך העברת היסטוריה ברקע הופעל למק הזה."):
                 l("History syncs only while Genie is open.","ההיסטוריה תסתנכרן רק כשג׳יני פתוחה."));
         });
+        Switch send=new Switch(a);
+        send.setText(replyScope());send.setTextSize(14);send.setTextColor(0xffd3d8ed);
+        send.setFilterTouchesWhenObscured(true);send.setSaveEnabled(false);
+        send.setMinHeight(Math.round(56*a.getResources().getDisplayMetrics().density));
+        panel.addView(send,-1,-2);replies=new WeakReference<>(send);
+        send.setOnClickListener(v->changeReplies(a,target,send));
         Button button=control(a,panel),stop=control(a,panel);
         TextView state=new TextView(a);
         state.setGravity(Gravity.CENTER);state.setTextSize(14);state.setTextColor(0xffd3d8ed);
@@ -235,6 +258,11 @@ final class MacInbox {
         if(button==null||stop==null||state==null)return;
         Grant g=approved;
         Mode mode=g==null?OFF:g.choice.mode;
+        Switch send=replies.get();
+        if(send!=null){
+            send.setVisibility(mode==FULL&&g!=enabling?View.VISIBLE:View.GONE);
+            send.setChecked(g!=null&&!g.choice.replyGrant.isEmpty());
+        }
         Switch background=backfill.get();
         if(background!=null){
             background.setVisibility(mode==FULL&&g!=enabling?View.VISIBLE:View.GONE);
@@ -246,6 +274,57 @@ final class MacInbox {
         stop.setText(stopLabel);
         stop.setVisibility(g!=null&&g.choice.sending()&&mode!=FULL&&g!=enabling?View.VISIBLE:View.GONE);
         state.setText(status);
+    }
+    private static boolean canReply(Context app,Grant g){
+        return approved==g&&g!=enabling&&g.choice.mode==FULL&&MacPhotos.current(g.target)
+            &&MacDirectory.primaryPhone(g.target)&&unlocked(app)&&g.choice.owner.equals(owner(app));
+    }
+    private static void changeReplies(Activity activity,MacWire target,Switch send){
+        Grant g=approved;
+        if(g==null||g.target!=target||g.choice.mode!=FULL||foreground.get()!=activity||!MacPhotos.current(target)){
+            render("");return;
+        }
+        Context app=activity.getApplicationContext();
+        if(!send.isChecked()){
+            replace(app,g,target,g.choice.withReplies(""));
+            refresh(l("Mac replies off","שליחה מהמק כבויה"));return;
+        }
+        if(!canReply(app,g)){render(l("Unlock and connect your primary phone first.","פתחו את הנעילה וחברו את הטלפון הראשי."));return;}
+        send.setChecked(false);send.setEnabled(false);
+        long run=replyEpoch;
+        replyWorker.execute(()->{
+            String grant="";
+            try{
+                if(run==replyEpoch&&canReply(app,g)){
+                    MacWire.Reply check=target.send("archive",MacPhotos.EMPTY,null);
+                    if(check.status==200&&check.text().matches("[a-f0-9]{32}"))grant=check.text();
+                }
+            }catch(Exception ignored){}
+            String accepted=grant;
+            MacPhotos.main.post(()->{
+                send.setEnabled(true);
+                if(run!=replyEpoch||foreground.get()!=activity||approved!=g)return;
+                if(accepted.isEmpty()||!canReply(app,g)||replace(app,g,target,g.choice.withReplies(accepted))==null)
+                    render(l("Check Mac sync and try again.","בדקו את הסנכרון עם המק ונסו שוב."));
+                else refresh(l("Mac replies allowed","שליחה מהמק מותרת"));
+            });
+        });
+    }
+    private static void stopLease(MacWire target){
+        try{if(MacPhotos.current(target))target.send("relay-stop",MacPhotos.EMPTY,null);}
+        catch(Exception ignored){} // The remote heartbeat also expires on its own.
+    }
+    private static void pollReplies(Context app,Grant g,long run){
+        try{
+            MacReplies.Status state=MacReplies.poll(g.target,g.choice,
+                ()->run==replyEpoch&&canReply(app,g),SystemClock::elapsedRealtime,
+                input->WhatsApp.macReply(app,input));
+            if(state==MacReplies.Status.SENT)changed(-1);
+            if(state==MacReplies.Status.STOPPED&&run==replyEpoch&&approved==g){
+                replace(app,g,g.target,g.choice.withReplies(""));
+                refresh(l("Mac replies stopped. Check the connection.","השליחה מהמק נעצרה. בדקו את החיבור."));
+            }
+        }catch(Exception ignored){} // A lost response is never a reason to send twice.
     }
     static void directoryReady(MacWire target){
         Activity a=foreground.get();
@@ -289,6 +368,8 @@ final class MacInbox {
     }
     static void resume(Activity a){
         foreground=new WeakReference<>(a);
+        long relayRun=++replyEpoch;
+        if(replyTimer!=null)replyTimer.cancel(false);
         if(timer!=null)timer.cancel(false);
         long run=++epoch;
         Grant g=approved;
@@ -297,12 +378,17 @@ final class MacInbox {
             MacPhotos.main.postDelayed(()->offer((GenieChat)a,g,run,4),650);
         if(!g.choice.sending()&&g.choice.mode!=STOP)return;
         Context app=a.getApplicationContext();
+        if(!g.choice.replyGrant.isEmpty())
+            replyTimer=replyWorker.scheduleWithFixedDelay(()->pollReplies(app,g,relayRun),0,1500,TimeUnit.MILLISECONDS);
         if(g.choice.mode==FULL)render(l("Checking sync progress…","בודקים את התקדמות הסנכרון…"));
         timer=worker.schedule(()->tick(app,g,run,0),0,TimeUnit.SECONDS);
     }
     static void pause(Activity a){
         if(foreground.get()!=a)return;
-        foreground.clear();epoch++;
+        foreground.clear();epoch++;replyEpoch++;
+        if(replyTimer!=null)replyTimer.cancel(false);
+        Grant previous=approved;
+        if(previous!=null&&!previous.choice.replyGrant.isEmpty())replyWorker.execute(()->stopLease(previous.target));
         if(a instanceof GenieChat)synchronized(MacInbox.class){cold=null;}
         if(timer!=null)timer.cancel(false);
         AlertDialog current=dialog.get();
