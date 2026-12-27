@@ -69,6 +69,7 @@ func (m *mailbox) allowSnapshot(allow, history bool) bool {
 	}
 	if m.state.SnapshotGrant != p.SnapshotGrant {
 		m.relay.clear()
+		m.photos.clear()
 		m.closeArchive(true)
 		m.snapshot = inboxSnapshot{}
 	}

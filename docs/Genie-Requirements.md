@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-27 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 174/598 done · 87% complete · 283/591 good or verified
+**Current work** · 174/599 done · 87% complete · 283/592 good or verified
 
 **Future scope** · 18 requests
 
@@ -1475,7 +1475,7 @@ Rank 6 · P2 · 0/2 done · 0% complete · Unrated
 
 ## Native Genie for Mac and paired devices
 
-Rank 14 · P0 · 1/32 done · 74% complete · 2/32 good or verified
+Rank 14 · P0 · 1/33 done · 74% complete · 2/33 good or verified
 
 ### Independent Mac experience
 
@@ -1518,7 +1518,7 @@ Rank 4 · P1 · 0/2 done · 34% complete · 0/2 good or verified
 
 ### My connections and independent devices
 
-Rank 3 · P0 · 1/20 done · 88% complete · 2/20 good or verified
+Rank 3 · P0 · 1/21 done · 87% complete · 2/21 good or verified
 
 - [ ] **R-CONNECTION-ROSTER · P1 · #14 · 68% · Needs testing** — Show the same My connections dashboard from Android, iPhone and Mac. Support multiple phones of each kind and multiple Macs. Distinguish a linked device from a usable service and identify the current device and account.
   - The Mac hosts a bounded device list with explicit approval and per-device removal. Android and web clients can display several Mac rosters, grouped by device or service. Offline entries keep report time and available account aliases. A shared multi-Mac account registry, detailed account selection and full provider coverage are pending.
@@ -1546,9 +1546,11 @@ Rank 3 · P0 · 1/20 done · 88% complete · 2/20 good or verified
   - The Mac receiver accepts a one-time proof from the native phone that requested the matching digits. Local tests cover rotation, expiry, competing devices, simultaneous replay, browser rejection, opt-outs, existing profiles, restart and legacy secondary links. Six isolated Android-to-worker checks passed, including both profile opt-outs. The worker measures elapsed time from the saved primary pairing. Verify the fresh scan and first visible chats on paired hardware.
 - [ ] **R-MAC-PERSONAL-APPROVAL · P1 · #19 · 91% · Needs testing** — Allow profile and layout sync at personal pairing without extra setup taps when an Android phone has a profile and the Mac is empty. Respect opt-outs and existing accounts. Keep WhatsApp history and per-chat organization separate.
   - The native Mac worker permits the new primary phone to submit a profile after explicit pairing approval. Synthetic checks covered eligibility probes, first settings exchange, approval retries, cancellation, absent keys, restart, expired windows, identity conflicts, paused accounts, browsers and additional devices. Confirm both native clients and Keychain interaction on paired hardware.
+- [ ] **R-MAC-WA-PHOTO-READ · P1 · #20 · 65% · Needs testing** — After initial text history sync, load a selected WhatsApp image from the open copied conversation on demand. Require phone permission, avoid bulk downloads and exclude private or disappearing media.
+  - The Mac worker requests metadata for up to 30 recent eligible photos, then accepts one bounded JPEG for a selected identifier. Its in-memory request expires or clears on cancellation, device change or revocation. Synthetic tests cover separate permissions, malformed data, stale answers and one-time reads. Verify phone filtering for hidden, disappearing and view-once media and complete a paired-device preview.
 - [ ] **R-MAC-WA-TEXT-RELAY · P0 · #8 · 87% · Needs testing** — Send an explicit Mac text reply to a known WhatsApp conversation through the paired Android phone when the phone separately allows it. Keep the phone account on the phone and avoid repeat sends after a disconnect.
   - The Mac worker checks a live phone permission, the encrypted conversation index and a single-use local action. A pending text expires in memory. A missing result after handoff leaves the outcome unknown. Local tests cover competing requests, stale permissions, profile changes, restart and reset. Four Java and Go interop checks used a simulated final send. Verify both app interfaces and delivery on authorized hardware.
-- [ ] **R-MAC-WA-INDEPENDENT · P1 · #20 · 85% · Needs testing** — Keep an independently linked WhatsApp account working on Mac when the phone is unavailable. Resume after network loss and support an explicit message to the signed-in account for verification.
+- [ ] **R-MAC-WA-INDEPENDENT · P1 · #21 · 85% · Needs testing** — Keep an independently linked WhatsApp account working on Mac when the phone is unavailable. Resume after network loss and support an explicit message to the signed-in account for verification.
   - The native Mac worker restores its own registered WhatsApp device. It caps retry delays, pauses offline and accepts network return and wake signals. Synthetic tests cover restored messages, duplicate events, reconnect, a single-use self lookup tied to the live session, wrong-account rejection and acknowledgements despite cache failure. Verification with a real account, Mac wake and the phone switched off remains open. Pairing Genie alone does not authorize WhatsApp.
 - [ ] **R-MAC-LINK-RESET · P0 · #12 · 97% · Looks good** — Start fresh on a Mac by removing its primary Android link on both devices. Clear transferred history, preserve other device links and keep independent accounts intact.
   - Physical reset confirmed no retained copy, history database or journals and no stale pairing after acknowledgement. An isolated native run covered reconnect during reset and preserved profile settings. Prior tests cover other peers, stale acknowledgements and restart. Verify retained independent accounts in a multi-device reset on hardware.

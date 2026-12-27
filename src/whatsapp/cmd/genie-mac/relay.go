@@ -117,7 +117,7 @@ func (m *mailbox) relayStatus(out dict) {
 
 // Check the same authenticated row at enqueue AND handoff. A replacement
 // can hide a room while the previous generation is still on disk.
-func (a *phoneArchive) hasReplyTarget(id string) bool {
+func (a *phoneArchive) hasPhoneChat(id string, allowArchived bool) bool {
 	if !validEndpoint(id) {
 		return false
 	}
@@ -127,7 +127,7 @@ func (a *phoneArchive) hasReplyTarget(id string) bool {
 	var h archiveHeader
 	return a.db.QueryRow("SELECT gen,body FROM chats WHERE c=?", c).Scan(&gen, &old) == nil &&
 		(a.state.Append || gen == a.state.Generation) && a.decode("chat"+string(c), old, &h) == nil &&
-		h.Chat.Source == "whatsapp" && h.Chat.ID == id && h.Top != ""
+		h.Chat.Source == "whatsapp" && h.Chat.ID == id && h.Top != "" && (allowArchived || !h.Chat.Archived)
 }
 
 func validReplyText(s string) bool {
@@ -141,7 +141,7 @@ func (m *mailbox) queueReply(in input) bool {
 	r := &m.relay
 	if in.JID != "" || in.Phone != "" || in.Before != "" || in.Offset != 0 || in.Bytes != nil ||
 		r.nonce == "" || r.nonce != in.Transfer || in.Phase != m.state.SnapshotGrant ||
-		!validReplyText(in.Text) || !m.archive.hasReplyTarget(in.ID) {
+		!validReplyText(in.Text) || !m.archive.hasPhoneChat(in.ID, true) {
 		return false
 	}
 	now := time.Now()
@@ -238,7 +238,7 @@ func (m *mailbox) relayRequest(w http.ResponseWriter, req *http.Request, digest 
 		w.WriteHeader(204)
 		return
 	}
-	if !a.hasReplyTarget(r.chat) {
+	if !a.hasPhoneChat(r.chat, true) {
 		r.finish("failed")
 		w.WriteHeader(204)
 		return

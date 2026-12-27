@@ -68,6 +68,7 @@ type mailbox struct {
 	resetLease         string
 	snapshot           inboxSnapshot
 	relay              phoneRelay
+	photos             phonePhotos
 	archive            *phoneArchive
 	linkKey            cipher.AEAD
 	mu                 sync.Mutex
@@ -286,6 +287,8 @@ func (m *mailbox) workerCommand(in input) dict {
 	now := time.Now()
 	var conflicts []string
 	switch op {
+	case "phone.photoQuery", "phone.photoRead", "phone.photoCancel":
+		return m.photoCommand(in)
 	case "phone.relaySend":
 		if !m.queueReply(in) {
 			return unavailable
@@ -460,6 +463,7 @@ func (m *mailbox) workerCommand(in input) dict {
 		}
 	}
 	m.relayStatus(response)
+	m.photoStatus(response)
 	if now.Before(m.offer.expires) && m.user == nil {
 		response["offer"] = dict{"id": m.offer.id, "name": m.offer.name, "ticket": m.offer.ticket}
 	} else {
@@ -593,7 +597,7 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 		switch r.URL.Path {
 		case "/pull":
 			w.WriteHeader(204)
-		case "/snapshot", "/snapshot-stop", "/snapshot-enable", "/archive", "/archive-progress", "/personal", "/reset-ack", "/relay-pull", "/relay-result", "/relay-stop":
+		case "/snapshot", "/snapshot-stop", "/snapshot-enable", "/archive", "/archive-progress", "/personal", "/reset-ack", "/relay-pull", "/relay-result", "/relay-stop", "/photo-pull", "/photo-result", "/photo-stop":
 			w.WriteHeader(http.StatusPreconditionFailed)
 		default:
 			deny()
@@ -601,6 +605,8 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 		return
 	}
 	switch r.URL.Path {
+	case "/photo-pull", "/photo-result", "/photo-stop":
+		m.photoRequest(w, r, digest)
 	case "/relay-pull", "/relay-result", "/relay-stop":
 		m.relayRequest(w, r, digest)
 	case "/snapshot", "/snapshot-stop", "/snapshot-enable":

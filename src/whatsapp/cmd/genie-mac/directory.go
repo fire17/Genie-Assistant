@@ -250,6 +250,7 @@ func (m *mailbox) cancelInvitation() {
 }
 func (m *mailbox) clearPrimary() {
 	m.relay.clear()
+	m.photos.clear()
 	m.resetLease = ""
 	m.pairedAt = time.Time{}
 	m.snapshot = inboxSnapshot{}
