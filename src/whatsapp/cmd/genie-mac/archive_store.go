@@ -30,6 +30,7 @@ type archiveHeader struct {
 	Chat   archiveChat
 	Top    string
 	Latest int64
+	Head   *archiveBoundary `json:",omitempty"`
 }
 type phoneArchive struct {
 	db          *sql.DB
@@ -47,6 +48,7 @@ CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY, value BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS revisions (tag BLOB PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS pages (n INTEGER PRIMARY KEY, tag BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS chats (c BLOB PRIMARY KEY, gen INTEGER, body BLOB NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS heads (c BLOB PRIMARY KEY, body BLOB NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS messages (
  c BLOB NOT NULL, k BLOB NOT NULL, gen INTEGER, stamp BLOB NOT NULL, body BLOB NOT NULL,
  PRIMARY KEY(c,k)
@@ -192,6 +194,9 @@ func (a *phoneArchive) ingest(page *archivePage, raw []byte) int {
 		s.Reset, s.Append = page.Reset, page.Append
 		if !page.Append {
 			s.Epoch = snapshotID()
+			if _, err = tx.Exec("DELETE FROM heads"); err != nil {
+				return 503
+			}
 		}
 		if _, err = tx.Exec("DELETE FROM pages"); err != nil {
 			return 503
@@ -253,10 +258,12 @@ func (a *phoneArchive) ingest(page *archivePage, raw []byte) int {
 // A page can cover hundreds of chats. Prepare each statement only once.
 // The transaction owns these handles until commit or rollback.
 type archiveWriter struct {
+	tx                          *sql.Tx
 	fetch, save, insert, update *sql.Stmt
 }
 
 func prepareArchiveWriter(tx *sql.Tx) (w archiveWriter, err error) {
+	w.tx = tx
 	if w.fetch, err = tx.Prepare("SELECT gen,body FROM chats WHERE c=?"); err != nil {
 		return
 	}
@@ -288,6 +295,7 @@ func (a *phoneArchive) store(w archiveWriter, s *archiveState, chat archiveChat,
 	}
 	prior := h
 	topUpdated := false
+	overlap := false
 	messages := chat.Messages
 	chat.Messages = nil
 	chat.At = max(chat.At, h.Chat.At)
@@ -302,6 +310,7 @@ func (a *phoneArchive) store(w archiveWriter, s *archiveState, chat archiveChat,
 			return err
 		}
 		n, _ := result.RowsAffected()
+		overlap = overlap || n == 0
 		if a.order.id == chat.ID {
 			changes.posts = append(changes.posts, index)
 			changes.overlap = changes.overlap || n == 0
@@ -320,13 +329,19 @@ func (a *phoneArchive) store(w archiveWriter, s *archiveState, chat archiveChat,
 	}
 	chat.At = max(chat.At, h.Latest)
 	h.Chat = chat
-	if !topUpdated && samePreview(prior, h) {
+	if (s.Reset || s.Append) && prior.Top != "" && len(messages) > 0 {
+		if err = a.updateHead(w.tx, c, &h, messages, overlap); err != nil {
+			return err
+		}
+	}
+	if topUpdated || !samePreview(prior, h) {
+		if changes.headers == nil {
+			changes.headers = make(map[string]archiveHeader)
+		}
+		changes.headers[chat.ID] = h
+	} else if h.Head == prior.Head {
 		return nil
 	}
-	if changes.headers == nil {
-		changes.headers = make(map[string]archiveHeader)
-	}
-	changes.headers[chat.ID] = h
 	_, err = w.save.Exec(c, s.Generation, a.encode("chat"+string(c), h))
 	return err
 }

@@ -150,7 +150,14 @@ func (a *phoneArchive) orderedPosts(c []byte, id string) ([]postIndex, error) {
 	if a.order.id == id {
 		return a.order.posts, nil
 	}
-	rows, err := a.db.Query("SELECT k,stamp FROM messages WHERE c=?", c)
+	posts, err := a.loadOrder(a.db, c)
+	if err == nil {
+		a.order = threadOrder{id, posts}
+	}
+	return posts, err
+}
+func (a *phoneArchive) loadOrder(q archiveQuery, c []byte) ([]postIndex, error) {
+	rows, err := q.Query("SELECT k,stamp FROM messages WHERE c=?", c)
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +181,6 @@ func (a *phoneArchive) orderedPosts(c []byte, id string) ([]postIndex, error) {
 		return nil, err
 	}
 	slices.SortFunc(posts, comparePosts)
-	a.order = threadOrder{id, posts}
 	return posts, nil
 }
 
@@ -191,7 +197,7 @@ func (a *phoneArchive) thread(batch *archiveResult, id, before string) error {
 	if err := a.decode("chat"+string(c), raw, &h); err != nil {
 		return err
 	}
-	posts, err := a.orderedPosts(c, id)
+	posts, err := a.threadOrder(c, &h, before)
 	if err != nil {
 		return err
 	}

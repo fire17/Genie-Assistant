@@ -5316,10 +5316,10 @@
             {
               "id": "R-MAC-HISTORY-CATCHUP",
               "request": "Show recent conversations first on Mac while older history fills in. Keep new arrivals visible without duplicates, preserve scroll position and allow paging before the catch-up finishes.",
-              "progress": 85,
+              "progress": 88,
               "quality": "test",
               "priority": 0,
-              "note": "The Mac accepts interleaved WhatsApp chat pages, reuses prepared queries and updates visible indexes after each commit. A separate list revision keeps page offsets valid during older-only updates. A local benchmark with 1,200 chats and 4,000 messages in the open thread checks a page plus its visible reads. Device timings, cold start on large archives and full live catch-up remain to verify."
+              "note": "Committed interleaved WhatsApp pages update visible indexes. Stable list revisions preserve paging during older-only updates. Deep chats use a bounded encrypted index of recent positions, with authenticated history fallback. Tests cover migration, restart, damaged index, timestamp ties, update overlap, full paging and reset. Local benchmarks exercise 1,200 chats and opening a 20,000-message room. End-to-end device timings and live catch-up remain to verify."
             },
             {
               "id": "R-MAC-START-OVER",
