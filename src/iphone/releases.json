@@ -1,5 +1,13 @@
 [
   {
+    "version": 22,
+    "title": {"he":"תצוגה מלאה כבר בפתיחה","en":"Full height from launch"},
+    "changes": {
+      "he":["ג׳יני בודקת את גובה המסך בפתיחה מהאייקון באייפון כדי להצמיד את הלשוניות לתחתית גם בלי לסובב את המכשיר."],
+      "en":["Genie checks the screen height when opened from the iPhone Home Screen so the tabs sit at the bottom without rotating your phone."]
+    }
+  },
+  {
     "version": 21,
     "title": {"he":"מחליקים בין הערוצים","en":"Swipe through your channels"},
     "changes": {

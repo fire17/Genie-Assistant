@@ -41,7 +41,7 @@ function build(page){
  fs.mkdirSync(dir,{recursive:true});
  const index=`<!doctype html>
 <html lang="en" data-iphone="install"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#15233a"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 ${meta}
@@ -92,6 +92,7 @@ ${meta}
  // Limit the Telegram SDK to its five production data centers.
  const telegramSockets=['pluto','venus','aurora','vesta','flora'].map(dc=>'wss://'+dc+'.web.telegram.org').join(' ');
  patch("connect-src https://api.open-meteo.com","connect-src blob: https://raw.githubusercontent.com/fire17/Genie-Assistant/genie-release-media/v1/ wss://web.whatsapp.com "+telegramSockets+" https://gmail.googleapis.com https://www.googleapis.com https://api.open-meteo.com");
+ patch('content="width=device-width,initial-scale=1,viewport-fit=cover"','content="width=device-width,height=device-height,initial-scale=1,viewport-fit=cover"');
  patch('<meta name="theme-color" content="#0d0d17">','<meta name="theme-color" content="#15233a">');
  app=app.replace(/<title>.*?<\/title>/,()=>meta).replace('<link rel="icon" href="data:,">','');
  patch('</style>',[src('chats.css'),src('people.css'),src('permissions.css'),src('wa-push.css'),src('workspace/workspace.css'),src('google/access.css'),src('direct.css'),src('mobile.css'),src('updates.css'),src('desktop.css'),src('welcome.css'),src('install.css'),'</style>'].join('\n'));

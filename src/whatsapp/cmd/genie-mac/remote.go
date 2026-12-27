@@ -53,7 +53,7 @@ func (m *mailbox) remote(in input) dict {
 			return denied
 		}
 		fallthrough
-	case "pull", "unlink", "request", "options":
+	case "pull", "unlink", "request", "options", "snapshot-stop":
 		if len(in.Bytes) != 0 {
 			return denied
 		}
@@ -71,6 +71,10 @@ func (m *mailbox) remote(in input) dict {
 		}
 	case "sync", "inbox":
 		if len(in.Bytes) > maxSettings {
+			return denied
+		}
+	case "snapshot":
+		if len(in.Bytes) > maxSnapshot {
 			return denied
 		}
 	case "push":

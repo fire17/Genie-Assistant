@@ -5,7 +5,7 @@ body main #stage{display:block!important;border-radius:0!important;box-shadow:no
 /* Fill the installed viewport, including the iOS home-indicator area.
    Apply safe insets to interactive controls once, never to the canvas. */
 @supports(height:100dvh){
- html,body,body main,body main #stage{height:100dvh!important}
+ html,body,body main,body main #stage{height:var(--iphone-home-height,100dvh)!important}
  .iphoneInsets{min-height:100dvh}
 }
 html:not([data-genie-install]) body main #stage{

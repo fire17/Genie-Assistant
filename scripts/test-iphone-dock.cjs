@@ -2,6 +2,37 @@
 const assert=require('node:assert/strict');
 const {chromium,webkit}=require('playwright-core');
 const {routeApp}=require('./test-iphone-chats.cjs');
+// Start with a status-bar-short visual viewport before any app JS runs.
+// There is no resize or physical rotation to fix the first portrait frame.
+async function cold(browser,root){
+ const p=await browser.newPage({viewport:{width:393,height:852},locale:root?'he-IL':'en-US',
+  isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce'});
+ p.setDefaultTimeout(5000);
+ await routeApp(p);
+ const css=require('node:fs').readFileSync(require('node:path').join(__dirname,'../docs/iphone/app.css'),'utf8');
+ await p.route('https://test.invalid/iphone/app.css',r=>r.fulfill({contentType:'text/css',
+  body:css+'\n.iphoneInsets{padding:59px 0 34px}'}));
+ await p.addInitScript(()=>{
+  Object.defineProperty(navigator,'standalone',{value:true});
+  Object.defineProperty(screen,'width',{value:393});
+  Object.defineProperty(screen,'height',{value:852});
+  Object.defineProperty(visualViewport,'height',{value:793,configurable:true});
+  localStorage.setItem('genie.iphone.welcome.v1','1')
+ });
+ await p.goto('https://test.invalid/'+(root?'':'iphone/app.html'));
+ await p.locator('.iphoneWelcome').waitFor();
+ const measure=()=>p.evaluate(()=>[...document.querySelectorAll('#appDock [data-dock]')].map(b=>{
+  const r=b.getBoundingClientRect();
+  return b.contains(document.elementFromPoint(r.x+r.width/2,r.bottom-4))?Math.round(852-r.bottom):null
+ }));
+ const first=await measure();
+ assert.deepEqual(first,[18,18,18,18],'cold portrait before any resize');
+ await p.evaluate(()=>{delete visualViewport.height});
+ await p.setViewportSize({width:852,height:393});await p.locator('#stage.landscape').waitFor();
+ await p.setViewportSize({width:393,height:852});await p.locator('#stage:not(.landscape)').waitFor();
+ assert.deepEqual(await measure(),first,'rotation should not be needed to place tabs');
+ await p.close()
+}
 async function run(browser,locale){
  const p=await browser.newPage({viewport:{width:390,height:844},locale,isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce'});
  p.setDefaultTimeout(4600);
@@ -61,10 +92,13 @@ async function run(browser,locale){
  await check({h:797});
  await check({h:797,banner:true,event:'visibilitychange'});
  await check({h:763,top:47,bottom:34,banner:true});
- await check({h:844,visible:797,event:'focus'});
+ await check({h:844,visible:781,event:'focus'});
  await check({h:844,top:0,bottom:0});
  await check({h:844,top:47,bottom:34});
  await p.locator('#searchBox').focus();
+ // A focused control can have an input accessory the same height as
+ // the status bar. Respect that obstruction while editing.
+ await check({h:844,visible:797,event:'focus'});
  await p.evaluate(()=>{
   Object.defineProperty(visualViewport,'height',{value:468,configurable:true});
   visualViewport.dispatchEvent(new Event('resize'));
@@ -79,6 +113,11 @@ async function run(browser,locale){
 }
 (async()=>{
  const b=process.env.GENIE_TEST_WEBKIT==='1'?await webkit.launch():await chromium.launch({channel:'chrome'});
- try{for(const locale of ['en-US','he-IL'])await run(b,locale)}finally{await b.close()}
+ try{
+  for(const locale of ['en-US','he-IL']){
+   await cold(b,locale==='he-IL');
+   await run(b,locale)
+  }
+ }finally{await b.close()}
  console.log('Home Screen tab label visibility, safe edges and return from background passed')
 })().catch(error=>{console.error(error);process.exitCode=1})

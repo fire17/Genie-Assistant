@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-27 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 173/574 done · 87% complete · 280/567 good or verified
+**Current work** · 173/575 done · 87% complete · 280/568 good or verified
 
 **Future scope** · 18 requests
 
@@ -1067,8 +1067,8 @@ Rank 2 · P0 · 1/27 done · 83% complete · 7/27 good or verified
   - Two isolated browser profiles exercised both directions over a simulated byte stream. Tests cover file integrity, a synthetic voice player, interrupted delivery, retry, mixed versions, search and clearing stored files. Verify real iPhone capture and media over live relays. Transfers require two updated web clients and support up to 16 MB per file.
 - [ ] **R448 · P1 · #25 · 99% · Verified** — Make Genie Chat on the web comfortable on PCs with a live conversation list beside the open chat, proportionate reading and writing areas, and desktop keyboard and pointer controls in both directions.
   - Chrome and WebKit exercised the open desktop thread alongside changing unread counts, message previews and typing indicators. A failed read recovered without replacing a history node, shifting scroll or losing draft focus. Both writing directions and 900–1920 px layouts checked. Verify additional desktop zoom levels.
-- [ ] **R449 · P0 · #5 · 96% · Needs testing** — Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens. Fill the bottom edge on iPhone in the browser and from the Home Screen, including after rotation and reopening. Keep the portrait margin below the tabs compact independently of the message editor and home gesture.
-  - Web 20 reduces the portrait tab margin from 36 to 18 CSS pixels at 393 × 852 with a 34px bottom inset. The editor keeps the full inset. Checks cover all four hit targets, a short root, a shorter window, rotation, keyboard changes and updates in both directions. Verify home gestures and resume on physical iPhones.
+- [ ] **R449 · P0 · #5 · 96% · Needs testing** — Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens. Fill the bottom edge on iPhone in the browser and from the Home Screen. Place the portrait tabs at the same compact height on first launch, after rotation and after reopening, independently of the message editor and home gesture.
+  - Web 22 handles a status-bar-short viewport on cold portrait launch and rechecks after startup. At 393 × 852, WebKit and Chrome found all four tabs 18 CSS pixels from the bottom before and after rotation. The editor keeps its full inset. Checks include genuinely shorter windows, keyboard changes, updates and both web entry points. Verify cold launch and resume on physical iPhones.
 - [ ] **R450 · P2 · #27 · 95% · Verified** — Show a branded link preview with a clear image, title and short description when sharing the Genie web app on WhatsApp.
   - The root and both older entry pages share the static Open Graph card. Checked the 1200 × 630 JPEG and page metadata size. Confirm final rendering in WhatsApp on a phone.
 - [ ] **R451 · P1 · #26 · 98% · Verified** — Use a desktop layout with a search field and conversation list above a horizontal navigation bar, and a full-height conversation with a fixed header and composer beside it.
@@ -1459,7 +1459,7 @@ Rank 6 · P2 · 0/2 done · 0% complete · Unrated
 
 ## Native Genie for Mac and paired devices
 
-Rank 14 · P0 · 0/16 done · 48% complete · 0/16 good or verified
+Rank 14 · P0 · 0/17 done · 50% complete · 0/17 good or verified
 
 ### Independent Mac experience
 
@@ -1500,7 +1500,7 @@ Rank 4 · P1 · 0/2 done · 34% complete · 0/2 good or verified
 
 ### My connections and independent devices
 
-Rank 2 · P0 · 0/5 done · 70% complete · 0/5 good or verified
+Rank 2 · P0 · 0/6 done · 73% complete · 0/6 good or verified
 
 - [ ] **R-CONNECTION-ROSTER · P1 · #2 · 68% · Needs testing** — Show the same My connections dashboard from Android, iPhone and Mac. Support multiple phones of each kind and multiple Macs. Distinguish a linked device from a usable service and identify the current device and account.
   - The Mac hosts a bounded device list with explicit approval and per-device removal. Android and web clients can display several Mac rosters, grouped by device or service. Offline entries keep report time and available account aliases. A shared multi-Mac account registry, detailed account selection and full provider coverage are pending.
@@ -1512,3 +1512,5 @@ Rank 2 · P0 · 0/5 done · 70% complete · 0/5 good or verified
   - The Mac retains its approved internet endpoint through offline launch and backs off failed LAN binds. Tests verified a dormant link returning without a new QR or expanded grants. First-device settings and independent service sessions are supported. Long disconnections, content replication, conflict handling and remote SIM operations need further work.
 - [ ] **R-CONNECTION-NETWORK · P0 · #1 · 91% · Needs testing** — Pair across networks without a Wi-Fi password. Keep any future Wi-Fi sharing separate and off by default.
   - LAN and relayed protocols use their own device keys. Wi-Fi credentials are neither collected nor exchanged. Browser scope is restricted to service status. Local transport checks passed. Confirm over separate physical networks.
+- [ ] **R-MAC-SNAPSHOT-WIRE · P1 · #6 · 89% · Needs testing** — Receive a read-only phone inbox on the Mac over a trusted local or internet link. Bind access to the approved primary Android device and stop sharing on request or removal.
+  - The Mac worker accepts recent WhatsApp text from the primary phone after a separate grant. Synthetic checks covered both transports, restart, strict replacement limits, secondary devices, expired permissions and revocation during upload. Only the grant persists in the worker. Confirm encrypted offline viewing and synchronization on paired hardware. Other sources and full history remain open.

@@ -109,6 +109,9 @@ func (p *pairing) migrate() bool {
 			return false
 		}
 	}
+	if p.SnapshotGrant != "" && (!deviceID.MatchString(p.SnapshotGrant) || p.androidID() == "") {
+		return false
+	}
 	if p.DeviceHash == "" {
 		return p.Account == "" && !p.Organize
 	}
@@ -168,6 +171,10 @@ func (m *mailbox) directory(w http.ResponseWriter, r *http.Request, digest strin
 		w.WriteHeader(400)
 		return
 	}
+	if p.SnapshotGrant != "" && digest == p.DeviceHash && d.Kind != "android" {
+		w.WriteHeader(409)
+		return
+	}
 	if d.ID == m.host.ID || cur.Published && (d.ID != cur.Summary.ID || d.Kind != cur.Summary.Kind) ||
 		p.byID(d.ID) >= 0 && p.byID(d.ID) != i {
 		w.WriteHeader(409)
@@ -213,6 +220,7 @@ func (m *mailbox) cancelInvitation() {
 	m.until = time.Time{}
 }
 func (m *mailbox) clearPrimary() {
+	m.snapshot = inboxSnapshot{}
 	m.lastSeen = time.Time{}
 	m.lastSync = 0
 	m.incoming, m.outgoing = photo{}, photo{}
@@ -251,6 +259,9 @@ func (m *mailbox) changeMember(id string, promote bool) bool {
 		if primary {
 			p.DeviceHash, p.Name, p.Account, p.Organize = "", "", "", false
 		}
+	}
+	if primary || promote {
+		p.SnapshotGrant = ""
 	}
 	if m.save(p) != nil {
 		return false

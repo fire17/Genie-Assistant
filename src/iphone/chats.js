@@ -227,9 +227,9 @@ window.genieIphone=(()=>{
    const threshold=Math.max(55,top+bottom+1);
    let screenHeight=viewportHeight,fullPhone=false;
    const installed=fixed&&!wide&&window.genieInstall.standalone();
+   const editing=document.activeElement?.matches('textarea:read-write,input:read-write,[contenteditable=true]');
    if(installed){
     const full=screen.width===innerWidth?screen.height:screen.height===innerWidth?screen.width:0;
-    const editing=document.activeElement?.matches('textarea:read-write,input:read-write,[contenteditable=true]');
     // Only infer a resized keyboard on a full-width phone. A short iPad
     // window may be intentional. Ignore stale portrait heights on rotation.
     fullPhone=full>0&&Math.min(innerWidth,full)<500&&(editing||full-viewportHeight<=threshold);
@@ -243,15 +243,25 @@ window.genieIphone=(()=>{
    // Measure the fixed origin independently of the stage's previous offset.
    const pan=typing?Math.max(0,Math.min(v.offsetTop,screenHeight-v.height)):0;
    const y=pan-(fixed?.top||0);
-   const layout=fixed&&!wide?Math.min(screenHeight,document.documentElement.clientHeight||screenHeight):screenHeight;
+   // Size the root and the stage together before checking the touch surface.
+   const root=document.documentElement,homeHeight=fullPhone?screenHeight+'px':'';
+   if(root.style.getPropertyValue('--iphone-home-height')!==homeHeight)
+    root.style.setProperty('--iphone-home-height',homeHeight);
+   const layout=fixed&&!wide?Math.min(screenHeight,root.clientHeight||screenHeight):screenHeight;
    const visible=fixed&&!wide&&screenHeight===viewportHeight&&v.height>0?v.height+v.offsetTop:layout;
+   // A cold portrait launch can exclude exactly the status bar from
+   // visualViewport even with a full height layout. Rotation removes
+   // this discrepancy. Do not treat a keyboard or overlay the same way.
+   const statusGap=fullPhone&&!landscape&&!editing&&!typing&&top>0&&
+    Math.abs(v.offsetTop)<1&&Math.abs(screenHeight-visible-top)<=1;
    // On Home Screen the root can report the screen minus the status bar
    // even when fixed controls reach the bottom. Keep genuinely short
    // windows inside their touch surface.
    function usableEdge(inset){
     if(typing)return v.height;
-    if(!fullPhone||layout===screenHeight||screenHeight-layout>threshold)return Math.min(layout-inset,visible);
     const limit=screenHeight-inset;
+    if(statusGap&&document.elementFromPoint(innerWidth/2,limit-1))return limit;
+    if(!fullPhone||layout===screenHeight||screenHeight-layout>threshold)return Math.min(layout-inset,visible);
     const reachable=layout>=limit||document.elementFromPoint(innerWidth/2,limit-1);
     return Math.min(reachable?limit:layout,visible<layout?visible:limit)
    }
@@ -299,7 +309,12 @@ window.genieIphone=(()=>{
   document.addEventListener('visibilitychange',refit);
   const insets=new ResizeObserver(schedule);
   insets.observe(probe);
-  fit()
+  fit();
+  // Startup metrics may settle after pageshow without a resize event.
+  if(ios&&window.genieInstall.standalone()){
+   refit();
+   setTimeout(schedule,1400)
+  }
  }
  function start(){
   if(started)return;

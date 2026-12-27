@@ -3697,11 +3697,11 @@
             },
             {
               "id": "R449",
-              "request": "Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens. Fill the bottom edge on iPhone in the browser and from the Home Screen, including after rotation and reopening. Keep the portrait margin below the tabs compact independently of the message editor and home gesture.",
+              "request": "Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens. Fill the bottom edge on iPhone in the browser and from the Home Screen. Place the portrait tabs at the same compact height on first launch, after rotation and after reopening, independently of the message editor and home gesture.",
               "progress": 96,
               "quality": "test",
               "priority": 0,
-              "note": "Web 20 reduces the portrait tab margin from 36 to 18 CSS pixels at 393 × 852 with a 34px bottom inset. The editor keeps the full inset. Checks cover all four hit targets, a short root, a shorter window, rotation, keyboard changes and updates in both directions. Verify home gestures and resume on physical iPhones."
+              "note": "Web 22 handles a status-bar-short viewport on cold portrait launch and rechecks after startup. At 393 × 852, WebKit and Chrome found all four tabs 18 CSS pixels from the bottom before and after rotation. The editor keeps its full inset. Checks include genuinely shorter windows, keyboard changes, updates and both web entry points. Verify cold launch and resume on physical iPhones."
             },
             {
               "id": "R450",
@@ -5200,6 +5200,14 @@
               "quality": "test",
               "priority": 0,
               "note": "LAN and relayed protocols use their own device keys. Wi-Fi credentials are neither collected nor exchanged. Browser scope is restricted to service status. Local transport checks passed. Confirm over separate physical networks."
+            },
+            {
+              "id": "R-MAC-SNAPSHOT-WIRE",
+              "request": "Receive a read-only phone inbox on the Mac over a trusted local or internet link. Bind access to the approved primary Android device and stop sharing on request or removal.",
+              "progress": 89,
+              "quality": "test",
+              "priority": 1,
+              "note": "The Mac worker accepts recent WhatsApp text from the primary phone after a separate grant. Synthetic checks covered both transports, restart, strict replacement limits, secondary devices, expired permissions and revocation during upload. Only the grant persists in the worker. Confirm encrypted offline viewing and synchronization on paired hardware. Other sources and full history remain open."
             }
           ]
         }
