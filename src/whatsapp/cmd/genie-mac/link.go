@@ -44,6 +44,7 @@ var unavailable = dict{"error": "unavailable"}
 
 type pairing struct {
 	Members                            []member
+	ResetLink                          string `json:",omitempty"`
 	SnapshotGrant                      string `json:",omitempty"`
 	SnapshotBlocked                    bool   `json:",omitempty"`
 	ArchiveKey                         []byte `json:",omitempty"`
@@ -64,6 +65,7 @@ type mailbox struct {
 	offer              identityOffer
 	personal           personalApproval
 	grantEpoch         uint64
+	resetLease         string
 	snapshot           inboxSnapshot
 	archive            *phoneArchive
 	linkKey            cipher.AEAD
@@ -284,6 +286,10 @@ func (m *mailbox) command(op, id string, data []byte) dict {
 	now := time.Now()
 	var conflicts []string
 	switch op {
+	case "phone.resetLink":
+		if !m.resetPrimary(id, string(data)) {
+			return unavailable
+		}
 	case "phone.snapshotOn":
 		if id == "" || id != m.state.androidID() || !m.allowSnapshot(true, false) {
 			return unavailable
@@ -389,14 +395,14 @@ func (m *mailbox) command(op, id string, data []byte) dict {
 		if e := os.Remove(m.file); e != nil && !os.IsNotExist(e) {
 			return unavailable
 		}
-		m.closeArchive(true)
+		m.discardArchive()
 		m.stop()
 	case "phone.retry":
 		if !m.state.Internet && m.state.linked() && m.server == nil && m.listen() != nil {
 			return unavailable
 		}
 	case "phone.send":
-		if (m.server == nil && !m.state.Internet) || m.state.DeviceHash == "" || !validJPEG(data) {
+		if m.state.ResetLink != "" || (m.server == nil && !m.state.Internet) || m.state.DeviceHash == "" || !validJPEG(data) {
 			return unavailable
 		}
 		if now.Before(m.outgoing.expires) {
@@ -418,6 +424,11 @@ func (m *mailbox) command(op, id string, data []byte) dict {
 		m.incoming = photo{}
 	}
 	response := dict{"organize": m.shared() && m.state.Organize, "internet": m.state.Internet, "genieProfile": m.user, "conflicts": conflicts, "sharing": m.shared(), "lastSync": m.lastSync, "paired": m.state.linked(), "hasPrimary": m.state.DeviceHash != "", "adding": m.state.linked() && now.Before(m.until), "devices": m.roster(true), "profile": m.state.Name, "active": m.server != nil || m.state.Internet, "online": now.Sub(m.lastSeen) < 25*time.Second, "code": m.code, "approved": m.approved, "incoming": m.incoming.id, "queued": m.outgoing.id != ""}
+	response["resetPending"] = m.state.ResetLink != ""
+	response["resetSupported"] = m.resetLease != ""
+	if m.resetLease != "" {
+		response["resetLease"] = m.resetLease
+	}
 	response["personalReady"] = m.personalReady(now)
 	response["personalPending"] = m.personalPending(now)
 	response["snapshotBlocked"] = m.state.SnapshotBlocked
@@ -561,6 +572,10 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 		}
 		return
 	}
+	if primary && m.state.ResetLink != "" && r.URL.Path != "/directory" && r.URL.Path != "/unlink" && r.URL.Path != "/reset-ack" {
+		w.WriteHeader(http.StatusPreconditionFailed)
+		return
+	}
 	if primary {
 		m.lastSeen = time.Now()
 	}
@@ -586,7 +601,7 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 		switch r.URL.Path {
 		case "/pull":
 			w.WriteHeader(204)
-		case "/snapshot", "/snapshot-stop", "/snapshot-enable", "/archive", "/archive-progress", "/personal":
+		case "/snapshot", "/snapshot-stop", "/snapshot-enable", "/archive", "/archive-progress", "/personal", "/reset-ack":
 			w.WriteHeader(http.StatusPreconditionFailed)
 		default:
 			deny()
@@ -598,6 +613,8 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 		m.syncSnapshot(w, r, digest)
 	case "/archive", "/archive-progress":
 		m.syncArchive(w, r, digest)
+	case "/reset-ack":
+		m.finishReset(w, r, digest)
 	case "/personal":
 		m.acceptPersonal(w, r, digest)
 	case "/offer":
@@ -615,10 +632,11 @@ func (m *mailbox) exchange(w http.ResponseWriter, r *http.Request, digest string
 	case "/sync", "/inbox":
 		m.syncAccount(w, r, digest)
 	case "/push":
+		epoch := m.grantEpoch
 		m.mu.Unlock()
 		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPhoto))
 		m.mu.Lock()
-		if err != nil || m.state.DeviceHash != digest || !validJPEG(data) {
+		if err != nil || epoch != m.grantEpoch || m.state.DeviceHash != digest || !validJPEG(data) {
 			deny()
 			return
 		}

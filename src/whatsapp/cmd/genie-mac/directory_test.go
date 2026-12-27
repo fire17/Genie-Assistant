@@ -41,7 +41,7 @@ func TestDirectoryEnrollment(t *testing.T) {
 		}
 	}
 	body := func(id, kind, name string) string {
-		r := report{id[:32], kind, name, []service{{"whatsapp", "active", "Work"}, {"sms", "dependent", ""}}}
+		r := report{id[:32], kind, name, []service{{"whatsapp", "active", "Work"}, {"sms", "dependent", ""}}, false}
 		raw, _ := json.Marshal(r)
 		return string(raw)
 	}

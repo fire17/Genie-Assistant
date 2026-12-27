@@ -222,7 +222,7 @@ func (m *mailbox) create(data []byte) bool {
 	return m.commit(account{hex.EncodeToString(id[:]), 1, map[string]string{"name": string(data)}, map[string]uint64{"name": 1}})
 }
 func (m *mailbox) grant(id string) bool {
-	if m.user == nil || m.state.DeviceHash == "" || id != "" && id != m.user.ID {
+	if m.user == nil || m.state.ResetLink != "" || m.state.DeviceHash == "" || id != "" && id != m.user.ID {
 		return false
 	}
 	s := m.state

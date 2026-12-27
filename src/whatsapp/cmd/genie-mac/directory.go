@@ -28,10 +28,11 @@ type service struct {
 	Account string `json:"account,omitempty"`
 }
 type report struct {
-	ID       string    `json:"id"`
-	Kind     string    `json:"kind"`
-	Name     string    `json:"name"`
-	Services []service `json:"services"`
+	ID             string    `json:"id"`
+	Kind           string    `json:"kind"`
+	Name           string    `json:"name"`
+	Services       []service `json:"services"`
+	ResetSupported bool      `json:"resetSupported,omitempty"`
 }
 type directoryRow struct {
 	report
@@ -115,6 +116,9 @@ func (p *pairing) migrate() bool {
 	if p.SnapshotGrant != "" && (!deviceID.MatchString(p.SnapshotGrant) || p.androidID() == "" || p.SnapshotBlocked) {
 		return false
 	}
+	if p.ResetLink != "" && (!deviceID.MatchString(p.ResetLink) || p.androidID() == "" || p.SnapshotGrant != "" || !p.SnapshotBlocked || p.Account != "" || p.Organize) {
+		return false
+	}
 	if p.DeviceHash == "" {
 		return p.Account == "" && !p.Organize
 	}
@@ -135,7 +139,7 @@ func (m *mailbox) roster(local bool) []directoryRow {
 }
 func (m *mailbox) registerHost(raw []byte) bool {
 	d, ok := parseReport(raw)
-	if !ok || d.Kind != "mac" || m.state.byID(d.ID) >= 0 || m.host.ID != "" && m.host.ID != d.ID {
+	if !ok || d.ResetSupported || d.Kind != "mac" || m.state.byID(d.ID) >= 0 || m.host.ID != "" && m.host.ID != d.ID {
 		return false
 	}
 	m.host = d
@@ -160,6 +164,12 @@ func (m *mailbox) directory(w http.ResponseWriter, r *http.Request, digest strin
 	d, ok := parseReport(raw)
 	m.mu.Lock()
 	i := m.state.position(digest)
+	if i >= 0 && epoch != m.grantEpoch && m.state.DeviceHash == digest && m.state.ResetLink != "" {
+		// A reset arrived while reading this still-authenticated report.
+		// Prompt a fresh report rather than reporting the peer revoked.
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
 	if i < 0 || epoch != m.grantEpoch {
 		w.WriteHeader(403)
 		return
@@ -183,6 +193,8 @@ func (m *mailbox) directory(w http.ResponseWriter, r *http.Request, digest strin
 		w.WriteHeader(409)
 		return
 	}
+	supportsReset := d.ResetSupported && d.Kind == "android" && !cur.Browser
+	d.ResetSupported = false // Never persist capabilities or echo them to other devices.
 	now := time.Now().UnixMilli()
 	// Refresh presence in memory. Checkpoint on actual changes and at most once
 	// per five minutes for an unchanged device, not on every heartbeat.
@@ -199,7 +211,18 @@ func (m *mailbox) directory(w http.ResponseWriter, r *http.Request, digest strin
 	}
 	m.state = p
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(dict{"devices": m.roster(false)})
+	out := dict{"devices": m.roster(false)}
+	if digest == p.DeviceHash {
+		switch {
+		case !supportsReset:
+			m.resetLease = ""
+		case p.ResetLink != "":
+			out["resetLink"] = p.ResetLink
+		case m.resetLease == "":
+			m.resetLease = snapshotID()
+		}
+	}
+	json.NewEncoder(w).Encode(out)
 }
 func (m *mailbox) invite() dict {
 	if !m.state.linked() || len(m.state.Members) >= maxMembers {
@@ -224,6 +247,7 @@ func (m *mailbox) cancelInvitation() {
 	m.until = time.Time{}
 }
 func (m *mailbox) clearPrimary() {
+	m.resetLease = ""
 	m.snapshot = inboxSnapshot{}
 	m.personal = personalApproval{}
 	m.lastSeen = time.Time{}
@@ -252,7 +276,7 @@ func (m *mailbox) changeMember(id string, promote bool) bool {
 		if e := os.Remove(m.file); e != nil && !os.IsNotExist(e) {
 			return false
 		}
-		m.closeArchive(true)
+		m.discardArchive()
 		srv := m.server
 		m.server = nil
 		m.stop()
@@ -267,13 +291,14 @@ func (m *mailbox) changeMember(id string, promote bool) bool {
 		}
 	}
 	if primary || promote {
+		p.ResetLink = ""
 		p.resetSnapshot()
 	}
 	if m.save(p) != nil {
 		return false
 	}
 	if primary || promote {
-		m.closeArchive(true)
+		m.discardArchive()
 	}
 	m.state = p
 	m.grantEpoch++

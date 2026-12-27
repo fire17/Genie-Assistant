@@ -57,6 +57,10 @@ func (m *mailbox) remote(in input) dict {
 		if len(in.Bytes) != 0 {
 			return denied
 		}
+	case "reset-ack":
+		if !deviceID.Match(in.Bytes) {
+			return denied
+		}
 	case "directory":
 		if len(in.Bytes) > maxReport {
 			return denied
