@@ -3721,11 +3721,11 @@
             },
             {
               "id": "R-IOS-DEV-VIEW",
-              "request": "Support an opt-in, time-limited iPhone development session with a trusted computer. Observe live dock interaction, scroll, transitions and errors. Allow viewing real pixels with separate user approval and clearly distinguish diagnostics from images.",
-              "progress": 92,
+              "request": "Support an opt-in, time-limited iPhone development session with a trusted computer. Observe live dock interaction, scroll, transitions and errors. Let the owner choose a lower crop or the entire screen and opt into live microphone audio separately, including without images.",
+              "progress": 90,
               "quality": "good",
               "priority": 1,
-              "note": "Web 29 delivered a physical iPhone screen crop and tab diagnostics to the paired viewer. The feed distinguished an attached filter from a geometry failure. WebKit and Chrome checked peer mismatch, diagnostic isolation, crop and stop. Verify performance across varying connections and clearer disconnect reporting."
+              "note": "Web 29 delivered a physical iPhone crop and identified a geometry failure. Web 31 adds full frames and separate microphone consent. WebKit delivered a synthetic tone and full moving frames over the viewer transport. The receiver retains up to ten seconds of audio in memory until read. Verify both on a physical iPhone and assess interruptions."
             },
             {
               "id": "R-IOS-SHARE",

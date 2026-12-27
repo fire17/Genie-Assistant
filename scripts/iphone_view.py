@@ -8,6 +8,8 @@ import argparse
 import asyncio
 import base64
 import json
+import io
+import wave
 import os
 from pathlib import Path
 import secrets
@@ -16,17 +18,17 @@ import struct
 import sys
 import time
 
-ALPN = b"genie/iphone/view/1"
+ALPN = b"genie/iphone/view/2"
 LIMIT = 192 * 1024
 FIELDS = {
     "view": {"chat", "wishes", "projects", "calls", "other"},
     "look": {"liquid", "classic", "frosted", "unknown"},
     "event": {"start", "down", "drag", "up", "cancel", "switch", "scroll", "idle", "error", "resize"},
     "optics": {"on", "off", "unsupported", "contrast", "geometry", "failed", "covered"},
-    "source": {"metrics", "screen"},
+    "source": {"metrics", "screen", "full"},
 }
 NUMBERS = {"version", "width", "height", "scroll", "x", "y", "lens", "motion", "rim",
-           "focus", "lag", "seq", "ms", "dock", "display", "css", "standalone", "ratio"}
+           "focus", "lag", "seq", "ms", "dock", "display", "css", "standalone", "ratio","mic","pcm"}
 
 
 def parse(packet):
@@ -42,9 +44,13 @@ def parse(packet):
     for key in NUMBERS:
         if type(data[key]) is not int or not -10000 <= data[key] <= 100000000:
             raise ValueError()
+    n=data["pcm"]
+    if data["mic"] not in (0,1) or n < 0 or n % 6400 or n > min(len(image),64000*data["mic"]):
+        raise ValueError()
+    sound,image=image[:n],image[n:]
     if image and (data["source"] == "metrics" or not image.startswith(b"\xff\xd8") or not image.endswith(b"\xff\xd9")):
         raise ValueError()
-    return data, image
+    return data, image, sound
 
 
 async def read(reader):
@@ -66,7 +72,8 @@ async def listen(folder):
     state = {"phase": "waiting"}
     stopped = asyncio.Event()
     image = b""
-    last = last_image = 0
+    last = last_image = last_audio = 0
+    audio = bytearray()
     events = []
 
     async def client(reader, writer):
@@ -74,11 +81,20 @@ async def listen(folder):
             op = await asyncio.wait_for(reader.readexactly(1), 2)
             if op == b"x":
                 stopped.set()
+            elif op == b"a":
+                if audio and time.monotonic()-last_audio < 10:
+                    out=io.BytesIO()
+                    with wave.open(out,'wb') as wav:
+                        wav.setparams((1,2,16000,0,"NONE",""))
+                        wav.writeframes(audio)
+                    writer.write(out.getvalue())
+                audio.clear()
             elif op == b"f":
                 if time.monotonic() - last_image < 2:
                     writer.write(image)
             else:
-                msg = dict(state, recent=events[-12:], frame=bool(image) and time.monotonic() - last_image < 2)
+                msg = dict(state, recent=events[-12:], frame=bool(image) and time.monotonic() - last_image < 2,
+                           audio_ms=len(audio)//32)
                 if last:
                     msg["age_ms"] = int((time.monotonic() - last)*1000)
                 writer.write(json.dumps(msg).encode())
@@ -87,7 +103,7 @@ async def listen(folder):
             writer.close()
 
     async def receive():
-        nonlocal image, last, last_image
+        nonlocal image, last, last_image, last_audio
         while not stopped.is_set():
             incoming = await ep.accept_next()
             if not incoming:
@@ -99,8 +115,8 @@ async def listen(folder):
                     conn = await accepting.connect()
                     stream = await conn.accept_bi()
                     reader, sender = stream.recv(), stream.send()
-                    data, body = await read(reader)
-                    if data["event"] != "start" or data["seq"] != 0 or body:
+                    data, body, sound = await read(reader)
+                    if data["event"] != "start" or data["seq"] != 0 or body or sound:
                         raise ValueError()
                 state["phase"] = "live"
                 qr.unlink(missing_ok=True)
@@ -111,13 +127,19 @@ async def listen(folder):
                             events.append([data["ms"], data["event"], data["view"]])
                             del events[:-12]
                         last = time.monotonic()
+                        if last - last_audio >= 10:
+                            audio.clear()
+                        if sound:
+                            audio.extend(sound)
+                            del audio[:-320000]
+                            last_audio=last
                         if body:
                             image, last_image = body, last
                         elif last - last_image >= 2:
                             image = b""
                         await asyncio.wait_for(sender.write_all(b"\x01"), 3)
-                        data, body = await asyncio.wait_for(read(reader), 9)
-                        if data["seq"] <= state["seq"]:
+                        data, body, sound = await asyncio.wait_for(read(reader), 9)
+                        if data["seq"] <= state["seq"] or data['source']!=state['source'] or data['mic']!=state['mic']:
                             return
             except Exception:
                 pass
@@ -132,7 +154,7 @@ async def listen(folder):
         await asyncio.wait_for(ep.online(), 18)
         # Only the public transport address is displayed. No long-term device ID.
         address = str(ep.id())
-        qrcode.make("GD1:" + address).save(qr)
+        qrcode.make("GD2:" + address).save(qr)
         print("Ready. Match", address[-8:], "on iPhone.", flush=True)
         tasks = {asyncio.create_task(receive()), asyncio.create_task(stopped.wait())}
         try:
@@ -143,6 +165,7 @@ async def listen(folder):
             await asyncio.gather(*tasks, return_exceptions=True)
     finally:
         image = b""
+        audio.clear()
         state.clear()
         events.clear()
         server.close()
@@ -154,7 +177,7 @@ async def listen(folder):
 
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["listen", "status", "frame", "stop"])
+    parser.add_argument("action", choices=["listen", "status", "frame", "audio", "stop"])
     parser.add_argument("directory", type=Path)
     args = parser.parse_args()
     folder = args.directory
@@ -168,11 +191,11 @@ async def main():
         await listen(folder)
     else:
         reader, writer = await asyncio.open_unix_connection(str(folder / "view.sock"))
-        writer.write({"status": b"s", "frame": b"f", "stop": b"x"}[args.action])
+        writer.write({"status": b"s", "frame": b"f", "stop": b"x", "audio": b"a"}[args.action])
         await writer.drain()
         reply = await reader.read()
         writer.close()
-        if args.action == "frame":
+        if args.action in ("frame","audio"):
             if sys.stdout.isatty():
                 raise SystemExit("Send frames only to a private in-memory viewer.")
             sys.stdout.buffer.write(base64.b64encode(reply))

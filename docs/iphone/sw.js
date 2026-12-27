@@ -95,13 +95,14 @@ async function genieWaProvider(sub){
 // Only versioned public files. Never cache chat requests, invitations or recordings.
 const shell={
   "index.html": "d81f1b0ae18842be28ef251828978d27eef7454f3c2772942d83720accb8d5e6",
-  "app.html": "009c2770ee4a99073b89dc3df12392b0af0811fcbe083ce7b478ad6d87a40d83",
-  "app.css": "51575cba87bffea2862a76e8315c7c66bb8fc837ea28c13d6cf896f5d3179533",
+  "app.html": "0dfb91869fad7b7b865c16efd31ce0922b28d5f1d04eb3edd7941c1b2a787ae7",
+  "app.css": "db17718f89800a969da50977089a4166654ee39bc0bfa56314f8a4cfb283933c",
   "app.webmanifest": "e17aa4a4ea63d4d2fdc39fe8d1d824fdf59a393a435ca81434cc44079ba4cf2e",
   "icon-180.png": "f0e1943df7f368cd6b4fe8eec05fda03acd8e2dbe846f44833a5fce053f0a131",
   "icon-192.png": "e4255c7d4edeb2acdd2c6346a130d53a8104b1ca24a461881a71dc86575eed2f",
   "icon-512.png": "0f0d0ed49d0731b224f9f7020547393b5fbe8923d2553afa81f84acd23d2edf1",
   "irohman_web.js": "f16634ca1a76382657c702ddc570a25956dc8ac37de0d728a56333e117a01991",
+  "view-mic.js": "cee5dc78749644aae7c236cb02db045fab77e3030eccd99b8c686b62e5eacce2",
   "../device/irohman_web_bg.wasm": "36aeefb0a420420bc85c103bfcebc6592286dc5a30d9767eceee61525f7c1cc0"
 },optional={
   "wa/worker.js": "64d560e0f7a3540500b050dede769dead45a9049ddf97dd043ba23b83dea5211",
@@ -112,9 +113,9 @@ const shell={
   "qr-only.mjs": "df7fc34196a2374ff30fb821da442492eb6abc7bf3abed46c7311c7106943e8b",
   "telegram.js": "a66f66606ac98ae9e22cf8f5bdcee9d6770d0b9ff8f2ad16b98e66d6bd1836a7"
 };
-const prefix='genie-iphone-',cacheName=prefix+'44b13f0726abf45c5a55';
-const release=30;
-const page='8ba7be0e307c30e37593';
+const prefix='genie-iphone-',cacheName=prefix+'59bff3792215c6f50547';
+const release=31;
+const page='8805266e120f49cd0c89';
 const here=path=>new URL(path,self.registration.scope).href;
 const allow=new Map([...Object.keys(shell),...Object.keys(optional)].map(path=>[here(path),path]));
 // Keep large public connectors in their own content-addressed caches. A

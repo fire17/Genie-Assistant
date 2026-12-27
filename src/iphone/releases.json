@@ -1,5 +1,13 @@
 [
   {
+    "version": 31,
+    "title": {"he":"שיתוף לפיתוח עם מסך מלא וקול","en":"Full screen and microphone in Dev Mode"},
+    "changes": {
+      "he":["בתפריט ⋯ במצב פיתוח אפשר לבחור לשתף את כל המסך או את השליש התחתון. אפשר לצרף את המיקרופון גם בלי תמונה. יציאה לרקע או לחיצה על עצירה מסיימות את השיתוף."],
+      "en":["In ⋯ → Dev Mode, share the full screen or just the bottom third. Add your microphone with or without images. Tap Stop or leave Genie to end sharing."]
+    }
+  },
+  {
     "version": 30,
     "title": {"he":"הזכוכית נשארת בחזרה לתיבה","en":"Keep the lens when returning to chats"},
     "changes": {

@@ -22,3 +22,5 @@
  box-shadow:0 3px 15px #0005;white-space:pre;font:600 13px/20px -apple-system,system-ui,sans-serif;
  font-variant-numeric:tabular-nums;touch-action:manipulation
 }
+#iosView label{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
+#iosView label input{margin:0;width:21px;height:21px;flex:none;appearance:auto;accent-color:#9af5e5}

@@ -138,6 +138,7 @@ ${meta}
  const root=app.replace('data-iphone="app"','data-iphone="root"')
   .replaceAll('./irohman_web.js','./iphone/irohman_web.js')
   .replaceAll('./qr-only.mjs','./iphone/qr-only.mjs')
+  .replaceAll('./view-mic.js','./iphone/view-mic.js')
   .replaceAll('./icon-','./iphone/icon-')
   .replace('href="./app.css"','href="./iphone/app.css"');
  put('../index.html',root);
@@ -151,7 +152,8 @@ ${meta}
            'new $1(relayUrl(getStringFromWasm0(arg0, arg1))');
  if(glue.split('relayUrl(').length!==4||!glue.includes('../device/irohman_web_bg.wasm'))throw Error('Check WebKit transport hooks');
  put('irohman_web.js','/*\n'+fs.readFileSync(path.join(dir,'../device/LICENSE.txt'),'utf8')+'\n*/\n'+src('relay.js')+'\n'+glue);
- const assets=['index.html','app.html','app.css','app.webmanifest','icon-180.png','icon-192.png','icon-512.png','irohman_web.js','../device/irohman_web_bg.wasm'];
+ put('view-mic.js',src('view-mic.js'));
+ const assets=['index.html','app.html','app.css','app.webmanifest','icon-180.png','icon-192.png','icon-512.png','irohman_web.js','view-mic.js','../device/irohman_web_bg.wasm'];
  function serviceWorker(base,paths,source){
   const files=Object.fromEntries(paths.map(name=>[name,hash(fs.readFileSync(path.join(dir,base,name)))]));
   const companion=['worker.js','wasm_exec.js','engine.wasm.gz','sqlite3.mjs','sqlite3.wasm'];
