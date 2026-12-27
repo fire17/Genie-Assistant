@@ -5,8 +5,10 @@ import SwiftUI
     var body: some Scene {
         Window("Genie", id:"main") {
             DesktopView(g:g)
+                .task { await g.boot() }
                 .task {
-                    await g.boot()
+                    // A locked phone link must not stall provider connections.
+                    await g.poll()
                     while !Task.isCancelled {
                         do { try await Task.sleep(for:.milliseconds(g.panel == .scanWA ? 850 : NSApp.isActive ? 2500 : 12000)) } catch {return}
                         if g.linked || g.panel == .scanWA { await g.poll() }

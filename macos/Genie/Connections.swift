@@ -81,7 +81,8 @@ struct Connections: View {
         } else {Text(g.l("Linked · No report","מקושר · אין דיווח")).foregroundStyle(.secondary)}
     }
     private func deviceLabel(_ d: DirectoryDevice) -> String {
-        let name = d.name.isEmpty ? (d.kind=="iphone" ? "iPhone" : d.kind=="mac" ? "Mac" : "Android") : d.name
+        let label = d.name.isEmpty ? (d.kind=="iphone" ? "iPhone" : d.kind=="mac" ? "Mac" : "Android") : d.name
+        let name = d.kind=="android" && !label.localizedCaseInsensitiveContains("android") ? "Android · "+label:label
         guard let idx = g.linkedDevices.firstIndex(where:{$0.id==d.id}),
               g.linkedDevices.filter({$0.name == d.name}).count>1 else {return name}
         return name + " · " + String(idx+1)
@@ -123,6 +124,9 @@ struct Connections: View {
             Spacer()
             if service.id=="sms" {Text(g.l("Phone SIM","SIM בטלפון")).font(.caption).foregroundStyle(.secondary)}
             status(service,stale:stale)
+            if g.macServices.contains(where:{$0.id == service.id && $0.state == "action"}) {
+                Button(g.l("Set up on Mac","הגדרה במק")) {g.openLocalProvider(service.id)}.controlSize(.small)
+            }
         }
     }
     private var local: some View {
@@ -173,7 +177,9 @@ struct Connections: View {
             } label: {Image(systemName:"gearshape")}.fixedSize().menuStyle(.borderlessButton)
             .accessibilityLabel(g.l("Settings","הגדרות"))
             Spacer()
-            if g.device.paired == true {
+            if g.linkRestore != .idle {
+                Label(g.l("Saved link","חיבור שמור"),systemImage:"lock.shield").font(.callout)
+            } else if g.device.paired == true {
                 if g.device.active != true {
                     Button(g.l("Reconnect","חיבור מחדש")) {Task{await g.checkPhone("retry")}}
                 } else {
@@ -195,6 +201,7 @@ struct Connections: View {
             ScrollView {
                 TimelineView(.periodic(from:.now,by:10)) {clock in
                     VStack(spacing:10) {
+                        ChatSyncCard(g:g,manage:true)
                         if byService {
                             ForEach(serviceIDs,id:\.self){serviceGroup($0,now:clock.date)}
                         } else {
@@ -207,7 +214,7 @@ struct Connections: View {
                                 }.padding(12).background(.white.opacity(0.05),in:tile)
                             }
                             ForEach(g.linkedDevices){member($0,now:clock.date)}
-                            if g.device.paired != true {
+                            if g.device.paired != true && g.linkRestore == .idle {
                                 Text(g.l("Link a phone to see which services are available on each device. Sign-ins stay on each device.","קישור טלפון יציג את השירותים הזמינים בכל מכשיר. פרטי הכניסה נשמרים בכל מכשיר בנפרד."))
                                     .fixedSize(horizontal:false,vertical:true).foregroundStyle(.secondary).padding(10)
                             }
@@ -225,6 +232,6 @@ struct Connections: View {
         .alert(g.l("Unlink WhatsApp from this Mac?","לנתק את WhatsApp מהמק?"),isPresented:$unlinkWA){
             Button(g.l("Cancel","ביטול"),role:.cancel){}
             Button(g.l("Unlink and remove history","ניתוק ומחיקת ההיסטוריה"),role:.destructive){g.disconnect()}
-        } message:{ Text(g.l("WhatsApp history and drafts on this Mac will be removed.","היסטוריית השיחות והטיוטות של WhatsApp במק הזה יימחקו.")) }
+        } message:{ Text(g.l("This removes the Mac session history and drafts. Manage copies from Android separately in Chats from Android.","ההיסטוריה והטיוטות של חשבון המק יימחקו. עותקים מאנדרואיד מנוהלים בנפרד תחת שיחות מאנדרואיד.")) }
     }
 }

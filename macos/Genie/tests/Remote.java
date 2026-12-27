@@ -37,10 +37,24 @@ public final class Remote {
             String digits=a.send("request",EMPTY,null).text();
             check(digits.matches("[0-9]{6}"));
             check(a.send("confirm",utf("Test"),null).status==403);
+            check(a.send("request",EMPTY,null).text().equals(digits));
             check(command("approve 0000000").equals("denied"));
             check(command("approve "+digits).equals("ok"));
             check(a.send("confirm",utf("Test"),null).text().equals("linked"));
             System.out.println("Scanned identity and two-sided approval passed");
+            check(a.send("snapshot",EMPTY,null).status==412);
+            check(command("snapshotOn").equals("ok"));
+            String grant=a.send("snapshot",EMPTY,null).text();
+            check(grant.matches("[a-f0-9]{32}"));
+            String content="{\"v\":1,\"grant\":\""+grant+"\",\"chats\":[{\"id\":\"thread\",\"source\":\"whatsapp\","
+                +"\"name\":\"Test\",\"at\":1000,\"unread\":1,\"pinned\":true,\"archived\":false,\"fav\":false,"
+                +"\"messages\":[{\"id\":\"msg\",\"at\":1000,\"mine\":false,\"text\":\"שלום\",\"sender\":\"Example\"}]}]}";
+            check(a.send("snapshot",utf(content),null).status==204);
+            check(command("snapshotRead").equals("inbox-ok"));
+            check(a.send("snapshot-stop",EMPTY,null).status==204);
+            check(a.send("snapshot",utf(content),null).status==412);
+            check(command("snapshotRead").equals("denied"));
+            System.out.println("Native phone packet, private Mac inbox and revocation passed");
             other=peer(target,route,MacWire.newKey());
             check(other.send("pull",EMPTY,null).status==403);
             check(a.send("sync",EMPTY,null).status==403);

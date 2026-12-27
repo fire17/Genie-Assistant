@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 
+enum LinkRestore { case idle, opening, locked }
 enum Panel { case start, devices, account, recovery, gmail, telegram, scanPhone, scanWA }
 enum Tab { case chats, saved, archive }
 struct OpenImage: Identifiable {
@@ -21,7 +22,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
     @Published var filter = Filter.all
     @Published var query = ""
     @Published var error = ""
-    @Published var rows = [Chat]()
+    @Published var rows = [Chat]() {didSet { indexLocalThreads() }}
     @Published var hasRows = false
     @Published var together=true
     @Published var otherLoaded:String?
@@ -47,10 +48,39 @@ enum Filter: CaseIterable { case all, unread, favorites }
         didSet { if incoming == nil { arrival.dismiss() } }
     }
     @Published var phase = "idle"
-    var whatsappOwner:String?
+    var whatsappOwner:String? {didSet {if oldValue != whatsappOwner {indexLocalThreads()}}}
     @Published var linked = false
     @Published var qr: Data?
+    @Published var byNumber = false
+    @Published var requestingCode = false
+    @Published var numberFailed = false
+    @Published var waCode: String?
+    private func clearCode() {
+        byNumber=false
+        requestingCode=false
+        numberFailed=false
+        waCode=nil
+    }
+    func selectPhoneNumber() {
+        guard !linked && panel == .scanWA else {return}
+        attempt = UUID()
+        clearCode()
+        byNumber=true
+        qr=nil
+        let stamp = attempt
+        Task {
+            guard attempt == stamp else {return}
+            _ = await wa.ask(Command("cancel"))
+        }
+    }
     @Published var device = Reply()
+    @Published var linkRestore = LinkRestore.idle
+    @Published var phoneInbox = PhoneInbox() {didSet {indexLocalThreads()}}
+    var localThreads = [String:Chat]()
+    @Published var inboxFailure = false
+    let inboxStore = PhoneInboxStore()
+    var inboxGrant: String?, inboxRev: String?
+    var inboxChecked = false
     @Published var feedback = ""
     @Published var unsent: [String:Post] = [:]
     @Published var opening: String?
@@ -103,12 +133,12 @@ enum Filter: CaseIterable { case all, unread, favorites }
     var title: String { tab == .saved ? l("Saved on this Mac","שמורים במק") : selected?.name ?? "" }
     var activeSources:[String] {
         let order=device.genieProfile?.order ?? Sources.ids
-        return ["main"]+order.filter{ $0 == "whatsapp" && linked || $0 == "telegram" && telegramPhase=="ready" || $0=="gmail" && mailPhase=="ready" }
+        return ["main"]+order.filter{ $0 == "whatsapp" && linked || $0 == "telegram" && telegramPhase=="ready" || $0=="gmail" && mailPhase=="ready" } + (phoneInbox.rows.isEmpty ? [] : ["phone"])
     }
     func allowedOnMain(_ sourceID:String)->Bool {
         device.genieProfile?.flag("main."+sourceID) ?? (sourceID != "telegram")
     }
-    var inbox:[Chat] { rows + telegramRows + mailRows }
+    var inbox:[Chat] { rows + telegramRows + mailRows + phoneInbox.rows }
     func showDot(_ id:String)->Bool {
         guard device.genieProfile?.flag("dot."+id)==true else{return false}
         return inbox.contains {row in
@@ -120,8 +150,10 @@ enum Filter: CaseIterable { case all, unread, favorites }
     var visible:[Chat] {
         aggregation.combine(organized(inbox)).filter { row in
             let channel = row.provider ?? "whatsapp"
-            let scope = source=="main" ? onMain(row):channel==source
-            let matches = query.isEmpty || channel=="whatsapp" || row.name.localizedCaseInsensitiveContains(query) || row.text.localizedCaseInsensitiveContains(query)
+            let scope = source=="main" ? (onMain(row) && localThreads[row.id] == nil):channel==source
+            let matches = query.isEmpty || channel=="whatsapp" || row.name.localizedCaseInsensitiveContains(query)
+                || row.text.localizedCaseInsensitiveContains(query)
+                || (channel=="phone" && phoneInbox.posts[row.id]?.contains(where:{$0.text.localizedCaseInsensitiveContains(query)}) == true)
             return scope && matches && row.archived == (tab == .archive) && (filter == .all || (filter == .favorites ? row.fav : row.unread > 0))
         }.sorted { a,b in a.pinned != b.pinned ? a.pinned : a.at != b.at ? a.at > b.at : a.id < b.id }
     }
@@ -135,13 +167,12 @@ enum Filter: CaseIterable { case all, unread, favorites }
         do { local = try LocalJournal.load(); journalReady = true }
         catch { self.error = l("Saved notes could not be read. The file was left intact.","הפתקים לא נטענו. הקובץ נשמר ללא שינוי.") }
         if UserDefaults.standard.bool(forKey:"started") { panel = nil }
-        // A cold network link must not delay the local WhatsApp inbox.
-        async let bootstrap: Void = poll()
+        // macOS can pause this task for a Keychain prompt after an update.
+        // Keep the phone link distinct from an unpaired or offline device.
+        let saved = FileManager.default.fileExists(atPath:LocalJournal.folder.appendingPathComponent("phone.json").path)
+        if saved {linkRestore = .opening}
         await restoreProfile()
-        if FileManager.default.fileExists(atPath:LocalJournal.folder.appendingPathComponent("phone.json").path) {
-            await checkPhone("guard")
-        } else {await checkPhone()}
-        await bootstrap
+        if saved {await checkPhone("guard")} else {await checkPhone()}
     }
     func proceed() {
         UserDefaults.standard.set(true,forKey:"started")
@@ -173,7 +204,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
         lastDraftText = draft
         if tab == .saved { local.draft = draft; journalSave(); return }
         guard let jid = selected?.id else { return }
-        if selected?.provider == "gmail" {return}
+        if selected?.provider == "gmail" || selected?.provider == "phone" {return}
         if selected?.provider == "telegram" {telegramDrafts[jid]=draft;return}
         let snapshot = draft
         Task {
@@ -182,15 +213,23 @@ enum Filter: CaseIterable { case all, unread, favorites }
         }
     }
     func show(_ row:Chat) {
+        if row.provider == "phone" && phoneInbox.posts[row.id] == nil {return}
         guard row.id != selected?.id || tab == .saved else {return}
         saveDraft()
         readJobForImage = UUID(); opening = nil
         clearOther()
         selected = inbox.first(where:{$0.id==row.id}) ?? row; draft = ""; lastDraftText = ""; recent = []; picked = nil; loading = true
         hasHistory = false
+        if row.provider == "phone" {
+            messageJob = UUID()
+            recent = phoneInbox.posts[row.id] ?? []
+            loading = false
+            return
+        }
         Task { await loadChat(row.id, first:true) }
     }
     func loadChat(_ jid:String, first:Bool = false, older:Bool = false) async {
+        guard selected?.provider != "phone" else {return}
         if let row=selected,row.id==jid,row.provider=="gmail" {await loadMail(row);return}
         if let row=selected,row.id==jid,row.provider=="telegram" {await loadTelegram(row,first:first,older:older);return}
         guard selected?.id == jid, linked, !loading || first else { return }
@@ -228,13 +267,17 @@ enum Filter: CaseIterable { case all, unread, favorites }
         let stamp = attempt
         let v = await wa.ask(Command("state"))
         guard attempt == stamp else { return }
-        guard let p = v.phase else { phase = "error"; return }
+        guard let p = v.phase else {
+            phase = "error"
+            if byNumber {waCode=nil; requestingCode=false; numberFailed=true}
+            return
+        }
         phase = p
         let before = linked
         linked = v.linked == true
         whatsappOwner=linked ? v.account:nil
         if linked {
-            if panel == .scanWA || panel == .start { proceed(); qr = nil }
+            if panel == .scanWA || panel == .start { clearCode(); proceed(); qr = nil }
             let next = [v.rev,v.contactRev,v.avatarRev].map{ String($0 ?? -1) }.joined(separator:"/")
             if !before || version != next {
                 version = next
@@ -243,7 +286,16 @@ enum Filter: CaseIterable { case all, unread, favorites }
             }
         } else {
             if before { clearAccount() }
-            if panel == .scanWA && phase == "qr" {
+            if panel == .scanWA && byNumber {
+                if phase == "code", let code=v.code, !code.isEmpty {
+                    requestingCode=false
+                    waCode=code
+                } else if (requestingCode || waCode != nil) && ["expired","error","offline","idle"].contains(phase) {
+                    waCode=nil
+                    requestingCode=false
+                    numberFailed=true
+                }
+            } else if panel == .scanWA && phase == "qr" {
                 let result = await wa.ask(Command("qr"))
                 if attempt == stamp, panel == .scanWA, qr != result.qr { qr = result.qr }
             } else if panel == .scanWA { qr = nil }
@@ -260,11 +312,18 @@ enum Filter: CaseIterable { case all, unread, favorites }
         rows = []; queued = queued.filter{$0.key.hasPrefix("tg.")}; unsent = unsent.filter{$0.key.hasPrefix("tg.")}; linked = false; version = ""
         if selected?.provider == nil {messageJob=UUID();if preview?.fromPhone != true {preview=nil}}
     }
-    func linkWhatsApp() {
+    func linkWhatsApp(number:String? = nil) {
+        guard !linked else {return}
+        clearCode()
+        byNumber = number != nil
+        requestingCode = byNumber
         attempt = UUID(); let stamp = attempt
         panel = .scanWA; qr = nil; phase = "pairing"
         Task {
-            let v = await wa.ask(Command("pairQR"))
+            guard stamp == attempt else {return}
+            var command = Command(number == nil ? "pairQR":"pair")
+            command.phone=number
+            let v = await wa.ask(command)
             if attempt == stamp { phase = v.phase ?? "error"; await poll() }
         }
     }
@@ -278,6 +337,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
     }
     func cancel() {
         if panel == .scanWA {
+            clearCode()
             attempt = UUID()
             Task { _ = await wa.ask(Command("cancel")) }
         } else if panel == .scanPhone {
@@ -292,7 +352,7 @@ enum Filter: CaseIterable { case all, unread, favorites }
         panel = UserDefaults.standard.bool(forKey:"started") ? .devices : .start
     }
     func pollPhone(now: Date = Date()) async {
-        guard !deviceBusy, !accountBusy, !preparingLink else {return}
+        guard linkRestore == .idle, !deviceBusy, !accountBusy, !preparingLink else {return}
         let paired = device.paired == true
         if paired && panel != .scanPhone && linkRetry.due(paired:paired,listening:device.active == true,now:now) {
             await checkPhone("retry",automatic:true)
@@ -300,16 +360,26 @@ enum Filter: CaseIterable { case all, unread, favorites }
     }
     func checkPhone(_ action:String = "status", member:String? = nil, automatic:Bool = false) async {
         if preparingLink || action == "status" && (deviceBusy || accountBusy) { return }
+        if action=="guard" {
+            guard !deviceBusy else {return}
+            linkRestore = .opening
+        } else if linkRestore != .idle {return}
         if action=="primary" || action=="revoke" {
             guard let member, linkedDevices.contains(where:{$0.id==member}) else {return}
         }
-        let changing=["internet","start","retry","add","revoke","primary"].contains(action)
+        if action=="snapshotOn" || action=="snapshotOff" {
+            guard let member, member==device.mainPhone?.id else {return}
+        }
+        let changing=["snapshotOn","snapshotOff","internet","start","retry","add","revoke","primary"].contains(action)
         if changing && !automatic {preparingLink=true}
         defer {if changing && !automatic {preparingLink=false}}
         if action != "status" { phoneChange = UUID() }
         let stamp = phoneChange
         deviceBusy = true
-        defer { deviceBusy = false }
+        defer {
+            deviceBusy = false
+            if action=="guard" && linkRestore == .opening {linkRestore = .locked}
+        }
         var guarded:Reply?
         let starting=action=="start" || action=="internet"
         if starting || action=="guard" || (action=="retry" && device.internet==true) {
@@ -325,11 +395,18 @@ enum Filter: CaseIterable { case all, unread, favorites }
                 guard reply.error==nil else {throw CocoaError(.fileReadCorruptFile)}
                 if reply.internet==true,let secret=reply.bytes {
                     reply.bytes=nil
+                    // Local inbox restoration never waits for Internet discovery.
+                    if action=="guard" && reply.hasPhone {
+                        device=reply
+                        await refreshInbox(reply,stamp:stamp)
+                        guard stamp==phoneChange else {return}
+                    }
                     reply.active=(try? await remote.listen(key:secret,restoring:true)) != nil
                 }
                 guarded=reply
             }catch{
                 if automatic { linkRetry.suspend();return }
+                if action=="guard" {return}
                 self.error=l("Couldn’t unlock the phone link. Check Keychain access.","קישור הטלפון נעול. בדקו את הגישה לצרור המפתחות.")
                 return
             }
@@ -344,6 +421,10 @@ enum Filter: CaseIterable { case all, unread, favorites }
         guard stamp == phoneChange else { return }
         if v.error != nil {
             if automatic {return}
+            if action=="snapshotOn" || action=="snapshotOff" {
+                error=l("Couldn’t change chat sync. Check the primary phone and try again.","לא ניתן לשנות את הסנכרון. בדקו את הטלפון הראשי ונסו שוב.")
+                return
+            }
             if action=="internet" || action=="retry" && device.internet==true { error=l("Couldn’t reach the network. Check your connection and try again.","החיבור לאינטרנט לא הצליח. בדקו את הרשת ונסו שוב.") }
             else if action != "status" { error = l("Check your local network and try again.","בדקו את החיבור לרשת המקומית ונסו שוב.") }
             return
@@ -387,6 +468,9 @@ enum Filter: CaseIterable { case all, unread, favorites }
         }
         let old=device.genieProfile
         device = v
+        linkRestore = .idle
+        await refreshInbox(v,stamp:stamp)
+        guard stamp==phoneChange else{return}
         if let p=v.genieProfile, old?.revision != p.revision, source=="main",let current=selected,!onMain(current){setTab(.chats)}
         if incoming == nil, let id = v.incoming, !id.isEmpty,
            let data = await phone.ask(Command("phone.receive",id:id)).bytes, stamp == phoneChange {

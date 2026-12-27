@@ -8,7 +8,7 @@ import ImageIO
 struct Command: Encodable {
     let op: String
     var jid: String?, text: String?, phase: String?, id: String?, before: String?, offset: Int?
-    var transfer: String?, bytes: Data?
+    var transfer: String?, bytes: Data?, phone: String?
     init(_ op: String, _ jid: String? = nil, text: String? = nil, phase: String? = nil,
          id: String? = nil, before: String? = nil, offset: Int? = nil, bytes: Data? = nil) {
         self.op = op
@@ -37,6 +37,7 @@ struct Post: Codable, Identifiable {
 }
 struct ProposedIdentity:Decodable {let id:String,name:String,ticket:String}
 struct Reply: Decodable {
+    var snapshotGrant: String?, snapshotRev: String?
     var devices: [DirectoryDevice]?
     var adding: Bool?, hasPrimary: Bool?
     var offer:ProposedIdentity?

@@ -162,7 +162,9 @@ struct Devices: View {
                 Connections(g:g)
             } else {
                 Text(wa ? g.l("Connect WhatsApp","חיבור WhatsApp") : g.scanInternet ? g.l("Link your phone","צימוד טלפון") : g.l("Link your Android phone","צימוד טלפון אנדרואיד")).font(.system(size:24,weight:.semibold))
-                if !wa, let code = g.device.code, !code.isEmpty {
+                if wa && g.byNumber {
+                    WhatsAppNumberPane(g:g)
+                } else if !wa, let code = g.device.code, !code.isEmpty {
                     Text(g.l("Approve matching digits only. Linked devices see names, account labels and service status. Only the primary phone can sync preferences or exchange photos.","אשרו רק אם הספרות תואמות. מכשירים מקושרים יכולים לראות את שמות המכשירים, תוויות החשבון ומצב השירותים. רק הטלפון הראשי יכול לסנכרן העדפות ולהעביר תמונות."))
                     Text(code).font(.system(size:42,weight:.medium,design:.monospaced)).tracking(6).foregroundStyle(mint).environment(\.layoutDirection,.leftToRight)
                     if g.device.approved == true {
@@ -181,6 +183,10 @@ struct Devices: View {
                             }.frame(height:156)
                         } else { ProgressView().frame(height:164) }
                     }.frame(maxWidth:.infinity)
+                    if wa {
+                        Button(g.l("Link with a phone number","קישור באמצעות מספר טלפון")){g.selectPhoneNumber()}
+                            .buttonStyle(.borderless).foregroundStyle(mint)
+                    }
                     if !wa && g.scanInternet && g.qr != nil {
                         Button {copyEndpoint()} label:{
                             Label(copied ? g.l("Copied","הועתק") : g.l("Copy phone link","העתקת קישור לטלפון"),systemImage:copied ? "checkmark":"doc.on.doc")
@@ -228,7 +234,7 @@ struct Sidebar:View {
                         ForEach(g.activeSources,id:\.self){id in
                             Button {g.setTab(g.tab);g.source=id} label:{
                                 HStack(spacing:5){
-                                    Text(id=="main" ? g.l("Main","ראשי"):Sources.name(id)).lineLimit(1)
+                                    Text(id=="main" ? g.l("Main","ראשי"):id=="phone" ? g.l("From phone","מהטלפון"):Sources.name(id)).lineLimit(1)
                                     if g.showDot(id){Circle().fill(mint).frame(width:6,height:6)}
                                 }.foregroundStyle(g.source==id ? mint:Color.secondary)
                             }.buttonStyle(.plain)
@@ -257,7 +263,7 @@ struct Sidebar:View {
                             VStack(alignment:.leading,spacing:4) {Text(g.title).font(.headline);Text(g.l("Private notes and photos","פתקים ותמונות פרטיים")).foregroundStyle(.secondary)}
                             Spacer()
                         }.padding(12).background(.white.opacity(0.08),in:tile)
-                    } else if g.activeSources.count==1 && g.device.paired==true {
+                    } else if g.activeSources.count==1 && (g.device.paired==true || g.linkRestore != .idle) {
                         ActionRow(symbol:"laptopcomputer.and.iphone",title:g.l("My connections","החיבורים שלי"),detail:g.l("Set up services on this Mac","הגדרת השירותים במק הזה")){g.panel = .devices}
                     } else if g.activeSources.count==1 {
                         ActionRow(symbol:"plus",title:g.l("Connect WhatsApp","חיבור WhatsApp"),detail:g.l("Start with a QR code","התחלה עם קוד QR")){g.linkWhatsApp()}
@@ -271,7 +277,7 @@ struct Sidebar:View {
                                             Text(Date(timeIntervalSince1970:row.at/1000),style:.time).font(.caption).foregroundStyle(row.unread>0 ? mint:Color.secondary)
                                         }
                                         HStack {
-                                            Image(systemName:Sources.icon(row.provider ?? "whatsapp")).font(.caption2).help(Sources.name(row.provider ?? "whatsapp"))
+                                            Image(systemName:row.provider=="phone" ? "iphone":Sources.icon(row.channel)).font(.caption2).help(row.provider=="phone" ? g.l("From phone","מהטלפון"):Sources.name(row.channel))
                                             if row.combined==true {Image(systemName:"link").font(.caption2)}
                                             if row.pinned { Image(systemName:"pin.fill").font(.caption2) }
                                             if let d = row.draftPreview,!d.isEmpty {
@@ -366,7 +372,7 @@ struct ThreadView:View {
                 ContactIcon(row:g.selected)
                 VStack(alignment:.leading,spacing:3){
                     Text(g.title).font(.title3.bold()).lineLimit(1)
-                    Text(g.tab == .saved ? g.l("Only you · On this Mac","רק לך · במק הזה") : g.selected?.provider=="gmail" ? g.l("Gmail · Read only","Gmail · קריאה בלבד") : g.selected?.provider=="telegram" ? "Telegram" : ("WhatsApp · " + (g.phase == "online" ? g.l("Connected","מחובר") : g.l("Connecting…","מתחבר…")))).font(.callout).foregroundStyle(.secondary)
+                    Text(g.tab == .saved ? g.l("Only you · On this Mac","רק לך · במק הזה") : g.selected?.provider=="phone" ? g.l("WhatsApp · From Android","WhatsApp · מאנדרואיד") : g.selected?.provider=="gmail" ? g.l("Gmail · Read only","Gmail · קריאה בלבד") : g.selected?.provider=="telegram" ? "Telegram" : ("WhatsApp · " + (g.phase == "online" ? g.l("Connected","מחובר") : g.l("Connecting…","מתחבר…")))).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if g.tab == .saved && !g.local.posts.isEmpty {
@@ -379,7 +385,11 @@ struct ThreadView:View {
                 Divider()
             }
             if g.loading { Spacer();ProgressView();Spacer() }
-            else if sequence.isEmpty {
+            else if sequence.isEmpty && g.selected?.provider=="phone" {
+                Spacer()
+                Label(g.l("No recent texts to display","אין הודעות טקסט אחרונות להצגה"),systemImage:"text.bubble").foregroundStyle(.secondary)
+                Spacer()
+            } else if sequence.isEmpty {
                 Spacer()
                 Image(systemName:"square.and.pencil").font(.system(size:34)).foregroundStyle(mint).padding()
                 Text(g.l("A little space for yourself","מקום קטן בשבילך")).font(.title2.bold())
@@ -426,20 +436,24 @@ struct ThreadView:View {
                     Spacer()
                 }.padding(.horizontal).padding(.top)
             }
-            HStack(alignment:.bottom,spacing:10) {
-                HStack(spacing:14) {
-                    Button{g.choose()} label:{Image(systemName:"paperclip").font(.system(size:19))}.buttonStyle(.plain).accessibilityLabel(g.l("Attach photo","צירוף תמונה")).keyboardShortcut("o",modifiers:.command).disabled(g.selected?.provider != nil)
-                    TextField(g.l("Message","הודעה"),text:$g.draft,axis:.vertical).lineLimit(1...6).textFieldStyle(.plain).font(.system(size:15)).focused($composing)
-                        .onKeyPress(keys:[.return],phases:.down) { event in
-                            if event.modifiers.contains(.shift) {return .ignored}
-                            g.send();composing = true;return .handled
-                        }
-                        .onChange(of:g.draft) { _,_ in g.scheduleDraft() }
-                }.padding(.horizontal,16).padding(.vertical,12).frame(minHeight:44).background(.white.opacity(0.07),in:RoundedRectangle(cornerRadius:22)).overlay(RoundedRectangle(cornerRadius:22).stroke(composing ? mint.opacity(0.65):.white.opacity(0.17)))
-                Button { g.send();composing = true } label:{
-                    Image(systemName:"arrow.up").font(.system(size:19,weight:.bold)).foregroundStyle(ink).frame(width:43,height:43).background(sheen,in:Circle())
-                }.buttonStyle(.plain).disabled(g.sending || (g.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && g.picked == nil)).accessibilityLabel(g.l("Send","שליחה")).keyboardShortcut(.return,modifiers:.command)
-            }.padding(17).disabled(g.loading || !g.canSend)
+            if let row=g.selected, row.provider=="phone" {
+                CopiedThreadFooter(g:g,row:row)
+            } else {
+                HStack(alignment:.bottom,spacing:10) {
+                    HStack(spacing:14) {
+                        Button{g.choose()} label:{Image(systemName:"paperclip").font(.system(size:19))}.buttonStyle(.plain).accessibilityLabel(g.l("Attach photo","צירוף תמונה")).keyboardShortcut("o",modifiers:.command).disabled(g.selected?.provider != nil)
+                        TextField(g.l("Message","הודעה"),text:$g.draft,axis:.vertical).lineLimit(1...6).textFieldStyle(.plain).font(.system(size:15)).focused($composing)
+                            .onKeyPress(keys:[.return],phases:.down) { event in
+                                if event.modifiers.contains(.shift) {return .ignored}
+                                g.send();composing = true;return .handled
+                            }
+                            .onChange(of:g.draft) { _,_ in g.scheduleDraft() }
+                    }.padding(.horizontal,16).padding(.vertical,12).frame(minHeight:44).background(.white.opacity(0.07),in:RoundedRectangle(cornerRadius:22)).overlay(RoundedRectangle(cornerRadius:22).stroke(composing ? mint.opacity(0.65):.white.opacity(0.17)))
+                    Button { g.send();composing = true } label:{
+                        Image(systemName:"arrow.up").font(.system(size:19,weight:.bold)).foregroundStyle(ink).frame(width:43,height:43).background(sheen,in:Circle())
+                    }.buttonStyle(.plain).disabled(g.sending || (g.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && g.picked == nil)).accessibilityLabel(g.l("Send","שליחה")).keyboardShortcut(.return,modifiers:.command)
+                }.padding(17).disabled(g.loading || !g.canSend)
+            }
         }.task(id:otherKey){await g.fetchOther()}
     }
     private var otherKey:String {
@@ -487,26 +501,31 @@ struct DesktopView:View {
                     Group {
                         if g.selected != nil || g.tab == .saved { ThreadView(g:g) }
                         else {
-                            VStack(spacing:10) {
-                                Mark(size:74).padding(9)
-                                Text((g.device.genieProfile?.name ?? g.device.profile).flatMap { $0.isEmpty ? nil : $0 }.map { g.l("Welcome, ","שלום, ") + $0 } ?? "Genie").font(.system(size:26,weight:.bold,design:.rounded))
-                                TimelineView(.periodic(from:.now,by:10)) {clock in
-                                    let plan = g.setup(at:clock.date)
-                                    VStack(spacing:14) {
-                                        if !plan.actions.isEmpty {
-                                            FinishOnMac(g:g,plan:plan).frame(maxWidth:390)
-                                        } else if plan.waiting {
-                                            Label(g.l("Phone linked · Waiting for service status","הטלפון מקושר · ממתינים למצב השירותים"),systemImage:"iphone").foregroundStyle(mint)
-                                        } else {
-                                            Text(g.l("Choose a chat or open Saved to keep a note.","בחרו שיחה או פתחו את השמורים כדי לכתוב פתק.")).foregroundStyle(.secondary)
+                            GeometryReader { geo in
+                                ScrollView {
+                                    VStack(spacing:10) {
+                                        Mark(size:g.device.hasPhone ? 44:74).padding(6)
+                                        Text((g.device.genieProfile?.name).flatMap { $0.isEmpty ? nil : $0 }.map { g.l("Welcome, ","שלום, ") + $0 } ?? "Genie").font(.system(size:26,weight:.bold,design:.rounded))
+                                        TimelineView(.periodic(from:.now,by:10)) {clock in
+                                            let plan = g.setup(at:clock.date)
+                                            VStack(spacing:14) {
+                                                ChatSyncCard(g:g).frame(maxWidth:390)
+                                                if !plan.actions.isEmpty {
+                                                    FinishOnMac(g:g,plan:plan).frame(maxWidth:390)
+                                                } else if plan.waiting {
+                                                    Label(g.l("Phone linked · Waiting for service status","הטלפון מקושר · ממתינים למצב השירותים"),systemImage:"iphone").foregroundStyle(mint)
+                                                } else {
+                                                    Text(g.l("Choose a chat or open Saved to keep a note.","בחרו שיחה או פתחו את השמורים כדי לכתוב פתק.")).foregroundStyle(.secondary)
+                                                }
+                                                if plan.hasSIM {
+                                                    Label(g.l("SMS stays on the phone with the SIM.","הודעות SMS נשארות בטלפון עם כרטיס ה־SIM."),systemImage:"simcard").font(.callout).foregroundStyle(.secondary)
+                                                }
+                                                if !g.linked || g.device.paired == true {
+                                                    Button(g.l("My connections","החיבורים שלי")){g.panel = .devices}.controlSize(.large)
+                                                }
+                                            }
                                         }
-                                        if plan.hasSIM {
-                                            Label(g.l("SMS stays on the phone with the SIM.","הודעות SMS נשארות בטלפון עם כרטיס ה־SIM."),systemImage:"simcard").font(.callout).foregroundStyle(.secondary)
-                                        }
-                                        if !g.linked || g.device.paired == true {
-                                            Button(g.l("My connections","החיבורים שלי")){g.panel = .devices}.controlSize(.large)
-                                        }
-                                    }
+                                    }.padding(.vertical,18).frame(maxWidth:.infinity,minHeight:geo.size.height)
                                 }
                             }
                         }

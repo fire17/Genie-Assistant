@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import CryptoKit
 
 @main struct Smoke {
     @MainActor static func main() {
@@ -68,6 +69,9 @@ import AppKit
         render("gmail")
         g.panel = .devices
         render("devices")
+        g.linkRestore = .locked
+        render("restore-locked")
+        g.linkRestore = .idle
         let current=Date()
         let phone=DirectoryDevice(id:"fixture-1",kind:"android",name:"Work phone",
             lastSeen:Int64(current.timeIntervalSince1970*1000),primary:true,services:[
@@ -130,8 +134,72 @@ import AppKit
         g.telegramPhase="connecting";g.mailPhase="waiting";g.phase="qr"
         precondition(g.setup(at:current).actions.isEmpty)
         g.telegramPhase="idle";g.mailPhase="idle";g.phase="idle"
+        g.device.hasPrimary=true
         render("setup-he")
         g.hebrew=false;render("setup-en")
+        let grant=String(repeating:"f",count:32)
+        let owner=String(repeating:"0",count:64)
+        let native=Chat(jid:"77@lid",name:"Maya")
+        let id=Genie.phoneRoute(owner:owner,jid:native.id)
+        let opaque=String(id.dropFirst("phone.whatsapp.".count))
+        let body=Data("""
+        {"v":1,"grant":"\(grant)","chats":[
+          {"id":"\(opaque)","source":"whatsapp","name":"מאיה","at":36000000,"unread":1,"pinned":true,"archived":false,"fav":false,
+          "messages":[{"id":"b","text":"נהדר, נתראה שם!","mine":true,"at":36000000},{"id":"a","text":"ניפגש בגינה בעשר?","mine":false,"at":35900000}]},
+          {"id":"next","source":"whatsapp","name":"Garden club","at":37000000,"unread":4,"pinned":false,"archived":false,"fav":true,
+           "messages":[{"id":"b","text":"Bring the seedlings","sender":"Maya","mine":false,"at":37000000}]}
+        ]}
+        """.utf8)
+        let copy=try! PhoneInbox.decode(body,grant:grant,at:current)
+        let otherGrant=String(repeating:"e",count:32)
+        precondition((try? PhoneInbox.decode(body,grant:otherGrant,at:current))==nil)
+        let duplicate=String(decoding:body,as:UTF8.self).replacingOccurrences(of:"next",with:opaque)
+        precondition((try? PhoneInbox.decode(Data(duplicate.utf8),grant:grant,at:current))==nil)
+        var persistence=false
+        Task {
+            let key=SymmetricKey(size:.bits256)
+            let store=PhoneInboxStore(folder:target,key:key)
+            _=try! await store.replace(body,grant:grant)
+            let restart=PhoneInboxStore(folder:target,key:key)
+            let cached=try! await restart.read(grant:grant)
+            precondition(cached.posts[id]?.map(\.id)==["a","b"])
+            let denied=try? await restart.read(grant:otherGrant)
+            precondition(denied==nil)
+            let file=target.appendingPathComponent("phone-inbox.v1")
+            var raw=try! Data(contentsOf:file)
+            precondition(raw.range(of:Data("seedlings".utf8))==nil)
+            raw[raw.count-1] ^= 1
+            try! raw.write(to:file)
+            let corrupt=try? await restart.read(grant:grant)
+            precondition(corrupt==nil)
+            try! await restart.remove()
+            precondition(!FileManager.default.fileExists(atPath:file.path))
+            persistence=true
+        }
+        let until=Date().addingTimeInterval(5)
+        while !persistence && Date()<until {RunLoop.current.run(until:.init(timeIntervalSinceNow:0.05))}
+        precondition(persistence)
+        g.device.snapshotGrant=grant
+        g.device.online=false
+        g.applyInbox(copy)
+        precondition(g.visible.map(\.id)==[id,"phone.whatsapp.next"])
+        g.query="בגינה"
+        precondition(g.visible.map(\.id)==[id])
+        g.openPhoneInbox()
+        g.show(copy.rows[0])
+        precondition(!g.canSend && g.recent.map(\.id)==["a","b"] && !g.loading)
+        g.draft="no send";g.send();precondition(!g.sending && g.queued.isEmpty);g.draft=""
+        render("inbox-en")
+        g.hebrew=true
+        render("inbox-he")
+        g.linked=true;g.whatsappOwner=String(repeating:"a",count:64);g.rows=[native]
+        g.source="main";precondition(g.visible.count==3 && g.localThreads.isEmpty)
+        g.whatsappOwner=owner
+        precondition(g.visible.count==2 && g.localThreads[id]?.jid==native.jid)
+        g.source="phone";precondition(g.visible.count==2)
+        g.applyInbox(PhoneInbox())
+        precondition(g.selected==nil && g.recent.isEmpty && g.source=="main")
+        g.device.snapshotGrant=nil;g.rows=[];g.whatsappOwner=nil;g.linked=false
         g.hebrew=true;g.device.devices=[phone,earlier]
         g.panel = .telegram
         render("telegram")
@@ -181,6 +249,13 @@ import AppKit
         g.device = Reply(code:"000000",paired:false,active:true)
         g.panel = .scanPhone
         render("check")
+        precondition(WhatsAppNumberPane.normalized("+1 (555) 010-4444")=="+15550104444")
+        for bad in ["--","0","555","1234+567","012345678","1234567890123456","12345abc"] {
+            precondition(WhatsAppNumberPane.normalized(bad)==nil)
+        }
+        g.panel = .scanWA;g.byNumber=true;g.waCode="ABCD-EFGH"
+        render("code-test")
+        g.byNumber=false;g.waCode=nil
         g.panel = nil
         g.hebrew = false
         g.setTab(.saved)

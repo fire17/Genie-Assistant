@@ -6,10 +6,10 @@
 <key>CFBundleIdentifier</key><string>io.akeyo.genie.mac</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>Genie.icns</string>
-<key>CFBundleShortVersionString</key><string>0.5.1</string>
-<key>CFBundleVersion</key><string>7</string>
+<key>CFBundleShortVersionString</key><string>0.6.1</string>
+<key>CFBundleVersion</key><string>9</string>
 <key>LSMinimumSystemVersion</key><string>14.4</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSLocalNetworkUsageDescription</key><string>Link your phone to sync your chosen settings and open selected photos on another device.</string>
+<key>NSLocalNetworkUsageDescription</key><string>Link your phone to sync selected chats and settings and open selected photos on another device.</string>
 <key>CFBundleLocalizations</key><array><string>en</string><string>he</string></array>
 </dict></plist>

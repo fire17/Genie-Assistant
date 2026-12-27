@@ -96,6 +96,10 @@ extension Genie {
             guard stamp == phoneChange else {return}
             guard result.error == nil, result.genieProfile != nil else {throw CocoaError(.fileWriteUnknown)}
             device = result
+            if inboxChecked {
+                await refreshInbox(result,stamp:stamp)
+                guard stamp==phoneChange else {return}
+            }
             if let conflicts = result.conflicts,!conflicts.isEmpty {
                 error = l("This setting changed on your other device. Review it and try again.","ההגדרה השתנתה במכשיר השני. בדקו את הערך ונסו שוב.")
             }

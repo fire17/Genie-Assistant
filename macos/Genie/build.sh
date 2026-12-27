@@ -26,8 +26,6 @@ swiftc -O -whole-module-optimization -target arm64-apple-macos14.4 \
   -I "$tmp/iroh" -I "$tmp/iroh/Iroh.xcframework/macos-arm64/Headers" -L "$tmp/iroh" -lIrohLib \
   -L "$tmp/iroh/Iroh.xcframework/macos-arm64" -liroh_ffi -framework SystemConfiguration -framework CoreWLAN -framework Network \
   macos/Genie/*.swift -o "$bin/Genie"
-codesign -f -s - --timestamp=none "$bin/GenieEngine"
-codesign -f -s - --timestamp=none "$app"
-codesign --verify --deep --strict "$app"
+bash macos/Genie/sign.sh "$app"
 mv "$app" "$dest"
 echo "$dest"

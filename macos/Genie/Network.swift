@@ -112,6 +112,8 @@ actor AccountNetwork {
                     return
                 }
                 guard connection.alpn()==Self.protocolID else{return}
+                var challenging=false
+                var rechecks=0
                 while token==epoch {
                     // One in-flight stream per peer. Also bound idle and slow readers.
                     let deadline=timeout(connection,35)
@@ -126,7 +128,14 @@ actor AccountNetwork {
                     try await send.writeAll(buf:bytes)
                     try await send.finish()
                     _ = try await send.stopped()
-                    if bytes.starts(with:Data("403\n".utf8)){return}
+                    // A phone-first confirmation can be pending. Some Android
+                    // versions recheck the same challenge on this very stream
+                    // connection. The worker still authorizes every request.
+                    if bytes.starts(with:Data("403\n".utf8)) {
+                        guard header=="confirm", challenging, rechecks<50 else {return}
+                        rechecks+=1
+                    }
+                    challenging = header=="request" && bytes.starts(with:Data("200\n".utf8))
                 }
             } catch { return }
         }

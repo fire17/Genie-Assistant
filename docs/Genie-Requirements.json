@@ -5058,26 +5058,26 @@
             {
               "id": "R-MAC-NATIVE",
               "request": "Make Genie a native Mac app with an independent first run, branded two-pane inbox, keyboard controls and local use without a phone.",
-              "progress": 65,
+              "progress": 71,
               "quality": "test",
               "priority": 1,
-              "note": "Native Apple Silicon build for macOS 14.5+. Offscreen English and Hebrew tests cover initial setup, Android identity import, account, providers, inbox, history and photos. Physical device and accessibility testing remain."
+              "note": "Native Apple Silicon preview opened with an existing Android link and live service reports. SwiftUI tests cover English and Hebrew, first run, archive, provider setup, copied chats, offline reading and separate saved notes. Accessibility and a broader macOS matrix remain."
             },
             {
               "id": "R-MAC-SOURCES",
               "request": "Connect supported providers independently on Mac and restore their available history, with production onboarding and parity across clients.",
-              "progress": 32,
+              "progress": 39,
               "quality": "test",
               "priority": 1,
-              "note": "Three provider entry points use separate Mac sessions. WhatsApp supports text and photos. Telegram has QR, two-step verification and text. Gmail uses desktop OAuth with read-only access. Offline checks passed. Live credentials and end-to-end verification are outstanding."
+              "note": "WhatsApp supports a separate Mac session via QR or explicit phone-number code. Telegram and read-only Gmail retain their own sessions. Checked code formatting, private worker routing and English and Hebrew UI. Provider sign-in and real offline-phone delivery still need live qualification."
             },
             {
               "id": "R-MAC-AGGREGATE",
               "request": "Present one independently usable inbox with source filters, merged timelines where identity is unambiguous and a visible, stable send route.",
-              "progress": 38,
+              "progress": 45,
               "quality": "test",
               "priority": 1,
-              "note": "Native tests exercise unambiguous WhatsApp and Telegram numbers, duplicates, conflicting archive states, identical IDs and scoped search. Android inbox, unified and feed regression tests passed with the combined changes. Full secondary paging, broader identity resolution and other provider routes remain."
+              "note": "A pinned and searchable read-only phone view joins Main. Exact WhatsApp owner and conversation matches prefer the independent local route. Different accounts stay separate. Native tests cover search, duplicates, drafts, stale selections, WhatsApp and Telegram unification. More connectors and full timeline continuity remain."
             },
             {
               "id": "R-MAC-PARITY",
@@ -5120,18 +5120,18 @@
             {
               "id": "R-MAC-DATA",
               "request": "Synchronize the complete authorized aggregation securely and efficiently, including multi-number contacts, drafts, pin order, archives, lists, conversation history and permitted attachments.",
-              "progress": 10,
-              "quality": "issue",
+              "progress": 23,
+              "quality": "test",
               "priority": 0,
-              "note": "Online profile and scoped inbox decisions only. No complete history, contact, draft, pin, list or media replication. Resumable encrypted batches, offline queuing, retention, integrity checks and performance qualification remain."
+              "note": "A separate primary Android grant adds a bounded recent WhatsApp text copy with pin, archive, favorite, unread and sender metadata. The Mac stores authenticated ciphertext, replaces the complete snapshot and clears the view on revocation. Native loopback, grant revocation, encrypted restart and tamper checks passed. Full history, contacts, lists, media, two-way drafts and live-device transfer remain."
             },
             {
               "id": "R-MAC-DISTRIBUTION",
               "request": "Verify the standalone Mac application for production distribution and recovery.",
-              "progress": 18,
+              "progress": 31,
               "quality": "test",
               "priority": 0,
-              "note": "Local ad hoc signature, package engine restart and native UI tests passed. Developer ID signing, notarization, updater, independent privacy review, real accounts and hardware tests remain required for distribution."
+              "note": "The Mac test build supports a stable Developer ID Application identity from the local keychain. Verified the app and engine signatures, opened the local signed preview and confirmed saved-link startup feedback. Ad hoc builds remain available. Notarization, public distribution, upgrade and broader recovery qualification remain."
             }
           ]
         },
@@ -5172,10 +5172,10 @@
             {
               "id": "R-CONNECTION-SETUP",
               "request": "After confirming a personal device, open the inbox promptly, reuse authorized local sessions, prepare supported services concurrently, and surface only required additional provider steps.",
-              "progress": 53,
+              "progress": 60,
               "quality": "test",
               "priority": 1,
-              "note": "The native inbox opens on approval. Fresh Android reports narrow setup actions to missing WhatsApp, Telegram and read-only Gmail sign-ins. Mac sessions restore in parallel and failed saved sessions can retry on wake. Local signed Codex CLI sign-in is checked separately. Real provider enrollment, account matching, Mac AI chat, and additional connectors are pending."
+              "note": "The Mac inbox opens on approval. A saved link can unlock independently of local WhatsApp polling. The device dashboard offers authorized chat sync and provider setup without using the phone label as a user name. Real saved pairing restored and status displayed. Cross-provider enrollment and Mac AI conversations remain."
             },
             {
               "id": "R-CONNECTION-ANDROID-REPORT",
@@ -5196,10 +5196,10 @@
             {
               "id": "R-CONNECTION-CONTINUITY",
               "request": "Continue independently on either device during long disconnections. Reconcile changes on return, recover offline edits and distinguish hardware dependencies such as SMS.",
-              "progress": 49,
+              "progress": 55,
               "quality": "test",
               "priority": 1,
-              "note": "The Mac retains its approved internet endpoint through offline launch and backs off failed LAN binds. Tests verified a dormant link returning without a new QR or expanded grants. First-device settings and independent service sessions are supported. Long disconnections, content replication, conflict handling and remote SIM operations need further work."
+              "note": "Saved Mac links survive relaunch. Encrypted recent WhatsApp texts reopen without a reachable phone under the same grant. Separate local provider sessions remain responsible for live use. Native restart and connection retry tests passed. Longer disconnects, reconciliation of edits, broader history, SIM dependencies and physical phone-off testing remain."
             },
             {
               "id": "R-CONNECTION-NETWORK",

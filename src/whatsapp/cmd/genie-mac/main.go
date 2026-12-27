@@ -18,9 +18,9 @@ import (
 )
 
 type input struct {
-	Op, JID, Text, Before, Phase, ID, Transfer string
-	Offset                                     int
-	Bytes                                      []byte
+	Op, JID, Text, Before, Phase, ID, Transfer, Phone string
+	Offset                                            int
+	Bytes                                             []byte
 }
 
 func ask(engine *wa.Engine, body any) json.RawMessage {
@@ -29,7 +29,7 @@ func ask(engine *wa.Engine, body any) json.RawMessage {
 }
 func provider(e *wa.Engine, in input) any {
 	switch in.Op {
-	case "state", "pairQR", "cancel", "logout", "list", "thread", "avatar", "preview", "send", "saveDraft", "retry":
+	case "state", "pair", "pairQR", "cancel", "logout", "list", "thread", "avatar", "preview", "send", "saveDraft", "retry":
 		return ask(e, in)
 	case "openVisual", "pollAudio", "closeAudio":
 		return ask(e, in)

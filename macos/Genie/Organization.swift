@@ -22,7 +22,7 @@ extension Genie {
         return value=="1"
     }
     func onMain(_ row:Chat)->Bool {
-        decision("main",row) ?? allowedOnMain(row.channel)
+        decision("main",row) ?? allowedOnMain(row.channel == "phone" ? "whatsapp" : row.channel)
     }
     func organized(_ rows:[Chat])->[Chat] {
         guard device.genieProfile != nil else{return rows}
