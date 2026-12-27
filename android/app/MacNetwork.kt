@@ -51,13 +51,15 @@ class MacNetwork(private val target:String, secret:String, private val loopback:
         idle=null
         runBlocking { release() }
     }
-    @Synchronized @Throws(IOException::class)
-    fun exchange(header:String, data:ByteArray):ByteArray {
+    @Synchronized @JvmOverloads @Throws(IOException::class)
+    fun exchange(header:String, data:ByteArray, allowed:java.util.function.BooleanSupplier?=null):ByteArray {
         idle?.cancel()
         try {
             val reply=runBlocking {
                 withTimeout(24000) {
                     connect().openBi().use { stream ->
+                        // The device can lock during the connection or while another stream is busy.
+                        if(allowed!=null && !allowed.asBoolean) return@withTimeout "412\n".toByteArray()
                         stream.send().use { send ->
                             send.writeAll((header+"\n").toByteArray())
                             if(data.isNotEmpty())send.writeAll(data)

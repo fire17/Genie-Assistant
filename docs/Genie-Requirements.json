@@ -4650,6 +4650,14 @@
               "note": "Only a fresh Android approval requests history. A legacy grant stays recent-only until upgraded. The encrypted choice binds the Mac and WhatsApp account. Checks cover scope migration, opt-out, invalid grants, cold account resolution, lost responses and a single enable operation. Verify on physical devices, including a secondary phone and an offline Mac."
             },
             {
+              "id": "R-ANDROID-MAC-ONDEMAND-PHOTOS",
+              "request": "Let my personal Mac request recent WhatsApp photos from a synced chat and open a single preview on demand, with separate Android permission.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 1,
+              "note": "Photos are off until selected separately on the primary phone, during pairing or later in My connections. Only available after history sync while the correct account is online and Genie is unlocked in the foreground outside incognito. Android and Mac synthetic checks cover selection, revoked access, lock during connection, expiry and a single JPEG without a disk cache. Verify a real photo on both devices. No archived, hidden, disappearing or view-once photos."
+            },
+            {
               "id": "R-ANDROID-MAC-REPLIES",
               "request": "Allow a personal Mac to send explicitly requested text replies in synced WhatsApp chats through my connected primary Android phone. Grant sending separately and leave existing read-only links unchanged.",
               "progress": 85,

@@ -136,6 +136,13 @@ final class WhatsApp {
             return exchange(path,17,request);
         }catch(LinkageError|RuntimeException unavailable){return null;}
     }
+    // Private native route for a foreground, approved single photo request.
+    static byte[] macPhoto(android.content.Context c,byte[] request){
+        try{
+            String path=new File(c.getNoBackupFilesDir(),"whatsapp").getAbsolutePath();
+            return exchange(path,18,request);
+        }catch(LinkageError|RuntimeException unavailable){return null;}
+    }
     static String alerts(android.content.Context c,String op){
         try{
             System.loadLibrary("geniewa");

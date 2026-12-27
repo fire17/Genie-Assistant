@@ -1,5 +1,21 @@
 [
   {
+    "version": 353,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "אחרי סנכרון השיחות אפשר לאפשר למק לפתוח תמונות WhatsApp לפי בחירה כשג׳יני פתוחה בטלפון. אפשר להפעיל בנפרד בחיבורים שלי."
+      ],
+      "en": [
+        "After chat sync, let your Mac open individual WhatsApp photo previews while Genie is open on your phone. Turn this on separately in My connections."
+      ]
+    }
+  },
+  {
     "version": 352,
     "stage": "development",
     "title": {

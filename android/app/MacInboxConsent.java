@@ -9,15 +9,18 @@ final class MacInboxConsent {
     final Mode mode;
     final String owner;
     final boolean background;
-    final String replyGrant;
+    final String replyGrant,photoGrant;
 
     MacInboxConsent(Mode mode,String owner){this(mode,owner,false);}
     private MacInboxConsent(Mode mode,String owner,boolean background){
-        this(mode,owner,background,"");
+        this(mode,owner,background,"","");
     }
-    private MacInboxConsent(Mode mode,String owner,boolean background,String replyGrant){
+    private MacInboxConsent(Mode mode,String owner,boolean background,String replyGrant,String photoGrant){
         if(background&&mode!=Mode.FULL||!replyGrant.isEmpty()&&(mode!=Mode.FULL||!replyGrant.matches("[a-f0-9]{32}")))
             throw new IllegalArgumentException();
+        if(!photoGrant.isEmpty()&&(mode!=Mode.FULL||!photoGrant.matches("[a-f0-9]{32}")
+            ||!replyGrant.isEmpty()&&!replyGrant.equals(photoGrant)))throw new IllegalArgumentException();
+        this.photoGrant=photoGrant;
         this.replyGrant=replyGrant;
         this.background=background;
         this.mode=mode;
@@ -32,23 +35,35 @@ final class MacInboxConsent {
         return new MacInboxConsent(mode==Mode.OFFER_RECENT?Mode.RECENT:Mode.OFF,owner);
     }
     MacInboxConsent withBackground(boolean on){
-        return new MacInboxConsent(mode,owner,on,replyGrant);
+        return new MacInboxConsent(mode,owner,on,replyGrant,photoGrant);
     }
     MacInboxConsent withReplies(String grant){
-        return new MacInboxConsent(mode,owner,background,grant);
+        return new MacInboxConsent(mode,owner,background,grant,photoGrant);
+    }
+    MacInboxConsent withPhotos(String grant){
+        return new MacInboxConsent(mode,owner,background,replyGrant,grant);
     }
     String encode(String scope){
+        if(!photoGrant.isEmpty())return "snapshot/5/"+scope+"/"+(background?"1":"0")+"/"+owner+"/"+replyGrant+"/"+photoGrant;
         if(!replyGrant.isEmpty())return "snapshot/4/"+scope+"/"+(background?"1":"0")+"/"+owner+"/"+replyGrant;
         if(background)return "snapshot/3/"+scope+"/backfill/"+owner;
         return "snapshot/2/"+scope+"/"+mode.name()+"/"+owner;
     }
     static MacInboxConsent restore(String scope,String saved){
         if(saved==null)return new MacInboxConsent(Mode.OFFER,"");
+        String photos="snapshot/5/"+scope+"/";
+        if(saved.startsWith(photos)){
+            String[] fields=saved.substring(photos.length()).split("/",-1);
+            if(fields.length==4&&fields[0].matches("[01]")&&!fields[3].isEmpty())try{
+                return new MacInboxConsent(Mode.FULL,fields[1],fields[0].equals("1"),fields[2],fields[3]);
+            }catch(IllegalArgumentException ignored){}
+            return new MacInboxConsent(Mode.OFF,"");
+        }
         String replies="snapshot/4/"+scope+"/";
         if(saved.startsWith(replies)){
             String[] fields=saved.substring(replies.length()).split("/",-1);
             if(fields.length==3&&fields[0].matches("[01]")&&fields[1].matches("[a-f0-9]{64}")&&fields[2].matches("[a-f0-9]{32}"))
-                return new MacInboxConsent(Mode.FULL,fields[1],fields[0].equals("1"),fields[2]);
+                return new MacInboxConsent(Mode.FULL,fields[1],fields[0].equals("1"),fields[2],"");
             return new MacInboxConsent(Mode.OFF,"");
         }
         String legacy="snapshot/1/"+scope+"/";

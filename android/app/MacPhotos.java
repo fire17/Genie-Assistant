@@ -38,6 +38,9 @@ final class MacPhotos {
             MacNetwork remote=new MacNetwork(connection.pin,token,null);
             connection.use(new MacWire.Channel(){
                 public byte[] exchange(String header,byte[] body)throws IOException{return remote.exchange(header,body);}
+                public byte[] exchange(String header,byte[] body,java.util.function.BooleanSupplier allowed)throws IOException{
+                    return remote.exchange(header,body,allowed);
+                }
                 public void stop(){remote.stop();}
             });
         }
