@@ -4314,6 +4314,14 @@
               "note": "Detected and tapped the real Home overlay on Android 14. The default position overlaps the lower edge of icons on the test launcher. Drag to reposition. Home only needs usage access. All apps skips that permission."
             },
             {
+              "id": "R-ANDROID-LINE-DIRECT",
+              "request": "Keep the Android assistant outside Genie on Realtime 2.1 with the existing approved ChatGPT account first, or the signed-in on-phone Codex account. Preserve the separate in-app Live session and phone tools.",
+              "progress": 85,
+              "quality": "test",
+              "priority": 0,
+              "note": "Select one local account before streaming. Keep the configured route for devices without a connected plan. Preserve the local tool policy and report the failing stage without voice or account data. Direct benchmark returned audible correct replies in Hebrew and English in the same session. Verify both login paths, stop during connection, phone actions and a second spoken reply on hardware. The existing local assistant setup is still required."
+            },
+            {
               "id": "R135",
               "request": "Keep Genie Link paired across app backgrounding, process restarts, sleep and network changes without a new invitation.",
               "progress": 91,

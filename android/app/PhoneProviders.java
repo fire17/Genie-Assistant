@@ -15,7 +15,7 @@ import org.json.JSONObject;
 final class PhoneProviders {
     static final String GPT="chatgpt",CODEX="codex",GOOGLE="antigravity";
     private static final String[] TYPES={GPT,CODEX,GOOGLE};
-    private static final String LIMIT="limit-v1";
+    static final String LIMIT="limit-v1";
     private final Activity activity;
     private final WebView web;
     private final BooleanSupplier visible,gesture;

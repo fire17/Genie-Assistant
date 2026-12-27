@@ -21,6 +21,8 @@ wa_copy wa_copy_fail wa_open_fail wa_linked wa_demo wa_unlink launch upgrade cra
 foreground background call_connect call_listen call_speak call_end call_error mic
 connection service auth model configuration unavailable timeout script_error mic_request mic_allowed mic_denied number_request number_allowed number_denied
 """.split())
+LINE_EVENTS = frozenset("line_chatgpt line_codex line_paired line_commit line_play voice_account voice_setup voice_limit voice_region voice_reply".split())
+EVENTS = EVENTS | LINE_EVENTS
 DAY = 86_400_000
 KEEP = 7 * DAY
 ROW_LIMIT = 500
@@ -98,6 +100,13 @@ def observation(data):
             for row in extra:
                 allowed(row[4], ('wa_hold', 'wa_hold_failed', 'wa_approved', 'wa_finish'))
             combined = sorted(timeline['rows'] + extra, key=lambda row: row[0])
+            timeline = rows_for(dict(session=timeline['session'], rows=combined), 96)
+        if 'voiceRows' in item:
+            voice = rows_for(dict(session=timeline['session'], rows=item['voiceRows']),
+                             96 - len(timeline['rows']))['rows']
+            for row in voice:
+                allowed(row[4], LINE_EVENTS)
+            combined = sorted(timeline['rows'] + voice, key=lambda row: row[0])
             timeline = rows_for(dict(session=timeline['session'], rows=combined), 96)
         current = item.get('current')
         timeline['current'] = allowed(current, SCREENS) if current != '' else ''

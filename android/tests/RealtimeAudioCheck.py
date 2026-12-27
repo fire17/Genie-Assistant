@@ -8,7 +8,16 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SHIMS = {
-    "android.content.Context": "public class Context {}",
+    "android.content.Context": "public class Context {public java.io.File getNoBackupFilesDir(){throw new AssertionError();}}",
+    "android.database.Cursor": """public interface Cursor extends AutoCloseable {
+        boolean moveToFirst();String getString(int i);void close();
+    }""",
+    "android.database.sqlite.SQLiteDatabase": """public abstract class SQLiteDatabase implements AutoCloseable {
+        public static final int OPEN_READONLY=1;
+        public static SQLiteDatabase openDatabase(String p,Object f,int o){throw new AssertionError();}
+        public abstract android.database.Cursor rawQuery(String q,String[] a);
+        public abstract void close();
+    }""",
     "android.os.Process": """public class Process {
         public static int THREAD_PRIORITY_AUDIO;
         public static void setThreadPriority(int x){throw new AssertionError();}
@@ -19,7 +28,11 @@ SHIMS = {
         public static String encodeToString(byte[] a,int o,int n,int f){throw new AssertionError();}
     }""",
     "okhttp3.Response": "public class Response {public int code(){return 200;}}",
-    "okhttp3.Request": """public class Request { public static class Builder {
+    "okhttp3.Request": """public class Request {
+        final String url;
+        public Request(String url){this.url=url;}
+        public String url(){return url;}
+        public static class Builder {
         public Builder url(String url){throw new AssertionError();}
         public Builder header(String key,String value){throw new AssertionError();}
         public Request build(){throw new AssertionError();}
@@ -51,7 +64,7 @@ if __name__ == "__main__":
     deps = runpy.run_path(str(ROOT / "test-friend-native.py"))
     with tempfile.TemporaryDirectory() as tmp:
         jar = deps["dependency"](deps["DESKTOP"][1], Path(tmp), "--ci" in sys.argv)
-        files = [ROOT / "app" / (name + ".java") for name in ("Realtime","EchoFilter","OpeningAudio")]
+        files = [ROOT / "app" / (name + ".java") for name in ("Realtime","EchoFilter","OpeningAudio","AssistantLine")]
         for name, source in SHIMS.items():
             package, cls = name.rsplit(".",1)
             path = Path(tmp) / (cls + ".java")

@@ -15,7 +15,10 @@ final class Realtime extends WebSocketListener {
     private volatile BiConsumer<String,String> ui;
     private volatile NativeLine visual;
     void setVisual(NativeLine line){visual=line;}
+    private final Context context;
     private boolean capturing;
+    private boolean external,directAccount,missingRegion;
+    private volatile int playState;
     synchronized void prime(){
         if(stopped||capturing)return;
         capturing=true;
@@ -49,13 +52,15 @@ final class Realtime extends WebSocketListener {
         this(ctx,gain,ui,false);
     }
     Realtime(Context ctx,float gain,BiConsumer<String,String> ui,boolean layout){
+        context=ctx;
         layoutMode=layout;
         layoutInputs=layout?new java.util.HashSet<>():null;
         this.ui=ui;
         audio=new DuplexAudio(ctx,gain);
     }
     void volume(float gain){audio.volume(gain);}
-    void start(PhoneLink link) {
+    void start(PhoneLink link,boolean externalLine) {
+        external=externalLine&&!layoutMode;
         prime();
         new Thread(()->{
             try{
@@ -65,7 +70,21 @@ final class Realtime extends WebSocketListener {
                     .replace("Remind once that alarms need the demo open and calendar saves are local.","Calendar saves are local.");
                 session.put("instructions",instructions+" This is the installed Android assistant. Never mention a web page, tab or demo needing to stay open. State the actual scheduling status returned by the tool. "
                     +"When using phone_action respond first with just the function call, without any speech or preamble. Use phone_action immediately for open chat / בוא נפתח את הצ׳אט (messages), calendar / קלנדר / קאלנדר / יומן (agenda list, never apps or wishes), and show my alarms / השעונים המעוררים שלי (alarm list, never new). Keep alarm (שעון מעורר) and timer (טיימר) distinct. A relative alarm stays an alarm. לעוד שתי דקות means 120 seconds, never a ten minute preset. Never stop an alert for general feedback or a complaint. Preserve the original words in text. Device time: "+java.time.ZonedDateTime.now());
-                Request req=new Request.Builder().url(cfg.getString("url"))
+                Request req=null;
+                if(external){
+                    // The sealed local session holds the existing Android tool
+                    // policy. Do not send a personal login to its provisioned URL.
+                    try{req=AssistantLine.direct(context,()->!stopped);}
+                    catch(Exception blocked){
+                        String reason=blocked.getMessage();
+                        fail("limit".equals(reason)||"credits".equals(reason)||"subscription".equals(reason)?
+                            "voice_limit":"voice_account");
+                        return;
+                    }
+                    directAccount=req!=null;
+                    if(!directAccount)DebugStory.event("line_paired");
+                }
+                if(req==null)req=new Request.Builder().url(cfg.getString("url"))
                     .header("Authorization","Bearer "+cfg.getString("token")).build();
                 synchronized(this){if(!stopped)socket=client.newWebSocket(req,this);}
             }catch(Exception e){fail("pair");}
@@ -79,15 +98,26 @@ final class Realtime extends WebSocketListener {
     }
     private synchronized void fail(String code){
         if(stopped)return;
+        if(external&&code.startsWith("voice_"))DebugStory.event(code);
         stop();ui.accept("failure",code);
     }
     @Override public void onFailure(WebSocket ws,Throwable err,Response res){
-        fail(res!=null&&(res.code()==401||res.code()==403)?"auth":"connection");
+        fail(res!=null&&(res.code()==401||res.code()==403)?(directAccount?"voice_account":"auth"):
+            external&&res!=null&&res.code()==429?"voice_limit":"connection");
     }
     @Override public void onClosing(WebSocket ws,int code,String reason){fail("connection");}
     @Override public void onOpen(WebSocket ws,Response response){
         try{ws.send(new JSONObject().put("type","session.update").put("session",session).toString());}
         catch(Exception e){fail("configuration");}
+    }
+    private String voiceFailure(JSONObject error){
+        String code=error==null?"":error.optString("code");
+        if(missingRegion||"missing_compute_residency_info".equals(code)
+            ||error!=null&&"missing_compute_residency_info".equals(error.optString("message")))return "voice_region";
+        if("invalid_api_key".equals(code)||"token_expired".equals(code)||"unauthorized".equals(code))
+            return directAccount?"voice_account":"auth";
+        if(code.contains("rate_limit")||code.contains("quota"))return "voice_limit";
+        return ready?"voice_reply":"voice_setup";
     }
     @Override public synchronized void onMessage(WebSocket ws,String raw){
         if(stopped)return;
@@ -111,8 +141,24 @@ final class Realtime extends WebSocketListener {
                 String code=error.optString("code"),id=error.optString("event_id");
                 if(writing&&(id.startsWith("transcriber_")||id.startsWith("writer_")||id.startsWith("read_"))){
                     ui.accept("realtime",raw);
-                }else if(!"response_cancel_not_active".equals(code))fail("service");
+                }else if(!"response_cancel_not_active".equals(code))fail(external&&!writing?voiceFailure(error):"service");
             }else if(ready){
+                if(external&&!writing&&!layoutMode){
+                    if(type.equals("conversation.item.input_audio_transcription.failed")){
+                        missingRegion="voice_region".equals(voiceFailure(evt.optJSONObject("error")));
+                    }else if(type.equals("input_audio_buffer.speech_started")){
+                        missingRegion=false;playState=0;
+                    }else if(type.equals("input_audio_buffer.committed")){
+                        DebugStory.event("line_commit");
+                    }else if(type.equals("response.done")){
+                        JSONObject response=evt.getJSONObject("response");
+                        if("failed".equals(response.optString("status"))){
+                            JSONObject details=response.optJSONObject("status_details");
+                            fail(voiceFailure(details==null?null:details.optJSONObject("error")));
+                            return;
+                        }
+                    }
+                }
                 if(type.equals("input_audio_buffer.speech_started")){
                     String id=inputId(evt);
                     if(layoutInputs!=null&&!id.isEmpty()&&!layoutInputs.add(id))return;
@@ -154,6 +200,7 @@ final class Realtime extends WebSocketListener {
                     if(layoutMode&&(layoutPlayback.isEmpty()||layoutResponse.isEmpty()
                             ||!layoutResponse.equals(evt.opt("response_id"))))return;
                     if(!audio.enqueue(Base64.decode(evt.getString("delta"),Base64.DEFAULT))){fail("audio");return;}
+                    if(external&&playState==0&&!writing&&!layoutMode)playState=1;
                     if(writing&&!readingStarted){
                         readingStarted=true;
                         ui.accept("realtime",new JSONObject().put("type","read.started").put("tag",readTag).toString());
@@ -326,6 +373,9 @@ final class Realtime extends WebSocketListener {
                     for(int i=0;i<n;i++){
                         int sample=pcm[i];power+=sample*sample;
                         frame[2*i]=(byte)sample;frame[2*i+1]=(byte)(sample>>8);
+                    }
+                    if(playState==1&&path.speakerLevel>0){
+                        playState=2;DebugStory.event("line_play");
                     }
                     speaker=Math.max(speaker,path.speakerLevel);
                     if(++tick%2==0){

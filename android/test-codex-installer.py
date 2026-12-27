@@ -60,8 +60,13 @@ public class PackageManager {
     public PackageInfo getPackageArchiveInfo(String name,int flags){assert flags==255;return archive;}
     public int checkSignatures(String a,String b){return 0;}
 }''',
+    'android.content.Context': '''
+public abstract class Context {
+    public abstract android.content.pm.PackageManager getPackageManager();
+    public abstract String getPackageName();
+}''',
     'android.app.Activity': '''
-public class Activity {
+public class Activity extends android.content.Context {
     public android.content.Intent opened;
     public android.content.pm.PackageManager pm=new android.content.pm.PackageManager();
     public android.content.pm.PackageManager getPackageManager(){return pm;}

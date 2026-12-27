@@ -51,7 +51,8 @@ function deviceTurns(control,notify,interrupt,checkSpeech=false){
    if(active)control({type:'response.cancel'});
    notify({type:'speech_start'})
   }else if(e.type==='input_audio_buffer.speech_stopped'){
-   speaking=false;notify({type:'speech_end'})
+   // A commit can precede the stop event, including after native handoff.
+   speaking=false;notify({type:'speech_end'});request()
   }else if(e.type==='input_audio_buffer.committed'){
    if(!e.item_id||turn===e.item_id)return;
    if(pendingClock){discard=true;authorized=false;flushClock()}

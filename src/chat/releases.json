@@ -1,5 +1,21 @@
 [
   {
+    "version": 379,
+    "stage": "development",
+    "title": {
+      "en": "What’s new in Genie",
+      "he": "מה חדש בג׳יני"
+    },
+    "changes": {
+      "he": [
+        "הקו הקולי החיצוני מתחבר ישירות ל־Realtime 2.1 דרך חשבון ChatGPT או Codex שבטלפון"
+      ],
+      "en": [
+        "Use the connected ChatGPT or Codex account for Android assistant voice on Realtime 2.1"
+      ]
+    }
+  },
+  {
     "version": 378,
     "stage": "development",
     "title": {

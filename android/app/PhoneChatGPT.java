@@ -1,11 +1,14 @@
 package io.akeyo.genie.qa;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import okhttp3.Call;
 import okhttp3.FormBody;
 import okhttp3.OkHttpClient;
@@ -51,6 +54,11 @@ final class PhoneChatGPT {
         this.activity = activity;
         this.vault = new PhoneOpenAIVault(activity.getApplicationContext());
     }
+    // The external assistant runs in a service window with no sign-in Activity.
+    private PhoneChatGPT(Context app) {
+        this.activity = null;
+        this.vault = new PhoneOpenAIVault(app.getApplicationContext());
+    }
     private static long now() { return System.currentTimeMillis() / 1000; }
     private JSONObject profile() throws Exception {
         synchronized (VAULT) { return vault.read(); }
@@ -74,11 +82,11 @@ final class PhoneChatGPT {
     boolean unreadable() {
         try { profile(); return false; } catch (Exception e) { return true; }
     }
+    private static String profileOwner(JSONObject p) throws Exception {
+        return enabled(p) ? PhoneOpenAIProtocol.owner(field(p, "client"), field(p, "subject")) : "";
+    }
     String owner() {
-        try {
-            JSONObject p = profile();
-            return enabled(p) ? PhoneOpenAIProtocol.owner(field(p, "client"), field(p, "subject")) : "";
-        } catch (Exception ignored) { return ""; }
+        try { return profileOwner(profile()); } catch (Exception ignored) { return ""; }
     }
     void cancel() {
         Operation operation = current;
@@ -234,6 +242,36 @@ final class PhoneChatGPT {
     private static Request.Builder authorized(String path, JSONObject p) throws Exception {
         if (!enabled(p) || p.optLong("expires") <= now()) throw new Failure("signin");
         return new Request.Builder().url(RESOURCE + path).header("Authorization", "Bearer " + field(p, "access"));
+    }
+    // Off the UI thread, before opening any socket or sending any microphone data.
+    // Only an absent/unapproved plan can yield to another route. Never fail over
+    // after selecting an account, even on cancellation or a failed token rotation.
+    static Request lineRequest(Context app, BooleanSupplier active, Predicate<String> approved) throws IOException {
+        if (!active.getAsBoolean()) throw new Failure("cancelled");
+        synchronized (SESSION) {
+            Operation op = new Operation();
+            try {
+                op.check();
+                if (!active.getAsBoolean()) throw new Failure("cancelled");
+                PhoneChatGPT plan = new PhoneChatGPT(app);
+                JSONObject account = plan.profile();
+                String who = profileOwner(account);
+                boolean allowed = !who.isEmpty() && approved.test(who);
+                if (!active.getAsBoolean()) throw new Failure("cancelled");
+                if (!allowed) return null;
+                account = plan.renew(op, account);
+                op.check();
+                return approvedLine(account, who, active, approved);
+            } catch (Exception error) { throw op.safe(error); }
+        }
+    }
+    static Request approvedLine(JSONObject account, String expected, BooleanSupplier active,
+                                Predicate<String> approved) throws Exception {
+        if (!active.getAsBoolean()) throw new Failure("cancelled");
+        if (expected.isEmpty() || !expected.equals(profileOwner(account))) throw new Failure("account");
+        if (!approved.test(expected)) throw new Failure("consent");
+        if (!active.getAsBoolean()) throw new Failure("cancelled");
+        return authorized("/realtime?model=gpt-realtime-2.1", account).build();
     }
     static String readReply(Response response) throws IOException {
         return readReply(response, null);

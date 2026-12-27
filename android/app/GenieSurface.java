@@ -802,7 +802,7 @@ final class GenieSurface extends ContextWrapper {
             if(foreground&&id==epoch&&(!layout||chatOrigin()))dispatch(kind,value);
         }),layout);
         if(overlay!=null)live.setVisual(overlay.strip());
-        live.start(phone);
+        live.start(phone,overlay!=null&&!layout);
     }
 
     // A floating WebView is destroyed with its window. Keep only unsent

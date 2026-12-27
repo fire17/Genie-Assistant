@@ -136,6 +136,19 @@ class StoryTests(IsolatedAsyncioTestCase):
         del status['chatUi']
         self.assertNotIn('development', device_dev.project('update.status', status))
 
+    def test_assistant_voice_extension(self):
+        info = packet()
+        info['timeline']['voiceRows'] = [[2, NOW, 'event', 'assistant', 'line_codex', 0],
+                                         [4, NOW, 'event', 'assistant', 'voice_region', 0]]
+        info['timeline']['pairingRows'] = [[3, NOW, 'event', 'app_start', 'wa_finish', 0]]
+        self.assertEqual([r[4] for r in observation(info)['timeline']['rows'][-3:]],
+                         ['line_codex', 'wa_finish', 'voice_region'])
+        for bad in ('service', 'raw response', 'line_token'):
+            info['timeline']['voiceRows'][0][4] = bad
+            with self.assertRaises(ValueError): observation(info)
+        info['story'] = 'off'
+        self.assertNotIn('timeline', observation(info))
+
     def test_pairing_extension(self):
         info = packet()
         info['timeline']['pairingRows'] = [[2, NOW, 'event', 'app_start', 'wa_finish', 0]]

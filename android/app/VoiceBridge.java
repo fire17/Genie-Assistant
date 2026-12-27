@@ -33,7 +33,7 @@ final class VoiceBridge {
         audio=mic!=null&&mic.bind(sink)?mic:new Realtime(context,gain,sink);
         main.postDelayed(watchdog,21000);
         audio.setVisual(line);
-        audio.start(link);
+        audio.start(link,true);
     }
     void stop(){
         if(stopped)return;

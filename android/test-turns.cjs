@@ -8,6 +8,22 @@ function setup(){
  const commit=id=>session.event({type:'input_audio_buffer.committed',item_id:id});
  return {session,commit,wire,phone,actions:()=>phone.filter(m=>m.type==='phone_action')};
 }
+test('the panel resumes a committed second turn once when speech stops late',()=>{
+ const {session,wire,commit,phone}=setup();
+ session.adopt({turn:'one',active:true});
+ session.event(response());
+ session.event({type:'input_audio_buffer.speech_started'});
+ commit('two');commit('two');
+ assert.equal(wire.length,0);
+ session.event({type:'input_audio_buffer.speech_stopped'});
+ session.event({type:'input_audio_buffer.speech_stopped'});
+ commit('two');
+ assert.deepEqual(wire.map(m=>m.type),['response.create']);
+ session.event({type:'response.created',response:{id:'second'}});
+ session.event(response());
+ assert.deepEqual(phone.slice(-2).map(e=>e.type),['responding','done']);
+ session.close()
+});
 test('an unsolicited tool call cannot open a widget',()=>{
  const {session,actions}=setup();
  session.event(response(call));

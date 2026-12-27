@@ -7,6 +7,27 @@ import okhttp3.WebSocket;
 import org.json.JSONObject;
 import org.json.JSONArray;
 
+final class DebugStory {
+    static final List<String> signals=new ArrayList<>();
+    static void event(String name){signals.add(name);}
+}
+final class PhoneProviders {static final String LIMIT="test";}
+final class PhoneChatGPT {
+    static okhttp3.Request plan;
+    static boolean fail;
+    static okhttp3.Request lineRequest(android.content.Context c,java.util.function.BooleanSupplier a,
+            java.util.function.Predicate<String> allowed)throws java.io.IOException{
+        if(fail)throw new java.io.IOException("account");
+        return plan;
+    }
+}
+final class PhoneCodex {
+    static int attempts;
+    static okhttp3.Request plan;
+    static okhttp3.Request lineRequest(android.content.Context c,java.util.function.BooleanSupplier a){
+        attempts++;return plan;
+    }
+}
 final class PhoneLink {JSONObject credentials(){throw new AssertionError();}}
 final class NativeLine {void meter(float a,float b){}}
 final class DuplexAudio implements AutoCloseable {
@@ -69,6 +90,40 @@ public final class RealtimeAudioTest {
         int sent=ws.sent;
         live.control(new JSONObject().put("type","stop_layout_audio").put("tag",tag).toString());
         check(ws.sent==sent,"local stop escaped to service");
+    }
+    static void personalRoute()throws Exception{
+        String url="https://api.openai.com/v1/realtime?model=gpt-realtime-2.1";
+        PhoneChatGPT.plan=new okhttp3.Request(url);
+        PhoneCodex.plan=new okhttp3.Request(url);
+        check(AssistantLine.direct(null,()->true)==PhoneChatGPT.plan&&PhoneCodex.attempts==0,"prefer ChatGPT");
+        PhoneChatGPT.fail=true;
+        try{AssistantLine.direct(null,()->true);errors.add("retried failed account");}
+        catch(java.io.IOException expected){check(PhoneCodex.attempts==0,"switched on failure");}
+        PhoneChatGPT.fail=false;
+        int[] checks={0};
+        try{AssistantLine.direct(null,()->++checks[0]==1);errors.add("late call after stop");}
+        catch(java.io.IOException expected){check(PhoneCodex.attempts==0,"switched after stop");}
+        PhoneChatGPT.plan=new okhttp3.Request(url.replace("api.openai.com","example.invalid"));
+        try{AssistantLine.direct(null,()->true);errors.add("untrusted host");}
+        catch(java.io.IOException expected){check(PhoneCodex.attempts==0,"switched after unsafe url");}
+        PhoneChatGPT.plan=null;
+        check(AssistantLine.direct(null,()->true)==PhoneCodex.plan&&PhoneCodex.attempts==1,"reuse Codex");
+        PhoneCodex.plan=null;
+        check(AssistantLine.direct(null,()->true)==null,"preserve configured line without either plan");
+    }
+    void lineFailure()throws Exception{
+        field("external").set(live,true);
+        event("input_audio_buffer.committed",new JSONObject().put("item_id","synthetic"));
+        event("conversation.item.input_audio_transcription.failed",new JSONObject()
+            .put("error",new JSONObject().put("message","missing_compute_residency_info")));
+        event("response.done",new JSONObject().put("response",new JSONObject().put("status","failed")
+            .put("status_details",new JSONObject().put("error",new JSONObject().put("type","server_error")
+            .put("message","private-fixture")))));
+        event("error",new JSONObject().put("error",new JSONObject().put("message","private-fixture")));
+        check(events.stream().filter(s->s.startsWith("failure/")).count()==1&&events.contains("failure/voice_region"),
+            "specific failure lost or delivered twice");
+        check(DebugStory.signals.contains("line_commit")&&DebugStory.signals.contains("voice_region")&&
+            !events.toString().contains("private-fixture"),"private error or missing diagnostic");
     }
     void scenario(){
         chunk("unsolicited",false,"speech before first request");
@@ -219,6 +274,8 @@ public final class RealtimeAudioTest {
         live.stop();
     }
     public static void main(String[] args)throws Exception{
+        personalRoute();
+        new RealtimeAudioTest().lineFailure();
         new RealtimeAudioTest(true).immediatePointer();
         new RealtimeAudioTest(true).replayedSpeech();
         new RealtimeAudioTest().pointer();

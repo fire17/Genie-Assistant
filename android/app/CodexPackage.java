@@ -1,6 +1,6 @@
 package io.akeyo.genie.qa;
 
-import android.app.Activity;
+import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -26,14 +26,14 @@ final class CodexPackage {
             empty(info.activities)&&empty(info.receivers)&&empty(info.providers)&&empty(info.services)&&
             empty(info.instrumentation)&&empty(info.requestedPermissions)&&empty(info.permissions);
     }
-    private static PackageInfo signed(Activity activity) throws Exception {
+    private static PackageInfo signed(Context activity) throws Exception {
         PackageManager pm=activity.getPackageManager();
         PackageInfo info=pm.getPackageInfo(PKG,FLAGS);
         if(pm.checkSignatures(activity.getPackageName(),PKG)!=PackageManager.SIGNATURE_MATCH||!runtime(info))
             throw new SecurityException();
         return info;
     }
-    static File executable(Activity activity) {
+    static File executable(Context activity) {
         try{
             ApplicationInfo info=signed(activity).applicationInfo;
             if(info.nativeLibraryDir==null)return null;
@@ -41,7 +41,7 @@ final class CodexPackage {
             return path.isFile()&&path.canExecute()&&path.equals(path.getCanonicalFile())?path:null;
         }catch(Exception ignored){return null;}
     }
-    static long installed(Activity activity) {
+    static long installed(Context activity) {
         try{return signed(activity).getLongVersionCode();}catch(Exception e){return 0;}
     }
     // The standalone probe also compiles this class without the app updater.

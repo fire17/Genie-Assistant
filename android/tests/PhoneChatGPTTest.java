@@ -486,8 +486,28 @@ public final class PhoneChatGPTTest {
         check("signin".equals(error(new JSONObject().put("error", "invalid_grant"), 400).getMessage()));
         check("unavailable".equals(error(new JSONObject().put("detail", "sensitive details"), 503).getMessage()));
     }
+    private static void assistantLine() throws Exception {
+        JSONObject account = new JSONObject().put("scope", SCOPES).put("subject", "one").put("client", "issued")
+            .put("access", "synthetic").put("expires", System.currentTimeMillis() / 1000 + 600);
+        String expected = owner("issued", "one");
+        Request request = PhoneChatGPT.approvedLine(account, expected, () -> true, expected::equals);
+        check(request.url().toString().equals("https://api.openai.com/v1/realtime?model=gpt-realtime-2.1"));
+        check(request.method().equals("GET") && request.body() == null);
+        check("Bearer synthetic".equals(request.header("Authorization")));
+        rejects("consent", () -> PhoneChatGPT.approvedLine(account, expected, () -> true, id -> false));
+        rejects("account", () -> PhoneChatGPT.approvedLine(account, owner("issued", "two"), () -> true, id -> true));
+        rejects("cancelled", () -> PhoneChatGPT.approvedLine(account, expected, () -> false, expected::equals));
+        java.util.concurrent.atomic.AtomicBoolean active = new java.util.concurrent.atomic.AtomicBoolean(true);
+        rejects("cancelled", () -> PhoneChatGPT.approvedLine(account, expected, active::get,
+            id -> active.getAndSet(false)));
+        account.put("expires", 1).put("refresh", "fixture");
+        rejects("signin", () -> PhoneChatGPT.approvedLine(account, expected, () -> true, expected::equals));
+        account.put("scope", "openid");
+        rejects("account", () -> PhoneChatGPT.approvedLine(account, expected, () -> true, expected::equals));
+    }
     public static void main(String[] args) throws Exception {
         registration();
+        assistantLine();
         loopback();
         identityChecks();
         inference();

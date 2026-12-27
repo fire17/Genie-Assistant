@@ -1,6 +1,9 @@
 package io.akeyo.genie.qa;
 
 import android.app.Activity;
+import android.content.Context;
+import java.util.function.BooleanSupplier;
+import okhttp3.Request;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -27,17 +30,22 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import io.akeyo.genie.qa.PhoneCodexProtocol.Blocked;
 
-/** One private server per operation. Only the official runtime reads its credentials.
+/** One private server per operation. Only the official runtime owns login and rotation.
  * The host invokes operations on a background executor and cancel() on teardown. */
 public final class PhoneCodex {
     private static final Object SESSION=new Object();
     private final Activity activity;
+    private final Context app;
     private final File root, home, marker;
     private volatile Operation current;
 
     public PhoneCodex(Activity activity) {
+        this(activity,activity);
+    }
+    private PhoneCodex(Context context, Activity activity) {
         this.activity=activity;
-        root=new File(activity.getNoBackupFilesDir(),"phone-codex");
+        app=context.getApplicationContext();
+        root=new File(app.getNoBackupFilesDir(),"phone-codex");
         home=new File(root,"home");
         marker=new File(root,"binding");
     }
@@ -46,7 +54,7 @@ public final class PhoneCodex {
     // cache file. Prefer the separately signed package as it gets updated.
     private File embeddedBinary(){
         if(!CodexPackage.supported())return null;
-        String lib=activity.getApplicationInfo().nativeLibraryDir;
+        String lib=app.getApplicationInfo().nativeLibraryDir;
         if(lib==null)return null;
         File path=new File(lib,"libcodex_app_server.so");
         try{return path.isFile()&&path.canExecute()&&path.equals(path.getCanonicalFile())?path:null;}
@@ -54,18 +62,18 @@ public final class PhoneCodex {
     }
     private long embeddedVersion(){
         if(embeddedBinary()==null)return 0;
-        try(InputStream in=activity.getAssets().open("codex/version.txt")){
+        try(InputStream in=app.getAssets().open("codex/version.txt")){
             byte[] bytes=new byte[16];int n=in.read(bytes);
             if(n<=0||n==bytes.length||in.read()!=-1)return 0;
             String value=new String(bytes,0,n,StandardCharsets.US_ASCII).trim();
             return value.matches("[1-9][0-9]{0,9}")?Integer.parseInt(value):0;
         }catch(IOException|NumberFormatException e){return 0;}
     }
-    long runtimeVersion(){return Math.max(embeddedVersion(),CodexPackage.installed(activity));}
+    long runtimeVersion(){return Math.max(embeddedVersion(),CodexPackage.installed(app));}
     private File runtimeBinary(){
         long bundled=embeddedVersion();
-        if(bundled>0&&bundled>CodexPackage.installed(activity))return embeddedBinary();
-        return CodexPackage.executable(activity);
+        if(bundled>0&&bundled>CodexPackage.installed(app))return embeddedBinary();
+        return CodexPackage.executable(app);
     }
     public boolean installed() {
         try{return runtimeBinary()!=null;}catch(Exception ignored){return false;}
@@ -210,6 +218,7 @@ public final class PhoneCodex {
             });
         }
         void dismiss() {
+            if(activity==null)return;
             activity.runOnUiThread(()->{
                 if (dialog!=null) {
                     try { dialog.dismiss(); } catch (RuntimeException ignored) {}
@@ -245,7 +254,7 @@ public final class PhoneCodex {
         try {
             File binary=runtimeBinary();
             if (binary==null) throw new Blocked("unavailable");
-            work=Files.createTempDirectory(activity.getCacheDir().toPath(),"cx-").toFile();
+            work=Files.createTempDirectory(app.getCacheDir().toPath(),"cx-").toFile();
             File directory=new File(work,"empty"), provider=probe ? new File(work,"home") : home;
             Files.createDirectories(directory.toPath());
             Files.createDirectories(provider.toPath());
@@ -272,7 +281,7 @@ public final class PhoneCodex {
             op.child=process.start();
             op.check();
             op.server=new PhoneCodexProtocol(op.child.getInputStream(),op.child.getOutputStream(),
-                new File(activity.getCacheDir(),"phone-media"),op::check);
+                new File(app.getCacheDir(),"phone-media"),op::check);
             op.server.initialize();
             T result=action.run(op,directory.getAbsolutePath());
             op.check();
@@ -346,6 +355,44 @@ public final class PhoneCodex {
                 return null;
             });
         }
+    }
+    // No login, shell, conversation or device code. The app server refreshes
+    // its own account and checks the same subscription policy as Live 1.1.
+    static Request lineRequest(Context app,BooleanSupplier active) throws IOException {
+        PhoneCodex runtime=new PhoneCodex(app,null);
+        String expected=runtime.binding();
+        if(expected.isEmpty())return null;
+        synchronized(SESSION){
+            if(!active.getAsBoolean()||!expected.equals(runtime.binding()))throw new IOException("account");
+            return runtime.run(false,14,(op,cwd)->{
+                if(!active.getAsBoolean())throw new Blocked("cancelled");
+                String who=op.server.identity();
+                if(!expected.startsWith(who+":")||!expected.equals(runtime.binding())||!active.getAsBoolean())
+                    throw new Blocked("account");
+                return runtime.lineSocket();
+            });
+        }
+    }
+
+    // The same installed Genie app owns this one private login. No caller
+    // supplies a path or destination. Never export, cache or log a token.
+    private Request lineSocket() throws Exception {
+        File file=new File(home,"auth.json");
+        if(!file.equals(file.getCanonicalFile())||!Files.isRegularFile(file.toPath(),LinkOption.NOFOLLOW_LINKS)
+            ||file.length()<1||file.length()>131072)throw new Blocked("signin");
+        byte[] bytes=Files.readAllBytes(file.toPath());
+        try {
+            JSONObject record=new JSONObject(new String(bytes,StandardCharsets.UTF_8));
+            if(!"chatgpt".equals(record.optString("auth_mode","chatgpt"))||!record.isNull("OPENAI_API_KEY"))
+                throw new Blocked("signin");
+            JSONObject tokens=record.optJSONObject("tokens");
+            Object value=tokens==null?null:tokens.opt("access_token");
+            if(!(value instanceof String))throw new Blocked("signin");
+            String access=(String)value;
+            if(access.startsWith("sk-")||!access.matches("[!-~]{20,32768}"))throw new Blocked("signin");
+            return new Request.Builder().url("https://api.openai.com/v1/realtime?model=gpt-realtime-2.1")
+                .header("Authorization","Bearer "+access).build();
+        }finally{Arrays.fill(bytes,(byte)0);}
     }
     public JSONArray models() throws IOException {
         synchronized (SESSION) {

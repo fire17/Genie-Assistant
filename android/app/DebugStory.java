@@ -223,16 +223,20 @@ final class DebugStory {
             // Older companions reject unknown row names. Keep their heartbeat
             // readable while sending newer handoff events as an optional extension.
             JSONObject value=timeline();
-            JSONArray all=value.getJSONArray("rows"),base=new JSONArray(),extra=new JSONArray();
+            JSONArray all=value.getJSONArray("rows"),base=new JSONArray(),extra=new JSONArray(),voice=new JSONArray();
             for(int i=0;i<all.length();i++){
                 JSONArray row=all.getJSONArray(i);
                 switch(row.getString(4)){
                     case "wa_hold":case "wa_hold_failed":case "wa_approved":case "wa_finish":
                         extra.put(row);break;
+                    case "line_chatgpt":case "line_codex":case "line_paired":case "line_commit":case "line_play":
+                    case "voice_account":case "voice_setup":case "voice_limit":case "voice_region":case "voice_reply":
+                        voice.put(row);break;
                     default:base.put(row);
                 }
             }
             if(extra.length()>0)value.put("rows",base).put("pairingRows",extra);
+            if(voice.length()>0)value.put("rows",base).put("voiceRows",voice);
             reply.put("timeline",value);
         }
     }
