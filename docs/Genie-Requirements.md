@@ -2,7 +2,7 @@
 
 Reviewed 2026-12-27 · [Interactive tree](https://assistant.akeyo.io/Genie-Requirements.html) · [Vision](VISION.md)
 
-**Current work** · 175/626 done · 87% complete · 281/619 good or verified
+**Current work** · 175/626 done · 87% complete · 282/619 good or verified
 
 **Future scope** · 18 requests
 
@@ -1010,7 +1010,7 @@ Rank 2 · P1 · 5/5 done · 100% complete · 5/5 good or verified
 
 ## Standalone Composer and shared editing
 
-Rank 5 · P0 · 7/41 done · 85% complete · 14/40 good or verified
+Rank 5 · P0 · 7/41 done · 85% complete · 15/40 good or verified
 
 ### One editor, multiple hosts
 
@@ -1049,7 +1049,7 @@ Rank 4 · P0 · 3/3 done · 100% complete · 3/3 good or verified
 
 ### Web app and iPhone Home Screen beta
 
-Rank 2 · P0 · 1/31 done · 84% complete · 7/31 good or verified
+Rank 2 · P0 · 1/31 done · 85% complete · 8/31 good or verified
 
 - [ ] **R443 · P0 · #17 · 98% · Verified** — Offer an installable Genie Chat beta on iPhone with Safari instructions for Share, Add to Home Screen and launching the installed app, without the App Store.
   - iOS 26.5 Simulator covered the install guide and welcome. Chrome and WebKit checked 18 configurations including direct Home Screen steps on supported iOS browsers, Safari fallback, enlarged text, embedded browsers, denied clipboard access and offline reopening. Verify installation from a physical phone.
@@ -1065,19 +1065,19 @@ Rank 2 · P0 · 1/31 done · 84% complete · 7/31 good or verified
   - A single switch uses the original preview preference. Chrome and offline tests cover verified older WhatsApp registrations, Telegram, Direct formatting, hidden content and agent alerts with a recent local unread. Telegram and Direct require a running client. Agent push stays generic without a matching live message. Check real Lock Screen behavior.
 - [ ] **R447 · P1 · #28 · 96% · Verified** — Allow iPhone testers to start a private Genie text conversation with one another using only the installed web app.
   - Two browsers exchanged text over the real transport. WebKit and Chrome checked draft isolation, failed saves, retry, discard, offline queues and compatibility with an older text-only peer. Failed writes remain in the current tab only. Test on two physical iPhones. Android uses a separate identity.
-- [ ] **R467 · P1 · #21 · 80% · Needs testing** — Match Direct chat interactions on iPhone for sending and reviewing voice notes, sharing photos, video and files with captions, and searching messages and attachments.
+- [ ] **R467 · P1 · #20 · 80% · Needs testing** — Match Direct chat interactions on iPhone for sending and reviewing voice notes, sharing photos, video and files with captions, and searching messages and attachments.
   - Two isolated browser profiles exercised both directions over a simulated byte stream. Tests cover file integrity, a synthetic voice player, interrupted delivery, retry, mixed versions, search and clearing stored files. Verify real iPhone capture and media over live relays. Transfers require two updated web clients and support up to 16 MB per file.
 - [ ] **R448 · P1 · #29 · 99% · Verified** — Make Genie Chat on the web comfortable on PCs with a live conversation list beside the open chat, proportionate reading and writing areas, and desktop keyboard and pointer controls in both directions.
   - Chrome and WebKit exercised the open desktop thread alongside changing unread counts, message previews and typing indicators. A failed read recovered without replacing a history node, shifting scroll or losing draft focus. Both writing directions and 900–1920 px layouts checked. Verify additional desktop zoom levels.
 - [ ] **R449 · P0 · #5 · 96% · Needs testing** — Adapt the web app to phones and tablets in both orientations, keeping sources, dialogs, forms and the composer within reach when the keyboard opens. Fill the bottom edge on iPhone in the browser and from the Home Screen. Place the portrait tabs at the same compact height on first launch, after rotation and after reopening, independently of the message editor and home gesture.
   - Web 22 handles a status-bar-short viewport on cold portrait launch and rechecks after startup. At 393 × 852, WebKit and Chrome found all four tabs 18 CSS pixels from the bottom before and after rotation. The editor keeps its full inset. Checks include genuinely shorter windows, keyboard changes, updates and both web entry points. Verify cold launch and resume on physical iPhones.
-- [ ] **R-IOS-LIQUID · P1 · #19 · 90% · Needs a fix** — Use clear Liquid Glass by default on iPhone. Match the dark reference with a floating dock that refracts actual photos and letters as they scroll slowly under its curved edges, a visible selection at rest, a lens that lifts on contact and highlights that follow the finger during tab drags, a collapsing title and consistent conversation and menu styling. Keep the previous Frosted appearance and Classic as persistent choices.
-  - Selection feedback alone is insufficient to verify physical refraction. Web 29 increases curvature through the centre and settles the lens on the chosen tab without first resetting its position. WebKit optical pixel, drag, cancellation and safe-area checks passed. Inspect actual iPhone motion and pixels during slow scrolling and fast tab changes before closing.
-- [ ] **R-IOS-DEV-VIEW · P1 · #22 · 82% · Needs testing** — Support an opt-in, time-limited iPhone development session with a trusted computer. Observe live dock interaction, scroll, transitions and errors. Allow viewing real pixels with separate user approval and clearly distinguish diagnostics from images.
-  - Web 29 adds an isolated one-session viewer, QR scanning, diagnostics, optional lower-third screen frames and a stop control. WebKit and Chrome verified rejection of mismatched peers, no capture for metrics, cropping and foreground lifetime. A WebKit test feed reached the Python Iroh receiver. Real Home Screen capture and performance still require a consenting physical iPhone.
-- [ ] **R-IOS-SHARE · P1 · #23 · 94% · Needs testing** — Forward link and media messages from a nearby arrow in the installed iPhone app, share the original with another app, copy individual links and select several messages with a long press.
+- [ ] **R-IOS-LIQUID · P1 · #21 · 96% · Needs testing** — Use clear Liquid Glass by default on iPhone. Match the dark reference with a floating dock that refracts actual photos and letters as they scroll slowly under its curved edges, a visible selection at rest, a lens that lifts on contact and highlights that follow the finger during tab drags, a collapsing title and consistent conversation and menu styling. Keep the previous Frosted appearance and Classic as persistent choices.
+  - An iPhone live session exposed a lost refraction during inbox use. Both WebKit and Chrome reproduced a missed lens after a thread transition. Web 30 anchors to the fixed layout box. Regression checks covered returning from a conversation, scrolling before the transition ends, the resulting painted pixels, drag and cancellation. Check motion and refraction on iPhone after updating.
+- [ ] **R-IOS-DEV-VIEW · P1 · #26 · 92% · Looks good** — Support an opt-in, time-limited iPhone development session with a trusted computer. Observe live dock interaction, scroll, transitions and errors. Allow viewing real pixels with separate user approval and clearly distinguish diagnostics from images.
+  - Web 29 delivered a physical iPhone screen crop and tab diagnostics to the paired viewer. The feed distinguished an attached filter from a geometry failure. WebKit and Chrome checked peer mismatch, diagnostic isolation, crop and stop. Verify performance across varying connections and clearer disconnect reporting.
+- [ ] **R-IOS-SHARE · P1 · #22 · 94% · Needs testing** — Forward link and media messages from a nearby arrow in the installed iPhone app, share the original with another app, copy individual links and select several messages with a long press.
   - Web 24. WhatsApp and Direct use their own recipients and require confirmation. WebKit and Chrome fixtures cover link selection, original bytes, cancellation, Direct delivery, WhatsApp multi-select, and stale media rejection. The external share batch has a 64 MiB limit. Direct shares one message at a time. Verify the native share sheet and receiving apps on a physical iPhone.
-- [ ] **R-IOS-GESTURES · P1 · #24 · 93% · Needs testing** — Match the iPhone message workflow in Liquid Glass. Lift a held bubble, slide to choose a reaction or action, swipe to quote, select several posts, forward to several chats with a note, and confirm or undo a local deletion.
+- [ ] **R-IOS-GESTURES · P1 · #23 · 93% · Needs testing** — Match the iPhone message workflow in Liquid Glass. Lift a held bubble, slide to choose a reaction or action, swipe to quote, select several posts, forward to several chats with a note, and confirm or undo a local deletion.
   - Web 25. WebKit and Chrome fixtures exercise both directions, explicit recipient approval, failed reviews and undo. Pin and quick replies keep local references. Up to five WhatsApp destinations receive individual forwards with optional text after media. Status uses the system share sheet. Native business lists and direct status publishing remain separate. Verify touch, motion, keyboard and share targets on physical iPhones.
 - [ ] **R450 · P2 · #31 · 95% · Verified** — Show a branded link preview with a clear image, title and short description when sharing the Genie web app on WhatsApp.
   - The root and both older entry pages share the static Open Graph card. Checked the 1200 × 630 JPEG and page metadata size. Confirm final rendering in WhatsApp on a phone.
@@ -1099,13 +1099,13 @@ Rank 2 · P0 · 1/31 done · 84% complete · 7/31 good or verified
   - Web 10 uses a single in-context permission action when necessary and no additional steps if permission exists. Tests exercise hidden previews, independent opt-out, repeated foreground events, permission refusal, retry limits, cancellation and reconnect. Confirm on a physical Home Screen app.
 - [ ] **R455 · P0 · #12 · 87% · Needs testing** — Connect Telegram directly on iPhone using WebAssembly with the same account, inbox and chat controls as Android.
   - The Android client runs locally with encrypted storage and a browser lock. Chrome and WebKit ran the real module with simulated authentication, history, incognito, sends, private alerts, notification taps, read and mute races and logout. Verify a signed-in phone, media and recovery. Alerts require an active client.
-- [ ] **R456 · P1 · #20 · 10% · Needs a fix** — Support the same personal Instagram and Messenger inboxes on iPhone as on Android, without a computer.
+- [ ] **R456 · P1 · #19 · 10% · Needs a fix** — Support the same personal Instagram and Messenger inboxes on iPhone as on Android, without a computer.
   - The web UI distinguishes explicit external links from synced accounts. Both languages and trusted taps passed. The current native sign-in and transport depend on facilities missing in browsers. External inboxes do not supply Genie history, notifications or replies.
-- [ ] **R457 · P1 · #25 · 66% · Needs testing** — Match phone-based Google account access on iPhone for Gmail, Calendar and Drive.
+- [ ] **R457 · P1 · #24 · 66% · Needs testing** — Match phone-based Google account access on iPhone for Gmail, Calendar and Drive.
   - On-device read-only Google Identity Services code covers Gmail Inbox and search, primary calendar events and Drive file metadata. Separate temporary grants, dismissal, revocation, Hebrew and English, and the existing Gmail computer option were checked with simulated services. Live consent requires an authorized Web client ID and enabled Google APIs. Verify on physical iPhone.
 - [ ] **R458 · P0 · #13 · 65% · Needs testing** — Offer agent and AI provider connections on iPhone with the same local capabilities as Android.
   - The web preview starts an isolated on-device Codex with verified program slices. Desktop Chromium started the real app server, listed 12 entries, reached the provider over TLS via a local relay and blocked an unrelated destination. Account and turn fixtures passed. Still need deployed endpoints, account verification, iPhone memory and resume checks, tool parity and other providers.
-- [ ] **R459 · P1 · #26 · 53% · Needs testing** — Identify which native phone connections and device controls are usable from an installed iPhone web app.
+- [ ] **R459 · P1 · #25 · 53% · Needs testing** — Identify which native phone connections and device controls are usable from an installed iPhone web app.
   - On iPhone, the installed web app offers an explicit Messages handoff by number. The native iOS host can present the system composer. Neither imports Messages history. Carrier messaging requires separate entitlement, default selection and regional eligibility. Device controls and native calling parity remain open.
 - [ ] **R-IOS-CONTACTS · P0 · #14 · 68% · Needs testing** — Choose contacts and individual phone numbers in the installed app and native iPhone client. Support SMS where the platform permits it.
   - Browser checks cover selective vCard import, multiple numbers, local search, exact WhatsApp labels, duplicate and conflicting cards, removal, and Messages links in English and Hebrew. Check the system contact picker, WhatsApp and delivery on a physical iPhone.

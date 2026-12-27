@@ -182,6 +182,13 @@ const iphoneAppearance=(()=>{
  shelf.addEventListener('focusin',()=>{
   if(enabled&&inbox.hasAttribute('data-folded'))box.scrollTop=0
  });
+ // Reconcile interrupted navigation, including a rapid back then reopen.
+ // Never remount on an ordinary list scroll or a descendant animation.
+ for(const name of ['transitionend','transitioncancel']){
+  inbox.addEventListener(name,e=>{
+   if(e.target===inbox&&e.propertyName==='transform')schedule()
+  })
+ }
  const change=new MutationObserver(schedule);
  change.observe(glass,{attributes:true,attributeFilter:['data-page','data-picking','class']});
  change.observe(stage,{attributes:true,attributeFilter:['dir','data-line-surface','data-ime','data-dock-ime','data-wa-screen','data-ringing','class']});

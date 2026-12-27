@@ -136,7 +136,21 @@ async function run(b,rtl){
  await p.reload();
  await p.locator('#stage[data-liquid] #chatRows .contact').first().waitFor();
  await optics.waitFor();
- if(!rtl)await paintedLens(p,tick);
+ if(!rtl){
+  await p.setViewportSize({width:402,height:874});
+  await tick();
+  await open();
+  await p.locator('#menu').getByText('Personal notes',{exact:true}).tap();
+  await p.locator('#glass.thread').waitFor();
+  await p.waitForTimeout(320);
+  await p.locator('#leaveRoom').tap();
+  await p.locator('#glass:not(.thread)').waitFor();
+  await tick();
+  assert.equal(await optics.count(),1,'lens uses the layout slot even during the back transition');
+  await p.waitForTimeout(330);
+  assert.equal(await optics.count(),1,'back navigation restores the lens without requiring a viewport resize');
+  await paintedLens(p,tick)
+ }
  assert.deepEqual(errors,[]);
  await p.close()
 }
@@ -197,6 +211,15 @@ async function paintedLens(p,tick){
   el.style.paddingTop=0;el.scrollTop=220
  });
  await tick();await p.waitForTimeout(300);
+ // Repeat with test stripes still present and start scrolling mid-return.
+ // A resize here would inadvertently repair the missing filter.
+ await p.locator('#glass').evaluate(el=>el.classList.add('thread'));
+ await p.waitForTimeout(320);
+ await p.locator('#glass').evaluate(el=>el.classList.remove('thread'));
+ await tick();
+ await p.locator('#contacts').evaluate(el=>el.scrollTop+=36);
+ await p.waitForTimeout(340);
+ assert.equal(await p.locator('#inbox[data-dock-optics]').count(),1);
  const shot=async()=>(await p.screenshot({clip:{x:0,y:744,width:390,height:100}})).toString('base64');
  await movingLens(p,tick,shot);
  const bent=await shot();

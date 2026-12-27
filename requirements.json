@@ -3714,18 +3714,18 @@
             {
               "id": "R-IOS-LIQUID",
               "request": "Use clear Liquid Glass by default on iPhone. Match the dark reference with a floating dock that refracts actual photos and letters as they scroll slowly under its curved edges, a visible selection at rest, a lens that lifts on contact and highlights that follow the finger during tab drags, a collapsing title and consistent conversation and menu styling. Keep the previous Frosted appearance and Classic as persistent choices.",
-              "progress": 90,
-              "quality": "issue",
+              "progress": 96,
+              "quality": "test",
               "priority": 1,
-              "note": "Selection feedback alone is insufficient to verify physical refraction. Web 29 increases curvature through the centre and settles the lens on the chosen tab without first resetting its position. WebKit optical pixel, drag, cancellation and safe-area checks passed. Inspect actual iPhone motion and pixels during slow scrolling and fast tab changes before closing."
+              "note": "An iPhone live session exposed a lost refraction during inbox use. Both WebKit and Chrome reproduced a missed lens after a thread transition. Web 30 anchors to the fixed layout box. Regression checks covered returning from a conversation, scrolling before the transition ends, the resulting painted pixels, drag and cancellation. Check motion and refraction on iPhone after updating."
             },
             {
               "id": "R-IOS-DEV-VIEW",
               "request": "Support an opt-in, time-limited iPhone development session with a trusted computer. Observe live dock interaction, scroll, transitions and errors. Allow viewing real pixels with separate user approval and clearly distinguish diagnostics from images.",
-              "progress": 82,
-              "quality": "test",
+              "progress": 92,
+              "quality": "good",
               "priority": 1,
-              "note": "Web 29 adds an isolated one-session viewer, QR scanning, diagnostics, optional lower-third screen frames and a stop control. WebKit and Chrome verified rejection of mismatched peers, no capture for metrics, cropping and foreground lifetime. A WebKit test feed reached the Python Iroh receiver. Real Home Screen capture and performance still require a consenting physical iPhone."
+              "note": "Web 29 delivered a physical iPhone screen crop and tab diagnostics to the paired viewer. The feed distinguished an attached filter from a geometry failure. WebKit and Chrome checked peer mismatch, diagnostic isolation, crop and stop. Verify performance across varying connections and clearer disconnect reporting."
             },
             {
               "id": "R-IOS-SHARE",

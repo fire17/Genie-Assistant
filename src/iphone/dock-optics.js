@@ -105,20 +105,26 @@ function makeDockOptics(schedule){
   if(!supported||failed||document.hidden||solid.matches||stage.dataset.liquid!=='liquid'||
      stage.matches('.webWide,[data-ime],[data-dock-ime],[data-line-surface],[data-wa-screen],[data-ringing]')||
      glass.matches('.thread,[data-picking]')||!by('chatInfo').hidden||!dock.offsetHeight)return reset();
-  // Use the sheet's origin on both axes. A filter anchored to the inner
-  // scroller would drift by the height of the landscape header in WebKit.
+  // Both sheets fill the same untransformed layout slot. On return from a
+  // thread, the inbox's visual rect is still sliding in from one side.
+  // Its size never changes again, so a ResizeObserver cannot fix a lens
+  // rejected on that frame. Compute the final position from the slot.
   const surface=page.hidden?by('inbox'):page.querySelector(':scope > .pageList')&&page;
   if(!surface?.clientHeight||!surface.clientWidth)return reset();
-  const s=surface.getBoundingClientRect(),d=dock.getBoundingClientRect(),css=getComputedStyle(dock,'::before');
-  const scale=s.width/surface.offsetWidth;
-  const x=Math.round((d.left+parseFloat(css.left)-s.left)/scale);
-  const y=Math.round((d.top+parseFloat(css.top)-s.top)/scale);
+  const slotBox=surface.offsetParent;
+  if(!slotBox?.offsetWidth)return reset();
+  const s=slotBox.getBoundingClientRect(),d=dock.getBoundingClientRect(),css=getComputedStyle(dock,'::before');
+  const scale=s.width/slotBox.offsetWidth;
+  const left=s.left+(surface.offsetLeft+slotBox.clientLeft)*scale;
+  const top=s.top+(surface.offsetTop+slotBox.clientTop)*scale;
+  const x=Math.round((d.left+parseFloat(css.left)-left)/scale);
+  const y=Math.round((d.top+parseFloat(css.top)-top)/scale);
   const width=Math.round(parseFloat(css.width)/scale),height=Math.round(parseFloat(css.height)/scale);
   if(!(x>=0&&y>=0&&width>=height&&width<=1200&&height>=32&&height<=88&&
    x+width<=surface.clientWidth+1&&y+height<=surface.clientHeight+1))return reset();
   const tabs=dock.querySelector('.dockTabs'),slot=tabs.querySelector('button[aria-current=page]')?.offsetWidth;
   if(!slot)return reset();
-  const origin=(tabs.getBoundingClientRect().left-s.left)/scale-x;
+  const origin=(tabs.getBoundingClientRect().left-left)/scale-x;
   const key=[x,y,width,height,slot,origin].join('/');
   if(active===surface&&geometry===key)return;
   reset();

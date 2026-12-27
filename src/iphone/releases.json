@@ -1,5 +1,13 @@
 [
   {
+    "version": 30,
+    "title": {"he":"הזכוכית נשארת בחזרה לתיבה","en":"Keep the lens when returning to chats"},
+    "changes": {
+      "he":["בחזרה משיחה, מיקום העדשה נקבע לפי המסגרת הקבועה. אפשר לגלול ולגרור בין הלשוניות מיד בלי לעבור למסך אחר כדי להחזיר את האפקט."],
+      "en":["The glass now aligns with the fixed tab bar while the inbox slides back into place. Scroll or drag immediately after leaving a conversation."]
+    }
+  },
+  {
     "version": 29,
     "title": {"he":"מעבר חלק יותר בין לשוניות","en":"Smoother tab changes"},
     "changes": {
